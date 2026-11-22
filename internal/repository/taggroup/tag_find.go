@@ -1,13 +1,6 @@
 package taggroup
 
-import (
-	"github.com/XingfenD/tag_file/internal/model"
-)
-
-func (r *Repository) AddTag(groupID uint, fileID uint, tagID uint, tagValue string) error {
-	t := model.TagGroupTag{GroupID: groupID, FileID: fileID, TagID: tagID, TagValue: tagValue}
-	return r.db.Create(&t).Error
-}
+import "github.com/XingfenD/tag_file/internal/model"
 
 func (r *Repository) HasTagValue(groupID uint, tagID uint, tagValue string) (bool, error) {
 	var count int64
@@ -60,6 +53,17 @@ func (r *Repository) GetAllFileTagValues(fileID uint) (map[uint][]string, error)
 		m[ft.TagID] = append(m[ft.TagID], ft.TagValue)
 	}
 	return m, nil
+}
+
+// GetRowsByTags loads the file's association rows restricted to the given
+// tags, ordered by id so callers can take the newest row as canonical.
+func (r *Repository) GetRowsByTags(fileID uint, tagIDs []uint) ([]model.TagGroupTag, error) {
+	if len(tagIDs) == 0 {
+		return nil, nil
+	}
+	var rows []model.TagGroupTag
+	err := r.db.Where("file_id = ? AND tag_id IN ?", fileID, tagIDs).Order("id").Find(&rows).Error
+	return rows, err
 }
 
 func (r *Repository) RemoveTag(groupID uint, tagID uint, tagValue string) error {
