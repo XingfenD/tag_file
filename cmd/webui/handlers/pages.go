@@ -24,6 +24,7 @@ var Pages = []PageDef{
 	{Name: "home", Route: "/", Active: "home", NavLabel: "首页", NavIcon: "home", ShowInNav: true},
 	{Name: "category", Route: "/categories", Active: "categories", NavLabel: "分类管理", NavIcon: "layers", ShowInNav: true},
 	{Name: "tag", Route: "/tags", Active: "tags", NavLabel: "标签管理", NavIcon: "tag", ShowInNav: true},
+	{Name: "schema", Route: "/schemas", Active: "schemas", NavLabel: "场景管理", NavIcon: "shapes", ShowInNav: true},
 	{Name: "file", Route: "/files", Active: "files", NavLabel: "文件管理", NavIcon: "file", ShowInNav: true},
 	{Name: "review", Route: "/review", Active: "review", NavLabel: "待审队列", NavIcon: "clipboard-check", ShowInNav: true},
 	{Name: "search", Route: "/search", Active: "search", NavLabel: "标签搜索", NavIcon: "search", ShowInNav: true},
