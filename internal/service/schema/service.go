@@ -2,6 +2,7 @@ package schema
 
 import (
 	"fmt"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 
 	"gorm.io/gorm"
 
@@ -30,6 +31,10 @@ func NewService(db *gorm.DB) *Service {
 
 // ── schema CRUD ──
 
+func (s *Service) ListSchemas() ([]model.TagSchema, error) {
+	return s.repo.ListSchemas()
+}
+
 func (s *Service) AddSchema(name, description string) (*model.TagSchema, error) {
 	list, err := s.repo.ListSchemas()
 	if err != nil {
@@ -37,7 +42,7 @@ func (s *Service) AddSchema(name, description string) (*model.TagSchema, error) 
 	}
 	for _, x := range list {
 		if x.SchemaName == name {
-			return nil, fmt.Errorf("场景 %q 已存在", name)
+			return nil, serr.Conflictf("场景 %q 已存在", name)
 		}
 	}
 	next := 0
@@ -67,7 +72,7 @@ func (s *Service) UpdateSchema(id uint, name, description string, sortOrder int)
 	}
 	for _, x := range list {
 		if x.SchemaID != id && x.SchemaName == name {
-			return fmt.Errorf("场景 %q 已存在", name)
+			return serr.Conflictf("场景 %q 已存在", name)
 		}
 	}
 	cur.SchemaName = name
@@ -111,7 +116,7 @@ func (s *Service) AddField(schemaID uint, label, fieldType, widget string, bindT
 	return f, nil
 }
 
-func (s *Service) UpdateField(fieldID uint, label, widget string, bindTagID uint) error {
+func (s *Service) UpdateField(fieldID uint, label, widget string, bindTagID uint, sortOrder int) error {
 	f, err := s.repo.GetField(fieldID)
 	if err != nil {
 		return err
@@ -125,6 +130,7 @@ func (s *Service) UpdateField(fieldID uint, label, widget string, bindTagID uint
 	f.Label = label
 	f.Widget = widget
 	f.BindTagID = bindTagID
+	f.SortOrder = sortOrder
 	return s.repo.UpdateField(f)
 }
 

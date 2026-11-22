@@ -2,6 +2,7 @@ package schema
 
 import (
 	"fmt"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 
 	"github.com/XingfenD/tag_file/internal/model"
 )
@@ -15,7 +16,7 @@ type OptionView struct {
 }
 
 // FieldView is one panel row. Value carries single's current dict value
-// ('' = unset) and bool's 'true'/'false'; Checked carries multi's current
+// (” = unset) and bool's 'true'/'false'; Checked carries multi's current
 // child tag ids. BindOK=false means the bound tag no longer exists.
 type FieldView struct {
 	FieldID uint         `json:"field_id"`
@@ -41,7 +42,7 @@ func (s *Service) registeredFile(filePath string) (*model.File, error) {
 		return nil, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if f == nil {
-		return nil, fmt.Errorf("文件 '%s' 未注册，请先 scan", filePath)
+		return nil, serr.Invalidf("文件 '%s' 未注册，请先 scan", filePath)
 	}
 	return f, nil
 }
