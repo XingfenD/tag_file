@@ -42,7 +42,7 @@ func seedTag(t *testing.T, name string, parentID *uint) uint {
 
 func TestAddSchemaDuplicateName(t *testing.T) {
 	defer setupTestDB(t)()
-	svc := schema.NewService()
+	svc := schema.NewService(storage.GetDB())
 
 	if _, err := svc.AddSchema("评级", ""); err != nil {
 		t.Fatalf("first add: %v", err)
@@ -55,7 +55,7 @@ func TestAddSchemaDuplicateName(t *testing.T) {
 
 func TestAddFieldValidation(t *testing.T) {
 	defer setupTestDB(t)()
-	svc := schema.NewService()
+	svc := schema.NewService(storage.GetDB())
 	s, err := svc.AddSchema("评级", "")
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestAddFieldValidation(t *testing.T) {
 
 func TestFieldBindUniqueness(t *testing.T) {
 	defer setupTestDB(t)()
-	svc := schema.NewService()
+	svc := schema.NewService(storage.GetDB())
 	s, _ := svc.AddSchema("评级", "")
 	star := seedTag(t, "星级", nil)
 	other := seedTag(t, "其他", nil)
@@ -109,7 +109,7 @@ func TestFieldBindUniqueness(t *testing.T) {
 
 func TestRemoveSchemaLeavesTags(t *testing.T) {
 	defer setupTestDB(t)()
-	svc := schema.NewService()
+	svc := schema.NewService(storage.GetDB())
 	s, _ := svc.AddSchema("评级", "")
 	star := seedTag(t, "星级", nil)
 	if err := storage.GetDB().Create(&model.TagValue{TagID: star, Value: "4"}).Error; err != nil {

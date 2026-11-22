@@ -3,20 +3,28 @@ package schema
 import (
 	"fmt"
 
+	"gorm.io/gorm"
+
 	"github.com/XingfenD/tag_file/internal/model"
+	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoSchema "github.com/XingfenD/tag_file/internal/repository/schema"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
+	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 )
 
 type Service struct {
-	repo    *repoSchema.Repository
-	tagRepo *repoTag.Repository
+	repo         *repoSchema.Repository
+	tagRepo      *repoTag.Repository
+	fileRepo     *repoFile.Repository
+	tagGroupRepo *repoTagGroup.Repository
 }
 
-func NewService() *Service {
+func NewService(db *gorm.DB) *Service {
 	return &Service{
-		repo:    repoSchema.NewRepository(),
-		tagRepo: repoTag.NewRepository(),
+		repo:         repoSchema.NewRepository(db),
+		tagRepo:      repoTag.NewRepository(db),
+		fileRepo:     repoFile.NewRepository(db),
+		tagGroupRepo: repoTagGroup.NewRepository(db),
 	}
 }
 
