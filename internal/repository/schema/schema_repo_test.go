@@ -28,7 +28,7 @@ func setupTestDB(t *testing.T) func() {
 
 func TestSchemaRepoCRUD(t *testing.T) {
 	defer setupTestDB(t)()
-	repo := schema.NewRepository()
+	repo := schema.NewRepository(storage.GetDB())
 
 	s := &model.TagSchema{SchemaName: "评级", SortOrder: 2}
 	if err := repo.CreateSchema(s); err != nil {
