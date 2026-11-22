@@ -100,7 +100,7 @@ var rootCmd = &cobra.Command{
 		s.CoreVersion = coreConst.CoreVersion
 		s.WebuiVersion = webuiConst.WebuiVersion
 
-		rt := api.NewRouter(cs, ts, fSvc, ss, cfs, es, aiService)
+		rt := api.NewRouter(cs, ts, fSvc, ss, cfs, es, aiService, a.Schema)
 
 		gin.SetMode(gin.ReleaseMode)
 		r := gin.New()

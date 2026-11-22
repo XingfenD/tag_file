@@ -12,6 +12,7 @@ import (
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	exportSvc "github.com/XingfenD/tag_file/internal/service/export"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
+	schemaSvc "github.com/XingfenD/tag_file/internal/service/schema"
 	searchSvc "github.com/XingfenD/tag_file/internal/service/search"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	taggroupSvc "github.com/XingfenD/tag_file/internal/service/taggroup"
@@ -35,6 +36,7 @@ type App struct {
 	Search   *searchSvc.Service
 	Export   *exportSvc.Service
 	AI       *ai.Service
+	Schema   *schemaSvc.Service
 }
 
 // Option overrides one composition-root default.
@@ -76,6 +78,7 @@ func New(db *gorm.DB, opts ...Option) *App {
 	searchS := searchSvc.NewService(tagRepo, tagGroupRepo, db)
 	exportS := exportSvc.NewService(db)
 	aiS := ai.NewService(aiRepo, fileS, tagS, categoryS, configS)
+	schemaS := schemaSvc.NewService(db)
 
 	return &App{
 		DB:       db,
@@ -87,6 +90,7 @@ func New(db *gorm.DB, opts ...Option) *App {
 		Search:   searchS,
 		Export:   exportS,
 		AI:       aiS,
+		Schema:   schemaS,
 	}
 }
 

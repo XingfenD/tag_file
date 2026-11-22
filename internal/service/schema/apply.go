@@ -2,6 +2,7 @@ package schema
 
 import (
 	"fmt"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 )
@@ -17,7 +18,7 @@ func (s *Service) ApplyField(filePath string, fieldID uint, value string, checke
 		return err
 	}
 	if fld == nil {
-		return fmt.Errorf("字段 %d 不存在", fieldID)
+		return serr.Invalidf("字段 %d 不存在", fieldID)
 	}
 	f, err := s.registeredFile(filePath)
 	if err != nil {
@@ -32,7 +33,7 @@ func (s *Service) ApplyField(filePath string, fieldID uint, value string, checke
 		return fmt.Errorf("查询绑定标签失败: %w", err)
 	}
 	if tag == nil {
-		return fmt.Errorf("该字段的绑定标签已失效")
+		return serr.Invalidf("该字段的绑定标签已失效")
 	}
 
 	var tagIDs []uint
@@ -46,7 +47,7 @@ func (s *Service) ApplyField(filePath string, fieldID uint, value string, checke
 				return fmt.Errorf("查询标签字典失败: %w", err)
 			}
 			if dv == nil {
-				return fmt.Errorf("取值 %q 不在标签 %q 的字典中", value, tag.TagName)
+				return serr.Invalidf("取值 %q 不在标签 %q 的字典中", value, tag.TagName)
 			}
 			rows = []repoTagGroup.ApplyRow{{TagID: fld.BindTagID, Value: value}}
 		}
@@ -67,7 +68,7 @@ func (s *Service) ApplyField(filePath string, fieldID uint, value string, checke
 		seen := make(map[uint]bool, len(checked))
 		for _, id := range checked {
 			if !allowed[id] {
-				return fmt.Errorf("取值 %d 不在该字段的候选之内", id)
+				return serr.Invalidf("取值 %d 不在该字段的候选之内", id)
 			}
 			if !seen[id] {
 				seen[id] = true
@@ -76,7 +77,7 @@ func (s *Service) ApplyField(filePath string, fieldID uint, value string, checke
 		}
 		tagIDs = kids
 	default:
-		return fmt.Errorf("未知字段类型 %q", fld.FieldType)
+		return serr.Invalidf("未知字段类型 %q", fld.FieldType)
 	}
 
 	if _, err := s.tagGroupRepo.ReplaceRows(groupID, f.FileID, tagIDs, rows); err != nil {
