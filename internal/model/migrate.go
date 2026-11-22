@@ -14,6 +14,8 @@ func Migrate(db *gorm.DB) error {
 		&TagCategory{},
 		&Tag{},
 		&TagValue{},
+		&TagSchema{},
+		&TagSchemaField{},
 		&Config{},
 		&AITask{},
 		&AISuggestion{},
