@@ -82,7 +82,7 @@ document.addEventListener('alpine:init', function() {
         if (this.scanning) return;
         this.scanning = true;
         try {
-          // scan/refresh/import 三处服务端总带 msg，fallback 传空串保持原样逐字。
+          // scan/import 两处服务端总带 msg，fallback 传空串保持原样逐字。
           var data = await API.post('/api/files/scan', { dir: this.scanDir });
           if (reportResult(data, '', '')) this.reloadTree();
         } catch (e) {

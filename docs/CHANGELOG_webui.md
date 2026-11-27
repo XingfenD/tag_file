@@ -19,6 +19,16 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - The settings page gained a sticky left directory sidebar: one entry per config group (with invalid counts) plus 数据导出, click-to-scroll and scroll-synced highlight; hidden in the stacked narrow-screen layout.
 - 配置页新增左侧黏性目录栏：每个配置分组一条目（含非法计数）加「数据导出」，点击滚到卡片、滚动反向高亮当前项；窄屏堆叠布局下隐去。
 
+### Fixed / 修复
+
+- Clicking a search history entry refills the query builder and runs the search; the handler referenced an undefined variable so history clicks never restored a query.
+- 点击搜索历史条目会回填查询构建器并执行搜索；此前处理函数引用未定义变量，历史回填从不生效。
+
+### Removed / 移除
+
+- The no-op `POST /api/files/refresh` and the detail response's same-directory listings are dropped; the 刷新目录缓存 button reloads the tree directly, the file tree ships AI status keyed by file id, and page handlers reuse one template renderer with a trimmed template FuncMap.
+- 下线空操作 `POST /api/files/refresh` 与详情响应中的同目录清单；「刷新目录缓存」按钮直接重载目录树，文件树按文件 ID 附带 AI 状态，页面 handler 复用常驻模板渲染器并精简模板函数表。
+
 ## [5.25.0] - 2026-11-22
 
 ### Changed / 变更
@@ -46,13 +56,6 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 - `decodePath` uses `decodeURIComponent` — the exact inverse of `encodePath` — so URLs containing reserved characters (`#`, `,`, `?`) resolve to the tree row and highlight correctly.
 - `decodePath` 改用 `decodeURIComponent`（`encodePath` 的严格逆运算），带保留字符（`#`、`,`、`?`）的 URL 直开能落回与树行一致的路径并正确高亮。
-- Clicking a search history entry refills the query builder and runs the search; the handler referenced an undefined variable so history clicks never restored a query.
-- 点击搜索历史条目会回填查询构建器并执行搜索；此前处理函数引用未定义变量，历史回填从不生效。
-
-### Removed / 移除
-
-- The no-op `POST /api/files/refresh` and the detail response's same-directory listings are dropped; the 刷新目录缓存 button reloads the tree directly, the file tree ships AI status keyed by file id, and page handlers reuse one template renderer with a trimmed template FuncMap.
-- 下线空操作 `POST /api/files/refresh` 与详情响应中的同目录清单；「刷新目录缓存」按钮直接重载目录树，文件树按文件 ID 附带 AI 状态，页面 handler 复用常驻模板渲染器并精简模板函数表。
 
 ## [5.22.0] - 2026-11-22
 
