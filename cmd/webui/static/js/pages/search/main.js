@@ -39,8 +39,6 @@ document.addEventListener('alpine:init', function() {
        must not corrupt values of remaining rows. */
     var rowVals = new WeakMap();
 
-    var self = this;
-
     function newRow() {
       var row = { type: 'filename', op: 'contains' };
       rowVals.set(row, {});
@@ -99,7 +97,6 @@ document.addEventListener('alpine:init', function() {
         });
         this.$el.addEventListener('input', this.onBuilderInput.bind(this));
         this.$el.addEventListener('change', this.onBuilderInput.bind(this));
-        var self2 = this;
         this.$watch('builderHtml', function() {
           this.$nextTick(function() {
             var el = document.getElementById('query-builder');
@@ -206,15 +203,6 @@ document.addEventListener('alpine:init', function() {
         var field = el.getAttribute('data-field');
         var row = this.getRow(path);
         if (!row) return;
-        if (field === 'op') {
-          row.op = el.value;
-          return;
-        }
-        if (field === 'type') {
-          row.type = el.value;
-          rowVals.set(row, {});
-          return;
-        }
         var vals = rowVals.get(row);
         if (!vals) { vals = {}; rowVals.set(row, vals); }
         vals[field] = el.value;
@@ -423,8 +411,9 @@ document.addEventListener('alpine:init', function() {
       },
 
       useHistory: function(h) {
-        var group = newGroup();
-        var self4 = this;
+        var query = h && h.query;
+        if (!query) return;
+        var group = { logic: query.logic || 'and', conditions: [] };
         (function fill(container, query) {
           (query.conditions || []).forEach(function(c) {
             if (c.conditions) {
@@ -455,7 +444,6 @@ document.addEventListener('alpine:init', function() {
             }
           });
         })(group, query);
-        group.logic = query.logic || 'and';
         this.root = group;
         this.doSearch(1);
       }
