@@ -152,7 +152,20 @@ func (rt *Router) HandleFileTree(c *gin.Context) {
 		return
 	}
 
-	aiStatus, err := rt.aiStatusByPath()
+	ids := make([]uint, 0, len(treeNodes))
+	var collect func(nodes []*fileSvc.TreeNode)
+	collect = func(nodes []*fileSvc.TreeNode) {
+		for _, n := range nodes {
+			if n.IsDir {
+				collect(n.Children)
+			} else {
+				ids = append(ids, n.FileID)
+			}
+		}
+	}
+	collect(treeNodes)
+
+	aiStatus, err := rt.AISvc.FileStatuses(ids)
 	if err != nil {
 		respond(c, err.Error(), "error")
 		return
@@ -167,36 +180,7 @@ func (rt *Router) HandleFileTree(c *gin.Context) {
 	respond(c, "ok", "success", map[string]any{"tree": tree})
 }
 
-// aiStatusByPath derives the AI status of every indexed file in one batch and
-// re-keys it by path, because fileSvc.TreeNode carries a path and no file id.
-// The whole tree costs one file list plus the two reads FileStatuses does, not
-// one query per node.
-func (rt *Router) aiStatusByPath() (map[string]string, error) {
-	files, _, err := rt.FileSvc.ListFiles(0, 0)
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]uint, 0, len(files))
-	pathByID := make(map[uint]string, len(files))
-	for _, f := range files {
-		ids = append(ids, f.FileID)
-		pathByID[f.FileID] = f.FilePath
-	}
-
-	statuses, err := rt.AISvc.FileStatuses(ids)
-	if err != nil {
-		return nil, err
-	}
-	byPath := make(map[string]string, len(statuses))
-	for id, status := range statuses {
-		if path, ok := pathByID[id]; ok {
-			byPath[path] = status
-		}
-	}
-	return byPath, nil
-}
-
-func convertTreeNodes(nodes []*fileSvc.TreeNode, aiStatus map[string]string) []*FileTreeNode {
+func convertTreeNodes(nodes []*fileSvc.TreeNode, aiStatus map[uint]string) []*FileTreeNode {
 	if nodes == nil {
 		return nil
 	}
@@ -209,7 +193,7 @@ func convertTreeNodes(nodes []*fileSvc.TreeNode, aiStatus map[string]string) []*
 			Indexed:  !n.IsDir,
 			TagCnt:   n.TagCnt,
 			TagDone:  n.TagDone,
-			AIStatus: aiStatus[n.Path],
+			AIStatus: aiStatus[n.FileID],
 			FileSize: n.FileSize,
 			Children: convertTreeNodes(n.Children, aiStatus),
 		}

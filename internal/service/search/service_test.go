@@ -215,3 +215,26 @@ func TestSearchByQuery_KnownConditions_StillFilter(t *testing.T) {
 		t.Fatalf("size results = %v, want [b.jpg]", resultPaths(t, got))
 	}
 }
+
+// Paged search must return both an accurate total and the requested page rows
+// from the same query build, not a count-shaped second execution.
+func TestSearchByQueryPaged_TotalAndRows(t *testing.T) {
+	setupSearchDB(t)
+	svc := search.NewService()
+
+	files, total, err := svc.SearchByQueryPaged(search.SearchQuery{
+		Logic: "and",
+		Conditions: []search.SearchCondition{
+			{Type: "filename", Op: "contains", Value: ".jpg"},
+		},
+	}, 1, 1)
+	if err != nil {
+		t.Fatalf("paged search: %v", err)
+	}
+	if total != 2 {
+		t.Fatalf("total = %d, want 2", total)
+	}
+	if got := resultPaths(t, files); len(got) != 1 || got[0] != "b.jpg" {
+		t.Fatalf("page = %v, want [b.jpg]", got)
+	}
+}

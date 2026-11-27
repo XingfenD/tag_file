@@ -29,18 +29,6 @@ type FileWithTags struct {
 	Tags []model.Tag
 }
 
-func (s *Service) resolveTagIDs(tagNames []string) ([]uint, error) {
-	tags, err := s.requireTags(tagNames)
-	if err != nil {
-		return nil, err
-	}
-	allIDs := make([]uint, len(tags))
-	for i, t := range tags {
-		allIDs[i] = t.TagID
-	}
-	return allIDs, nil
-}
-
 func (s *Service) resolveTagIDsWithDescendants(tagNames []string) ([]uint, error) {
 	tags, err := s.requireTags(tagNames)
 	if err != nil {
@@ -237,19 +225,15 @@ func (s *Service) SearchByQueryPaged(query SearchQuery, offset, limit int) ([]Fi
 		return nil, 0, err
 	}
 	var total int64
-	if err := db.Count(&total).Error; err != nil {
+	if err := db.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		return nil, 0, fmt.Errorf("搜索计数失败: %w", err)
 	}
 	if total == 0 {
 		return nil, 0, nil
 	}
 
-	db2, err := s.buildSearchQuery(query)
-	if err != nil {
-		return nil, 0, err
-	}
 	var files []model.File
-	if err := db2.Order("file_path").Offset(offset).Limit(limit).Find(&files).Error; err != nil {
+	if err := db.Session(&gorm.Session{}).Order("file_path").Offset(offset).Limit(limit).Find(&files).Error; err != nil {
 		return nil, 0, fmt.Errorf("搜索失败: %w", err)
 	}
 
