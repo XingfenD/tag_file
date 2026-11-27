@@ -298,7 +298,7 @@ document.addEventListener('alpine:init', function() {
 
       /* sortControls 组件的 onChange 落点：镜像回页面属性供目录树组件的 sort
          闭包读取（变更即触发组件重渲染）。存储写入与文案都由控件负责。
-         服务端排序参数已无消费者（dir_files 不再渲染），不再重取详情。 */
+         排序只作用于目录树，不触发详情重取。 */
       applySort: function(field, order) {
         this.sortField = field;
         this.sortOrder = order;
@@ -354,7 +354,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* f 与侧栏树行镜像同字段单源（tag_done / ai_status 共用）：页面数据改完
-         重算指纹，树里那一行就地重建；侧栏不再渲染 dir_files，镜像循环随之外移。 */
+         重算指纹，树里那一行就地重建。 */
       mirrorFileField: function(f, key, val) {
         f[key] = val;
         this.detailStamp = detailStamp(this.detail);
