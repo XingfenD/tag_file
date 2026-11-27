@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.14.2] - 2026-11-27
+
+### Changed / 变更
+
+- `file.TreeNode` leaves carry `FileID`, `file.Service.FindByIDs` reads file rows in one batch, paged search builds its query once for count and page, and the unused `resolveTagIDs` is removed.
+- `file.TreeNode` 文件叶节点携带 `FileID`，新增 `file.Service.FindByIDs` 批量读取文件行，分页搜索的计数与取页共用一次查询构建，移除未使用的 `resolveTagIDs`。
+
 ## [0.14.1] - 2026-11-21
 
 ### Fixed / 修复
