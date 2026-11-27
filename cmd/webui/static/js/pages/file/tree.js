@@ -113,13 +113,8 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      refreshTree: async function() {
-        try {
-          var data = await API.post('/api/files/refresh', '');
-          if (reportResult(data, '', '')) this.reloadTree();
-        } catch (e) {
-          API.onError(e);
-        }
+      refreshTree: function() {
+        this.reloadTree();
       }
     };
   });

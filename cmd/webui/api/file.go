@@ -3,11 +3,8 @@ package api
 import (
 	"fmt"
 	"io"
-	"mime"
 	"net/url"
 	"os"
-	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -81,9 +78,6 @@ type FileDetailData struct {
 	Groups        []GroupItem   `json:"groups"`
 	Tags          []FileTagItem `json:"tags"`
 	Pagination    Pagination    `json:"pagination,omitempty"`
-	DirFiles      []FileItem    `json:"dir_files"`
-	DirUnindexed  []DirEntry    `json:"dir_unindexed"`
-	DirPath       string        `json:"dir_path"`
 }
 
 // ---------------------------------------------------------------------------
@@ -143,37 +137,6 @@ func computeDirCounts(node *FileTreeNode) (files, done int) {
 	node.FileCount = files
 	node.DoneCount = done
 	return files, done
-}
-
-func sortDirFiles(files []FileItem, sortBy, order string) {
-	if len(files) <= 1 {
-		return
-	}
-	desc := order == "desc"
-	sort.Slice(files, func(i, j int) bool {
-		switch sortBy {
-		case "size":
-			if desc {
-				return files[i].Size > files[j].Size
-			}
-			return files[i].Size < files[j].Size
-		case "type":
-			if desc {
-				return files[i].Type > files[j].Type
-			}
-			return files[i].Type < files[j].Type
-		case "tagcnt":
-			if desc {
-				return files[i].TagCnt > files[j].TagCnt
-			}
-			return files[i].TagCnt < files[j].TagCnt
-		default:
-			if desc {
-				return files[i].Name > files[j].Name
-			}
-			return files[i].Name < files[j].Name
-		}
-	})
 }
 
 // ---------------------------------------------------------------------------
@@ -461,67 +424,11 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	mediaType := isMediaType(file.FileType)
 	videoPlayable := isPlayableVideo(file.FileType)
 
-	// Indexed files in the same directory
-	dir := filepath.Dir(filePath)
-	dirFilesRaw, _ := rt.FileSvc.ListFilesByDir(dir)
-
-	// The file itself plus its siblings in one batched status read.
-	statusIDs := make([]uint, 0, len(dirFilesRaw)+1)
-	statusIDs = append(statusIDs, file.FileID)
-	for _, f := range dirFilesRaw {
-		statusIDs = append(statusIDs, f.FileID)
-	}
-	aiStatus, err := rt.AISvc.FileStatuses(statusIDs)
+	aiStatus, err := rt.AISvc.FileStatuses([]uint{file.FileID})
 	if err != nil {
 		respond(c, err.Error(), "error")
 		return
 	}
-
-	indexedSet := make(map[string]bool)
-	var dirFiles []FileItem
-	for _, f := range dirFilesRaw {
-		indexedSet[f.FilePath] = true
-		dirFiles = append(dirFiles, FileItem{
-			ID:       f.FileID,
-			Path:     f.FilePath,
-			Name:     f.FileName,
-			Size:     f.FileSize,
-			Type:     f.FileType,
-			TagCnt:   f.TagCnt,
-			TagDone:  f.TagDone,
-			AIStatus: aiStatus[f.FileID],
-		})
-	}
-	sortDirFiles(dirFiles, c.Query("sort"), c.Query("order"))
-
-	// Unindexed files in the directory
-	entries, readErr := os.ReadDir(dir)
-	var dirUnindexed []DirEntry
-	if readErr == nil {
-		for _, e := range entries {
-			if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
-				continue
-			}
-			p := filepath.Join(dir, e.Name())
-			if indexedSet[p] {
-				continue
-			}
-			info, _ := e.Info()
-			var size int64
-			if info != nil {
-				size = info.Size()
-			}
-			dirUnindexed = append(dirUnindexed, DirEntry{
-				Name: e.Name(),
-				Path: p,
-				Size: size,
-				Type: mime.TypeByExtension(filepath.Ext(e.Name())),
-			})
-		}
-	}
-	sort.Slice(dirUnindexed, func(i, j int) bool {
-		return dirUnindexed[i].Name < dirUnindexed[j].Name
-	})
 
 	detail := FileDetailData{
 		File: FileItem{
@@ -539,9 +446,6 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		Groups:        groupItems,
 		Tags:          tagItems,
 		Pagination:    pg,
-		DirFiles:      dirFiles,
-		DirUnindexed:  dirUnindexed,
-		DirPath:       dir,
 	}
 
 	respond(c, "ok", "success", map[string]any{"detail": detail})
@@ -608,11 +512,6 @@ func (rt *Router) HandleScanFiles(c *gin.Context) {
 	}
 	msg := fmt.Sprintf("扫描完成: 发现 %d 个文件, 新增 %d 个", result.FilesFound, result.FilesAdded)
 	respond(c, msg, "success")
-}
-
-// HandleRefreshTree responds to POST /api/files/refresh.
-func (rt *Router) HandleRefreshTree(c *gin.Context) {
-	respond(c, "目录缓存已刷新", "success")
 }
 
 // HandleImportFile responds to POST /api/files/import.

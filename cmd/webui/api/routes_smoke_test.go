@@ -49,7 +49,6 @@ func TestAllRoutes_RespondWithEnvelope(t *testing.T) {
 		{"GET", "/api/files/dirs", "", false},
 		{"GET", "/api/files/expand?dir=.", "", false},
 		{"GET", "/api/files/random", "", false},
-		{"POST", "/api/files/refresh", "", false},
 		{"GET", "/api/files/detail/" + f.Path, "", false},
 		{"GET", "/api/files/groups/" + f.Path, "", false},
 		{"POST", "/api/files/done", "file_path=" + f.Path + "&done=true", false},
