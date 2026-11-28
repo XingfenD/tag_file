@@ -545,13 +545,23 @@ func TestStageLightbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	djs := string(js)
-	for _, want := range []string{"openViewer", "photoswipe-lightbox.esm.min.js", "loadAndOpen", "contentLoad", "type: 'image'", "type: 'video'"} {
+	for _, want := range []string{"openViewer", "MediaViewer.open"} {
 		if !strings.Contains(djs, want) {
 			t.Errorf("detail.js missing %q", want)
 		}
 	}
-	if strings.Contains(djs, "GLightbox") {
-		t.Error("detail.js must not reference GLightbox anymore")
+	lb, err := staticFS.ReadFile("static/js/core/lightbox.js")
+	if err != nil {
+		t.Fatalf("core/lightbox.js missing: %v", err)
+	}
+	ljs := string(lb)
+	for _, want := range []string{"photoswipe-lightbox.esm.min.js", "photoswipe.esm.min.js", "loadAndOpen", "contentLoad", "1280"} {
+		if !strings.Contains(ljs, want) {
+			t.Errorf("core/lightbox.js missing %q", want)
+		}
+	}
+	if strings.Contains(djs, "GLightbox") || strings.Contains(ljs, "GLightbox") {
+		t.Error("detail.js/core/lightbox.js must not reference GLightbox")
 	}
 	wb, err := staticFS.ReadFile("static/css/components/workbench.css")
 	if err != nil {

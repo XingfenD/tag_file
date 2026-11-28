@@ -23,6 +23,8 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 - SSE subscription with polling fallback moved to `core/events.js` (`subscribeEvents`), shared by the workbench and review pages.
 - AI 推送订阅与轮询兜底抽为 `core/events.js` 的 `subscribeEvents`，详情工作台与审核页共用。
+- The full-screen viewer and media pre-measure moved to `core/lightbox.js` (`MediaViewer.open`); the workbench keeps only the clickable entry.
+- 全屏查看器与媒体预量抽为 `core/lightbox.js` 的 `MediaViewer.open`，工作台仅保留点击入口。
 
 ### Fixed / 修复
 
