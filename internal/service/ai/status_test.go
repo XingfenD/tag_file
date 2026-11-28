@@ -11,8 +11,7 @@ import (
 // what the file tree, the detail panel and the queue page read, so the labels
 // and the absences are both part of the contract.
 func TestFileStatuses_AllTransitions(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	neverRun := seedFile(t, "a.jpg")
 
@@ -35,7 +34,7 @@ func TestFileStatuses_AllTransitions(t *testing.T) {
 	// terminal review status.
 	seedSuggestions(t, approvedTask.TaskID, approved.FileID, ai.ReviewRejected, 2)
 
-	got, err := ai.NewService().FileStatuses([]uint{
+	got, err := newAISvc().FileStatuses([]uint{
 		neverRun.FileID, queued.FileID, running.FileID,
 		failed.FileID, pendingReview.FileID, approved.FileID,
 	})
@@ -70,8 +69,7 @@ func TestFileStatuses_AllTransitions(t *testing.T) {
 // proposals before looking at the newest task answers a stale row, and treating
 // a non-empty error column as a failure answers Task 8's successful truncation.
 func TestFileStatuses_LatestTaskWins(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	// 1. done with proposals left to review, then a newer queued task: the run
 	// in flight wins, so the status goes back to running. The enqueue rules
@@ -99,13 +97,13 @@ func TestFileStatuses_LatestTaskWins(t *testing.T) {
 	// error says nothing about the status.
 	truncated := seedFile(t, "d.jpg")
 	capped := seedTask(t, truncated.FileID, ai.TaskDone)
-	if err := repoAI.NewRepository().UpdateTask(capped).
+	if err := repoAI.NewRepository(testDB).UpdateTask(capped).
 		SetError("模型给出了 64 条建议, 超过单任务上限 50 条: 仅写入前 50 条, 丢弃其余 14 条").Exec(); err != nil {
 		t.Fatalf("record truncation: %v", err)
 	}
 	seedSuggestions(t, capped.TaskID, truncated.FileID, ai.ReviewPending, 3)
 
-	got, err := ai.NewService().FileStatuses([]uint{
+	got, err := newAISvc().FileStatuses([]uint{
 		requeued.FileID, finished.FileID, broke.FileID, truncated.FileID,
 	})
 	if err != nil {
@@ -131,14 +129,13 @@ func TestFileStatuses_LatestTaskWins(t *testing.T) {
 // Nothing about an unknown file id is an error: absence is the answer, and it is
 // the empty string the caller shows as 未识别.
 func TestFileStatus_EmptyFileID(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	known := seedFile(t, "a.jpg")
 	task := seedTask(t, known.FileID, ai.TaskDone)
 	seedSuggestions(t, task.TaskID, known.FileID, ai.ReviewPending, 1)
 
-	status, err := ai.NewService().FileStatus(999)
+	status, err := newAISvc().FileStatus(999)
 	if err != nil {
 		t.Fatalf("FileStatus for an unregistered file id: %v", err)
 	}
@@ -148,7 +145,7 @@ func TestFileStatus_EmptyFileID(t *testing.T) {
 
 	// The same answer through the batch entry point, including for an empty
 	// batch: an id that has no task is not in the map.
-	got, err := ai.NewService().FileStatuses([]uint{999})
+	got, err := newAISvc().FileStatuses([]uint{999})
 	if err != nil {
 		t.Fatalf("FileStatuses for an unregistered file id: %v", err)
 	}
@@ -156,7 +153,7 @@ func TestFileStatus_EmptyFileID(t *testing.T) {
 		t.Errorf("FileStatuses(999) = %q, want no entry", got[999])
 	}
 	for _, ids := range [][]uint{nil, {}} {
-		empty, err := ai.NewService().FileStatuses(ids)
+		empty, err := newAISvc().FileStatuses(ids)
 		if err != nil {
 			t.Fatalf("FileStatuses(%v): %v", ids, err)
 		}
@@ -171,7 +168,7 @@ func TestFileStatus_EmptyFileID(t *testing.T) {
 
 	// A file that does have a task gets its label through the single-file
 	// wrapper as well.
-	single, err := ai.NewService().FileStatus(known.FileID)
+	single, err := newAISvc().FileStatus(known.FileID)
 	if err != nil {
 		t.Fatalf("FileStatus: %v", err)
 	}

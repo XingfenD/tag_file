@@ -16,7 +16,7 @@ func seedTask(t *testing.T, fileID uint, status string) *model.AITask {
 	if status == ai.TaskFailed {
 		task.Error = "模型不可用"
 	}
-	if err := repoAI.NewRepository().CreateTask(task); err != nil {
+	if err := repoAI.NewRepository(testDB).CreateTask(task); err != nil {
 		t.Fatalf("seed task: %v", err)
 	}
 	return task
@@ -34,7 +34,7 @@ func seedSuggestions(t *testing.T, taskID, fileID uint, reviewStatus string, cou
 			ReviewStatus: reviewStatus,
 		})
 	}
-	if err := repoAI.NewRepository().CreateSuggestions(items); err != nil {
+	if err := repoAI.NewRepository(testDB).CreateSuggestions(items); err != nil {
 		t.Fatalf("seed suggestions: %v", err)
 	}
 }
@@ -42,7 +42,7 @@ func seedSuggestions(t *testing.T, taskID, fileID uint, reviewStatus string, cou
 // tasksOf loads every task of one file ordered by task_id.
 func tasksOf(t *testing.T, fileID uint) []model.AITask {
 	t.Helper()
-	tasks, _, err := repoAI.NewRepository().ListTasks().ByFileID(fileID).Exec()
+	tasks, _, err := repoAI.NewRepository(testDB).ListTasks().ByFileID(fileID).Exec()
 	if err != nil {
 		t.Fatalf("list tasks: %v", err)
 	}
@@ -51,7 +51,7 @@ func tasksOf(t *testing.T, fileID uint) []model.AITask {
 
 func countSuggestions(t *testing.T, fileID uint, reviewStatus string) int64 {
 	t.Helper()
-	_, total, err := repoAI.NewRepository().ListSuggestions().ByFileID(fileID).ByStatus(reviewStatus).Exec()
+	_, total, err := repoAI.NewRepository(testDB).ListSuggestions().ByFileID(fileID).ByStatus(reviewStatus).Exec()
 	if err != nil {
 		t.Fatalf("count suggestions: %v", err)
 	}
@@ -104,11 +104,10 @@ func TestIsMediaFile(t *testing.T) {
 }
 
 func TestEnqueuePaths_SkipsUnregisteredAndNonMedia(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	registered := seedFile(t, "a.jpg")
-	svc := ai.NewService()
+	svc := newAISvc()
 
 	res, err := svc.EnqueuePaths([]string{"a.jpg", "ghost.jpg", "note.txt"}, false)
 	if err != nil {
@@ -118,7 +117,7 @@ func TestEnqueuePaths_SkipsUnregisteredAndNonMedia(t *testing.T) {
 	if len(res.Queued) != 1 {
 		t.Fatalf("Queued = %v, want exactly one task", res.Queued)
 	}
-	task, err := repoAI.NewRepository().FindTask(res.Queued[0])
+	task, err := repoAI.NewRepository(testDB).FindTask(res.Queued[0])
 	if err != nil {
 		t.Fatalf("find queued task: %v", err)
 	}
@@ -147,8 +146,7 @@ func TestEnqueuePaths_SkipsUnregisteredAndNonMedia(t *testing.T) {
 }
 
 func TestEnqueuePaths_SkipsAlreadyPendingOrDone(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	withPending := seedFile(t, "f1.jpg")
 	doneTask := seedTask(t, withPending.FileID, ai.TaskDone)
@@ -162,7 +160,7 @@ func TestEnqueuePaths_SkipsAlreadyPendingOrDone(t *testing.T) {
 
 	fresh := seedFile(t, "f4.jpg")
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	res, err := svc.EnqueuePaths([]string{"f1.jpg", "f2.jpg", "f3.jpg", "f4.jpg"}, false)
 	if err != nil {
 		t.Fatalf("enqueue paths: %v", err)
@@ -171,7 +169,7 @@ func TestEnqueuePaths_SkipsAlreadyPendingOrDone(t *testing.T) {
 	if len(res.Queued) != 1 {
 		t.Fatalf("Queued = %v, want only f4.jpg enqueued", res.Queued)
 	}
-	task, err := repoAI.NewRepository().FindTask(res.Queued[0])
+	task, err := repoAI.NewRepository(testDB).FindTask(res.Queued[0])
 	if err != nil || task == nil {
 		t.Fatalf("find queued task: %v", err)
 	}
@@ -201,15 +199,14 @@ func TestEnqueuePaths_SkipsAlreadyPendingOrDone(t *testing.T) {
 }
 
 func TestEnqueuePaths_ForceClearsPendingAndRequeues(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	target := seedFile(t, "f1.jpg")
 	original := seedTask(t, target.FileID, ai.TaskDone)
 	seedSuggestions(t, original.TaskID, target.FileID, ai.ReviewPending, 2)
 	seedSuggestions(t, original.TaskID, target.FileID, ai.ReviewRejected, 1)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	res, err := svc.EnqueuePaths([]string{"f1.jpg"}, true)
 	if err != nil {
 		t.Fatalf("force enqueue: %v", err)
@@ -221,7 +218,7 @@ func TestEnqueuePaths_ForceClearsPendingAndRequeues(t *testing.T) {
 	if len(res.Skipped) != 0 {
 		t.Fatalf("Skipped = %+v, want none when force", res.Skipped)
 	}
-	newTask, err := repoAI.NewRepository().FindTask(res.Queued[0])
+	newTask, err := repoAI.NewRepository(testDB).FindTask(res.Queued[0])
 	if err != nil || newTask == nil {
 		t.Fatalf("find new task: %v", err)
 	}
@@ -255,8 +252,7 @@ func TestEnqueuePaths_ForceClearsPendingAndRequeues(t *testing.T) {
 // item 6), and clearing the existing ones without producing anything would just
 // destroy them.
 func TestEnqueuePaths_ForceLeavesInFlightUntouched(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	queuedFile := seedFile(t, "q.jpg")
 	queuedTask := seedTask(t, queuedFile.FileID, ai.TaskQueued)
@@ -266,7 +262,7 @@ func TestEnqueuePaths_ForceLeavesInFlightUntouched(t *testing.T) {
 	runningTask := seedTask(t, runningFile.FileID, ai.TaskRunning)
 	seedSuggestions(t, runningTask.TaskID, runningFile.FileID, ai.ReviewPending, 1)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	res, err := svc.EnqueuePaths([]string{"q.jpg", "r.jpg", "ghost.jpg", "note.txt"}, true)
 	if err != nil {
 		t.Fatalf("force enqueue: %v", err)
@@ -310,8 +306,7 @@ func TestEnqueuePaths_ForceLeavesInFlightUntouched(t *testing.T) {
 // task that failed, a newest task that is running, and the same path listed
 // twice in one batch. This pins all three.
 func TestEnqueuePaths_NonForceFailedRunningAndDuplicatePath(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	// A failed task is the only newest state that stays enqueueable; f1 carries
 	// no pending suggestion, because 已有待审建议 would answer before it.
@@ -323,7 +318,7 @@ func TestEnqueuePaths_NonForceFailedRunningAndDuplicatePath(t *testing.T) {
 
 	twice := seedFile(t, "f3.jpg")
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	res, err := svc.EnqueuePaths([]string{"f1.jpg", "f2.jpg", "f3.jpg", "f3.jpg"}, false)
 	if err != nil {
 		t.Fatalf("enqueue paths: %v", err)
@@ -363,13 +358,12 @@ func TestEnqueuePaths_NonForceFailedRunningAndDuplicatePath(t *testing.T) {
 // use force=false, as the brief has them; the expected outcome is queueing,
 // never a skip.
 func TestEnqueueDir_NonRecursiveFilter(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	shallow := seedFile(t, "d/a.jpg")
 	deep := seedFile(t, "d/sub/b.jpg")
 	outside := seedFile(t, "e/c.jpg")
-	svc := ai.NewService()
+	svc := newAISvc()
 
 	res, err := svc.EnqueueDir("d", false, false)
 	if err != nil {
@@ -378,7 +372,7 @@ func TestEnqueueDir_NonRecursiveFilter(t *testing.T) {
 	if len(res.Queued) != 1 || len(res.Skipped) != 0 {
 		t.Fatalf("non-recursive = queued %v skipped %+v, want only d/a.jpg", res.Queued, res.Skipped)
 	}
-	task, err := repoAI.NewRepository().FindTask(res.Queued[0])
+	task, err := repoAI.NewRepository(testDB).FindTask(res.Queued[0])
 	if err != nil || task == nil {
 		t.Fatalf("find task %d: %v", res.Queued[0], err)
 	}
@@ -396,13 +390,12 @@ func TestEnqueueDir_NonRecursiveFilter(t *testing.T) {
 }
 
 func TestEnqueueDir_RecursiveFilter(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	shallow := seedFile(t, "d/a.jpg")
 	deep := seedFile(t, "d/sub/b.jpg")
 	outside := seedFile(t, "e/c.jpg")
-	svc := ai.NewService()
+	svc := newAISvc()
 
 	// The trailing slash is part of the fixture: dirPrefix normalises it.
 	res, err := svc.EnqueueDir("d/", true, false)
@@ -414,7 +407,7 @@ func TestEnqueueDir_RecursiveFilter(t *testing.T) {
 	}
 	queuedIDs := map[uint]bool{}
 	for _, id := range res.Queued {
-		task, err := repoAI.NewRepository().FindTask(id)
+		task, err := repoAI.NewRepository(testDB).FindTask(id)
 		if err != nil || task == nil {
 			t.Fatalf("find task %d: %v", id, err)
 		}
@@ -432,8 +425,7 @@ func TestEnqueueDir_RecursiveFilter(t *testing.T) {
 }
 
 func TestRetryTask_OnlyFailed(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	failedFile := seedFile(t, "a.jpg")
 	failed := seedTask(t, failedFile.FileID, ai.TaskFailed)
@@ -442,7 +434,7 @@ func TestRetryTask_OnlyFailed(t *testing.T) {
 	doneFile := seedFile(t, "b.jpg")
 	done := seedTask(t, doneFile.FileID, ai.TaskDone)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 
 	if err := svc.RetryTask(failed.TaskID); err != nil {
 		t.Fatalf("retry failed task: %v", err)
@@ -477,13 +469,12 @@ func TestRetryTask_OnlyFailed(t *testing.T) {
 // failed row is never rewritten, so a second click would otherwise stack
 // another queued task on the one the first click created.
 func TestRetryTask_SkipsWhenFileAlreadyInFlight(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	target := seedFile(t, "a.jpg")
 	failed := seedTask(t, target.FileID, ai.TaskFailed)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	if err := svc.RetryTask(failed.TaskID); err != nil {
 		t.Fatalf("first retry: %v", err)
 	}
@@ -534,11 +525,10 @@ func TestRetryTask_SkipsWhenFileAlreadyInFlight(t *testing.T) {
 // called this over HTTP, reachable from two browser tabs the moment the WebUI
 // API exists, hence a permanent guard rather than a one-off check.
 func TestEnqueuePaths_ConcurrentCallersQueueOnce(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	target := seedFile(t, "race.jpg")
-	svc := ai.NewService()
+	svc := newAISvc()
 
 	const callers = 8
 	start := make(chan struct{})
@@ -591,12 +581,11 @@ func TestEnqueuePaths_ConcurrentCallersQueueOnce(t *testing.T) {
 // retry of the file a concurrent enqueue just queued must not stack a second
 // row on top of it.
 func TestEnqueueDir_ConcurrentWithRetryQueuesOnce(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	target := seedFile(t, "race2.jpg")
 	failed := seedTask(t, target.FileID, ai.TaskFailed)
-	svc := ai.NewService()
+	svc := newAISvc()
 
 	var wg sync.WaitGroup
 	dirErr := make([]error, 4)

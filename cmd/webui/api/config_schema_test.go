@@ -13,7 +13,6 @@ import (
 	_ "github.com/XingfenD/tag_file/internal/bootstrap"
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/config/schema"
-	"github.com/XingfenD/tag_file/pkg/storage"
 	"gorm.io/gorm"
 )
 
@@ -80,7 +79,7 @@ func failureMap(out map[string]any) map[string]string {
 func dbConfigValue(t *testing.T, key string) (string, bool) {
 	t.Helper()
 	var cfg model.Config
-	err := storage.GetDB().Where("config_name = ?", key).First(&cfg).Error
+	err := testDB.Where("config_name = ?", key).First(&cfg).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return "", false
 	}
@@ -208,7 +207,7 @@ func TestConfigSchemaMarksInvalidStored(t *testing.T) {
 	r := newTestEngine(t)
 
 	// 绕过服务校验，直接落一条非法存量值。
-	if err := storage.GetDB().Create(&model.Config{
+	if err := testDB.Create(&model.Config{
 		ConfigName:  "ollama_url",
 		ConfigValue: "no-scheme",
 	}).Error; err != nil {
@@ -332,7 +331,7 @@ func TestListConfigDescription(t *testing.T) {
 	r := newTestEngine(t)
 
 	// 直接写一条带 Description 的未知键。
-	if err := storage.GetDB().Create(&model.Config{
+	if err := testDB.Create(&model.Config{
 		ConfigName:  "custom_unknown",
 		ConfigValue: "x",
 		Description: "自定义说明",
@@ -379,7 +378,7 @@ func TestListConfigMasksSecret(t *testing.T) {
 		},
 	})
 
-	if err := storage.GetDB().Create(&model.Config{
+	if err := testDB.Create(&model.Config{
 		ConfigName:  "testsecret_key",
 		ConfigValue: "sk-1",
 	}).Error; err != nil {

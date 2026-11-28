@@ -3,9 +3,9 @@ package tag_test
 import (
 	"testing"
 
+	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/internal/service/tag"
-	"github.com/XingfenD/tag_file/pkg/storage"
+	"github.com/XingfenD/tag_file/internal/testdb"
 	"gorm.io/gorm"
 )
 
@@ -20,9 +20,8 @@ func mustRow(t *testing.T, db *gorm.DB, v any) {
 // DELETE FROM tags leaves rows that keep showing up as tags on the file and
 // keep File.TagCnt above what the user can actually see.
 func TestRemoveTagByID_CleansAssociationsAndCounter(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
-	db := storage.GetDB()
+	appA := app.New(testdb.New(t))
+	db := appA.DB
 
 	cat := model.TagCategory{CategoryName: "动物"}
 	mustRow(t, db, &cat)
@@ -39,7 +38,7 @@ func TestRemoveTagByID_CleansAssociationsAndCounter(t *testing.T) {
 	mustRow(t, db, &model.TagGroupTag{GroupID: group.GroupID, FileID: f.FileID, TagID: doomed.TagID})
 	mustRow(t, db, &model.TagGroupTag{GroupID: group.GroupID, FileID: f.FileID, TagID: keeper.TagID})
 
-	svc := tag.NewService()
+	svc := appA.Tag
 	if err := svc.RemoveTagByID(doomed.TagID); err != nil {
 		t.Fatalf("remove tag: %v", err)
 	}
@@ -81,9 +80,8 @@ func TestRemoveTagByID_CleansAssociationsAndCounter(t *testing.T) {
 // the roots, so a dangling parent_id hides them from the tree while they are
 // still applied to files.
 func TestRemoveTagByID_ReparentsChildrenToRoot(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
-	db := storage.GetDB()
+	appA := app.New(testdb.New(t))
+	db := appA.DB
 
 	cat := model.TagCategory{CategoryName: "动物"}
 	mustRow(t, db, &cat)
@@ -92,7 +90,7 @@ func TestRemoveTagByID_ReparentsChildrenToRoot(t *testing.T) {
 	child := model.Tag{CategoryID: cat.CategoryID, TagName: "英短", ParentID: &parent.TagID}
 	mustRow(t, db, &child)
 
-	svc := tag.NewService()
+	svc := appA.Tag
 	if err := svc.RemoveTagByID(parent.TagID); err != nil {
 		t.Fatalf("remove parent: %v", err)
 	}
@@ -117,16 +115,15 @@ func TestRemoveTagByID_ReparentsChildrenToRoot(t *testing.T) {
 // `tag remove <name>` documents that it deletes the name in every category;
 // each of those tags has to cascade the same way.
 func TestRemoveTag_ByName_CascadesEveryCategory(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
-	db := storage.GetDB()
+	appA := app.New(testdb.New(t))
+	db := appA.DB
 
-	a := model.TagCategory{CategoryName: "动物"}
-	b := model.TagCategory{CategoryName: "颜色"}
-	mustRow(t, db, &a)
-	mustRow(t, db, &b)
-	tagA := model.Tag{CategoryID: a.CategoryID, TagName: "urgent"}
-	tagB := model.Tag{CategoryID: b.CategoryID, TagName: "urgent"}
+	catA := model.TagCategory{CategoryName: "动物"}
+	catB := model.TagCategory{CategoryName: "颜色"}
+	mustRow(t, db, &catA)
+	mustRow(t, db, &catB)
+	tagA := model.Tag{CategoryID: catA.CategoryID, TagName: "urgent"}
+	tagB := model.Tag{CategoryID: catB.CategoryID, TagName: "urgent"}
 	mustRow(t, db, &tagA)
 	mustRow(t, db, &tagB)
 
@@ -137,7 +134,7 @@ func TestRemoveTag_ByName_CascadesEveryCategory(t *testing.T) {
 	mustRow(t, db, &model.TagGroupTag{GroupID: group.GroupID, FileID: f.FileID, TagID: tagA.TagID})
 	mustRow(t, db, &model.TagGroupTag{GroupID: group.GroupID, FileID: f.FileID, TagID: tagB.TagID})
 
-	svc := tag.NewService()
+	svc := appA.Tag
 	count, err := svc.RemoveTag("urgent")
 	if err != nil {
 		t.Fatalf("remove by name: %v", err)

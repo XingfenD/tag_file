@@ -5,13 +5,12 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/pkg/storage"
 )
 
 func TestRandomRoute_PrefersUndoneFiles(t *testing.T) {
 	r := newTestEngine(t)
 	f := seedFixture(t, "todo.txt")
-	mustCreate(t, storage.GetDB(), &model.File{
+	mustCreate(t, testDB, &model.File{
 		FilePath: "done.txt", FileName: "done.txt", FileSize: 3, FileType: "text/plain", TagDone: true,
 	})
 

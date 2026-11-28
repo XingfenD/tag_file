@@ -3,19 +3,17 @@ package file_test
 import (
 	"testing"
 
-	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
+	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/service/file"
-	"github.com/XingfenD/tag_file/pkg/storage"
+	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
 // 存量修复门：0.14.1 之前扫入的裸扩展名类型（musl 容器没有 /etc/mime.types 时
 // mime.TypeByExtension 落空的产物）必须在启动时被重算成规范 MIME 型；
 // 已经是 MIME 型的、以及兜底表外合法的裸扩展名（如 .md）一律不许碰。
 func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
-
-	repo := repoFile.NewRepository()
+	a := app.New(testdb.New(t))
+	repo := a.FileRepo
 	seed := []struct{ path, typ string }{
 		{"vid/clip.mp4", ".mp4"},
 		{"vid/clip.mov", ".mov"},
@@ -28,7 +26,7 @@ func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 		}
 	}
 
-	if err := file.RepairFileTypes(storage.GetDB()); err != nil {
+	if err := file.RepairFileTypes(a.DB); err != nil {
 		t.Fatalf("repair: %v", err)
 	}
 
@@ -49,7 +47,7 @@ func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 	}
 
 	// 幂等：再跑一遍不得报错，也不得再改动任何行
-	if err := file.RepairFileTypes(storage.GetDB()); err != nil {
+	if err := file.RepairFileTypes(a.DB); err != nil {
 		t.Fatalf("second repair: %v", err)
 	}
 }

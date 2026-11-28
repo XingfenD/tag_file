@@ -8,19 +8,20 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
-	"github.com/XingfenD/tag_file/pkg/storage"
 	"gorm.io/gorm"
 )
 
 type Service struct {
 	tagRepo      *repoTag.Repository
 	tagGroupRepo *repoTagGroup.Repository
+	db           *gorm.DB
 }
 
-func NewService() *Service {
+func NewService(tagRepo *repoTag.Repository, tagGroupRepo *repoTagGroup.Repository, db *gorm.DB) *Service {
 	return &Service{
-		tagRepo:      repoTag.NewRepository(),
-		tagGroupRepo: repoTagGroup.NewRepository(),
+		tagRepo:      tagRepo,
+		tagGroupRepo: tagGroupRepo,
+		db:           db,
 	}
 }
 
@@ -292,7 +293,7 @@ func (s *Service) loadTagsForFiles(files []model.File) ([]FileWithTags, error) {
 
 // buildSearchQuery recursively builds a GORM query from a SearchQuery.
 func (s *Service) buildSearchQuery(q SearchQuery) (*gorm.DB, error) {
-	db := storage.GetDB().Model(&model.File{})
+	db := s.db.Model(&model.File{})
 	return s.applyConditions(db, q.Logic, q.Conditions)
 }
 
@@ -304,7 +305,7 @@ func (s *Service) applyConditions(db *gorm.DB, logic string, conditions []Search
 	var clauses []*gorm.DB
 	for _, c := range conditions {
 		if c.IsGroup() {
-			sub, err := s.applyConditions(storage.GetDB().Model(&model.File{}), c.Logic, c.Conditions)
+			sub, err := s.applyConditions(s.db.Model(&model.File{}), c.Logic, c.Conditions)
 			if err != nil {
 				return nil, err
 			}
@@ -366,7 +367,7 @@ func tagAbsenceClause(db *gorm.DB, op string) *gorm.DB {
 // buildLeafCondition returns nil only together with an error, so a condition
 // can never be dropped from the query unnoticed.
 func (s *Service) buildLeafCondition(c SearchCondition) (*gorm.DB, error) {
-	db := storage.GetDB().Model(&model.File{})
+	db := s.db.Model(&model.File{})
 
 	switch c.Type {
 	case "filename":
@@ -389,7 +390,7 @@ func (s *Service) buildLeafCondition(c SearchCondition) (*gorm.DB, error) {
 		if len(tagIDs) == 0 {
 			return tagAbsenceClause(db, c.Op), nil
 		}
-		sub := storage.GetDB().Table("tag_group_tags").Select("DISTINCT file_id").Where("tag_id IN ?", tagIDs)
+		sub := s.db.Table("tag_group_tags").Select("DISTINCT file_id").Where("tag_id IN ?", tagIDs)
 		if c.Op == "has" {
 			return db.Where("file_id IN (?)", sub), nil
 		}
@@ -404,7 +405,7 @@ func (s *Service) buildLeafCondition(c SearchCondition) (*gorm.DB, error) {
 			return tagAbsenceClause(db, c.Op), nil
 		}
 		val, _ := c.Value.(string)
-		sub := storage.GetDB().Table("tag_group_tags").Select("DISTINCT file_id").
+		sub := s.db.Table("tag_group_tags").Select("DISTINCT file_id").
 			Where("tag_id IN ? AND tag_value = ?", tagIDs, val)
 		if c.Op == "has" {
 			return db.Where("file_id IN (?)", sub), nil

@@ -25,17 +25,22 @@ var db *gorm.DB
 // another query through the same *gorm.DB.
 const busyTimeoutDSN = "?_pragma=busy_timeout(5000)"
 
-func InitDB(dbPath string) error {
+func Open(dbPath string) (*gorm.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
-		return err
+		return nil, err
 	}
-	var err error
-	db, err = gorm.Open(sqlite.Open(dbPath+busyTimeoutDSN), &gorm.Config{
+	return gorm.Open(sqlite.Open(dbPath+busyTimeoutDSN), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
+}
+
+func InitDB(dbPath string) error {
+	// Open the directory before the global is set, so a failed Open leaves no half-assigned handle.
+	opened, err := Open(dbPath)
 	if err != nil {
 		return err
 	}
+	db = opened
 	log.Println("Database initialized successfully")
 	return nil
 }

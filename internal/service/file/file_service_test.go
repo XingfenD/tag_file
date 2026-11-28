@@ -1,42 +1,21 @@
 package file_test
 
 import (
-	"os"
 	"testing"
 
-	"github.com/XingfenD/tag_file/internal/model"
-	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
-	"github.com/XingfenD/tag_file/internal/service/file"
-	"github.com/XingfenD/tag_file/pkg/storage"
+	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
-func setupTestDB(t *testing.T) func() {
-	t.Helper()
-	dbPath := ".tag_file_test.db"
-	os.Remove(dbPath)
-	if err := storage.InitDB(dbPath); err != nil {
-		t.Fatalf("init db: %v", err)
-	}
-	if err := storage.GetDB().AutoMigrate(
-		&model.File{}, &model.TagGroup{}, &model.TagGroupTag{}, &model.TagCategory{}, &model.Tag{}, &model.TagValue{},
-		&model.Config{}, &model.AITask{}, &model.AISuggestion{}, &model.AIFrameOutput{},
-	); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	return func() { os.Remove(dbPath) }
-}
-
 func TestFileService_SetFileTagDone(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
-
-	repo := repoFile.NewRepository()
+	a := app.New(testdb.New(t))
+	repo := a.FileRepo
 	f, err := repo.Create().SetPath("a/b.jpg").SetName("b.jpg").Exec()
 	if err != nil {
 		t.Fatalf("create file: %v", err)
 	}
 
-	svc := file.NewService()
+	svc := a.File
 
 	if _, err := svc.SetFileTagDone("missing.jpg", true); err == nil {
 		t.Fatal("expected error for unregistered file")

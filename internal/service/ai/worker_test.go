@@ -16,11 +16,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
-	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
-	configSvc "github.com/XingfenD/tag_file/internal/service/config"
-	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
-	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
-	"github.com/XingfenD/tag_file/pkg/storage"
 	gormLogger "gorm.io/gorm/logger"
 )
 
@@ -177,16 +172,13 @@ const matchedJSON = `{"tags":[{"category":"主体","tag":"猫","value":"橘色"}
 //
 // The chdir is what makes the pipeline testable at all: File.FilePath is relative to
 // the working directory (which is what processTask resolves it against, because the
-// WebUI chdirs into the scan root), and setupTestDB opens a relative path too, so
-// moving first keeps both the media files and the sqlite file inside a directory Go
-// deletes again. t.TempDir comes before the chdir and the chdir before setupTestDB
-// because cleanups run LIFO: the database is removed inside the temporary directory,
-// then the working directory is restored, then the directory goes away.
+// WebUI chdirs into the scan root), so the media files the worker reads live in
+// a directory Go deletes again afterwards.
 func workerFixture(t *testing.T) {
 	t.Helper()
 	t.Chdir(t.TempDir())
-	t.Cleanup(setupTestDB(t))
-	if err := configSvc.NewService().Set(ai.KeyOllamaModel, "qwen2.5vl:7b"); err != nil {
+	setupTestDB(t)
+	if err := newConfigSvc().Set(ai.KeyOllamaModel, "qwen2.5vl:7b"); err != nil {
 		t.Fatalf("seed ollama_model: %v", err)
 	}
 }
@@ -199,10 +191,10 @@ func workerFixture(t *testing.T) {
 // prompt nondeterministic).
 func seedTagLibrary(t *testing.T) *model.Tag {
 	t.Helper()
-	if _, err := categorySvc.NewService().AddCategory("主体", ""); err != nil {
+	if _, err := newCategorySvc().AddCategory("主体", ""); err != nil {
 		t.Fatalf("add category: %v", err)
 	}
-	tag, err := tagSvc.NewService().AddTag("主体", "猫", "", "")
+	tag, err := newTagSvc().AddTag("主体", "猫", "", "")
 	if err != nil {
 		t.Fatalf("add tag: %v", err)
 	}
@@ -235,7 +227,7 @@ func newestTask(t *testing.T, fileID uint) *model.AITask {
 // instead of failing the test, because the next poll resolves it.
 func statusOf(t *testing.T, fileID uint) string {
 	t.Helper()
-	tasks, _, err := repoAI.NewRepository().ListTasks().ByFileID(fileID).Exec()
+	tasks, _, err := repoAI.NewRepository(testDB).ListTasks().ByFileID(fileID).Exec()
 	if err != nil || len(tasks) == 0 {
 		return ""
 	}
@@ -245,7 +237,7 @@ func statusOf(t *testing.T, fileID uint) string {
 // pendingOf loads the unreviewed suggestions of one file, oldest first.
 func pendingOf(t *testing.T, fileID uint) []model.AISuggestion {
 	t.Helper()
-	items, _, err := repoAI.NewRepository().ListSuggestions().ByFileID(fileID).ByStatus(ai.ReviewPending).Exec()
+	items, _, err := repoAI.NewRepository(testDB).ListSuggestions().ByFileID(fileID).ByStatus(ai.ReviewPending).Exec()
 	if err != nil {
 		t.Fatalf("list suggestions: %v", err)
 	}
@@ -371,7 +363,7 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 	frameRed := encodeFrame(t, tintRed, bandBrightness(0b0000_1111))
 	frameBlue := encodeFrame(t, tintBlue, bandBrightness(0b1111_0000))
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	// Three frames, two of them byte-identical: the task's frame count is what the
 	// dedupe filter kept, so it proves both Extract and FilterSimilarFrames ran.
@@ -457,7 +449,7 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 	logs := captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	// Stopping before starting is a no-op, and it must stay one that spends
 	// nothing: there is no live run to stop, and the real shutdown further
@@ -536,7 +528,7 @@ func TestWorker_RestartMarksRunningFailedAndResumesQueued(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 	client := &fakeClient{out: matchedJSON}
@@ -573,7 +565,7 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 
 	const dwell = 20 * time.Millisecond
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 	// The fourth call (index 3) is the one the shutdown phase parks inside
@@ -676,11 +668,11 @@ func TestWorker_EmptyModelConfigFails(t *testing.T) {
 	logs := captureLogs(t)
 	seedTagLibrary(t)
 	// 用户把模型名清空了(配置页可以做到的事)。
-	if err := configSvc.NewService().Set(ai.KeyOllamaModel, ""); err != nil {
+	if err := newConfigSvc().Set(ai.KeyOllamaModel, ""); err != nil {
 		t.Fatalf("clear ollama_model: %v", err)
 	}
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 	client := &fakeClient{out: matchedJSON}
@@ -721,7 +713,7 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 
@@ -806,7 +798,7 @@ func TestWorker_StartStopStart(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 	client := &fakeClient{out: matchedJSON}
@@ -870,11 +862,11 @@ func TestWorker_RebuildsClientFromSettingsPerTask(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 
-	config := configSvc.NewService()
+	config := newConfigSvc()
 	oldPort := closedLocalPort(t)
 	if err := config.Set(ai.KeyOllamaURL, "http://127.0.0.1:"+oldPort); err != nil {
 		t.Fatalf("set ollama_url: %v", err)
@@ -943,7 +935,7 @@ func TestWorker_OversizedSuggestionSetIsTruncatedAndReported(t *testing.T) {
 	// above the boundary they would have been split across batches at 100.
 	payload := tagsPayload("标签", 60)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 	client := &fakeClient{out: payload}
@@ -986,7 +978,7 @@ func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := threeFrameVideo(t, svc)
 	client := &perFrameClient{fallback: matchedJSON}
@@ -1029,7 +1021,7 @@ func TestWorker_PartialFrameFailureStillDone(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := threeFrameVideo(t, svc)
 	client := &perFrameClient{fallback: matchedJSON, errs: map[int]error{2: errors.New("模型抽风")}}
@@ -1063,7 +1055,7 @@ func TestWorker_AllFramesFail(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := threeFrameVideo(t, svc)
 	svc.Client = &fakeClient{err: errors.New("模型不可达")}
@@ -1094,7 +1086,7 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	// 不用 threeFrameVideo: 这个测试钉的是两帧 × 40 条, 帧数不能被 helper 钉死成三。
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
@@ -1129,7 +1121,7 @@ func TestWorker_BadJSONOnOneFrameIsolated(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := threeFrameVideo(t, svc)
 	client := &perFrameClient{fallback: matchedJSON, outs: map[int]string{2: "这不是 JSON"}}
@@ -1164,7 +1156,7 @@ func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 	before := tagNames(t)
 	categoriesBefore := categoryNames(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 	// suggestionsJSON names 主体/猫 (in the library) and 材质/皮革 (invented): the two
@@ -1189,14 +1181,14 @@ func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 		t.Errorf("分类列表被识别改写了: 之前 %v, 之后 %v", categoriesBefore, got)
 	}
 
-	file, err := fileSvc.NewService().FindByID(picture.FileID)
+	file, err := newFileSvc().FindByID(picture.FileID)
 	if err != nil {
 		t.Fatalf("find file: %v", err)
 	}
 	if file.TagCnt != 0 {
 		t.Errorf("File.TagCnt = %d, want 0 (识别不该动这个计数器)", file.TagCnt)
 	}
-	groups, err := fileSvc.NewService().ListGroups(file.FilePath)
+	groups, err := newFileSvc().ListGroups(file.FilePath)
 	if err != nil {
 		t.Fatalf("list groups: %v", err)
 	}
@@ -1212,7 +1204,7 @@ func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 // diff them across a run.
 func tagNames(t *testing.T) []string {
 	t.Helper()
-	tags, _, err := tagSvc.NewService().ListTags("", 0, 0)
+	tags, _, err := newTagSvc().ListTags("", 0, 0)
 	if err != nil {
 		t.Fatalf("list tags: %v", err)
 	}
@@ -1225,7 +1217,7 @@ func tagNames(t *testing.T) []string {
 
 func categoryNames(t *testing.T) []string {
 	t.Helper()
-	categories, _, err := categorySvc.NewService().ListCategories(0, 0)
+	categories, _, err := newCategorySvc().ListCategories(0, 0)
 	if err != nil {
 		t.Fatalf("list categories: %v", err)
 	}
@@ -1262,7 +1254,7 @@ func TestWorker_PanicFailsTaskAndKeepsWorkerAlive(t *testing.T) {
 	logs := captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 	svc.Client = &panicOnceClient{out: matchedJSON, panicOn: map[int]bool{1: true}}
@@ -1312,7 +1304,7 @@ func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
 
 	// No StartWorker: nothing owns the running row, which is exactly the state a
 	// restart sweep did not reach (a long-lived process, or a failed failure write).
-	svc := ai.NewService()
+	svc := newAISvc()
 	if err := svc.RetryTask(stuck.TaskID); err != nil {
 		t.Fatalf("重试中断的 running 任务: %v", err)
 	}
@@ -1347,7 +1339,7 @@ func TestRetryTask_RefusesLiveRunningTask(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 	hold := make(chan struct{})
@@ -1417,7 +1409,7 @@ func (c *statementCounter) count() int {
 // installStatementCounter points the DB at a counter for the rest of one test.
 func installStatementCounter(t *testing.T, fragment string) *statementCounter {
 	t.Helper()
-	db := storage.GetDB()
+	db := testDB
 	previous := db.Logger
 	counter := &statementCounter{Interface: gormLogger.Default.LogMode(gormLogger.Silent), fragment: fragment}
 	db.Logger = counter
@@ -1441,7 +1433,7 @@ func TestWorker_CutsTheAnswerBeforeMatchingIt(t *testing.T) {
 
 	lookups := installStatementCounter(t, "FROM `tags`")
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 	svc.Client = &fakeClient{out: payload}
@@ -1504,12 +1496,12 @@ func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 			workerFixture(t)
 			logs := captureLogs(t)
 			seedTagLibrary(t)
-			if err := configSvc.NewService().Set(ai.KeyProvider, tc.provider); err != nil {
+			if err := newConfigSvc().Set(ai.KeyProvider, tc.provider); err != nil {
 				t.Fatalf("set ai_provider: %v", err)
 			}
 			// 该端点的模型名默认 ""（未配置），无需再清空。
 
-			svc := ai.NewService()
+			svc := newAISvc()
 			defer svc.StopWorker()
 			svc.Extractor = fakeExtractor{}
 			client := &fakeClient{out: matchedJSON}
@@ -1549,10 +1541,10 @@ func TestWorker_ProviderDispatchFollowsConfig(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
-	config := configSvc.NewService()
+	config := newConfigSvc()
 	set := func(key, value string) {
 		t.Helper()
 		if err := config.Set(key, value); err != nil {

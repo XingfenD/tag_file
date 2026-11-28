@@ -1,28 +1,19 @@
 package search_test
 
 import (
-	"path/filepath"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
+	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 	"github.com/XingfenD/tag_file/internal/service/search"
-	"github.com/XingfenD/tag_file/pkg/storage"
+	"github.com/XingfenD/tag_file/internal/testdb"
 	"gorm.io/gorm"
 )
 
-// storage 是进程级单例，测试之间不得并行。
-func setupSearchDB(t *testing.T) {
+func setupSearchDB(t *testing.T) *search.Service {
 	t.Helper()
-	if err := storage.InitDB(filepath.Join(t.TempDir(), "search.db")); err != nil {
-		t.Fatalf("init db: %v", err)
-	}
-	if err := storage.GetDB().AutoMigrate(
-		&model.File{}, &model.TagGroup{}, &model.TagGroupTag{},
-		&model.TagCategory{}, &model.Tag{}, &model.TagValue{}, &model.Config{},
-	); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	db := storage.GetDB()
+	db := testdb.New(t)
 	must(t, db, &model.TagCategory{CategoryName: "类型"})
 	var cat model.TagCategory
 	if err := db.Where("category_name = ?", "类型").First(&cat).Error; err != nil {
@@ -39,6 +30,8 @@ func setupSearchDB(t *testing.T) {
 	group := model.TagGroup{FileID: tagged.FileID, GroupName: "default", IsDefault: true}
 	must(t, db, &group)
 	must(t, db, &model.TagGroupTag{GroupID: group.GroupID, FileID: tagged.FileID, TagID: tag.TagID})
+
+	return search.NewService(repoTag.NewRepository(db), repoTagGroup.NewRepository(db), db)
 }
 
 func must(t *testing.T, db *gorm.DB, v any) {
@@ -60,8 +53,7 @@ func resultPaths(t *testing.T, files []search.FileWithTags) []string {
 // An unresolvable tag has to constrain the result, not vanish from the WHERE
 // clause: a dropped "has" condition silently turns into "every file matches".
 func TestSearchByQuery_UnknownTagHas_ReturnsNoFiles(t *testing.T) {
-	setupSearchDB(t)
-	svc := search.NewService()
+	svc := setupSearchDB(t)
 
 	got, err := svc.SearchByQuery(search.SearchQuery{
 		Logic: "and",
@@ -91,8 +83,7 @@ func TestSearchByQuery_UnknownTagHas_ReturnsNoFiles(t *testing.T) {
 }
 
 func TestSearchByQuery_UnknownTagNotHas_ReturnsAllFiles(t *testing.T) {
-	setupSearchDB(t)
-	svc := search.NewService()
+	svc := setupSearchDB(t)
 
 	got, err := svc.SearchByQuery(search.SearchQuery{
 		Logic: "and",
@@ -110,8 +101,7 @@ func TestSearchByQuery_UnknownTagNotHas_ReturnsAllFiles(t *testing.T) {
 
 // An unknown tag inside a group must not take its sibling conditions with it.
 func TestSearchByQuery_UnknownTagInGroup_StillConstrainsSiblings(t *testing.T) {
-	setupSearchDB(t)
-	svc := search.NewService()
+	svc := setupSearchDB(t)
 
 	got, err := svc.SearchByQuery(search.SearchQuery{
 		Logic: "and",
@@ -134,8 +124,7 @@ func TestSearchByQuery_UnknownTagInGroup_StillConstrainsSiblings(t *testing.T) {
 }
 
 func TestSearchByQuery_UnknownTagValue_ReturnsNoFiles(t *testing.T) {
-	setupSearchDB(t)
-	svc := search.NewService()
+	svc := setupSearchDB(t)
 
 	got, err := svc.SearchByQuery(search.SearchQuery{
 		Logic: "and",
@@ -154,8 +143,7 @@ func TestSearchByQuery_UnknownTagValue_ReturnsNoFiles(t *testing.T) {
 // A malformed operand is the caller's mistake and has to come back as an
 // error rather than an unconstrained query.
 func TestSearchByQuery_BadDate_IsAnError(t *testing.T) {
-	setupSearchDB(t)
-	svc := search.NewService()
+	svc := setupSearchDB(t)
 
 	_, err := svc.SearchByQuery(search.SearchQuery{
 		Logic: "and",
@@ -169,8 +157,7 @@ func TestSearchByQuery_BadDate_IsAnError(t *testing.T) {
 }
 
 func TestSearchByQuery_EmptyExtList_IsAnError(t *testing.T) {
-	setupSearchDB(t)
-	svc := search.NewService()
+	svc := setupSearchDB(t)
 
 	_, err := svc.SearchByQuery(search.SearchQuery{
 		Logic: "and",
@@ -185,8 +172,7 @@ func TestSearchByQuery_EmptyExtList_IsAnError(t *testing.T) {
 
 // Guards the happy paths the rejections above must not break.
 func TestSearchByQuery_KnownConditions_StillFilter(t *testing.T) {
-	setupSearchDB(t)
-	svc := search.NewService()
+	svc := setupSearchDB(t)
 
 	got, err := svc.SearchByQuery(search.SearchQuery{
 		Logic: "and",
@@ -219,8 +205,7 @@ func TestSearchByQuery_KnownConditions_StillFilter(t *testing.T) {
 // Paged search must return both an accurate total and the requested page rows
 // from the same query build, not a count-shaped second execution.
 func TestSearchByQueryPaged_TotalAndRows(t *testing.T) {
-	setupSearchDB(t)
-	svc := search.NewService()
+	svc := setupSearchDB(t)
 
 	files, total, err := svc.SearchByQueryPaged(search.SearchQuery{
 		Logic: "and",

@@ -29,7 +29,7 @@ func seedFile(t *testing.T, path string, tagCnt int, done bool) *model.File {
 
 func TestRandomFile_DefaultScopeSkipsDone(t *testing.T) {
 	setupWorkspace(t)
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	seedFile(t, "done.txt", 2, true)
 	want := seedFile(t, "todo.txt", 0, false)
 
@@ -49,7 +49,7 @@ func TestRandomFile_DefaultScopeSkipsDone(t *testing.T) {
 
 func TestRandomFile_UntaggedScopeSkipsTagged(t *testing.T) {
 	setupWorkspace(t)
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	seedFile(t, "tagged.txt", 3, false)
 	want := seedFile(t, "bare.txt", 0, false)
 
@@ -66,7 +66,7 @@ func TestRandomFile_UntaggedScopeSkipsTagged(t *testing.T) {
 
 func TestRandomFile_ExcludeShrinksPool(t *testing.T) {
 	setupWorkspace(t)
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	a := seedFile(t, "a.txt", 0, false)
 	b := seedFile(t, "b.txt", 0, false)
 	c := seedFile(t, "c.txt", 0, false)
@@ -85,7 +85,7 @@ func TestRandomFile_ExcludeShrinksPool(t *testing.T) {
 
 func TestRandomFile_ExhaustedRedrawsFromScope(t *testing.T) {
 	setupWorkspace(t)
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	a := seedFile(t, "a.txt", 0, false)
 	b := seedFile(t, "b.txt", 0, false)
 
@@ -109,7 +109,7 @@ func TestRandomFile_ExhaustedRedrawsFromScope(t *testing.T) {
 
 func TestRandomFile_EmptyScopeReturnsNil(t *testing.T) {
 	setupWorkspace(t)
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	seedFile(t, "done.txt", 1, true)
 
 	pick, err := svc.RandomFile(file.ScopeTodo, nil)
@@ -123,7 +123,7 @@ func TestRandomFile_EmptyScopeReturnsNil(t *testing.T) {
 
 func TestRandomFile_InvalidScopeErrors(t *testing.T) {
 	setupWorkspace(t)
-	if _, err := file.NewService().RandomFile("nonsense", nil); err == nil {
+	if _, err := workspaceSvc(t).RandomFile("nonsense", nil); err == nil {
 		t.Error("expected an error for an unknown scope")
 	}
 }
@@ -133,7 +133,7 @@ func TestRandomFile_InvalidScopeErrors(t *testing.T) {
 // candidate has probability (2/3)^40 ≈ 9e-8, far below any plausible flake rate.
 func TestRandomFile_DrawsVary(t *testing.T) {
 	setupWorkspace(t)
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	seedFile(t, "a.txt", 0, false)
 	seedFile(t, "b.txt", 0, false)
 	seedFile(t, "c.txt", 0, false)

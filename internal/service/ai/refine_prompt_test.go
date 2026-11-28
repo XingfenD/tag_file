@@ -5,8 +5,6 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
-	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 )
 
 // Task 5 的提示词拆分测试。与 parse_test.go 同包 (ai) 而不是 ai_test:
@@ -19,8 +17,8 @@ import (
 // AddTag + AddTagValue), 让提取前后的 BuildPrompt 输出与整理提示词都落在同一份数据上。
 func seedRefineLibrary(t *testing.T) {
 	t.Helper()
-	catSvc := categorySvc.NewService()
-	tagService := tagSvc.NewService()
+	catSvc := newPromptCategorySvc()
+	tagService := newPromptTagSvc()
 	if _, err := catSvc.AddCategory("场景内容", ""); err != nil {
 		t.Fatalf("add category 场景内容: %v", err)
 	}
@@ -46,11 +44,10 @@ func seedRefineLibrary(t *testing.T) {
 // 抽取前后同一 seed 下提示词的逐字节 diff)。任何空白、小节顺序或段落归属的移动
 // 都会在这里失败, 而不是靠肉眼比对。
 func TestBuildPrompt_UnchangedAfterExtract(t *testing.T) {
-	cleanup := setupTagLibraryDB(t)
-	defer cleanup()
+	setupTagLibraryDB(t)
 	seedRefineLibrary(t)
 
-	prompt, err := NewService().BuildPrompt()
+	prompt, err := newPromptSvc().BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
@@ -69,7 +66,7 @@ func TestBuildPrompt_UnchangedAfterExtract(t *testing.T) {
 
 	// 抽取的接缝本身: head + "\n\n" + 库段落 + "\n" + rules + "\n" 拼回完整提示词,
 	// 钉住 renderPromptLibrary 的边界 (从 promptCategories 起、到最后一条标签路径止)。
-	library, err := NewService().renderPromptLibrary()
+	library, err := newPromptSvc().renderPromptLibrary()
 	if err != nil {
 		t.Fatalf("renderPromptLibrary: %v", err)
 	}
@@ -88,8 +85,7 @@ func TestBuildPrompt_UnchangedAfterExtract(t *testing.T) {
 // TestBuildRefinePrompt 钉住整理提示词的语义: 标签库照常在场、逐帧原文带
 // 「第 %d 帧:」标签且 FrameIndex 用原值、契约原样引用, 以及归一/合并/不凭空添加。
 func TestBuildRefinePrompt(t *testing.T) {
-	cleanup := setupTagLibraryDB(t)
-	defer cleanup()
+	setupTagLibraryDB(t)
 	seedRefineLibrary(t)
 
 	frames := []model.AIFrameOutput{
@@ -97,7 +93,7 @@ func TestBuildRefinePrompt(t *testing.T) {
 		{FrameIndex: 5, RawText: "日落时分的海滩, 远处有一艘船。"},
 	}
 
-	prompt, err := NewService().BuildRefinePrompt(frames)
+	prompt, err := newPromptSvc().BuildRefinePrompt(frames)
 	if err != nil {
 		t.Fatalf("BuildRefinePrompt: %v", err)
 	}

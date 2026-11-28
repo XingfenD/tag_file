@@ -1,38 +1,20 @@
 package ai_test
 
 import (
-	"os"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
-	"github.com/XingfenD/tag_file/pkg/storage"
+	"github.com/XingfenD/tag_file/internal/testdb"
 )
-
-func setupTestDB(t *testing.T) func() {
-	t.Helper()
-	dbPath := ".tag_file_test.db"
-	os.Remove(dbPath)
-	if err := storage.InitDB(dbPath); err != nil {
-		t.Fatalf("init db: %v", err)
-	}
-	if err := storage.GetDB().AutoMigrate(
-		&model.File{}, &model.TagGroup{}, &model.TagGroupTag{}, &model.TagCategory{}, &model.Tag{}, &model.TagValue{},
-		&model.Config{}, &model.AITask{}, &model.AISuggestion{}, &model.AIFrameOutput{},
-	); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	return func() { os.Remove(dbPath) }
-}
 
 // The refine pipeline keeps every raw frame answer and marks a re-run task via
 // ai_tasks, so both the table and the two columns have to exist before a worker
 // starts writing them.
 func TestAutoMigrate_FrameOutputTable(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	db := testdb.New(t)
 
-	m := storage.GetDB().Migrator()
+	m := db.Migrator()
 	if !m.HasTable(&model.AIFrameOutput{}) {
 		t.Fatal("expected ai_frame_outputs table")
 	}
@@ -44,10 +26,9 @@ func TestAutoMigrate_FrameOutputTable(t *testing.T) {
 }
 
 func TestAITaskRepo_ClaimNextQueued(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	db := testdb.New(t)
 
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(db)
 	first := &model.AITask{FileID: 1, Status: "queued"}
 	second := &model.AITask{FileID: 2, Status: "queued"}
 	if err := repo.CreateTask(first); err != nil {
@@ -104,10 +85,9 @@ func TestAITaskRepo_ClaimNextQueued(t *testing.T) {
 }
 
 func TestAITaskRepo_FailRunning(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	db := testdb.New(t)
 
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(db)
 	running := &model.AITask{FileID: 1, Status: "running", Error: "半截错误"}
 	queued := &model.AITask{FileID: 2, Status: "queued"}
 	if err := repo.CreateTask(running); err != nil {
@@ -148,10 +128,9 @@ func TestAITaskRepo_FailRunning(t *testing.T) {
 }
 
 func TestAITaskRepo_UpdateTask(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	db := testdb.New(t)
 
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(db)
 	task := &model.AITask{FileID: 1, Status: "queued", Error: "旧错误"}
 	if err := repo.CreateTask(task); err != nil {
 		t.Fatalf("create task: %v", err)
@@ -185,10 +164,9 @@ func TestAITaskRepo_UpdateTask(t *testing.T) {
 }
 
 func TestAISuggestionRepo_ListAndCountPending(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	db := testdb.New(t)
 
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(db)
 	const fileA, fileB, taskID uint = 1, 2, 7
 	items := []model.AISuggestion{
 		{
@@ -295,10 +273,9 @@ func TestAISuggestionRepo_ListAndCountPending(t *testing.T) {
 }
 
 func TestAISuggestionRepo_UpdateSuggestion(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	db := testdb.New(t)
 
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(db)
 	items := []model.AISuggestion{{
 		TaskID: 1, FileID: 1, CategoryName: "服饰", TagName: "裤子", TagValue: "黑色",
 		FinalCategoryName: "服饰", FinalTagName: "裤子", FinalValue: "黑色", ReviewStatus: "pending",
@@ -361,10 +338,9 @@ func TestAISuggestionRepo_UpdateSuggestion(t *testing.T) {
 }
 
 func TestFrameOutput_CreateAndList(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	db := testdb.New(t)
 
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(db)
 	task := &model.AITask{FileID: 1, Status: "completed"}
 	if err := repo.CreateTask(task); err != nil {
 		t.Fatalf("create task: %v", err)
@@ -412,10 +388,9 @@ func TestFrameOutput_CreateAndList(t *testing.T) {
 }
 
 func TestRawCountsBySource(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	db := testdb.New(t)
 
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(db)
 	first := &model.AITask{FileID: 1, Status: "completed"}
 	second := &model.AITask{FileID: 2, Status: "completed"}
 	if err := repo.CreateTask(first); err != nil {
@@ -462,10 +437,9 @@ func TestRawCountsBySource(t *testing.T) {
 }
 
 func TestDeleteTask_CascadesFrameOutputs(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	db := testdb.New(t)
 
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(db)
 	task := &model.AITask{FileID: 1, Status: "completed"}
 	if err := repo.CreateTask(task); err != nil {
 		t.Fatalf("create task: %v", err)
@@ -536,10 +510,9 @@ func TestDeleteTask_CascadesFrameOutputs(t *testing.T) {
 }
 
 func TestUpdateTask_SetRefineStatus(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	db := testdb.New(t)
 
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(db)
 	task := &model.AITask{FileID: 1, Status: "completed", Error: "旧错误"}
 	if err := repo.CreateTask(task); err != nil {
 		t.Fatalf("create task: %v", err)
@@ -561,10 +534,9 @@ func TestUpdateTask_SetRefineStatus(t *testing.T) {
 }
 
 func TestAISuggestionRepo_DeletePendingByFile(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	db := testdb.New(t)
 
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(db)
 	const fileA, fileB uint = 1, 2
 	items := []model.AISuggestion{
 		{TaskID: 1, FileID: fileA, CategoryName: "服饰", TagName: "裤子", FinalCategoryName: "服饰", FinalTagName: "裤子", ReviewStatus: "pending"},

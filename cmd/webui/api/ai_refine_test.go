@@ -7,7 +7,6 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
-	"github.com/XingfenD/tag_file/pkg/storage"
 	"gorm.io/gorm"
 )
 
@@ -78,7 +77,7 @@ func wantStr(t *testing.T, m map[string]any, key, want string) {
 // 计数器就是无 N+1 的断言。
 func TestListAITasks_RefineFields(t *testing.T) {
 	r := newTestEngine(t)
-	db := storage.GetDB()
+	db := testDB
 
 	f := model.File{FilePath: "clip.mp4", FileName: "clip.mp4", FileType: "video/mp4"}
 	mustCreate(t, db, &f)
@@ -174,7 +173,7 @@ func TestListAITasks_RefineFields(t *testing.T) {
 // 成功则落一行指向源的 queued 新任务。
 func TestRefineEndpoint(t *testing.T) {
 	r := newTestEngine(t)
-	db := storage.GetDB()
+	db := testDB
 
 	f := model.File{FilePath: "clip.mp4", FileName: "clip.mp4", FileType: "video/mp4"}
 	mustCreate(t, db, &f)
@@ -237,7 +236,7 @@ func TestRefineEndpoint(t *testing.T) {
 // 未知 id 报「不存在」。
 func TestRawEndpoint(t *testing.T) {
 	r := newTestEngine(t)
-	db := storage.GetDB()
+	db := testDB
 
 	f := model.File{FilePath: "clip.mp4", FileName: "clip.mp4", FileType: "video/mp4"}
 	mustCreate(t, db, &f)

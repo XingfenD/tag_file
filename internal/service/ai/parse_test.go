@@ -2,16 +2,23 @@ package ai
 
 import (
 	"fmt"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
-	"github.com/XingfenD/tag_file/internal/model"
+	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
+	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
+	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
+	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
+	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
+	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
+	configSvc "github.com/XingfenD/tag_file/internal/service/config"
+	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
-	"github.com/XingfenD/tag_file/pkg/storage"
+	"github.com/XingfenD/tag_file/internal/testdb"
+	"gorm.io/gorm"
 )
 
 // These tests sit in the in-package test package (not ai_test like the six other
@@ -25,35 +32,43 @@ import (
 // the established shape of this repo (ai_test, tag_test, category_test, file_test
 // each carry their own); the shared-helper refactor is explicitly ruled out.
 
-// setupTagLibraryDB opens a fresh DB for the prompt and the matcher. The AutoMigrate
-// list is kept byte-identical to ai_test's setupTestDB on purpose: three tables would
-// be enough for what this file touches, but a shorter copy drifts silently the day the
-// tag or category service starts reading another one.
-func setupTagLibraryDB(t *testing.T) func() {
+// promptTestDB is the database of the most recent setupTagLibraryDB; these tests
+// never run in parallel.
+var promptTestDB *gorm.DB
+
+func setupTagLibraryDB(t *testing.T) {
 	t.Helper()
-	dbPath := ".tag_file_test.db"
-	os.Remove(dbPath)
-	if err := storage.InitDB(dbPath); err != nil {
-		t.Fatalf("init db: %v", err)
-	}
-	if err := storage.GetDB().AutoMigrate(
-		&model.File{}, &model.TagGroup{}, &model.TagGroupTag{}, &model.TagCategory{}, &model.Tag{}, &model.TagValue{},
-		&model.Config{}, &model.AITask{}, &model.AISuggestion{}, &model.AIFrameOutput{},
-	); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	return func() { os.Remove(dbPath) }
+	promptTestDB = testdb.New(t)
+}
+
+func newPromptCategorySvc() *categorySvc.Service {
+	return categorySvc.NewService(repoCategory.NewRepository(promptTestDB), repoTag.NewRepository(promptTestDB))
+}
+
+func newPromptTagSvc() *tagSvc.Service {
+	return tagSvc.NewService(repoTag.NewRepository(promptTestDB), repoCategory.NewRepository(promptTestDB))
+}
+
+// newPromptSvc wires a full fresh Service, as each no-arg constructor used to.
+func newPromptSvc() *Service {
+	db := promptTestDB
+	return NewService(
+		repoAI.NewRepository(db),
+		fileSvc.NewService(repoFile.NewRepository(db), repoTag.NewRepository(db), repoCategory.NewRepository(db), repoConfig.NewRepository(db), repoTagGroup.NewRepository(db)),
+		newPromptTagSvc(),
+		newPromptCategorySvc(),
+		configSvc.NewService(repoConfig.NewRepository(db)),
+	)
 }
 
 // wantContract is the fixed output contract the prompt has to hand the model.
 const wantContract = `{"tags":[{"category":"<现有分类名>","tag":"<标签名>","value":"<可选,自由文本>"}]}`
 
 func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
-	cleanup := setupTagLibraryDB(t)
-	defer cleanup()
+	setupTagLibraryDB(t)
 
-	catSvc := categorySvc.NewService()
-	tagService := tagSvc.NewService()
+	catSvc := newPromptCategorySvc()
+	tagService := newPromptTagSvc()
 	seed := func(category, name, parent string) {
 		t.Helper()
 		if _, err := tagService.AddTag(category, name, "", parent); err != nil {
@@ -73,7 +88,7 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 		t.Fatalf("add tag value: %v", err)
 	}
 
-	prompt, err := NewService().BuildPrompt()
+	prompt, err := newPromptSvc().BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
@@ -124,11 +139,10 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 }
 
 func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
-	cleanup := setupTagLibraryDB(t)
-	defer cleanup()
+	setupTagLibraryDB(t)
 
-	catSvc := categorySvc.NewService()
-	tagService := tagSvc.NewService()
+	catSvc := newPromptCategorySvc()
+	tagService := newPromptTagSvc()
 	if _, err := catSvc.AddCategory("深度", ""); err != nil {
 		t.Fatalf("add category: %v", err)
 	}
@@ -141,7 +155,7 @@ func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 		parent = name
 	}
 
-	prompt, err := NewService().BuildPrompt()
+	prompt, err := newPromptSvc().BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
@@ -163,11 +177,10 @@ func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 // 链条刚好停在深度上限上的那一层(叶子标签在第 promptTagDepthLimit+1 层)时, 什么也没被
 // 截断, 所以「已截断」这行一个字都不该出现 —— 否则读提示词的人以为标签库比实际更大。
 func TestBuildPrompt_ExactlyAtDepthLimitHasNoTruncationMarker(t *testing.T) {
-	cleanup := setupTagLibraryDB(t)
-	defer cleanup()
+	setupTagLibraryDB(t)
 
-	catSvc := categorySvc.NewService()
-	tagService := tagSvc.NewService()
+	catSvc := newPromptCategorySvc()
+	tagService := newPromptTagSvc()
 	if _, err := catSvc.AddCategory("边界", ""); err != nil {
 		t.Fatalf("add category: %v", err)
 	}
@@ -180,7 +193,7 @@ func TestBuildPrompt_ExactlyAtDepthLimitHasNoTruncationMarker(t *testing.T) {
 		parent = name
 	}
 
-	prompt, err := NewService().BuildPrompt()
+	prompt, err := newPromptSvc().BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
@@ -195,10 +208,9 @@ func TestBuildPrompt_ExactlyAtDepthLimitHasNoTruncationMarker(t *testing.T) {
 
 // 空标签库(首次使用)也要给出可用的提示词: 两段清单写成「暂无」, 契约照常出现。
 func TestBuildPrompt_EmptyLibraryStillCarriesContract(t *testing.T) {
-	cleanup := setupTagLibraryDB(t)
-	defer cleanup()
+	setupTagLibraryDB(t)
 
-	prompt, err := NewService().BuildPrompt()
+	prompt, err := newPromptSvc().BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt on an empty library: %v", err)
 	}
@@ -413,11 +425,10 @@ func TestParseSuggestions_ClampsFieldsToColumnBudget(t *testing.T) {
 }
 
 func TestMatchTag_HitsOnlyWithinCategory(t *testing.T) {
-	cleanup := setupTagLibraryDB(t)
-	defer cleanup()
+	setupTagLibraryDB(t)
 
-	catSvc := categorySvc.NewService()
-	tagService := tagSvc.NewService()
+	catSvc := newPromptCategorySvc()
+	tagService := newPromptTagSvc()
 	for _, name := range []string{"动物", "植物"} {
 		if _, err := catSvc.AddCategory(name, ""); err != nil {
 			t.Fatalf("add category %s: %v", name, err)
@@ -431,7 +442,7 @@ func TestMatchTag_HitsOnlyWithinCategory(t *testing.T) {
 		t.Fatalf("add tag 植物/树: %v", err)
 	}
 
-	svc := NewService()
+	svc := newPromptSvc()
 
 	// 分类 A 有「猫」→ 命中, 返回的 id 就是 A 里那个标签的 id。
 	id, err := svc.matchTag("动物", "猫")

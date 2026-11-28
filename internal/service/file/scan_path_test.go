@@ -5,11 +5,19 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/bootstrap"
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/pkg/storage"
 )
+
+// workspaceSvc wires a service graph onto the database setupWorkspace opened,
+// the same way both binaries wire theirs.
+func workspaceSvc(t *testing.T) *file.Service {
+	t.Helper()
+	return app.New(storage.GetDB()).File
+}
 
 // setupWorkspace turns a throwaway directory into the tagging workspace and
 // makes it the process working directory, which is the basis every stored
@@ -67,7 +75,7 @@ func TestScanSubdir_StoresWorkspaceRelativePaths(t *testing.T) {
 	touch(t, filepath.Join("media", "a.jpg"))
 	touch(t, filepath.Join("media", "deep", "b.jpg"))
 
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	if _, err := svc.ScanDirectoryOptions("media", true); err != nil {
 		t.Fatalf("scan media: %v", err)
 	}
@@ -99,7 +107,7 @@ func TestScanSubdir_ThenScanRoot_DoesNotDuplicateRows(t *testing.T) {
 	touch(t, "top.jpg")
 	touch(t, filepath.Join("media", "a.jpg"))
 
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	if _, err := svc.ScanDirectoryOptions("media", true); err != nil {
 		t.Fatalf("scan media: %v", err)
 	}
@@ -118,7 +126,7 @@ func TestDiffSubdir_RecognisesIndexedFiles(t *testing.T) {
 	setupWorkspace(t)
 	touch(t, filepath.Join("media", "a.jpg"))
 
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	if _, err := svc.ScanDirectoryOptions("media", true); err != nil {
 		t.Fatalf("scan media: %v", err)
 	}
@@ -141,7 +149,7 @@ func TestScanOutsideWorkspace_IsRejected(t *testing.T) {
 	outside := t.TempDir()
 	touchAt(t, outside, "loose.jpg")
 
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	if _, err := svc.ScanDirectoryOptions(outside, true); err == nil {
 		t.Fatal("expected an error scanning outside the workspace, got nil")
 	}

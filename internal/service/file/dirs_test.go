@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/pkg/storage"
 )
 
@@ -46,7 +45,7 @@ func TestSuggestDirs_PrunesExcludedTrees(t *testing.T) {
 	}
 	setScanExclude(t, `^\.`, `^cache$`)
 
-	got, err := file.NewService().SuggestDirs(0)
+	got, err := workspaceSvc(t).SuggestDirs(0)
 	if err != nil {
 		t.Fatalf("SuggestDirs: %v", err)
 	}
@@ -63,7 +62,7 @@ func TestSuggestDirs_RespectsLimit(t *testing.T) {
 		mkdir(t, rel)
 	}
 
-	got, err := file.NewService().SuggestDirs(2)
+	got, err := workspaceSvc(t).SuggestDirs(2)
 	if err != nil {
 		t.Fatalf("SuggestDirs: %v", err)
 	}

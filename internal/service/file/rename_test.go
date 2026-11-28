@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/pkg/storage"
 )
 
@@ -23,7 +22,7 @@ func TestRenameFile_RejectsPathSeparators(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	f, err := svc.ImportFile("a.txt")
 	if err != nil {
 		t.Fatalf("import: %v", err)
@@ -72,7 +71,7 @@ func TestImportFile_OutsideCopy_GetsDefaultGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	f, err := svc.ImportFile(src)
 	if err != nil {
 		t.Fatalf("import: %v", err)

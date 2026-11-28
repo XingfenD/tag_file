@@ -6,17 +6,19 @@ import (
 	"io"
 	"strings"
 
-	"github.com/XingfenD/tag_file/pkg/storage"
+	"gorm.io/gorm"
 )
 
-type Service struct{}
+type Service struct {
+	db *gorm.DB
+}
 
-func NewService() *Service {
-	return &Service{}
+func NewService(db *gorm.DB) *Service {
+	return &Service{db: db}
 }
 
 func (s *Service) ExportToSQL(w io.Writer) error {
-	db := storage.GetDB()
+	db := s.db
 	rawDB, err := db.DB()
 	if err != nil {
 		return fmt.Errorf("获取数据库连接失败: %w", err)

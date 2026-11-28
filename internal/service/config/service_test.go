@@ -2,50 +2,45 @@ package config_test
 
 import (
 	"errors"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	_ "github.com/XingfenD/tag_file/internal/service/ai"
+	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	"github.com/XingfenD/tag_file/internal/service/config/schema"
-	"github.com/XingfenD/tag_file/pkg/storage"
+	"github.com/XingfenD/tag_file/internal/testdb"
+	"gorm.io/gorm"
 )
 
-// storage 是进程级单例，测试之间不得并行。
-func newTestService(t *testing.T) *configSvc.Service {
+func newTestService(t *testing.T) (*configSvc.Service, *gorm.DB) {
 	t.Helper()
-	if err := storage.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
-		t.Fatalf("init db: %v", err)
-	}
-	if err := storage.GetDB().AutoMigrate(&model.Config{}); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	return configSvc.NewService()
+	db := testdb.New(t)
+	return configSvc.NewService(repoConfig.NewRepository(db)), db
 }
 
-func rowExists(t *testing.T, key string) bool {
+func rowExists(t *testing.T, db *gorm.DB, key string) bool {
 	t.Helper()
 	var count int64
-	if err := storage.GetDB().Model(&model.Config{}).Where("config_name = ?", key).Count(&count).Error; err != nil {
+	if err := db.Model(&model.Config{}).Where("config_name = ?", key).Count(&count).Error; err != nil {
 		t.Fatalf("count %s: %v", key, err)
 	}
 	return count > 0
 }
 
-func rowValue(t *testing.T, key string) string {
+func rowValue(t *testing.T, db *gorm.DB, key string) string {
 	t.Helper()
 	var cfg model.Config
-	if err := storage.GetDB().Where("config_name = ?", key).First(&cfg).Error; err != nil {
+	if err := db.Where("config_name = ?", key).First(&cfg).Error; err != nil {
 		t.Fatalf("read %s: %v", key, err)
 	}
 	return cfg.ConfigValue
 }
 
 func TestSetValidatesKnownKey(t *testing.T) {
-	svc := newTestService(t)
+	svc, db := newTestService(t)
 
 	err := svc.Set("ai_max_frames", "201")
 	if err == nil {
@@ -54,7 +49,7 @@ func TestSetValidatesKnownKey(t *testing.T) {
 	if !strings.Contains(err.Error(), "ai_max_frames") {
 		t.Fatalf("错误应包含键名，实际为 %q", err.Error())
 	}
-	if rowExists(t, "ai_max_frames") {
+	if rowExists(t, db, "ai_max_frames") {
 		t.Fatalf("非法值不应写入库")
 	}
 
@@ -81,7 +76,7 @@ func TestSetValidatesKnownKey(t *testing.T) {
 }
 
 func TestSetUnknownKeyPassthrough(t *testing.T) {
-	svc := newTestService(t)
+	svc, _ := newTestService(t)
 
 	if err := svc.Set("my_custom_key", "任意值"); err != nil {
 		t.Fatalf("未知键应原样放行: %v", err)
@@ -92,7 +87,7 @@ func TestSetUnknownKeyPassthrough(t *testing.T) {
 }
 
 func TestUpdateValidatesKnownKey(t *testing.T) {
-	svc := newTestService(t)
+	svc, db := newTestService(t)
 
 	if err := svc.Set("ai_max_frames", "10"); err != nil {
 		t.Fatalf("seed ai_max_frames: %v", err)
@@ -100,13 +95,13 @@ func TestUpdateValidatesKnownKey(t *testing.T) {
 	if err := svc.Update("ai_max_frames", "abc"); err == nil {
 		t.Fatalf("Update(ai_max_frames, abc) 应返回错误")
 	}
-	if got := rowValue(t, "ai_max_frames"); got != "10" {
+	if got := rowValue(t, db, "ai_max_frames"); got != "10" {
 		t.Fatalf("非法 Update 后库值应仍为 10，实际为 %q", got)
 	}
 }
 
 func TestDeleteGuardsKnownKey(t *testing.T) {
-	svc := newTestService(t)
+	svc, db := newTestService(t)
 
 	if err := svc.Set("ollama_url", "http://127.0.0.1:11434"); err != nil {
 		t.Fatalf("seed ollama_url: %v", err)
@@ -118,7 +113,7 @@ func TestDeleteGuardsKnownKey(t *testing.T) {
 	if !strings.Contains(err.Error(), "恢复默认") {
 		t.Fatalf("错误应提示使用恢复默认，实际为 %q", err.Error())
 	}
-	if !rowExists(t, "ollama_url") {
+	if !rowExists(t, db, "ollama_url") {
 		t.Fatalf("被禁删的已知键行应仍在库中")
 	}
 
@@ -128,7 +123,7 @@ func TestDeleteGuardsKnownKey(t *testing.T) {
 	if err := svc.Delete("my_custom_key"); err != nil {
 		t.Fatalf("Delete(my_custom_key) 应通过: %v", err)
 	}
-	if rowExists(t, "my_custom_key") {
+	if rowExists(t, db, "my_custom_key") {
 		t.Fatalf("未知键删除后行应消失")
 	}
 }
@@ -160,7 +155,7 @@ func aiGroupLegal() map[string]string {
 }
 
 func TestSetGroupStrictAllOrNothing(t *testing.T) {
-	svc := newTestService(t)
+	svc, db := newTestService(t)
 
 	if err := svc.SetGroup("ai", aiGroupLegal()); err != nil {
 		t.Fatalf("首次 SetGroup(ai) 应通过: %v", err)
@@ -184,16 +179,16 @@ func TestSetGroupStrictAllOrNothing(t *testing.T) {
 	if _, ok := verrs["ai_max_frames"]; !ok {
 		t.Fatalf("ValidationErrors 应含 ai_max_frames，实际为 %v", verrs)
 	}
-	if got := rowValue(t, "ollama_url"); got != "http://127.0.0.1:11434" {
+	if got := rowValue(t, db, "ollama_url"); got != "http://127.0.0.1:11434" {
 		t.Fatalf("整组失败后 ollama_url 应保持首次值，实际为 %q", got)
 	}
-	if got := rowValue(t, "ai_frame_interval"); got != "1" {
+	if got := rowValue(t, db, "ai_frame_interval"); got != "1" {
 		t.Fatalf("整组失败后 ai_frame_interval 应保持首次值，实际为 %q", got)
 	}
 }
 
 func TestSetGroupMissingAndForeignKeys(t *testing.T) {
-	svc := newTestService(t)
+	svc, _ := newTestService(t)
 
 	missing := aiGroupLegal()
 	delete(missing, "ai_max_frames")
@@ -262,11 +257,11 @@ func registerSecretFixture() {
 }
 
 func TestSetGroupSkipsUntouchedSecret(t *testing.T) {
-	svc := newTestService(t)
+	svc, db := newTestService(t)
 	registerSecretFixture()
 
 	// 直接写库、绕过 service，避免校验路径干扰种子数据。
-	if err := storage.GetDB().Create(&model.Config{ConfigName: "testsecret_key", ConfigValue: "sk-1"}).Error; err != nil {
+	if err := db.Create(&model.Config{ConfigName: "testsecret_key", ConfigValue: "sk-1"}).Error; err != nil {
 		t.Fatalf("seed testsecret_key: %v", err)
 	}
 
@@ -274,10 +269,10 @@ func TestSetGroupSkipsUntouchedSecret(t *testing.T) {
 	if err := svc.SetGroup("testsecret_group", map[string]string{"testsecret_label": "v"}); err != nil {
 		t.Fatalf("只提交 label 的 SetGroup 应返回 nil: %v", err)
 	}
-	if got := rowValue(t, "testsecret_key"); got != "sk-1" {
+	if got := rowValue(t, db, "testsecret_key"); got != "sk-1" {
 		t.Fatalf("未提交的密钥应保持原值 sk-1，实际为 %q", got)
 	}
-	if got := rowValue(t, "testsecret_label"); got != "v" {
+	if got := rowValue(t, db, "testsecret_label"); got != "v" {
 		t.Fatalf("label 应写入 v，实际为 %q", got)
 	}
 
@@ -286,10 +281,10 @@ func TestSetGroupSkipsUntouchedSecret(t *testing.T) {
 	if err := svc.SetGroup("testsecret_group", map[string]string{"testsecret_key": "", "testsecret_label": "v"}); err != nil {
 		t.Fatalf("提交空串密钥的 SetGroup 应返回 nil: %v", err)
 	}
-	if got := rowValue(t, "testsecret_key"); got != "sk-1" {
+	if got := rowValue(t, db, "testsecret_key"); got != "sk-1" {
 		t.Fatalf("空串提交的密钥应保持原值 sk-1，实际为 %q", got)
 	}
-	if got := rowValue(t, "testsecret_label"); got != "v" {
+	if got := rowValue(t, db, "testsecret_label"); got != "v" {
 		t.Fatalf("label 应仍为 v，实际为 %q", got)
 	}
 
@@ -305,7 +300,7 @@ func TestSetGroupSkipsUntouchedSecret(t *testing.T) {
 }
 
 func TestSetGroupAcceptsEmptyModel(t *testing.T) {
-	svc := newTestService(t)
+	svc, _ := newTestService(t)
 
 	values := aiGroupLegal()
 	values["ollama_model"] = ""

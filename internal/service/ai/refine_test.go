@@ -11,7 +11,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
-	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 )
 
 // scriptedClient is the refine-stage twin of perFrameClient with one thing the
@@ -70,7 +69,7 @@ func (c *scriptedClient) recordedImageCounts() []int {
 // The URL is left at its default because every test injects RefineClient.
 func enableRefine(t *testing.T) {
 	t.Helper()
-	config := configSvc.NewService()
+	config := newConfigSvc()
 	if err := config.Set(ai.KeyRefineProvider, ai.ProviderOpenAI); err != nil {
 		t.Fatalf("set %s: %v", ai.KeyRefineProvider, err)
 	}
@@ -102,7 +101,7 @@ func frameCodes(t *testing.T, n int) []uint8 {
 // keeps all of them.
 func nFrameVideo(t *testing.T, svc *ai.Service, n int) *model.File {
 	t.Helper()
-	if err := configSvc.NewService().Set(ai.KeyMaxFrames, "200"); err != nil {
+	if err := newConfigSvc().Set(ai.KeyMaxFrames, "200"); err != nil {
 		t.Fatalf("set %s: %v", ai.KeyMaxFrames, err)
 	}
 	frames := make([][]byte, 0, n)
@@ -117,7 +116,7 @@ func nFrameVideo(t *testing.T, svc *ai.Service, n int) *model.File {
 // the state a re-refine task reads.
 func seedSourceFrames(t *testing.T, taskID, fileID uint, raws ...string) {
 	t.Helper()
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(testDB)
 	for i, raw := range raws {
 		output := &model.AIFrameOutput{TaskID: taskID, FileID: fileID, FrameIndex: i + 1, RawText: raw}
 		if err := repo.CreateFrameOutput(output); err != nil {
@@ -130,7 +129,7 @@ func seedSourceFrames(t *testing.T, taskID, fileID uint, raws ...string) {
 func seedRefineTask(t *testing.T, fileID, sourceTaskID uint) *model.AITask {
 	t.Helper()
 	task := &model.AITask{FileID: fileID, Status: ai.TaskQueued, SourceTaskID: sourceTaskID}
-	if err := repoAI.NewRepository().CreateTask(task); err != nil {
+	if err := repoAI.NewRepository(testDB).CreateTask(task); err != nil {
 		t.Fatalf("seed refine task: %v", err)
 	}
 	return task
@@ -138,7 +137,7 @@ func seedRefineTask(t *testing.T, fileID, sourceTaskID uint) *model.AITask {
 
 func frameOutputsOf(t *testing.T, taskID uint) []model.AIFrameOutput {
 	t.Helper()
-	outputs, err := repoAI.NewRepository().ListFrameOutputs(taskID)
+	outputs, err := repoAI.NewRepository(testDB).ListFrameOutputs(taskID)
 	if err != nil {
 		t.Fatalf("list frame outputs: %v", err)
 	}
@@ -158,7 +157,7 @@ func TestRecognize_OffModeRegression(t *testing.T) {
 
 	const malformed = "这不是 JSON"
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
 		encodeFrame(t, tintRed, bandBrightness(0b0000_1111)),
@@ -217,7 +216,7 @@ func TestRecognize_OnModeFreePromptAndRefine(t *testing.T) {
 
 	const freeText = "画面里有一只橘色的猫躺在沙滩上, 背景是海浪。"
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
 		encodeFrame(t, tintRed, bandBrightness(0b0000_1111)),
@@ -321,7 +320,7 @@ func TestRecognize_OnModeChunking(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := nFrameVideo(t, svc, 25)
 	vision := &scriptedClient{fallback: "一批互异帧的自由观察记录。"}
@@ -407,7 +406,7 @@ func TestRecognize_OnModeChunkPartialFailure(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := nFrameVideo(t, svc, 30)
 	refine := &scriptedClient{
@@ -449,7 +448,7 @@ func TestRecognize_OnModeAllChunksFail(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := nFrameVideo(t, svc, 25)
 	svc.Client = &scriptedClient{fallback: "自由观察记录。"}
@@ -491,7 +490,7 @@ func TestRecognize_OnModeRefineModelClearedAtExecution(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := nFrameVideo(t, svc, 2)
 	vision := &scriptedClient{fallback: "自由观察记录。"}
@@ -503,7 +502,7 @@ func TestRecognize_OnModeRefineModelClearedAtExecution(t *testing.T) {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
 	// 入队之后、worker 认领之前清空整理模型名(端点保持开启)。
-	if err := configSvc.NewService().Set(ai.KeyRefineOpenAIModel, ""); err != nil {
+	if err := newConfigSvc().Set(ai.KeyRefineOpenAIModel, ""); err != nil {
 		t.Fatalf("clear %s: %v", ai.KeyRefineOpenAIModel, err)
 	}
 
@@ -541,12 +540,12 @@ func TestRecognize_RefineTaskSkipsVision(t *testing.T) {
 
 	file := seedFile(t, "a.jpg")
 	source := seedTask(t, file.FileID, ai.TaskDone)
-	if err := repoAI.NewRepository().UpdateTask(source).SetFrameCount(7).Exec(); err != nil {
+	if err := repoAI.NewRepository(testDB).UpdateTask(source).SetFrameCount(7).Exec(); err != nil {
 		t.Fatalf("seed source frame count: %v", err)
 	}
 	seedSourceFrames(t, source.TaskID, file.FileID, "第 1 帧的自由原文", "第 2 帧的自由原文")
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	vision := &scriptedClient{fallback: matchedJSON}
 	svc.Client = vision
@@ -599,7 +598,7 @@ func TestRecognize_RefineTaskSourceGone(t *testing.T) {
 
 	file := seedFile(t, "a.jpg")
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Client = &scriptedClient{fallback: matchedJSON}
 	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
@@ -635,7 +634,7 @@ func TestRecognize_RefineTaskEndpointOffAtExecution(t *testing.T) {
 	source := seedTask(t, file.FileID, ai.TaskDone)
 	seedSourceFrames(t, source.TaskID, file.FileID, "第 1 帧的自由原文")
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Client = &scriptedClient{fallback: matchedJSON}
 	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
@@ -643,7 +642,7 @@ func TestRecognize_RefineTaskEndpointOffAtExecution(t *testing.T) {
 	task := seedRefineTask(t, file.FileID, source.TaskID)
 
 	// 建任务之后、执行之前把整理端点切回 off。
-	if err := configSvc.NewService().Set(ai.KeyRefineProvider, ai.RefineOff); err != nil {
+	if err := newConfigSvc().Set(ai.KeyRefineProvider, ai.RefineOff); err != nil {
 		t.Fatalf("set %s off: %v", ai.KeyRefineProvider, err)
 	}
 

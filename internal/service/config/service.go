@@ -31,9 +31,9 @@ func (v ValidationErrors) Error() string {
 	return strings.Join(parts, "; ")
 }
 
-func NewService() *Service {
+func NewService(configRepo *repoConfig.Repository) *Service {
 	return &Service{
-		configRepo: repoConfig.NewRepository(),
+		configRepo: configRepo,
 	}
 }
 

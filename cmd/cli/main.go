@@ -10,29 +10,31 @@ import (
 	"github.com/XingfenD/tag_file/cmd/cli/commands/file"
 	"github.com/XingfenD/tag_file/cmd/cli/commands/search"
 	"github.com/XingfenD/tag_file/cmd/cli/commands/tag"
+	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/bootstrap"
+	"github.com/XingfenD/tag_file/pkg/storage"
 	"github.com/spf13/cobra"
 )
 
-var rootCmd = &cobra.Command{
-	Use:   "tagfile",
-	Short: "A command-line tool for tagging and searching files",
-	Long: `tagfile is a powerful command-line utility that allows you to tag files
+func newRootCmd(a *app.App) *cobra.Command {
+	rootCmd := &cobra.Command{
+		Use:   "tagfile",
+		Short: "A command-line tool for tagging and searching files",
+		Long: `tagfile is a powerful command-line utility that allows you to tag files
 with custom labels and search for files based on those tags. It helps you
 organize your files more efficiently without changing their physical location.`,
-	Run: func(cmd *cobra.Command, args []string) {
-		cmd.Help()
-	},
-}
-
-func initCmd() {
+		Run: func(cmd *cobra.Command, args []string) {
+			cmd.Help()
+		},
+	}
 	rootCmd.CompletionOptions.DisableDefaultCmd = false
-	rootCmd.AddCommand(category.CategoryCmd)
-	rootCmd.AddCommand(tag.TagCmd)
-	rootCmd.AddCommand(file.FileCmd)
-	rootCmd.AddCommand(search.SearchCmd)
-	rootCmd.AddCommand(config.ConfigCmd)
-	rootCmd.AddCommand(export.ExportCmd)
+	rootCmd.AddCommand(category.NewCmd(a))
+	rootCmd.AddCommand(tag.NewCmd(a))
+	rootCmd.AddCommand(file.NewCmd(a))
+	rootCmd.AddCommand(search.NewCmd(a))
+	rootCmd.AddCommand(config.NewCmd(a))
+	rootCmd.AddCommand(export.NewCmd(a))
+	return rootCmd
 }
 
 func main() {
@@ -41,9 +43,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	initCmd()
-
-	if err := rootCmd.Execute(); err != nil {
+	if err := newRootCmd(app.New(storage.GetDB())).Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

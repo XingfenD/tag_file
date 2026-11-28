@@ -5,8 +5,6 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/ai"
-	configSvc "github.com/XingfenD/tag_file/internal/service/config"
-	"github.com/XingfenD/tag_file/pkg/storage"
 	"gorm.io/gorm/clause"
 )
 
@@ -15,7 +13,7 @@ import (
 // escapes validation, so the fallback tests need a way to plant it.
 func seedRaw(t *testing.T, key, value string) {
 	t.Helper()
-	if err := storage.GetDB().Clauses(clause.OnConflict{
+	if err := testDB.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "config_name"}},
 		DoUpdates: clause.AssignmentColumns([]string{"config_value"}),
 	}).Create(&model.Config{ConfigName: key, ConfigValue: value}).Error; err != nil {
@@ -24,10 +22,9 @@ func seedRaw(t *testing.T, key, value string) {
 }
 
 func TestAISettings_DefaultsWhenUnset(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
-	got := ai.NewService().Settings()
+	got := newAISvc().Settings()
 
 	if got.OllamaURL != "http://127.0.0.1:11434" {
 		t.Fatalf("OllamaURL = %q, want default http://127.0.0.1:11434", got.OllamaURL)
@@ -61,33 +58,31 @@ func TestAISettings_DefaultsWhenUnset(t *testing.T) {
 // 读侧对非法 ai_provider 的容忍与 intSetting 同形：回落 ollama，绝不 panic。
 // "Ollama"/"OPENAI" 大小写不匹配也算非法——枚举值是封闭集合，不做归一化。
 func TestAISettings_ProviderFallsBackOnUnknown(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	for _, raw := range []string{"bogus", "", "Ollama", "OPENAI"} {
 		seedRaw(t, ai.KeyProvider, raw)
-		if got := ai.NewService().Settings().Provider; got != ai.ProviderOllama {
+		if got := newAISvc().Settings().Provider; got != ai.ProviderOllama {
 			t.Fatalf("Provider for wire %q = %q, want fallback ollama", raw, got)
 		}
 	}
 
 	// 合法值原样读出；经 Set 写入证明 oneof 注册表接线成立。
-	cfg := configSvc.NewService()
+	cfg := newConfigSvc()
 	for _, p := range []string{ai.ProviderOpenAI, ai.ProviderAnthropic, ai.ProviderOllama} {
 		if err := cfg.Set(ai.KeyProvider, p); err != nil {
 			t.Fatalf("set ai_provider=%s: %v", p, err)
 		}
-		if got := ai.NewService().Settings().Provider; got != p {
+		if got := newAISvc().Settings().Provider; got != p {
 			t.Fatalf("Provider = %q, want %q", got, p)
 		}
 	}
 }
 
 func TestAISettings_ReadsProviderCredentials(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
-	cfg := configSvc.NewService()
+	cfg := newConfigSvc()
 	set := func(key, value string) {
 		t.Helper()
 		if err := cfg.Set(key, value); err != nil {
@@ -99,7 +94,7 @@ func TestAISettings_ReadsProviderCredentials(t *testing.T) {
 	set(ai.KeyOpenAIModel, "qwen2.5-vl")
 	set(ai.KeyOpenAIAPIKey, "sk-local")
 
-	got := ai.NewService().Settings()
+	got := newAISvc().Settings()
 	if got.Provider != ai.ProviderOpenAI || got.OpenAIURL != "http://127.0.0.1:8000/v1" ||
 		got.OpenAIModel != "qwen2.5-vl" || got.OpenAIAPIKey != "sk-local" {
 		t.Fatalf("Settings 未读出 openai 凭据: %+v", got)
@@ -107,10 +102,9 @@ func TestAISettings_ReadsProviderCredentials(t *testing.T) {
 }
 
 func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
-	cfgSvc := configSvc.NewService()
+	cfgSvc := newConfigSvc()
 	set := func(key, value string) {
 		t.Helper()
 		if err := cfgSvc.Set(key, value); err != nil {
@@ -124,7 +118,7 @@ func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 	seedRaw(t, "ai_frame_diff_threshold", "not-a-number")
 	set("ollama_model", "qwen2.5vl:7b")
 
-	got := ai.NewService().Settings()
+	got := newAISvc().Settings()
 
 	if got.MaxFrames != 25 {
 		t.Fatalf("MaxFrames = %d, want 25", got.MaxFrames)
@@ -144,26 +138,24 @@ func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 // 失败，回落默认值 1.0——绝不 panic、也绝不读出 0.5 或 5.0；"0" 非正数同样
 // 回落（0 会让抽帧失去意义）。
 func TestAISettings_LegacyDecimalWireFallsBackToDefault(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	for _, raw := range []string{"0.5", "abc", "0"} {
 		seedRaw(t, "ai_frame_interval", raw)
-		if got := ai.NewService().Settings().FrameInterval; got != 1 {
+		if got := newAISvc().Settings().FrameInterval; got != 1 {
 			t.Fatalf("FrameInterval for wire %q = %v, want fallback 1", raw, got)
 		}
 	}
 }
 
 func TestAISettings_RejectsNonPositiveNumbers(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	seedRaw(t, "ai_max_frames", "0")
 	seedRaw(t, "ai_frame_interval", "-1")
 	seedRaw(t, "ai_frame_diff_threshold", "0")
 
-	got := ai.NewService().Settings()
+	got := newAISvc().Settings()
 
 	if got.MaxFrames != 10 {
 		t.Fatalf("MaxFrames = %d, want fallback 10 on non-positive value", got.MaxFrames)
@@ -182,10 +174,9 @@ func TestAISettings_RejectsNonPositiveNumbers(t *testing.T) {
 // from OOM-killing the WebUI. Values above maxFramesLimit fall back to the
 // default exactly like any other unusable value.
 func TestAISettings_RejectsMaxFramesAboveBound(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
-	cfgSvc := configSvc.NewService()
+	cfgSvc := newConfigSvc()
 	set := func(key, value string) {
 		t.Helper()
 		if err := cfgSvc.Set(key, value); err != nil {
@@ -195,7 +186,7 @@ func TestAISettings_RejectsMaxFramesAboveBound(t *testing.T) {
 
 	for _, raw := range []string{"201", "100000"} {
 		seedRaw(t, "ai_max_frames", raw)
-		if got := ai.NewService().Settings(); got.MaxFrames != 10 {
+		if got := newAISvc().Settings(); got.MaxFrames != 10 {
 			t.Fatalf("MaxFrames = %d for %q, want fallback 10 above the bound", got.MaxFrames, raw)
 		}
 	}
@@ -203,7 +194,7 @@ func TestAISettings_RejectsMaxFramesAboveBound(t *testing.T) {
 	// The bound is inclusive.
 	set("ai_max_frames", "200")
 
-	if got := ai.NewService().Settings(); got.MaxFrames != 200 {
+	if got := newAISvc().Settings(); got.MaxFrames != 200 {
 		t.Fatalf("MaxFrames = %d, want 200 (the bound is inclusive)", got.MaxFrames)
 	}
 }
@@ -211,10 +202,9 @@ func TestAISettings_RejectsMaxFramesAboveBound(t *testing.T) {
 // 整理端点组默认 off：新键即使一个都没配过，Settings 也必须读出 off 与
 // 同识图组一致的 URL 默认值，识图组的默认值不受牵连。
 func TestSettings_RefineDefaults(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
-	got := ai.NewService().Settings()
+	got := newAISvc().Settings()
 
 	if got.Provider != ai.ProviderOllama {
 		t.Fatalf("Provider = %q, want default ollama (识图组不受新增枚举影响)", got.Provider)
@@ -241,23 +231,22 @@ func TestSettings_RefineDefaults(t *testing.T) {
 // 首项 = DefaultRefineProvider，即安全态）。"Off"/"OPENAI" 大小写漂移也算
 // 非法——封闭集合不做归一化。
 func TestSettings_RefineProviderFallback(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
 	for _, raw := range []string{"bogus", "", "Off", "OPENAI"} {
 		seedRaw(t, ai.KeyRefineProvider, raw)
-		if got := ai.NewService().Settings().RefineProvider; got != ai.RefineOff {
+		if got := newAISvc().Settings().RefineProvider; got != ai.RefineOff {
 			t.Fatalf("RefineProvider for wire %q = %q, want fallback off", raw, got)
 		}
 	}
 
 	// 合法值原样读出；经 Set 写入证明 oneof 注册表接线成立。
-	cfg := configSvc.NewService()
+	cfg := newConfigSvc()
 	for _, p := range []string{ai.RefineOff, ai.ProviderOllama, ai.ProviderOpenAI, ai.ProviderAnthropic} {
 		if err := cfg.Set(ai.KeyRefineProvider, p); err != nil {
 			t.Fatalf("set ai_refine_provider=%s: %v", p, err)
 		}
-		if got := ai.NewService().Settings().RefineProvider; got != p {
+		if got := newAISvc().Settings().RefineProvider; got != p {
 			t.Fatalf("RefineProvider = %q, want %q", got, p)
 		}
 	}
@@ -266,10 +255,9 @@ func TestSettings_RefineProviderFallback(t *testing.T) {
 // 整理键各读各的：两组 URL 默认值逐字相同，Settings() 若把整理字段接到
 // 识图键上，默认值测试无法察觉——这里用不同的自定值把串线钉死。
 func TestSettings_RefineCredentialsAreIndependent(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
-	cfg := configSvc.NewService()
+	cfg := newConfigSvc()
 	set := func(key, value string) {
 		t.Helper()
 		if err := cfg.Set(key, value); err != nil {
@@ -283,7 +271,7 @@ func TestSettings_RefineCredentialsAreIndependent(t *testing.T) {
 	set(ai.KeyOpenAIURL, "http://127.0.0.1:8000/v1")
 	set(ai.KeyOpenAIModel, "qwen2.5-vl")
 
-	got := ai.NewService().Settings()
+	got := newAISvc().Settings()
 	if got.RefineOpenAIURL != "http://127.0.0.1:8001/v1" || got.RefineOpenAIModel != "qwen3-max" ||
 		got.RefineOpenAIAPIKey != "sk-refine" {
 		t.Fatalf("Settings 未读出整理端点凭据: %+v", got)
@@ -298,10 +286,9 @@ func TestSettings_RefineCredentialsAreIndependent(t *testing.T) {
 // every frame but the first — a whole video silently tagged from one still. That
 // is as unusable as a negative number, so it takes the same logged fallback.
 func TestAISettings_RejectsDiffThresholdAboveBound(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 
-	cfgSvc := configSvc.NewService()
+	cfgSvc := newConfigSvc()
 	set := func(key, value string) {
 		t.Helper()
 		if err := cfgSvc.Set(key, value); err != nil {
@@ -311,7 +298,7 @@ func TestAISettings_RejectsDiffThresholdAboveBound(t *testing.T) {
 
 	for _, raw := range []string{"65", "1000"} {
 		seedRaw(t, "ai_frame_diff_threshold", raw)
-		if got := ai.NewService().Settings(); got.DiffThreshold != 10 {
+		if got := newAISvc().Settings(); got.DiffThreshold != 10 {
 			t.Fatalf("DiffThreshold = %d for %q, want fallback 10 above the 64-bit bound", got.DiffThreshold, raw)
 		}
 	}
@@ -319,7 +306,7 @@ func TestAISettings_RejectsDiffThresholdAboveBound(t *testing.T) {
 	// The bound is inclusive: 64 is the largest distance two hashes can differ by.
 	set("ai_frame_diff_threshold", "64")
 
-	if got := ai.NewService().Settings(); got.DiffThreshold != 64 {
+	if got := newAISvc().Settings(); got.DiffThreshold != 64 {
 		t.Fatalf("DiffThreshold = %d, want 64 (the bound is inclusive)", got.DiffThreshold)
 	}
 }

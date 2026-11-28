@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/pkg/storage"
 )
 
 // 覆盖 RegisterRoutes 里除 scan / import / raw / export 之外的全部 33 条路由。
@@ -20,11 +19,11 @@ func TestAllRoutes_RespondWithEnvelope(t *testing.T) {
 	f := seedFixture(t, "a.txt")
 
 	var cat model.TagCategory
-	if err := storage.GetDB().First(&cat).Error; err != nil {
+	if err := testDB.First(&cat).Error; err != nil {
 		t.Fatal(err)
 	}
 	var assoc model.TagGroupTag
-	if err := storage.GetDB().Where("group_id = ?", f.DefaultGroup).First(&assoc).Error; err != nil {
+	if err := testDB.Where("group_id = ?", f.DefaultGroup).First(&assoc).Error; err != nil {
 		t.Fatal(err)
 	}
 

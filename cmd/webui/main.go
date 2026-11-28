@@ -11,15 +11,10 @@ import (
 	"github.com/XingfenD/tag_file/cmd/webui/api"
 	webuiConst "github.com/XingfenD/tag_file/cmd/webui/constant"
 	"github.com/XingfenD/tag_file/cmd/webui/handlers"
+	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/bootstrap"
 	coreConst "github.com/XingfenD/tag_file/internal/constant"
-	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
-	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
-	configSvc "github.com/XingfenD/tag_file/internal/service/config"
-	exportSvc "github.com/XingfenD/tag_file/internal/service/export"
-	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
-	searchSvc "github.com/XingfenD/tag_file/internal/service/search"
-	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
+	"github.com/XingfenD/tag_file/pkg/storage"
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/cobra"
 )
@@ -81,13 +76,8 @@ var rootCmd = &cobra.Command{
 			pages[name] = tmpl
 		}
 
-		cs := categorySvc.NewService()
-		ts := tagSvc.NewService()
-		fSvc := fileSvc.NewService()
-		ss := searchSvc.NewService()
-		cfs := configSvc.NewService()
-		es := exportSvc.NewService()
-		aiService := aiSvc.NewService()
+		a := app.New(storage.GetDB())
+		cs, ts, fSvc, ss, cfs, es, aiService := a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI
 
 		s := handlers.NewServer(pages)
 		s.CoreVersion = coreConst.CoreVersion

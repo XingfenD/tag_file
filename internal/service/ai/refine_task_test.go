@@ -22,7 +22,7 @@ func TestRefineTask_Guards(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 
 	// 1. 不存在的任务 id。
@@ -58,7 +58,7 @@ func TestRefineTask_Guards(t *testing.T) {
 	// 5. 重整理任务的源行已被删除 → 同款缺原文(源解析走的是归一化后的 id)。
 	goneFile := seedFile(t, "g.jpg")
 	gone := seedRefineTask(t, goneFile.FileID, 999998)
-	if err := repoAI.NewRepository().UpdateTask(gone).SetStatus(ai.TaskDone).Exec(); err != nil {
+	if err := repoAI.NewRepository(testDB).UpdateTask(gone).SetStatus(ai.TaskDone).Exec(); err != nil {
 		t.Fatalf("mark refine task done: %v", err)
 	}
 	if err := svc.RefineTask(gone.TaskID); err == nil ||
@@ -134,8 +134,7 @@ func TestRefineTask_Guards(t *testing.T) {
 // new row is queued and carries the normalized SourceTaskID, and the old row
 // plus every reviewed suggestion stay exactly as they were.
 func TestRefineTask_ReplacesPendingAndKeepsHistory(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 	enableRefine(t)
 
 	file := seedFile(t, "a.jpg")
@@ -144,7 +143,7 @@ func TestRefineTask_ReplacesPendingAndKeepsHistory(t *testing.T) {
 	seedSuggestions(t, source.TaskID, file.FileID, ai.ReviewPending, 2)
 	seedSuggestions(t, source.TaskID, file.FileID, ai.ReviewApproved, 1)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	if err := svc.RefineTask(source.TaskID); err != nil {
 		t.Fatalf("RefineTask: %v", err)
 	}
@@ -181,8 +180,7 @@ func TestRefineTask_ReplacesPendingAndKeepsHistory(t *testing.T) {
 // R3 binding: re-refining a refine task points the new row at the ORIGINAL
 // vision task, so the raws chain is never indirected through an intermediate.
 func TestRefineTask_NormalizesSourceChain(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 	enableRefine(t)
 
 	file := seedFile(t, "a.jpg")
@@ -190,11 +188,11 @@ func TestRefineTask_NormalizesSourceChain(t *testing.T) {
 	seedSourceFrames(t, vision.TaskID, file.FileID, "第 1 帧的自由原文")
 
 	first := seedRefineTask(t, file.FileID, vision.TaskID)
-	if err := repoAI.NewRepository().UpdateTask(first).SetStatus(ai.TaskDone).Exec(); err != nil {
+	if err := repoAI.NewRepository(testDB).UpdateTask(first).SetStatus(ai.TaskDone).Exec(); err != nil {
 		t.Fatalf("mark first refine task done: %v", err)
 	}
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	if err := svc.RefineTask(first.TaskID); err != nil {
 		t.Fatalf("RefineTask on a refine task: %v", err)
 	}
@@ -224,15 +222,14 @@ func TestRefineTask_NormalizesSourceChain(t *testing.T) {
 // snapshot and both insert — the same failure TestEnqueuePaths_ConcurrentCallers
 // pins for the batch path.
 func TestRefineTask_ConcurrentClicks(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
+	setupTestDB(t)
 	enableRefine(t)
 
 	file := seedFile(t, "a.jpg")
 	done := seedTask(t, file.FileID, ai.TaskDone)
 	seedSourceFrames(t, done.TaskID, file.FileID, "第 1 帧的自由原文")
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	const clicks = 2
 	start := make(chan struct{})
 	var wg sync.WaitGroup

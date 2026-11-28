@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/pkg/storage"
 )
 
 func TestUntagFile_QueryParams(t *testing.T) {
@@ -17,7 +16,7 @@ func TestUntagFile_QueryParams(t *testing.T) {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
 	var n int64
-	storage.GetDB().Model(&model.TagGroupTag{}).Where("group_id = ?", f.DefaultGroup).Count(&n)
+	testDB.Model(&model.TagGroupTag{}).Where("group_id = ?", f.DefaultGroup).Count(&n)
 	if n != 0 {
 		t.Fatalf("tag association still present: %d", n)
 	}
@@ -32,7 +31,7 @@ func TestRemoveGroup_QueryParams(t *testing.T) {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
 	var n int64
-	storage.GetDB().Model(&model.TagGroup{}).Where("group_id = ?", f.ExtraGroup).Count(&n)
+	testDB.Model(&model.TagGroup{}).Where("group_id = ?", f.ExtraGroup).Count(&n)
 	if n != 0 {
 		t.Fatalf("group still present: %d", n)
 	}
@@ -46,7 +45,7 @@ func TestRemoveTagValue_QueryParams(t *testing.T) {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
 	var n int64
-	storage.GetDB().Model(&model.TagValue{}).Where("tag_id = ?", f.TagID).Count(&n)
+	testDB.Model(&model.TagValue{}).Where("tag_id = ?", f.TagID).Count(&n)
 	if n != 0 {
 		t.Fatalf("tag value still present: %d", n)
 	}
@@ -81,7 +80,7 @@ func TestTagFile_PostStillWorks(t *testing.T) {
 	r := newTestEngine(t)
 	f := seedFixture(t, "a.txt")
 	// TagFile 拒绝重复关联，先清掉 fixture 预置的那条，才能验证 POST 本身。
-	if err := storage.GetDB().Where("group_id = ?", f.DefaultGroup).Delete(&model.TagGroupTag{}).Error; err != nil {
+	if err := testDB.Where("group_id = ?", f.DefaultGroup).Delete(&model.TagGroupTag{}).Error; err != nil {
 		t.Fatal(err)
 	}
 	body := fmt.Sprintf("file_path=%s&tag_id=%d", f.Path, f.TagID)
@@ -95,7 +94,7 @@ func TestUpdateTagValue_PutStillWorks(t *testing.T) {
 	r := newTestEngine(t)
 	f := seedFixture(t, "a.txt")
 	var assoc model.TagGroupTag
-	if err := storage.GetDB().Where("group_id = ?", f.DefaultGroup).First(&assoc).Error; err != nil {
+	if err := testDB.Where("group_id = ?", f.DefaultGroup).First(&assoc).Error; err != nil {
 		t.Fatal(err)
 	}
 	body := fmt.Sprintf("id=%d&value=v2", assoc.ID)
@@ -107,7 +106,7 @@ func TestUpdateTagValue_PutStillWorks(t *testing.T) {
 		t.Fatalf("msg = %q, want 标签值已更新", out["msg"])
 	}
 	var got model.TagGroupTag
-	if err := storage.GetDB().First(&got, assoc.ID).Error; err != nil {
+	if err := testDB.First(&got, assoc.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	if got.TagValue != "v2" {

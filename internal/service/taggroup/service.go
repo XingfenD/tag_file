@@ -16,11 +16,11 @@ type Service struct {
 	fileRepo *repoFile.Repository
 }
 
-func NewService() *Service {
+func NewService(repo *repo.Repository, tagRepo *repoTag.Repository, fileRepo *repoFile.Repository) *Service {
 	return &Service{
-		repo:     repo.NewRepository(),
-		tagRepo:  repoTag.NewRepository(),
-		fileRepo: repoFile.NewRepository(),
+		repo:     repo,
+		tagRepo:  tagRepo,
+		fileRepo: fileRepo,
 	}
 }
 

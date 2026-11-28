@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [Unreleased]
+
+### Changed / 变更
+
+- Repositories take `*gorm.DB` and services take their dependencies through constructors; `internal/app.New` wires the whole graph for both binaries, CLI commands are built by `NewCmd(a)` factories, and tests use `internal/testdb`.
+- 仓储经构造器接收 `*gorm.DB`、服务经构造器接收依赖；`internal/app.New` 为 CLI 与 WebUI 统一装配服务图，CLI 命令改为 `NewCmd(a)` 工厂构建，测试改用 `internal/testdb`。
+
 ## [0.14.2] - 2026-11-27
 
 ### Changed / 变更

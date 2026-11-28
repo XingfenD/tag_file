@@ -79,13 +79,19 @@ type Service struct {
 	changeSubs map[chan struct{}]struct{}
 }
 
-func NewService() *Service {
+func NewService(
+	aiRepo *repoAI.Repository,
+	fileS *fileSvc.Service,
+	tagS *tagSvc.Service,
+	categoryS *categorySvc.Service,
+	configS *configSvc.Service,
+) *Service {
 	return &Service{
-		aiRepo:      repoAI.NewRepository(),
-		fileSvc:     fileSvc.NewService(),
-		tagSvc:      tagSvc.NewService(),
-		categorySvc: categorySvc.NewService(),
-		configSvc:   configSvc.NewService(),
+		aiRepo:      aiRepo,
+		fileSvc:     fileS,
+		tagSvc:      tagS,
+		categorySvc: categoryS,
+		configSvc:   configS,
 
 		Extractor: NewFFmpegExtractor(),
 

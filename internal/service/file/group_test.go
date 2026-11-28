@@ -3,9 +3,9 @@ package file_test
 import (
 	"testing"
 
+	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/internal/service/file"
-	"github.com/XingfenD/tag_file/pkg/storage"
+	"github.com/XingfenD/tag_file/internal/testdb"
 	"gorm.io/gorm"
 )
 
@@ -19,9 +19,8 @@ func mustRow(t *testing.T, db *gorm.DB, v any) {
 // File.TagCnt is a denormalised count of tag_group_tags rows; dropping a group
 // has to take its rows out of the counter as well.
 func TestDeleteGroup_DecrementsFileTagCnt(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
-	db := storage.GetDB()
+	a := app.New(testdb.New(t))
+	db := a.DB
 
 	f := model.File{FilePath: "a.jpg", FileName: "a.jpg", TagCnt: 4}
 	mustRow(t, db, &f)
@@ -45,7 +44,7 @@ func TestDeleteGroup_DecrementsFileTagCnt(t *testing.T) {
 		mustRow(t, db, &model.TagGroupTag{GroupID: extra.GroupID, FileID: f.FileID, TagID: tag.TagID})
 	}
 
-	svc := file.NewService()
+	svc := a.File
 	if err := svc.DeleteGroup("a.jpg", extra.GroupID); err != nil {
 		t.Fatalf("delete group: %v", err)
 	}
@@ -71,17 +70,16 @@ func TestDeleteGroup_DecrementsFileTagCnt(t *testing.T) {
 // file being tagged; otherwise a write lands in another file's group while the
 // counter is bumped on this one.
 func TestTagFileToGroup_RejectsForeignGroup(t *testing.T) {
-	cleanup := setupTestDB(t)
-	defer cleanup()
-	db := storage.GetDB()
+	a := app.New(testdb.New(t))
+	db := a.DB
 
-	a := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
-	b := model.File{FilePath: "b.jpg", FileName: "b.jpg"}
-	mustRow(t, db, &a)
-	mustRow(t, db, &b)
+	fileA := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
+	fileB := model.File{FilePath: "b.jpg", FileName: "b.jpg"}
+	mustRow(t, db, &fileA)
+	mustRow(t, db, &fileB)
 
-	groupA := model.TagGroup{FileID: a.FileID, GroupName: "default", IsDefault: true}
-	groupB := model.TagGroup{FileID: b.FileID, GroupName: "default", IsDefault: true}
+	groupA := model.TagGroup{FileID: fileA.FileID, GroupName: "default", IsDefault: true}
+	groupB := model.TagGroup{FileID: fileB.FileID, GroupName: "default", IsDefault: true}
 	mustRow(t, db, &groupA)
 	mustRow(t, db, &groupB)
 
@@ -91,12 +89,12 @@ func TestTagFileToGroup_RejectsForeignGroup(t *testing.T) {
 	other := model.Tag{CategoryID: cat.CategoryID, TagName: "t2"}
 	mustRow(t, db, &tag)
 	mustRow(t, db, &other)
-	mustRow(t, db, &model.TagGroupTag{GroupID: groupB.GroupID, FileID: b.FileID, TagID: tag.TagID})
-	if err := db.Model(&b).UpdateColumn("tag_cnt", 1).Error; err != nil {
+	mustRow(t, db, &model.TagGroupTag{GroupID: groupB.GroupID, FileID: fileB.FileID, TagID: tag.TagID})
+	if err := db.Model(&fileB).UpdateColumn("tag_cnt", 1).Error; err != nil {
 		t.Fatalf("seed count: %v", err)
 	}
 
-	svc := file.NewService()
+	svc := a.File
 
 	if err := svc.TagFileToGroup("a.jpg", other.TagID, "", groupB.GroupID); err == nil {
 		t.Fatal("expected an error tagging into another file's group, got nil")
@@ -121,7 +119,7 @@ func TestTagFileToGroup_RejectsForeignGroup(t *testing.T) {
 	}
 
 	var gotB model.File
-	if err := db.First(&gotB, b.FileID).Error; err != nil {
+	if err := db.First(&gotB, fileB.FileID).Error; err != nil {
 		t.Fatalf("reload b: %v", err)
 	}
 	if gotB.TagCnt != 1 {

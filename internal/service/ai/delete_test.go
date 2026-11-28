@@ -11,7 +11,7 @@ import (
 )
 
 func TestDeleteTask_RemovesTaskAndItsPendingOnly(t *testing.T) {
-	defer setupTestDB(t)()
+	setupTestDB(t)
 	file := seedFile(t, "a.mp4")
 	failed := seedTask(t, file.FileID, ai.TaskFailed)
 	seedSuggestions(t, failed.TaskID, file.FileID, ai.ReviewPending, 2)
@@ -19,7 +19,7 @@ func TestDeleteTask_RemovesTaskAndItsPendingOnly(t *testing.T) {
 	other := seedTask(t, file.FileID, ai.TaskDone)
 	seedSuggestions(t, other.TaskID, file.FileID, ai.ReviewPending, 1)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	changes, cancel := svc.SubscribeChange()
 	defer cancel()
 	if err := svc.DeleteTask(failed.TaskID); err != nil {
@@ -44,12 +44,12 @@ func TestDeleteTask_RemovesTaskAndItsPendingOnly(t *testing.T) {
 }
 
 func TestDeleteTask_QueuedAndStaleRunning(t *testing.T) {
-	defer setupTestDB(t)()
+	setupTestDB(t)
 	file := seedFile(t, "a.mp4")
 	queued := seedTask(t, file.FileID, ai.TaskQueued)
 	stalled := seedTask(t, file.FileID, ai.TaskRunning)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	if err := svc.DeleteTask(queued.TaskID); err != nil {
 		t.Fatalf("删除排队任务: %v", err)
 	}
@@ -62,8 +62,8 @@ func TestDeleteTask_QueuedAndStaleRunning(t *testing.T) {
 }
 
 func TestDeleteTask_Unknown(t *testing.T) {
-	defer setupTestDB(t)()
-	err := ai.NewService().DeleteTask(999)
+	setupTestDB(t)
+	err := newAISvc().DeleteTask(999)
 	if err == nil || !strings.Contains(err.Error(), "不存在") {
 		t.Fatalf("DeleteTask(999) = %v, want 不存在", err)
 	}
@@ -72,11 +72,11 @@ func TestDeleteTask_Unknown(t *testing.T) {
 // 条件删除的并发闸：读到的状态在落删前被 worker 抢走（queued→running），
 // 删除必须落空而不是把在飞任务的行抽走。
 func TestDeleteTask_StatusChangedRefused(t *testing.T) {
-	defer setupTestDB(t)()
+	setupTestDB(t)
 	file := seedFile(t, "a.mp4")
 	task := seedTask(t, file.FileID, ai.TaskQueued)
 
-	repo := repoAI.NewRepository()
+	repo := repoAI.NewRepository(testDB)
 	claimed, err := repo.ClaimNextQueued()
 	if err != nil || claimed == nil || claimed.TaskID != task.TaskID {
 		t.Fatalf("claim = %+v, %v", claimed, err)
@@ -98,7 +98,7 @@ func TestDeleteTask_RefusesLiveRunningTask(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := ai.NewService()
+	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 	hold := make(chan struct{})

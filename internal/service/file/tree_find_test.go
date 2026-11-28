@@ -9,7 +9,7 @@ import (
 func TestBuildTreeFromDB_LeavesCarryFileID(t *testing.T) {
 	setupWorkspace(t)
 	f := seedFile(t, "a/b.txt", 0, false)
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 	nodes, err := svc.BuildTreeFromDB()
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +33,7 @@ func TestFindByIDs_BatchLookup(t *testing.T) {
 	f1 := seedFile(t, "x.txt", 0, false)
 	seedFile(t, "y.txt", 0, false)
 	f3 := seedFile(t, "z.txt", 0, false)
-	svc := file.NewService()
+	svc := workspaceSvc(t)
 
 	files, err := svc.FindByIDs([]uint{f1.FileID, f3.FileID, 9999})
 	if err != nil {

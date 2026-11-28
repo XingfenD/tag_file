@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/pkg/storage"
 )
 
 // readSSEBlock reads one blank-line-terminated SSE block. The request context's
@@ -38,7 +37,7 @@ func readSSEBlock(t *testing.T, r *bufio.Reader) string {
 // 不是 ticker。
 func TestAIEvents_InitialEventAndPushOnEnqueue(t *testing.T) {
 	r := newTestEngine(t)
-	mustCreate(t, storage.GetDB(), &model.File{FilePath: "clip.mp4", FileName: "clip.mp4", FileType: "video/mp4"})
+	mustCreate(t, testDB, &model.File{FilePath: "clip.mp4", FileName: "clip.mp4", FileType: "video/mp4"})
 
 	srv := httptest.NewServer(r)
 	defer srv.Close()

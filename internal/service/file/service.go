@@ -24,13 +24,19 @@ type Service struct {
 	tagGroupRepo  *repoTagGroup.Repository
 }
 
-func NewService() *Service {
+func NewService(
+	fileRepo *repoFile.Repository,
+	tagRepo *repoTag.Repository,
+	categoryRepo *repoCategory.Repository,
+	configRepo *repoConfig.Repository,
+	tagGroupRepo *repoTagGroup.Repository,
+) *Service {
 	return &Service{
-		fileRepo:      repoFile.NewRepository(),
-		tagRepo:       repoTag.NewRepository(),
-		categoryRepo:  repoCategory.NewRepository(),
-		configRepo:    repoConfig.NewRepository(),
-		tagGroupRepo:  repoTagGroup.NewRepository(),
+		fileRepo:      fileRepo,
+		tagRepo:       tagRepo,
+		categoryRepo:  categoryRepo,
+		configRepo:    configRepo,
+		tagGroupRepo:  tagGroupRepo,
 	}
 }
 

@@ -14,10 +14,10 @@ type Service struct {
 	tagRepo      *repoTag.Repository
 }
 
-func NewService() *Service {
+func NewService(categoryRepo *repoCategory.Repository, tagRepo *repoTag.Repository) *Service {
 	return &Service{
-		categoryRepo: repoCategory.NewRepository(),
-		tagRepo:      repoTag.NewRepository(),
+		categoryRepo: categoryRepo,
+		tagRepo:      tagRepo,
 	}
 }
 

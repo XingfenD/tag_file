@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"image"
-	_ "image/jpeg" // registers the decoder for the JPEGs ffmpeg writes
 	"os"
 	"os/exec"
 	"path/filepath"
