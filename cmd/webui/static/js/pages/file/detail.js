@@ -1,11 +1,9 @@
 /* ═══════════════════════════════════════════
    TagFile — File Detail Workbench (Alpine.js)
    流水线：推荐 → 看内容 → 打标 → 完成并下一个；
+   推荐阶段的状态与抽题逻辑在 pages/file/recommend.js（recommendMixin）。
    也支持从 URL / 目录侧栏直接打开某个文件。
    ═══════════════════════════════════════════ */
-
-/* Same cap as maxRandomExclude on the server. */
-var RECOMMEND_SEEN_CAP = 500;
 
 document.addEventListener('alpine:init', function() {
 
@@ -29,7 +27,8 @@ document.addEventListener('alpine:init', function() {
     return parts.join('|');
   }
 
-  Alpine.data('fileDetailPage', function(isRecommend) {    return {
+  Alpine.data('fileDetailPage', function(isRecommend) {
+    var page = {
       filePath: '',
       detail: null,
       detailStamp: '',
@@ -45,13 +44,7 @@ document.addEventListener('alpine:init', function() {
       addTagSelectedId: 0,
       addTagReset: 0,
       recommend: !!isRecommend,
-      recScope: 'todo',
-      recSeen: [],
-      recTotal: 0,
-      recRemaining: 0,
-      recEmpty: false,
       aiWorking: false,
-      pipelineBusy: false,
       aiSub: null,
 
       init: function() {
@@ -82,10 +75,6 @@ document.addEventListener('alpine:init', function() {
 
       destroy: function() {
         if (this.aiSub) this.aiSub();
-      },
-
-      get recSeenCount() {
-        return this.recSeen.length;
       },
 
       bootstrap: async function() {
@@ -152,88 +141,6 @@ document.addEventListener('alpine:init', function() {
         var t = this.treeApi();
         if (!t) return;
         t.refreshFileRow({path: f.path, tag_cnt: f.tag_cnt, tag_done: f.tag_done, ai_status: f.ai_status});
-      },
-
-      /* ── Recommend mode ── */
-      readSeen: function() {
-        var raw = readStoredJSON(sessionStorage, 'tagfile_recommend_seen', []);
-        if (!Array.isArray(raw)) return [];
-        return raw.filter(function(n) { return typeof n === 'number' && n > 0; });
-      },
-
-      pushSeen: function(id) {
-        if (this.recSeen.indexOf(id) < 0) this.recSeen.push(id);
-        if (this.recSeen.length > RECOMMEND_SEEN_CAP) {
-          this.recSeen = this.recSeen.slice(-RECOMMEND_SEEN_CAP);
-        }
-        sessionStorage.setItem('tagfile_recommend_seen', JSON.stringify(this.recSeen));
-      },
-
-      clearSeen: function() {
-        this.recSeen = [];
-        sessionStorage.removeItem('tagfile_recommend_seen');
-      },
-
-      nextFile: async function() {
-        sessionStorage.setItem('tagfile_recommend_scope', this.recScope);
-        this.loading = true;
-        this.error = '';
-        this.recEmpty = false;
-        try {
-          var url = '/api/files/random?scope=' + encodeURIComponent(this.recScope);
-          if (this.recSeen.length) url += '&exclude=' + this.recSeen.join(',');
-          var data = await API.get(url);
-          if (!data.ok) {
-            this.error = data.msg || '推荐失败';
-            this.detail = null;
-            return;
-          }
-          if (!data.file) {
-            this.recEmpty = true;
-            this.detail = null;
-            return;
-          }
-
-          this.recTotal = data.pool_total || 0;
-          this.recRemaining = data.remaining || 0;
-          if (data.exhausted) {
-            this.clearSeen();
-            // remaining is the pre-draw count, which is 0 here; the session just
-            // restarted with this one file shown.
-            this.recRemaining = Math.max(this.recTotal - 1, 0);
-            showToast('这个范围内都推荐过了，重新开始', 'info');
-          }
-          this.pushSeen(data.file.id);
-          this.filePath = data.file.path;
-          this.currentGroupID = 0;
-          this.currentPage = 1;
-          history.pushState({ filePath: data.file.path }, '', '/files/detail/' + encodePath(data.file.path));
-          await this.load();
-        } catch (e) {
-          this.error = '加载失败';
-          this.detail = null;
-          API.onError(e);
-        } finally {
-          this.loading = false;
-        }
-      },
-
-      /* 流水线主按钮：未完成 → 标记完成再抽下一个；已完成 → 直接下一个。
-         标记失败就停在当前文件，不吞掉错误继续抽。 */
-      doneAndNext: async function() {
-        if (this.pipelineBusy || !this.detail) return;
-        if (this.detail.file.tag_done) { this.nextFile(); return; }
-        this.pipelineBusy = true;
-        try {
-          var resp = await API.post('/api/files/done', { file_path: this.detail.file.path, done: 'true' });
-          if (!reportResult(resp, '', '')) return;
-          this.mirrorFileField(this.detail.file, 'tag_done', true);
-          await this.nextFile();
-        } catch (e) {
-          API.onError(e);
-        } finally {
-          this.pipelineBusy = false;
-        }
       },
 
       /* sortControls 组件的 onChange 落点：镜像回页面属性供目录树组件的 sort
@@ -500,5 +407,7 @@ document.addEventListener('alpine:init', function() {
         });
       }
     };
+    if (isRecommend) Object.defineProperties(page, Object.getOwnPropertyDescriptors(recommendMixin));
+    return page;
   });
 });

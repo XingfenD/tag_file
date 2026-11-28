@@ -21,6 +21,8 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- The recommend pipeline state and draw logic moved out of `fileDetailPage` into `pages/file/recommend.js` (`recommendMixin`); the workbench only mounts it.
+- 随机推荐的状态与抽题逻辑从 `fileDetailPage` 拆至 `pages/file/recommend.js`（`recommendMixin`），详情工作台仅保留宿主挂载。
 - SSE subscription with polling fallback moved to `core/events.js` (`subscribeEvents`), shared by the workbench and review pages.
 - AI 推送订阅与轮询兜底抽为 `core/events.js` 的 `subscribeEvents`，详情工作台与审核页共用。
 - The full-screen viewer and media pre-measure moved to `core/lightbox.js` (`MediaViewer.open`); the workbench keeps only the clickable entry.
