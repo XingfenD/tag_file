@@ -4,7 +4,7 @@
     InputId/InputName/Required/Placeholder/Width=input 属性；PlaceholderBind=给定时改发
     :placeholder 动态绑定（弹窗字段用）；OnInput=@input 表达式；Bare=1 时外层不带
     form-group（宿主已在 form-group 内，如弹窗字段模板）；DropdownId=x-for 下拉容器 id；
-    KeyPrefix=:key 前缀（同页多个时必须唯一）；InputClass=input 的 class；
+    KeyPrefix=:key 前缀（键只需在同一 x-for 列表内唯一，跨下拉互不要求）；InputClass=input 的 class；
     OuterClass=Bare 宿主的外层 class（如构建器的 qb-tagwrap）；DataPath/DataField=
     input 上的行定位标记（事件委托读回用）。
     三处宿主共用此结构：标签管理加标签表单、文件详情加标签、弹窗模态 autocomplete 字段。

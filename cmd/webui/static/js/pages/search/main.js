@@ -36,7 +36,11 @@ var MAX_HISTORY = 10;
    的惰性缓存与标记替换。行 path 只含数字与 '/'（newRow 序列生成），不可能撞 __QB*__ token。 */
 var QB_PROTOS = {};
 function qbProto(id) {
-  if (!QB_PROTOS[id]) QB_PROTOS[id] = document.getElementById(id).innerHTML.trim();
+  if (!QB_PROTOS[id]) {
+    var el = document.getElementById(id);
+    if (!el) return '';
+    QB_PROTOS[id] = el.innerHTML.trim();
+  }
   return QB_PROTOS[id];
 }
 function qbFill(tpl, pairs) {

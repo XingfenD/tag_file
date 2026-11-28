@@ -65,3 +65,26 @@ test('builderHtml clones partial prototypes and leaves no marker tokens', () => 
   // token 必须全部替换干净
   assert.ok(!html.includes('__QB'));
 });
+
+test('missing prototype nodes degrade to empty output instead of throwing', () => {
+  const listeners = {};
+  const sandbox = loadCore(['utils.js'], {
+    document: {
+      addEventListener: (evt, fn) => { listeners[evt] = fn; },
+      getElementById: () => null,
+    },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  });
+  let factory = null;
+  sandbox.Alpine = { data: (name, fn) => { if (name === 'searchPage') factory = fn; } };
+  vm.runInContext(
+    readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/search/main.js'), 'utf8'),
+    sandbox,
+    { filename: 'search/main.js' },
+  );
+  listeners['alpine:init']();
+  const obj = factory.call(Object.create(null));
+  obj.root.conditions = [{ type: 'tag', op: 'has' }, { type: 'size', op: 'gt' }];
+  assert.doesNotThrow(() => obj.builderHtml);
+});

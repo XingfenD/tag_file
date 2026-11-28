@@ -555,7 +555,7 @@ func TestStageLightbox(t *testing.T) {
 		t.Fatalf("core/lightbox.js missing: %v", err)
 	}
 	ljs := string(lb)
-	for _, want := range []string{"photoswipe-lightbox.esm.min.js", "photoswipe.esm.min.js", "loadAndOpen", "contentLoad", "1280"} {
+	for _, want := range []string{"photoswipe-lightbox.esm.min.js", "photoswipe.esm.min.js", "loadAndOpen", "contentLoad", "1280", ".catch"} {
 		if !strings.Contains(ljs, want) {
 			t.Errorf("core/lightbox.js missing %q", want)
 		}

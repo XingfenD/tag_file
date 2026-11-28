@@ -79,3 +79,15 @@ test('event object is passed through to onEvent', () => {
   instances[0].listeners.change(evt);
   assert.equal(got, evt);
 });
+
+test('opts.event overrides the listened event name; default stays change', () => {
+  const { ES, instances } = fakeES();
+  const t = timerStubs();
+  const s = loadCore(['events.js'], { window: { EventSource: ES }, setInterval: t.setInterval, clearInterval: t.clearInterval });
+  let custom = 0;
+  s.subscribeEvents('/x', { event: 'progress', onEvent: () => { custom++; }, onFallback: () => {}, interval: 1000 });
+  assert.ok(instances[0].listeners.progress);
+  assert.equal(instances[0].listeners.change, undefined);
+  instances[0].listeners.progress({});
+  assert.equal(custom, 1);
+});

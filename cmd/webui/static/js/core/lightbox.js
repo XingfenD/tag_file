@@ -63,6 +63,9 @@ var MediaViewer = (function() {
           : { src: item.src, width: w, height: h, type: 'video' };
         ensureLightbox().then(function(lb) {
           lb.loadAndOpen(0, [entry]);
+        }).catch(function(e) {
+          console.warn('[lightbox] 查看器加载失败:', e);
+          showToast('查看器加载失败，请稍后重试', 'error');
         });
       });
     }
