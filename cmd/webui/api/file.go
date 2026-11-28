@@ -337,7 +337,7 @@ func wildcardPathParam(c *gin.Context) string {
 }
 
 // HandleFileDetail responds to GET /api/files/detail/*path.
-// Returns full file detail including groups, tags, and directory listing.
+// Returns full file detail including groups and tags.
 func (rt *Router) HandleFileDetail(c *gin.Context) {
 	filePath := wildcardPathParam(c)
 	if filePath == "" {
@@ -483,7 +483,7 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 }
 
 // HandleScanFiles responds to POST /api/files/scan.
-// Scans the given directory for new files and removes the tree cache.
+// Scans the given directory for new files.
 func (rt *Router) HandleScanFiles(c *gin.Context) {
 	dir := c.PostForm("dir")
 	if dir == "" {

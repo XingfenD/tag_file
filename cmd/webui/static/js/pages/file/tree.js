@@ -111,10 +111,6 @@ document.addEventListener('alpine:init', function() {
         } finally {
           this.importing = false;
         }
-      },
-
-      refreshTree: function() {
-        this.reloadTree();
       }
     };
   });

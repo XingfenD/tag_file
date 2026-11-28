@@ -56,6 +56,9 @@ test('useHistory refills builder from a history entry and runs search', () => {
   assert.equal(sub.conditions[0].type, 'ext');
   assert.equal(obj.root.conditions[2].type, 'size');
   assert.deepEqual(obj.searchCalls, [1]);
+  // 回填的行值要能原样长回同一个查询（钉住 rowVals 值库与单位/数组换算整条链路）。
+  const roundTrip = JSON.parse(JSON.stringify(obj.buildQuery()));
+  assert.deepEqual(roundTrip, JSON.parse(JSON.stringify(h.query)));
 });
 
 test('useHistory ignores entries without a query', () => {
