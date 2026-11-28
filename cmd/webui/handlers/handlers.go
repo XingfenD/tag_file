@@ -3,17 +3,12 @@ package handlers
 import (
 	"fmt"
 	"html/template"
-	"net/url"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 )
 
 var FuncMap = template.FuncMap{
-	"formatSize":  formatSize,
-	"iconForType": iconForType,
-	"urlEncode":   url.PathEscape,
-	"dict":        dict,
+	"dict": dict,
 }
 
 // dict 把成对的字面量拼成 map[string]any，供 partial 传多参（{{template "x" (dict "K" "v" ...)}}）。
@@ -32,37 +27,22 @@ func dict(kv ...any) (map[string]any, error) {
 	return m, nil
 }
 
-func iconForType(mimeType string) string {
-	switch {
-	case strings.HasPrefix(mimeType, "video/"):
-		return "🎬"
-	case strings.HasPrefix(mimeType, "image/"):
-		return "🖼"
-	case strings.HasPrefix(mimeType, "audio/"):
-		return "🎵"
-	case strings.Contains(mimeType, "pdf"):
-		return "📄"
-	case strings.Contains(mimeType, "zip") || strings.Contains(mimeType, "tar") || strings.Contains(mimeType, "rar") || strings.Contains(mimeType, "gzip"):
-		return "📦"
-	default:
-		return "📄"
-	}
-}
-
 type Server struct {
 	pages        map[string]*template.Template
+	renderer     *TemplateRenderer
 	CoreVersion  string
 	WebuiVersion string
 }
 
 func NewServer(pages map[string]*template.Template) *Server {
 	return &Server{
-		pages: pages,
+		pages:    pages,
+		renderer: NewTemplateRenderer(pages),
 	}
 }
 
 func (s *Server) RegisterRoutes(r *gin.Engine) {
-	r.GET("/", s.HandleHome)
+	r.GET("/", s.HandlePage("home", "home"))
 	r.GET("/categories", s.HandlePage("categories", "category"))
 	r.GET("/tags", s.HandlePage("tags", "tag"))
 	r.GET("/files", s.HandlePage("files", "file"))
@@ -97,5 +77,5 @@ func (s *Server) Render(c *gin.Context, page string, data map[string]any) {
 		c.String(500, "template not found: "+page)
 		return
 	}
-	c.Render(200, NewTemplateRenderer(s.pages).Instance(page, data))
+	c.Render(200, s.renderer.Instance(page, data))
 }

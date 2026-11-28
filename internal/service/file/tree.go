@@ -15,6 +15,7 @@ type TreeNode struct {
 	Name      string
 	Path      string
 	IsDir     bool
+	FileID    uint
 	FileSize  int64
 	TagCnt    int
 	TagDone   bool
@@ -60,6 +61,7 @@ func (s *Service) BuildTreeFromDB() ([]*TreeNode, error) {
 					Name:     part,
 					Path:     f.FilePath,
 					IsDir:    false,
+					FileID:   f.FileID,
 					FileSize: f.FileSize,
 					TagCnt:   f.TagCnt,
 					TagDone:  f.TagDone,

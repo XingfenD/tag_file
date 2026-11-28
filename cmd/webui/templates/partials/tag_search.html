@@ -4,14 +4,16 @@
     InputId/InputName/Required/Placeholder/Width=input 属性；PlaceholderBind=给定时改发
     :placeholder 动态绑定（弹窗字段用）；OnInput=@input 表达式；Bare=1 时外层不带
     form-group（宿主已在 form-group 内，如弹窗字段模板）；DropdownId=x-for 下拉容器 id；
-    KeyPrefix=候选项 :key 前缀（同页多个时必须唯一）。
+    KeyPrefix=:key 前缀（键只需在同一 x-for 列表内唯一，跨下拉互不要求）；InputClass=input 的 class；
+    OuterClass=Bare 宿主的外层 class（如构建器的 qb-tagwrap）；DataPath/DataField=
+    input 上的行定位标记（事件委托读回用）。
     三处宿主共用此结构：标签管理加标签表单、文件详情加标签、弹窗模态 autocomplete 字段。
-    search 构建器里的 JS 字符串版（pages/search/main.js tagSearchHtml）是跨系统第二源，
-    改结构必须同步。 */}}
-<div{{if not .Bare}} class="form-group"{{end}} style="position:relative" x-data="tagSearch({ {{.DataExpr}} })" @tag-selected="{{.OnPicked}}">
+    search 构建器的行骨架克隆 search.html 里本 partial 以 __QB*__ 标记参数渲染的
+    qb-proto-tagsearch 原型（main.js qbProto/qbFill），结构单源在此，改一处全生效。 */}}
+<div{{if not .Bare}} class="form-group"{{else if .OuterClass}} class="{{.OuterClass}}"{{end}} style="position:relative" x-data="tagSearch({ {{.DataExpr}} })" @tag-selected="{{.OnPicked}}">
     {{with .Label}}<label>{{.}}</label>{{end}}
-    <input{{with .InputId}} id="{{.}}"{{end}}{{with .InputName}} name="{{.}}"{{end}}{{if .Required}} required{{end}} x-model="value"
-           {{with .PlaceholderBind}}:placeholder="{{.}}"{{else}}placeholder="{{.Placeholder}}"{{end}} autocomplete="off" style="width:{{.Width}}"
+    <input{{with .InputId}} id="{{.}}"{{end}}{{with .InputName}} name="{{.}}"{{end}}{{if .Required}} required{{end}}{{with .InputClass}} class="{{.}}"{{end}} x-model="value"
+           {{with .PlaceholderBind}}:placeholder="{{.}}"{{else}}placeholder="{{.Placeholder}}"{{end}} autocomplete="off"{{with .DataPath}} data-path="{{.}}"{{end}}{{with .DataField}} data-field="{{.}}"{{end}}{{with .Width}} style="width:{{.}}"{{end}}
            :class="{'tag-selected': selectedId}"
            @input="{{.OnInput}}" @focus="render" @keydown="onKeydown">
     <div{{with .DropdownId}} id="{{.}}"{{end}} class="dropdown" :class="{active: open}">

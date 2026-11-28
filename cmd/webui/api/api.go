@@ -96,7 +96,6 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		files.GET("/expand", rt.HandleExpandDir)
 		files.GET("/random", rt.HandleFileRandom)
 		files.POST("/scan", rt.HandleScanFiles)
-		files.POST("/refresh", rt.HandleRefreshTree)
 		files.POST("/import", rt.HandleImportFile)
 		files.GET("/detail/*path", rt.HandleFileDetail)
 		files.GET("/groups/*path", rt.HandleFileGroups)
@@ -147,21 +146,13 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 
 const msgError = "error"
 
-// respond writes a JSON response using the standard envelope.
+// respond writes a JSON response using the standard envelope; error replies carry HTTP 400.
 func respond(c *gin.Context, msg, msgType string, extra ...map[string]any) {
-	isOk := true
 	status := http.StatusOK
 	if msgType == msgError {
-		isOk = false
 		status = http.StatusBadRequest
 	}
-	resp := map[string]any{"ok": isOk, "msg": msg}
-	for _, m := range extra {
-		for k, v := range m {
-			resp[k] = v
-		}
-	}
-	c.JSON(status, resp)
+	respondStatus(c, msg, msgType, status, extra...)
 }
 
 // respondStatus is like respond but with an explicit HTTP status code.

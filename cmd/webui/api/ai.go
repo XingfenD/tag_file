@@ -492,25 +492,31 @@ func rawSourceID(task *model.AITask) uint {
 	return task.TaskID
 }
 
-// filesOf loads the file rows behind a page of ids, deduplicated, because the
-// AI tables only carry file ids and neither list is Preloaded. A file that has
-// since left the index is absent from the result and renders as a blank path;
-// its task and proposal rows stay visible so the review history is not lost.
+// filesOf loads the file rows behind a page of ids in one query, deduplicated,
+// because the AI tables only carry file ids and neither list is Preloaded. A
+// file that has since left the index is absent from the result and renders as a
+// blank path; its task and proposal rows stay visible so the review history is
+// not lost.
 func (rt *Router) filesOf(fileIDs []uint) (map[uint]*model.File, error) {
-	files := make(map[uint]*model.File, len(fileIDs))
 	seen := make(map[uint]bool, len(fileIDs))
+	ids := make([]uint, 0, len(fileIDs))
 	for _, id := range fileIDs {
 		if id == 0 || seen[id] {
 			continue
 		}
 		seen[id] = true
-		file, err := rt.FileSvc.FindByID(id)
-		if err != nil {
-			return nil, err
-		}
-		if file != nil {
-			files[id] = file
-		}
+		ids = append(ids, id)
+	}
+	files := make(map[uint]*model.File, len(ids))
+	if len(ids) == 0 {
+		return files, nil
+	}
+	rows, err := rt.FileSvc.FindByIDs(ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		files[rows[i].FileID] = &rows[i]
 	}
 	return files, nil
 }

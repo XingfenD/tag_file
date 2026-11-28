@@ -21,6 +21,10 @@ func (s *Service) FindByID(id uint) (*model.File, error) {
 	return s.fileRepo.Find().ByID(id).Exec()
 }
 
+func (s *Service) FindByIDs(ids []uint) ([]model.File, error) {
+	return s.fileRepo.FindByIDs(ids)
+}
+
 func (s *Service) ListFilesByDir(dir string) ([]model.File, error) {
 	return s.fileRepo.ListByDir(dir)
 }

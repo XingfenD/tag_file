@@ -1,9 +1,38 @@
 /* ═══════════════════════════════════════════
    TagFile — Alpine.js Shared Components
    tagSearch / inlineEdit / infoTip / sortControls / configGroup / selectMenu
+   ＋ suggestStep/suggestKeydown（联想键盘导航原语，宿主含审核页目录联想）
    加载契约：只注册 alpine:init 监听，不碰其它 core 文件的全局；模板按名字
    （x-data="tagSearch(...)" 等）引用这些组件，改名要同步改全部模板。
    ═══════════════════════════════════════════ */
+
+/* ── 联想键盘导航原语 ──
+   tagSearch（标签联想）与审核页目录联想共用同一条回绕步进 + 按键分发；
+   Enter 语义差异由 api.selectFirstOnEnter 注入：true 时打开列表且有候选就
+   吃掉 Enter 选高亮项（无高亮选首个），false 时仅真正高亮才吃，否则放行
+   给宿主表单提交。api 字段：items/isOpen/open/close/getHighlight/
+   setHighlight/pick(i)/selectFirstOnEnter。 */
+function suggestStep(cur, len, delta) {
+  if (!len) return cur;
+  return ((cur + delta) % len + len) % len;
+}
+
+function suggestKeydown(e, api) {
+  var items = api.items();
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!api.isOpen()) api.open();
+    if (items.length) api.setHighlight(suggestStep(api.getHighlight(), items.length, e.key === 'ArrowDown' ? 1 : -1));
+  } else if (e.key === 'Enter' || e.key === 'Tab') {
+    var h = api.getHighlight();
+    if (api.isOpen() && items.length && (api.selectFirstOnEnter || (h >= 0 && items[h]))) {
+      e.preventDefault();
+      api.pick(api.selectFirstOnEnter ? (h >= 0 ? h : 0) : h);
+    }
+  } else if (e.key === 'Escape') {
+    api.close();
+  }
+}
 
 document.addEventListener('alpine:init', function() {
 
@@ -73,24 +102,17 @@ document.addEventListener('alpine:init', function() {
         this.$dispatch('tag-selected', { id: this.selectedId, name: this.value, tag: t });
       },
       onKeydown: function(e) {
-        var items = this.filtered;
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          if (!this.open) this.render();
-          this.highlight = this.highlight + 1 >= items.length ? 0 : this.highlight + 1;
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          if (!this.open) this.render();
-          this.highlight = this.highlight - 1 < 0 ? items.length - 1 : this.highlight - 1;
-        } else if (e.key === 'Enter' || e.key === 'Tab') {
-          if (this.open && items.length > 0) {
-            e.preventDefault();
-            this.select(items[this.highlight >= 0 ? this.highlight : 0]);
-          }
-        } else if (e.key === 'Escape') {
-          this.open = false;
-          this.highlight = -1;
-        }
+        var self = this;
+        suggestKeydown(e, {
+          items: function() { return self.filtered; },
+          isOpen: function() { return self.open; },
+          open: function() { self.render(); },
+          close: function() { self.open = false; self.highlight = -1; },
+          getHighlight: function() { return self.highlight; },
+          setHighlight: function(n) { self.highlight = n; },
+          pick: function(i) { self.select(self.filtered[i]); },
+          selectFirstOnEnter: true
+        });
       }
     };
   });
