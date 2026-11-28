@@ -21,6 +21,8 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Search builder row skeletons now clone the Go partial prototypes rendered in `search.html` (token substitution), ending the hand-written DOM duplicate in `main.js`.
+- 搜索构建器行骨架改为克隆 search.html 里的 Go partial 原型（标记替换注入行参数），行内手拼 DOM 双源归一。
 - The recommend pipeline state and draw logic moved out of `fileDetailPage` into `pages/file/recommend.js` (`recommendMixin`); the workbench only mounts it.
 - 随机推荐的状态与抽题逻辑从 `fileDetailPage` 拆至 `pages/file/recommend.js`（`recommendMixin`），详情工作台仅保留宿主挂载。
 - SSE subscription with polling fallback moved to `core/events.js` (`subscribeEvents`), shared by the workbench and review pages.

@@ -5,11 +5,12 @@
     静态数组会在 init 时刻定格成空表；
     OnChange=可选 @change 副作用表达式（组件 pick 后 $dispatch('change')）；
     Class=外层宽度/布局类；Id=trigger 的 id 钩子；Required=aria-required；
-    DisabledBind=可选 :disabled 表达式；KeyExpr=选项 x-for 的 :key 表达式（同页多个时必须唯一）。
+    DisabledBind=可选 :disabled 表达式；KeyExpr=选项 x-for 的 :key 表达式（同页多个时必须唯一）；
+    DataPath/DataField=外层行定位标记（构建器事件委托读回用）。
     结构单源在此：trigger + .dropdown 列表（复用 tagSearch 的下拉视觉与全局 Esc 关闭）。
-    search 构建器里的 JS 字符串版（pages/search/main.js selectMenuHtml）是跨系统第二源，
-    改结构必须同步。 */}}
-<div class="select-menu{{with .Class}} {{.}}{{end}}" x-data="selectMenu({ {{.DataExpr}} })"
+    search 构建器的行骨架克隆 search.html 里本 partial 以 __QB*__ 标记参数渲染的
+    qb-proto-selectmenu 原型（main.js qbProto/qbFill），改骨架只需动这里。 */}}
+<div class="select-menu{{with .Class}} {{.}}{{end}}"{{with .DataPath}} data-path="{{.}}"{{end}}{{with .DataField}} data-field="{{.}}"{{end}} x-data="selectMenu({ {{.DataExpr}} })"
      {{with .OnChange}}@change="{{.}}"{{end}}
      @click.outside="close()" @keydown.escape.window="close()">
     <button type="button" x-ref="trigger" class="select-menu-trigger"{{with .Id}} id="{{.}}"{{end}}

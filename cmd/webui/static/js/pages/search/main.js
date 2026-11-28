@@ -32,6 +32,20 @@ var SEARCH_SPEC = {
 };
 var MAX_HISTORY = 10;
 
+/* 构建器行骨架原型（search.html 的 qb-proto-*，即 partials 以全标记参数的一次渲染）
+   的惰性缓存与标记替换。行 path 只含数字与 '/'（newRow 序列生成），不可能撞 __QB*__ token。 */
+var QB_PROTOS = {};
+function qbProto(id) {
+  if (!QB_PROTOS[id]) QB_PROTOS[id] = document.getElementById(id).innerHTML.trim();
+  return QB_PROTOS[id];
+}
+function qbFill(tpl, pairs) {
+  for (var i = 0; i < pairs.length; i += 2) {
+    tpl = tpl.split(pairs[i]).join(pairs[i + 1]);
+  }
+  return tpl;
+}
+
 document.addEventListener('alpine:init', function() {
   Alpine.data('searchPage', function() {
     /* Non-reactive value store keyed by row object:
@@ -219,52 +233,32 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── Render builder (x-html, recursive groups) ──
-         注意：下方 tagSearchHtml 的下拉结构与 cmd/webui/templates/partials/tag_search.html
-         是同一形状的**两份跨系统源**（Go 静态模板 vs 运行时 JS 字符串，无法合并）——
-         改任一处 dropdown/dropdown-item 结构时必须同步另一处。 */
+         行骨架不在此手拼：克隆 qb-proto-* 原型（tag_search.html / select_menu.html
+         partial 的单源渲染）并做标记替换，改结构只需动 partial。 */
       get builderHtml() {
-        var component = this;
-        function tagSearchHtml(path, field, widthCls) {
-          var pk = path.replace(/\//g, '_');
-          return '<div class="qb-tagwrap" x-data="tagSearch({ tags: () => allTags })" @tag-selected="onRowTagPicked(\'' + path + '\', $event.detail.name)">' +
-            '<input class="' + (field === 'tag' ? 'qb-tag-input ' : 'qb-val-input ') + widthCls + '" x-model="value" placeholder="标签名..." autocomplete="off" ' +
-              'data-path="' + path + '" data-field="' + field + '" :class="{\'tag-selected\': selectedId}" ' +
-              '@input="render" @focus="render" @keydown="onKeydown">' +
-            '<div class="dropdown" :class="{active: open}">' +
-              '<template x-for="(t, i) in filtered" :key="\'st_' + pk + '_' + field + '_\' + t.id">' +
-                '<div class="dropdown-item" :class="{highlighted: i === highlight}" @mouseover="highlight = i" @mousedown.prevent="select(t)">' +
-                  '<span x-text="t.path || t.name"></span> <small x-text="\' (\' + (t.cat || \'\') + \')\'"></small>' +
-                '</div>' +
-              '</template>' +
-            '</div>' +
-          '</div>';
+        function tagSearchHtml(path, field, inputCls, placeholder) {
+          return qbFill(qbProto('qb-proto-tagsearch'), [
+            '__QBOCLS__', 'qb-tagwrap',
+            '__QBCFG__', 'tags: () => allTags',
+            '__QBPICK__', "onRowTagPicked('" + path + "', $event.detail.name)",
+            '__QBPH__', placeholder,
+            '__QBCLS__', inputCls,
+            '__QBDP__', path,
+            '__QBDF__', field
+          ]);
         }
-        /* selectMenu 骨架的跨系统第二源：与 templates/partials/select_menu.html 同形状，
-           改任一处必须同步另一处（同 tagSearchHtml 的约定）。 */
-        function selectMenuHtml(path, field, optsExpr, valueExpr, widthCls, keyPrefix) {
-          var pk = path.replace(/\//g, '_');
-          var setExpr = 'v => setRowField(\'' + path + '\', \'' + field + '\', v)';
-          return '<div class="select-menu ' + widthCls + '" data-path="' + path + '" data-field="' + field + '" ' +
-            'x-data="selectMenu({ options: () => ' + optsExpr + ', value: () => ' + valueExpr + ', onChange: ' + setExpr + ' })" ' +
-            '@click.outside="close()" @keydown.escape.window="close()">' +
-            '<button type="button" x-ref="trigger" class="select-menu-trigger" role="combobox" ' +
-              'aria-haspopup="listbox" aria-autocomplete="list" ' +
-              ':aria-expanded="open ? \'true\' : \'false\'" :aria-controls="listId" ' +
-              ':aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null" ' +
-              '@click="toggle()" @keydown="onKeydown($event)">' +
-              '<span class="select-menu-label" x-text="label"></span>' +
-            '</button>' +
-            '<div class="dropdown select-menu-list" :class="{active: open}" role="listbox" :id="listId">' +
-              '<template x-for="(o, i) in options" :key="\'' + keyPrefix + '_' + pk + '_\' + o.value">' +
-                '<div class="dropdown-item" role="option" :id="optionId(i)" ' +
-                  ':class="{highlighted: i === highlight, selected: String(o.value) === value}" ' +
-                  ':aria-selected="String(o.value) === value ? \'true\' : \'false\'" ' +
-                  '@click="pick(i)" @mousemove="highlight = i">' +
-                  '<span x-text="o.label"></span>' +
-                '</div>' +
-              '</template>' +
-            '</div>' +
-          '</div>';
+        /* cfgExpr = selectMenu 构造参整串（options/value 活 getter + onChange 写回行）。 */
+        function menuCfg(path, field, optsExpr, valueExpr) {
+          return 'options: () => ' + optsExpr + ', value: () => ' + valueExpr +
+            ", onChange: v => setRowField('" + path + "', '" + field + "', v)";
+        }
+        function selectMenuHtml(path, field, cfgExpr, widthCls) {
+          return qbFill(qbProto('qb-proto-selectmenu'), [
+            '__QBCFG__', cfgExpr,
+            '__QBCLS__', widthCls,
+            '__QBDP__', path,
+            '__QBDF__', field
+          ]);
         }
         function rowHtml(row, path) {
           var type = row.type;
@@ -275,16 +269,16 @@ document.addEventListener('alpine:init', function() {
               valHtml = '<input class="qb-val-input qb-val-name" type="text" data-path="' + path + '" data-field="value" value="' + escHtml(vals.value || '') + '" placeholder="文件名..." autocomplete="off">';
               break;
             case 'tag':
-              valHtml = tagSearchHtml(path, 'value', 'qb-val-name');
+              valHtml = tagSearchHtml(path, 'value', 'qb-val-input qb-val-name', '标签名...');
               break;
             case 'tag_value':
-              valHtml = tagSearchHtml(path, 'tag', 'qb-val-short') +
+              valHtml = tagSearchHtml(path, 'tag', 'qb-tag-input qb-val-short', '标签名...') +
                 '<span class="qb-sep">:</span>' +
                 '<input class="qb-val-input qb-val-short" type="text" data-path="' + path + '" data-field="value" value="' + escHtml(vals.value || '') + '" placeholder="值...">';
               break;
             case 'size':
               valHtml = '<input class="qb-val-number" type="number" min="0" data-path="' + path + '" data-field="num" value="' + escHtml(vals.num !== undefined ? vals.num : '1') + '">' +
-                selectMenuHtml(path, 'unit', 'unitOptions()', 'rowUnit(\'' + path + '\')', 'qb-val-unit', 'qu');
+                selectMenuHtml(path, 'unit', menuCfg(path, 'unit', 'unitOptions()', "rowUnit('" + path + "')"), 'qb-val-unit');
               break;
             case 'ext':
               valHtml = '<input class="qb-val-input qb-val-ext" type="text" data-path="' + path + '" data-field="value" value="' + escHtml(vals.value || '') + '" placeholder="jpg, png, gif...">';
@@ -294,8 +288,8 @@ document.addEventListener('alpine:init', function() {
               break;
           }
           return '<div class="qb-row">' +
-            selectMenuHtml(path, 'type', 'typeOptions()', 'rowType(\'' + path + '\')', 'qb-type', 'qt') +
-            selectMenuHtml(path, 'op', 'opsOf(\'' + path + '\')', 'rowOp(\'' + path + '\')', 'qb-op', 'qo') +
+            selectMenuHtml(path, 'type', menuCfg(path, 'type', 'typeOptions()', "rowType('" + path + "')"), 'qb-type') +
+            selectMenuHtml(path, 'op', menuCfg(path, 'op', "opsOf('" + path + "')", "rowOp('" + path + "')"), 'qb-op') +
             '<div class="qb-val-area">' + valHtml + '</div>' +
             '<button class="btn btn-xs btn-ghost" data-action="del-row" data-path="' + path + '" aria-label="删除条件">' + iconHtml('close') + '</button>' +
             '</div>';
