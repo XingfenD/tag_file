@@ -407,7 +407,11 @@ document.addEventListener('alpine:init', function() {
         });
       }
     };
-    if (isRecommend) Object.defineProperties(page, Object.getOwnPropertyDescriptors(recommendMixin));
+    if (isRecommend) {
+      Object.defineProperties(page, Object.getOwnPropertyDescriptors(recommendMixin));
+      /* mixin 是模块级字面量，recSeen 的 [] 只求值一次；挂载即重绑，实例间不共享可变默认。 */
+      page.recSeen = [];
+    }
     return page;
   });
 });

@@ -30,8 +30,16 @@ function loadFilePage() {
   for (const f of ['pages/file/recommend.js', 'pages/file/detail.js']) {
     vm.runInContext(readFileSync(path.join(ROOT, 'cmd/webui/static/js', f), 'utf8'), sandbox, { filename: f });
   }
-  return { factories, sessionStorage };
+  return { factories, sessionStorage, sandbox };
 }
+
+test('mounted instances never share the mixin literal mutable defaults', () => {
+  const { factories, sandbox } = loadFilePage();
+  const a = factories.fileDetailPage(true);
+  const b = factories.fileDetailPage(true);
+  assert.notEqual(a.recSeen, sandbox.recommendMixin.recSeen);
+  assert.notEqual(a.recSeen, b.recSeen);
+});
 
 test('fileDetailPage(true) mounts the recommend mixin; (false) stays bare', () => {
   const { factories } = loadFilePage();
