@@ -25,6 +25,8 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - AI 推送订阅与轮询兜底抽为 `core/events.js` 的 `subscribeEvents`，详情工作台与审核页共用。
 - The full-screen viewer and media pre-measure moved to `core/lightbox.js` (`MediaViewer.open`); the workbench keeps only the clickable entry.
 - 全屏查看器与媒体预量抽为 `core/lightbox.js` 的 `MediaViewer.open`，工作台仅保留点击入口。
+- Tag and directory suggestion dropdowns share one keyboard-nav primitive (`suggestKeydown`); the Enter semantics differ by flag, as before.
+- 标签联想与目录联想的键盘导航归一为 `suggestKeydown` 原语，Enter 吃键语义按宿主配置各保留。
 
 ### Fixed / 修复
 

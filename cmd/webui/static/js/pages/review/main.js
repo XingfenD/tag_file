@@ -224,29 +224,20 @@ document.addEventListener('alpine:init', function() {
         this.closeDir();
       },
 
+      /* 键位语义单源在 core/components.js 的 suggestKeydown；目录联想的差异是
+         Enter 只在真正高亮时吃键，否则照常提交发起识别表单。 */
       onDirKeydown: function(e) {
-        var items = this.dirSuggestions;
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          this.dirOpen = true;
-          if (items.length) {
-            this.dirHighlight = this.dirHighlight + 1 >= items.length ? 0 : this.dirHighlight + 1;
-          }
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          this.dirOpen = true;
-          if (items.length) {
-            this.dirHighlight = this.dirHighlight - 1 < 0 ? items.length - 1 : this.dirHighlight - 1;
-          }
-        } else if (e.key === 'Enter' || e.key === 'Tab') {
-          // 只有真正高亮时才吃下 Enter/Tab；否则 Enter 仍是提交表单。
-          if (this.dirOpen && this.dirHighlight >= 0 && items[this.dirHighlight]) {
-            e.preventDefault();
-            this.pickDir(items[this.dirHighlight]);
-          }
-        } else if (e.key === 'Escape') {
-          this.closeDir();
-        }
+        var self = this;
+        suggestKeydown(e, {
+          items: function() { return self.dirSuggestions; },
+          isOpen: function() { return self.dirOpen; },
+          open: function() { self.dirOpen = true; },
+          close: function() { self.closeDir(); },
+          getHighlight: function() { return self.dirHighlight; },
+          setHighlight: function(n) { self.dirHighlight = n; },
+          pick: function(i) { self.pickDir(self.dirSuggestions[i]); },
+          selectFirstOnEnter: false
+        });
       },
 
       submitEnqueue: async function() {

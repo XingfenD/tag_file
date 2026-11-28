@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { loadCore } from './helpers.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+/* ── 原语 ── */
+function core() {
+  return loadCore(['components.js'], {
+    document: { addEventListener: () => {} },
+    Alpine: { data: () => {}, effect: () => {} },
+  });
+}
+
+test('suggestStep wraps in both directions and no-ops on empty', () => {
+  const s = core();
+  assert.equal(s.suggestStep(-1, 3, 1), 0);
+  assert.equal(s.suggestStep(0, 3, -1), 2);
+  assert.equal(s.suggestStep(2, 3, 1), 0);
+  assert.equal(s.suggestStep(-1, 0, 1), -1);
+});
+
+/* ── tagSearch 宿主（selectFirstOnEnter: true）── */
+function mountTagSearch(n) {
+  const factories = {};
+  loadCore(['components.js'], {
+    document: { addEventListener: (evt, fn) => { if (evt === 'alpine:init') fn(); } },
+    Alpine: { data: (name, factory) => { factories[name] = factory; }, effect: () => {} },
+  });
+  const tags = Array.from({ length: n }, (_, i) => ({ id: i, name: 'tag' + i, path: 'tag' + i, cat: 'c' }));
+  const m = factories.tagSearch({ tags });
+  m.$dispatch = () => {};
+  m.init();
+  return m;
+}
+
+const key = (m, k, obj) => m.onKeydown(Object.assign({ key: k, preventDefault: () => { obj.prevented = true; } }, obj || {}));
+
+test('tagSearch arrow keys open the list and wrap the highlight', () => {
+  const m = mountTagSearch(2);
+  m.value = 'tag';
+  const ev = { prevented: false };
+  key(m, 'ArrowDown', ev);
+  assert.equal(m.open, true);
+  assert.equal(m.highlight, 0);
+  key(m, 'ArrowDown', ev);
+  assert.equal(m.highlight, 1);
+  key(m, 'ArrowDown', ev);
+  assert.equal(m.highlight, 0);
+  key(m, 'ArrowUp', ev);
+  assert.equal(m.highlight, 1);
+  assert.equal(ev.prevented, true);
+});
+
+test('tagSearch Enter with no highlight picks the first item', () => {
+  const m = mountTagSearch(2);
+  m.value = 'tag';
+  m.render();
+  assert.equal(m.highlight, -1);
+  const ev = { prevented: false };
+  key(m, 'Enter', ev);
+  assert.equal(ev.prevented, true);
+  assert.equal(m.value, 'tag0');
+});
+
+test('tagSearch Escape closes and resets', () => {
+  const m = mountTagSearch(2);
+  m.value = 'tag';
+  m.render();
+  key(m, 'Escape', {});
+  assert.equal(m.open, false);
+  assert.equal(m.highlight, -1);
+});
+
+/* ── review 页目录联想宿主（selectFirstOnEnter: false）── */
+function loadReviewPage() {
+  const regs = {};
+  const sandbox = loadCore(['utils.js', 'components.js'], {
+    document: { addEventListener: (evt, fn) => { if (evt === 'alpine:init') fn(); } },
+    Alpine: { data: (name, fn) => { regs[name] = fn; }, effect: () => {} },
+    window: {},
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  });
+  vm.runInContext(
+    readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/review/main.js'), 'utf8'),
+    sandbox,
+    { filename: 'review/main.js' },
+  );
+  return regs.reviewPage.call(Object.create(null));
+}
+
+test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', () => {
+  const p = loadReviewPage();
+  p.dirOptions = ['a', 'ab'];
+  p.dirLoaded = true;
+  p.dir = '';
+  const ev = { prevented: false };
+  p.onDirKeydown({ key: 'ArrowDown', preventDefault: () => { ev.prevented = true; } });
+  assert.equal(p.dirOpen, true);
+  assert.equal(p.dirHighlight, 0);
+  p.onDirKeydown({ key: 'ArrowDown', preventDefault: () => {} });
+  assert.equal(p.dirHighlight, 1);
+  p.onDirKeydown({ key: 'ArrowUp', preventDefault: () => {} });
+  assert.equal(p.dirHighlight, 0);
+  p.onDirKeydown({ key: 'Enter', preventDefault: () => { ev.prevented = true; } });
+  assert.equal(ev.prevented, true);
+  assert.equal(p.dir, 'a');
+  // 聚焦/输入会重开列表并把高亮清零；此时 Enter 必须放行给表单提交。
+  p.onDirKeydown({ key: 'Escape', preventDefault: () => {} });
+  assert.equal(p.dirOpen, false);
+  assert.equal(p.dirHighlight, -1);
+  p.openDir();
+  assert.equal(p.dirOpen, true);
+  const ev2 = { prevented: false };
+  p.onDirKeydown({ key: 'Enter', preventDefault: () => { ev2.prevented = true; } });
+  assert.equal(ev2.prevented, false);
+  assert.equal(p.dir, 'a');
+});
