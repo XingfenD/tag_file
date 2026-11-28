@@ -101,8 +101,7 @@ document.addEventListener('alpine:init', function() {
       recEmpty: false,
       aiWorking: false,
       pipelineBusy: false,
-      es: null,
-      timer: null,
+      aiSub: null,
 
       init: function() {
         if (this.recommend) {
@@ -119,21 +118,19 @@ document.addEventListener('alpine:init', function() {
         window.addEventListener('popstate', () => this.onPopState());
 
         /* AI 状态与别处审核落库都走 SSE 推送：change 事件只意味着「重读详情」，
-           指纹没变就不落位。没有 EventSource 的环境退回低频轮询。 */
+           指纹没变就不落位。订阅/兜底机制单源在 core/events.js 的 subscribeEvents。 */
         var self = this;
-        if (window.EventSource) {
-          this.es = new EventSource('/api/ai/events');
-          this.es.addEventListener('change', function() { self.silentRefresh(); });
-        } else {
-          this.timer = setInterval(function() { self.silentRefresh(); }, 5000);
-        }
+        this.aiSub = subscribeEvents('/api/ai/events', {
+          onEvent: function() { self.silentRefresh(); },
+          onFallback: function() { self.silentRefresh(); },
+          interval: 5000
+        });
 
         this.bootstrap();
       },
 
       destroy: function() {
-        if (this.es) this.es.close();
-        if (this.timer) clearInterval(this.timer);
+        if (this.aiSub) this.aiSub();
       },
 
       get recSeenCount() {

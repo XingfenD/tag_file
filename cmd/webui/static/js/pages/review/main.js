@@ -61,8 +61,7 @@ document.addEventListener('alpine:init', function() {
       taskPagination: {},
       taskLoading: true,
       taskStamp: '',
-      es: null,
-      timer: null,
+      aiSub: null,
 
       /* ── 待审建议 ── */
       suggestions: [],
@@ -80,13 +79,12 @@ document.addEventListener('alpine:init', function() {
         this.refresh();
         /* SSE 长连接：服务端在任务/建议状态真正变动时推 change 事件（外加低频保活），
            空闲页面零请求零重画。断线由 EventSource 按服务端 retry 自动重连，
-           重连即收到初始事件补齐错过的变更。没有 EventSource 的环境退回轮询。 */
-        if (window.EventSource) {
-          this.es = new EventSource('/api/ai/events');
-          this.es.addEventListener('change', function() { self.onPush(); });
-        } else {
-          this.timer = setInterval(function() { self.tick(); }, 3000);
-        }
+           重连即收到初始事件补齐错过的变更。订阅/兜底机制单源在 core/events.js。 */
+        this.aiSub = subscribeEvents('/api/ai/events', {
+          onEvent: function() { self.onPush(); },
+          onFallback: function() { self.tick(); },
+          interval: 3000
+        });
         /* 事件委托（x-html 生成的行没有 Alpine 作用域） */
         delegate(this.$el, 'click', {
           retry: function(el, e) {
@@ -139,10 +137,7 @@ document.addEventListener('alpine:init', function() {
 
       // 离开组件时关掉长连接/定时器，别让它们对着已卸载的组件继续刷新。
       destroy: function() {
-        if (this.es) this.es.close();
-        this.es = null;
-        if (this.timer) clearInterval(this.timer);
-        this.timer = null;
+        if (this.aiSub) { this.aiSub(); this.aiSub = null; }
       },
 
       /* ── Loading ── */

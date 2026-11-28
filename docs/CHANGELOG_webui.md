@@ -19,6 +19,11 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - The settings page gained a sticky left directory sidebar: one entry per config group (with invalid counts) plus 数据导出, click-to-scroll and scroll-synced highlight; hidden in the stacked narrow-screen layout.
 - 配置页新增左侧黏性目录栏：每个配置分组一条目（含非法计数）加「数据导出」，点击滚到卡片、滚动反向高亮当前项；窄屏堆叠布局下隐去。
 
+### Changed / 变更
+
+- SSE subscription with polling fallback moved to `core/events.js` (`subscribeEvents`), shared by the workbench and review pages.
+- AI 推送订阅与轮询兜底抽为 `core/events.js` 的 `subscribeEvents`，详情工作台与审核页共用。
+
 ### Fixed / 修复
 
 - Clicking a search history entry refills the query builder and runs the search; the handler referenced an undefined variable so history clicks never restored a query.
