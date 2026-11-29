@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/pkg/mediamime"
 )
 
 type fileEntry struct {
@@ -61,7 +62,7 @@ func (s *Service) buildFileModel(fullPath string, base string, info fs.FileInfo)
 	if err != nil {
 		return nil, "", err
 	}
-	fileType := fileTypeByExt(fullPath)
+	fileType := mediamime.TypeByExtension(fullPath)
 	return &model.File{
 		FilePath: relPath,
 		FileName: info.Name(),

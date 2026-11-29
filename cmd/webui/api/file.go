@@ -10,6 +10,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
+	"github.com/XingfenD/tag_file/pkg/mediamime"
 	"github.com/gin-gonic/gin"
 )
 
@@ -83,19 +84,6 @@ type FileDetailData struct {
 // ---------------------------------------------------------------------------
 // Media type helpers
 // ---------------------------------------------------------------------------
-
-func isMediaType(fileType string) string {
-	if strings.HasPrefix(fileType, "image/") {
-		return "image"
-	}
-	if strings.HasPrefix(fileType, "video/") {
-		return "video"
-	}
-	if strings.HasPrefix(fileType, "audio/") {
-		return "audio"
-	}
-	return ""
-}
 
 var playableVideoTypes = map[string]bool{
 	"video/mp4":  true,
@@ -405,7 +393,7 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		})
 	}
 
-	mediaType := isMediaType(file.FileType)
+	mediaType := mediamime.MediaKind(file.FileType)
 	videoPlayable := isPlayableVideo(file.FileType)
 
 	aiStatus, err := rt.AISvc.FileStatuses([]uint{file.FileID})

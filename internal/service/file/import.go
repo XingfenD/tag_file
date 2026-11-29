@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/pkg/mediamime"
 )
 
 func (s *Service) ImportFile(extPath string) (*model.File, error) {
@@ -35,7 +36,7 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 		if existing != nil {
 			return nil, fmt.Errorf("文件 '%s' 已在当前目录", relPath)
 		}
-		fileType := fileTypeByExt(absPath)
+		fileType := mediamime.TypeByExtension(absPath)
 		file, err := s.fileRepo.Create().SetName(info.Name()).SetPath(relPath).SetSize(info.Size()).SetType(fileType).Exec()
 		if err != nil {
 			log.Printf("[file] ImportFile: create record: %v", err)
@@ -79,7 +80,7 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 	}
 
 	relPath, _ := filepath.Rel(cwd, destPath)
-	fileType := fileTypeByExt(destPath)
+	fileType := mediamime.TypeByExtension(destPath)
 
 	file, err := s.fileRepo.Create().SetName(filepath.Base(destPath)).SetPath(relPath).SetSize(info.Size()).SetType(fileType).Exec()
 	if err != nil {
