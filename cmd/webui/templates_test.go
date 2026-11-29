@@ -136,7 +136,7 @@ func TestIconSpriteMatchesEveryUsage(t *testing.T) {
 			}
 		}
 	}
-	for _, m := range regexp.MustCompile(`iconHtml\(\s*'([a-z0-9-]+)'\s*\)`).FindAllStringSubmatch(strings.Join(jsBodies, "\n"), -1) {
+	for _, m := range regexp.MustCompile(`iconHtml\(\s*'([a-z0-9-]+)'\s*[,)]`).FindAllStringSubmatch(strings.Join(jsBodies, "\n"), -1) {
 		used[m[1]] = true
 		if !defined[m[1]] {
 			t.Errorf("JS 调用了 sprite 里不存在的图标 i-%s", m[1])

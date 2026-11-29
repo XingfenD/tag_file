@@ -118,7 +118,7 @@ func TestStackedTablesWrappedInTableWrap(t *testing.T) {
 	}
 }
 
-// 详情页两条结构性不变量（原 check_frontend.sh 第 5 步的源码 grep）：
+// 详情页两条结构性不变量：
 //   - 推荐流水线必须 x-if 挂载：x-show 只隐藏，内部绑定仍在每轮求值；
 //   - 视频节点不绑 @click：放大入口只在图片上，视频保留原生控件点击。
 func TestFileDetailStructure(t *testing.T) {

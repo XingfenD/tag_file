@@ -164,7 +164,7 @@ test('toast pause freezes the remaining time and resume re-arms the countdown', 
   t.resume(id);
   ft.fireLast();
   assert.equal(t.items[0].leaving, true);
-  t.resume(id); // leaving 后不再续计
+  t.resume(id); // leaving 后停止续计
   assert.equal(ft.pending, 1); // 只有移除计时器
 });
 

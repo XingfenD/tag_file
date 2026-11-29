@@ -414,7 +414,7 @@ document.addEventListener('alpine:init', function() {
         }).join('');
       },
 
-      // 生效值 + （被改过的）模型原建议；final_* 入库时已 trim，这里不再加工。
+      // 生效值 + （被改过的）模型原建议；final_* 入库时已 trim，这里直接使用。
       valueCell: function(cur, raw) {
         if (!cur) return '<span class="text-muted">—</span>';
         var html = escHtml(cur);

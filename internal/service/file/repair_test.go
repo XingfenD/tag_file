@@ -57,7 +57,7 @@ func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 		t.Errorf("data_migrations rows = %d, want 1", marker)
 	}
 
-	// 幂等且已标记：第二次启动必须直接短路，不再扫描/修复 files 表。
+	// 幂等且已标记：第二次启动直接短路，跳过 files 表扫描。
 	// 新插入的裸扩展名行保持原样，证明没有回到全表扫描。
 	if _, err := repo.Create().SetPath("vid/late.mp4").SetName("late.mp4").SetType(".mp4").Exec(); err != nil {
 		t.Fatalf("seed late file: %v", err)
