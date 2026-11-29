@@ -1,8 +1,4 @@
-// Internal (package ai) tests for the frame extractor's pure helpers.
-// They live in the ai package proper because probeDuration, adaptiveInterval,
-// extractTimeout and parseCandidateTimes are unexported by design — a
-// package ai_test file cannot even name them, let alone pin their numbers.
-package ai
+package videoframe
 
 import (
 	"testing"
@@ -21,7 +17,7 @@ func TestAdaptiveInterval(t *testing.T) {
 		{1, 7200, 10, 72}, // 2 小时电影 / 100 候选 = 72s
 	}
 	for _, c := range cases {
-		if got := adaptiveInterval(c.config, c.duration, c.maxFrames); got != c.want {
+		if got := adaptiveInterval(c.config, c.duration, c.maxFrames, DefaultCandidateMultiplier); got != c.want {
 			t.Errorf("adaptiveInterval(%v,%v,%d)=%v, want %v", c.config, c.duration, c.maxFrames, got, c.want)
 		}
 	}
@@ -38,7 +34,7 @@ func TestExtractTimeout(t *testing.T) {
 		{100000, 30 * time.Minute}, // 封顶
 	}
 	for _, c := range cases {
-		if got := extractTimeout(c.duration); got != c.want {
+		if got := extractTimeout(c.duration, DefaultTimeoutFloor, DefaultTimeoutCap); got != c.want {
 			t.Errorf("extractTimeout(%v)=%v, want %v", c.duration, got, c.want)
 		}
 	}
@@ -58,5 +54,25 @@ func TestParseCandidateTimes(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("parseCandidateTimes=%v, want %v", got, want)
 		}
+	}
+}
+
+func TestExtractOptionsDefaults(t *testing.T) {
+	got := ExtractOptions{}.withDefaults()
+	if got.IntervalSeconds != DefaultIntervalSeconds ||
+		got.SceneCutThreshold != DefaultSceneCutThreshold ||
+		got.MaxFrames != DefaultMaxFrames ||
+		got.MaxWidth != DefaultMaxWidth ||
+		got.CandidateMultiplier != DefaultCandidateMultiplier ||
+		got.TimeoutFloor != DefaultTimeoutFloor ||
+		got.TimeoutCap != DefaultTimeoutCap ||
+		got.ProbeTimeout != DefaultProbeTimeout ||
+		got.TempDirPrefix != DefaultTempDirPrefix {
+		t.Errorf("withDefaults() = %+v, want the package defaults", got)
+	}
+
+	given := ExtractOptions{IntervalSeconds: 2, MaxFrames: 3, TempDirPrefix: "x-"}
+	if got := given.withDefaults(); got.IntervalSeconds != 2 || got.MaxFrames != 3 || got.TempDirPrefix != "x-" {
+		t.Errorf("withDefaults() changed explicit values: %+v", got)
 	}
 }
