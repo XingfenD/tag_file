@@ -1,4 +1,4 @@
-package ai_test
+package vlm_test
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/pkg/vlm"
 )
 
 // openAIChatRequest is the test side mirror of what the OpenAI client posts.
@@ -79,15 +79,14 @@ func TestOpenAIClient_SendsPromptAndDataURIImages(t *testing.T) {
 
 	png := pngBytes(t)
 	// 尾斜杠是输入的一部分：地址由用户配置，两种写法都必须落到 /chat/completions。
-	// base 已含 /v1（Pinned Decision 3），客户端不再追加前缀。
-	client := ai.NewOpenAIClient(srv.URL+"/", "gpt-4o", "sk-test", false)
+	client := vlm.NewOpenAI(srv.URL+"/", "gpt-4o", "sk-test")
 	prompt := `请为这张图挑标签,分类名固定为 "动物"`
-	content, err := client.Recognize(context.Background(), prompt, [][]byte{jpegBytes, png})
+	content, err := client.Complete(context.Background(), prompt, [][]byte{jpegBytes, png})
 	if err != nil {
-		t.Fatalf("Recognize: %v", err)
+		t.Fatalf("Complete: %v", err)
 	}
 	if content != `{"tags":[]}` {
-		t.Errorf("Recognize returned %q, want the model text verbatim", content)
+		t.Errorf("Complete returned %q, want the model text verbatim", content)
 	}
 
 	if gotMethod != http.MethodPost || gotPath != "/chat/completions" {
@@ -142,12 +141,12 @@ func TestOpenAIClient_NoAuthHeaderWithoutKey(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	content, err := ai.NewOpenAIClient(srv.URL, "m", "", false).Recognize(context.Background(), "p", [][]byte{{1}})
+	content, err := vlm.NewOpenAI(srv.URL, "m", "").Complete(context.Background(), "p", [][]byte{{1}})
 	if err != nil {
-		t.Fatalf("Recognize without an API key: %v", err)
+		t.Fatalf("Complete without an API key: %v", err)
 	}
 	if content != "{}" {
-		t.Errorf("Recognize returned %q, want the model text verbatim", content)
+		t.Errorf("Complete returned %q, want the model text verbatim", content)
 	}
 	if gotAuth != "" {
 		t.Errorf("Authorization %q, want no header at all when the key is empty", gotAuth)
@@ -158,7 +157,7 @@ func TestOpenAIClient_NoAuthHeaderWithoutKey(t *testing.T) {
 // answered request, mirroring the ollama test: a non-2xx status whose body has
 // to survive into the error text for diagnosis (truncated at 200 characters),
 // and an answer that carries no text — an empty content or no choices at all —
-// which must not look like a successful run that proposed no tags.
+// which must not look like a successful run that proposed nothing.
 func TestOpenAIClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -166,15 +165,19 @@ func TestOpenAIClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	}))
 	defer failSrv.Close()
 
-	content, err := ai.NewOpenAIClient(failSrv.URL, "m", "k", false).Recognize(context.Background(), "p", [][]byte{{1}})
+	content, err := vlm.NewOpenAI(failSrv.URL, "m", "k").Complete(context.Background(), "p", [][]byte{{1}})
 	if err == nil {
-		t.Fatalf("Recognize on a 500 answered %q, want an error", content)
+		t.Fatalf("Complete on a 500 answered %q, want an error", content)
 	}
-	if !strings.Contains(err.Error(), "500") || !strings.Contains(err.Error(), "boom") {
-		t.Errorf("error %q, want it to name both the status code and the body", err)
+	var statusErr *vlm.HTTPStatusError
+	if !errors.As(err, &statusErr) {
+		t.Fatalf("error %v (%T), want *vlm.HTTPStatusError", err, err)
+	}
+	if statusErr.StatusCode != http.StatusInternalServerError || !strings.Contains(string(statusErr.Body), "boom") {
+		t.Errorf("HTTPStatusError = {Status:%d Body:%q}, want 500 and boom", statusErr.StatusCode, statusErr.Body)
 	}
 	if content != "" {
-		t.Errorf("Recognize returned %q next to an error, want the empty string", content)
+		t.Errorf("Complete returned %q next to an error, want the empty string", content)
 	}
 
 	// Diagnosis needs the beginning of the body, not all of it: an error page can
@@ -185,8 +188,8 @@ func TestOpenAIClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	}))
 	defer longSrv.Close()
 
-	if _, err := ai.NewOpenAIClient(longSrv.URL, "m", "k", false).Recognize(context.Background(), "p", nil); err == nil {
-		t.Fatal("Recognize on a 502 answered without an error")
+	if _, err := vlm.NewOpenAI(longSrv.URL, "m", "k").Complete(context.Background(), "p", nil); err == nil {
+		t.Fatal("Complete on a 502 answered without an error")
 	} else {
 		if !strings.Contains(err.Error(), strings.Repeat("x", 200)) {
 			t.Errorf("error %q, want the first 200 characters of the body", err)
@@ -197,7 +200,7 @@ func TestOpenAIClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	}
 
 	// Both empty-answer shapes — a blank content and no choices at all — are the
-	// same failure to the review queue.
+	// same failure to the caller.
 	for _, answer := range []string{
 		`{"choices":[{"message":{"content":""}}]}`,
 		`{"choices":[]}`,
@@ -206,11 +209,12 @@ func TestOpenAIClient_HTTPErrorAndEmptyContent(t *testing.T) {
 			fmt.Fprint(w, answer)
 		}))
 
-		content, err := ai.NewOpenAIClient(emptySrv.URL, "m", "k", false).Recognize(context.Background(), "p", [][]byte{{1}})
-		if err == nil {
-			t.Errorf("Recognize on %s answered %q, want an error", answer, content)
-		} else if !strings.Contains(err.Error(), "空内容") {
-			t.Errorf("error %q on %s, want it to report 模型返回空内容", err, answer)
+		content, err := vlm.NewOpenAI(emptySrv.URL, "m", "k").Complete(context.Background(), "p", [][]byte{{1}})
+		if !errors.Is(err, vlm.ErrEmptyResponse) {
+			t.Errorf("error %q on %s, want ErrEmptyResponse", err, answer)
+		}
+		if content != "" {
+			t.Errorf("Complete returned %q for %s, want the empty string", content, answer)
 		}
 		emptySrv.Close()
 	}
@@ -219,7 +223,7 @@ func TestOpenAIClient_HTTPErrorAndEmptyContent(t *testing.T) {
 // TestOpenAIClient_MissingModelAndTimeout covers the two ways a call must end
 // without ever reaching a model: an unconfigured client fails fast, and a server
 // that never answers is cut off by the caller's deadline instead of hanging the
-// recognition worker forever.
+// caller forever.
 func TestOpenAIClient_MissingModelAndTimeout(t *testing.T) {
 	var hits atomic.Int32
 	// release stands in for a model that never answers: the handler blocks until
@@ -245,49 +249,41 @@ func TestOpenAIClient_MissingModelAndTimeout(t *testing.T) {
 
 	// Both config checks are what a request cannot be built without, so they
 	// come before any byte is sent.
-	if _, err := ai.NewOpenAIClient(srv.URL, "", "k", false).Recognize(context.Background(), "p", [][]byte{{1}}); err == nil {
-		t.Fatal("Recognize with an empty model answered without an error")
-	} else if !strings.Contains(err.Error(), "未配置") || !strings.Contains(err.Error(), "OpenAI 模型名") {
-		t.Errorf("error %q, want it to report 未配置 OpenAI 模型名", err)
+	if _, err := vlm.NewOpenAI(srv.URL, "", "k").Complete(context.Background(), "p", [][]byte{{1}}); !errors.Is(err, vlm.ErrMissingModel) {
+		t.Errorf("empty model error = %v, want ErrMissingModel", err)
 	}
-	// Settings() hands back an empty URL when the user clears the config entry,
-	// which must not turn into a dial against a relative address.
-	if _, err := ai.NewOpenAIClient("", "m", "k", false).Recognize(context.Background(), "p", [][]byte{{1}}); err == nil {
-		t.Fatal("Recognize with an empty base URL answered without an error")
-	} else if !strings.Contains(err.Error(), "未配置") || !strings.Contains(err.Error(), "OpenAI 服务地址") {
-		t.Errorf("error %q, want it to report 未配置 OpenAI 服务地址", err)
+	if _, err := vlm.NewOpenAI("", "m", "k").Complete(context.Background(), "p", [][]byte{{1}}); !errors.Is(err, vlm.ErrMissingBaseURL) {
+		t.Errorf("empty base URL error = %v, want ErrMissingBaseURL", err)
 	}
 	if got := hits.Load(); got != 0 {
 		t.Errorf("the server was contacted %d times by an unconfigured client, want 0", got)
 	}
 
-	client := ai.NewOpenAIClient(srv.URL, "m", "k", false)
+	client := vlm.NewOpenAI(srv.URL, "m", "k")
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 
 	started := time.Now()
-	_, err := client.Recognize(ctx, "p", [][]byte{{1}})
+	_, err := client.Complete(ctx, "p", [][]byte{{1}})
 	elapsed := time.Since(started)
 	// The call is over, so the blocked handler can go now instead of waiting for
 	// the deferred release.
 	releaseHandler()
 	if err == nil {
-		t.Fatal("Recognize against a silent server answered without an error")
+		t.Fatal("Complete against a silent server answered without an error")
 	}
 	if elapsed > 5*time.Second {
-		t.Errorf("Recognize took %s against a silent server, want the deadline to end it", elapsed)
+		t.Errorf("Complete took %s against a silent server, want the deadline to end it", elapsed)
 	}
 	// The caller's own deadline is what fired here, so the error has to stay
-	// attributable to it (errors.Is on the deadline) for the worker's failure text.
+	// attributable to it (errors.Is on the deadline).
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("error %v does not report the deadline that was exceeded", err)
 	}
 }
 
 // TestOpenAIClient_UndecodableSuccessBody pins the third shape of an answered
-// request: a 200 whose body is not JSON at all. The error has to name the parse
-// failure, because reporting 「模型返回空内容」 would blame the model for what is
-// the server's envelope.
+// request: a 200 whose body is not JSON at all.
 func TestOpenAIClient_UndecodableSuccessBody(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
@@ -295,18 +291,19 @@ func TestOpenAIClient_UndecodableSuccessBody(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	content, err := ai.NewOpenAIClient(srv.URL, "m", "k", false).Recognize(context.Background(), "p", [][]byte{{1}})
+	content, err := vlm.NewOpenAI(srv.URL, "m", "k").Complete(context.Background(), "p", [][]byte{{1}})
 	if err == nil {
-		t.Fatalf("Recognize on a non-JSON 200 answered %q, want an error", content)
+		t.Fatalf("Complete on a non-JSON 200 answered %q, want an error", content)
 	}
-	if !strings.Contains(err.Error(), "解析") {
-		t.Errorf("error %q, want it to report that the response could not be parsed", err)
+	var decodeErr *vlm.DecodeError
+	if !errors.As(err, &decodeErr) {
+		t.Fatalf("error %v (%T), want *vlm.DecodeError", err, err)
 	}
-	if strings.Contains(err.Error(), "空内容") {
-		t.Errorf("error %q blames 模型返回空内容, want the parse failure named instead", err)
+	if errors.Is(err, vlm.ErrEmptyResponse) {
+		t.Errorf("error %q blames an empty answer, want the parse failure named instead", err)
 	}
 	if content != "" {
-		t.Errorf("Recognize returned %q next to an error, want the empty string", content)
+		t.Errorf("Complete returned %q next to an error, want the empty string", content)
 	}
 	// The body goes into the error for diagnosis, so it has to survive here too.
 	if !strings.Contains(err.Error(), "not json at all") {
@@ -326,12 +323,12 @@ func TestOpenAIClient_EmptyImageListSendsTextOnly(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	content, err := ai.NewOpenAIClient(srv.URL, "m", "k", false).Recognize(context.Background(), "p", nil)
+	content, err := vlm.NewOpenAI(srv.URL, "m", "k").Complete(context.Background(), "p", nil)
 	if err != nil {
-		t.Fatalf("Recognize with no images: %v", err)
+		t.Fatalf("Complete with no images: %v", err)
 	}
 	if content != `{"tags":[]}` {
-		t.Errorf("Recognize returned %q, want the model text verbatim %q", content, `{"tags":[]}`)
+		t.Errorf("Complete returned %q, want the model text verbatim %q", content, `{"tags":[]}`)
 	}
 
 	var got openAIChatRequest
@@ -354,12 +351,11 @@ func TestOpenAIClient_EmptyImageListSendsTextOnly(t *testing.T) {
 	}
 }
 
-// TestOpenAI_RefineOffKeepsResponseFormat pins the off-mode zero-diff rule: a
-// client built with refineMode=false must send the same body as the client had
-// before the refine pipeline existed, response_format included. The exact
-// substring is what proves both presence and shape; the occurrence count keeps
-// a second or renamed key from hiding in the envelope.
-func TestOpenAI_RefineOffKeepsResponseFormat(t *testing.T) {
+// TestOpenAI_JSONModeAlwaysKeepsResponseFormat pins the always mode: every
+// body carries response_format, including one with images. The exact substring
+// proves both presence and shape; the occurrence count keeps a second or
+// renamed key from hiding in the envelope.
+func TestOpenAI_JSONModeAlwaysKeepsResponseFormat(t *testing.T) {
 	var gotBody []byte
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotBody, _ = io.ReadAll(r.Body)
@@ -367,8 +363,8 @@ func TestOpenAI_RefineOffKeepsResponseFormat(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := ai.NewOpenAIClient(srv.URL, "m", "k", false).Recognize(context.Background(), "p", [][]byte{jpegBytes}); err != nil {
-		t.Fatalf("Recognize in off mode: %v", err)
+	if _, err := vlm.NewOpenAI(srv.URL, "m", "k", vlm.WithJSONMode(vlm.JSONModeAlways)).Complete(context.Background(), "p", [][]byte{jpegBytes}); err != nil {
+		t.Fatalf("Complete in always mode: %v", err)
 	}
 	body := string(gotBody)
 	if !strings.Contains(body, `"response_format":{"type":"json_object"}`) {
@@ -379,12 +375,10 @@ func TestOpenAI_RefineOffKeepsResponseFormat(t *testing.T) {
 	}
 }
 
-// TestOpenAI_RefineOnImageOmitsResponseFormat pins the refine-mode image path:
-// with refineMode=true and at least one frame, the request must not carry the
-// response_format key at all. The envelope decode is the authoritative check
-// (a "response_format":null would still satisfy a bare substring miss), the
-// raw scan the belt.
-func TestOpenAI_RefineOnImageOmitsResponseFormat(t *testing.T) {
+// TestOpenAI_JSONModeTextOnlyOmitsResponseFormatWithImages pins the text-only
+// image path: with images the request must not carry the response_format key at
+// all. The envelope decode is the authoritative check.
+func TestOpenAI_JSONModeTextOnlyOmitsResponseFormatWithImages(t *testing.T) {
 	var gotBody []byte
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotBody, _ = io.ReadAll(r.Body)
@@ -392,11 +386,11 @@ func TestOpenAI_RefineOnImageOmitsResponseFormat(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := ai.NewOpenAIClient(srv.URL, "m", "k", true).Recognize(context.Background(), "p", [][]byte{jpegBytes}); err != nil {
-		t.Fatalf("Recognize in refine mode with a frame: %v", err)
+	if _, err := vlm.NewOpenAI(srv.URL, "m", "k", vlm.WithJSONMode(vlm.JSONModeTextOnly)).Complete(context.Background(), "p", [][]byte{jpegBytes}); err != nil {
+		t.Fatalf("Complete in text-only mode with a frame: %v", err)
 	}
 	if strings.Contains(string(gotBody), "response_format") {
-		t.Errorf("body %s carries response_format, want the key omitted when refine mode sends images", gotBody)
+		t.Errorf("body %s carries response_format, want the key omitted when text-only mode sends images", gotBody)
 	}
 	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(gotBody, &envelope); err != nil {
@@ -407,10 +401,10 @@ func TestOpenAI_RefineOnImageOmitsResponseFormat(t *testing.T) {
 	}
 }
 
-// TestOpenAI_RefineOnTextOnlyKeepsResponseFormat pins the refine-mode text
+// TestOpenAI_JSONModeTextOnlyKeepsResponseFormatForText pins the text-only
 // path: a call with no frames keeps json_object — the constraint is what makes
-// the stage-two answer parseable — and content stays a single text part.
-func TestOpenAI_RefineOnTextOnlyKeepsResponseFormat(t *testing.T) {
+// a JSON answer parseable — and content stays a single text part.
+func TestOpenAI_JSONModeTextOnlyKeepsResponseFormatForText(t *testing.T) {
 	var gotBody []byte
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotBody, _ = io.ReadAll(r.Body)
@@ -418,11 +412,11 @@ func TestOpenAI_RefineOnTextOnlyKeepsResponseFormat(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := ai.NewOpenAIClient(srv.URL, "m", "k", true).Recognize(context.Background(), "p", nil); err != nil {
-		t.Fatalf("Recognize in refine mode with no frames: %v", err)
+	if _, err := vlm.NewOpenAI(srv.URL, "m", "k", vlm.WithJSONMode(vlm.JSONModeTextOnly)).Complete(context.Background(), "p", nil); err != nil {
+		t.Fatalf("Complete in text-only mode with no frames: %v", err)
 	}
 	if !strings.Contains(string(gotBody), `"response_format":{"type":"json_object"}`) {
-		t.Errorf("body %s, want it to keep \"response_format\":{\"type\":\"json_object\"} for a text-only refine call", gotBody)
+		t.Errorf("body %s, want it to keep \"response_format\":{\"type\":\"json_object\"} for a text-only call", gotBody)
 	}
 	var got openAIChatRequest
 	if err := json.Unmarshal(gotBody, &got); err != nil {
@@ -436,5 +430,40 @@ func TestOpenAI_RefineOnTextOnlyKeepsResponseFormat(t *testing.T) {
 		t.Errorf("content has %d parts for a call with no frames, want exactly 1 (text): %s", len(parts), gotBody)
 	} else if parts[0].Type != "text" || parts[0].Text != "p" {
 		t.Errorf("parts[0] = %+v, want the prompt as the only text part", parts[0])
+	}
+}
+
+// TestOpenAI_JSONModeOffOmitsResponseFormat pins the off mode.
+func TestOpenAI_JSONModeOffOmitsResponseFormat(t *testing.T) {
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotBody, _ = io.ReadAll(r.Body)
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"{}"}}]}`)
+	}))
+	defer srv.Close()
+
+	if _, err := vlm.NewOpenAI(srv.URL, "m", "k", vlm.WithJSONMode(vlm.JSONModeOff)).Complete(context.Background(), "p", nil); err != nil {
+		t.Fatalf("Complete in off mode: %v", err)
+	}
+	if strings.Contains(string(gotBody), "response_format") {
+		t.Errorf("body %s carries response_format, want the key omitted in off mode", gotBody)
+	}
+}
+
+// TestOpenAI_DefaultJSONModeIsAlways pins the default that keeps existing
+// callers byte-identical: no WithJSONMode means JSON on every call.
+func TestOpenAI_DefaultJSONModeIsAlways(t *testing.T) {
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotBody, _ = io.ReadAll(r.Body)
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"{}"}}]}`)
+	}))
+	defer srv.Close()
+
+	if _, err := vlm.NewOpenAI(srv.URL, "m", "k").Complete(context.Background(), "p", [][]byte{jpegBytes}); err != nil {
+		t.Fatalf("Complete with defaults: %v", err)
+	}
+	if !strings.Contains(string(gotBody), `"response_format":{"type":"json_object"}`) {
+		t.Errorf("body %s, want response_format by default", gotBody)
 	}
 }

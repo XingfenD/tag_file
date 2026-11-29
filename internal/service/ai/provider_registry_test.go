@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/XingfenD/tag_file/pkg/vlm"
 )
 
 // registryFake proves the registry is the single source: once a spec is
@@ -18,19 +20,19 @@ func (registryFake) Recognize(context.Context, string, [][]byte) (string, error)
 // visionEndpoint/refineEndpoint are the ONLY per-stage field-mapping sites.
 func TestEndpointMapping(t *testing.T) {
 	s := Settings{
-		Provider: ProviderOpenAI,
+		Provider:  ProviderOpenAI,
 		OllamaURL: "ou", OllamaModel: "om",
 		OpenAIURL: "osu", OpenAIModel: "osm", OpenAIAPIKey: "osk",
 		AnthropicURL: "anu", AnthropicModel: "anm", AnthropicAPIKey: "ank",
-		RefineProvider: ProviderAnthropic,
+		RefineProvider:  ProviderAnthropic,
 		RefineOllamaURL: "rou", RefineOllamaModel: "rom",
 		RefineOpenAIURL: "rosu", RefineOpenAIModel: "rosm", RefineOpenAIAPIKey: "rosk",
 		RefineAnthropicURL: "ranu", RefineAnthropicModel: "ranm", RefineAnthropicAPIKey: "rank",
 	}
 
 	cases := []struct {
-		provider                     string
-		url, model, key                  string
+		provider                          string
+		url, model, key                   string
 		refineURL, refineModel, refineKey string
 	}{
 		{ProviderOllama, "ou", "om", "", "rou", "rom", ""},
@@ -74,24 +76,25 @@ func TestCheckEndpointEmptyModel(t *testing.T) {
 
 func TestBuildClientPerProvider(t *testing.T) {
 	e := EndpointConfig{Provider: ProviderOllama, URL: "u", Model: "m"}
-	if _, ok := buildClient(e, false).(*ollamaClient); !ok {
-		t.Errorf("ollama build = %T, want *ollamaClient", buildClient(e, false))
+	if c, ok := buildClient(e, false).(*providerClient); !ok || c.provider != "Ollama" {
+		t.Errorf("ollama build = %T (%v), want a providerClient labelled Ollama", buildClient(e, false), c)
 	}
 	e = EndpointConfig{Provider: ProviderAnthropic, URL: "u", Model: "m", APIKey: "k"}
-	if _, ok := buildClient(e, false).(*anthropicClient); !ok {
-		t.Errorf("anthropic build = %T, want *anthropicClient", buildClient(e, false))
+	if c, ok := buildClient(e, false).(*providerClient); !ok || c.provider != "Anthropic" {
+		t.Errorf("anthropic build = %T (%v), want a providerClient labelled Anthropic", buildClient(e, false), c)
 	}
 	e = EndpointConfig{Provider: ProviderOpenAI, URL: "u", Model: "m", APIKey: "k"}
-	c := buildClient(e, true)
-	oc, ok := c.(*openAIClient)
-	if !ok {
-		t.Fatalf("openai build = %T, want *openAIClient", c)
+	if c, ok := buildClient(e, true).(*providerClient); !ok || c.provider != "OpenAI" {
+		t.Errorf("openai build = %T (%v), want a providerClient labelled OpenAI", buildClient(e, true), c)
 	}
-	if !oc.refineMode {
-		t.Error("keepJSONFormat=true must reach the openai client's refineMode")
+
+	// keepJSONFormat is the refine switch: true keeps response_format only for
+	// text-only calls, false asks for it on every call.
+	if got := openAIJSONMode(true); got != vlm.JSONModeTextOnly {
+		t.Errorf("openAIJSONMode(true) = %v, want JSONModeTextOnly", got)
 	}
-	if oc2, ok := buildClient(e, false).(*openAIClient); !ok || oc2.refineMode {
-		t.Errorf("keepJSONFormat=false must pass through: %T refineMode=%v", oc2, oc2.refineMode)
+	if got := openAIJSONMode(false); got != vlm.JSONModeAlways {
+		t.Errorf("openAIJSONMode(false) = %v, want JSONModeAlways", got)
 	}
 }
 
@@ -105,7 +108,7 @@ func TestUnknownProviderFallsBackToOllama(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "Ollama") {
 		t.Errorf("checkEndpoint(bogus) = %v, want the Ollama label", err)
 	}
-	if _, ok := buildClient(EndpointConfig{Provider: "bogus", URL: "u", Model: "m"}, false).(*ollamaClient); !ok {
+	if c, ok := buildClient(EndpointConfig{Provider: "bogus", URL: "u", Model: "m"}, false).(*providerClient); !ok || c.provider != "Ollama" {
 		t.Error("buildClient(bogus) must fall back to the ollama client")
 	}
 

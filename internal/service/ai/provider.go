@@ -1,6 +1,10 @@
 package ai
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/XingfenD/tag_file/pkg/vlm"
+)
 
 // EndpointConfig is one stage's view of a configured provider endpoint: the
 // flat per-provider fields gathered by Settings.visionEndpoint or
@@ -83,6 +87,17 @@ func checkProviderModel(settings Settings) error {
 // vision stage, always true for the refine stage).
 func buildClient(e EndpointConfig, keepJSONFormat bool) VisionClient {
 	return resolveSpec(e.Provider).newClient(e, keepJSONFormat)
+}
+
+// openAIJSONMode maps the refine switch to the transport's JSON policy. With
+// refine enabled, a request that carries frames must not ask for a JSON
+// response format; the stage-two text calls still do. With it off, every call
+// asks for JSON exactly as it always has.
+func openAIJSONMode(keepJSONFormat bool) vlm.JSONMode {
+	if keepJSONFormat {
+		return vlm.JSONModeTextOnly
+	}
+	return vlm.JSONModeAlways
 }
 
 // newRefineClient builds the client for the configured refine endpoint. It

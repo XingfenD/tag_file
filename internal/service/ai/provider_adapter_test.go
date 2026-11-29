@@ -1,0 +1,159 @@
+package ai_test
+
+// The wire protocol, auth, timeout and JSON-mode behaviour now lives in
+// pkg/vlm. What these tests pin is the service layer's adapter: the Chinese
+// wording the task log and review queue show, and the refine-switch mapping
+// onto the transport's JSON policy.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/XingfenD/tag_file/internal/service/ai"
+)
+
+func TestProviderClients_MissingConfigWording(t *testing.T) {
+	cases := []struct {
+		label string
+		new   func(baseURL, model string) ai.VisionClient
+	}{
+		{"Ollama", func(u, m string) ai.VisionClient { return ai.NewOllamaClient(u, m) }},
+		{"OpenAI", func(u, m string) ai.VisionClient { return ai.NewOpenAIClient(u, m, "k", false) }},
+		{"Anthropic", func(u, m string) ai.VisionClient { return ai.NewAnthropicClient(u, m, "k") }},
+	}
+
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+	}))
+	defer srv.Close()
+
+	for _, c := range cases {
+		t.Run(c.label, func(t *testing.T) {
+			_, err := c.new(srv.URL, "").Recognize(context.Background(), "p", [][]byte{{1}})
+			if want := "未配置 " + c.label + " 模型名"; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("empty model error = %v, want it to contain %q", err, want)
+			}
+
+			_, err = c.new("", "m").Recognize(context.Background(), "p", [][]byte{{1}})
+			if want := "未配置 " + c.label + " 服务地址"; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("empty URL error = %v, want it to contain %q", err, want)
+			}
+		})
+	}
+	if got := hits.Load(); got != 0 {
+		t.Errorf("unconfigured clients contacted the server %d times, want 0", got)
+	}
+}
+
+func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {
+	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Fprint(w, "boom")
+	}))
+	defer failSrv.Close()
+
+	client := ai.NewOpenAIClient(failSrv.URL, "m", "k", false)
+	content, err := client.Recognize(context.Background(), "p", [][]byte{{1}})
+	if err == nil {
+		t.Fatalf("Recognize on a 500 answered %q, want an error", content)
+	}
+	for _, want := range []string{"OpenAI 返回状态码 500", "boom"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q, want it to contain %q", err, want)
+		}
+	}
+
+	htmlSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "not json at all")
+	}))
+	defer htmlSrv.Close()
+
+	_, err = ai.NewOpenAIClient(htmlSrv.URL, "m", "k", false).Recognize(context.Background(), "p", [][]byte{{1}})
+	if err == nil {
+		t.Fatal("Recognize on a non-JSON 200 returned no error")
+	}
+	if !strings.Contains(err.Error(), "解析 OpenAI 响应失败") || !strings.Contains(err.Error(), "not json at all") {
+		t.Errorf("error %q, want 解析 OpenAI 响应失败 and the offending body", err)
+	}
+	if !strings.Contains(err.Error(), "not json at all") {
+		t.Errorf("error %q, want the offending response body quoted in it", err)
+	}
+
+	emptySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"choices":[]}`)
+	}))
+	defer emptySrv.Close()
+
+	_, err = ai.NewOpenAIClient(emptySrv.URL, "m", "k", false).Recognize(context.Background(), "p", nil)
+	if err == nil || !strings.Contains(err.Error(), "模型返回空内容") {
+		t.Errorf("empty answer error = %v, want 模型返回空内容", err)
+	}
+}
+
+func TestProviderClient_DeadlineStaysAttributable(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+	}))
+	defer srv.Close()
+	defer close(release)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+
+	_, err := ai.NewAnthropicClient(srv.URL, "m", "k").Recognize(ctx, "p", [][]byte{{1}})
+	if err == nil {
+		t.Fatal("Recognize against a silent server returned no error")
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("error %v does not report the deadline that was exceeded", err)
+	}
+}
+
+// TestOpenAIClient_RefineSwitchReachesTransport pins the bool plumbing: the
+// refine switch chooses text-only JSON, while off mode asks for JSON on every
+// call.
+func TestOpenAIClient_RefineSwitchReachesTransport(t *testing.T) {
+	cases := []struct {
+		name           string
+		keepJSONFormat bool
+		images         [][]byte
+		wantFormat     bool
+	}{
+		{"off keeps response_format with images", false, [][]byte{{1}}, true},
+		{"refine omits response_format with images", true, [][]byte{{1}}, false},
+		{"refine keeps response_format for text", true, nil, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var gotBody []byte
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotBody, _ = io.ReadAll(r.Body)
+				fmt.Fprint(w, `{"choices":[{"message":{"content":"{}"}}]}`)
+			}))
+			defer srv.Close()
+
+			client := ai.NewOpenAIClient(srv.URL, "m", "k", c.keepJSONFormat)
+			if _, err := client.Recognize(context.Background(), "p", c.images); err != nil {
+				t.Fatalf("Recognize: %v", err)
+			}
+			hasFormat := strings.Contains(string(gotBody), "response_format")
+			if hasFormat != c.wantFormat {
+				t.Errorf("body %s has response_format=%v, want %v", gotBody, hasFormat, c.wantFormat)
+			}
+		})
+	}
+}

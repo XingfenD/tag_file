@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.16.0] - 2026-11-29
+
+### Changed / 变更
+
+- Reusable capabilities move from `internal/` into `pkg/` (`eventbus`, `configschema`, `mediamime`, `imghash`, `videoframe`, `vlm`), dead repository pagination is deleted, and a layering test forbids any `pkg/` import of `internal/`.
+- 通用能力从 `internal/` 迁入 `pkg/`（`eventbus`、`configschema`、`mediamime`、`imghash`、`videoframe`、`vlm`），删除死代码仓储分页，并新增分层测试禁止 `pkg/` 导入 `internal/`。
+
 ## [0.15.1] - 2026-11-29
 
 ### Changed / 变更

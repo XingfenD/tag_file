@@ -1,4 +1,4 @@
-package ai_test
+package vlm_test
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/pkg/vlm"
 )
 
 // anthropicRequest is the test side mirror of what the Anthropic client posts.
@@ -61,14 +61,14 @@ func TestAnthropicClient_SendsImagesThenPrompt(t *testing.T) {
 	defer srv.Close()
 
 	png := pngBytes(t)
-	client := ai.NewAnthropicClient(srv.URL+"/", "claude-sonnet-4-5", "sk-ant-test")
+	client := vlm.NewAnthropic(srv.URL+"/", "claude-sonnet-4-5", "sk-ant-test")
 	prompt := `请为这张图挑标签,分类名固定为 "动物"`
-	content, err := client.Recognize(context.Background(), prompt, [][]byte{jpegBytes, png})
+	content, err := client.Complete(context.Background(), prompt, [][]byte{jpegBytes, png})
 	if err != nil {
-		t.Fatalf("Recognize: %v", err)
+		t.Fatalf("Complete: %v", err)
 	}
 	if content != `{"tags":[]}` {
-		t.Errorf("Recognize returned %q, want the model text verbatim", content)
+		t.Errorf("Complete returned %q, want the model text verbatim", content)
 	}
 
 	if gotMethod != http.MethodPost || gotPath != "/v1/messages" {
@@ -123,12 +123,12 @@ func TestAnthropicClient_JoinsTextBlocks(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	content, err := ai.NewAnthropicClient(srv.URL, "m", "k").Recognize(context.Background(), "p", [][]byte{{1}})
+	content, err := vlm.NewAnthropic(srv.URL, "m", "k").Complete(context.Background(), "p", [][]byte{{1}})
 	if err != nil {
-		t.Fatalf("Recognize: %v", err)
+		t.Fatalf("Complete: %v", err)
 	}
 	if content != `{"tags":[]}` {
-		t.Errorf("Recognize returned %q, want the text blocks joined in order without the tool_use block", content)
+		t.Errorf("Complete returned %q, want the text blocks joined in order without the tool_use block", content)
 	}
 }
 
@@ -143,12 +143,12 @@ func TestAnthropicClient_NoAPIKeyHeaderWithoutKey(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	content, err := ai.NewAnthropicClient(srv.URL, "m", "").Recognize(context.Background(), "p", [][]byte{{1}})
+	content, err := vlm.NewAnthropic(srv.URL, "m", "").Complete(context.Background(), "p", [][]byte{{1}})
 	if err != nil {
-		t.Fatalf("Recognize without an API key: %v", err)
+		t.Fatalf("Complete without an API key: %v", err)
 	}
 	if content != "{}" {
-		t.Errorf("Recognize returned %q, want the model text verbatim", content)
+		t.Errorf("Complete returned %q, want the model text verbatim", content)
 	}
 	if gotKey != "" {
 		t.Errorf("x-api-key %q, want no header at all when the key is empty", gotKey)
@@ -158,12 +158,29 @@ func TestAnthropicClient_NoAPIKeyHeaderWithoutKey(t *testing.T) {
 	}
 }
 
+// TestAnthropicClient_VersionOption pins the injectable API version.
+func TestAnthropicClient_VersionOption(t *testing.T) {
+	var gotVersion string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotVersion = r.Header.Get("anthropic-version")
+		fmt.Fprint(w, `{"content":[{"type":"text","text":"{}"}]}`)
+	}))
+	defer srv.Close()
+
+	if _, err := vlm.NewAnthropic(srv.URL, "m", "k", vlm.WithAnthropicVersion("2024-01-01")).Complete(context.Background(), "p", nil); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	if gotVersion != "2024-01-01" {
+		t.Errorf("anthropic-version %q, want the injected 2024-01-01", gotVersion)
+	}
+}
+
 // TestAnthropicClient_HTTPErrorAndEmptyContent covers the two failure shapes
 // of an answered request, mirroring the ollama test: a non-2xx status whose
 // body has to survive into the error text for diagnosis (truncated at 200
 // characters), and an answer whose content array holds no usable text — empty
 // or only non-text blocks — which must not look like a successful run that
-// proposed no tags.
+// proposed nothing.
 func TestAnthropicClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -171,15 +188,19 @@ func TestAnthropicClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	}))
 	defer failSrv.Close()
 
-	content, err := ai.NewAnthropicClient(failSrv.URL, "m", "k").Recognize(context.Background(), "p", [][]byte{{1}})
+	content, err := vlm.NewAnthropic(failSrv.URL, "m", "k").Complete(context.Background(), "p", [][]byte{{1}})
 	if err == nil {
-		t.Fatalf("Recognize on a 500 answered %q, want an error", content)
+		t.Fatalf("Complete on a 500 answered %q, want an error", content)
 	}
-	if !strings.Contains(err.Error(), "500") || !strings.Contains(err.Error(), "boom") {
-		t.Errorf("error %q, want it to name both the status code and the body", err)
+	var statusErr *vlm.HTTPStatusError
+	if !errors.As(err, &statusErr) {
+		t.Fatalf("error %v (%T), want *vlm.HTTPStatusError", err, err)
+	}
+	if statusErr.StatusCode != http.StatusInternalServerError || !strings.Contains(string(statusErr.Body), "boom") {
+		t.Errorf("HTTPStatusError = {Status:%d Body:%q}, want 500 and boom", statusErr.StatusCode, statusErr.Body)
 	}
 	if content != "" {
-		t.Errorf("Recognize returned %q next to an error, want the empty string", content)
+		t.Errorf("Complete returned %q next to an error, want the empty string", content)
 	}
 
 	// Diagnosis needs the beginning of the body, not all of it: an error page can
@@ -190,8 +211,8 @@ func TestAnthropicClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	}))
 	defer longSrv.Close()
 
-	if _, err := ai.NewAnthropicClient(longSrv.URL, "m", "k").Recognize(context.Background(), "p", nil); err == nil {
-		t.Fatal("Recognize on a 502 answered without an error")
+	if _, err := vlm.NewAnthropic(longSrv.URL, "m", "k").Complete(context.Background(), "p", nil); err == nil {
+		t.Fatal("Complete on a 502 answered without an error")
 	} else {
 		if !strings.Contains(err.Error(), strings.Repeat("x", 200)) {
 			t.Errorf("error %q, want the first 200 characters of the body", err)
@@ -202,7 +223,7 @@ func TestAnthropicClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	}
 
 	// Both empty-answer shapes — no blocks at all and blocks that carry no
-	// text — are the same failure to the review queue.
+	// text — are the same failure to the caller.
 	for _, answer := range []string{
 		`{"content":[]}`,
 		`{"content":[{"type":"tool_use","text":"x"}]}`,
@@ -211,11 +232,12 @@ func TestAnthropicClient_HTTPErrorAndEmptyContent(t *testing.T) {
 			fmt.Fprint(w, answer)
 		}))
 
-		content, err := ai.NewAnthropicClient(emptySrv.URL, "m", "k").Recognize(context.Background(), "p", [][]byte{{1}})
-		if err == nil {
-			t.Errorf("Recognize on %s answered %q, want an error", answer, content)
-		} else if !strings.Contains(err.Error(), "空内容") {
-			t.Errorf("error %q on %s, want it to report 模型返回空内容", err, answer)
+		content, err := vlm.NewAnthropic(emptySrv.URL, "m", "k").Complete(context.Background(), "p", [][]byte{{1}})
+		if !errors.Is(err, vlm.ErrEmptyResponse) {
+			t.Errorf("error %q on %s, want ErrEmptyResponse", err, answer)
+		}
+		if content != "" {
+			t.Errorf("Complete returned %q for %s, want the empty string", content, answer)
 		}
 		emptySrv.Close()
 	}
@@ -224,7 +246,7 @@ func TestAnthropicClient_HTTPErrorAndEmptyContent(t *testing.T) {
 // TestAnthropicClient_MissingModelAndTimeout covers the two ways a call must
 // end without ever reaching a model: an unconfigured client fails fast, and a
 // server that never answers is cut off by the caller's deadline instead of
-// hanging the recognition worker forever.
+// hanging the caller forever.
 func TestAnthropicClient_MissingModelAndTimeout(t *testing.T) {
 	var hits atomic.Int32
 	// release stands in for a model that never answers: the handler blocks until
@@ -250,49 +272,41 @@ func TestAnthropicClient_MissingModelAndTimeout(t *testing.T) {
 
 	// Both config checks are what a request cannot be built without, so they
 	// come before any byte is sent.
-	if _, err := ai.NewAnthropicClient(srv.URL, "", "k").Recognize(context.Background(), "p", [][]byte{{1}}); err == nil {
-		t.Fatal("Recognize with an empty model answered without an error")
-	} else if !strings.Contains(err.Error(), "未配置") || !strings.Contains(err.Error(), "Anthropic 模型名") {
-		t.Errorf("error %q, want it to report 未配置 Anthropic 模型名", err)
+	if _, err := vlm.NewAnthropic(srv.URL, "", "k").Complete(context.Background(), "p", [][]byte{{1}}); !errors.Is(err, vlm.ErrMissingModel) {
+		t.Errorf("empty model error = %v, want ErrMissingModel", err)
 	}
-	// Settings() hands back an empty URL when the user clears the config entry,
-	// which must not turn into a dial against a relative address.
-	if _, err := ai.NewAnthropicClient("", "m", "k").Recognize(context.Background(), "p", [][]byte{{1}}); err == nil {
-		t.Fatal("Recognize with an empty base URL answered without an error")
-	} else if !strings.Contains(err.Error(), "未配置") || !strings.Contains(err.Error(), "Anthropic 服务地址") {
-		t.Errorf("error %q, want it to report 未配置 Anthropic 服务地址", err)
+	if _, err := vlm.NewAnthropic("", "m", "k").Complete(context.Background(), "p", [][]byte{{1}}); !errors.Is(err, vlm.ErrMissingBaseURL) {
+		t.Errorf("empty base URL error = %v, want ErrMissingBaseURL", err)
 	}
 	if got := hits.Load(); got != 0 {
 		t.Errorf("the server was contacted %d times by an unconfigured client, want 0", got)
 	}
 
-	client := ai.NewAnthropicClient(srv.URL, "m", "k")
+	client := vlm.NewAnthropic(srv.URL, "m", "k")
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 
 	started := time.Now()
-	_, err := client.Recognize(ctx, "p", [][]byte{{1}})
+	_, err := client.Complete(ctx, "p", [][]byte{{1}})
 	elapsed := time.Since(started)
 	// The call is over, so the blocked handler can go now instead of waiting for
 	// the deferred release.
 	releaseHandler()
 	if err == nil {
-		t.Fatal("Recognize against a silent server answered without an error")
+		t.Fatal("Complete against a silent server answered without an error")
 	}
 	if elapsed > 5*time.Second {
-		t.Errorf("Recognize took %s against a silent server, want the deadline to end it", elapsed)
+		t.Errorf("Complete took %s against a silent server, want the deadline to end it", elapsed)
 	}
 	// The caller's own deadline is what fired here, so the error has to stay
-	// attributable to it (errors.Is on the deadline) for the worker's failure text.
+	// attributable to it (errors.Is on the deadline).
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("error %v does not report the deadline that was exceeded", err)
 	}
 }
 
 // TestAnthropicClient_UndecodableSuccessBody pins the third shape of an
-// answered request: a 200 whose body is not JSON at all. The error has to name
-// the parse failure, because reporting 「模型返回空内容」 would blame the model
-// for what is the server's envelope.
+// answered request: a 200 whose body is not JSON at all.
 func TestAnthropicClient_UndecodableSuccessBody(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
@@ -300,18 +314,19 @@ func TestAnthropicClient_UndecodableSuccessBody(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	content, err := ai.NewAnthropicClient(srv.URL, "m", "k").Recognize(context.Background(), "p", [][]byte{{1}})
+	content, err := vlm.NewAnthropic(srv.URL, "m", "k").Complete(context.Background(), "p", [][]byte{{1}})
 	if err == nil {
-		t.Fatalf("Recognize on a non-JSON 200 answered %q, want an error", content)
+		t.Fatalf("Complete on a non-JSON 200 answered %q, want an error", content)
 	}
-	if !strings.Contains(err.Error(), "解析") {
-		t.Errorf("error %q, want it to report that the response could not be parsed", err)
+	var decodeErr *vlm.DecodeError
+	if !errors.As(err, &decodeErr) {
+		t.Fatalf("error %v (%T), want *vlm.DecodeError", err, err)
 	}
-	if strings.Contains(err.Error(), "空内容") {
-		t.Errorf("error %q blames 模型返回空内容, want the parse failure named instead", err)
+	if errors.Is(err, vlm.ErrEmptyResponse) {
+		t.Errorf("error %q blames an empty answer, want the parse failure named instead", err)
 	}
 	if content != "" {
-		t.Errorf("Recognize returned %q next to an error, want the empty string", content)
+		t.Errorf("Complete returned %q next to an error, want the empty string", content)
 	}
 	// The body goes into the error for diagnosis, so it has to survive here too.
 	if !strings.Contains(err.Error(), "not json at all") {
@@ -331,12 +346,12 @@ func TestAnthropicClient_EmptyImageListSendsTextOnly(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	content, err := ai.NewAnthropicClient(srv.URL, "m", "k").Recognize(context.Background(), "p", nil)
+	content, err := vlm.NewAnthropic(srv.URL, "m", "k").Complete(context.Background(), "p", nil)
 	if err != nil {
-		t.Fatalf("Recognize with no images: %v", err)
+		t.Fatalf("Complete with no images: %v", err)
 	}
 	if content != `{"tags":[]}` {
-		t.Errorf("Recognize returned %q, want the model text verbatim %q", content, `{"tags":[]}`)
+		t.Errorf("Complete returned %q, want the model text verbatim %q", content, `{"tags":[]}`)
 	}
 
 	var got anthropicRequest

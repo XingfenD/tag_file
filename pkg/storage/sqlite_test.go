@@ -7,22 +7,28 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/XingfenD/tag_file/internal/model"
 	"gorm.io/gorm"
 )
 
-// initTestDB opens a throwaway database of the same shape the app runs on and migrates
-// the tables the tests below write.
+// testTask mirrors the shape these tests exercise — an ID, a foreign key and
+// two mutable text columns — without importing internal/model: packages under
+// pkg/ must stay independent of the application's model layer.
+type testTask struct {
+	ID     uint `gorm:"primaryKey"`
+	FileID uint
+	Status string
+	Error  string
+}
+
+// initTestDB opens a throwaway database and migrates the table the tests below
+// write.
 func initTestDB(t *testing.T) func() {
 	t.Helper()
 	path := t.TempDir() + "/contention.db"
 	if err := InitDB(path); err != nil {
 		t.Fatalf("init db: %v", err)
 	}
-	if err := GetDB().AutoMigrate(
-		&model.File{}, &model.TagGroup{}, &model.TagGroupTag{}, &model.TagCategory{},
-		&model.Tag{}, &model.TagValue{}, &model.Config{}, &model.AITask{}, &model.AISuggestion{}, &model.AIFrameOutput{},
-	); err != nil {
+	if err := GetDB().AutoMigrate(&testTask{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	return func() { os.Remove(path) }
@@ -48,7 +54,7 @@ func TestConcurrentWritersDoNotSurfaceLocked(t *testing.T) {
 		go func(w int) {
 			defer wg.Done()
 			for i := 0; i < rounds; i++ {
-				task := &model.AITask{FileID: uint(w*1000 + i), Status: "queued"}
+				task := &testTask{FileID: uint(w*1000 + i), Status: "queued"}
 				if err := GetDB().Create(task).Error; err != nil {
 					errs <- fmt.Errorf("create: %w", err)
 					continue
@@ -75,7 +81,7 @@ func TestConcurrentWritersDoNotSurfaceLocked(t *testing.T) {
 		go func() {
 			defer readers.Done()
 			for i := 0; i < rounds; i++ {
-				var tasks []model.AITask
+				var tasks []testTask
 				if err := GetDB().Find(&tasks).Error; err != nil {
 					errs <- fmt.Errorf("read: %w", err)
 				}

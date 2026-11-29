@@ -1,4 +1,4 @@
-package ai_test
+package vlm_test
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/pkg/vlm"
 )
 
 // chatRequest is the test side mirror of what the client posts. It lives here
@@ -60,14 +60,14 @@ func TestOllamaClient_SendsPromptAndBase64Images(t *testing.T) {
 
 	// The trailing slash is part of the input: the URL is user configured, so it
 	// arrives both ways and must still land on /api/chat.
-	client := ai.NewOllamaClient(srv.URL+"/", "llava:13b")
+	client := vlm.NewOllama(srv.URL+"/", "llava:13b")
 	prompt := `请为这张图挑标签,分类名固定为 "动物"`
-	content, err := client.Recognize(context.Background(), prompt, [][]byte{{1, 2, 3}, {4, 5, 6}})
+	content, err := client.Complete(context.Background(), prompt, [][]byte{{1, 2, 3}, {4, 5, 6}})
 	if err != nil {
-		t.Fatalf("Recognize(%q, 2 images): %v", prompt, err)
+		t.Fatalf("Complete(%q, 2 images): %v", prompt, err)
 	}
 	if content != `{"tags":[]}` {
-		t.Errorf("Recognize returned %q, want the model text verbatim %q", content, `{"tags":[]}`)
+		t.Errorf("Complete returned %q, want the model text verbatim %q", content, `{"tags":[]}`)
 	}
 
 	if gotMethod != http.MethodPost {
@@ -120,7 +120,7 @@ func TestOllamaClient_SendsPromptAndBase64Images(t *testing.T) {
 // TestOllamaClient_HTTPErrorAndEmptyContent covers the two failure shapes of an
 // answered request: a non-2xx status, whose body has to survive into the error
 // text for diagnosis, and a 200 whose content is empty, which must not look like
-// a successful run that proposed no tags.
+// a successful run that proposed nothing.
 func TestOllamaClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -128,15 +128,19 @@ func TestOllamaClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	}))
 	defer failSrv.Close()
 
-	content, err := ai.NewOllamaClient(failSrv.URL, "llava:13b").Recognize(context.Background(), "p", [][]byte{{1}})
+	content, err := vlm.NewOllama(failSrv.URL, "llava:13b").Complete(context.Background(), "p", [][]byte{{1}})
 	if err == nil {
-		t.Fatalf("Recognize on a 500 answered %q, want an error", content)
+		t.Fatalf("Complete on a 500 answered %q, want an error", content)
 	}
-	if !strings.Contains(err.Error(), "500") || !strings.Contains(err.Error(), "boom") {
-		t.Errorf("error %q, want it to name both the status code and the body", err)
+	var statusErr *vlm.HTTPStatusError
+	if !errors.As(err, &statusErr) {
+		t.Fatalf("error %v (%T), want *vlm.HTTPStatusError", err, err)
+	}
+	if statusErr.StatusCode != http.StatusInternalServerError || !strings.Contains(string(statusErr.Body), "boom") {
+		t.Errorf("HTTPStatusError = {Status:%d Body:%q}, want 500 and boom", statusErr.StatusCode, statusErr.Body)
 	}
 	if content != "" {
-		t.Errorf("Recognize returned %q next to an error, want the empty string", content)
+		t.Errorf("Complete returned %q next to an error, want the empty string", content)
 	}
 
 	// Diagnosis needs the beginning of the body, not all of it: an error page can
@@ -147,8 +151,8 @@ func TestOllamaClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	}))
 	defer longSrv.Close()
 
-	if _, err := ai.NewOllamaClient(longSrv.URL, "llava:13b").Recognize(context.Background(), "p", nil); err == nil {
-		t.Fatal("Recognize on a 502 answered without an error")
+	if _, err := vlm.NewOllama(longSrv.URL, "llava:13b").Complete(context.Background(), "p", nil); err == nil {
+		t.Fatal("Complete on a 502 answered without an error")
 	} else {
 		if !strings.Contains(err.Error(), strings.Repeat("x", 200)) {
 			t.Errorf("error %q, want the first 200 characters of the body", err)
@@ -163,19 +167,19 @@ func TestOllamaClient_HTTPErrorAndEmptyContent(t *testing.T) {
 	}))
 	defer emptySrv.Close()
 
-	content, err = ai.NewOllamaClient(emptySrv.URL, "llava:13b").Recognize(context.Background(), "p", [][]byte{{1}})
+	content, err = vlm.NewOllama(emptySrv.URL, "llava:13b").Complete(context.Background(), "p", [][]byte{{1}})
 	if err == nil {
-		t.Fatalf("Recognize on empty content answered %q, want an error", content)
+		t.Fatalf("Complete on empty content answered %q, want an error", content)
 	}
-	if !strings.Contains(err.Error(), "空内容") {
-		t.Errorf("error %q, want it to report 模型返回空内容", err)
+	if !errors.Is(err, vlm.ErrEmptyResponse) {
+		t.Errorf("error %q, want ErrEmptyResponse", err)
 	}
 }
 
 // TestOllamaClient_MissingModelAndTimeout covers the two ways a call must end
 // without ever reaching a model: an unconfigured client fails fast, and a server
 // that never answers is cut off by the caller's deadline instead of hanging the
-// recognition worker forever.
+// caller forever.
 func TestOllamaClient_MissingModelAndTimeout(t *testing.T) {
 	var hits atomic.Int32
 	// release stands in for a model that never answers: the handler blocks until
@@ -201,40 +205,36 @@ func TestOllamaClient_MissingModelAndTimeout(t *testing.T) {
 
 	// The model name is what a request cannot be built without, so the check
 	// comes before any byte is sent.
-	if _, err := ai.NewOllamaClient(srv.URL, "").Recognize(context.Background(), "p", [][]byte{{1}}); err == nil {
-		t.Fatal("Recognize with an empty model answered without an error")
-	} else if !strings.Contains(err.Error(), "未配置") {
-		t.Errorf("error %q, want it to report 未配置 Ollama 模型名", err)
+	if _, err := vlm.NewOllama(srv.URL, "").Complete(context.Background(), "p", [][]byte{{1}}); !errors.Is(err, vlm.ErrMissingModel) {
+		t.Errorf("empty model error = %v, want ErrMissingModel", err)
 	}
-	// Settings() hands back an empty URL when the user clears the config entry,
+	// An empty URL is what the user clearing the config entry leaves behind,
 	// which must not turn into a dial against a relative address.
-	if _, err := ai.NewOllamaClient("", "llava:13b").Recognize(context.Background(), "p", [][]byte{{1}}); err == nil {
-		t.Fatal("Recognize with an empty base URL answered without an error")
-	} else if !strings.Contains(err.Error(), "未配置") {
-		t.Errorf("error %q, want it to report 未配置 Ollama 服务地址", err)
+	if _, err := vlm.NewOllama("", "llava:13b").Complete(context.Background(), "p", [][]byte{{1}}); !errors.Is(err, vlm.ErrMissingBaseURL) {
+		t.Errorf("empty base URL error = %v, want ErrMissingBaseURL", err)
 	}
 	if got := hits.Load(); got != 0 {
 		t.Errorf("the server was contacted %d times by an unconfigured client, want 0", got)
 	}
 
-	client := ai.NewOllamaClient(srv.URL, "llava:13b")
+	client := vlm.NewOllama(srv.URL, "llava:13b")
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 
 	started := time.Now()
-	_, err := client.Recognize(ctx, "p", [][]byte{{1}})
+	_, err := client.Complete(ctx, "p", [][]byte{{1}})
 	elapsed := time.Since(started)
 	// The call is over, so the blocked handler can go now instead of waiting for
 	// the deferred release.
 	releaseHandler()
 	if err == nil {
-		t.Fatal("Recognize against a silent server answered without an error")
+		t.Fatal("Complete against a silent server answered without an error")
 	}
 	if elapsed > 5*time.Second {
-		t.Errorf("Recognize took %s against a silent server, want the deadline to end it", elapsed)
+		t.Errorf("Complete took %s against a silent server, want the deadline to end it", elapsed)
 	}
 	// The caller's own deadline is what fired here, so the error has to stay
-	// attributable to it (errors.Is on the deadline) for the worker's failure text.
+	// attributable to it (errors.Is on the deadline).
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("error %v does not report the deadline that was exceeded", err)
 	}
@@ -242,9 +242,8 @@ func TestOllamaClient_MissingModelAndTimeout(t *testing.T) {
 
 // TestOllamaClient_UndecodableSuccessBody pins the third shape of an answered
 // request: a 200 whose body is not JSON at all (an HTML error page behind a proxy,
-// a plain-text gateway). The error has to name the parse failure, because
-// reporting 「模型返回空内容」 would blame the model for what is the server's
-// envelope, and the pipeline writes this text straight into ai_tasks.error.
+// a plain-text gateway). The error has to name the parse failure, not an empty
+// answer.
 func TestOllamaClient_UndecodableSuccessBody(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
@@ -252,18 +251,19 @@ func TestOllamaClient_UndecodableSuccessBody(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	content, err := ai.NewOllamaClient(srv.URL, "llava:13b").Recognize(context.Background(), "p", [][]byte{{1}})
+	content, err := vlm.NewOllama(srv.URL, "llava:13b").Complete(context.Background(), "p", [][]byte{{1}})
 	if err == nil {
-		t.Fatalf("Recognize on a non-JSON 200 answered %q, want an error", content)
+		t.Fatalf("Complete on a non-JSON 200 answered %q, want an error", content)
 	}
-	if !strings.Contains(err.Error(), "解析") {
-		t.Errorf("error %q, want it to report that the response could not be parsed", err)
+	var decodeErr *vlm.DecodeError
+	if !errors.As(err, &decodeErr) {
+		t.Fatalf("error %v (%T), want *vlm.DecodeError", err, err)
 	}
-	if strings.Contains(err.Error(), "空内容") {
-		t.Errorf("error %q blames 模型返回空内容, want the parse failure named instead", err)
+	if errors.Is(err, vlm.ErrEmptyResponse) {
+		t.Errorf("error %q blames an empty answer, want the parse failure named instead", err)
 	}
 	if content != "" {
-		t.Errorf("Recognize returned %q next to an error, want the empty string", content)
+		t.Errorf("Complete returned %q next to an error, want the empty string", content)
 	}
 	// The body goes into the error for diagnosis, so it has to survive here too.
 	if !strings.Contains(err.Error(), "not json at all") {
@@ -283,12 +283,12 @@ func TestOllamaClient_EmptyImageListSendsAnArray(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	content, err := ai.NewOllamaClient(srv.URL, "llava:13b").Recognize(context.Background(), "p", nil)
+	content, err := vlm.NewOllama(srv.URL, "llava:13b").Complete(context.Background(), "p", nil)
 	if err != nil {
-		t.Fatalf("Recognize with no images: %v", err)
+		t.Fatalf("Complete with no images: %v", err)
 	}
 	if content != `{"tags":[]}` {
-		t.Errorf("Recognize returned %q, want the model text verbatim %q", content, `{"tags":[]}`)
+		t.Errorf("Complete returned %q, want the model text verbatim %q", content, `{"tags":[]}`)
 	}
 
 	var got chatRequest
@@ -305,5 +305,42 @@ func TestOllamaClient_EmptyImageListSendsAnArray(t *testing.T) {
 	}
 	if len(got.Messages[0].Images) != 0 {
 		t.Errorf("messages[0].images has %d entries for a call with no frames, want 0", len(got.Messages[0].Images))
+	}
+}
+
+// TestOllamaClient_JSONMode covers the transport's JSON switch: off sends no
+// format key, always sends it, and text-only sends it only without frames.
+func TestOllamaClient_JSONMode(t *testing.T) {
+	cases := []struct {
+		name   string
+		mode   vlm.JSONMode
+		images [][]byte
+		want   string
+	}{
+		{"off", vlm.JSONModeOff, [][]byte{{1}}, ""},
+		{"always with image", vlm.JSONModeAlways, [][]byte{{1}}, "json"},
+		{"text-only with image", vlm.JSONModeTextOnly, [][]byte{{1}}, ""},
+		{"text-only without image", vlm.JSONModeTextOnly, nil, "json"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var got chatRequest
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				if err := json.Unmarshal(body, &got); err != nil {
+					t.Errorf("request body is not valid JSON (%s): %v", body, err)
+				}
+				fmt.Fprint(w, `{"message":{"content":"{}"}}`)
+			}))
+			defer srv.Close()
+
+			client := vlm.NewOllama(srv.URL, "m", vlm.WithJSONMode(c.mode))
+			if _, err := client.Complete(context.Background(), "p", c.images); err != nil {
+				t.Fatalf("Complete: %v", err)
+			}
+			if got.Format != c.want {
+				t.Errorf("format = %q, want %q", got.Format, c.want)
+			}
+		})
 	}
 }
