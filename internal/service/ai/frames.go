@@ -15,25 +15,21 @@ import (
 	"time"
 )
 
-// sceneCutThreshold is the score ffmpeg's scene-detection must reach on a
-// frame before the select filter treats it as a hard cut worth sampling even
-// when the periodic interval has not elapsed. 0.3 is ffmpeg's own documented
-// ballpark for "a real cut" versus ordinary motion.
+// sceneCutThreshold is the ffmpeg scene-detection score that counts as a hard
+// cut worth sampling ahead of the periodic interval; 0.3 is ffmpeg's own
+// documented ballpark for a real cut versus ordinary motion.
 const sceneCutThreshold = 0.3
 
-// extractTimeout bounds one ffmpeg run, scaled to the video it decodes (see
-// the function below). Decoding a long video at the smallest configured
-// interval is slow work, but it must never hang the recognition worker that
-// called it, hence the hard cap; the floor keeps short or unprobeable videos
-// on the ceiling the old fixed constant imposed.
+// extractTimeout bounds one ffmpeg run, scaled to the video (see the function
+// below): decoding must never hang the recognition worker, hence the cap; the
+// floor gives short or unprobeable videos a sane minimum.
 const (
 	extractTimeoutFloor = 120 * time.Second
 	extractTimeoutCap   = 30 * time.Minute
 )
 
-// probeTimeout bounds the ffprobe duration lookup. It is metadata-only work,
-// so a probe that takes this long is a broken ffprobe, and the interval
-// simply stays on the configured value.
+// probeTimeout bounds the ffprobe duration lookup: metadata-only work, so a
+// probe this slow is a broken ffprobe and the interval stays configured.
 const probeTimeout = 10 * time.Second
 
 // candidateTimePattern matches the timestamp showinfo prints per selected
@@ -42,10 +38,10 @@ const probeTimeout = 10 * time.Second
 var candidateTimePattern = regexp.MustCompile(`pts_time:([0-9]+(?:\.[0-9]+)?)`)
 
 // probeDuration asks ffprobe how long the video is, in seconds. Every failure
-// — ffprobe missing from PATH, a non-zero exit, unparsable or non-positive
-// output, the context ending first — logs and returns 0, which downstream
-// callers read as "stay on the configured interval". Duration probing is an
-// optimisation, never a reason for Extract to fail.
+// — ffprobe missing, non-zero exit, unparsable or non-positive output, the
+// context ending first — logs and returns 0, which callers read as "stay on
+// the configured interval": probing is an optimisation, never a reason for
+// Extract to fail.
 func probeDuration(ctx context.Context, videoPath string) float64 {
 	if _, err := exec.LookPath("ffprobe"); err != nil {
 		log.Printf("[ai] 未找到 ffprobe, 抽帧间隔不做自适应: %v", err)
@@ -114,9 +110,8 @@ func extractTimeout(duration float64) time.Duration {
 func parseCandidateTimes(showinfo []byte) []float64 {
 	times := make([]float64, 0, len(showinfo)/64+1)
 	for _, match := range candidateTimePattern.FindAllSubmatch(showinfo, -1) {
-		// The regexp already guarantees a parsable decimal, so the ParseFloat
-		// error branch is unreachable in practice; skipping is safer than
-		// aborting over one odd line.
+		// The regexp already guarantees a parsable decimal; skipping an odd
+		// line is safer than aborting over it.
 		ts, err := strconv.ParseFloat(string(match[1]), 64)
 		if err != nil {
 			continue
@@ -126,17 +121,17 @@ func parseCandidateTimes(showinfo []byte) []float64 {
 	return times
 }
 
-// candidateTimes runs the first ffmpeg pass — a full decode with no frame
-// files written — and returns the timestamps of every frame the select filter
-// picked, in time order. The expression has three layers of meaning:
-// isnan(prev_selected_t) forces the very first frame, gte(t-prev_selected_t,
-// interval) is the periodic layer that also catches slow fades and long
-// single takes, and gt(scene, threshold) adds any frame whose scene score says
-// a hard cut happened before the next interval tick would have.
+// candidateTimes runs the first ffmpeg pass — a full decode that writes no
+// frame files — and returns the timestamps of every frame the select filter
+// picked, in time order. The expression has three layers: isnan(prev_selected_t)
+// forces the very first frame, gte(t-prev_selected_t, interval) is the periodic
+// layer that also catches slow fades and long single takes, and gt(scene,
+// threshold) adds any frame whose scene score says a hard cut happened before
+// the next interval tick.
 //
-// The whole select='…',showinfo value stays ONE argument with the inner
-// single quotes intact: they are ffmpeg's expression escaping, keeping the
-// commas inside select() from being read as filter-chain separators.
+// The whole select='…',showinfo value stays ONE argument with the inner single
+// quotes intact: they are ffmpeg's expression escaping, keeping the commas
+// inside select() from being read as filter-chain separators.
 func candidateTimes(ctx context.Context, videoPath string, interval float64) ([]float64, error) {
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, "ffmpeg",
@@ -184,15 +179,12 @@ func NewFFmpegExtractor() FrameExtractor {
 
 // Extract hands back candidate frame paths covering the whole video, in time
 // order, inside an ExtractedFrames whose scratch directory the caller now owns
-// (Cleanup deletes it). Two ffmpeg passes do the job: the first decodes end to
-// end writing nothing, letting select pick candidates — the configured
-// interval stretched by probeDuration when ffprobe reports the video is long
-// for the maxFrames*10 candidate budget, plus a scene-change layer so hard
-// cuts between interval ticks are never missed — and showinfo prints their
-// timestamps; the second seeks each surviving timestamp out and writes one
-// JPEG. The budget is deliberately loose: ffmpeg covers the whole film,
-// FilterSimilarFrames picks the distinct frames afterwards, which is what
-// actually bounds the model call.
+// (Cleanup deletes it). Two ffmpeg passes: the first decodes end to end writing
+// nothing, letting select pick candidates — the configured interval stretched by
+// probeDuration, plus the scene-change layer — and showinfo prints their
+// timestamps; the second fast-seeks each surviving timestamp and writes one
+// JPEG. The candidate budget is deliberately loose: FilterSimilarFrames picks
+// the distinct frames afterwards, which is what bounds the model calls.
 func (e *ffmpegExtractor) Extract(ctx context.Context, videoPath string, intervalSeconds float64, maxFrames int) (extracted *ExtractedFrames, err error) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		return nil, errors.New("未找到 ffmpeg,请先安装")
@@ -200,25 +192,21 @@ func (e *ffmpegExtractor) Extract(ctx context.Context, videoPath string, interva
 
 	duration := probeDuration(ctx, videoPath)
 
-	// The caller's own context, kept apart from the timeout one derived below: a
-	// deadline shorter than the duration-scaled ceiling also surfaces as
-	// DeadlineExceeded on the derived context, and that run must not be blamed
-	// on the internal limit.
+	// The caller's own context, kept apart from the timeout one derived below:
+	// a shorter caller deadline also surfaces as DeadlineExceeded on the
+	// derived context, and that run must not be blamed on the internal limit.
 	callerCtx := ctx
 	ctx, cancel := context.WithTimeout(ctx, extractTimeout(duration))
 	defer cancel()
 
 	times, err := candidateTimes(ctx, videoPath, adaptiveInterval(intervalSeconds, duration, maxFrames))
 	if err != nil {
-		// Attribution follows the old pattern. The caller deadline is checked
-		// first, since the derived context reports DeadlineExceeded for its
-		// parent's deadline too; the caller's error is wrapped so errors.Is
-		// still names the deadline that fired. The internal branch names the
-		// duration-scaled ceiling. Everything else candidateTimes produced is
-		// already a user-facing ffmpegError carrying that run's stderr. The
-		// deadline branches pass no stderr: candidateTimes already folded it
-		// into its own error, and a killed -loglevel info run prints mostly
-		// progress noise nobody should see twice.
+		// The caller deadline is checked first, since the derived context
+		// reports its parent's DeadlineExceeded too; the wrap keeps errors.Is
+		// naming the deadline that fired. Everything else candidateTimes
+		// produced is already a user-facing ffmpegError. The deadline branches
+		// pass no stderr: a killed -loglevel info run prints mostly progress
+		// noise nobody should see twice.
 		if callerErr := callerCtx.Err(); errors.Is(callerErr, context.DeadlineExceeded) {
 			return nil, ffmpegError("ffmpeg 抽帧超过调用方设定的时限已中止", callerErr, nil)
 		}
@@ -226,18 +214,17 @@ func (e *ffmpegExtractor) Extract(ctx context.Context, videoPath string, interva
 			return nil, ffmpegError(fmt.Sprintf("ffmpeg 抽帧超过 %s 已中止", extractTimeout(duration)), ctx.Err(), nil)
 		}
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			// Cancellation, not a timeout: ctxErr is wrapped so errors.Is
-			// still sees context.Canceled, which lets the worker tell a
-			// cancelled task apart from a broken video.
+			// Cancellation, not a timeout: the wrap keeps errors.Is seeing
+			// context.Canceled, which lets the worker tell a cancelled task
+			// apart from a broken video.
 			return nil, ffmpegError("ffmpeg 抽帧已取消", ctxErr, nil)
 		}
 		return nil, err
 	}
 
-	// Spend the old single-pass cap — maxFrames*10 — over the whole video:
-	// when the scan produced more candidates than that, thinUniform keeps the
-	// first and the last and samples the rest evenly, so thinning never drops
-	// coverage at either end.
+	// Spend the maxFrames*10 budget over the whole video: when the scan
+	// produced more candidates, thinUniform keeps the first and the last and
+	// samples the rest evenly, so thinning never drops coverage at either end.
 	if budget := maxFrames * 10; len(times) > budget {
 		idx := thinUniform(len(times), budget)
 		thinned := make([]float64, len(idx))
@@ -251,10 +238,9 @@ func (e *ffmpegExtractor) Extract(ctx context.Context, videoPath string, interva
 	if err != nil {
 		return nil, fmt.Errorf("创建临时目录失败: %w", err)
 	}
-	// The frames live in this directory and nowhere else. On an error they are
-	// worthless and the directory goes with them; on success it is handed to
-	// the caller through ExtractedFrames.dir and its Cleanup does the removal.
-	// The named return is what lets this defer see which of the two happened.
+	// The frames live in this directory and nowhere else: on an error they are
+	// worthless and it goes with them; on success ExtractedFrames.Cleanup
+	// removes it. The named return is what lets this defer tell the two apart.
 	defer func() {
 		if err != nil {
 			os.RemoveAll(tmpDir)
@@ -263,10 +249,9 @@ func (e *ffmpegExtractor) Extract(ctx context.Context, videoPath string, interva
 
 	paths := make([]string, 0, len(times))
 	for i, ts := range times {
-		// -ss before -i is a fast seek: ffmpeg jumps along the container
-		// index and decodes from there, landing on the frame at ts to the
-		// precision the stream's own keyframes allow — cheap enough to run
-		// once per candidate however many there are.
+		// -ss before -i is a fast seek: ffmpeg jumps along the container index
+		// and decodes from the nearest keyframe — cheap enough to run once per
+		// candidate however many there are.
 		outPath := filepath.Join(tmpDir, fmt.Sprintf(framePattern, i))
 		var stderr bytes.Buffer
 		cmd := exec.CommandContext(ctx, "ffmpeg",

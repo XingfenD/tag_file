@@ -29,21 +29,16 @@ const (
 
 // FileStatuses derives the display label of every requested file from the two
 // AI tables. The rule looks at the file's newest task, i.e. the one with the
-// largest task id (that column is the autoincrement primary key, so it orders
-// the whole history of a file):
+// largest task id (the autoincrement key orders a file's whole history):
 //
-//	no task at all            -> absent from the map (the UI reads 未识别)
-//	queued or running         -> AIStatusRunning
-//	failed                    -> AIStatusFailed
-//	done, pending proposals   -> AIStatusPending
+//	no task at all               -> absent from the map (the UI reads 未识别)
+//	queued or running            -> AIStatusRunning
+//	failed                       -> AIStatusFailed
+//	done, pending proposals      -> AIStatusPending
 //	done, nothing left to review -> AIStatusApproved
 //
-// The cost does not depend on how many ids are asked for: the task table is
-// read once through latestTasks and the pending counts once through
-// CountPendingByFile, and the reduction happens in memory — the same
-// "load once, no per-node DB calls" trade the tag tree and the enqueue batch
-// already make. Callers that render a whole tree therefore pay two reads, not
-// one per file.
+// Both tables are read once and the reduction happens in memory, so the cost
+// does not depend on how many ids are asked for.
 func (s *Service) FileStatuses(fileIDs []uint) (map[uint]string, error) {
 	statuses := make(map[uint]string, len(fileIDs))
 	if len(fileIDs) == 0 {
@@ -65,14 +60,10 @@ func (s *Service) FileStatuses(fileIDs []uint) (map[uint]string, error) {
 		if task == nil {
 			continue
 		}
-		// Only task.Status decides, and the cases are exhaustive over it: an
-		// unexpected value leaves the file out of the map rather than guessing.
-		//
-		// Deliberately NOT `task.Error != ""` — a successful run can carry text
-		// here. When a model answer exceeds maxTaskSuggestions the pipeline keeps
-		// the first batch of proposals, marks the task done and records the
-		// discarded remainder in Error, so failure has exactly one signal:
-		// TaskFailed.
+		// Only task.Status decides; an unexpected value leaves the file out of
+		// the map rather than guessing. Not `task.Error != ""`: a done task can
+		// carry text there when the model answer exceeded maxTaskSuggestions and
+		// the discarded remainder was recorded alongside kept proposals.
 		switch task.Status {
 		case TaskQueued, TaskRunning:
 			statuses[fileID] = AIStatusRunning
@@ -80,12 +71,9 @@ func (s *Service) FileStatuses(fileIDs []uint) (map[uint]string, error) {
 			statuses[fileID] = AIStatusFailed
 		case TaskDone:
 			// The pending count is per file while the rule above is about the
-			// newest task, so a proposal left behind by an older run would be
-			// attributed to the current one. Unreachable through this service:
-			// both force enqueue and RetryTask clear a file's pending proposals
-			// before creating the task that replaces them (see enqueue.go), and
-			// the in-flight guard refuses to queue over an unfinished run, so an
-			// in-flight newest task never has another run's proposals next to it.
+			// newest task; an older run's leftover proposals cannot be
+			// attributed here because every path that queues a replacement
+			// clears the file's pending proposals first (see enqueue.go).
 			if pending[fileID] > 0 {
 				statuses[fileID] = AIStatusPending
 			} else {

@@ -15,38 +15,28 @@ import (
 
 // migrationFrameIntervalFixedPoint is the ledger ID of the one data migration:
 // ai_frame_interval flips from decimal seconds ("1"=1s) to a fixed-point
-// integer wire ("10"=1s, Shift=1). Idempotence comes ONLY from the ledger file,
-// never from value inspection: even when there is nothing to convert, the ID
-// must be recorded so a later startup never re-migrates the row the seed just
-// wrote.
+// integer wire ("10"=1s, Shift=1). Idempotence comes ONLY from the ledger
+// file, never from value inspection: the ID is recorded even when there is
+// nothing to convert.
 const migrationFrameIntervalFixedPoint = "ai_frame_interval_fixedpoint_v1"
 
 // MigrateFrameIntervalStorage applies the one-time ai_frame_interval data
 // migration. The ledger file (one applied ID per line) is the sole idempotence
-// guard. The file ledger is deliberately NOT transactional with the row: a
-// fully-safe in-DB migration table committed atomically with the value would
-// be the robust alternative, chosen against it for simplicity.
+// guard; it is deliberately not transactional with the row — simpler than an
+// in-DB migration table committed with the value.
 //
-// Ordering is ledger-durable-before-apply: the ID is written and fsynced BEFORE
-// the converted value, so the "converted row but no durable ledger record"
-// failure that would re-run the migration and double-convert ("10"→"100") is
-// impossible by construction. The residual window is the opposite direction —
-// the ledger says applied but the row update has not landed (a crash or UPDATE
-// failure between the two operations). On the next start the migration is
-// skipped and the stale value stays:
-//   - a non-integer wire (e.g. "0.5") fails the settings page's validation and
-//     is flagged for the operator;
-//   - an integer wire (e.g. the legacy "1") is silently read as 0.1 seconds by
-//     shiftedIntSetting — a 10× drift, not a validation error, so it would need
-//     a manual check rather than being auto-flagged.
+// Ordering is ledger-durable-before-apply: the ID is written and fsynced
+// BEFORE the converted value, so a crash can never leave a converted row the
+// next start re-migrates and double-converts ("10"→"100"). The residual
+// window is the other direction — ledger says applied, row update did not
+// land — and the stale value then survives: a non-integer wire fails the
+// settings page's validation, while an integer wire is silently read as 10×
+// off by shiftedIntSetting and needs a manual check.
 //
-// The write stays at the DB layer rather than routing through the config
-// service's Set: that path runs validateKnown, which folds not-found into an
-// error string and could reject an out-of-range legacy decimal after the ledger
-// id is already appended, stranding the row unconverted. Migrate returns real
-// errors (ledger read/write/fsync, DB read or update); app.Boot is the
-// best-effort boundary — it logs the error and keeps starting rather than
-// blocking on a migration.
+// The write stays at the DB layer rather than going through config.Service.Set:
+// Set runs validateKnown, which could reject an out-of-range legacy decimal
+// after the ledger id is already appended, stranding the row unconverted.
+// Migrate returns real errors; app.Boot logs them and keeps starting.
 func MigrateFrameIntervalStorage(db *gorm.DB, ledgerPath string) error {
 	applied, err := readMigrationLedger(ledgerPath)
 	if err != nil {
@@ -123,11 +113,10 @@ func appendMigrationLedger(path string, id string) error {
 	if _, err := f.WriteString(id + "\n"); err != nil {
 		return err
 	}
-	// fsync the ledger before the value write: a power-loss crash must never
-	// leave the ledger append in the page cache while the SQLite row update is
-	// already durable, or the next start would re-run the migration and convert
-	// "10"→"100". Durable-ledger-before-apply is what makes the idempotence
-	// guarantee one-directional.
+	// fsync the ledger before the value write: if the append sat in the page
+	// cache while the row update went durable, the next start would re-run the
+	// migration and double-convert "10"→"100". This ordering is what makes the
+	// idempotence guarantee one-directional.
 	if err := f.Sync(); err != nil {
 		return err
 	}

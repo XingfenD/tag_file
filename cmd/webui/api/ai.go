@@ -20,27 +20,24 @@ const (
 
 // AITaskItem is the JSON representation of one recognition task.
 //
-// Error is the task row's Error column verbatim. It is NOT a failure flag: a
-// run that produced more suggestions than the configured cap keeps the ones it
-// stored, stays "done" and records the discarded remainder here. Only Status
-// decides success or failure.
+// Error is the task row's Error column verbatim and is NOT a failure flag: an
+// over-cap run keeps its stored suggestions, stays "done" and records the
+// discarded remainder here — only Status decides success or failure.
+// PendingCount is the file's still-unreviewed suggestion count; every path
+// that re-queues a file clears stale pending rows first, so in practice these
+// belong to the run this row is from.
 //
-// PendingCount is the file's still-unreviewed suggestion count, which is the
-// number the review queue needs: every path that re-queues a file clears its
-// stale pending rows first, so in practice these are the proposals of the run
-// this row belongs to.
+// CreatedAt and UpdatedAt are RFC3339 in UTC — both always carry the "Z"
+// suffix, so a consumer may sort or diff the strings without knowing the
+// server's zone.
 //
-// CreatedAt and UpdatedAt are RFC3339 in UTC — both always carry the "Z" suffix,
-// so a consumer may sort or diff the strings without knowing the server's zone.
-//
-// SourceTaskID is 0 on a first-pass task and points at the original vision task
-// on a refine run (always the first hop, never an in-between refine). RefineStatus
-// is the row's stage-two marker verbatim ("" on a single-stage task). HasRaw
-// reports whether the task has stored first-pass answers to re-refine or to show
-// — for a refine run that is its source's answer, since a refine row never stores
-// raws of its own. CanRefine adds the server-side refine-endpoint gate to that
-// existence — the 「重新整理」 button's condition, since queueing one with the
-// endpoint off is a guaranteed refusal — while raw viewing stays on HasRaw alone.
+// SourceTaskID is 0 on a first-pass task and points at the original vision
+// task on a refine run (always the first hop, never an in-between refine).
+// RefineStatus is the row's stage-two marker verbatim ("" on a single-stage
+// task). HasRaw reports stored first-pass answers — for a refine run that is
+// its source's, since a refine row never stores raws of its own. CanRefine
+// adds the server-side refine-endpoint gate — the 「重新整理」 button's
+// condition — while raw viewing stays on HasRaw alone.
 type AITaskItem struct {
 	TaskID       uint   `json:"task_id"`
 	FileID       uint   `json:"file_id"`
@@ -60,10 +57,9 @@ type AITaskItem struct {
 
 // AISuggestionItem is the JSON representation of one tag proposal. CategoryName
 // / TagName / TagValue are what the model said and are never rewritten; the
-// Final* values are the effective ones a reviewer edits, and they start out as
-// a copy of what the model said, so a row nobody touched has both
-// halves equal. MatchedTagPath is the tag-tree path behind MatchedTagID, empty
-// when the proposal matched no existing tag.
+// Final* values are the reviewer-editable effective ones, starting as a copy —
+// an untouched row has both halves equal. MatchedTagPath is the tag-tree path
+// behind MatchedTagID, empty when nothing matched.
 type AISuggestionItem struct {
 	SuggestionID      uint   `json:"suggestion_id"`
 	FileID            uint   `json:"file_id"`
@@ -152,10 +148,9 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 		return
 	}
 
-	// has_raw follows the task that actually stores the answers — a refine run
-	// reads its source's — and the whole page resolves in one aggregated read,
-	// never one per row. Deduping the source ids keeps that IN list honest even
-	// when a page stacks several refines onto the same vision task.
+	// has_raw follows the task that actually stores the answers (a refine run
+	// reads its source's), resolved for the whole page in one aggregated read
+	// over deduped source ids — never one query per row.
 	sourceIDs := make([]uint, 0, len(tasks))
 	seen := make(map[uint]bool, len(tasks))
 	for i := range tasks {
@@ -171,10 +166,9 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 		return
 	}
 
-	// can_refine is has_raw AND the server-side refine-endpoint check: one
-	// Settings read for the whole page, mirroring how the raw gate is decided
-	// here rather than in the browser. has_raw itself stays pure existence —
-	// it drives 「原文」, and viewing stored answers is never gated on off.
+	// can_refine is has_raw AND the server-side refine-endpoint check, read
+	// once for the whole page; has_raw itself stays pure existence because
+	// viewing stored answers is never gated on the endpoint being on.
 	canRefine := aiSvc.RefineEnabled(rt.AISvc.Settings())
 
 	items := make([]AITaskItem, 0, len(tasks))
@@ -195,13 +189,12 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 			RefineStatus: task.RefineStatus,
 			HasRaw:       hasRaw,
 			CanRefine:    hasRaw && canRefine,
-			// .UTC() is load-bearing, do not drop it as noise: created_at arrives
-			// zone-naive UTC (the column's CURRENT_TIMESTAMP default; GORM omits
-			// it from the INSERT) while GORM's auto-update writes updated_at as a
-			// local offset-bearing time, so raw rendering spells one instant
-			// "…Z" and the next "…+08:00" and breaks any string sort or duration
-			// diff. UTC() respells the instant without moving it; the storage-side
-			// half of the inconsistency predates this handler and is not its call.
+			// .UTC() is load-bearing: created_at arrives zone-naive UTC (the
+			// column's CURRENT_TIMESTAMP default; GORM omits it from the INSERT)
+			// while GORM writes updated_at as a local offset-bearing time, so raw
+			// rendering would spell one instant "…Z" and the next "…+08:00" and
+			// break any string sort or duration diff. UTC() respells the instant
+			// without moving it.
 			CreatedAt: task.CreatedAt.UTC().Format(time.RFC3339),
 			UpdatedAt: task.UpdatedAt.UTC().Format(time.RFC3339),
 		})
@@ -232,10 +225,9 @@ func (rt *Router) HandleRetryAITask(c *gin.Context) {
 
 // HandleRefineAITask responds to POST /api/ai/tasks/refine.
 // Queues a 只重新整理 run over the raw answers the task's vision source already
-// stored — no frames, no GPU. HandleRetryAITask's shape: every refusal (unknown
-// id, a status that is neither done nor failed, no stored raws, the refine
-// endpoint off, a live run, the file already having a newer run in flight) is
-// the service's error message verbatim.
+// stored — no frames, no GPU. Every refusal (unknown id, a status that is
+// neither done nor failed, no stored raws, the refine endpoint off, a live or
+// newer in-flight run) comes back as the service's error message verbatim.
 func (rt *Router) HandleRefineAITask(c *gin.Context) {
 	taskID, err := strconv.ParseUint(c.PostForm("task_id"), 10, 64)
 	if err != nil || taskID == 0 {
@@ -258,11 +250,10 @@ type AITaskRawItem struct {
 }
 
 // HandleAITaskRaw responds to GET /api/ai/tasks/:id/raw.
-// Returns the first pass verbatim in frame order. A refine run stores no raws
-// of its own, so the read follows rawSourceID and serves its vision source's —
-// the same resolution has_raw and RefineTask use, so the list never advertises
-// a raw an id-then-fetch would not deliver. An unknown id is the service-side
-// wording, not an empty list.
+// Returns the first pass verbatim in frame order; a refine run stores no raws
+// of its own and is served through the same rawSourceID resolution has_raw and
+// RefineTask use, so the list never advertises a raw this endpoint lacks. An
+// unknown id is the service-side wording, not an empty list.
 func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil || id == 0 {
@@ -446,11 +437,9 @@ func (rt *Router) HandleRejectAISuggestions(c *gin.Context) {
 // Helpers
 // ---------------------------------------------------------------------------
 
-// parseIDSlice reads a repeatable id field. Anything that is not a real id is
-// malformed input rather than a business failure: the batch has no id to report
-// in `failures` for a value that never was one, so the whole request is
-// refused with the standard 400 shape. The second return reports that a
-// response was already written.
+// parseIDSlice reads a repeatable id field. A value that never was an id has
+// no `failures` entry to report, so the whole request is refused with the
+// standard 400 shape; the second return reports that a response was written.
 func parseIDSlice(c *gin.Context, key string) ([]uint, bool) {
 	raw := c.PostFormArray(key)
 	if len(raw) == 0 {
@@ -469,9 +458,8 @@ func parseIDSlice(c *gin.Context, key string) ([]uint, bool) {
 	return ids, true
 }
 
-// nonNilFailures keeps an all-good batch on `"failures":[]` instead of `null`:
-// the service only allocates the slice when it appends, and a review page should
-// not have to branch on two spellings of "nothing went wrong".
+// nonNilFailures keeps an all-good batch on `"failures":[]` instead of `null`,
+// so the review page need not branch on two spellings of "nothing went wrong".
 func nonNilFailures(failures []aiSvc.Failure) []aiSvc.Failure {
 	if failures == nil {
 		return []aiSvc.Failure{}
@@ -479,12 +467,10 @@ func nonNilFailures(failures []aiSvc.Failure) []aiSvc.Failure {
 	return failures
 }
 
-// rawSourceID resolves which task row actually stores the frame outputs behind
-// this one: a refine run never has raws of its own and reads its first-pass
-// source, every other task its own row. The source id is already normalized to
-// the original vision task (RefineTask pins that), so one hop is the whole
-// chain. The list's has_raw and the raw endpoint share this so they can never
-// disagree about where the answers live.
+// rawSourceID resolves which task row stores the frame outputs behind this
+// one: a refine run reads its first-pass source — already normalized to the
+// original vision task, so one hop is the whole chain — and every other task
+// its own row. has_raw and the raw endpoint share this and cannot disagree.
 func rawSourceID(task *model.AITask) uint {
 	if task.SourceTaskID != 0 {
 		return task.SourceTaskID
@@ -492,11 +478,10 @@ func rawSourceID(task *model.AITask) uint {
 	return task.TaskID
 }
 
-// filesOf loads the file rows behind a page of ids in one query, deduplicated,
-// because the AI tables only carry file ids and neither list is Preloaded. A
-// file that has since left the index is absent from the result and renders as a
-// blank path; its task and proposal rows stay visible so the review history is
-// not lost.
+// filesOf loads the file rows behind a page of ids in one deduplicated query,
+// because the AI tables only carry file ids. A file that has since left the
+// index renders as a blank path while its task and proposal rows stay visible,
+// so review history is not lost.
 func (rt *Router) filesOf(fileIDs []uint) (map[uint]*model.File, error) {
 	seen := make(map[uint]bool, len(fileIDs))
 	ids := make([]uint, 0, len(fileIDs))

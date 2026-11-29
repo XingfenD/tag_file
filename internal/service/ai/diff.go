@@ -23,14 +23,11 @@ const (
 
 // dHash returns the perceptual hash of one decoded image: the average
 // brightness of each rectangle in a 9x8 grid, reduced to "is this cell brighter
-// than the one to its right" for every pair of neighbours. Because only the
-// sign of a difference matters, a rescaled or slightly blurred frame keeps its
-// hash, which is what makes it usable for deduplicating video frames.
-//
-// Each cell averages its whole source rectangle instead of sampling one point:
-// a single-pixel impulse or a JPEG ringing artefact is diluted to a fraction of
-// the cell mean, so the comparison signs of a clean frame survive compression
-// unchanged. That stability is what gives the hamming threshold its meaning.
+// than the one to its right". Only the sign of a difference matters, so a
+// rescaled or slightly blurred frame keeps its hash — which is what makes it
+// usable for deduplicating video frames. Each cell averages its whole source
+// rectangle instead of sampling one point, diluting single-pixel impulses and
+// JPEG ringing; that stability gives the hamming threshold its meaning.
 func dHash(img image.Image) uint64 {
 	rect := img.Bounds()
 	width, height := rect.Dx(), rect.Dy()
@@ -79,27 +76,24 @@ func hamming(a, b uint64) int {
 }
 
 // FilterSimilarFrames walks the frame files in time order and drops the ones
-// that look like a frame it already kept: the same scene held for ten seconds
-// costs one frame, not ten model calls. The frames stay on disk while this
-// happens — each path is opened and decoded in turn and only the (path, hash)
-// pair is remembered — because a frame that is dropped must never have cost
-// its bytes a place in memory.
+// that look like a frame it already kept: a scene held for ten seconds costs
+// one frame, not ten model calls. Frames stay on disk while this happens —
+// each path is decoded in turn and only the (path, hash) pair is remembered —
+// so a dropped frame never cost its bytes a place in memory.
 //
-// Unlike a keep-then-stop scan, every frame is decoded even after maxFrames
-// are in: dropping early would let the thinning below choose among only the
-// first maxFrames distinct frames, and scenes that appear later in the video
-// would never reach the model. Once the walk is done, if more frames survived
-// than maxFrames allows, thinUniform picks a spread of them (first, last,
-// evenly in between) and exactly those files are read back into memory.
-// threshold and maxFrames come from Settings(), which already falls back to
-// its defaults for unusable values, so no extra fallback happens here.
+// Every frame is decoded even after maxFrames are in: stopping early would let
+// the thinning choose among only the first maxFrames distinct frames, and
+// scenes appearing later would never reach the model. When more than
+// maxFrames survive, thinUniform picks a spread (first, last, evenly in
+// between) and exactly those files are read back. threshold and maxFrames come
+// from Settings(), which already falls back to its defaults.
 //
 // A frame that cannot be decoded is an error rather than a skip: silently
 // dropping it would hide an ffmpeg failure.
 func FilterSimilarFrames(paths []string, threshold int, maxFrames int) ([][]byte, error) {
 	// Pass A: stream-decode every frame, comparing each hash against *all* the
-	// kept ones, not just the last: a scene that returns later (A→B→A) is a
-	// duplicate of A even though it is far from B.
+	// kept ones: a scene that returns later (A→B→A) is a duplicate of A even
+	// though it is far from B.
 	type keptFrame struct {
 		path string
 		hash uint64

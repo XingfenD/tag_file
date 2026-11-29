@@ -49,7 +49,7 @@ func (s *Service) Set(key string, value string) error {
 
 // SetGroup 整组保存：分组内每个输入框都必须出现且合法，values 中也不允许混入
 // 分组外的键。任一问题都返回 ValidationErrors，且一个键都不写入。
-// secret 键例外（spec 6.1）：按协议从不回传值、只回 has_value，客户端从未收到过
+// secret 键例外：按协议从不回传值、只回 has_value，客户端从未收到过
 // 已存密钥、也就无法把它原样回传，因此缺失或显式空串都视为「保持不变」而非
 // 「缺少字段」/「写空」——跳过校验并在写库前把该键从 values 里删掉。
 func (s *Service) SetGroup(group string, values map[string]string) error {

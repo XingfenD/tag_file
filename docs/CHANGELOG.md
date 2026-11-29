@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.15.1] - 2026-11-29
+
+### Changed / 变更
+
+- Config descriptions are completed and shortened (`scan_exclude`, refine endpoint type, near-duplicate frame threshold); internal comments across the AI, config, and repository layers are trimmed from essay narrative to concise invariant notes, with no behavior change.
+- 配置项说明补齐并精简（`scan_exclude`、整理端点类型、近似帧过滤阈值）；AI、config 与仓储层的内部注释由长文叙述压缩为简明的不变量说明，行为不变。
+
 ## [0.15.0] - 2026-11-29
 
 ### Changed / 变更
