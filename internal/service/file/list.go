@@ -81,7 +81,7 @@ func (s *Service) ListFileTags(path string, offset, limit int) ([]model.TagGroup
 		return nil, 0, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return nil, 0, fmt.Errorf("文件 '%s' 未注册", path)
+		return nil, 0, serr.NotFoundf("文件 '%s' 未注册", path)
 	}
 	return s.tagGroupRepo.GetFileTags(file.FileID, offset, limit)
 }

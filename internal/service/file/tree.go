@@ -119,7 +119,11 @@ func (s *Service) ExpandDir(dir string) (*DirContents, error) {
 		indexedSet[f.FilePath] = true
 	}
 
-	entries, err := os.ReadDir(dir)
+	dirAbs := dir
+	if !filepath.IsAbs(dirAbs) {
+		dirAbs = filepath.Join(s.workspaceRoot, dirAbs)
+	}
+	entries, err := os.ReadDir(dirAbs)
 	if err != nil {
 		log.Printf("[file] ExpandDir: read dir: %v", err)
 		return nil, fmt.Errorf("读取目录失败: %w", err)
