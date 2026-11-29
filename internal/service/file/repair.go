@@ -1,14 +1,11 @@
 package file
 
 import (
-	"errors"
 	"log"
-	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // migrationFileTypeMimeRepair is the data_migrations ID of the one-time repair
@@ -23,13 +20,12 @@ const migrationFileTypeMimeRepair = "file_type_mime_repair_v1"
 // recompute to themselves and are left untouched.
 func RepairFileTypes(db *gorm.DB) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		var marker model.DataMigration
-		err := tx.Where("id = ?", migrationFileTypeMimeRepair).First(&marker).Error
-		switch {
-		case err == nil:
-			return nil
-		case !errors.Is(err, gorm.ErrRecordNotFound):
+		applied, err := model.MigrationApplied(tx, migrationFileTypeMimeRepair)
+		if err != nil {
 			return err
+		}
+		if applied {
+			return nil
 		}
 
 		var files []model.File
@@ -50,7 +46,6 @@ func RepairFileTypes(db *gorm.DB) error {
 		if fixed > 0 {
 			log.Printf("[file] repaired %d stored file type(s) to MIME form", fixed)
 		}
-		return tx.Clauses(clause.OnConflict{DoNothing: true}).
-			Create(&model.DataMigration{ID: migrationFileTypeMimeRepair, AppliedAt: time.Now()}).Error
+		return model.MarkMigration(tx, migrationFileTypeMimeRepair)
 	})
 }

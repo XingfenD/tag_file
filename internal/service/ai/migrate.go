@@ -8,11 +8,9 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // migrationFrameIntervalFixedPoint is the data_migrations ID of the one data
@@ -36,7 +34,7 @@ const migrationFrameIntervalFixedPoint = "ai_frame_interval_fixedpoint_v1"
 // starting.
 func MigrateFrameIntervalStorage(db *gorm.DB, legacyLedgerPath string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		applied, err := migrationApplied(tx, migrationFrameIntervalFixedPoint)
+		applied, err := model.MigrationApplied(tx, migrationFrameIntervalFixedPoint)
 		if err != nil {
 			return fmt.Errorf("check migration marker: %w", err)
 		}
@@ -50,7 +48,7 @@ func MigrateFrameIntervalStorage(db *gorm.DB, legacyLedgerPath string) error {
 				return fmt.Errorf("read legacy migration ledger: %w", lerr)
 			}
 			if legacy[migrationFrameIntervalFixedPoint] {
-				return recordMigration(tx, migrationFrameIntervalFixedPoint)
+				return model.MarkMigration(tx, migrationFrameIntervalFixedPoint)
 			}
 		}
 
@@ -81,21 +79,8 @@ func MigrateFrameIntervalStorage(db *gorm.DB, legacyLedgerPath string) error {
 			}
 			log.Printf("[ai] migration %s: %q → %q", migrationFrameIntervalFixedPoint, cfg.ConfigValue, newValue)
 		}
-		return recordMigration(tx, migrationFrameIntervalFixedPoint)
+		return model.MarkMigration(tx, migrationFrameIntervalFixedPoint)
 	})
-}
-
-func migrationApplied(db *gorm.DB, id string) (bool, error) {
-	var count int64
-	err := db.Model(&model.DataMigration{}).Where("id = ?", id).Count(&count).Error
-	return count > 0, err
-}
-
-// recordMigration writes the applied marker. ON CONFLICT DO NOTHING keeps a
-// concurrent boot that lost the race from failing after its value update landed.
-func recordMigration(db *gorm.DB, id string) error {
-	return db.Clauses(clause.OnConflict{DoNothing: true}).
-		Create(&model.DataMigration{ID: id, AppliedAt: time.Now()}).Error
 }
 
 // readMigrationLedger returns the set of IDs an old external ledger recorded. A

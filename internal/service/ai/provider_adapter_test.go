@@ -91,6 +91,27 @@ func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
 	if !errors.Is(err, vlm.ErrEmptyResponse) {
 		t.Errorf("empty answer error = %v, want errors.Is(err, vlm.ErrEmptyResponse)", err)
 	}
+
+	htmlSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "not json at all")
+	}))
+	defer htmlSrv.Close()
+
+	_, err = ai.NewOpenAIClient(htmlSrv.URL, "m", "k", vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
+	var decodeErr *vlm.DecodeError
+	if !errors.As(err, &decodeErr) {
+		t.Errorf("decode error = %v, want errors.As to reach *vlm.DecodeError", err)
+	}
+
+	closedSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	closedURL := closedSrv.URL
+	closedSrv.Close()
+
+	_, err = ai.NewOllamaClient(closedURL, "m").Recognize(context.Background(), "p", nil)
+	var opErr *vlm.OpError
+	if !errors.As(err, &opErr) || opErr.Op != vlm.OpSend {
+		t.Errorf("transport error = %v, want errors.As to reach *vlm.OpError with op %q", err, vlm.OpSend)
+	}
 }
 
 func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {

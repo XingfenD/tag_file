@@ -32,8 +32,9 @@ var SEARCH_SPEC = {
 };
 var MAX_HISTORY = 10;
 
-/* 构建器行的两段骨架工厂。x-html 行不在页面模板里预先渲染原型：行参数（path、
-   字段、回调）直接拼进属性，结构只在这里维护。path 只含数字与 '/'。 */
+/* 构建器行的两段骨架工厂。行参数（path、字段、回调）直接拼进属性；结构对应
+   templates/partials/tag_search.html 与 templates/partials/select_menu.html 的
+   构建器子集，改动这两处的类名/ARIA/绑定时要同步这里。path 只含数字与 '/'。 */
 function tagSearchRowHtml(path, field, inputCls, placeholder) {
   return '<div class="qb-tagwrap" style="position:relative" x-data="tagSearch({ tags: () => allTags })" @tag-selected="onRowTagPicked(\'' + path + '\', $event.detail.name)">' +
     '<input class="' + inputCls + '" x-model="value" placeholder="' + placeholder + '" autocomplete="off" data-path="' + path + '" data-field="' + field + '"' +

@@ -58,20 +58,27 @@ func wrapProviderError(provider string, err error) error {
 
 	var decodeErr *vlm.DecodeError
 	if errors.As(err, &decodeErr) {
-		return fmt.Errorf("解析 %s 响应失败: %w, 响应: %s", provider, decodeErr.Err, vlm.Snippet(decodeErr.Body))
+		return &providerError{
+			msg: fmt.Sprintf("解析 %s 响应失败: %v, 响应: %s", provider, decodeErr.Err, vlm.Snippet(decodeErr.Body)),
+			err: decodeErr,
+		}
 	}
 
 	var opErr *vlm.OpError
 	if errors.As(err, &opErr) {
+		var msg string
 		switch opErr.Op {
 		case vlm.OpEncode:
-			return fmt.Errorf("编码 %s 请求失败: %w", provider, opErr.Err)
+			msg = fmt.Sprintf("编码 %s 请求失败: %v", provider, opErr.Err)
 		case vlm.OpCreate:
-			return fmt.Errorf("创建 %s 请求失败: %w", provider, opErr.Err)
+			msg = fmt.Sprintf("创建 %s 请求失败: %v", provider, opErr.Err)
 		case vlm.OpSend:
-			return fmt.Errorf("请求 %s 失败: %w", provider, opErr.Err)
+			msg = fmt.Sprintf("请求 %s 失败: %v", provider, opErr.Err)
 		case vlm.OpRead:
-			return fmt.Errorf("读取 %s 响应失败: %w", provider, opErr.Err)
+			msg = fmt.Sprintf("读取 %s 响应失败: %v", provider, opErr.Err)
+		}
+		if msg != "" {
+			return &providerError{msg: msg, err: opErr}
 		}
 	}
 	return err

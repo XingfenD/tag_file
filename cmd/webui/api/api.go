@@ -142,25 +142,19 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 	api.POST("/search", rt.HandleSearch)
 }
 
-const msgError = "error"
-
 // respondOK writes a successful JSON envelope.
 func respondOK(c *gin.Context, msg string, extra ...map[string]any) {
-	respondStatus(c, msg, "success", http.StatusOK, extra...)
+	respondStatus(c, msg, true, http.StatusOK, extra...)
 }
 
 // respondErr writes a failed JSON envelope with HTTP 400.
 func respondErr(c *gin.Context, msg string, extra ...map[string]any) {
-	respondStatus(c, msg, msgError, http.StatusBadRequest, extra...)
+	respondStatus(c, msg, false, http.StatusBadRequest, extra...)
 }
 
-// respondStatus writes a JSON envelope with an explicit HTTP status code.
-func respondStatus(c *gin.Context, msg, msgType string, status int, extra ...map[string]any) {
-	isOk := true
-	if msgType == msgError {
-		isOk = false
-	}
-	resp := map[string]any{"ok": isOk, "msg": msg}
+// respondStatus writes a JSON envelope with an explicit ok flag and status.
+func respondStatus(c *gin.Context, msg string, ok bool, status int, extra ...map[string]any) {
+	resp := map[string]any{"ok": ok, "msg": msg}
 	for _, m := range extra {
 		for k, v := range m {
 			resp[k] = v

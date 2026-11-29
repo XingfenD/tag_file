@@ -63,26 +63,20 @@ var providerRegistry = map[string]providerSpec{
 	},
 }
 
-// NewOpenAIClient returns the vision client for one OpenAI-compatible server.
-// An empty apiKey sends no Authorization header at all, which is what local
-// servers that need no auth expect. jsonMode is the transport's response_format
-// policy: JSONModeTextOnly omits it on image-bearing calls and keeps it for
-// text-only ones, JSONModeAlways sends it on every call, and JSONModeOff never
-// sends it.
+// NewOpenAIClient constructs an OpenAI-compatible client from endpoint fields;
+// see vlm.NewOpenAI for the transport's auth and JSON-mode behaviour.
 func NewOpenAIClient(baseURL, model, apiKey string, jsonMode vlm.JSONMode) VisionClient {
 	return buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: baseURL, Model: model, APIKey: apiKey}, jsonMode)
 }
 
-// NewAnthropicClient returns the vision client for the Anthropic Messages API.
-// An empty apiKey sends no x-api-key header at all, while the anthropic-version
-// header is sent either way.
+// NewAnthropicClient constructs an Anthropic Messages client from endpoint
+// fields; see vlm.NewAnthropic for the transport details.
 func NewAnthropicClient(baseURL, model, apiKey string) VisionClient {
 	return buildClient(EndpointConfig{Provider: ProviderAnthropic, URL: baseURL, Model: model, APIKey: apiKey}, vlm.JSONModeAlways)
 }
 
-// NewOllamaClient returns the vision client for one Ollama server. Neither
-// value is read from config here: the caller passes both in, so a task keeps
-// using the settings that were in force when it was submitted.
+// NewOllamaClient constructs an Ollama client from endpoint fields; see
+// vlm.NewOllama for the transport details.
 func NewOllamaClient(baseURL, model string) VisionClient {
 	return buildClient(EndpointConfig{Provider: ProviderOllama, URL: baseURL, Model: model}, vlm.JSONModeAlways)
 }
