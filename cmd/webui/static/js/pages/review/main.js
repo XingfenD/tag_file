@@ -277,7 +277,7 @@ document.addEventListener('alpine:init', function() {
             '<td data-label="状态">' + self.taskBadgeHtml(t) + '</td>' +
             '<td data-label="帧数">' + escHtml(t.frame_count) + '</td>' +
             '<td data-label="待审" title="该文件尚未审核的建议数">' + escHtml(t.pending_count) + '</td>' +
-            '<td class="text-muted" data-label="更新时间" style="font-size:12px">' + escHtml(self.fmtTime(t.updated_at)) + '</td>' +
+            '<td class="text-muted fs-sm" data-label="更新时间">' + escHtml(self.fmtTime(t.updated_at)) + '</td>' +
             '<td class="col-actions" data-label="操作">' +
               /* 「重新整理」只认服务端算好的 can_refine（= has_raw 且整理端点开启，
                  前端不读配置），「原文」只认 has_raw——看原文不受端点开关限制；
@@ -302,9 +302,8 @@ document.addEventListener('alpine:init', function() {
       },
 
       taskBadgeHtml: function(t) {
-        var cls = 'badge';
-        if (t.status === 'done') cls = 'badge badge-done';
-        else if (t.status === 'failed') cls = 'badge badge-red';
+        var meta = statusMeta(t.status);
+        var cls = 'badge' + (meta ? ' ' + meta.badgeClass : '');
         var badge = '<span class="' + cls + '">' + escHtml(this.taskStatusLabel(t.status)) + '</span>';
         /* 整理失败是第二段（refine）的终局徽章；pending 不渲染——它可能是
            写入失败或中途退出的残留，不是活跃状态，只有 failed 说明一切。 */
@@ -357,8 +356,8 @@ document.addEventListener('alpine:init', function() {
       },
 
       taskStatusLabel: function(status) {
-        var map = { queued: '排队中', running: '识别中', done: '已完成', failed: '失败' };
-        return map[status] || status || '—';
+        var meta = statusMeta(status);
+        return meta ? meta.label : (status || '—');
       },
 
       retryTask: async function(taskID) {

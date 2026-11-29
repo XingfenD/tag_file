@@ -1,7 +1,7 @@
 {{define "content"}}
 <h2 class="page-title"><a href="/files">{{template "icon" (dict "Name" "arrow-left")}} 返回文件列表</a></h2>
 
-<div class="detail-layout" x-data="fileDetailPage({{if .Recommend}}true{{else}}false{{end}})">
+<div class="detail-layout split-layout" x-data="fileDetailPage({{if .Recommend}}true{{else}}false{{end}})">
     <aside class="panel dir-sidebar scroll">
         <div class="dir-header">
             {{template "sortControlsField" (dict "IdRoot" "sort" "Prefix" "tagfile_detail")}}
@@ -31,7 +31,7 @@
         </div>
 
         <template x-if="!loading && !error && detail">
-            <div class="wb">
+            <div class="wb split-main">
                 <!-- 命令头：文件身份 + 流水线下一步。z-index 抬高让范围下拉盖过下方两块面板 -->
                 <header class="card card-slim wb-head">
                     <div class="wb-head-row">

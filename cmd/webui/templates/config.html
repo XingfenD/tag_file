@@ -1,7 +1,7 @@
 {{define "content"}}
 <h2 class="page-title">系统配置</h2>
 
-<div x-data="configPage()" class="config-layout">
+<div x-data="configPage()" class="config-layout split-layout">
 
 <!-- ── 加载守卫：schema 读取完成前整页输入/保存禁用 ── -->
 <div class="flash flash-warning config-load-guard" x-show="!schemaLoaded" x-cloak>
@@ -26,8 +26,10 @@
         </a>
     </nav>
 </aside>
+<div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
+     title="拖动调节配置目录宽度，双击恢复默认"></div>
 
-<div class="config-content">
+<div class="config-content split-main">
     <!-- ── 按 schema 渲染的配置块卡片 ── -->
     <template x-for="g in blocks" :key="g.id">
         {{template "config_group"}}

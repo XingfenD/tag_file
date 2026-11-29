@@ -253,17 +253,32 @@
   .page-title a:hover { color: var(--accent); }
 
   /* ── File Detail Layout ── */
+  /* 左右分栏原语：左栏定宽 + 右内容自适应。页面只加自己的修饰类
+     （.detail-layout 撑满视口、.config-layout 顶对齐），不再各写一份 flex。 */
+  .split-layout {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    min-height: 0;
+  }
+
+  .split-layout > .split-main {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+
   /* When detail-layout exists, prevent .main from scrolling so inner panels scroll independently */
   .main:has(.detail-layout) {
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
 
+  /* 工作台撑满标题以下的高度：flex:1 由标题的实际高决定，不再手算 100vh 减常量。 */
   .detail-layout {
-    display: flex;
-    gap: 20px;
+    flex: 1;
     align-items: stretch;
-    /* Fill remaining viewport height below .page-title (~90px) and .main padding (32px top + 32px bottom = 64px) */
-    height: calc(100vh - 154px);
   }
 
   /* 面板配方住 card.css（挂 .panel）；这里只留布局差异。
@@ -418,8 +433,10 @@
     .page-title { padding: 14px 16px 10px 56px; font-size: var(--text-xl); }
 
     /* 详情页脱离 100vh 硬高度：纵向堆叠，主区恢复自然滚动 */
-    .main:has(.detail-layout) { overflow: auto; }
-    .detail-layout { flex-direction: column; height: auto; }
+    .main:has(.detail-layout) { overflow: auto; display: block; }
+    .split-layout { flex-direction: column; align-items: stretch; }
+    .split-layout > .split-main { width: 100%; }
+    .detail-layout { flex: none; }
     .dir-sidebar { width: auto; max-height: 30vh; }
     .dir-resize { display: none; }
   }

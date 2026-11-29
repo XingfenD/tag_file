@@ -62,17 +62,27 @@ function encodePath(path) {
    label 漏了会静默渲染出空徽章）。
    状态缺失（ai_status 是 omitempty，即从未识别过）或表里没有的值一律返回
    null/''，调用方据此「不渲染徽章」——不发明第五种状态。 */
-var AI_STATUS_META = {
+/* 任务状态与文件 AI 状态共用一份元数据：同一个 key 的徽章配色与文案只定义
+   一次，页面不再各抄一份 map。queued/done 属于任务维度，AI 维度只认后四个。 */
+var STATUS_META = {
+  queued:   { label: '排队中',   badgeClass: 'badge-ai-pending' },
   running:  { label: '识别中',   badgeClass: 'badge-ai-running' },
+  done:     { label: '已完成',   badgeClass: 'badge-done' },
+  failed:   { label: '识别失败', badgeClass: 'badge-ai-failed' },
   pending:  { label: '待审',     badgeClass: 'badge-ai-pending' },
-  approved: { label: 'AI 通过',  badgeClass: 'badge-ai-approved' },
-  failed:   { label: '识别失败', badgeClass: 'badge-ai-failed' }
+  approved: { label: 'AI 通过',  badgeClass: 'badge-ai-approved' }
 };
 
-function aiStatusMeta(status) {
+var AI_STATUS_KEYS = { running: true, pending: true, approved: true, failed: true };
+
+function statusMeta(status) {
   if (!status) return null;
   // hasOwnProperty：'constructor'/'toString' 之类的键不能顺带命中原型上的东西。
-  return Object.prototype.hasOwnProperty.call(AI_STATUS_META, status) ? AI_STATUS_META[status] : null;
+  return Object.prototype.hasOwnProperty.call(STATUS_META, status) ? STATUS_META[status] : null;
+}
+
+function aiStatusMeta(status) {
+  return AI_STATUS_KEYS[status] ? statusMeta(status) : null;
 }
 
 function aiBadgeClass(status) {

@@ -1,7 +1,7 @@
 {{define "content"}}
 <h2 class="page-title">标签管理</h2>
 
-<div class="detail-layout" x-data="tagPage()">
+<div class="detail-layout split-layout" x-data="tagPage()">
     <!-- Left: Category Filter Sidebar -->
     <aside class="panel dir-sidebar">
         <div class="dir-header">
@@ -26,7 +26,7 @@
          title="拖动调节分类栏宽度，双击恢复默认"></div>
 
     <!-- Right: Content Area -->
-    <div class="panel tag-content-panel">
+    <div class="panel tag-content-panel split-main">
         <!-- Controls -->
         <div class="flex-between mb-md">
             <div class="segmented" id="view-toggle">
