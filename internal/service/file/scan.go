@@ -11,6 +11,8 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
+
+	"gorm.io/gorm"
 )
 
 type fileEntry struct {
@@ -179,20 +181,25 @@ func (s *Service) ScanDirectoryOptions(dir string, full bool) (*ScanResult, erro
 	}
 
 	if len(newFiles) > 0 {
-		if err := s.fileRepo.CreateBatch(newFiles); err != nil {
-			log.Printf("[file] ScanDirectoryOptions: create batch: %v", err)
-			return nil, fmt.Errorf("批量写入失败: %w", err)
-		}
-		groups := make([]model.TagGroup, len(newFiles))
-		for i := range newFiles {
-			groups[i] = model.TagGroup{
-				FileID:    newFiles[i].FileID,
-				GroupName: "default",
-				IsDefault: true,
+		if err := s.fileRepo.Transaction(func(tx *gorm.DB) error {
+			if err := s.fileRepo.WithTx(tx).CreateBatch(newFiles); err != nil {
+				return fmt.Errorf("批量写入失败: %w", err)
 			}
-		}
-		if err := s.tagGroupRepo.CreateGroupsBatch(groups); err != nil {
-			log.Printf("[file] ScanDirectoryOptions: create default groups: %v", err)
+			groups := make([]model.TagGroup, len(newFiles))
+			for i := range newFiles {
+				groups[i] = model.TagGroup{
+					FileID:    newFiles[i].FileID,
+					GroupName: "default",
+					IsDefault: true,
+				}
+			}
+			if err := s.tagGroupRepo.WithTx(tx).CreateGroupsBatch(groups); err != nil {
+				return fmt.Errorf("创建默认标签组失败: %w", err)
+			}
+			return nil
+		}); err != nil {
+			log.Printf("[file] ScanDirectoryOptions: %v", err)
+			return nil, err
 		}
 		result.FilesAdded = len(newFiles)
 	}

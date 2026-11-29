@@ -7,6 +7,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
+	"gorm.io/gorm"
 )
 
 type Service struct {
@@ -19,6 +20,15 @@ func NewService(tagRepo *repoTag.Repository, categoryRepo *repoCategory.Reposito
 		tagRepo:      tagRepo,
 		categoryRepo: categoryRepo,
 	}
+}
+
+// WithTx returns the same service bound to tx, so a caller that already owns a
+// transaction (the review gate) creates tags inside it.
+func (s *Service) WithTx(tx *gorm.DB) *Service {
+	clone := *s
+	clone.tagRepo = s.tagRepo.WithTx(tx)
+	clone.categoryRepo = s.categoryRepo.WithTx(tx)
+	return &clone
 }
 
 func (s *Service) AddTag(categoryName string, tagName string, description string, parentTagName string) (*model.Tag, error) {

@@ -3,23 +3,23 @@ package file
 import (
 	"fmt"
 	"log"
-	"mime"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/pkg/mediamime"
 )
 
 type TreeNode struct {
-	Name      string
-	Path      string
-	IsDir     bool
-	FileID    uint
-	FileSize  int64
-	TagCnt    int
-	TagDone   bool
-	Children  []*TreeNode
+	Name     string
+	Path     string
+	IsDir    bool
+	FileID   uint
+	FileSize int64
+	TagCnt   int
+	TagDone  bool
+	Children []*TreeNode
 }
 
 type DirContents struct {
@@ -125,9 +125,11 @@ func (s *Service) ExpandDir(dir string) (*DirContents, error) {
 		return nil, fmt.Errorf("读取目录失败: %w", err)
 	}
 
+	excludePatterns, _ := s.loadExcludePatterns()
+
 	var unindexed []UnindexedFile
 	for _, e := range entries {
-		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+		if e.IsDir() || matchExclude(excludePatterns, e.Name()) {
 			continue
 		}
 		var p string
@@ -148,7 +150,7 @@ func (s *Service) ExpandDir(dir string) (*DirContents, error) {
 			Name: e.Name(),
 			Path: p,
 			Size: size,
-			Type: mime.TypeByExtension(filepath.Ext(e.Name())),
+			Type: mediamime.TypeByExtension(e.Name()),
 		})
 	}
 

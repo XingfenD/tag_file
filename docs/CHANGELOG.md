@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.1] - 2026-11-29
+
+### Changed / 变更
+
+- Tag association writes, scan/import row creation and each AI approval commit in one transaction; the WebUI file detail reports group and tag-query failures instead of rendering empty lists, and directory expand reuses the scan exclude rules and MIME table.
+- 标签关联写入、扫描/导入建行与单条 AI 审核改为单事务提交；文件详情页不再把标签组/标签查询失败渲染成空列表，目录展开复用扫描排除规则与 MIME 表。
+
 ## [0.17.0] - 2026-11-29
 
 ### Changed / 变更

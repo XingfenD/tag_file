@@ -9,7 +9,31 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
+	"gorm.io/gorm"
 )
+
+// createIndexedFile inserts one file row and its default tag group in a single
+// transaction: a file without the group every tag write targets is not a state
+// the index may hold.
+func (s *Service) createIndexedFile(name, relPath, fileType string, size int64) (*model.File, error) {
+	var created *model.File
+	err := s.fileRepo.Transaction(func(tx *gorm.DB) error {
+		file, err := s.fileRepo.WithTx(tx).Create().
+			SetName(name).SetPath(relPath).SetSize(size).SetType(fileType).Exec()
+		if err != nil {
+			return err
+		}
+		if _, err := s.WithTx(tx).ensureDefaultGroup(file.FileID); err != nil {
+			return err
+		}
+		created = file
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return created, nil
+}
 
 func (s *Service) ImportFile(extPath string) (*model.File, error) {
 	absPath, err := filepath.Abs(extPath)
@@ -37,12 +61,11 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 			return nil, fmt.Errorf("文件 '%s' 已在当前目录", relPath)
 		}
 		fileType := mediamime.TypeByExtension(absPath)
-		file, err := s.fileRepo.Create().SetName(info.Name()).SetPath(relPath).SetSize(info.Size()).SetType(fileType).Exec()
+		file, err := s.createIndexedFile(info.Name(), relPath, fileType, info.Size())
 		if err != nil {
 			log.Printf("[file] ImportFile: create record: %v", err)
 			return nil, err
 		}
-		s.createDefaultGroup(file.FileID)
 		return file, nil
 	}
 
@@ -82,12 +105,11 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 	relPath, _ := filepath.Rel(cwd, destPath)
 	fileType := mediamime.TypeByExtension(destPath)
 
-	file, err := s.fileRepo.Create().SetName(filepath.Base(destPath)).SetPath(relPath).SetSize(info.Size()).SetType(fileType).Exec()
+	file, err := s.createIndexedFile(filepath.Base(destPath), relPath, fileType, info.Size())
 	if err != nil {
 		log.Printf("[file] ImportFile: create record: %v", err)
 		os.Remove(destPath)
 		return nil, fmt.Errorf("记录文件失败: %w", err)
 	}
-	s.createDefaultGroup(file.FileID)
 	return file, nil
 }

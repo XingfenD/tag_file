@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"gorm.io/gorm"
 )
 
 func (s *Service) ListGroups(filePath string) ([]model.TagGroup, error) {
@@ -108,6 +109,12 @@ func (s *Service) ListFileTagsByGroup(filePath string, groupID uint, offset, lim
 }
 
 func (s *Service) TagFileToGroup(filePath string, tagID uint, tagValue string, groupID uint) error {
+	return s.fileRepo.Transaction(func(tx *gorm.DB) error {
+		return s.WithTx(tx).tagFileToGroup(filePath, tagID, tagValue, groupID)
+	})
+}
+
+func (s *Service) tagFileToGroup(filePath string, tagID uint, tagValue string, groupID uint) error {
 	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
 	if err != nil {
 		log.Printf("[file] TagFileToGroup: find file: %v", err)
@@ -149,11 +156,19 @@ func (s *Service) TagFileToGroup(filePath string, tagID uint, tagValue string, g
 	if err := s.tagGroupRepo.AddTag(groupID, file.FileID, tag.TagID, tagValue); err != nil {
 		return err
 	}
-	s.incrTagCnt(file.FileID)
+	if err := s.fileRepo.IncrementTagCnt(file.FileID, 1); err != nil {
+		return fmt.Errorf("更新标签计数失败: %w", err)
+	}
 	return nil
 }
 
 func (s *Service) UntagFileFromGroup(filePath string, tagID uint, tagValue string, groupID uint) error {
+	return s.fileRepo.Transaction(func(tx *gorm.DB) error {
+		return s.WithTx(tx).untagFileFromGroup(filePath, tagID, tagValue, groupID)
+	})
+}
+
+func (s *Service) untagFileFromGroup(filePath string, tagID uint, tagValue string, groupID uint) error {
 	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
 	if err != nil {
 		log.Printf("[file] UntagFileFromGroup: find file: %v", err)
@@ -189,7 +204,9 @@ func (s *Service) UntagFileFromGroup(filePath string, tagID uint, tagValue strin
 		if err := s.tagGroupRepo.RemoveTag(groupID, tag.TagID, tagValue); err != nil {
 			return err
 		}
-		s.decrTagCnt(file.FileID)
+		if err := s.fileRepo.IncrementTagCnt(file.FileID, -1); err != nil {
+			return fmt.Errorf("更新标签计数失败: %w", err)
+		}
 		return nil
 	}
 	return fmt.Errorf("标签组中不存在标签 '%s'", tag.TagName)
