@@ -31,7 +31,7 @@ test('loadPaged re-fetches the last page when the requested one fell off', async
   assert.equal(self.page, 2);
 });
 
-test('silent loadPaged keeps loading untouched, toasts nothing, warns on reject (Review Focus 3)', async () => {
+test('silent loadPaged keeps loading untouched, toasts nothing, warns on reject', async () => {
   const toasts = [], warns = [];
   const s = loadCore(['utils.js'], {
     API: { get: async () => { throw new Error('net'); }, onError: () => { warns.push('onError-ran'); } },
