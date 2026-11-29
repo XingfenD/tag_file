@@ -5,7 +5,7 @@
 @layer components {
   .modal-overlay {
     display: none; position: fixed; inset: 0;
-    background: rgba(0, 0, 0, 0.3); z-index: 1000;
+    background: rgba(0, 0, 0, 0.3); z-index: var(--z-modal);
     align-items: center; justify-content: center;
     backdrop-filter: blur(var(--glass-blur-xs));
     -webkit-backdrop-filter: blur(var(--glass-blur-xs));

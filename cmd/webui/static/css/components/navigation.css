@@ -26,7 +26,7 @@
 
   /* ── Dropdown ── */
   .dropdown {
-    display: none; position: absolute; top: 100%; left: 0; z-index: 100;
+    display: none; position: absolute; top: 100%; left: 0; z-index: var(--z-dropdown);
     background: var(--menu-bg);
     backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));

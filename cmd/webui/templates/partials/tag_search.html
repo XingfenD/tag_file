@@ -9,7 +9,7 @@
     input 上的行定位标记（事件委托读回用）。
     三处宿主共用此结构：标签管理加标签表单、文件详情加标签、弹窗模态 autocomplete 字段。
     search 构建器的行内联想框由 main.js 的 builderHtml 直接生成。 */}}
-<div{{if not .Bare}} class="form-group"{{else if .OuterClass}} class="{{.OuterClass}}"{{end}} style="position:relative" x-data="tagSearch({ {{.DataExpr}} })" @tag-selected="{{.OnPicked}}">
+<div class="{{if not .Bare}}form-group{{else}}{{.OuterClass}}{{end}} pos-rel" x-data="tagSearch({ {{.DataExpr}} })" @tag-selected="{{.OnPicked}}">
     {{with .Label}}<label>{{.}}</label>{{end}}
     <input{{with .InputId}} id="{{.}}"{{end}}{{with .InputName}} name="{{.}}"{{end}}{{if .Required}} required{{end}}{{with .InputClass}} class="{{.}}"{{end}} x-model="value"
            {{with .PlaceholderBind}}:placeholder="{{.}}"{{else}}placeholder="{{.Placeholder}}"{{end}} autocomplete="off"{{with .DataPath}} data-path="{{.}}"{{end}}{{with .DataField}} data-field="{{.}}"{{end}}{{with .Width}} style="width:{{.}}"{{end}}

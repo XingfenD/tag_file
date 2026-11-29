@@ -2,8 +2,6 @@
    TagFile — Design System Variables (Glassmorphism)
    ═══════════════════════════════════════════ */
 
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap');
-
 @layer reset, base, layout, components, utilities;
 
 @layer base {
@@ -21,6 +19,15 @@
     --radius-pill: 999px;
     --transition: 0.22s ease;
     --transition-fast: 0.15s ease;
+
+    /* 层叠阶梯：只覆盖跨组件的顶层叠放顺序。局部层叠上下文（玻璃面板内部
+       的抬高、行内粘性表头等）不以这些档位比较，仍用各自的局部整数。 */
+    --z-sticky: 10;
+    --z-dropdown: 50;
+    --z-drawer: 100;
+    --z-modal: 1000;
+    --z-toast: 9999;
+    --z-grain: 10000;
 
     /* 字号阶梯 */
     --text-2xs: 10px;

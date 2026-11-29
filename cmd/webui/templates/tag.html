@@ -72,7 +72,7 @@
                                 <template x-for="item in flatItems" :key="'f' + item.id">
                                     <tr :id="'tag-' + item.id">
                                         <td class="col-id" data-label="ID" x-text="item.id"></td>
-                                        <td class="tag-name" data-label="标签名" style="font-weight:500" x-text="item.name"></td>
+                                        <td class="tag-name fw-500" data-label="标签名" x-text="item.name"></td>
                                         <td data-label="所属分类" x-text="catName(item.cid)"></td>
                                         <td class="tag-parent text-muted" data-label="父标签" x-text="parentOf(item) || '—'"></td>
                                         <td class="tag-values" data-label="预设值">
@@ -82,7 +82,7 @@
                                                     <span x-text="v.value"></span> <span class="tag-remove">{{template "icon" (dict "Name" "close")}}</span>
                                                 </span>
                                             </template>
-                                            <a href="#" class="btn btn-ghost btn-xs" style="margin-left:2px" @click.prevent="addTagValueModal(item.name)">+</a>
+                                            <a href="#" class="btn btn-ghost btn-xs ml-hair" @click.prevent="addTagValueModal(item.name)">+</a>
                                         </td>
                                         <td class="tag-desc" data-label="描述">—</td>
                                         <td data-label="操作"><span class="col-actions-inner">

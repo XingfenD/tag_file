@@ -20,7 +20,7 @@
      底部寿命进度条。每种类型只钉一个 --toast-c，图标、边框染色、进度条与光晕
      全部由它派生；悬停时倒计时与进度条一同暂停（JS 计时器 + animation-play-state）。 */
   .toast-container {
-    position: fixed; top: 20px; right: 20px; z-index: 9999;
+    position: fixed; top: 20px; right: 20px; z-index: var(--z-toast);
     display: flex; flex-direction: column; gap: 10px; pointer-events: none;
   }
 

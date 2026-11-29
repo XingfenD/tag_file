@@ -19,8 +19,8 @@
         <div class="form-group">
             <div class="toolbar">
                 <input type="text" name="path" id="import-path" x-model="importPath" placeholder="E:\path\to\file.pdf" class="input-w-xl">
-                <label class="btn btn-default" style="cursor:pointer">
-                    <input type="file" name="file" id="import-file" style="display:none" @change="onFilePicked">
+                <label class="btn btn-default cursor-pointer">
+                    <input type="file" name="file" id="import-file" class="d-none" @change="onFilePicked">
                     浏览
                 </label>
             </div>

@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TagFile — 文件标签管理器</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" media="print" onload="this.media='all'"
+          href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap">
+    <noscript><link rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap"></noscript>
     <link rel="stylesheet" href="/static/css/core/variables.css">
     <link rel="stylesheet" href="/static/css/core/icons.css">
     <link rel="stylesheet" href="/static/css/core/base.css">
@@ -109,7 +115,7 @@
                             </template>
                             <template x-if="!f.type || f.type === 'text' || f.type === 'password'">
                                 <input :type="f.type || 'text'" x-model="f.value" :placeholder="f.placeholder" :required="f.required" :readonly="f.readonly"
-                                       style="width:100%">
+                                       class="w-full">
                             </template>
                             <template x-if="f.autocomplete">
                                 {{template "tagSearchField" (dict "Bare" 1 "DataExpr" "tags: f.autocomplete.tags, value: f.value" "OnPicked" "f.value = $event.detail.name" "PlaceholderBind" "f.placeholder" "Width" "100%" "OnInput" "render" "KeyPrefix" "ma")}}

@@ -3,7 +3,7 @@
     参数：FormId=可选 form id；Wrap=1 时 input 外套 form-group（分类页原样）；Placeholder；
     Global=1 时加 data-global-search（Ctrl+K 聚焦钩子）；ClearExpr=x-show 条件；
     ClearHref=给定时渲染 <a>（整页跳转式清除），否则用 ClearId 可选的 <button>（客户端清除）。 */}}
-<form{{with .FormId}} id="{{.}}"{{end}} class="form-row" style="align-items:end" @submit.prevent="doSearch()">
+<form{{with .FormId}} id="{{.}}"{{end}} class="form-row align-end" @submit.prevent="doSearch()">
     {{if .Wrap}}<div class="form-group">{{end}}
     <input name="q" x-model="queryInput" placeholder="{{.Placeholder}}" class="input-w-md"{{if .Global}} data-global-search{{end}}>
     {{if .Wrap}}</div>{{end}}
