@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// GET / 渲染首页的回归门。
+// GET / 渲染首页。
 func TestHomeRouteRenders(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	base, err := template.New("base").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/base.html")

@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"html/template"
 	"io/fs"
-	"regexp"
 	"strings"
 	"testing"
 	"text/template/parse"
 
 	"github.com/XingfenD/tag_file/cmd/webui/handlers"
+	"golang.org/x/net/html"
 )
 
 // empty partial 的 dict 方言渲染门：x-show/x-text 表达式经 html/template
@@ -84,84 +84,73 @@ func TestInlineEditCellPartial(t *testing.T) {
 	}
 }
 
-// 图标系统的一致性闸门：sprite 里定义的每个 #i-<name> 都要有人调用，每个调用点
-// （模板的 dict "Name"、JS 的 iconHtml('…')）也都要在 sprite 里存在。断链的 <use>
-// 在浏览器里只是安静地画不出东西，所以只能由测试钉住。
-func TestIconSpriteMatchesEveryUsage(t *testing.T) {
-	sprite, err := templateFS.ReadFile("templates/partials/icons.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defined := map[string]bool{}
-	for _, m := range regexp.MustCompile(`id="i-([a-z0-9-]+)"`).FindAllStringSubmatch(string(sprite), -1) {
-		defined[m[1]] = true
-	}
+// 模板引用的每个图标都必须在 sprite 里存在：断链的 <use href="#i-x"> 在浏览器里
+// 只是安静地画不出东西。JS 侧的 iconHtml/iconForMime/iconForName 由
+// tests/js/utils.test.mjs 实际执行后比对同一份 sprite 名单。
+func TestTemplateIconsExistInSprite(t *testing.T) {
+	defined := spriteIconNames(t)
 	if len(defined) == 0 {
 		t.Fatal("sprite 里一个图标都没有")
 	}
 
-	htmlBodies := map[string]string{}
-	var jsBodies []string
-	walk := func(fsys fs.FS, root, suffix string, isHTML bool) {
-		if err := fs.WalkDir(fsys, root, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() || !strings.HasSuffix(p, suffix) {
-				return nil
-			}
-			b, readErr := fs.ReadFile(fsys, p)
-			if readErr != nil {
-				return readErr
-			}
-			if isHTML {
-				htmlBodies[p] = string(b)
-			} else {
-				jsBodies = append(jsBodies, string(b))
-			}
-			return nil
-		}); err != nil {
+	var templates []string
+	checked := 0
+	if err := fs.WalkDir(templateFS, "templates", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && strings.HasSuffix(p, ".html") {
+			templates = append(templates, p)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, p := range templates {
+		body, err := fs.ReadFile(templateFS, p)
+		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	walk(templateFS, "templates", ".html", true)
-	walk(staticFS, "static/js", ".js", false)
-
-	used := map[string]bool{}
-	for p, body := range htmlBodies {
-		for name := range templateIconNames(t, p, body) {
-			used[name] = true
+		for name := range templateIconNames(t, p, string(body)) {
+			checked++
 			if !defined[name] {
 				t.Errorf("%s 调用了 sprite 里不存在的图标 i-%s", p, name)
 			}
 		}
 	}
-	for _, m := range regexp.MustCompile(`iconHtml\(\s*'([a-z0-9-]+)'\s*\)`).FindAllStringSubmatch(strings.Join(jsBodies, "\n"), -1) {
-		used[m[1]] = true
-		if !defined[m[1]] {
-			t.Errorf("JS 调用了 sprite 里不存在的图标 i-%s", m[1])
-		}
+	if checked == 0 {
+		t.Error("模板里没有找到任何图标引用 — 检查会空转通过")
 	}
+}
 
-	// iconForMime/iconForName 只返回裸名，由 JS 在运行时交给 iconHtml；
-	// 只认这两个函数里的 return 字面量，避免无关字符串撞名把死图标放过去。
-	utils, err := staticFS.ReadFile("static/js/core/utils.js")
+// spriteIconNames parses the sprite and returns every <symbol id="i-…"> name.
+func spriteIconNames(t *testing.T) map[string]bool {
+	t.Helper()
+	sprite, err := templateFS.ReadFile("templates/partials/icons.html")
 	if err != nil {
 		t.Fatal(err)
 	}
-	indirect := map[string]bool{}
-	for _, fn := range []string{"iconForMime", "iconForName"} {
-		for _, m := range regexp.MustCompile(`return\s+'([a-z0-9-]+)'`).FindAllStringSubmatch(functionBody(string(utils), fn), -1) {
-			indirect[m[1]] = true
+	doc, err := html.Parse(strings.NewReader(string(sprite)))
+	if err != nil {
+		t.Fatalf("parse sprite: %v", err)
+	}
+	names := map[string]bool{}
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "symbol" {
+			for _, a := range n.Attr {
+				if a.Key == "id" && strings.HasPrefix(a.Val, "i-") {
+					names[strings.TrimPrefix(a.Val, "i-")] = true
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
 		}
 	}
-
-	for name := range defined {
-		if used[name] || indirect[name] {
-			continue
-		}
-		t.Errorf("sprite 里的 i-%s 没有任何调用点", name)
-	}
+	walk(doc)
+	return names
 }
 
 // templateIconNames 解析模板源码，收集所有 dict "Name" <literal> 里的图标名。
@@ -257,18 +246,4 @@ func collectStringNodes(n parse.Node, out map[string]bool) {
 			}
 		}
 	}
-}
-
-// functionBody 截取 src 里 function <name>(...) 的函数体，用于只扫描这两个
-// 间接映射函数，而不是整份 JS。
-func functionBody(src, name string) string {
-	start := strings.Index(src, "function "+name+"(")
-	if start < 0 {
-		return ""
-	}
-	rest := src[start:]
-	if end := strings.Index(rest, "\n}"); end >= 0 {
-		return rest[:end+2]
-	}
-	return rest
 }

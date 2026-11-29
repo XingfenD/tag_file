@@ -36,14 +36,31 @@ test('builderHtml gives every row its own path', () => {
   ];
   const html = obj.builderHtml;
 
+  // data-path 是事件委托读回行的唯一契约，每行必须各不相同。
   for (let i = 0; i < 4; i++) {
     assert.ok(html.includes(`data-path="${i}"`), `row ${i} has no data-path`);
   }
-  // 只看行为契约，不绑定具体格式化后的表达式文本。
-  assert.match(html, /onRowTagPicked\(\s*'0'\s*,/);
-  assert.match(html, /data-path="2"\s+data-field="value"/);
-  assert.match(html, /x-data="[^"]*selectMenu\s*\(/);
-  assert.match(html, /rowUnit\(\s*'3'\s*\)/);
+});
+
+test('onRowTagPicked writes to the addressed row only', () => {
+  const obj = loadSearchPage();
+  obj.root.conditions = [];
+  const first = obj.addRowTo(obj.root, '');
+  const second = obj.addRowTo(obj.root, '');
+  obj.setRowField(first.path, 'value', 'keep');
+
+  const input = { value: '' };
+  obj.$el = { querySelector: () => input };
+  obj.onRowTagPicked(second.path, 'picked');
+
+  assert.equal(input.value, 'picked');
+  assert.deepEqual(JSON.parse(JSON.stringify(obj.buildQuery())), {
+    logic: 'and',
+    conditions: [
+      { type: 'filename', op: 'contains', value: 'keep' },
+      { type: 'filename', op: 'contains', value: 'picked' },
+    ],
+  });
 });
 
 test('rows and nested groups round-trip through buildQuery', () => {

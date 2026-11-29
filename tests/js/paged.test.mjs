@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadCore } from './helpers.mjs';
 
+// 按参数名读 URL，不耦合查询串的拼接顺序。
+function urlParts(raw) {
+  const u = new URL(raw, 'http://local');
+  return { path: u.pathname, get: (k) => u.searchParams.get(k) };
+}
+
 test('clampToLastPage returns last page only when out of range', () => {
   const s = loadCore(['utils.js']);
   assert.equal(s.clampToLastPage({ total_pages: 2 }, 3), 2);
@@ -26,7 +32,7 @@ test('loadPaged re-fetches the last page when the requested one fell off', async
   const self = { page: 3, items: [], pagination: {}, loading: false };
   await s.loadPaged(self, { url: '/api/x' }, false);
   assert.equal(urls.length, 2);
-  assert.match(urls[1], /page=2/);
+  assert.equal(urlParts(urls[1]).get('page'), '2');
   assert.deepEqual(self.items, ['尾巴行']);
   assert.equal(self.page, 2);
 });
@@ -84,11 +90,15 @@ test('pagedList clearSearch resets query/page and goToPage keeps query', async (
   assert.equal(self.q, '');
   assert.equal(self.queryInput, '');
   assert.equal(self.page, 1);
-  assert.equal(urls[0], '/api/c?page=1');
+  assert.equal(urlParts(urls[0]).path, '/api/c');
+  assert.equal(urlParts(urls[0]).get('page'), '1');
+  assert.equal(urlParts(urls[0]).get('q'), null);
   self.q = '尾巴';
   await new Promise(r => { self.goToPage(3); setTimeout(r, 0); });
   assert.equal(self.page, 3);
-  assert.equal(urls[1], '/api/c?page=3&q=%E5%B0%BE%E5%B7%B4');
+  assert.equal(urlParts(urls[1]).path, '/api/c');
+  assert.equal(urlParts(urls[1]).get('page'), '3');
+  assert.equal(urlParts(urls[1]).get('q'), '尾巴');
 });
 
 test('pagedList.doSearch trims query, resets page and refreshes', async () => {
@@ -102,8 +112,9 @@ test('pagedList.doSearch trims query, resets page and refreshes', async () => {
   await new Promise(r => { self.doSearch(); setTimeout(r, 0); });
   assert.equal(self.q, '尾巴');
   assert.equal(self.page, 1);
-  assert.match(urls[0], /^\/api\/c\?page=1&/);
-  assert.match(urls[0], /q=%E5%B0%BE%E5%B7%B4/);
+  assert.equal(urlParts(urls[0]).path, '/api/c');
+  assert.equal(urlParts(urls[0]).get('page'), '1');
+  assert.equal(urlParts(urls[0]).get('q'), '尾巴');
 });
 
 /* ── stampKey/stampOf 指纹闸（SSE 保活事件落到空闲页面必须零重画） ── */

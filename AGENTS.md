@@ -2,6 +2,7 @@
 
 ## Workflow & Releases
 - Dev branches: `{feat|fix|docs|chore}/{name}`. Before `git commit`, run `git branch --show-current`; if on `master`, stop and ask the user for a branch name before committing.
+- Merges into `master` always use `git merge --no-ff`, so every branch keeps a visible merge commit.
 - Changelogs (newest on top): core (`internal/`, `cmd/cli/`, `pkg/`) → `docs/CHANGELOG.md` + `internal/constant.CoreVersion`; WebUI (`cmd/webui/`) → `docs/CHANGELOG_webui.md` + `cmd/webui/constant.WebuiVersion`. Bump the version constant in the same commit.
 - Changelog entry format: English line then Chinese line on consecutive lines, separated from other entries by a blank line; one concise line per language stating what changed, no rationale paragraphs.
 
