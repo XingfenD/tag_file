@@ -8,10 +8,23 @@ import { loadCore } from './helpers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
+// The query-builder skeletons come from the two <template> prototypes rendered
+// by search.html; these fixtures stand in for them in the sandbox.
+const PROTOS = {
+  'qb-proto-tagsearch':
+    '<div class="qb-tagwrap pos-rel" x-data="tagSearch({ tags: () => allTags })" @tag-selected="onRowTagPicked(\'__PATH__\', $event.detail.name)">' +
+    '<input class="__INPUT_CLASS__" x-model="value" placeholder="__PLACEHOLDER__" autocomplete="off" data-path="__PATH__" data-field="__FIELD__"></div>',
+  'qb-proto-selectmenu':
+    '<div class="select-menu __WIDTH_CLASS__" data-path="__PATH__" data-field="__FIELD__" x-data="selectMenu({ __CFG_EXPR__ })"></div>',
+};
+
 function loadSearchPage() {
   const listeners = {};
   const sandbox = loadCore(['utils.js'], {
-    document: { addEventListener: (evt, fn) => { listeners[evt] = fn; } },
+    document: {
+      addEventListener: (evt, fn) => { listeners[evt] = fn; },
+      getElementById: (id) => (PROTOS[id] ? { innerHTML: PROTOS[id] } : null),
+    },
     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
   });
@@ -109,4 +122,23 @@ test('history backfill rebuilds the rows and their values', () => {
       { logic: 'and', conditions: [{ type: 'filename', op: 'contains', value: 'log' }] },
     ],
   });
+});
+
+test('builder rows clone the prototype and leave no placeholder behind', () => {
+  const obj = loadSearchPage();
+  obj.root.conditions = [{ type: 'tag', op: 'has' }, { type: 'size', op: 'gt' }];
+
+  const before = { tag: PROTOS['qb-proto-tagsearch'], menu: PROTOS['qb-proto-selectmenu'] };
+  PROTOS['qb-proto-tagsearch'] = before.tag.replace('<div', '<div data-proto="tagsearch"');
+  PROTOS['qb-proto-selectmenu'] = before.menu.replace('<div', '<div data-proto="selectmenu"');
+  const html = obj.builderHtml;
+  PROTOS['qb-proto-tagsearch'] = before.tag;
+  PROTOS['qb-proto-selectmenu'] = before.menu;
+
+  assert.ok(html.includes('data-proto="tagsearch"'), 'tag row did not come from the prototype');
+  assert.ok(html.includes('data-proto="selectmenu"'), 'menu row did not come from the prototype');
+  assert.ok(!html.includes('__'), 'unreplaced prototype token in ' + html);
+  assert.ok(html.includes('data-path="0"') && html.includes('data-field="value"'));
+  assert.ok(html.includes('class="qb-val-input qb-val-name"'));
+  assert.ok(html.includes("selectMenu({ options: () => unitOptions()"));
 });
