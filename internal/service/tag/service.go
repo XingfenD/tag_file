@@ -31,6 +31,8 @@ func (s *Service) WithTx(tx *gorm.DB) *Service {
 	return &clone
 }
 
+// AddTag addresses a category by name; callers that already hold the id use
+// AddTagByCategoryID and skip the lookup.
 func (s *Service) AddTag(categoryName string, tagName string, description string, parentTagName string) (*model.Tag, error) {
 	category, err := s.categoryRepo.Find().ByName(categoryName).Exec()
 	if err != nil {
@@ -40,10 +42,16 @@ func (s *Service) AddTag(categoryName string, tagName string, description string
 	if category == nil {
 		return nil, fmt.Errorf("分类项 '%s' 不存在，请先创建分类项", categoryName)
 	}
+	return s.AddTagByCategoryID(category.CategoryID, tagName, description, parentTagName)
+}
 
+// AddTagByCategoryID creates one tag under the given category, enforcing the
+// same uniqueness rule as AddTag: a root's name is global, a nested tag's name
+// is scoped to its parent.
+func (s *Service) AddTagByCategoryID(categoryID uint, tagName string, description string, parentTagName string) (*model.Tag, error) {
 	var parentID *uint
 	if parentTagName != "" {
-		parents, err := s.tagRepo.Find().ByNameAndCategory(parentTagName, category.CategoryID).All()
+		parents, err := s.tagRepo.Find().ByNameAndCategory(parentTagName, categoryID).All()
 		if err != nil {
 			log.Printf("[tag] AddTag: find parent: %v", err)
 			return nil, fmt.Errorf("查询父标签失败: %w", err)
@@ -63,10 +71,35 @@ func (s *Service) AddTag(categoryName string, tagName string, description string
 		return nil, fmt.Errorf("标签 '%s' 在此层级已存在", tagName)
 	}
 
-	tag, err := s.tagRepo.Create().SetName(tagName).SetCategoryID(category.CategoryID).SetParentID(parentID).SetDescription(description).Exec()
+	tag, err := s.tagRepo.Create().SetName(tagName).SetCategoryID(categoryID).SetParentID(parentID).SetDescription(description).Exec()
 	if err != nil {
 		log.Printf("[tag] AddTag: create: %v", err)
 		return nil, fmt.Errorf("创建标签失败: %w", err)
+	}
+	return tag, nil
+}
+
+// FindByCategoryAndName returns the tag of that name inside the category, or
+// nil when it does not exist.
+func (s *Service) FindByCategoryAndName(categoryID uint, tagName string) (*model.Tag, error) {
+	tags, err := s.tagRepo.Find().ByNameAndCategory(tagName, categoryID).All()
+	if err != nil {
+		log.Printf("[tag] FindByCategoryAndName: %v", err)
+		return nil, fmt.Errorf("查询标签失败: %w", err)
+	}
+	if len(tags) == 0 {
+		return nil, nil
+	}
+	return &tags[0], nil
+}
+
+// FindByCategoryNameAndName returns the tag of that name inside the category of
+// that name in one query, for callers that hold names rather than ids.
+func (s *Service) FindByCategoryNameAndName(categoryName, tagName string) (*model.Tag, error) {
+	tag, err := s.tagRepo.FindByCategoryName(categoryName, tagName)
+	if err != nil {
+		log.Printf("[tag] FindByCategoryNameAndName: %v", err)
+		return nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	return tag, nil
 }
@@ -84,25 +117,33 @@ func (s *Service) RemoveTag(tagName string) (int64, error) {
 }
 
 func (s *Service) ListTags(categoryName string, offset, limit int) ([]model.Tag, int64, error) {
-	if categoryName != "" {
-		category, err := s.categoryRepo.Find().ByName(categoryName).Exec()
-		if err != nil {
-			log.Printf("[tag] ListTags: find category: %v", err)
-			return nil, 0, fmt.Errorf("查询分类项失败: %w", err)
-		}
-		if category == nil {
-			return nil, 0, fmt.Errorf("分类项 '%s' 不存在", categoryName)
-		}
-		list, total, err := s.tagRepo.List().ByCategory(category.CategoryID).Offset(offset).Limit(limit).Exec()
-		if err != nil {
-			log.Printf("[tag] ListTags: list by category: %v", err)
-			return nil, 0, fmt.Errorf("查询标签失败: %w", err)
-		}
-		return list, total, nil
+	if categoryName == "" {
+		return s.listTags(0, offset, limit)
 	}
-	list, total, err := s.tagRepo.List().Offset(offset).Limit(limit).Exec()
+	category, err := s.categoryRepo.Find().ByName(categoryName).Exec()
 	if err != nil {
-		log.Printf("[tag] ListTags: list: %v", err)
+		log.Printf("[tag] ListTags: find category: %v", err)
+		return nil, 0, fmt.Errorf("查询分类项失败: %w", err)
+	}
+	if category == nil {
+		return nil, 0, fmt.Errorf("分类项 '%s' 不存在", categoryName)
+	}
+	return s.listTags(category.CategoryID, offset, limit)
+}
+
+// ListTagsByCategoryID lists one category's tags; 0 means every category.
+func (s *Service) ListTagsByCategoryID(categoryID uint, offset, limit int) ([]model.Tag, int64, error) {
+	return s.listTags(categoryID, offset, limit)
+}
+
+func (s *Service) listTags(categoryID uint, offset, limit int) ([]model.Tag, int64, error) {
+	op := s.tagRepo.List().Offset(offset).Limit(limit).Plain()
+	if categoryID > 0 {
+		op = op.ByCategory(categoryID)
+	}
+	list, total, err := op.Exec()
+	if err != nil {
+		log.Printf("[tag] listTags: %v", err)
 		return nil, 0, fmt.Errorf("查询标签失败: %w", err)
 	}
 	return list, total, nil

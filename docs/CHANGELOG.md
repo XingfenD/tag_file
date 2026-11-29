@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.2] - 2026-11-29
+
+### Changed / 变更
+
+- AI enqueue and the review gate push their lookups into SQL (path batches, directory prefixes, newest-task grouping, single-row tag lookup), tag listing addresses categories by id, and the autocomplete reads the whole list in one request via `all=1`.
+- AI 入队与审核门把查找下推到 SQL（路径批量、目录前缀、最新任务分组、单行标签查找），标签列表按 id 寻址，自动补全改用 `all=1` 单请求取全量。
+
 ## [0.17.1] - 2026-11-29
 
 ### Changed / 变更

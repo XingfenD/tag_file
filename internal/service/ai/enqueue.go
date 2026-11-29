@@ -2,7 +2,6 @@ package ai
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
 )
@@ -35,9 +34,9 @@ type candidate struct {
 
 // EnqueuePaths submits an explicit list of paths.
 func (s *Service) EnqueuePaths(paths []string, force bool) (*EnqueueResult, error) {
-	index, err := s.pathIndex()
+	index, err := s.fileSvc.FindIDsByPaths(paths)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("查询文件失败: %w", err)
 	}
 	items := make([]candidate, 0, len(paths))
 	for _, path := range paths {
@@ -51,16 +50,12 @@ func (s *Service) EnqueuePaths(paths []string, force bool) (*EnqueueResult, erro
 // a directory costs the same three reads as an explicit list. recursive=false
 // takes the direct children only, matching the file tree expansion view.
 func (s *Service) EnqueueDir(dir string, recursive bool, force bool) (*EnqueueResult, error) {
-	files, _, err := s.fileSvc.ListFiles(0, 0)
+	files, err := s.fileSvc.ListPathsUnder(dir, recursive)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("查询文件失败: %w", err)
 	}
-	prefix := dirPrefix(dir)
 	items := make([]candidate, 0, len(files))
 	for _, f := range files {
-		if !inDir(f.FilePath, prefix, recursive) {
-			continue
-		}
 		items = append(items, candidate{path: f.FilePath, fileID: f.FileID})
 	}
 	return s.enqueue(items, force)
@@ -213,35 +208,16 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 	return result, nil
 }
 
-// pathIndex maps every registered path to its file id in one pass. The id is
-// what a task row needs, which is why this goes through ListFiles rather than
-// the path-set helper of the file repo.
-func (s *Service) pathIndex() (map[string]uint, error) {
-	files, _, err := s.fileSvc.ListFiles(0, 0)
-	if err != nil {
-		return nil, err
-	}
-	index := make(map[string]uint, len(files))
-	for _, f := range files {
-		index[f.FilePath] = f.FileID
-	}
-	return index, nil
-}
-
-// latestTasks reduces the task table into the newest task per file, where
-// newest means the largest task id; a file whose recognition failed is allowed
-// to be queued again.
+// latestTasks reads the newest task per file; the grouping is the database's
+// job so a batch does not pull the whole task history.
 func (s *Service) latestTasks() (map[uint]*model.AITask, error) {
-	tasks, _, err := s.aiRepo.ListTasks().Exec()
+	tasks, err := s.aiRepo.LatestTaskPerFile()
 	if err != nil {
 		return nil, fmt.Errorf("查询识别任务失败: %w", err)
 	}
 	latest := make(map[uint]*model.AITask, len(tasks))
 	for i := range tasks {
-		current := latest[tasks[i].FileID]
-		if current == nil || tasks[i].TaskID > current.TaskID {
-			latest[tasks[i].FileID] = &tasks[i]
-		}
+		latest[tasks[i].FileID] = &tasks[i]
 	}
 	return latest, nil
 }
@@ -263,28 +239,4 @@ func (s *Service) inFlightTask(fileID, sinceID uint) (*model.AITask, error) {
 		}
 	}
 	return newest, nil
-}
-
-// dirPrefix normalises a directory to the "a/b/" form every file under it
-// starts with; the scan root itself has an empty prefix.
-func dirPrefix(dir string) string {
-	prefix := strings.Trim(dir, "/")
-	if prefix == "." {
-		prefix = ""
-	}
-	if prefix == "" {
-		return ""
-	}
-	return prefix + "/"
-}
-
-// inDir reports whether filePath belongs to the directory behind prefix.
-func inDir(filePath, prefix string, recursive bool) bool {
-	if !strings.HasPrefix(filePath, prefix) {
-		return false
-	}
-	if recursive {
-		return true
-	}
-	return !strings.Contains(filePath[len(prefix):], "/")
 }

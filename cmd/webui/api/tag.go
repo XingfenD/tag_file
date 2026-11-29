@@ -38,11 +38,13 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		view = "flat"
 	}
 
+	categoryID := uint(0)
 	categoryName := ""
 	if categoryIDStr != "" {
 		if cid, ok := optionalUintQuery(c, "category_id"); ok && cid != 0 {
 			cat, err := rt.CategorySvc.FindByID(cid)
 			if err == nil && cat != nil {
+				categoryID = cat.CategoryID
 				categoryName = cat.CategoryName
 			}
 		}
@@ -72,24 +74,31 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		return
 	}
 
+	// all=1 is the autocomplete contract: one request, no paging loop.
+	unpaged := c.Query("all") == "1"
 	pg := parsePagination(c, 0, 10)
 	var tags []model.Tag
 	var total int64
 	var err error
 
-	if q != "" {
+	switch {
+	case q != "":
 		tags, total, err = rt.TagSvc.SearchTags(q, (pg.Page-1)*pg.PageSize, pg.PageSize)
-	} else if categoryName != "" {
-		tags, total, err = rt.TagSvc.ListTags(categoryName, (pg.Page-1)*pg.PageSize, pg.PageSize)
-	} else {
-		tags, total, err = rt.TagSvc.ListTags("", (pg.Page-1)*pg.PageSize, pg.PageSize)
+	case unpaged:
+		tags, total, err = rt.TagSvc.ListTagsByCategoryID(categoryID, 0, 0)
+	default:
+		tags, total, err = rt.TagSvc.ListTagsByCategoryID(categoryID, (pg.Page-1)*pg.PageSize, pg.PageSize)
 	}
 	if err != nil {
 		respondErr(c, err.Error())
 		return
 	}
 
-	pg = computePagination(total, pg.Page, pg.PageSize)
+	if unpaged {
+		pg = computePagination(total, 1, int(total))
+	} else {
+		pg = computePagination(total, pg.Page, pg.PageSize)
+	}
 
 	tagIDs := make([]uint, len(tags))
 	for i, t := range tags {
@@ -155,9 +164,8 @@ func (rt *Router) HandleAddTag(c *gin.Context) {
 		respondErr(c, "分类不存在")
 		return
 	}
-	categoryName := cat.CategoryName
 
-	if _, err := rt.TagSvc.AddTag(categoryName, tagName, desc, parentTagName); err != nil {
+	if _, err := rt.TagSvc.AddTagByCategoryID(cat.CategoryID, tagName, desc, parentTagName); err != nil {
 		respondErr(c, err.Error())
 		return
 	}

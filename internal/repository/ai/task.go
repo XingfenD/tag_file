@@ -195,3 +195,13 @@ func (r *Repository) FailRunning(reason string) (int64, error) {
 		Updates(map[string]any{"status": "failed", "error": reason})
 	return res.RowsAffected, res.Error
 }
+
+// LatestTaskPerFile returns the newest task row of every file in one query,
+// where newest means the largest task id.
+func (r *Repository) LatestTaskPerFile() ([]model.AITask, error) {
+	var tasks []model.AITask
+	err := r.db.Where("task_id IN (?)",
+		r.db.Model(&model.AITask{}).Select("MAX(task_id)").Group("file_id"),
+	).Find(&tasks).Error
+	return tasks, err
+}

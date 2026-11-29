@@ -48,9 +48,10 @@ var API = {
         return all;
     },
 
-    /* ── 全量标签（扁平）的标准映射 ── */
+    /* ── 全量标签（扁平）的标准映射：all=1 单请求取回，不走分页循环 ── */
     async loadAllTags() {
-        var items = await API.getAllPages('/api/tags?view=flat');
+        var data = await API.get('/api/tags?view=flat&all=1');
+        var items = (data && data.items) || [];
         var all = [];
         for (var i = 0; i < items.length; i++) {
             var item = items[i];

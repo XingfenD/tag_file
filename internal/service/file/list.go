@@ -3,6 +3,7 @@ package file
 import (
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
 )
@@ -131,4 +132,23 @@ func (s *Service) SearchFilesWithTags(keyword string) ([]FileWithTags, error) {
 		}
 	}
 	return result, nil
+}
+
+// FindIDsByPaths resolves a batch of workspace paths to file ids without
+// reading the table.
+func (s *Service) FindIDsByPaths(paths []string) (map[string]uint, error) {
+	return s.fileRepo.FindIDsByPaths(paths)
+}
+
+// ListPathsUnder returns the indexed files under one directory (direct children
+// only when recursive is false) without reading the table.
+func (s *Service) ListPathsUnder(dir string, recursive bool) ([]model.File, error) {
+	prefix := strings.Trim(dir, "/")
+	if prefix == "." {
+		prefix = ""
+	}
+	if prefix != "" {
+		prefix += "/"
+	}
+	return s.fileRepo.FindPathsUnder(prefix, recursive)
 }

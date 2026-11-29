@@ -121,6 +121,7 @@ type ListOperation struct {
 	catID  uint
 	offset int
 	limit  int
+	plain  bool
 }
 
 func (r *Repository) List() *ListOperation {
@@ -137,6 +138,12 @@ func (op *ListOperation) Offset(n int) *ListOperation {
 	return op
 }
 
+// Plain skips the Category preload for callers that only read tag columns.
+func (op *ListOperation) Plain() *ListOperation {
+	op.plain = true
+	return op
+}
+
 func (op *ListOperation) Limit(n int) *ListOperation {
 	op.limit = n
 	return op
@@ -150,7 +157,10 @@ func (op *ListOperation) Exec() ([]model.Tag, int64, error) {
 	var total int64
 	cq.Count(&total)
 
-	q := op.repo.db.Preload("Category")
+	q := op.repo.db
+	if !op.plain {
+		q = q.Preload("Category")
+	}
 	if op.catID > 0 {
 		q = q.Where("category_id = ?", op.catID)
 	}
@@ -259,4 +269,23 @@ func (r *Repository) GetDescendantIDsMulti(tagIDs []uint) ([]uint, error) {
 		SELECT id FROM descendants
 	`, tagIDs).Scan(&ids).Error
 	return ids, err
+}
+
+// FindByCategoryName returns the tag of that name inside the category of that
+// name in one joined statement, lowest tag id winning when duplicates predate
+// the uniqueness rule.
+func (r *Repository) FindByCategoryName(categoryName, tagName string) (*model.Tag, error) {
+	var tag model.Tag
+	err := r.db.Model(&model.Tag{}).
+		Joins("JOIN tag_categories ON tag_categories.category_id = tags.category_id").
+		Where("tag_categories.category_name = ? AND tags.tag_name = ?", categoryName, tagName).
+		Order("tags.tag_id").
+		First(&tag).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &tag, nil
 }
