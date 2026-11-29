@@ -49,17 +49,21 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	}
 
 	if view == "tree" {
-		allTags, _, _ := rt.TagSvc.ListTags("", 0, 0)
-		tagIDs := make([]uint, len(allTags))
-		for i := range allTags {
-			tagIDs[i] = allTags[i].TagID
-		}
-		paths := rt.TagSvc.TagPathsByIDs(tagIDs)
 		tree, err := rt.TagSvc.ListTagTree(categoryName)
 		if err != nil {
 			respondErr(c, err.Error())
 			return
 		}
+		tagIDs := make([]uint, 0, 16)
+		var collect func([]tagSvc.TagTreeNode)
+		collect = func(nodes []tagSvc.TagTreeNode) {
+			for _, n := range nodes {
+				tagIDs = append(tagIDs, n.Tag.TagID)
+				collect(n.Children)
+			}
+		}
+		collect(tree)
+		paths := rt.TagSvc.TagPathsByIDs(tagIDs)
 		treeItems := convertTagTree(tree, paths)
 		respondOK(c, "ok", map[string]any{
 			"view": "tree",

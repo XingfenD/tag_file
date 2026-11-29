@@ -1,10 +1,20 @@
 package ai
 
-import "testing"
+import (
+	"testing"
 
-// 纯内存测试：hub 不碰数据库，零值 Service 即可用（changeBus 零值就绪）。
+	"github.com/XingfenD/tag_file/pkg/eventbus"
+)
+
+// changeBusOf builds the in-memory broadcast the service publishes on; these
+// tests never touch the database.
+func changeBusOf() *Service {
+	return &Service{changeBus: &eventbus.Bus{}}
+}
+
+// 纯内存测试：hub 不碰数据库。
 func TestSubscribeChange_DeliversCoalescesAndCancels(t *testing.T) {
-	var s Service
+	s := changeBusOf()
 	ch, cancel := s.SubscribeChange()
 
 	s.notifyChange()
@@ -39,7 +49,7 @@ func TestSubscribeChange_DeliversCoalescesAndCancels(t *testing.T) {
 }
 
 func TestSubscribeChange_FansOutToEveryListener(t *testing.T) {
-	var s Service
+	s := changeBusOf()
 	ch1, cancel1 := s.SubscribeChange()
 	ch2, cancel2 := s.SubscribeChange()
 	defer cancel2()

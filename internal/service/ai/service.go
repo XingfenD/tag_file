@@ -43,12 +43,16 @@ type Service struct {
 	// a whole batch on purpose — a per-file lock would let a second caller's
 	// snapshot land between two rows of the first one's batch. The worker
 	// needs no part of this lock: its claim is an atomic DB update.
-	enqueueMu sync.Mutex
+	//
+	// A pointer because WithTx hands out a shallow copy of the service for one
+	// transaction, and the gate must stay shared across those copies.
+	enqueueMu *sync.Mutex
 
 	// changeBus is the broadcast behind SubscribeChange; every mutation of
 	// task or suggestion state calls notifyChange, which the WebUI's SSE
-	// endpoint turns into pushed refreshes.
-	changeBus eventbus.Bus
+	// endpoint turns into pushed refreshes. A pointer so WithTx's shallow copy
+	// of the service still publishes to the same subscribers.
+	changeBus *eventbus.Bus
 }
 
 // SubscribeChange registers one listener for "task or suggestion state changed".
@@ -84,6 +88,8 @@ func NewService(
 
 		Extractor: NewFFmpegExtractor(),
 
-		w: newWorkerCore(),
+		w:         newWorkerCore(),
+		enqueueMu: &sync.Mutex{},
+		changeBus: &eventbus.Bus{},
 	}
 }

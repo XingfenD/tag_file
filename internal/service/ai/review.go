@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"gorm.io/gorm"
 )
 
 // Failure is one id of a batch review call that did not land, plus a
@@ -129,12 +130,30 @@ func (s *Service) Reject(ids []uint) (int, []Failure, error) {
 	return rejected, failures, nil
 }
 
-// approveSuggestion is one row's way through the gate, in the order the
-// effects depend on: file → term → existing association → association →
-// review record. Every error becomes this row's Failure; only a failure of the
-// last step leaves anything half-filed — a real association on a still-pending
-// row, which the next approve closes without re-associating.
+// WithTx returns the same service bound to tx. The file and tag services it
+// delegates to are bound too, so one approval's tag, association, counter and
+// review row share the caller's transaction.
+func (s *Service) WithTx(tx *gorm.DB) *Service {
+	clone := *s
+	clone.aiRepo = s.aiRepo.WithTx(tx)
+	clone.fileSvc = s.fileSvc.WithTx(tx)
+	clone.tagSvc = s.tagSvc.WithTx(tx)
+	return &clone
+}
+
+// approveSuggestion files one row as a single transaction: the term, its
+// association (with the counter it moves) and the review record commit
+// together. A failure anywhere leaves the suggestion pending with nothing
+// half-filed, so re-running the batch is always safe.
 func (s *Service) approveSuggestion(suggestion *model.AISuggestion) error {
+	return s.aiRepo.Transaction(func(tx *gorm.DB) error {
+		return s.WithTx(tx).fileSuggestion(suggestion)
+	})
+}
+
+// fileSuggestion is one row's way through the gate, in the order the effects
+// depend on: file → term → existing association → association → review record.
+func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 	file, err := s.fileSvc.FindByID(suggestion.FileID)
 	if err != nil {
 		return fmt.Errorf("读取文件 %d 失败: %w", suggestion.FileID, err)

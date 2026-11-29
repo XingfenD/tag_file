@@ -140,15 +140,24 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	}
 
 	// Groups (single query with tag counts)
-	groupsWithCounts, _ := rt.FileSvc.ListGroupsWithCounts(filePath)
+	groupsWithCounts, err := rt.FileSvc.ListGroupsWithCounts(filePath)
+	if err != nil {
+		respondErr(c, err.Error())
+		return
+	}
 	selectedGroupID, _ := optionalUintQuery(c, "group_id")
 	if selectedGroupID == 0 && len(groupsWithCounts) > 0 {
 		selectedGroupID = groupsWithCounts[0].Group.GroupID
 	}
 
-	page, _ := strconv.Atoi(c.Query("page"))
-	if page < 1 {
-		page = 1
+	page := 1
+	if raw := c.Query("page"); raw != "" {
+		n, convErr := strconv.Atoi(raw)
+		if convErr != nil || n < 1 {
+			respondErr(c, "无效的页码")
+			return
+		}
+		page = n
 	}
 	pageSize := 10
 
@@ -156,7 +165,11 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	var fileTags []model.TagGroupTag
 	var ftTotal int64
 	if selectedGroupID > 0 {
-		fileTags, ftTotal, _ = rt.FileSvc.ListFileTagsByGroup(filePath, selectedGroupID, (page-1)*pageSize, pageSize)
+		fileTags, ftTotal, err = rt.FileSvc.ListFileTagsByGroup(filePath, selectedGroupID, (page-1)*pageSize, pageSize)
+		if err != nil {
+			respondErr(c, err.Error())
+			return
+		}
 	}
 	pg := computePagination(ftTotal, page, pageSize)
 
