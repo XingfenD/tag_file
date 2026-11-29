@@ -1,12 +1,17 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"fmt"
 	"html/template"
 	"io/fs"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
 
 	"github.com/XingfenD/tag_file/cmd/webui/api"
 	webuiConst "github.com/XingfenD/tag_file/cmd/webui/constant"
@@ -51,13 +56,21 @@ var rootCmd = &cobra.Command{
 	Short: "TagFile Web UI",
 	Long:  "TagFile Web UI - A web interface for managing file tags",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if source != "" {
-			if err := os.Chdir(source); err != nil {
-				return fmt.Errorf("无法切换到指定目录: %w", err)
-			}
+		root := source
+		if root == "" {
+			root = "."
+		}
+		root, err := filepath.Abs(root)
+		if err != nil {
+			return fmt.Errorf("无法解析工作目录: %w", err)
+		}
+		if info, statErr := os.Stat(root); statErr != nil || !info.IsDir() {
+			return fmt.Errorf("工作目录不可用: %s", root)
 		}
 
-		if err := bootstrap.InitDB(); err != nil {
+		metaDir := filepath.Join(root, ".tagfile")
+		dbPath := filepath.Join(metaDir, "tagfile.db")
+		if err := bootstrap.InitDBAt(dbPath); err != nil {
 			return err
 		}
 
@@ -76,8 +89,8 @@ var rootCmd = &cobra.Command{
 			pages[name] = tmpl
 		}
 
-		a := app.New(storage.GetDB())
-		a.Boot(bootstrap.LedgerPath())
+		a := app.New(storage.GetDB(), app.WithWorkspace(root, metaDir))
+		a.Boot(bootstrap.LedgerPathAt(dbPath))
 		cs, ts, fSvc, ss, cfs, es, aiService := a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI
 
 		s := handlers.NewServer(pages)
@@ -104,17 +117,22 @@ var rootCmd = &cobra.Command{
 		// claim can happen over HTTP. Exactly one StartWorker per Service is the
 		// contract (see internal/service/ai/worker.go).
 		//
-		// r.Run blocks for the life of the process and this codebase has no
-		// signal handler, so the deferred StopWorker runs when the listener fails
-		// rather than on Ctrl-C; a killed process leaves its running row for the
-		// next start's sweep to mark 重启中断. That is the recovery the worker is
-		// built around, and StopWorker would not cancel an in-flight recognition
-		// anyway (worst case ffmpeg 120s + HTTP 180s).
+		// SIGINT/SIGTERM close the listener first and stop the worker second, so
+		// no new task can be claimed while the worker winds down. A killed
+		// process still leaves its running row for the next start's sweep to mark
+		// 重启中断, which is the recovery the worker is built around.
 		aiService.StartWorker()
-		defer aiService.StopWorker()
 
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			aiService.StopWorker()
+			return err
+		}
 		fmt.Printf("TagFile Web UI 已启动: http://localhost%s\n", addr)
-		return r.Run(addr)
+
+		ctx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stopSignals()
+		return serve(ctx, ln, r, aiService.StopWorker)
 	},
 }
 

@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.1.2] - 2026-11-29
+
+### Changed / 变更
+
+- `--source` is resolved to an absolute workspace instead of changing the process directory, and SIGINT/SIGTERM now close the listener before stopping the AI worker.
+- `--source` 解析为绝对工作目录而不再切换进程目录，SIGINT/SIGTERM 先关闭监听再停止 AI worker。
+
 ## [6.1.1] - 2026-11-29
 
 ### Changed / 变更

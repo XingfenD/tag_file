@@ -11,7 +11,7 @@ import (
 )
 
 func (s *Service) saveDiffState(result *DiffResult) {
-	os.MkdirAll(".tagfile", 0755)
+	os.MkdirAll(s.metaDir, 0755)
 	entries := make([]fileEntry, 0, len(result.AllFiles))
 	for _, f := range result.AllFiles {
 		entries = append(entries, fileEntry{
@@ -32,13 +32,13 @@ func (s *Service) saveDiffState(result *DiffResult) {
 		log.Printf("[file] saveDiffState: marshal: %v", err)
 		return
 	}
-	if err := os.WriteFile(".tagfile/diff_state", data, 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(s.metaDir, "diff_state"), data, 0644); err != nil {
 		log.Printf("[file] saveDiffState: write: %v", err)
 	}
 }
 
 func (s *Service) DiffUnindexed(dir string, recursive bool) (*DiffResult, error) {
-	root, base, err := walkRoot(dir)
+	root, base, err := s.walkRoot(dir)
 	if err != nil {
 		log.Printf("[file] DiffUnindexed: %v", err)
 		return nil, err

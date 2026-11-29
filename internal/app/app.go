@@ -37,7 +37,30 @@ type App struct {
 	AI       *ai.Service
 }
 
-func New(db *gorm.DB) *App {
+// Option overrides one composition-root default.
+type Option func(*options)
+
+type options struct {
+	workspaceRoot string
+	metaDir       string
+}
+
+// WithWorkspace makes the graph work against an explicit workspace instead of
+// the process working directory: stored paths resolve there, and scan/diff
+// state lives in metaDir (the .tagfile directory by default).
+func WithWorkspace(workspaceRoot, metaDir string) Option {
+	return func(o *options) {
+		o.workspaceRoot = workspaceRoot
+		o.metaDir = metaDir
+	}
+}
+
+func New(db *gorm.DB, opts ...Option) *App {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+
 	categoryRepo := repoCategory.NewRepository(db)
 	tagRepo := repoTag.NewRepository(db)
 	configRepo := repoConfig.NewRepository(db)
@@ -48,7 +71,7 @@ func New(db *gorm.DB) *App {
 	configS := configSvc.NewService(configRepo)
 	categoryS := categorySvc.NewService(categoryRepo, tagRepo)
 	tagS := tagSvc.NewService(tagRepo, categoryRepo)
-	fileS := fileSvc.NewService(fileRepo, tagRepo, categoryRepo, configRepo, tagGroupRepo)
+	fileS := fileSvc.NewService(fileRepo, tagRepo, categoryRepo, configRepo, tagGroupRepo, o.workspaceRoot, o.metaDir)
 	taggroupS := taggroupSvc.NewService(tagGroupRepo, tagRepo, fileRepo)
 	searchS := searchSvc.NewService(tagRepo, tagGroupRepo, db)
 	exportS := exportSvc.NewService(db)

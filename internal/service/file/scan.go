@@ -74,7 +74,7 @@ func (s *Service) buildFileModel(fullPath string, base string, info fs.FileInfo)
 }
 
 func (s *Service) loadScanState() scanState {
-	data, err := os.ReadFile(".tagfile/scan_state")
+	data, err := os.ReadFile(filepath.Join(s.metaDir, "scan_state"))
 	if err != nil {
 		return scanState{}
 	}
@@ -86,7 +86,7 @@ func (s *Service) loadScanState() scanState {
 }
 
 func (s *Service) saveScanState(result *ScanResult) {
-	os.MkdirAll(".tagfile", 0755)
+	os.MkdirAll(s.metaDir, 0755)
 	state := scanState{
 		Time:       time.Now().Unix(),
 		Root:       result.Root,
@@ -99,7 +99,7 @@ func (s *Service) saveScanState(result *ScanResult) {
 		log.Printf("[file] saveScanState: marshal: %v", err)
 		return
 	}
-	if err := os.WriteFile(".tagfile/scan_state", data, 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(s.metaDir, "scan_state"), data, 0644); err != nil {
 		log.Printf("[file] saveScanState: write: %v", err)
 	}
 }
@@ -109,7 +109,7 @@ func (s *Service) ScanDirectory(dir string) (*ScanResult, error) {
 }
 
 func (s *Service) ScanDirectoryOptions(dir string, full bool) (*ScanResult, error) {
-	root, base, err := walkRoot(dir)
+	root, base, err := s.walkRoot(dir)
 	if err != nil {
 		log.Printf("[file] ScanDirectoryOptions: %v", err)
 		return nil, err

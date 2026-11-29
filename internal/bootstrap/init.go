@@ -13,7 +13,9 @@ import (
 	"github.com/XingfenD/tag_file/pkg/storage"
 )
 
-const dbPath = ".tagfile/tagfile.db"
+// DefaultDBPath is where a workspace keeps its database when the caller does
+// not name one.
+const DefaultDBPath = ".tagfile/tagfile.db"
 
 func backupDBIfNeeded(dbPath string) error {
 	versionFile := filepath.Join(filepath.Dir(dbPath), "core_version")
@@ -58,10 +60,22 @@ func backupDBIfNeeded(dbPath string) error {
 // LedgerPath is the legacy data-migration ledger written by earlier versions.
 // It is read once to backfill data_migrations and never written again.
 func LedgerPath() string {
+	return LedgerPathAt(DefaultDBPath)
+}
+
+// LedgerPathAt is the legacy ledger beside the database at dbPath.
+func LedgerPathAt(dbPath string) string {
 	return filepath.Join(filepath.Dir(dbPath), "config_migrations")
 }
 
 func InitDB() error {
+	return InitDBAt(DefaultDBPath)
+}
+
+// InitDBAt opens (creating if needed) the database at dbPath and migrates it.
+// An absolute path lets a caller serve a workspace without changing the process
+// working directory.
+func InitDBAt(dbPath string) error {
 	if err := backupDBIfNeeded(dbPath); err != nil {
 		return err
 	}
