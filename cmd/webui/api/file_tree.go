@@ -77,7 +77,7 @@ func (rt *Router) HandleFileTree(c *gin.Context) {
 
 	aiStatus, err := rt.AISvc.FileStatuses(ids)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -117,7 +117,7 @@ func convertTreeNodes(nodes []*fileSvc.TreeNode, aiStatus map[uint]string) []*Fi
 func (rt *Router) HandleListDirs(c *gin.Context) {
 	dirs, err := rt.FileSvc.SuggestDirs(0)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "ok", map[string]any{"dirs": dirs})
@@ -133,7 +133,7 @@ func (rt *Router) HandleExpandDir(c *gin.Context) {
 
 	contents, err := rt.FileSvc.ExpandDir(dir)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -145,7 +145,7 @@ func (rt *Router) HandleExpandDir(c *gin.Context) {
 	}
 	aiStatus, err := rt.AISvc.FileStatuses(ids)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 

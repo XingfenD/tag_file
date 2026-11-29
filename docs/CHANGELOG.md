@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.4] - 2026-11-29
+
+### Changed / 变更
+
+- Service failures carry a not-found/conflict/invalid kind that the WebUI maps to 404/409/400, with unexpected failures answered as 500 instead of a blanket 400.
+- 服务错误带上「不存在/冲突/参数无效」类别，WebUI 据此返回 404/409/400，未预期的失败返回 500 而不是一律 400。
+
 ## [0.17.3] - 2026-11-29
 
 ### Changed / 变更

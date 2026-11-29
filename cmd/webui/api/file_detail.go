@@ -99,7 +99,7 @@ func wildcardPathParam(c *gin.Context) string {
 func (rt *Router) HandleFileRandom(c *gin.Context) {
 	pick, err := rt.FileSvc.RandomFile(c.Query("scope"), parseIDList(c.Query("exclude"), maxRandomExclude))
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	if pick == nil {
@@ -135,14 +135,14 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 
 	file, _, _, err := rt.FileSvc.GetFileInfo(filePath)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
 	// Groups (single query with tag counts)
 	groupsWithCounts, err := rt.FileSvc.ListGroupsWithCounts(filePath)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	selectedGroupID, _ := optionalUintQuery(c, "group_id")
@@ -167,7 +167,7 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	if selectedGroupID > 0 {
 		fileTags, ftTotal, err = rt.FileSvc.ListFileTagsByGroup(filePath, selectedGroupID, (page-1)*pageSize, pageSize)
 		if err != nil {
-			respondErr(c, err.Error())
+			respondServiceErr(c, err)
 			return
 		}
 	}
@@ -208,7 +208,7 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 
 	aiStatus, err := rt.AISvc.FileStatuses([]uint{file.FileID})
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -243,7 +243,7 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 
 	f, err := rt.FileSvc.FindByID(id)
 	if err != nil || f == nil {
-		respondErr(c, "文件不存在")
+		respondNotFound(c, "文件不存在")
 		return
 	}
 	c.File(f.FilePath)
@@ -258,7 +258,7 @@ func (rt *Router) HandleScanFiles(c *gin.Context) {
 	}
 	result, err := rt.FileSvc.ScanDirectoryOptions(dir, true)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	msg := fmt.Sprintf("扫描完成: 发现 %d 个文件, 新增 %d 个", result.FilesFound, result.FilesAdded)
@@ -284,7 +284,7 @@ func (rt *Router) HandleImportFile(c *gin.Context) {
 		}
 		file, err := rt.FileSvc.ImportFile(header.Filename)
 		if err != nil {
-			respondErr(c, err.Error())
+			respondServiceErr(c, err)
 			return
 		}
 		respondOK(c, "文件 «"+file.FileName+"» 已导入")
@@ -298,7 +298,7 @@ func (rt *Router) HandleImportFile(c *gin.Context) {
 	}
 	file, err := rt.FileSvc.ImportFile(path)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "文件 «"+file.FileName+"» 已导入")
@@ -314,7 +314,7 @@ func (rt *Router) HandleFileDone(c *gin.Context) {
 	}
 	done := c.PostForm("done") != "false"
 	if _, err := rt.FileSvc.SetFileTagDone(filePath, done); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	if done {
@@ -335,7 +335,7 @@ func (rt *Router) HandleRenameFile(c *gin.Context) {
 	}
 	_, err := rt.FileSvc.RenameFile(filePath, newName)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "文件已重命名为 «"+newName+"»")

@@ -3,17 +3,17 @@ package ai
 import (
 	"testing"
 
-	"github.com/XingfenD/tag_file/internal/testdb"
-	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
-	configSvc "github.com/XingfenD/tag_file/internal/service/config"
-	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
-	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
+	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
+	configSvc "github.com/XingfenD/tag_file/internal/service/config"
+	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
+	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
+	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
 // TestNewServiceStoresInjectedDeps pins that NewService keeps the exact

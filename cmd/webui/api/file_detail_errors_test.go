@@ -18,8 +18,8 @@ func TestFileDetailReportsGroupQueryFailure(t *testing.T) {
 	}
 
 	code, out := doRequest(t, r, "GET", "/api/files/detail/a.txt", "")
-	if code != 400 || out["ok"] != false {
-		t.Fatalf("got %d %v, want 400 ok=false when the group query fails", code, out)
+	if code != 500 || out["ok"] != false {
+		t.Fatalf("got %d %v, want 500 ok=false when the group query fails", code, out)
 	}
 }
 

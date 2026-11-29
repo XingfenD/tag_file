@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 // SkippedFile is one rejected enqueue request and the user-facing reason for it.
@@ -80,7 +81,7 @@ func (s *Service) RetryTask(taskID uint) error {
 		return fmt.Errorf("查询识别任务失败: %w", err)
 	}
 	if task == nil {
-		return fmt.Errorf("识别任务 %d 不存在", taskID)
+		return serr.NotFoundf("识别任务 %d 不存在", taskID)
 	}
 	switch task.Status {
 	case TaskFailed:
@@ -94,10 +95,10 @@ func (s *Service) RetryTask(taskID uint) error {
 		// reviewer, because a row nobody owns is never claimed again — claims take
 		// "queued" and the restart sweep only runs at StartWorker.
 		if s.liveTask() == task.TaskID {
-			return fmt.Errorf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
+			return serr.Conflictf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
 		}
 	default:
-		return fmt.Errorf("仅失败或中断的任务可重试,当前状态 '%s'", task.Status)
+		return serr.Conflictf("仅失败或中断的任务可重试,当前状态 '%s'", task.Status)
 	}
 	// The old row is never rewritten, so without this guard a second click
 	// would queue the same file again while the first retry is still waiting
@@ -107,7 +108,7 @@ func (s *Service) RetryTask(taskID uint) error {
 		return err
 	}
 	if inFlight != nil {
-		return fmt.Errorf("该文件已有进行中的识别任务 %d,请勿重复提交", inFlight.TaskID)
+		return serr.Conflictf("该文件已有进行中的识别任务 %d,请勿重复提交", inFlight.TaskID)
 	}
 	if _, err := s.aiRepo.DeletePendingByFile(task.FileID); err != nil {
 		return fmt.Errorf("清理待审建议失败: %w", err)

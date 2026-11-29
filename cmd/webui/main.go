@@ -80,13 +80,13 @@ var rootCmd = &cobra.Command{
 		}
 
 		pages := make(map[string]*template.Template)
-		for _, name := range []string{"home", "category", "tag", "file", "file_detail", "file_groups", "search", "config", "review"} {
-			files := append([]string{"templates/" + name + ".html"}, partialTemplates...)
+		for _, page := range handlers.Pages {
+			files := append([]string{"templates/" + page.Name + ".html"}, partialTemplates...)
 			tmpl, err := template.Must(base.Clone()).ParseFS(templateFS, files...)
 			if err != nil {
-				return fmt.Errorf("parse %s: %w", name, err)
+				return fmt.Errorf("parse %s: %w", page.Name, err)
 			}
-			pages[name] = tmpl
+			pages[page.Name] = tmpl
 		}
 
 		a := app.New(storage.GetDB(), app.WithWorkspace(root, metaDir))

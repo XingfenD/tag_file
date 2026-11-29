@@ -3,6 +3,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -12,6 +13,7 @@ import (
 	exportSvc "github.com/XingfenD/tag_file/internal/service/export"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	searchSvc "github.com/XingfenD/tag_file/internal/service/search"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/gin-gonic/gin"
 )
@@ -150,6 +152,37 @@ func respondOK(c *gin.Context, msg string, extra ...map[string]any) {
 // respondErr writes a failed JSON envelope with HTTP 400.
 func respondErr(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, false, http.StatusBadRequest, extra...)
+}
+
+// respondNotFound writes a failed envelope for a resource that does not exist.
+func respondNotFound(c *gin.Context, msg string, extra ...map[string]any) {
+	respondStatus(c, msg, false, http.StatusNotFound, extra...)
+}
+
+// respondConflict writes a failed envelope for a request that clashes with
+// existing data or a state machine.
+func respondConflict(c *gin.Context, msg string, extra ...map[string]any) {
+	respondStatus(c, msg, false, http.StatusConflict, extra...)
+}
+
+// respondInternalErr writes a failed envelope for an unexpected failure.
+func respondInternalErr(c *gin.Context, msg string, extra ...map[string]any) {
+	respondStatus(c, msg, false, http.StatusInternalServerError, extra...)
+}
+
+// respondServiceErr maps a service failure onto its status: a known kind keeps
+// its code, anything else is an internal error rather than a client mistake.
+func respondServiceErr(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, serr.NotFound):
+		respondNotFound(c, err.Error())
+	case errors.Is(err, serr.Conflict):
+		respondConflict(c, err.Error())
+	case errors.Is(err, serr.Invalid):
+		respondErr(c, err.Error())
+	default:
+		respondInternalErr(c, err.Error())
+	}
 }
 
 // respondStatus writes a JSON envelope with an explicit ok flag and status.

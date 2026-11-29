@@ -2,6 +2,7 @@ package category
 
 import (
 	"fmt"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"log"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -28,7 +29,7 @@ func (s *Service) AddCategory(name string, description string) (*model.TagCatego
 		return nil, fmt.Errorf("查询分类项失败: %w", err)
 	}
 	if existing != nil {
-		return nil, fmt.Errorf("分类项 '%s' 已存在", name)
+		return nil, serr.Conflictf("分类项 '%s' 已存在", name)
 	}
 
 	category, err := s.categoryRepo.Create().SetName(name).SetDescription(description).Exec()
@@ -37,7 +38,7 @@ func (s *Service) AddCategory(name string, description string) (*model.TagCatego
 		// Handle race condition: unique constraint violation
 		existing, findErr := s.categoryRepo.Find().ByName(name).Exec()
 		if findErr == nil && existing != nil {
-			return nil, fmt.Errorf("分类项 '%s' 已存在", name)
+			return nil, serr.Conflictf("分类项 '%s' 已存在", name)
 		}
 		return nil, fmt.Errorf("创建分类项失败: %w", err)
 	}
@@ -60,7 +61,7 @@ func (s *Service) RemoveCategory(name string) error {
 		return fmt.Errorf("查询标签关联失败: %w", err)
 	}
 	if hasTags {
-		return fmt.Errorf("分类项 '%s' 下存在标签，请先删除标签", name)
+		return serr.Conflictf("分类项 '%s' 下存在标签，请先删除标签", name)
 	}
 
 	if err := s.categoryRepo.Delete().ByID(category.CategoryID).Exec(); err != nil {
@@ -86,7 +87,7 @@ func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription
 		return nil, fmt.Errorf("查询分类项失败: %w", err)
 	}
 	if category == nil {
-		return nil, fmt.Errorf("分类项 ID %d 不存在", categoryID)
+		return nil, serr.NotFoundf("分类项 ID %d 不存在", categoryID)
 	}
 
 	if newName != "" && newName != category.CategoryName {
@@ -96,7 +97,7 @@ func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription
 			return nil, fmt.Errorf("查询分类项失败: %w", err)
 		}
 		if existing != nil && existing.CategoryID != categoryID {
-			return nil, fmt.Errorf("分类项 '%s' 已存在", newName)
+			return nil, serr.Conflictf("分类项 '%s' 已存在", newName)
 		}
 		category.CategoryName = newName
 	}

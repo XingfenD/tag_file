@@ -37,7 +37,7 @@ func (rt *Router) HandleListConfig(c *gin.Context) {
 		configs, total, err = rt.ConfigSvc.List(offset, pg.PageSize)
 	}
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -69,7 +69,7 @@ func (rt *Router) HandleSetConfig(c *gin.Context) {
 	key := c.PostForm("key")
 	value := c.PostForm("value")
 	if err := rt.ConfigSvc.Set(key, value); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "配置 «"+key+"» 已保存")
@@ -81,7 +81,7 @@ func (rt *Router) HandleUpdateConfig(c *gin.Context) {
 	key := c.Param("key")
 	value := c.PostForm("value")
 	if err := rt.ConfigSvc.Update(key, value); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "配置 «"+key+"» 已更新")
@@ -91,7 +91,7 @@ func (rt *Router) HandleUpdateConfig(c *gin.Context) {
 func (rt *Router) HandleUnsetConfig(c *gin.Context) {
 	key := c.Param("key")
 	if err := rt.ConfigSvc.Delete(key); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "配置 «"+key+"» 已删除")
@@ -133,7 +133,7 @@ func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 			respondErr(c, "配置校验失败", map[string]any{"failures": failures})
 			return
 		}
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -151,7 +151,7 @@ type fieldFailure struct {
 func (rt *Router) HandleConfigSchema(c *gin.Context) {
 	cfgs, _, err := rt.ConfigSvc.List(0, 0)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	stored := make(map[string]string, len(cfgs))

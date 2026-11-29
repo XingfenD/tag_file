@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"gorm.io/gorm"
 )
 
@@ -47,10 +48,10 @@ func (s *Service) UpdateSuggestion(id uint, categoryName, tagName, tagValue stri
 		return fmt.Errorf("读取建议 %d 失败: %w", id, err)
 	}
 	if suggestion == nil {
-		return fmt.Errorf("建议 %d 不存在", id)
+		return serr.NotFoundf("建议 %d 不存在", id)
 	}
 	if suggestion.ReviewStatus != ReviewPending {
-		return fmt.Errorf("建议 %d 已审核(当前 %s), 不能再修改生效值", id, suggestion.ReviewStatus)
+		return serr.Conflictf("建议 %d 已审核(当前 %s), 不能再修改生效值", id, suggestion.ReviewStatus)
 	}
 	categoryName = strings.TrimSpace(categoryName)
 	tagName = strings.TrimSpace(tagName)

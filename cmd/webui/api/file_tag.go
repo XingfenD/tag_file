@@ -29,7 +29,7 @@ func (rt *Router) HandleTagFile(c *gin.Context) {
 		err = rt.FileSvc.TagFile(filePath, tagID, tagValue)
 	}
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "标签已添加")
@@ -62,7 +62,7 @@ func (rt *Router) HandleUntagFile(c *gin.Context) {
 		err = rt.FileSvc.UntagFile(filePath, tagID, tagValue)
 	}
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "标签已移除")
@@ -77,7 +77,7 @@ func (rt *Router) HandleUpdateTagValue(c *gin.Context) {
 	}
 	val := c.PostForm("value")
 	if err := rt.FileSvc.UpdateTagValue(ftID, val); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "标签值已更新")

@@ -22,7 +22,7 @@ func (rt *Router) HandleFileGroups(c *gin.Context) {
 
 	groupsWithCounts, err := rt.FileSvc.ListGroupsWithCounts(filePath)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -50,7 +50,7 @@ func (rt *Router) HandleAddGroup(c *gin.Context) {
 	}
 	group, err := rt.FileSvc.CreateGroup(filePath, groupName)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "标签组 «"+groupName+"» 已创建", map[string]any{
@@ -66,12 +66,16 @@ func (rt *Router) HandleAddGroup(c *gin.Context) {
 // Deletes a tag group. File path comes from the URL query.
 func (rt *Router) HandleRemoveGroup(c *gin.Context) {
 	filePath := c.Query("file_path")
+	if filePath == "" {
+		respondErr(c, "无效的文件路径")
+		return
+	}
 	groupID, ok := parseUintParam(c, "id", "无效的标签组ID")
 	if !ok {
 		return
 	}
 	if err := rt.FileSvc.DeleteGroup(filePath, groupID); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "标签组已删除")
@@ -82,6 +86,10 @@ func (rt *Router) HandleRemoveGroup(c *gin.Context) {
 func (rt *Router) HandleRenameGroup(c *gin.Context) {
 	filePath := c.PostForm("file_path")
 	newName := c.PostForm("group_name")
+	if filePath == "" {
+		respondErr(c, "参数不完整")
+		return
+	}
 	groupID, ok := parseUintParam(c, "id", "参数不完整")
 	if !ok {
 		return
@@ -91,7 +99,7 @@ func (rt *Router) HandleRenameGroup(c *gin.Context) {
 		return
 	}
 	if err := rt.FileSvc.RenameGroup(filePath, groupID, newName); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "标签组已重命名", map[string]any{

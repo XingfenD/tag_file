@@ -41,7 +41,7 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 	offset := (page - 1) * pageSize
 	pageResults, total, err := rt.SearchSvc.SearchByQueryPaged(query, offset, pageSize)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
