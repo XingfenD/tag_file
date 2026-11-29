@@ -3,16 +3,23 @@
    ═══════════════════════════════════════════ */
 
 @layer components {
+  /* display 走 allow-discrete：关闭时先播透明度/位移动画，再真正撤出布局；
+     @starting-style 给首次挂载一个起点，避免入场从终态瞬跳。 */
   .modal-overlay {
     display: none; position: fixed; inset: 0;
     background: rgba(0, 0, 0, 0.3); z-index: var(--z-modal);
     align-items: center; justify-content: center;
+    opacity: 0;
     backdrop-filter: blur(var(--glass-blur-xs));
     -webkit-backdrop-filter: blur(var(--glass-blur-xs));
-    animation: fadeIn 0.15s ease;
+    transition: opacity 0.16s ease, display 0.2s allow-discrete;
   }
 
-  .modal-overlay.active { display: flex; }
+  .modal-overlay.active { display: flex; opacity: 1; }
+
+  @starting-style {
+    .modal-overlay.active { opacity: 0; }
+  }
 
   .modal {
     background: var(--glass-bg-strong);
@@ -23,7 +30,11 @@
     box-shadow: var(--glass-shadow-hover);
     padding: 28px 32px;
     max-width: 420px; width: 90%;
-    animation: modalIn 0.2s ease;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+
+  @starting-style {
+    .modal-overlay.active .modal { opacity: 0; transform: translateY(-8px) scale(0.96); }
   }
 
   .modal-title {

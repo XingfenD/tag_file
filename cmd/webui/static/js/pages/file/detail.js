@@ -46,6 +46,8 @@ document.addEventListener('alpine:init', function() {
       recommend: !!isRecommend,
       aiWorking: false,
       aiSub: null,
+      /* 舞台媒体的解码完成标记：模板用 @load 置 true，换文件时清零重播淡入。 */
+      stageLoaded: false,
 
       init: function() {
         if (this.recommend) {
@@ -171,6 +173,7 @@ document.addEventListener('alpine:init', function() {
         if (this.currentGroupID === 0 && d.groups && d.groups.length > 0) {
           this.currentGroupID = d.groups[0].id;
         }
+        if (!this.detail || this.detail.file.id !== d.file.id) this.stageLoaded = false;
         this.detail = d;
         this.detailStamp = detailStamp(d);
         /* 打标/删标也经这条重取路径（reloadGroupsAndTags）：先把当前行按新

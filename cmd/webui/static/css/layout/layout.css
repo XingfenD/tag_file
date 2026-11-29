@@ -268,7 +268,7 @@
 
   /* 面板配方住 card.css（挂 .panel）；这里只留布局差异。
      入场动画是面板级的：与 .card/.tag-content-panel 同一条 revealUp 配方——
-     fadeUpIn 是行级动画（目录项、表格行用它），面板用它等于没有动画。 */
+     行级列表不再挂全局入场动画，面板是首屏唯一需要揭示的一层。 */
   .dir-sidebar {
     width: var(--dir-sidebar-w, 240px);
     flex-shrink: 0;
@@ -335,9 +335,7 @@
     gap: 7px;
     font-size: var(--text-sm);
     transition: background var(--transition);
-    animation: fadeUpIn 0.35s ease both;
   }
-  /* Stagger delay set via .stagger + staggerChildren() JS */
 
   .dir-file-list li:hover { background: var(--accent-bg); }
   .dir-file-list li.current {
