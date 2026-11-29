@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.1.4] - 2026-11-29
+
+### Fixed / 修复
+
+- With `--source` pointing elsewhere, previews and uploads use that workspace, and service refusals return their own 400/404/409 instead of 500.
+- `--source` 指向其他目录时，预览与上传改用该工作区；服务拒绝返回 400/404/409 而不是 500。
+
 ## [6.1.3] - 2026-11-29
 
 ### Changed / 变更

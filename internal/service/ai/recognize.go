@@ -166,13 +166,13 @@ func (s *Service) loadFrames(ctx context.Context, file *model.File, settings Set
 		// extension changed under us — worth naming instead of sending to the model.
 		return nil, fmt.Errorf("文件 %s 不是可识别的图片或视频", file.FilePath)
 	}
-	// File.FilePath 是相对 scan 根存的路径, 而 WebUI 启动时已经 os.Chdir 进了那个
-	// 根目录(cmd/webui/main.go), 所以当前工作目录就是拼回真实路径的基准。
-	cwd, err := os.Getwd()
-	if err != nil {
-		return nil, fmt.Errorf("取当前工作目录失败: %w", err)
+	// File.FilePath 是相对工作区根存的路径; 工作区由 file 服务注入, 与进程当前
+	// 目录无关, 所以 --source 指向别处时也能找到媒体。
+	root := s.fileSvc.WorkspaceRoot()
+	if root == "" {
+		return nil, fmt.Errorf("工作区未配置, 无法定位 %s", file.FilePath)
 	}
-	path := filepath.Join(cwd, file.FilePath)
+	path := filepath.Join(root, file.FilePath)
 
 	if kind == kindImage {
 		data, err := os.ReadFile(path)

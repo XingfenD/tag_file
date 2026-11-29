@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
 	"gorm.io/gorm"
 )
@@ -36,19 +37,23 @@ func (s *Service) createIndexedFile(name, relPath, fileType string, size int64) 
 }
 
 func (s *Service) ImportFile(extPath string) (*model.File, error) {
-	absPath, err := filepath.Abs(extPath)
+	srcPath := extPath
+	if !filepath.IsAbs(srcPath) {
+		srcPath = filepath.Join(s.workspaceRoot, srcPath)
+	}
+	absPath, err := filepath.Abs(srcPath)
 	if err != nil {
 		log.Printf("[file] ImportFile: resolve path: %v", err)
-		return nil, fmt.Errorf("解析外部文件路径失败: %w", err)
+		return nil, serr.Invalidf("解析外部文件路径失败: %v", err)
 	}
 
 	info, err := os.Stat(absPath)
 	if err != nil {
 		log.Printf("[file] ImportFile: stat: %v", err)
-		return nil, fmt.Errorf("无法访问外部文件: %w", err)
+		return nil, serr.NotFoundf("无法访问外部文件: %v", err)
 	}
 	if info.IsDir() {
-		return nil, fmt.Errorf("暂不支持导入目录")
+		return nil, serr.Invalidf("暂不支持导入目录")
 	}
 
 	cwd := s.workspaceRoot
@@ -57,7 +62,7 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 		relPath, _ := filepath.Rel(cwd, absPath)
 		existing, _ := s.fileRepo.Find().ByPath(relPath).Exec()
 		if existing != nil {
-			return nil, fmt.Errorf("文件 '%s' 已在当前目录", relPath)
+			return nil, serr.Conflictf("文件 '%s' 已在当前目录", relPath)
 		}
 		fileType := mediamime.TypeByExtension(absPath)
 		file, err := s.createIndexedFile(info.Name(), relPath, fileType, info.Size())

@@ -24,7 +24,7 @@ func (s *Service) RenameFile(oldPath string, newName string) (*model.File, error
 	// separator would move the file out of the tree and store a file_name that
 	// no longer matches how the directory lists it.
 	if newName != filepath.Base(newName) || newName == "." || newName == ".." {
-		return nil, fmt.Errorf("新文件名不能包含路径分隔符")
+		return nil, serr.Invalidf("新文件名不能包含路径分隔符")
 	}
 
 	cwd := s.workspaceRoot
@@ -61,7 +61,7 @@ func (s *Service) SetFileTagDone(path string, done bool) (*model.File, error) {
 		return nil, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return nil, fmt.Errorf("文件 '%s' 未注册", path)
+		return nil, serr.NotFoundf("文件 '%s' 未注册", path)
 	}
 	if file.TagDone == done {
 		return file, nil

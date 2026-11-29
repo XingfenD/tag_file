@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.5] - 2026-11-29
+
+### Fixed / 修复
+
+- Frame loading, directory expansion, raw preview, upload staging and relative imports resolve against the injected workspace instead of the process working directory, and client-facing refusals (bad name, missing file, directory import) keep their 400/404/409 status.
+- 抽帧读取、目录展开、原文件预览、上传落盘与相对路径导入改为基于注入的工作区而非进程工作目录；客户端错误（非法文件名、文件不存在、导入目录）保留 400/404/409 状态码。
+
 ## [0.17.4] - 2026-11-29
 
 ### Changed / 变更
