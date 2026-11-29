@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/pkg/vlm"
 )
 
 func TestProviderClients_MissingConfigWording(t *testing.T) {
@@ -26,7 +27,7 @@ func TestProviderClients_MissingConfigWording(t *testing.T) {
 		new   func(baseURL, model string) ai.VisionClient
 	}{
 		{"Ollama", func(u, m string) ai.VisionClient { return ai.NewOllamaClient(u, m) }},
-		{"OpenAI", func(u, m string) ai.VisionClient { return ai.NewOpenAIClient(u, m, "k", false) }},
+		{"OpenAI", func(u, m string) ai.VisionClient { return ai.NewOpenAIClient(u, m, "k", vlm.JSONModeAlways) }},
 		{"Anthropic", func(u, m string) ai.VisionClient { return ai.NewAnthropicClient(u, m, "k") }},
 	}
 
@@ -61,7 +62,7 @@ func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {
 	}))
 	defer failSrv.Close()
 
-	client := ai.NewOpenAIClient(failSrv.URL, "m", "k", false)
+	client := ai.NewOpenAIClient(failSrv.URL, "m", "k", vlm.JSONModeAlways)
 	content, err := client.Recognize(context.Background(), "p", [][]byte{{1}})
 	if err == nil {
 		t.Fatalf("Recognize on a 500 answered %q, want an error", content)
@@ -77,7 +78,7 @@ func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {
 	}))
 	defer htmlSrv.Close()
 
-	_, err = ai.NewOpenAIClient(htmlSrv.URL, "m", "k", false).Recognize(context.Background(), "p", [][]byte{{1}})
+	_, err = ai.NewOpenAIClient(htmlSrv.URL, "m", "k", vlm.JSONModeAlways).Recognize(context.Background(), "p", [][]byte{{1}})
 	if err == nil {
 		t.Fatal("Recognize on a non-JSON 200 returned no error")
 	}
@@ -93,7 +94,7 @@ func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {
 	}))
 	defer emptySrv.Close()
 
-	_, err = ai.NewOpenAIClient(emptySrv.URL, "m", "k", false).Recognize(context.Background(), "p", nil)
+	_, err = ai.NewOpenAIClient(emptySrv.URL, "m", "k", vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
 	if err == nil || !strings.Contains(err.Error(), "模型返回空内容") {
 		t.Errorf("empty answer error = %v, want 模型返回空内容", err)
 	}
@@ -123,19 +124,20 @@ func TestProviderClient_DeadlineStaysAttributable(t *testing.T) {
 	}
 }
 
-// TestOpenAIClient_RefineSwitchReachesTransport pins the bool plumbing: the
-// refine switch chooses text-only JSON, while off mode asks for JSON on every
-// call.
-func TestOpenAIClient_RefineSwitchReachesTransport(t *testing.T) {
+// TestOpenAIClient_JSONModeReachesTransport pins the policy plumbing: text-only
+// omits response_format on image-bearing calls while keeping it for text, and
+// always asks for it on every call.
+func TestOpenAIClient_JSONModeReachesTransport(t *testing.T) {
 	cases := []struct {
-		name           string
-		keepJSONFormat bool
-		images         [][]byte
-		wantFormat     bool
+		name       string
+		jsonMode   vlm.JSONMode
+		images     [][]byte
+		wantFormat bool
 	}{
-		{"off keeps response_format with images", false, [][]byte{{1}}, true},
-		{"refine omits response_format with images", true, [][]byte{{1}}, false},
-		{"refine keeps response_format for text", true, nil, true},
+		{"always keeps response_format with images", vlm.JSONModeAlways, [][]byte{{1}}, true},
+		{"text-only omits response_format with images", vlm.JSONModeTextOnly, [][]byte{{1}}, false},
+		{"text-only keeps response_format for text", vlm.JSONModeTextOnly, nil, true},
+		{"off omits response_format", vlm.JSONModeOff, nil, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -146,7 +148,7 @@ func TestOpenAIClient_RefineSwitchReachesTransport(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			client := ai.NewOpenAIClient(srv.URL, "m", "k", c.keepJSONFormat)
+			client := ai.NewOpenAIClient(srv.URL, "m", "k", c.jsonMode)
 			if _, err := client.Recognize(context.Background(), "p", c.images); err != nil {
 				t.Fatalf("Recognize: %v", err)
 			}

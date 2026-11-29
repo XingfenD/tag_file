@@ -10,12 +10,12 @@ import (
 // apiKey sends no Authorization header at all, which is what local servers that
 // need no auth expect.
 //
-// keepJSONFormat is the refine-mode switch: when true a request that carries
-// images omits response_format, while text-only calls keep it. When false every
-// body is exactly what the client sent before the refine pipeline existed.
-func NewOpenAIClient(baseURL, model, apiKey string, keepJSONFormat bool) VisionClient {
+// jsonMode is the transport's response_format policy: JSONModeTextOnly omits it
+// on image-bearing calls and keeps it for text-only ones, JSONModeAlways sends
+// it on every call, and JSONModeOff never sends it.
+func NewOpenAIClient(baseURL, model, apiKey string, jsonMode vlm.JSONMode) VisionClient {
 	return &providerClient{
 		provider: "OpenAI",
-		inner:    vlm.NewOpenAI(baseURL, model, apiKey, vlm.WithJSONMode(openAIJSONMode(keepJSONFormat))),
+		inner:    vlm.NewOpenAI(baseURL, model, apiKey, vlm.WithJSONMode(jsonMode)),
 	}
 }

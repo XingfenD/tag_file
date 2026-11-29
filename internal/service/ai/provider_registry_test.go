@@ -76,25 +76,25 @@ func TestCheckEndpointEmptyModel(t *testing.T) {
 
 func TestBuildClientPerProvider(t *testing.T) {
 	e := EndpointConfig{Provider: ProviderOllama, URL: "u", Model: "m"}
-	if c, ok := buildClient(e, false).(*providerClient); !ok || c.provider != "Ollama" {
-		t.Errorf("ollama build = %T (%v), want a providerClient labelled Ollama", buildClient(e, false), c)
+	if c, ok := buildClient(e, vlm.JSONModeAlways).(*providerClient); !ok || c.provider != "Ollama" {
+		t.Errorf("ollama build = %T (%v), want a providerClient labelled Ollama", buildClient(e, vlm.JSONModeAlways), c)
 	}
 	e = EndpointConfig{Provider: ProviderAnthropic, URL: "u", Model: "m", APIKey: "k"}
-	if c, ok := buildClient(e, false).(*providerClient); !ok || c.provider != "Anthropic" {
-		t.Errorf("anthropic build = %T (%v), want a providerClient labelled Anthropic", buildClient(e, false), c)
+	if c, ok := buildClient(e, vlm.JSONModeAlways).(*providerClient); !ok || c.provider != "Anthropic" {
+		t.Errorf("anthropic build = %T (%v), want a providerClient labelled Anthropic", buildClient(e, vlm.JSONModeAlways), c)
 	}
 	e = EndpointConfig{Provider: ProviderOpenAI, URL: "u", Model: "m", APIKey: "k"}
-	if c, ok := buildClient(e, true).(*providerClient); !ok || c.provider != "OpenAI" {
-		t.Errorf("openai build = %T (%v), want a providerClient labelled OpenAI", buildClient(e, true), c)
+	if c, ok := buildClient(e, vlm.JSONModeTextOnly).(*providerClient); !ok || c.provider != "OpenAI" {
+		t.Errorf("openai build = %T (%v), want a providerClient labelled OpenAI", buildClient(e, vlm.JSONModeTextOnly), c)
 	}
 
-	// keepJSONFormat is the refine switch: true keeps response_format only for
-	// text-only calls, false asks for it on every call.
-	if got := openAIJSONMode(true); got != vlm.JSONModeTextOnly {
-		t.Errorf("openAIJSONMode(true) = %v, want JSONModeTextOnly", got)
+	// The refine switch maps to the transport policy: off means always JSON,
+	// on means JSON only for the stage-two text calls.
+	if got := visionJSONMode(Settings{RefineProvider: RefineOff}); got != vlm.JSONModeAlways {
+		t.Errorf("visionJSONMode(refine off) = %v, want JSONModeAlways", got)
 	}
-	if got := openAIJSONMode(false); got != vlm.JSONModeAlways {
-		t.Errorf("openAIJSONMode(false) = %v, want JSONModeAlways", got)
+	if got := visionJSONMode(Settings{RefineProvider: ProviderOllama}); got != vlm.JSONModeTextOnly {
+		t.Errorf("visionJSONMode(refine on) = %v, want JSONModeTextOnly", got)
 	}
 }
 
@@ -108,7 +108,7 @@ func TestUnknownProviderFallsBackToOllama(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "Ollama") {
 		t.Errorf("checkEndpoint(bogus) = %v, want the Ollama label", err)
 	}
-	if c, ok := buildClient(EndpointConfig{Provider: "bogus", URL: "u", Model: "m"}, false).(*providerClient); !ok || c.provider != "Ollama" {
+	if c, ok := buildClient(EndpointConfig{Provider: "bogus", URL: "u", Model: "m"}, vlm.JSONModeAlways).(*providerClient); !ok || c.provider != "Ollama" {
 		t.Error("buildClient(bogus) must fall back to the ollama client")
 	}
 
@@ -133,7 +133,7 @@ func TestRegistryIsSingleSource(t *testing.T) {
 	})
 	providerRegistry["zeta"] = providerSpec{
 		label:     "Zeta",
-		newClient: func(EndpointConfig, bool) VisionClient { return registryFake{} },
+		newClient: func(EndpointConfig, vlm.JSONMode) VisionClient { return registryFake{} },
 	}
 
 	if got := providerLabel("zeta"); got != "Zeta" {
@@ -143,7 +143,7 @@ func TestRegistryIsSingleSource(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "未配置 Zeta 模型名") {
 		t.Errorf("checkEndpoint(zeta) = %v, want the Zeta label", err)
 	}
-	if _, ok := buildClient(EndpointConfig{Provider: "zeta", URL: "u", Model: "m"}, false).(registryFake); !ok {
+	if _, ok := buildClient(EndpointConfig{Provider: "zeta", URL: "u", Model: "m"}, vlm.JSONModeAlways).(registryFake); !ok {
 		t.Error("buildClient(zeta) must use the registered constructor")
 	}
 }

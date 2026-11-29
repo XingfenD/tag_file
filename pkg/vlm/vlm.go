@@ -76,7 +76,7 @@ type HTTPStatusError struct {
 }
 
 func (e *HTTPStatusError) Error() string {
-	return fmt.Sprintf("%s returned status %d: %s", e.Provider, e.StatusCode, snippet(e.Body))
+	return fmt.Sprintf("%s returned status %d: %s", e.Provider, e.StatusCode, Snippet(e.Body))
 }
 
 // DecodeError reports a 2xx answer whose body is not the provider's documented
@@ -88,7 +88,7 @@ type DecodeError struct {
 }
 
 func (e *DecodeError) Error() string {
-	return fmt.Sprintf("%s response could not be decoded: %v, body: %s", e.Provider, e.Err, snippet(e.Body))
+	return fmt.Sprintf("%s response could not be decoded: %v, body: %s", e.Provider, e.Err, Snippet(e.Body))
 }
 
 func (e *DecodeError) Unwrap() error { return e.Err }
@@ -235,9 +235,10 @@ func decodeJSON(data []byte, reply any, provider string) error {
 	return nil
 }
 
-// snippet trims a response body for an error message, cutting on a rune
-// boundary so a Chinese message cannot end in half a character.
-func snippet(body []byte) string {
+// Snippet trims a response body for an error message: the leading
+// bodySnippetRunes characters, cut on a rune boundary so a Chinese message
+// cannot end in half a character, with an ellipsis when text was dropped.
+func Snippet(body []byte) string {
 	text := strings.TrimSpace(string(body))
 	runes := []rune(text)
 	if len(runes) <= bodySnippetRunes {

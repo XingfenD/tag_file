@@ -22,10 +22,12 @@ type EndpointConfig struct {
 }
 
 // providerSpec is one provider's entry in the registry: the user-facing label
-// and the constructor that turns an endpoint into its client.
+// and the constructor that turns an endpoint into its client. jsonMode is the
+// transport-level JSON policy for this endpoint; providers without such a
+// switch ignore it.
 type providerSpec struct {
 	label     string
-	newClient func(e EndpointConfig, keepJSONFormat bool) VisionClient
+	newClient func(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient
 }
 
 // providerRegistry is the single source of provider identity: label, client
@@ -34,19 +36,19 @@ type providerSpec struct {
 var providerRegistry = map[string]providerSpec{
 	ProviderOpenAI: {
 		label: "OpenAI",
-		newClient: func(e EndpointConfig, keepJSONFormat bool) VisionClient {
-			return NewOpenAIClient(e.URL, e.Model, e.APIKey, keepJSONFormat)
+		newClient: func(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient {
+			return NewOpenAIClient(e.URL, e.Model, e.APIKey, jsonMode)
 		},
 	},
 	ProviderAnthropic: {
 		label: "Anthropic",
-		newClient: func(e EndpointConfig, keepJSONFormat bool) VisionClient {
+		newClient: func(e EndpointConfig, _ vlm.JSONMode) VisionClient {
 			return NewAnthropicClient(e.URL, e.Model, e.APIKey)
 		},
 	},
 	ProviderOllama: {
 		label: "Ollama",
-		newClient: func(e EndpointConfig, keepJSONFormat bool) VisionClient {
+		newClient: func(e EndpointConfig, _ vlm.JSONMode) VisionClient {
 			return NewOllamaClient(e.URL, e.Model)
 		},
 	},
@@ -82,32 +84,31 @@ func checkProviderModel(settings Settings) error {
 }
 
 // buildClient constructs the client for one endpoint. Called per task, so a
-// config edit takes effect on the next run without a restart.
-// keepJSONFormat gates the OpenAI response_format rule (refineEnabled for the
-// vision stage, always true for the refine stage).
-func buildClient(e EndpointConfig, keepJSONFormat bool) VisionClient {
-	return resolveSpec(e.Provider).newClient(e, keepJSONFormat)
+// config edit takes effect on the next run without a restart. jsonMode is the
+// OpenAI response_format policy; the other providers ignore it.
+func buildClient(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient {
+	return resolveSpec(e.Provider).newClient(e, jsonMode)
 }
 
-// openAIJSONMode maps the refine switch to the transport's JSON policy. With
+// visionJSONMode maps the refine switch to the transport's JSON policy. With
 // refine enabled, a request that carries frames must not ask for a JSON
 // response format; the stage-two text calls still do. With it off, every call
 // asks for JSON exactly as it always has.
-func openAIJSONMode(keepJSONFormat bool) vlm.JSONMode {
-	if keepJSONFormat {
+func visionJSONMode(settings Settings) vlm.JSONMode {
+	if refineEnabled(settings) {
 		return vlm.JSONModeTextOnly
 	}
 	return vlm.JSONModeAlways
 }
 
 // newRefineClient builds the client for the configured refine endpoint. It
-// always passes keepJSONFormat=true — this client exists only for stage two,
-// whose text-only calls keep the JSON response_format.
+// always asks for text-only JSON semantics — this client exists only for stage
+// two, whose text-only calls keep the JSON response_format.
 func newRefineClient(settings Settings) VisionClient {
-	return buildClient(settings.refineEndpoint(), true)
+	return buildClient(settings.refineEndpoint(), vlm.JSONModeTextOnly)
 }
 
 // newVisionClient builds the client for the configured vision endpoint.
 func newVisionClient(settings Settings) VisionClient {
-	return buildClient(settings.visionEndpoint(), refineEnabled(settings))
+	return buildClient(settings.visionEndpoint(), visionJSONMode(settings))
 }

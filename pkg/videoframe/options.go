@@ -12,8 +12,9 @@ import (
 	"time"
 )
 
-// Defaults mirror the values the tag_file recognition pipeline has always used.
-// Callers may override every one of them through ExtractOptions.
+// Defaults chosen for the common case: one frame per second, a ten-frame
+// budget, and a 768 px width cap. Callers may override every one of them
+// through ExtractOptions.
 const (
 	DefaultIntervalSeconds     = 1.0
 	DefaultSceneCutThreshold   = 0.3

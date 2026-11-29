@@ -39,12 +39,12 @@ func wrapProviderError(provider string, err error) error {
 
 	var statusErr *vlm.HTTPStatusError
 	if errors.As(err, &statusErr) {
-		return fmt.Errorf("%s 返回状态码 %d: %s", provider, statusErr.StatusCode, bodySnippet(statusErr.Body))
+		return fmt.Errorf("%s 返回状态码 %d: %s", provider, statusErr.StatusCode, vlm.Snippet(statusErr.Body))
 	}
 
 	var decodeErr *vlm.DecodeError
 	if errors.As(err, &decodeErr) {
-		return fmt.Errorf("解析 %s 响应失败: %w, 响应: %s", provider, decodeErr.Err, bodySnippet(decodeErr.Body))
+		return fmt.Errorf("解析 %s 响应失败: %w, 响应: %s", provider, decodeErr.Err, vlm.Snippet(decodeErr.Body))
 	}
 
 	var opErr *vlm.OpError
