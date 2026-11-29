@@ -3,7 +3,7 @@ package ai
 import (
 	"sync"
 
-	"github.com/XingfenD/tag_file/internal/eventbus"
+	"github.com/XingfenD/tag_file/pkg/eventbus"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"

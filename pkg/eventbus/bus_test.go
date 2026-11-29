@@ -3,7 +3,7 @@ package eventbus_test
 import (
 	"testing"
 
-	"github.com/XingfenD/tag_file/internal/eventbus"
+	"github.com/XingfenD/tag_file/pkg/eventbus"
 )
 
 func TestBusDeliversOneSignal(t *testing.T) {
