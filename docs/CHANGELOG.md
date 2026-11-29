@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.6] - 2026-11-30
+
+### Added / 新增
+
+- Repository and service counts for file totals/completion, pending suggestions and running tasks back the WebUI stats endpoint.
+- 仓储与服务层新增文件总数/完成数、待审建议数与运行中任务数的统计，为 WebUI 统计接口提供数据。
+
 ## [0.17.5] - 2026-11-29
 
 ### Fixed / 修复
