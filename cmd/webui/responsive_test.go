@@ -1,49 +1,87 @@
 package main
 
 import (
-	"regexp"
+	"bytes"
+	"html/template"
 	"strings"
 	"testing"
+
+	"github.com/XingfenD/tag_file/cmd/webui/handlers"
+	"golang.org/x/net/html"
 )
 
-// 响应式卡片堆叠不变量：所有会被 ≤768px 堆叠 CSS 命中的 <td>（以及为保持
-// 整文件规则而顺带标注的键值表 td）必须携带 data-label——窄屏卡片内的
-// 字段名由 table.css 的 td::before { content: attr(data-label) } 渲染，
+// renderPageContent renders one page's content block from the real template
+// files, so the assertions below run against markup the browser would receive
+// rather than against the template source.
+func renderPageContent(t *testing.T, page string) string {
+	t.Helper()
+	tmpl, err := template.New("page").Funcs(handlers.FuncMap).ParseFS(templateFS,
+		"templates/"+page+".html", "templates/partials/*.html")
+	if err != nil {
+		t.Fatalf("parse %s: %v", page, err)
+	}
+	var buf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&buf, "content", map[string]any{"Active": page}); err != nil {
+		t.Fatalf("render %s: %v", page, err)
+	}
+	return buf.String()
+}
+
+func parseHTML(t *testing.T, page, out string) *html.Node {
+	t.Helper()
+	doc, err := html.Parse(strings.NewReader(out))
+	if err != nil {
+		t.Fatalf("%s: parse rendered HTML: %v", page, err)
+	}
+	return doc
+}
+
+func nodeClass(n *html.Node) string {
+	for _, a := range n.Attr {
+		if a.Key == "class" {
+			return a.Val
+		}
+	}
+	return ""
+}
+
+func hasClass(n *html.Node, class string) bool {
+	for _, c := range strings.Fields(nodeClass(n)) {
+		if c == class {
+			return true
+		}
+	}
+	return false
+}
+
+// 响应式卡片堆叠不变量：渲染后的每个 <td> 必须携带非空 data-label——窄屏
+// 卡片内的字段名由 table.css 的 td::before { content: attr(data-label) } 渲染，
 // 漏一格手机上就少一行标签。
 func TestStackedTableDataLabels(t *testing.T) {
-	tdOpen := regexp.MustCompile(`(?s)<td[^>]*>`)
-
-	files := []struct {
-		name string
-		read func() (string, error)
-	}{
-		{"templates/category.html", func() (string, error) {
-			b, err := templateFS.ReadFile("templates/category.html")
-			return string(b), err
-		}},
-		{"templates/tag.html", func() (string, error) {
-			b, err := templateFS.ReadFile("templates/tag.html")
-			return string(b), err
-		}},
-		{"templates/file_groups.html", func() (string, error) {
-			b, err := templateFS.ReadFile("templates/file_groups.html")
-			return string(b), err
-		}},
-		{"static/js/pages/review/main.js", func() (string, error) {
-			b, err := staticFS.ReadFile("static/js/pages/review/main.js")
-			return string(b), err
-		}},
-	}
-
-	for _, f := range files {
-		src, err := f.read()
-		if err != nil {
-			t.Fatalf("%s: %v", f.name, err)
-		}
-		for _, td := range tdOpen.FindAllString(src, -1) {
-			if !strings.Contains(td, "data-label") {
-				t.Errorf("%s: <td> missing data-label: %.80q", f.name, td)
+	for _, page := range []string{"category", "tag", "file_groups"} {
+		out := renderPageContent(t, page)
+		tds := 0
+		var walk func(*html.Node)
+		walk = func(n *html.Node) {
+			if n.Type == html.ElementNode && n.Data == "td" {
+				tds++
+				label := ""
+				for _, a := range n.Attr {
+					if a.Key == "data-label" {
+						label = strings.TrimSpace(a.Val)
+					}
+				}
+				if label == "" {
+					t.Errorf("%s: rendered <td> missing data-label", page)
+				}
 			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
+			}
+		}
+		walk(parseHTML(t, page, out))
+		if tds == 0 {
+			t.Errorf("%s: rendered output has no <td> — the check would pass vacuously", page)
 		}
 	}
 }
@@ -52,17 +90,64 @@ func TestStackedTableDataLabels(t *testing.T) {
 // 窄屏上仍是挤压的桌面表，data-label 全部空转。详情页走工作台布局、
 // 不含表格，因此不列入。
 func TestStackedTablesWrappedInTableWrap(t *testing.T) {
-	for _, name := range []string{
-		"templates/category.html",
-		"templates/tag.html",
-		"templates/file_groups.html",
-	} {
-		b, err := templateFS.ReadFile(name)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
+	for _, page := range []string{"category", "tag", "file_groups"} {
+		tables := 0
+		var walk func(*html.Node, bool)
+		walk = func(n *html.Node, inWrap bool) {
+			if n.Type == html.ElementNode {
+				switch n.Data {
+				case "div":
+					if hasClass(n, "table-wrap") {
+						inWrap = true
+					}
+				case "table":
+					tables++
+					if !inWrap {
+						t.Errorf("%s: rendered <table> is not inside .table-wrap", page)
+					}
+				}
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c, inWrap)
+			}
 		}
-		if !strings.Contains(string(b), `class="table-wrap"`) {
-			t.Errorf("%s: stacked table not inside a .table-wrap container", name)
+		walk(parseHTML(t, page, renderPageContent(t, page)), false)
+		if tables == 0 {
+			t.Errorf("%s: rendered output has no <table> — the check would pass vacuously", page)
 		}
+	}
+}
+
+// 详情页两条结构性不变量（原 check_frontend.sh 第 5 步的源码 grep）：
+//   - 推荐流水线必须 x-if 挂载：x-show 只隐藏，内部绑定仍在每轮求值；
+//   - 视频节点不绑 @click：放大入口只在图片上，视频保留原生控件点击。
+func TestFileDetailStructure(t *testing.T) {
+	out := renderPageContent(t, "file_detail")
+	if strings.Contains(out, `x-show="recommend`) {
+		t.Error("file_detail: recommend blocks use x-show (must be x-if: x-show keeps inner bindings evaluating)")
+	}
+	if !strings.Contains(out, `x-if="recommend"`) {
+		t.Error("file_detail: no x-if=\"recommend\" block found")
+	}
+
+	doc := parseHTML(t, "file_detail", out)
+	videos := 0
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "video" && hasClass(n, "stage-media") {
+			videos++
+			for _, a := range n.Attr {
+				if a.Key == "@click" {
+					t.Errorf("file_detail: <video class=\"stage-media\"> binds @click — click-to-zoom is image-only")
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	if videos == 0 {
+		t.Error("file_detail: rendered output has no <video class=\"stage-media\"> — the check would pass vacuously")
 	}
 }

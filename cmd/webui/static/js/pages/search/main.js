@@ -32,22 +32,33 @@ var SEARCH_SPEC = {
 };
 var MAX_HISTORY = 10;
 
-/* 构建器行骨架原型（search.html 的 qb-proto-*，即 partials 以全标记参数的一次渲染）
-   的惰性缓存与标记替换。行 path 只含数字与 '/'（newRow 序列生成），不可能撞 __QB*__ token。 */
-var QB_PROTOS = {};
-function qbProto(id) {
-  if (!QB_PROTOS[id]) {
-    var el = document.getElementById(id);
-    if (!el) return '';
-    QB_PROTOS[id] = el.innerHTML.trim();
-  }
-  return QB_PROTOS[id];
+/* 构建器行的两段骨架工厂。x-html 行不在页面模板里预先渲染原型：行参数（path、
+   字段、回调）直接拼进属性，结构只在这里维护。path 只含数字与 '/'。 */
+function tagSearchRowHtml(path, field, inputCls, placeholder) {
+  return '<div class="qb-tagwrap" style="position:relative" x-data="tagSearch({ tags: () => allTags })" @tag-selected="onRowTagPicked(\'' + path + '\', $event.detail.name)">' +
+    '<input class="' + inputCls + '" x-model="value" placeholder="' + placeholder + '" autocomplete="off" data-path="' + path + '" data-field="' + field + '"' +
+    ' :class="{\'tag-selected\': selectedId}" @input="render" @focus="render" @keydown="onKeydown">' +
+    '<div class="dropdown" :class="{active: open}">' +
+    '<template x-for="(t, i) in filtered" :key="t.id">' +
+    '<div class="dropdown-item" :class="{highlighted: i === highlight}" @mouseover="highlight = i" @mousedown.prevent="select(t)">' +
+    '<span x-text="t.path || t.name"></span> <small x-text="\' (\' + (t.cat || \'\') + \')\'"></small></div>' +
+    '</template></div></div>';
 }
-function qbFill(tpl, pairs) {
-  for (var i = 0; i < pairs.length; i += 2) {
-    tpl = tpl.split(pairs[i]).join(pairs[i + 1]);
-  }
-  return tpl;
+
+function selectMenuRowHtml(path, field, cfgExpr, widthCls) {
+  return '<div class="select-menu ' + widthCls + '" data-path="' + path + '" data-field="' + field + '" x-data="selectMenu({ ' + cfgExpr + ' })"' +
+    ' @click.outside="close()" @keydown.escape.window="close()">' +
+    '<button type="button" x-ref="trigger" class="select-menu-trigger" role="combobox" aria-haspopup="listbox" aria-autocomplete="list"' +
+    ' :aria-expanded="open ? \'true\' : \'false\'" :aria-controls="listId"' +
+    ' :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"' +
+    ' @click="toggle()" @keydown="onKeydown($event)"><span class="select-menu-label" x-text="label"></span></button>' +
+    '<div class="dropdown select-menu-list" :class="{active: open}" role="listbox" :id="listId">' +
+    '<template x-for="(o, i) in options" :key="o.value">' +
+    '<div class="dropdown-item" role="option" :id="optionId(i)"' +
+    ' :class="{highlighted: i === highlight, selected: String(o.value) === value}"' +
+    ' :aria-selected="String(o.value) === value ? \'true\' : \'false\'"' +
+    ' @click="pick(i)" @mousemove="highlight = i"><span x-text="o.label"></span></div>' +
+    '</template></div></div>';
 }
 
 document.addEventListener('alpine:init', function() {
@@ -237,32 +248,12 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── Render builder (x-html, recursive groups) ──
-         行骨架不在此手拼：克隆 qb-proto-* 原型（tag_search.html / select_menu.html
-         partial 的单源渲染）并做标记替换，改结构只需动 partial。 */
+         行骨架由 tagSearchRowHtml/selectMenuRowHtml 直接产出，行参数就是属性值。 */
       get builderHtml() {
-        function tagSearchHtml(path, field, inputCls, placeholder) {
-          return qbFill(qbProto('qb-proto-tagsearch'), [
-            '__QBOCLS__', 'qb-tagwrap',
-            '__QBCFG__', 'tags: () => allTags',
-            '__QBPICK__', "onRowTagPicked('" + path + "', $event.detail.name)",
-            '__QBPH__', placeholder,
-            '__QBCLS__', inputCls,
-            '__QBDP__', path,
-            '__QBDF__', field
-          ]);
-        }
         /* cfgExpr = selectMenu 构造参整串（options/value 活 getter + onChange 写回行）。 */
         function menuCfg(path, field, optsExpr, valueExpr) {
           return 'options: () => ' + optsExpr + ', value: () => ' + valueExpr +
             ", onChange: v => setRowField('" + path + "', '" + field + "', v)";
-        }
-        function selectMenuHtml(path, field, cfgExpr, widthCls) {
-          return qbFill(qbProto('qb-proto-selectmenu'), [
-            '__QBCFG__', cfgExpr,
-            '__QBCLS__', widthCls,
-            '__QBDP__', path,
-            '__QBDF__', field
-          ]);
         }
         function rowHtml(row, path) {
           var type = row.type;
@@ -273,16 +264,16 @@ document.addEventListener('alpine:init', function() {
               valHtml = '<input class="qb-val-input qb-val-name" type="text" data-path="' + path + '" data-field="value" value="' + escHtml(vals.value || '') + '" placeholder="文件名..." autocomplete="off">';
               break;
             case 'tag':
-              valHtml = tagSearchHtml(path, 'value', 'qb-val-input qb-val-name', '标签名...');
+              valHtml = tagSearchRowHtml(path, 'value', 'qb-val-input qb-val-name', '标签名...');
               break;
             case 'tag_value':
-              valHtml = tagSearchHtml(path, 'tag', 'qb-tag-input qb-val-short', '标签名...') +
+              valHtml = tagSearchRowHtml(path, 'tag', 'qb-tag-input qb-val-short', '标签名...') +
                 '<span class="qb-sep">:</span>' +
                 '<input class="qb-val-input qb-val-short" type="text" data-path="' + path + '" data-field="value" value="' + escHtml(vals.value || '') + '" placeholder="值...">';
               break;
             case 'size':
               valHtml = '<input class="qb-val-number" type="number" min="0" data-path="' + path + '" data-field="num" value="' + escHtml(vals.num !== undefined ? vals.num : '1') + '">' +
-                selectMenuHtml(path, 'unit', menuCfg(path, 'unit', 'unitOptions()', "rowUnit('" + path + "')"), 'qb-val-unit');
+                selectMenuRowHtml(path, 'unit', menuCfg(path, 'unit', 'unitOptions()', "rowUnit('" + path + "')"), 'qb-val-unit');
               break;
             case 'ext':
               valHtml = '<input class="qb-val-input qb-val-ext" type="text" data-path="' + path + '" data-field="value" value="' + escHtml(vals.value || '') + '" placeholder="jpg, png, gif...">';
@@ -292,8 +283,8 @@ document.addEventListener('alpine:init', function() {
               break;
           }
           return '<div class="qb-row">' +
-            selectMenuHtml(path, 'type', menuCfg(path, 'type', 'typeOptions()', "rowType('" + path + "')"), 'qb-type') +
-            selectMenuHtml(path, 'op', menuCfg(path, 'op', "opsOf('" + path + "')", "rowOp('" + path + "')"), 'qb-op') +
+            selectMenuRowHtml(path, 'type', menuCfg(path, 'type', 'typeOptions()', "rowType('" + path + "')"), 'qb-type') +
+            selectMenuRowHtml(path, 'op', menuCfg(path, 'op', "opsOf('" + path + "')", "rowOp('" + path + "')"), 'qb-op') +
             '<div class="qb-val-area">' + valHtml + '</div>' +
             '<button class="btn btn-xs btn-ghost" data-action="del-row" data-path="' + path + '" aria-label="删除条件">' + iconHtml('close') + '</button>' +
             '</div>';

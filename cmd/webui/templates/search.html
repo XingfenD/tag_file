@@ -5,10 +5,6 @@
 
 <div class="card">
     <h3 class="card-title">搜索条件</h3>
-    {{/* 构建器行骨架原型：partials 以 __QB*__ 标记参数渲染一次，main.js 克隆
-        innerHTML 并 split/join 注入行参数（结构单源在 partials，勿在此另写骨架）。 */}}
-    <template id="qb-proto-tagsearch">{{template "tagSearchField" (dict "Bare" "1" "OuterClass" "__QBOCLS__" "DataExpr" "__QBCFG__" "OnPicked" "__QBPICK__" "Placeholder" "__QBPH__" "OnInput" "render" "InputClass" "__QBCLS__" "DataPath" "__QBDP__" "DataField" "__QBDF__" "KeyPrefix" "")}}</template>
-    <template id="qb-proto-selectmenu">{{template "selectMenuField" (dict "DataExpr" "__QBCFG__" "Class" "__QBCLS__" "KeyExpr" "o.value" "DataPath" "__QBDP__" "DataField" "__QBDF__")}}</template>
     <div id="query-builder" x-html="builderHtml"></div>
     <div style="margin-top:12px;display:flex;gap:8px">
         <button class="btn btn-default" id="add-condition-btn" @click="addRowTo(root, '')">+ 添加条件</button>

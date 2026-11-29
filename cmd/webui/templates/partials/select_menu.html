@@ -8,8 +8,7 @@
     DisabledBind=可选 :disabled 表达式；KeyExpr=选项 x-for 的 :key 表达式（只需在同一列表内唯一，跨下拉互不要求）；
     DataPath/DataField=外层行定位标记（构建器事件委托读回用）。
     结构单源在此：trigger + .dropdown 列表（复用 tagSearch 的下拉视觉与全局 Esc 关闭）。
-    search 构建器的行骨架克隆 search.html 里本 partial 以 __QB*__ 标记参数渲染的
-    qb-proto-selectmenu 原型（main.js qbProto/qbFill），改骨架只需动这里。 */}}
+    search 构建器的行内下拉由 main.js 的 builderHtml 直接生成。 */}}
 <div class="select-menu{{with .Class}} {{.}}{{end}}"{{with .DataPath}} data-path="{{.}}"{{end}}{{with .DataField}} data-field="{{.}}"{{end}} x-data="selectMenu({ {{.DataExpr}} })"
      {{with .OnChange}}@change="{{.}}"{{end}}
      @click.outside="close()" @keydown.escape.window="close()">
