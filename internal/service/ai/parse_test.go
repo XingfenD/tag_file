@@ -55,7 +55,7 @@ func newPromptSvc() *Service {
 	db := promptTestDB
 	return NewService(
 		repoAI.NewRepository(db),
-		fileSvc.NewService(repoFile.NewRepository(db), repoTag.NewRepository(db), repoCategory.NewRepository(db), repoConfig.NewRepository(db), repoTagGroup.NewRepository(db)),
+		fileSvc.NewService(repoFile.NewRepository(db), repoTag.NewRepository(db), repoCategory.NewRepository(db), repoConfig.NewRepository(db), repoTagGroup.NewRepository(db), "", ""),
 		newPromptTagSvc(),
 		newPromptCategorySvc(),
 		configSvc.NewService(repoConfig.NewRepository(db)),

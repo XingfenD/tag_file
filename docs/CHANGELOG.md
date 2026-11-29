@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.3] - 2026-11-29
+
+### Changed / 变更
+
+- The file service takes its workspace root and metadata directory by injection instead of reading the process working directory per call, and the database can be initialised at an explicit path.
+- 文件服务改为注入工作目录与元数据目录，不再在每次调用时读取进程工作目录；数据库支持按显式路径初始化。
+
 ## [0.17.2] - 2026-11-29
 
 ### Changed / 变更

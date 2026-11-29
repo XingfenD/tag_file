@@ -9,19 +9,25 @@ import (
 	"regexp"
 	"strings"
 
-	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
+	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 )
 
 type Service struct {
-	fileRepo      *repoFile.Repository
-	tagRepo       *repoTag.Repository
-	categoryRepo  *repoCategory.Repository
-	configRepo    *repoConfig.Repository
-	tagGroupRepo  *repoTagGroup.Repository
+	fileRepo     *repoFile.Repository
+	tagRepo      *repoTag.Repository
+	categoryRepo *repoCategory.Repository
+	configRepo   *repoConfig.Repository
+	tagGroupRepo *repoTagGroup.Repository
+
+	// workspaceRoot is the directory stored file_path values are relative to;
+	// metaDir holds scan/diff state. Both are injected so the service never
+	// reads the process working directory at call time.
+	workspaceRoot string
+	metaDir       string
 }
 
 func NewService(
@@ -30,15 +36,32 @@ func NewService(
 	categoryRepo *repoCategory.Repository,
 	configRepo *repoConfig.Repository,
 	tagGroupRepo *repoTagGroup.Repository,
+	workspaceRoot string,
+	metaDir string,
 ) *Service {
+	if workspaceRoot == "" {
+		workspaceRoot, _ = os.Getwd()
+	}
+	abs, err := filepath.Abs(workspaceRoot)
+	if err == nil {
+		workspaceRoot = abs
+	}
+	if metaDir == "" {
+		metaDir = filepath.Join(workspaceRoot, ".tagfile")
+	}
 	return &Service{
 		fileRepo:      fileRepo,
 		tagRepo:       tagRepo,
 		categoryRepo:  categoryRepo,
 		configRepo:    configRepo,
 		tagGroupRepo:  tagGroupRepo,
+		workspaceRoot: workspaceRoot,
+		metaDir:       metaDir,
 	}
 }
+
+// WorkspaceRoot is the directory stored paths are relative to.
+func (s *Service) WorkspaceRoot() string { return s.workspaceRoot }
 
 func (s *Service) loadExcludePatterns() ([]*regexp.Regexp, error) {
 	cfg, err := s.configRepo.Get("scan_exclude")
@@ -79,15 +102,19 @@ func matchExclude(patterns []*regexp.Regexp, name string) bool {
 // workspace root that indexed paths are relative to. Stored paths only mean
 // anything against the workspace root — the tree, detail and raw endpoints all
 // resolve them there — so a walk may not start outside it.
-func walkRoot(dir string) (root, base string, err error) {
+func (s *Service) walkRoot(dir string) (root, base string, err error) {
 	if dir == "" {
 		dir = "."
 	}
-	base, err = os.Getwd()
-	if err != nil {
-		return "", "", fmt.Errorf("解析工作目录失败: %w", err)
+	base = s.workspaceRoot
+	if base == "" {
+		return "", "", fmt.Errorf("解析工作目录失败: 未配置工作目录")
 	}
-	root, err = filepath.Abs(dir)
+	root = dir
+	if !filepath.IsAbs(root) {
+		root = filepath.Join(base, root)
+	}
+	root, err = filepath.Abs(root)
 	if err != nil {
 		return "", "", fmt.Errorf("解析目录路径失败: %w", err)
 	}

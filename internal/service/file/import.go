@@ -51,8 +51,7 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 		return nil, fmt.Errorf("暂不支持导入目录")
 	}
 
-	cwd, _ := os.Getwd()
-	cwd, _ = filepath.Abs(cwd)
+	cwd := s.workspaceRoot
 
 	if strings.HasPrefix(absPath, cwd+string(filepath.Separator)) {
 		relPath, _ := filepath.Rel(cwd, absPath)

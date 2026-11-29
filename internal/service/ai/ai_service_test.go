@@ -50,6 +50,8 @@ func newFileSvc() *fileSvc.Service {
 		repoCategory.NewRepository(testDB),
 		repoConfig.NewRepository(testDB),
 		repoTagGroup.NewRepository(testDB),
+		"",
+		"",
 	)
 }
 

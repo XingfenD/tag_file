@@ -29,6 +29,8 @@ func TestNewServiceStoresInjectedDeps(t *testing.T) {
 		repoCategory.NewRepository(db),
 		repoConfig.NewRepository(db),
 		repoTagGroup.NewRepository(db),
+		"",
+		"",
 	)
 	tagS := tagSvc.NewService(repoTag.NewRepository(db), repoCategory.NewRepository(db))
 	categoryS := categorySvc.NewService(repoCategory.NewRepository(db), repoTag.NewRepository(db))

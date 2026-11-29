@@ -26,7 +26,7 @@ func (s *Service) RenameFile(oldPath string, newName string) (*model.File, error
 		return nil, fmt.Errorf("新文件名不能包含路径分隔符")
 	}
 
-	cwd, _ := os.Getwd()
+	cwd := s.workspaceRoot
 	oldAbs := filepath.Join(cwd, oldPath)
 	newAbs := filepath.Join(filepath.Dir(oldAbs), newName)
 
