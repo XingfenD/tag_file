@@ -1,6 +1,13 @@
 package taggroup
 
-import "github.com/XingfenD/tag_file/internal/model"
+import (
+	"github.com/XingfenD/tag_file/internal/model"
+)
+
+func (r *Repository) AddTag(groupID uint, fileID uint, tagID uint, tagValue string) error {
+	t := model.TagGroupTag{GroupID: groupID, FileID: fileID, TagID: tagID, TagValue: tagValue}
+	return r.db.Create(&t).Error
+}
 
 func (r *Repository) HasTagValue(groupID uint, tagID uint, tagValue string) (bool, error) {
 	var count int64
@@ -53,4 +60,12 @@ func (r *Repository) GetAllFileTagValues(fileID uint) (map[uint][]string, error)
 		m[ft.TagID] = append(m[ft.TagID], ft.TagValue)
 	}
 	return m, nil
+}
+
+func (r *Repository) RemoveTag(groupID uint, tagID uint, tagValue string) error {
+	return r.db.Where("group_id = ? AND tag_id = ? AND tag_value = ?", groupID, tagID, tagValue).Delete(&model.TagGroupTag{}).Error
+}
+
+func (r *Repository) UpdateTagValue(ftID uint, newValue string) error {
+	return r.db.Model(&model.TagGroupTag{}).Where("id = ?", ftID).Update("tag_value", newValue).Error
 }
