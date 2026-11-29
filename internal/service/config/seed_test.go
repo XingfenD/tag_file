@@ -5,7 +5,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	_ "github.com/XingfenD/tag_file/internal/service/ai"
-	"github.com/XingfenD/tag_file/internal/service/config/schema"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
 
@@ -223,7 +223,7 @@ func TestSeedCoversRegistry(t *testing.T) {
 		t.Fatalf("SeedDefaults: %v", err)
 	}
 
-	boxes := schema.All()
+	boxes := configschema.All()
 	if len(boxes) == 0 {
 		t.Fatal("schema block registry is empty")
 	}
@@ -259,7 +259,7 @@ func TestSeedFillsMissingKeyOnExistingDB(t *testing.T) {
 		t.Fatalf("SeedDefaults after dropping %s: %v", keyOllamaModel, err)
 	}
 
-	field, ok := schema.Lookup(keyOllamaModel)
+	field, ok := configschema.Lookup(keyOllamaModel)
 	if !ok {
 		t.Fatalf("config %s is not registered in the schema", keyOllamaModel)
 	}
@@ -293,7 +293,7 @@ func TestSeedFillsMissingKeyOnExistingDB(t *testing.T) {
 // registry: a key registered by a package the seed step never knew about must
 // still reach a fresh database.
 //
-// It MUST stay the last test in this file. schema.RegisterBlock mutates a
+// It MUST stay the last test in this file. configschema.RegisterBlock mutates a
 // process-global registry, so every SeedDefaults running after it would seed
 // one extra row and break the literal 22-row assertions above. The block uses
 // its own ID ("testseed_blk") because "scan" is already registered by
@@ -301,16 +301,16 @@ func TestSeedFillsMissingKeyOnExistingDB(t *testing.T) {
 func TestSeedCoversNewlyRegisteredField(t *testing.T) {
 	svc, db := newTestService(t)
 
-	schema.RegisterBlock(schema.ConfigBlockDescriptor{
+	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
 		ID:    "testseed_blk",
 		Title: "种子覆盖测试块",
 		Order: 999,
-		InputBoxDescriptorList: []*schema.InputBoxDescriptor{{
+		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
 			Key:         "testseed_new",
 			Label:       "测试",
 			Description: "测试键",
-			ValueType:   schema.ValueString,
-			Container:   schema.ContainerSingle,
+			ValueType:   configschema.ValueString,
+			Container:   configschema.ContainerSingle,
 			Default:     "v",
 		}},
 	})

@@ -3,7 +3,7 @@ package file
 import (
 	"encoding/json"
 
-	"github.com/XingfenD/tag_file/internal/service/config/schema"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
 var defaultExcludePatterns = []string{
@@ -17,20 +17,20 @@ var defaultExcludePatterns = []string{
 func init() {
 	excludeDefault, _ := json.Marshal(defaultExcludePatterns)
 
-	schema.RegisterBlock(schema.ConfigBlockDescriptor{
+	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
 		ID:    "scan",
 		Title: "扫描设置",
 		Order: 1,
-		InputBoxDescriptorList: []*schema.InputBoxDescriptor{
+		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{
 			{
 				Key:         "scan_exclude",
 				Label:       "扫描排除规则",
 				Description: "按文件或目录名匹配的正则表达式（例如 `^\\.` 忽略隐藏文件）",
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerDynamicArray,
+				ValueType:   configschema.ValueString,
+				Container:   configschema.ContainerDynamicArray,
 				Default:     string(excludeDefault),
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Format: schema.FormatRegex},
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex},
 				},
 			},
 		},

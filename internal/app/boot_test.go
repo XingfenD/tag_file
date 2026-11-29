@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/internal/service/config/schema"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
 // Boot is the best-effort startup sequence (migration → seed → repair). Two
@@ -24,7 +24,7 @@ func TestBootIdempotent(t *testing.T) {
 		a.Boot(ledger)
 	}
 
-	boxes := schema.All()
+	boxes := configschema.All()
 	if len(boxes) == 0 {
 		t.Fatal("schema block registry is empty — nothing to assert")
 	}

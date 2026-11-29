@@ -1,4 +1,4 @@
-package schema
+package configschema
 
 // Option 是 enum 的一个候选项，Value 为存储值，Label 为显示名。
 type Option struct {

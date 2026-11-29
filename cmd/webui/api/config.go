@@ -7,7 +7,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
-	"github.com/XingfenD/tag_file/internal/service/config/schema"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"github.com/gin-gonic/gin"
 )
 
@@ -51,7 +51,7 @@ func (rt *Router) HandleListConfig(c *gin.Context) {
 			Description: cfg.Description,
 		}
 		// secret 键绝不回传库中的值，只回传「是否存在非空值」。
-		if d, ok := schema.Lookup(cfg.ConfigName); ok && d.IsSecret() {
+		if d, ok := configschema.Lookup(cfg.ConfigName); ok && d.IsSecret() {
 			items[i].Value = ""
 			items[i].HasValue = cfg.ConfigValue != ""
 		}
@@ -105,7 +105,7 @@ func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 		respond(c, "缺少分组参数", "error")
 		return
 	}
-	block := schema.BlockOf(group)
+	block := configschema.BlockOf(group)
 	if block == nil {
 		respond(c, fmt.Sprintf("未知配置分组 '%s'", group), "error")
 		return
@@ -159,7 +159,7 @@ func (rt *Router) HandleConfigSchema(c *gin.Context) {
 		stored[cfg.ConfigName] = cfg.ConfigValue
 	}
 
-	blocks := schema.Blocks()
+	blocks := configschema.Blocks()
 	out := make([]schemaBlockResponse, 0, len(blocks))
 	for _, b := range blocks {
 		boxes := make([]schemaInputBoxResponse, 0, len(b.InputBoxDescriptorList))
@@ -180,7 +180,7 @@ func (rt *Router) HandleConfigSchema(c *gin.Context) {
 // buildSchemaInputBox 把 InputBoxDescriptor 投影成前端契约：value/has_value 来自
 // 存量库，invalid 由 Validate 判定（secret 键恒不判），约束与行为经
 // RulesOf 分解为指令（hint/message/widget 已在分解期渲染，params 原样透传）。
-func buildSchemaInputBox(d *schema.InputBoxDescriptor, stored map[string]string) schemaInputBoxResponse {
+func buildSchemaInputBox(d *configschema.InputBoxDescriptor, stored map[string]string) schemaInputBoxResponse {
 	value := d.Default
 	hasValue := false
 	if v, ok := stored[d.Key]; ok {
@@ -191,7 +191,7 @@ func buildSchemaInputBox(d *schema.InputBoxDescriptor, stored map[string]string)
 	invalid := false
 	invalidReason := ""
 	if !d.IsSecret() {
-		if err := schema.Validate(*d, value); err != nil {
+		if err := configschema.Validate(*d, value); err != nil {
 			invalid = true
 			invalidReason = err.Error()
 		}
@@ -209,13 +209,13 @@ func buildSchemaInputBox(d *schema.InputBoxDescriptor, stored map[string]string)
 		showIf = &schemaConditionResponse{Key: d.ShowIf.Key, Equals: d.ShowIf.Equals}
 	}
 
-	rs := schema.RulesOf(*d)
+	rs := configschema.RulesOf(*d)
 
 	// required = 空值非法：Single 探 ""，容器探空数组 "[]"（"" 不是合法容器
 	// 存储形态，直接探会把可选列表误判为必填）。secret 无 validate 指令，
 	// 空串合法 → 选填，与「留空不覆盖」语义一致。
 	emptyProbe := ""
-	if d.Container != schema.ContainerSingle {
+	if d.Container != configschema.ContainerSingle {
 		emptyProbe = "[]"
 	}
 
@@ -225,7 +225,7 @@ func buildSchemaInputBox(d *schema.InputBoxDescriptor, stored map[string]string)
 		Description:     d.Description,
 		ValueType:       string(d.ValueType),
 		Container:       string(d.Container),
-		Required:        schema.Validate(*d, emptyProbe) != nil,
+		Required:        configschema.Validate(*d, emptyProbe) != nil,
 		Default:         defaultValue,
 		Unit:            d.Unit,
 		ShowIf:          showIf,
@@ -240,7 +240,7 @@ func buildSchemaInputBox(d *schema.InputBoxDescriptor, stored map[string]string)
 }
 
 // projectRules 把一组指令投影为前端契约；空组回传空切片而非 nil，避免 JSON null。
-func projectRules(rules []schema.Rule) []schemaRuleResponse {
+func projectRules(rules []configschema.Rule) []schemaRuleResponse {
 	out := make([]schemaRuleResponse, 0, len(rules))
 	for _, r := range rules {
 		out = append(out, schemaRuleResponse{
@@ -265,7 +265,7 @@ func nonNilParams(params map[string]string) map[string]string {
 }
 
 // projectRuleGroups 投影逐位指令组（仅 Array 有）；空组回传空切片而非 nil。
-func projectRuleGroups(groups [][]schema.Rule) [][]schemaRuleResponse {
+func projectRuleGroups(groups [][]configschema.Rule) [][]schemaRuleResponse {
 	out := make([][]schemaRuleResponse, 0, len(groups))
 	for _, g := range groups {
 		out = append(out, projectRules(g))

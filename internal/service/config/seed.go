@@ -2,7 +2,7 @@ package config
 
 import (
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/internal/service/config/schema"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
 // SeedDefaults walks the config block registry and inserts only the input boxes
@@ -12,7 +12,7 @@ import (
 // already reads, so a fresh database and an upgraded one cannot disagree with
 // what the code actually uses.
 func (s *Service) SeedDefaults() error {
-	boxes := schema.All()
+	boxes := configschema.All()
 	items := make([]model.Config, 0, len(boxes))
 	for _, box := range boxes {
 		items = append(items, model.Config{

@@ -4,16 +4,16 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/service/ai"
-	"github.com/XingfenD/tag_file/internal/service/config/schema"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
 // lookupInputBox 取出输入框描述符并断言注册成功，失败信息带上键名便于定位。
-func lookupInputBox(t *testing.T, key string) *schema.InputBoxDescriptor {
+func lookupInputBox(t *testing.T, key string) *configschema.InputBoxDescriptor {
 	t.Helper()
 
-	d, ok := schema.Lookup(key)
+	d, ok := configschema.Lookup(key)
 	if !ok {
-		t.Fatalf("schema.Lookup(%q) 未找到输入框，ok=false", key)
+		t.Fatalf("configschema.Lookup(%q) 未找到输入框，ok=false", key)
 	}
 	return d
 }
@@ -21,31 +21,31 @@ func lookupInputBox(t *testing.T, key string) *schema.InputBoxDescriptor {
 func TestRegisterAIFields(t *testing.T) {
 	cases := []struct {
 		key       string
-		wantType  schema.ValueType
+		wantType  configschema.ValueType
 		wantValue string
 	}{
-		{ai.KeyOllamaURL, schema.ValueString, ai.DefaultOllamaURL},
-		{ai.KeyOllamaModel, schema.ValueString, ai.DefaultOllamaModel},
+		{ai.KeyOllamaURL, configschema.ValueString, ai.DefaultOllamaURL},
+		{ai.KeyOllamaModel, configschema.ValueString, ai.DefaultOllamaModel},
 		// 定点数存储：wire 整数 10 = 显示 1.0 秒（Shift=1），schema 引用 DefaultFrameInterval。
-		{ai.KeyFrameInterval, schema.ValueInt, "10"},
-		{ai.KeyDiffThreshold, schema.ValueInt, ai.DefaultDiffThreshold},
-		{ai.KeyMaxFrames, schema.ValueInt, ai.DefaultMaxFrames},
-		{ai.KeyProvider, schema.ValueString, ai.DefaultProvider},
-		{ai.KeyOpenAIURL, schema.ValueString, ai.DefaultOpenAIURL},
-		{ai.KeyOpenAIModel, schema.ValueString, ai.DefaultOpenAIModel},
-		{ai.KeyOpenAIAPIKey, schema.ValueString, ai.DefaultOpenAIAPIKey},
-		{ai.KeyAnthropicURL, schema.ValueString, ai.DefaultAnthropicURL},
-		{ai.KeyAnthropicModel, schema.ValueString, ai.DefaultAnthropicModel},
-		{ai.KeyAnthropicAPIKey, schema.ValueString, ai.DefaultAnthropicAPIKey},
-		{ai.KeyRefineProvider, schema.ValueString, ai.DefaultRefineProvider},
-		{ai.KeyRefineOllamaURL, schema.ValueString, ai.DefaultOllamaURL},
-		{ai.KeyRefineOllamaModel, schema.ValueString, ""},
-		{ai.KeyRefineOpenAIURL, schema.ValueString, ai.DefaultOpenAIURL},
-		{ai.KeyRefineOpenAIModel, schema.ValueString, ""},
-		{ai.KeyRefineOpenAIAPIKey, schema.ValueString, ""},
-		{ai.KeyRefineAnthropicURL, schema.ValueString, ai.DefaultAnthropicURL},
-		{ai.KeyRefineAnthropicModel, schema.ValueString, ""},
-		{ai.KeyRefineAnthropicAPIKey, schema.ValueString, ""},
+		{ai.KeyFrameInterval, configschema.ValueInt, "10"},
+		{ai.KeyDiffThreshold, configschema.ValueInt, ai.DefaultDiffThreshold},
+		{ai.KeyMaxFrames, configschema.ValueInt, ai.DefaultMaxFrames},
+		{ai.KeyProvider, configschema.ValueString, ai.DefaultProvider},
+		{ai.KeyOpenAIURL, configschema.ValueString, ai.DefaultOpenAIURL},
+		{ai.KeyOpenAIModel, configschema.ValueString, ai.DefaultOpenAIModel},
+		{ai.KeyOpenAIAPIKey, configschema.ValueString, ai.DefaultOpenAIAPIKey},
+		{ai.KeyAnthropicURL, configschema.ValueString, ai.DefaultAnthropicURL},
+		{ai.KeyAnthropicModel, configschema.ValueString, ai.DefaultAnthropicModel},
+		{ai.KeyAnthropicAPIKey, configschema.ValueString, ai.DefaultAnthropicAPIKey},
+		{ai.KeyRefineProvider, configschema.ValueString, ai.DefaultRefineProvider},
+		{ai.KeyRefineOllamaURL, configschema.ValueString, ai.DefaultOllamaURL},
+		{ai.KeyRefineOllamaModel, configschema.ValueString, ""},
+		{ai.KeyRefineOpenAIURL, configschema.ValueString, ai.DefaultOpenAIURL},
+		{ai.KeyRefineOpenAIModel, configschema.ValueString, ""},
+		{ai.KeyRefineOpenAIAPIKey, configschema.ValueString, ""},
+		{ai.KeyRefineAnthropicURL, configschema.ValueString, ai.DefaultAnthropicURL},
+		{ai.KeyRefineAnthropicModel, configschema.ValueString, ""},
+		{ai.KeyRefineAnthropicAPIKey, configschema.ValueString, ""},
 	}
 
 	for _, tc := range cases {
@@ -55,8 +55,8 @@ func TestRegisterAIFields(t *testing.T) {
 			if d.Key != tc.key {
 				t.Errorf("Key = %q, want %q", d.Key, tc.key)
 			}
-			if d.Container != schema.ContainerSingle {
-				t.Errorf("Container = %q, want %q", d.Container, schema.ContainerSingle)
+			if d.Container != configschema.ContainerSingle {
+				t.Errorf("Container = %q, want %q", d.Container, configschema.ContainerSingle)
 			}
 			if d.ValueType != tc.wantType {
 				t.Errorf("ValueType = %q, want %q", d.ValueType, tc.wantType)
@@ -67,7 +67,7 @@ func TestRegisterAIFields(t *testing.T) {
 			if d.Label == "" {
 				t.Error("Label 为空")
 			}
-			if err := schema.Validate(*d, d.Default); err != nil {
+			if err := configschema.Validate(*d, d.Default); err != nil {
 				t.Errorf("默认值 %q 校验失败: %v", d.Default, err)
 			}
 		})
@@ -76,9 +76,9 @@ func TestRegisterAIFields(t *testing.T) {
 
 // TestRegisterAIBlock 钉住块级声明：ID/标题/顺序与 21 个键的完整集合。
 func TestRegisterAIBlock(t *testing.T) {
-	b := schema.BlockOf("ai")
+	b := configschema.BlockOf("ai")
 	if b == nil {
-		t.Fatal(`schema.BlockOf("ai") 未找到块`)
+		t.Fatal(`configschema.BlockOf("ai") 未找到块`)
 	}
 	if b.Title != "AI 识别" {
 		t.Errorf("Title = %q, want %q", b.Title, "AI 识别")
@@ -129,13 +129,13 @@ func TestRegisterAIProviderURLRules(t *testing.T) {
 		t.Run(key, func(t *testing.T) {
 			d := lookupInputBox(t, key)
 
-			rs := schema.RulesOf(*d)
+			rs := configschema.RulesOf(*d)
 			hasRequired, hasURL := false, false
 			for _, r := range rs.Rules {
 				switch r.Kind {
-				case schema.RuleRequired:
+				case configschema.RuleRequired:
 					hasRequired = true
-				case schema.RuleURL:
+				case configschema.RuleURL:
 					hasURL = true
 				}
 			}
@@ -159,10 +159,10 @@ func TestRegisterAIModelEmptyIsValid(t *testing.T) {
 			if d.Default != "" {
 				t.Fatalf("%s Default = %q, want 空串", key, d.Default)
 			}
-			if rs := schema.RulesOf(*d); len(rs.Rules) != 0 {
+			if rs := configschema.RulesOf(*d); len(rs.Rules) != 0 {
 				t.Errorf("%s 指令组 = %v, want 无指令", key, rs.Rules)
 			}
-			if err := schema.Validate(*d, ""); err != nil {
+			if err := configschema.Validate(*d, ""); err != nil {
 				t.Errorf("Validate(%s, \"\") = %v, want nil", key, err)
 			}
 		})
@@ -172,10 +172,10 @@ func TestRegisterAIModelEmptyIsValid(t *testing.T) {
 func TestRegisterAIProviderEnum(t *testing.T) {
 	d := lookupInputBox(t, ai.KeyProvider)
 
-	rs := schema.RulesOf(*d)
+	rs := configschema.RulesOf(*d)
 	hasOneOf := false
 	for _, r := range rs.Rules {
-		if r.Kind == schema.RuleOneOf {
+		if r.Kind == configschema.RuleOneOf {
 			hasOneOf = true
 		}
 	}
@@ -183,11 +183,11 @@ func TestRegisterAIProviderEnum(t *testing.T) {
 		t.Fatal("ai_provider 指令组缺少 oneof（设置页不会渲染下拉）")
 	}
 	for _, v := range []string{ai.ProviderOllama, ai.ProviderOpenAI, ai.ProviderAnthropic} {
-		if err := schema.Validate(*d, v); err != nil {
+		if err := configschema.Validate(*d, v); err != nil {
 			t.Errorf("Validate(%q) = %v, want nil", v, err)
 		}
 	}
-	if err := schema.Validate(*d, "bogus"); err == nil {
+	if err := configschema.Validate(*d, "bogus"); err == nil {
 		t.Error(`Validate("bogus") = nil, want oneof 拒绝写入`)
 	}
 }
@@ -225,10 +225,10 @@ func TestRegisterAIAPIKeysAreSecret(t *testing.T) {
 		if !d.IsSecret() {
 			t.Errorf("%s 应为 secret（掩码 + 留空不覆盖）", key)
 		}
-		if err := schema.Validate(*d, ""); err != nil {
+		if err := configschema.Validate(*d, ""); err != nil {
 			t.Errorf("%s 空串应合法（未配置）: %v", key, err)
 		}
-		if err := schema.Validate(*d, "sk-test"); err != nil {
+		if err := configschema.Validate(*d, "sk-test"); err != nil {
 			t.Errorf("%s 非空密钥应合法: %v", key, err)
 		}
 	}
@@ -305,9 +305,9 @@ func TestRegisterAIFieldBounds(t *testing.T) {
 // 抽帧字段之前，组内按「枚举 → ollama 地址/模型 → openai 地址/模型/密钥 →
 // anthropic 地址/模型/密钥」——声明顺序即设置页布局顺序。
 func TestRegisterAIRefineOrder(t *testing.T) {
-	b := schema.BlockOf("ai")
+	b := configschema.BlockOf("ai")
 	if b == nil {
-		t.Fatal(`schema.BlockOf("ai") 未找到块`)
+		t.Fatal(`configschema.BlockOf("ai") 未找到块`)
 	}
 	keys := make([]string, 0, len(b.InputBoxDescriptorList))
 	for _, d := range b.InputBoxDescriptorList {
@@ -374,7 +374,7 @@ func TestRegisterAIRefineEnum(t *testing.T) {
 	if c.Options[0].Value != ai.RefineOff {
 		t.Errorf("Options[0] = %+v, want 首项 off", c.Options[0])
 	}
-	want := []schema.Option{
+	want := []configschema.Option{
 		{Value: ai.RefineOff, Label: "关闭"},
 		{Value: ai.ProviderOllama, Label: "Ollama"},
 		{Value: ai.ProviderOpenAI, Label: "OpenAI 兼容"},
@@ -387,18 +387,18 @@ func TestRegisterAIRefineEnum(t *testing.T) {
 	}
 
 	hasOneOf := false
-	for _, r := range schema.RulesOf(*d).Rules {
-		if r.Kind == schema.RuleOneOf {
+	for _, r := range configschema.RulesOf(*d).Rules {
+		if r.Kind == configschema.RuleOneOf {
 			hasOneOf = true
 		}
 	}
 	if !hasOneOf {
 		t.Fatal("ai_refine_provider 指令组缺少 oneof（设置页不会渲染下拉）")
 	}
-	if err := schema.Validate(*d, ai.RefineOff); err != nil {
+	if err := configschema.Validate(*d, ai.RefineOff); err != nil {
 		t.Errorf(`Validate("off") = %v, want nil`, err)
 	}
-	if err := schema.Validate(*d, "bogus"); err == nil {
+	if err := configschema.Validate(*d, "bogus"); err == nil {
 		t.Error(`Validate("bogus") = nil, want oneof 拒绝写入`)
 	}
 }

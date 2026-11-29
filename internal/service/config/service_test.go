@@ -10,7 +10,7 @@ import (
 	_ "github.com/XingfenD/tag_file/internal/service/ai"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
-	"github.com/XingfenD/tag_file/internal/service/config/schema"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"gorm.io/gorm"
 )
@@ -227,28 +227,28 @@ var registerSecretOnce sync.Once
 
 func registerSecretFixture() {
 	registerSecretOnce.Do(func() {
-		schema.RegisterBlock(schema.ConfigBlockDescriptor{
+		configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
 			ID:    "testsecret_group",
 			Title: "测试密钥",
 			Order: 99,
-			InputBoxDescriptorList: []*schema.InputBoxDescriptor{
+			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{
 				{
 					Key:         "testsecret_key",
 					Label:       "测试密钥",
 					Description: "测试",
-					ValueType:   schema.ValueString,
-					Container:   schema.ContainerSingle,
+					ValueType:   configschema.ValueString,
+					Container:   configschema.ContainerSingle,
 					Default:     "",
-					Constraint: schema.InputBoxConstraintDescriptor{
-						StringConstraint: &schema.StringConstraintDescriptor{Secret: true},
+					Constraint: configschema.InputBoxConstraintDescriptor{
+						StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
 					},
 				},
 				{
 					Key:         "testsecret_label",
 					Label:       "测试标签",
 					Description: "测试",
-					ValueType:   schema.ValueString,
-					Container:   schema.ContainerSingle,
+					ValueType:   configschema.ValueString,
+					Container:   configschema.ContainerSingle,
 					Default:     "",
 				},
 			},

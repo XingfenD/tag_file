@@ -3,12 +3,12 @@ package ai
 import (
 	"sync"
 
-	"github.com/XingfenD/tag_file/pkg/eventbus"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
+	"github.com/XingfenD/tag_file/pkg/eventbus"
 )
 
 // Service is the vision auto-tagging service, recognising through whichever

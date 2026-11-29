@@ -1,6 +1,6 @@
 package ai
 
-import "github.com/XingfenD/tag_file/internal/service/config/schema"
+import "github.com/XingfenD/tag_file/pkg/configschema"
 
 // 本文件把 AI 识别用到的 21 个配置键登记进块注册表，供设置页
 // 与写入校验读取。默认值与边界都引用 config.go 里的常量：注册表只做声明，
@@ -13,20 +13,20 @@ import "github.com/XingfenD/tag_file/internal/service/config/schema"
 // ai_frame_interval 是定点数：wire 整数 10 = 显示 1.0 秒（Shift=1），
 // 最小值 0 开区间（0 会让抽帧失去意义），故 Max 留空。
 func init() {
-	schema.RegisterBlock(schema.ConfigBlockDescriptor{
+	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
 		ID:    "ai",
 		Title: "AI 识别",
 		Order: 2,
-		InputBoxDescriptorList: []*schema.InputBoxDescriptor{
+		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{
 			{
-				Key:         KeyProvider,
-				Label:       "推理端点类型",
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultProvider,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{
-						Options: []schema.Option{
+				Key:       KeyProvider,
+				Label:     "推理端点类型",
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultProvider,
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{
+						Options: []configschema.Option{
 							{Value: ProviderOllama, Label: "Ollama"},
 							{Value: ProviderOpenAI, Label: "OpenAI 兼容"},
 							{Value: ProviderAnthropic, Label: "Anthropic"},
@@ -35,86 +35,86 @@ func init() {
 				},
 			},
 			{
-				Key:         KeyOllamaURL,
-				Label:       "Ollama 服务地址",
-				ShowIf:      &schema.Condition{Key: KeyProvider, Equals: ProviderOllama},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultOllamaURL,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{
+				Key:       KeyOllamaURL,
+				Label:     "Ollama 服务地址",
+				ShowIf:    &configschema.Condition{Key: KeyProvider, Equals: ProviderOllama},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultOllamaURL,
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{
 						Required: true,
-						Format:   schema.FormatURL,
+						Format:   configschema.FormatURL,
 					},
 				},
 			},
 			{
-				Key:         KeyOllamaModel,
-				Label:       "Ollama 模型ID",
-				ShowIf:      &schema.Condition{Key: KeyProvider, Equals: ProviderOllama},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultOllamaModel,
+				Key:       KeyOllamaModel,
+				Label:     "Ollama 模型ID",
+				ShowIf:    &configschema.Condition{Key: KeyProvider, Equals: ProviderOllama},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultOllamaModel,
 			},
 			{
 				Key:         KeyOpenAIURL,
 				Label:       "OpenAI 服务地址",
 				Description: "OpenAI 兼容服务地址，须包含 /v1 前缀（如 https://api.openai.com/v1）",
-				ShowIf:      &schema.Condition{Key: KeyProvider, Equals: ProviderOpenAI},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
+				ShowIf:      &configschema.Condition{Key: KeyProvider, Equals: ProviderOpenAI},
+				ValueType:   configschema.ValueString,
+				Container:   configschema.ContainerSingle,
 				Default:     DefaultOpenAIURL,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Required: true, Format: schema.FormatURL},
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Required: true, Format: configschema.FormatURL},
 				},
 			},
 			{
-				Key:         KeyOpenAIModel,
-				Label:       "OpenAI 模型ID",
-				ShowIf:      &schema.Condition{Key: KeyProvider, Equals: ProviderOpenAI},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultOpenAIModel,
+				Key:       KeyOpenAIModel,
+				Label:     "OpenAI 模型ID",
+				ShowIf:    &configschema.Condition{Key: KeyProvider, Equals: ProviderOpenAI},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultOpenAIModel,
 			},
 			{
-				Key:         KeyOpenAIAPIKey,
-				Label:       "OpenAI API Key",
-				ShowIf:      &schema.Condition{Key: KeyProvider, Equals: ProviderOpenAI},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultOpenAIAPIKey,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Secret: true},
+				Key:       KeyOpenAIAPIKey,
+				Label:     "OpenAI API Key",
+				ShowIf:    &configschema.Condition{Key: KeyProvider, Equals: ProviderOpenAI},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultOpenAIAPIKey,
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
 				},
 			},
 			{
-				Key:         KeyAnthropicURL,
-				Label:       "Anthropic 服务地址",
-				ShowIf:      &schema.Condition{Key: KeyProvider, Equals: ProviderAnthropic},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultAnthropicURL,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Required: true, Format: schema.FormatURL},
+				Key:       KeyAnthropicURL,
+				Label:     "Anthropic 服务地址",
+				ShowIf:    &configschema.Condition{Key: KeyProvider, Equals: ProviderAnthropic},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultAnthropicURL,
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Required: true, Format: configschema.FormatURL},
 				},
 			},
 			{
-				Key:         KeyAnthropicModel,
-				Label:       "Anthropic 模型ID",
-				ShowIf:      &schema.Condition{Key: KeyProvider, Equals: ProviderAnthropic},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultAnthropicModel,
+				Key:       KeyAnthropicModel,
+				Label:     "Anthropic 模型ID",
+				ShowIf:    &configschema.Condition{Key: KeyProvider, Equals: ProviderAnthropic},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultAnthropicModel,
 			},
 			{
-				Key:         KeyAnthropicAPIKey,
-				Label:       "Anthropic API Key",
-				ShowIf:      &schema.Condition{Key: KeyProvider, Equals: ProviderAnthropic},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultAnthropicAPIKey,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Secret: true},
+				Key:       KeyAnthropicAPIKey,
+				Label:     "Anthropic API Key",
+				ShowIf:    &configschema.Condition{Key: KeyProvider, Equals: ProviderAnthropic},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultAnthropicAPIKey,
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
 				},
 			},
 			// 整理端点组：URL/模型/密钥的默认值直接复用识图组常量，两组声明
@@ -123,12 +123,12 @@ func init() {
 				Key:         KeyRefineProvider,
 				Label:       "整理端点类型",
 				Description: "可选的二阶段文本模型，用于汇总多帧识图结果并规整标签；关闭则直接使用单阶段识图结果",
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
+				ValueType:   configschema.ValueString,
+				Container:   configschema.ContainerSingle,
 				Default:     DefaultRefineProvider,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{
-						Options: []schema.Option{
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{
+						Options: []configschema.Option{
 							{Value: RefineOff, Label: "关闭"},
 							{Value: ProviderOllama, Label: "Ollama"},
 							{Value: ProviderOpenAI, Label: "OpenAI 兼容"},
@@ -138,83 +138,83 @@ func init() {
 				},
 			},
 			{
-				Key:         KeyRefineOllamaURL,
-				Label:       "整理 Ollama 服务地址",
-				ShowIf:      &schema.Condition{Key: KeyRefineProvider, Equals: ProviderOllama},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultOllamaURL,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Required: true, Format: schema.FormatURL},
+				Key:       KeyRefineOllamaURL,
+				Label:     "整理 Ollama 服务地址",
+				ShowIf:    &configschema.Condition{Key: KeyRefineProvider, Equals: ProviderOllama},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultOllamaURL,
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Required: true, Format: configschema.FormatURL},
 				},
 			},
 			{
-				Key:         KeyRefineOllamaModel,
-				Label:       "整理 Ollama 模型ID",
-				ShowIf:      &schema.Condition{Key: KeyRefineProvider, Equals: ProviderOllama},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultOllamaModel,
+				Key:       KeyRefineOllamaModel,
+				Label:     "整理 Ollama 模型ID",
+				ShowIf:    &configschema.Condition{Key: KeyRefineProvider, Equals: ProviderOllama},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultOllamaModel,
 			},
 			{
 				Key:         KeyRefineOpenAIURL,
 				Label:       "整理 OpenAI 服务地址",
 				Description: "OpenAI 兼容服务地址，须包含 /v1 前缀（如 https://api.openai.com/v1）",
-				ShowIf:      &schema.Condition{Key: KeyRefineProvider, Equals: ProviderOpenAI},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
+				ShowIf:      &configschema.Condition{Key: KeyRefineProvider, Equals: ProviderOpenAI},
+				ValueType:   configschema.ValueString,
+				Container:   configschema.ContainerSingle,
 				Default:     DefaultOpenAIURL,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Required: true, Format: schema.FormatURL},
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Required: true, Format: configschema.FormatURL},
 				},
 			},
 			{
-				Key:         KeyRefineOpenAIModel,
-				Label:       "整理 OpenAI 模型ID",
-				ShowIf:      &schema.Condition{Key: KeyRefineProvider, Equals: ProviderOpenAI},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultOpenAIModel,
+				Key:       KeyRefineOpenAIModel,
+				Label:     "整理 OpenAI 模型ID",
+				ShowIf:    &configschema.Condition{Key: KeyRefineProvider, Equals: ProviderOpenAI},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultOpenAIModel,
 			},
 			{
-				Key:         KeyRefineOpenAIAPIKey,
-				Label:       "整理 OpenAI API Key",
-				ShowIf:      &schema.Condition{Key: KeyRefineProvider, Equals: ProviderOpenAI},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultOpenAIAPIKey,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Secret: true},
+				Key:       KeyRefineOpenAIAPIKey,
+				Label:     "整理 OpenAI API Key",
+				ShowIf:    &configschema.Condition{Key: KeyRefineProvider, Equals: ProviderOpenAI},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultOpenAIAPIKey,
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
 				},
 			},
 			{
-				Key:         KeyRefineAnthropicURL,
-				Label:       "整理 Anthropic 服务地址",
-				ShowIf:      &schema.Condition{Key: KeyRefineProvider, Equals: ProviderAnthropic},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultAnthropicURL,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Required: true, Format: schema.FormatURL},
+				Key:       KeyRefineAnthropicURL,
+				Label:     "整理 Anthropic 服务地址",
+				ShowIf:    &configschema.Condition{Key: KeyRefineProvider, Equals: ProviderAnthropic},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultAnthropicURL,
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Required: true, Format: configschema.FormatURL},
 				},
 			},
 			{
-				Key:         KeyRefineAnthropicModel,
-				Label:       "整理 Anthropic 模型ID",
-				ShowIf:      &schema.Condition{Key: KeyRefineProvider, Equals: ProviderAnthropic},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultAnthropicModel,
+				Key:       KeyRefineAnthropicModel,
+				Label:     "整理 Anthropic 模型ID",
+				ShowIf:    &configschema.Condition{Key: KeyRefineProvider, Equals: ProviderAnthropic},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultAnthropicModel,
 			},
 			{
-				Key:         KeyRefineAnthropicAPIKey,
-				Label:       "整理 Anthropic API Key",
-				ShowIf:      &schema.Condition{Key: KeyRefineProvider, Equals: ProviderAnthropic},
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultAnthropicAPIKey,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Secret: true},
+				Key:       KeyRefineAnthropicAPIKey,
+				Label:     "整理 Anthropic API Key",
+				ShowIf:    &configschema.Condition{Key: KeyRefineProvider, Equals: ProviderAnthropic},
+				ValueType: configschema.ValueString,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultAnthropicAPIKey,
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
 				},
 			},
 			{
@@ -222,12 +222,12 @@ func init() {
 				Label:       "抽帧间隔",
 				Description: "视频最小抽帧间隔；长视频会自动放大间隔以覆盖全片，分镜切换点始终额外采样",
 				Unit:        "秒",
-				ValueType:   schema.ValueInt,
-				Container:   schema.ContainerSingle,
+				ValueType:   configschema.ValueInt,
+				Container:   configschema.ContainerSingle,
 				Default:     DefaultFrameInterval,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					IntConstraint: &schema.IntConstraintDescriptor{
-						Min:          schema.Ptr(0.0),
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					IntConstraint: &configschema.IntConstraintDescriptor{
+						Min:          configschema.Ptr(0.0),
 						MinExclusive: true,
 						Shift:        FrameIntervalShift,
 					},
@@ -239,26 +239,26 @@ func init() {
 				Key:         KeyDiffThreshold,
 				Label:       "近似帧过滤阈值",
 				Description: "相邻帧 dHash 汉明距离阈值（1–64）；数值越大去重越激进，保留的帧越少",
-				ValueType:   schema.ValueInt,
-				Container:   schema.ContainerSingle,
+				ValueType:   configschema.ValueInt,
+				Container:   configschema.ContainerSingle,
 				Default:     DefaultDiffThreshold,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					IntConstraint: &schema.IntConstraintDescriptor{
-						Min: schema.Ptr(1.0),
-						Max: schema.Ptr(float64(MaxDiffThreshold)),
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					IntConstraint: &configschema.IntConstraintDescriptor{
+						Min: configschema.Ptr(1.0),
+						Max: configschema.Ptr(float64(MaxDiffThreshold)),
 					},
 				},
 			},
 			{
-				Key:         KeyMaxFrames,
-				Label:       "单视频最大帧数",
-				ValueType:   schema.ValueInt,
-				Container:   schema.ContainerSingle,
-				Default:     DefaultMaxFrames,
-				Constraint: schema.InputBoxConstraintDescriptor{
-					IntConstraint: &schema.IntConstraintDescriptor{
-						Min: schema.Ptr(1.0),
-						Max: schema.Ptr(float64(MaxFramesLimit)),
+				Key:       KeyMaxFrames,
+				Label:     "单视频最大帧数",
+				ValueType: configschema.ValueInt,
+				Container: configschema.ContainerSingle,
+				Default:   DefaultMaxFrames,
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					IntConstraint: &configschema.IntConstraintDescriptor{
+						Min: configschema.Ptr(1.0),
+						Max: configschema.Ptr(float64(MaxFramesLimit)),
 					},
 				},
 			},

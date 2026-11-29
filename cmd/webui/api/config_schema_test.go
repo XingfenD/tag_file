@@ -12,7 +12,7 @@ import (
 	// 包携带，不引入这条 import 链，TestConfigSchemaShapeAndValues 就看不到它。
 	_ "github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/internal/service/config/schema"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
 
@@ -359,20 +359,20 @@ func TestListConfigMasksSecret(t *testing.T) {
 	r := newTestEngine(t)
 
 	// 测试内注册一个唯一 secret 字段。必须放在本文件最后：注册表是进程级全局。
-	schema.RegisterBlock(schema.ConfigBlockDescriptor{
+	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
 		ID:    "testsecret_group",
 		Title: "测试密钥",
 		Order: 99,
-		InputBoxDescriptorList: []*schema.InputBoxDescriptor{
+		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{
 			{
 				Key:         "testsecret_key",
 				Label:       "测试密钥",
 				Description: "测试密钥字段",
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
+				ValueType:   configschema.ValueString,
+				Container:   configschema.ContainerSingle,
 				Default:     "",
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Secret: true},
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
 				},
 			},
 		},
@@ -436,20 +436,20 @@ func TestListConfigMasksSecret(t *testing.T) {
 // Default 字段自身就可能是明文密钥，掩码 value 还不够。
 func TestConfigSchemaMasksSecretDefault(t *testing.T) {
 	// 独立于 TestListConfigMasksSecret 的组/键，避免与 testsecret_key 注册冲突。
-	schema.RegisterBlock(schema.ConfigBlockDescriptor{
+	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
 		ID:    "testsecretdef_group",
 		Title: "测试密钥默认值",
 		Order: 100,
-		InputBoxDescriptorList: []*schema.InputBoxDescriptor{
+		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{
 			{
 				Key:         "testsecretdef_key",
 				Label:       "测试密钥默认值",
 				Description: "带默认值的密钥",
-				ValueType:   schema.ValueString,
-				Container:   schema.ContainerSingle,
+				ValueType:   configschema.ValueString,
+				Container:   configschema.ContainerSingle,
 				Default:     "sk-default-secret",
-				Constraint: schema.InputBoxConstraintDescriptor{
-					StringConstraint: &schema.StringConstraintDescriptor{Secret: true},
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
 				},
 			},
 		},

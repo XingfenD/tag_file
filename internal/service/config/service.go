@@ -8,7 +8,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
-	"github.com/XingfenD/tag_file/internal/service/config/schema"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
 type Service struct {
@@ -53,7 +53,7 @@ func (s *Service) Set(key string, value string) error {
 // 已存密钥、也就无法把它原样回传，因此缺失或显式空串都视为「保持不变」而非
 // 「缺少字段」/「写空」——跳过校验并在写库前把该键从 values 里删掉。
 func (s *Service) SetGroup(group string, values map[string]string) error {
-	block := schema.BlockOf(group)
+	block := configschema.BlockOf(group)
 	if block == nil {
 		return fmt.Errorf("未知配置分组 '%s'", group)
 	}
@@ -72,7 +72,7 @@ func (s *Service) SetGroup(group string, values map[string]string) error {
 			verrs[f.Key] = "缺少字段"
 			continue
 		}
-		if err := schema.Validate(*f, value); err != nil {
+		if err := configschema.Validate(*f, value); err != nil {
 			verrs[f.Key] = err.Error()
 		}
 	}
@@ -109,7 +109,7 @@ func (s *Service) List(offset, limit int) ([]model.Config, int64, error) {
 }
 
 func (s *Service) Delete(key string) error {
-	if _, ok := schema.Lookup(key); ok {
+	if _, ok := configschema.Lookup(key); ok {
 		return fmt.Errorf("配置 '%s' 是系统配置，不能删除；如需还原请使用恢复默认", key)
 	}
 	cfg, err := s.configRepo.Get(key)
@@ -141,11 +141,11 @@ func (s *Service) Update(key string, value string) error {
 
 // validateKnown 对块注册表中的键按描述符校验取值；未注册的键不做限制。
 func validateKnown(key string, value string) error {
-	d, ok := schema.Lookup(key)
+	d, ok := configschema.Lookup(key)
 	if !ok {
 		return nil
 	}
-	if err := schema.Validate(*d, value); err != nil {
+	if err := configschema.Validate(*d, value); err != nil {
 		return fmt.Errorf("配置 %s 不合法: %w", key, err)
 	}
 	return nil
