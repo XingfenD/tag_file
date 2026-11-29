@@ -6,6 +6,8 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Changed / 变更
 
+- AI providers resolve through one `providerRegistry` behind a flat `EndpointConfig`; `Settings.visionEndpoint`/`refineEndpoint` are the only per-stage field mappings, and label/check/client-build all read the registry.
+- AI provider 统一经 `providerRegistry` 解析为扁平 `EndpointConfig`：标签、空模型校验、客户端构造都读注册表，per-stage 字段映射只剩 `Settings.visionEndpoint`/`refineEndpoint` 两处。
 - Startup hooks move from `bootstrap.InitDB` to `app.Boot` (with `config.Service.SeedDefaults` and `ai.MigrateFrameIntervalStorage`), the scan config block registers from the `file` service, and bootstrap no longer imports the service layer.
 - 启动钩子从 `bootstrap.InitDB` 迁入 `app.Boot`（配套 `config.Service.SeedDefaults` 与 `ai.MigrateFrameIntervalStorage`），scan 配置块改由 file 服务注册，bootstrap 不再依赖 service 层。
 - Repositories take `*gorm.DB` and services take their dependencies through constructors; `internal/app.New` wires the whole graph for both binaries, CLI commands are built by `NewCmd(a)` factories, and tests use `internal/testdb`.

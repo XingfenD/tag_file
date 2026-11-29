@@ -151,6 +151,42 @@ type Settings struct {
 	MaxFrames     int
 }
 
+// visionEndpoint gathers the active vision provider's flat fields into one
+// EndpointConfig. This switch and refineEndpoint are the only per-stage
+// field mappings; unknown provider values land on the Ollama fields,
+// mirroring providerSetting's closed-enum fallback.
+func (s Settings) visionEndpoint() EndpointConfig {
+	e := EndpointConfig{Provider: s.Provider}
+	switch s.Provider {
+	case ProviderOpenAI:
+		e.URL, e.Model, e.APIKey = s.OpenAIURL, s.OpenAIModel, s.OpenAIAPIKey
+	case ProviderAnthropic:
+		e.URL, e.Model, e.APIKey = s.AnthropicURL, s.AnthropicModel, s.AnthropicAPIKey
+	default:
+		e.Provider = ProviderOllama
+		e.URL, e.Model = s.OllamaURL, s.OllamaModel
+	}
+	return e
+}
+
+// refineEndpoint gathers the configured refine provider's flat fields; the
+// stage label makes its empty-model error name 整理端点. An off provider maps
+// onto the Ollama fields like any unknown value — the off guard lives at
+// refineEnabled/checkRefineModel, never here.
+func (s Settings) refineEndpoint() EndpointConfig {
+	e := EndpointConfig{Provider: s.RefineProvider, stage: "整理端点的"}
+	switch s.RefineProvider {
+	case ProviderOpenAI:
+		e.URL, e.Model, e.APIKey = s.RefineOpenAIURL, s.RefineOpenAIModel, s.RefineOpenAIAPIKey
+	case ProviderAnthropic:
+		e.URL, e.Model, e.APIKey = s.RefineAnthropicURL, s.RefineAnthropicModel, s.RefineAnthropicAPIKey
+	default:
+		e.Provider = ProviderOllama
+		e.URL, e.Model = s.RefineOllamaURL, s.RefineOllamaModel
+	}
+	return e
+}
+
 // Settings reads every key independently and never fails: a missing key, a read
 // error or an unparseable/non-positive/out-of-range number falls back to its
 // default. A zero diff threshold falls back too, since 0 would keep every frame
@@ -233,19 +269,7 @@ func checkRefineModel(settings Settings) error {
 	if settings.RefineProvider == RefineOff {
 		return nil
 	}
-	var model string
-	switch settings.RefineProvider {
-	case ProviderOpenAI:
-		model = settings.RefineOpenAIModel
-	case ProviderAnthropic:
-		model = settings.RefineAnthropicModel
-	default:
-		model = settings.RefineOllamaModel
-	}
-	if model == "" {
-		return fmt.Errorf("未配置整理端点的 %s 模型名, 请先在配置页填写", providerLabel(settings.RefineProvider))
-	}
-	return nil
+	return checkEndpoint(settings.refineEndpoint())
 }
 
 func (s *Service) stringSetting(key string, def string) string {

@@ -2,65 +2,97 @@ package ai
 
 import "fmt"
 
-// providerLabel names the provider in user-facing config errors.
-func providerLabel(provider string) string {
-	switch provider {
-	case ProviderOpenAI:
-		return "OpenAI"
-	case ProviderAnthropic:
-		return "Anthropic"
-	default:
-		return "Ollama"
-	}
+// EndpointConfig is one stage's view of a configured provider endpoint: the
+// flat per-provider fields gathered by Settings.visionEndpoint or
+// Settings.refineEndpoint, so every seam downstream reads the same struct
+// regardless of which stage it serves.
+type EndpointConfig struct {
+	Provider string
+	URL      string
+	Model    string
+	APIKey   string
+
+	// stage prefixes the empty-model error for the second pipeline stage,
+	// naming 整理端点; the vision stage leaves it empty.
+	stage string
 }
 
-// checkProviderModel reports the active provider's missing model name as the
-// config error it is. It runs BEFORE the Client seam so a missing model is
-// never papered over by an injected client (TestWorker_EmptyModelConfigFails).
-func checkProviderModel(settings Settings) error {
-	var model string
-	switch settings.Provider {
-	case ProviderOpenAI:
-		model = settings.OpenAIModel
-	case ProviderAnthropic:
-		model = settings.AnthropicModel
-	default:
-		model = settings.OllamaModel
+// providerSpec is one provider's entry in the registry: the user-facing label
+// and the constructor that turns an endpoint into its client.
+type providerSpec struct {
+	label     string
+	newClient func(e EndpointConfig, keepJSONFormat bool) VisionClient
+}
+
+// providerRegistry is the single source of provider identity: label, client
+// construction, and the empty-model check all read it, so registering a
+// provider is one map entry.
+var providerRegistry = map[string]providerSpec{
+	ProviderOpenAI: {
+		label: "OpenAI",
+		newClient: func(e EndpointConfig, keepJSONFormat bool) VisionClient {
+			return NewOpenAIClient(e.URL, e.Model, e.APIKey, keepJSONFormat)
+		},
+	},
+	ProviderAnthropic: {
+		label: "Anthropic",
+		newClient: func(e EndpointConfig, keepJSONFormat bool) VisionClient {
+			return NewAnthropicClient(e.URL, e.Model, e.APIKey)
+		},
+	},
+	ProviderOllama: {
+		label: "Ollama",
+		newClient: func(e EndpointConfig, keepJSONFormat bool) VisionClient {
+			return NewOllamaClient(e.URL, e.Model)
+		},
+	},
+}
+
+// resolveSpec is the ONLY fallback-to-ollama site: an unknown provider value
+// lands on the Ollama entry, mirroring the closed read-side enums.
+func resolveSpec(provider string) providerSpec {
+	if spec, ok := providerRegistry[provider]; ok {
+		return spec
 	}
-	if model == "" {
-		return fmt.Errorf("未配置 %s 模型名, 请先在配置页填写", providerLabel(settings.Provider))
+	return providerRegistry[ProviderOllama]
+}
+
+// providerLabel names the provider in user-facing config errors.
+func providerLabel(provider string) string {
+	return resolveSpec(provider).label
+}
+
+// checkEndpoint reports a missing model name as the config error it is. It runs
+// BEFORE the Client seam so a missing model is never papered over by an injected
+// client (TestWorker_EmptyModelConfigFails).
+func checkEndpoint(e EndpointConfig) error {
+	if e.Model == "" {
+		return fmt.Errorf("未配置%s %s 模型名, 请先在配置页填写", e.stage, providerLabel(e.Provider))
 	}
 	return nil
 }
 
-// newRefineClient builds the client for the configured refine endpoint, the
-// mirror of newVisionClient for the ai_refine_* group: called per task, so a
-// config edit takes effect on the next run without a restart, and the default
-// branch is ollama (the same logged fallback the read-side gives a garbage
-// ai_refine_provider). It always passes refineMode=true — this client exists
-// only for stage two, whose text-only calls keep the JSON response_format.
-func newRefineClient(settings Settings) VisionClient {
-	switch settings.RefineProvider {
-	case ProviderOpenAI:
-		return NewOpenAIClient(settings.RefineOpenAIURL, settings.RefineOpenAIModel, settings.RefineOpenAIAPIKey, true)
-	case ProviderAnthropic:
-		return NewAnthropicClient(settings.RefineAnthropicURL, settings.RefineAnthropicModel, settings.RefineAnthropicAPIKey)
-	default:
-		return NewOllamaClient(settings.RefineOllamaURL, settings.RefineOllamaModel)
-	}
+// checkProviderModel reports the active vision provider's missing model name.
+func checkProviderModel(settings Settings) error {
+	return checkEndpoint(settings.visionEndpoint())
 }
 
-// newVisionClient builds the client for the configured endpoint. Called per
-// task, so config edits take effect on the next file without a restart. The
-// default branch is ollama — also the landing spot of the read-side fallback
-// for a garbage ai_provider value.
+// buildClient constructs the client for one endpoint. Called per task, so a
+// config edit takes effect on the next run without a restart.
+// keepJSONFormat gates the OpenAI response_format rule (refineEnabled for the
+// vision stage, always true for the refine stage).
+func buildClient(e EndpointConfig, keepJSONFormat bool) VisionClient {
+	return resolveSpec(e.Provider).newClient(e, keepJSONFormat)
+}
+
+// newRefineClient builds the client for the configured refine endpoint. It
+// always passes keepJSONFormat=true — this client exists only for stage two,
+// whose text-only calls keep the JSON response_format.
+func newRefineClient(settings Settings) VisionClient {
+	return buildClient(settings.refineEndpoint(), true)
+}
+
+// newVisionClient builds the client for the configured vision endpoint.
 func newVisionClient(settings Settings) VisionClient {
-	switch settings.Provider {
-	case ProviderOpenAI:
-		return NewOpenAIClient(settings.OpenAIURL, settings.OpenAIModel, settings.OpenAIAPIKey, refineEnabled(settings))
-	case ProviderAnthropic:
-		return NewAnthropicClient(settings.AnthropicURL, settings.AnthropicModel, settings.AnthropicAPIKey)
-	default:
-		return NewOllamaClient(settings.OllamaURL, settings.OllamaModel)
-	}
+	return buildClient(settings.visionEndpoint(), refineEnabled(settings))
 }
