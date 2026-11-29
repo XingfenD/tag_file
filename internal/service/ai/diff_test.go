@@ -1,242 +1,34 @@
 package ai_test
 
 import (
-	"bytes"
 	"context"
-	"fmt"
-	"image"
-	"image/color"
-	"image/jpeg"
-	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/service/ai"
 )
 
-// frameEdge is the side length of every synthesized frame. 64 keeps the eight
-// 8-row bands below aligned with the JPEG block grid, so compression cannot turn
-// a smooth gradient into a wobbly one and the dHash of a frame is decided by its
-// pattern alone.
-const frameEdge = 64
-
-// bandBrightness builds a brightness function whose rows ramp down (bright on
-// the left) where code has the bit set and ramp up elsewhere. The dedupe filter
-// samples eight rows of eight comparisons, so two codes differing in n bands
-// produce frames whose hashes differ in 8n of the 64 bits.
-func bandBrightness(code uint8) func(x, y int) uint8 {
-	return func(x, y int) uint8 {
-		level := uint8(uint32(x) * 255 / (frameEdge - 1))
-		if code&(1<<uint(y*8/frameEdge)) == 0 {
-			level = 255 - level
-		}
-		return level
-	}
-}
-
-// renderFrame fills a frameEdge square with the tint scaled by
-// brightness(x, y) at every pixel. Scaling only rescales the pattern, so the
-// perceived structure is the brightness function whatever the colour is.
-func renderFrame(tint color.RGBA, brightness func(x, y int) uint8) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, frameEdge, frameEdge))
-	for y := 0; y < frameEdge; y++ {
-		for x := 0; x < frameEdge; x++ {
-			level := uint32(brightness(x, y))
-			img.SetRGBA(x, y, color.RGBA{
-				R: uint8(uint32(tint.R) * level / 255),
-				G: uint8(uint32(tint.G) * level / 255),
-				B: uint8(uint32(tint.B) * level / 255),
-				A: 255,
-			})
-		}
-	}
-	return img
-}
-
-// encodeFrame JPEG-encodes a tinted grayscale ramp built by renderFrame.
-func encodeFrame(t *testing.T, tint color.RGBA, brightness func(x, y int) uint8) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, renderFrame(tint, brightness), nil); err != nil {
-		t.Fatalf("encode frame: %v", err)
-	}
-	return buf.Bytes()
-}
-
-// encodeFramePNG is the lossless twin of encodeFrame: single-pixel impulses
-// survive into the decoded image instead of being smoothed away.
-func encodeFramePNG(t *testing.T, tint color.RGBA, brightness func(x, y int) uint8) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, renderFrame(tint, brightness)); err != nil {
-		t.Fatalf("encode png: %v", err)
-	}
-	return buf.Bytes()
-}
-
-// writeFrames 把合成帧写进 t.TempDir(), 返回路径(按输入顺序)。
-func writeFrames(t *testing.T, frames [][]byte) []string {
-	t.Helper()
-	dir := t.TempDir()
-	paths := make([]string, 0, len(frames))
-	for i, f := range frames {
-		p := filepath.Join(dir, fmt.Sprintf("frame_%04d.jpg", i))
-		if err := os.WriteFile(p, f, 0o644); err != nil {
-			t.Fatalf("write frame: %v", err)
-		}
-		paths = append(paths, p)
-	}
-	return paths
-}
-
-var (
-	tintRed   = color.RGBA{R: 255, A: 255}
-	tintBlue  = color.RGBA{B: 255, A: 255}
-	tintGreen = color.RGBA{G: 255, A: 255}
-	tintGray  = color.RGBA{R: 255, G: 255, B: 255, A: 255}
-)
-
-func TestFilterSimilarFrames_DropsNearDuplicates(t *testing.T) {
-	// 纯红、纯红(微噪 1 像素)、纯蓝、纯蓝、纯绿 → 保留 3 帧(红/蓝/绿)。
-	plain := bandBrightness(0b0000_1111)
-	noisy := func(x, y int) uint8 {
-		if x == 30 && y == 32 {
-			return 255
-		}
-		return plain(x, y)
-	}
-	blue := bandBrightness(0b1111_0000)
-	green := bandBrightness(0b0011_0011)
-
-	frames := [][]byte{
-		encodeFrame(t, tintRed, plain),
-		encodeFrame(t, tintRed, noisy),
-		encodeFrame(t, tintBlue, blue),
-		encodeFrame(t, tintBlue, blue),
-		encodeFrame(t, tintGreen, green),
-	}
-	if bytes.Equal(frames[0], frames[1]) {
-		t.Fatal("the noisy frame must differ in bytes from the first one")
+// TestFilterSimilarFrames_WordsDecodeFailureInChinese pins the adapter's only
+// job: pkg/imghash reports a neutral FrameError, the service layer names the
+// frame in the language the task log uses.
+func TestFilterSimilarFrames_WordsDecodeFailureInChinese(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "frame_0000.jpg")
+	if err := os.WriteFile(path, []byte("not an image"), 0o644); err != nil {
+		t.Fatalf("write frame: %v", err)
 	}
 
-	got, err := ai.FilterSimilarFrames(writeFrames(t, frames), 10, 10)
-	if err != nil {
-		t.Fatalf("FilterSimilarFrames: %v", err)
-	}
-	if len(got) != 3 {
-		t.Fatalf("kept %d frames, want 3 (red/blue/green): %v", len(got), frameLens(got))
-	}
-	for i, want := range []int{0, 2, 4} {
-		if !bytes.Equal(got[i], frames[want]) {
-			t.Errorf("kept frame %d is not input frame %d", i, want)
-		}
-	}
-}
-
-func TestFilterSimilarFrames_ImpulseNoiseOnSamplePointsIsStillDuplicate(t *testing.T) {
-	plain := bandBrightness(0b0000_1111)
-	// 旧 dHash 的 72 个最近邻采样坐标: x*(63)/8, y*(63)/7。
-	noisy := func(x, y int) uint8 {
-		onGrid := false
-		for gx := 0; gx < 9; gx++ {
-			for gy := 0; gy < 8; gy++ {
-				if x == gx*63/8 && y == gy*63/7 {
-					onGrid = true
-				}
-			}
-		}
-		if onGrid {
-			if plain(x, y) < 128 {
-				return 255
-			}
-			return 0
-		}
-		return plain(x, y)
-	}
-	// PNG 无损: 脉冲原样保留, 旧单点哈希必翻位; box 平均稀释 ~1/56, 梯度符号不变。
-	frames := [][]byte{encodeFramePNG(t, tintRed, plain), encodeFramePNG(t, tintRed, noisy)}
-	got, err := ai.FilterSimilarFrames(writeFrames(t, frames), 10, 10)
-	if err != nil {
-		t.Fatalf("FilterSimilarFrames: %v", err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("保留 %d 帧, want 1: 采样点脉冲噪声不该骗过区域平均哈希", len(got))
-	}
-}
-
-func TestFilterSimilarFrames_AlwaysKeepsFirstAndCapsAtMax(t *testing.T) {
-	// 8 帧互不相同 → threshold=10, maxFrames=3 → 恰好 3 帧, 且第 1 帧等于输入第 1 帧。
-	frames := make([][]byte, 0, 8)
-	for start := 0; start < 8; start++ {
-		code := uint8(0b0000_1111<<uint(start)) | uint8(0b0000_1111>>(8-uint(start)))
-		frames = append(frames, encodeFrame(t, tintGray, bandBrightness(code)))
-	}
-
-	// The eight codes are rotations of the same four bands, so any two of them
-	// differ in at least two bands, i.e. in 16 of the 64 hash bits: the filter
-	// would keep all eight and only maxFrames stops it at 3.
-	got, err := ai.FilterSimilarFrames(writeFrames(t, frames), 10, 3)
-	if err != nil {
-		t.Fatalf("FilterSimilarFrames: %v", err)
-	}
-	if len(got) != 3 {
-		t.Fatalf("kept %d frames, want the 3 of maxFrames: %v", len(got), frameLens(got))
-	}
-	if !bytes.Equal(got[0], frames[0]) {
-		t.Error("the first frame must always be kept")
-	}
-
-	// 单帧输入 → 原样返回 1 帧。
-	one, err := ai.FilterSimilarFrames(writeFrames(t, frames[:1]), 10, 3)
-	if err != nil {
-		t.Fatalf("FilterSimilarFrames(single): %v", err)
-	}
-	if len(one) != 1 || !bytes.Equal(one[0], frames[0]) {
-		t.Fatalf("kept %d frames for a single-frame input, want that frame back", len(one))
-	}
-
-	// 空输入 → 返回空、无 error。
-	none, err := ai.FilterSimilarFrames([]string{}, 10, 3)
-	if err != nil {
-		t.Fatalf("FilterSimilarFrames(empty): %v", err)
-	}
-	if len(none) != 0 {
-		t.Fatalf("kept %d frames for empty input, want 0", len(none))
-	}
-
-	// 8 帧全互异、maxFrames=3 → thinUniform(8,3)=[0,3,7]: 薄化取的是全片
-	// 均匀位置(含首尾), 不是前 3 帧, 否则远端场景永远进不了模型。
-	if !bytes.Equal(got[1], frames[3]) {
-		t.Error("薄化必须均匀覆盖: 第 2 个保留帧应是输入第 4 帧")
-	}
-	if !bytes.Equal(got[2], frames[7]) {
-		t.Error("薄化必须覆盖尾帧: 第 3 个保留帧应是输入第 8 帧")
-	}
-}
-
-func TestFilterSimilarFrames_SceneReturnIsDedupedAgainstAllKept(t *testing.T) {
-	// A→B→A: 第三个帧与「最后保留帧」B 距离大, 但与更早的 A 相同 → 必须丢弃。
-	red := encodeFrame(t, tintRed, bandBrightness(0b0000_1111))
-	blue := encodeFrame(t, tintBlue, bandBrightness(0b1111_0000))
-	got, err := ai.FilterSimilarFrames(writeFrames(t, [][]byte{red, blue, red}), 10, 10)
-	if err != nil {
-		t.Fatalf("FilterSimilarFrames: %v", err)
-	}
-	if len(got) != 2 {
-		t.Fatalf("保留 %d 帧, want 2 (A/B, 切回的 A 被去重)", len(got))
-	}
-}
-
-func TestFilterSimilarFrames_RejectsUndecodableFrame(t *testing.T) {
-	// 不可解码的帧文件 → 返回 error。
-	got, err := ai.FilterSimilarFrames(writeFrames(t, [][]byte{[]byte("not an image")}), 10, 10)
+	got, err := ai.FilterSimilarFrames([]string{path}, 10, 10)
 	if err == nil {
 		t.Fatalf("undecodable frame kept %d frames with no error, want an error", len(got))
 	}
 	if got != nil {
-		t.Errorf("frames = %v, want nil next to an error", frameLens(got))
+		t.Errorf("frames = %d, want nil next to an error", len(got))
+	}
+	if !strings.Contains(err.Error(), "第 1 帧解码失败") {
+		t.Errorf("error %q, want it to name 第 1 帧解码失败", err)
 	}
 }
 
@@ -252,14 +44,4 @@ func TestFFmpegExtractor_MissingBinaryOrZeroFrames(t *testing.T) {
 	if extracted != nil {
 		t.Errorf("extracted = %v, want nil next to an error", extracted)
 	}
-}
-
-// frameLens summarises a result for a failure message without dumping image
-// bytes into the test log.
-func frameLens(frames [][]byte) []int {
-	lens := make([]int, 0, len(frames))
-	for _, frame := range frames {
-		lens = append(lens, len(frame))
-	}
-	return lens
 }

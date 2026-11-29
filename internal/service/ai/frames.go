@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/XingfenD/tag_file/pkg/imghash"
 )
 
 // sceneCutThreshold is the ffmpeg scene-detection score that counts as a hard
@@ -226,7 +228,7 @@ func (e *ffmpegExtractor) Extract(ctx context.Context, videoPath string, interva
 	// produced more candidates, thinUniform keeps the first and the last and
 	// samples the rest evenly, so thinning never drops coverage at either end.
 	if budget := maxFrames * 10; len(times) > budget {
-		idx := thinUniform(len(times), budget)
+		idx := imghash.ThinUniform(len(times), budget)
 		thinned := make([]float64, len(idx))
 		for i, j := range idx {
 			thinned[i] = times[j]
