@@ -420,6 +420,20 @@
   /* ── Search Results ── */
   .result-item { padding: 14px 0; border-bottom: 1px solid var(--border-light); }
   .result-head { display: flex; align-items: center; gap: 8px; }
+  /* 缩略图网格：每个结果一张小卡，列表态仍是分隔线堆叠。 */
+  .result-list.result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 12px;
+  }
+  .result-grid .result-item {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .result-grid .file-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .result-item:last-child { border-bottom: none; }
   .result-item .file-name { font-family: var(--font-sans); font-size: var(--text-lg); font-weight: 600; color: var(--ink); }
   .result-item .file-meta { font-size: var(--text-xs); color: var(--ink-muted); margin-top: 3px; font-family: var(--font-mono); }

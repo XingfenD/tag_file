@@ -37,10 +37,17 @@
 <div id="search-results">
     <!-- 结果区只有一块面板：没搜、没命中、有命中都在同一个容器里换内容 -->
     <div class="card">
-        <h3 class="card-title" x-show="searched && results.length > 0"
-            x-text="'搜索结果 (' + pagination.total + ' 个文件)'"></h3>
+        <div class="card-header">
+            <h3 class="card-title" x-show="searched && results.length > 0"
+                x-text="'搜索结果 (' + pagination.total + ' 个文件)'"></h3>
+            <div class="segmented" id="result-view-toggle" x-show="searched && results.length > 0">
+                <button type="button" :class="{active: resultView === 'list'}" @click="setResultView('list')">列表</button>
+                <button type="button" :class="{active: resultView === 'grid'}" @click="setResultView('grid')">缩略图</button>
+            </div>
+        </div>
         {{template "empty" (dict "Text" "添加条件开始搜索" "Icon" "search" "Show" "!searched")}}
         {{template "empty" (dict "Text" "未找到匹配文件" "Icon" "search" "Hint" "尝试调整搜索条件" "Show" "searched && results.length === 0")}}
+        <div class="result-list" :class="{'result-grid': resultView === 'grid'}">
         <template x-for="item in results" :key="item.file.id">
             <div class="result-item">
                 <div class="result-head">
@@ -56,6 +63,7 @@
                 </div>
             </div>
         </template>
+        </div>
         {{template "pager" (dict "P" "pagination" "Fn" "doSearch")}}
     </div>
 </div>

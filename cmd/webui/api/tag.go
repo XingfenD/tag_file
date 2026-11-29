@@ -15,6 +15,7 @@ type TagItem struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
 	CID  uint   `json:"cid"`
+	Desc string `json:"desc"`
 }
 
 // TagTreeItem is a recursive JSON representation for tag tree views.
@@ -113,6 +114,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 			Name: t.TagName,
 			Path: paths[t.TagID],
 			CID:  t.CategoryID,
+			Desc: t.Description,
 		}
 	}
 	sort.Slice(tagItems, func(i, j int) bool {

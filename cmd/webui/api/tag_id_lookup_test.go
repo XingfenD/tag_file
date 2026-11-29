@@ -105,3 +105,26 @@ func pagedItems(out map[string]any) ([]any, bool) {
 	items, ok := out["items"].([]any)
 	return items, ok
 }
+
+// The flat tag list carries the description so the table can show and inline
+// edit it without a second per-row request.
+func TestListTagsFlatIncludesDescription(t *testing.T) {
+	r := newTestEngine(t)
+	seedFixture(t, "a.txt")
+	if code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=described&description=%E8%AF%B4%E6%98%8E"); code != 200 || out["ok"] != true {
+		t.Fatalf("add tag: %d %v", code, out)
+	}
+
+	_, out := doRequest(t, r, "GET", "/api/tags?view=flat&all=1", "")
+	items, _ := out["items"].([]any)
+	for _, raw := range items {
+		item, _ := raw.(map[string]any)
+		if item["name"] == "described" {
+			if item["desc"] != "说明" {
+				t.Fatalf("desc = %v, want 说明", item["desc"])
+			}
+			return
+		}
+	}
+	t.Fatal("described tag missing from the list")
+}

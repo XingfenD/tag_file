@@ -86,6 +86,7 @@ document.addEventListener('alpine:init', function() {
       results: [],
       pagination: {},
       history: [],
+      resultView: 'list',
 
       init: function() {
         var self = this;
@@ -139,6 +140,30 @@ document.addEventListener('alpine:init', function() {
         });
         this.loadHistory();
         this.fetchAllTags();
+        this.restoreFromUrl();
+      },
+
+      /* 搜索条件与视图写回 URL：刷新保留、复制链接可分享。 */
+      syncUrl: function() {
+        var state = { query: this._lastQuery || this.buildQuery(), view: this.resultView };
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', window.location.pathname + '?q=' + encodeSearchState(state));
+        }
+      },
+
+      restoreFromUrl: function() {
+        if (!window.location || !window.location.search) return;
+        var raw = new URLSearchParams(window.location.search).get('q');
+        var state = decodeSearchState(raw);
+        if (!state) return;
+        if (state.view === 'grid' || state.view === 'list') this.resultView = state.view;
+        this.useHistory({ query: state.query });
+        this.doSearch(1);
+      },
+
+      setResultView: function(v) {
+        this.resultView = v === 'grid' ? 'grid' : 'list';
+        if (this.searched) this.syncUrl();
       },
 
       fetchAllTags: async function() {
@@ -370,6 +395,7 @@ document.addEventListener('alpine:init', function() {
         }
         this.page = page || 1;
         this._lastQuery = query;
+        this.syncUrl();
         await loadPaged(this, SEARCH_SPEC, false);
       },
 

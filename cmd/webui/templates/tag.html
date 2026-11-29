@@ -84,7 +84,7 @@
                                             </template>
                                             <a href="#" class="btn btn-ghost btn-xs ml-hair" @click.prevent="addTagValueModal(item.name)">+</a>
                                         </td>
-                                        <td class="tag-desc" data-label="描述">—</td>
+                                        <td class="tag-desc" data-label="描述">{{template "inlineEditCell" (dict "Value" "item.desc || ''" "OnSave" "(v) => saveTagDescription(item, v)" "Placeholder" "添加描述")}}</td>
                                         <td data-label="操作"><span class="col-actions-inner">
                                             <button class="btn btn-default btn-sm" @click="editFlatTag(item)">编辑</button>
                                             <button class="btn btn-danger btn-sm" @click="deleteTag(item.id, item.name)">删除</button>

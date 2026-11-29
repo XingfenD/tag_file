@@ -15,6 +15,9 @@ document.addEventListener('alpine:init', function() {
       tree: [],
       flatItems: [],
       pagination: {},
+      /* 侧栏计数来自未过滤的树，避免选中分类后其他分类被过滤结果清零。 */
+      sideCounts: {},
+      sideTotal: 0,
       valuesMap: {},
       collapsed: {},
       loading: true,
@@ -57,17 +60,33 @@ document.addEventListener('alpine:init', function() {
         return all.filter(function(t) { return t.cid === catID; });
       },
 
-      sidebarItems: function() {
+      updateSideCounts: function(tree) {
         var counts = {};
+        var total = 0;
         (function walk(items) {
-          items.forEach(function(item) {
+          (items || []).forEach(function(item) {
             counts[item.tag.cid] = (counts[item.tag.cid] || 0) + 1;
+            total++;
             if (item.children) walk(item.children);
           });
-        })(this.tree);
-        var total = 0;
-        for (var k in counts) total += counts[k];
-        var list = [{ id: '', name: '全部', count: total }];
+        })(tree);
+        this.sideCounts = counts;
+        this.sideTotal = total;
+      },
+
+      /* 过滤视图下的变更也要回写侧栏：单独取一次未过滤的树。 */
+      reloadSideCounts: async function() {
+        try {
+          var data = await API.get('/api/tags?view=tree');
+          if (data.ok && data.view === 'tree') this.updateSideCounts(data.tree || []);
+        } catch (e) {
+          /* 计数只是辅助信息，失败不打断主视图。 */
+        }
+      },
+
+      sidebarItems: function() {
+        var counts = this.sideCounts || {};
+        var list = [{ id: '', name: '全部', count: this.sideTotal || 0 }];
         this.categories.forEach(function(c) {
           list.push({ id: c.id, name: c.name, count: counts[c.id] || 0 });
         });
@@ -88,6 +107,29 @@ document.addEventListener('alpine:init', function() {
         this.$watch('tree', () => this.afterTreeRender());
         this.$watch('valuesMap', () => this.afterTreeRender());
         this.loadInitial();
+      },
+
+      saveTagDescription: async function(item, value) {
+        var resp = await API.put('/api/tags/' + item.id, {
+          tag_name: item.name,
+          description: String(value == null ? '' : value).trim()
+        });
+        reportResultOrThrow(resp, '描述已更新', '更新失败');
+        this.refresh();
+      },
+
+      /* 拖拽悬停折叠节点：停留 500ms 自动展开，避免为了放进子级先松手。 */
+      _scheduleExpand: function(tagID) {
+        var self = this;
+        if (this._expandTimer) clearTimeout(this._expandTimer);
+        this._expandTimer = null;
+        if (!tagID || !this.collapsed[tagID]) return;
+        this._expandTimer = setTimeout(function() {
+          if (self.collapsed[tagID]) {
+            delete self.collapsed[tagID];
+            self.collapsed = Object.assign({}, self.collapsed);
+          }
+        }, 500);
       },
 
       toggleCollapse: function(tagID) {
@@ -138,6 +180,8 @@ document.addEventListener('alpine:init', function() {
           if (!data.ok) { this.error = data.msg || '加载失败'; return; }
           this.error = '';
           if (data.view === 'tree') {
+            if (!this.category && !this.query) this.updateSideCounts(data.tree || []);
+            else this.reloadSideCounts();
             this.tree = data.tree || [];
             this.flatItems = [];
             if (!this._initialized) {
@@ -327,8 +371,10 @@ document.addEventListener('alpine:init', function() {
           if (node && node !== self._dragSrc && !self._dragSrc.contains(node)) {
             node.classList.add('drag-target');
             self._dragTarget = { type: 'node', el: node };
+            self._scheduleExpand(parseInt(node.getAttribute('data-tag-id'), 10));
           } else {
             self._dragTarget = null;
+            self._scheduleExpand(0);
           }
         };
         document.addEventListener('pointermove', this._dragMove);
@@ -336,6 +382,7 @@ document.addEventListener('alpine:init', function() {
 
       onDragEnd: function(evt) {
         document.removeEventListener('pointermove', this._dragMove);
+        if (this._expandTimer) { clearTimeout(this._expandTimer); this._expandTimer = null; }
         this.clearDragUI();
 
         var srcNode = evt.item;

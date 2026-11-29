@@ -162,6 +162,22 @@
      吸顶标题），点条目滚到卡片，卡片带 scroll-margin-top 不被标题压住。
      窄屏堆叠时侧栏整体隐去——单列页里目录没有落点可言。 */
   .config-layout > .config-content { flex: 1; min-width: 0; }
+  .config-filter { margin-bottom: 14px; }
+  .config-filter input {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--glass-bg);
+    color: var(--ink);
+    font-size: var(--text-md);
+  }
+  /* 未保存点：与非法计数徽章并排，保存后随 refreshed 字段消失。 */
+  .nav-dirty {
+    width: 7px; height: 7px; flex: none;
+    border-radius: 50%;
+    background: var(--warning);
+  }
   .config-load-guard { flex-basis: 100%; }
   .config-layout .dir-sidebar {
     position: sticky;

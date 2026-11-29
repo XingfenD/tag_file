@@ -17,6 +17,8 @@ document.addEventListener('alpine:init', function() {
       scanning: false,
       importing: false,
       importPath: '',
+      toolsOpen: false,
+      treeFilter: 'all',
       sortField: 'name',
       sortOrder: 'asc',
 
@@ -32,6 +34,10 @@ document.addEventListener('alpine:init', function() {
 
       /* sortControls 组件的 onChange 落点：镜像回页面属性供组件闭包读取。
          存储写入与 orderLabelHtml 文案都由组件负责。 */
+      toggleTools: function() { this.toolsOpen = !this.toolsOpen; },
+
+      setTreeFilter: function(f) { this.treeFilter = f; },
+
       applySort: function(field, order) {
         this.sortField = field;
         this.sortOrder = order;
