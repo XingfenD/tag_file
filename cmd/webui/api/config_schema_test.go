@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	// 空导入只为让 scan 组在本测试进程注册：newTestEngine 只 import ai，不带 bootstrap，
-	// 不引入这条 import 链，TestConfigSchemaShapeAndValues 就看不到 scan_exclude。
-	_ "github.com/XingfenD/tag_file/internal/bootstrap"
+	// 空导入只为让 scan 组在本测试进程注册：scan_exclude 的块声明由 file 服务
+	// 包携带，不引入这条 import 链，TestConfigSchemaShapeAndValues 就看不到它。
+	_ "github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/config/schema"
 	"gorm.io/gorm"

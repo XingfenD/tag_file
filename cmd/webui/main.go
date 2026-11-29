@@ -77,6 +77,7 @@ var rootCmd = &cobra.Command{
 		}
 
 		a := app.New(storage.GetDB())
+		a.Boot(bootstrap.LedgerPath())
 		cs, ts, fSvc, ss, cfs, es, aiService := a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI
 
 		s := handlers.NewServer(pages)
@@ -88,8 +89,6 @@ var rootCmd = &cobra.Command{
 		gin.SetMode(gin.ReleaseMode)
 		r := gin.New()
 		r.Use(gin.Logger(), gin.Recovery())
-
-		r.HTMLRender = handlers.NewTemplateRenderer(pages)
 
 		staticSub, _ := fs.Sub(staticFS, "static")
 		r.StaticFS("/static", http.FS(staticSub))

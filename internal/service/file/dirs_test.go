@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/pkg/storage"
 )
 
 func mkdir(t *testing.T, rel string) {
@@ -22,7 +21,7 @@ func setScanExclude(t *testing.T, patterns ...string) {
 	if err != nil {
 		t.Fatalf("marshal patterns: %v", err)
 	}
-	if err := storage.GetDB().Model(&model.Config{}).
+	if err := wsApp.DB.Model(&model.Config{}).
 		Where("config_name = ?", "scan_exclude").
 		Update("config_value", string(data)).Error; err != nil {
 		t.Fatalf("update scan_exclude: %v", err)

@@ -6,7 +6,6 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/file"
-	"github.com/XingfenD/tag_file/pkg/storage"
 )
 
 // seedFile writes a file row directly so the tag counter and done flag can be
@@ -21,7 +20,7 @@ func seedFile(t *testing.T, path string, tagCnt int, done bool) *model.File {
 		TagCnt:   tagCnt,
 		TagDone:  done,
 	}
-	if err := storage.GetDB().Create(f).Error; err != nil {
+	if err := wsApp.DB.Create(f).Error; err != nil {
 		t.Fatal(err)
 	}
 	return f

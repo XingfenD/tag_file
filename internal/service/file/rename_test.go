@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/pkg/storage"
 )
 
 // newName is joined straight onto the file's directory, so a name carrying a
@@ -38,7 +37,7 @@ func TestRenameFile_RejectsPathSeparators(t *testing.T) {
 	}
 
 	var got model.File
-	if err := storage.GetDB().First(&got, f.FileID).Error; err != nil {
+	if err := wsApp.DB.First(&got, f.FileID).Error; err != nil {
 		t.Fatalf("reload file: %v", err)
 	}
 	if got.FilePath != "a.txt" || got.FileName != "a.txt" {

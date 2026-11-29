@@ -5,6 +5,8 @@
 package app
 
 import (
+	"log"
+
 	"github.com/XingfenD/tag_file/internal/service/ai"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
@@ -79,5 +81,21 @@ func New(db *gorm.DB) *App {
 		FileRepo:     fileRepo,
 		TagRepo:      tagRepo,
 		TagGroupRepo: tagGroupRepo,
+	}
+}
+
+// Boot runs the best-effort startup hooks over an already-migrated database:
+// the frame-interval data migration, config default seeding, and stored
+// file-type repair. Each failure is logged and startup continues — none of
+// them can leave the database in a state worth refusing to serve over.
+func (a *App) Boot(ledgerPath string) {
+	if err := ai.MigrateFrameIntervalStorage(a.DB, ledgerPath); err != nil {
+		log.Printf("[app] config migration failed, continuing startup: %v", err)
+	}
+	if err := a.Config.SeedDefaults(); err != nil {
+		log.Printf("[app] seed defaults failed, continuing startup: %v", err)
+	}
+	if err := fileSvc.RepairFileTypes(a.DB); err != nil {
+		log.Printf("[app] file-type repair failed, continuing startup: %v", err)
 	}
 }

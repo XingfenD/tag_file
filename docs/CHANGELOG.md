@@ -6,6 +6,8 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Changed / 变更
 
+- Startup hooks move from `bootstrap.InitDB` to `app.Boot` (with `config.Service.SeedDefaults` and `ai.MigrateFrameIntervalStorage`), the scan config block registers from the `file` service, and bootstrap no longer imports the service layer.
+- 启动钩子从 `bootstrap.InitDB` 迁入 `app.Boot`（配套 `config.Service.SeedDefaults` 与 `ai.MigrateFrameIntervalStorage`），scan 配置块改由 file 服务注册，bootstrap 不再依赖 service 层。
 - Repositories take `*gorm.DB` and services take their dependencies through constructors; `internal/app.New` wires the whole graph for both binaries, CLI commands are built by `NewCmd(a)` factories, and tests use `internal/testdb`.
 - 仓储经构造器接收 `*gorm.DB`、服务经构造器接收依赖；`internal/app.New` 为 CLI 与 WebUI 统一装配服务图，CLI 命令改为 `NewCmd(a)` 工厂构建，测试改用 `internal/testdb`。
 

@@ -1,10 +1,16 @@
-package bootstrap
+package file
 
 import (
 	"encoding/json"
 
 	"github.com/XingfenD/tag_file/internal/service/config/schema"
 )
+
+var defaultExcludePatterns = []string{
+	`^\$RECYCLE\.BIN$`,
+	`^System Volume Information$`,
+	`^\.`,
+}
 
 // 扫描相关配置键的块注册。Default 由 defaultExcludePatterns 序列化而来，
 // 种子播种与设置页读取都取这里的声明，避免两处各写一份排除规则。

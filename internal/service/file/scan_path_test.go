@@ -6,31 +6,31 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
-	"github.com/XingfenD/tag_file/internal/bootstrap"
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/file"
-	"github.com/XingfenD/tag_file/pkg/storage"
+	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
-// workspaceSvc wires a service graph onto the database setupWorkspace opened,
-// the same way both binaries wire theirs.
+// wsApp is the service graph setupWorkspace wires over the workspace's own
+// database, the same way both binaries wire theirs.
+var wsApp *app.App
+
+// workspaceSvc returns the file service of that graph.
 func workspaceSvc(t *testing.T) *file.Service {
 	t.Helper()
-	return app.New(storage.GetDB()).File
+	return wsApp.File
 }
 
 // setupWorkspace turns a throwaway directory into the tagging workspace and
 // makes it the process working directory, which is the basis every stored
-// file_path is resolved against.
+// file_path is resolved against. Boot runs here for the same reason the
+// binaries run it: the seeded scan_exclude patterns have to be in play.
 func setupWorkspace(t *testing.T) string {
 	t.Helper()
 	ws := t.TempDir()
 	t.Chdir(ws)
-	// Goes through the same entry point both binaries use, so the seeded
-	// scan_exclude patterns are in play.
-	if err := bootstrap.InitDB(); err != nil {
-		t.Fatalf("init db: %v", err)
-	}
+	wsApp = app.New(testdb.New(t))
+	wsApp.Boot(filepath.Join(t.TempDir(), "config_migrations"))
 	return ws
 }
 
@@ -48,7 +48,7 @@ func touch(t *testing.T, rel string) {
 func storedPaths(t *testing.T) []string {
 	t.Helper()
 	var paths []string
-	if err := storage.GetDB().Model(&model.File{}).Order("file_path").Pluck("file_path", &paths).Error; err != nil {
+	if err := wsApp.DB.Model(&model.File{}).Order("file_path").Pluck("file_path", &paths).Error; err != nil {
 		t.Fatalf("pluck paths: %v", err)
 	}
 	return paths
