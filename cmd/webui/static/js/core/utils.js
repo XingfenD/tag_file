@@ -38,6 +38,25 @@ function iconForMime(mimeType) {
   return 'file';
 }
 
+/* 媒体缩略图原语：图片文件给懒加载的 raw 预览，其余类型回退到类型图标。
+   名称与 MIME 都可传：带顶层 type/ 前缀的按 MIME 判，否则按扩展名判。
+   id 为 0（未索引/无 raw）时绝不发请求。 */
+function fileThumbHtml(id, mimeOrName, cls) {
+  var value = String(mimeOrName || '');
+  var kind = /^(image|video|audio|application|text|font|model)\//.test(value)
+    ? iconForMime(value)
+    : iconForName(value);
+  var wrap = 'file-thumb' + (cls ? ' ' + cls : '');
+  if (kind === 'image' && id) {
+    return '<span class="' + wrap + '">' +
+      iconHtml('image') +
+      '<img class="file-thumb-img" loading="lazy" alt="" src="/api/files/raw/' + id + '"' +
+      ' onerror="this.remove()">' +
+      '</span>';
+  }
+  return '<span class="' + wrap + '">' + iconHtml(kind) + '</span>';
+}
+
 function iconForName(name) {
   if (!name) return 'file';
   var parts = name.split('.');
@@ -132,7 +151,7 @@ function confirmDelete(msg, url, opts) {
     API.del(url).then(function(d) {
       if (reportResult(d, opts.okMsg || '', opts.failMsg || '', opts.okType || 'info') && opts.onOk) opts.onOk();
     }).catch(API.onError);
-  }, null, opts.name);
+  }, null, opts.name, opts.confirm);
 }
 
 /* 行内编辑的 onSave 需要 throw 语义触发回滚，reportResult 只回布尔。 */

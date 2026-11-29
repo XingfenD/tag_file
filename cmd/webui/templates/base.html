@@ -64,7 +64,7 @@
     </div>
     <div class="modal-overlay" id="confirm-modal" x-data :class="$store.confirm.active && 'active'" @click.self="$store.confirm.cancel()">
         <div class="modal">
-            <div class="modal-title">确认操作</div>
+            <div class="modal-title" x-text="$store.confirm.title"></div>
             <div class="modal-body">
                 <template x-for="(seg, si) in $store.confirm.segments()" :key="si">
                     <span :class="seg.em ? 'entity-chip' : ''" x-text="seg.text"></span>
@@ -72,7 +72,8 @@
             </div>
             <div class="modal-actions">
                 <button class="btn btn-default" id="confirm-cancel" @click="$store.confirm.cancel()">取消</button>
-                <button class="btn btn-danger" id="confirm-ok" @click="$store.confirm.ok()">确认</button>
+                <button class="btn" :class="$store.confirm.variant === 'primary' ? 'btn-primary' : 'btn-danger'"
+                        id="confirm-ok" x-text="$store.confirm.confirmText" @click="$store.confirm.ok()"></button>
             </div>
         </div>
     </div>

@@ -124,7 +124,7 @@ document.addEventListener('alpine:init', function() {
         var nameHtml = n.indexed
           ? '<a href="' + fileDetailHref(n.path) + '">' + escHtml(n.name) + '</a>'
           : '<span style="color:var(--ink-muted)">' + escHtml(n.name) + '</span>';
-        var icon = n.indexed ? iconHtml(iconForName(n.name)) : '';
+        var icon = n.indexed ? fileThumbHtml(n.id, n.name, 'file-thumb-sm file-thumb-preview') : '';
         /* 勾选列归 cfg.picks：每行都留 .tree-pick 格，只有已索引媒体文件才有复选框——
            非媒体（音频、文档…）给了也只会被入队闸门跳过，未索引文件压根没有路径可入队。 */
         var pick = cfg.picks ? '<span class="tree-pick">' +

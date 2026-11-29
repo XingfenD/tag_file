@@ -294,7 +294,7 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         showConfirm('该文件已有 AI 结果，重新识别会丢弃尚未审核的建议，确定继续？', function() {
           self.submitAiTask(true);
-        });
+        }, null, '', { title: '重新识别', confirmText: '重新识别', variant: 'primary' });
       },
 
       submitAiTask: async function(force) {

@@ -43,7 +43,10 @@
         {{template "empty" (dict "Text" "未找到匹配文件" "Icon" "search" "Hint" "尝试调整搜索条件" "Show" "searched && results.length === 0")}}
         <template x-for="item in results" :key="item.file.id">
             <div class="result-item">
-                <a class="file-name" :href="'/files/detail/' + encodePath(item.file.path)" x-text="item.file.name"></a>
+                <div class="result-head">
+                    <span x-html="fileThumbHtml(item.file.id, item.file.type || item.file.name, 'file-thumb-sm file-thumb-preview')"></span>
+                    <a class="file-name" :href="'/files/detail/' + encodePath(item.file.path)" x-text="item.file.name"></a>
+                </div>
                 <div class="file-meta"
                      x-text="item.file.path + ' · ' + formatSize(item.file.size) + ' · ' + (item.file.type || '未知')"></div>
                 <div class="mt-sm flex-row gap-1">

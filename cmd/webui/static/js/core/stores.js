@@ -93,11 +93,20 @@ document.addEventListener('alpine:init', function() {
     active: false,
     msg: '',
     name: '',
+    title: '确认操作',
+    confirmText: '确认',
+    /* danger 是默认：删除类操作不该因为调用方忘了传参而变成安全色；
+       primary 供重新识别/恢复默认这类非破坏性确认使用。 */
+    variant: 'danger',
     onOk: null,
     onCancel: null,
-    show: function(msg, onOk, onCancel, name) {
+    show: function(msg, onOk, onCancel, name, opts) {
+      opts = opts || {};
       this.msg = msg;
       this.name = name || '';
+      this.title = opts.title || '确认操作';
+      this.confirmText = opts.confirmText || '确认';
+      this.variant = opts.variant === 'primary' ? 'primary' : 'danger';
       this.onOk = onOk || null;
       this.onCancel = onCancel || null;
       this.active = true;
@@ -193,7 +202,7 @@ document.addEventListener('alpine:init', function() {
 
 /* ── Compatibility wrappers (legacy pages until migrated) ── */
 window.showToast = function(msg, type) { Alpine.store('toast').show(msg, type); };
-window.showConfirm = function(msg, onOk, onCancel, name) { Alpine.store('confirm').show(msg, onOk, onCancel, name); };
+window.showConfirm = function(msg, onOk, onCancel, name, opts) { Alpine.store('confirm').show(msg, onOk, onCancel, name, opts); };
 window.Modal = {
   show: function(opts) { Alpine.store('modal').show(opts); },
   close: function() { Alpine.store('modal').close(); }
