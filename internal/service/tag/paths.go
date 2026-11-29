@@ -1,6 +1,8 @@
 package tag
 
 import (
+	"log"
+
 	"github.com/XingfenD/tag_file/internal/model"
 )
 
@@ -15,6 +17,7 @@ func (s *Service) TagPathsByIDs(ids []uint) map[uint]string {
 	}
 	tags, _, err := s.tagRepo.List().Exec()
 	if err != nil {
+		log.Printf("[tag] TagPathsByIDs: list tags: %v", err)
 		return nil
 	}
 	idToTag := make(map[uint]*model.Tag, len(tags))

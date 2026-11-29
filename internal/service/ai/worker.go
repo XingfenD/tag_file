@@ -65,7 +65,7 @@ func newWorkerCore() *workerCore {
 // StartWorker runs the restart sweep and launches the single recognition goroutine.
 //
 // One Service runs one worker at a time: the WebUI calls this once after the
-// database is open and StopWorker on shutdown (Task 11), and every test builds a
+// database is open and StopWorker on shutdown, and every test builds a
 // fresh Service. A start→stop→start sequence on one Service is supported — each
 // start creates its own run state — but starting a second time without stopping
 // the first still just replaces the run pointer and leaks the older goroutine;
@@ -103,7 +103,7 @@ func (s *Service) StartWorker() {
 // Shutdown stops at the task boundary: no new task is claimed once stop is
 // closed, and rows still queued at that moment stay queued for the next
 // StartWorker (the spec's 重启语义). A task already in flight is not cancelled:
-// it runs to its own end (the transport timeouts of Task 5 and Task 6 bound it)
+// it runs to its own end (the transport timeouts bound it)
 // and its suggestions are kept, because the state this pipeline refuses to leave
 // behind is exactly the half-written one.
 func (s *Service) StopWorker() {

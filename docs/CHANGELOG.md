@@ -8,8 +8,8 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 - The AI change broadcast moves to a reusable `internal/eventbus.Bus`, and worker lifecycle state (wake, run, live-task marker) groups into `workerCore` behind `Service.w`.
 - AI 变更广播改用可复用的 `internal/eventbus.Bus`，worker 生命周期状态（wake、run、在跑任务标记）收拢进 `Service.w` 持有的 `workerCore`。
-- Tag path building and tag name/id resolution move from webui api helpers and CLI code into `tag.Service.TagPathsByIDs`/`ResolveTagID`; a `cmd/cli` guard test forbids any `cmd/` import of the repository layer, and `app.App` no longer exports repository fields.
-- 标签路径拼接与标签名/ID 解析从 webui api 辅助函数和 CLI 代码下沉为 `tag.Service.TagPathsByIDs`/`ResolveTagID`；`cmd/cli` 守护测试禁止 cmd 层导入仓储包，`app.App` 不再导出仓储字段。
+- Tag path building and tag name/id resolution move from webui api helpers and CLI code into `tag.Service.TagPathsByIDs`/`ResolveTagID`; a `cmd/cli` guard test forbids any `cmd/` import of the repository layer, and `app.App` no longer exports repository fields. `TagPathsByIDs` logs the tag-list failure before falling back to the nil map.
+- 标签路径拼接与标签名/ID 解析从 webui api 辅助函数和 CLI 代码下沉为 `tag.Service.TagPathsByIDs`/`ResolveTagID`；`cmd/cli` 守护测试禁止 cmd 层导入仓储包，`app.App` 不再导出仓储字段；`TagPathsByIDs` 回落空路径表前先记录标签列表加载失败的日志。
 - AI providers resolve through one `providerRegistry` behind a flat `EndpointConfig`; `Settings.visionEndpoint`/`refineEndpoint` are the only per-stage field mappings, and label/check/client-build all read the registry.
 - AI provider 统一经 `providerRegistry` 解析为扁平 `EndpointConfig`：标签、空模型校验、客户端构造都读注册表，per-stage 字段映射只剩 `Settings.visionEndpoint`/`refineEndpoint` 两处。
 - Startup hooks move from `bootstrap.InitDB` to `app.Boot` (with `config.Service.SeedDefaults` and `ai.MigrateFrameIntervalStorage`), the scan config block registers from the `file` service, and bootstrap no longer imports the service layer.

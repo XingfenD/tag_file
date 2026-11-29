@@ -11,7 +11,8 @@ import (
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 )
 
-// Service is the Ollama vision auto-tagging service.
+// Service is the vision auto-tagging service, recognising through whichever
+// provider the settings select (Ollama, OpenAI, Anthropic).
 //
 // Extractor and Client and RefineClient are the exported seams to the outside
 // world (video frame extraction, the vision model, and the stage-two refine
@@ -47,7 +48,7 @@ type Service struct {
 	// previous task" and both create a task, which costs two model runs and two
 	// sets of duplicate pending proposals for one file. Nothing else in the
 	// process used to reach these methods concurrently — before the WebUI API
-	// (Task 11) only tests and the CLI did — but two browser tabs, one double
+	// only tests and the CLI did — but two browser tabs, one double
 	// click or one script now can. The worker needs no part of this lock: its
 	// ClaimNextQueued is an atomic update in the database, and an enqueue that
 	// reads a task mid queued→running transition sees an in-flight task either
