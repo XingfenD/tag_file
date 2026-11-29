@@ -30,7 +30,7 @@ func TestAllRoutes_RespondWithEnvelope(t *testing.T) {
 	searchQuery := `{"logic":"and","conditions":[{"type":"filename","op":"contains","value":"a"}]}`
 
 	// 删标签/分类的两条排在最后：它们会拆掉 fixture，让后续路由测不到业务逻辑。
-	// wantOK 只给 Task 1 的三条 DELETE 二次确认位：它们必须真的删成功，400 不算过。
+	// wantOK 只给三条 DELETE 二次确认位：它们必须真的删成功，400 不算过。
 	routes := []struct {
 		method, target, body string
 		wantOK               bool

@@ -29,7 +29,7 @@ type FileItem struct {
 
 // FileTreeNode represents a node in the filesystem tree.
 // AIStatus is only ever set on file leaves; a directory has no status of its
-// own (see the tree badge rules in Task 14).
+// own.
 type FileTreeNode struct {
 	Name      string          `json:"name"`
 	Path      string          `json:"path"`

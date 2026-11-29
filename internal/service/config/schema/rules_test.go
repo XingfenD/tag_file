@@ -318,7 +318,7 @@ func TestRuleChecks(t *testing.T) {
 	}
 }
 
-// TestCheckRuleKindsKnown 覆盖 spec §5.1 规则 6 的防御性检查：类型化分解下
+// TestCheckRuleKindsKnown 覆盖分解层的防御性检查：类型化分解下
 // 不可达，但「新增原语忘写注册表」时引擎绝不静默放行。
 func TestCheckRuleKindsKnown(t *testing.T) {
 	t.Run("值级未知 kind", func(t *testing.T) {

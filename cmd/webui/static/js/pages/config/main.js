@@ -16,7 +16,7 @@
      自行推导；条件字段按 show_if 序位分槽（buildLayout），切换控制键
      时字段原位互换、缺位槽由占位行撑高，其余项位置不动。 */
 
-/* 本地可执行的 validate 指令注册表（spec §4.4）。值级指令收到存储
+/* 本地可执行的 validate 指令注册表。值级指令收到存储
    形态串（Int 已换算回整数，边界在显示单位判定）；容器级指令
    （item_count / fixed_arity）收到行数组。失败文案不在此处——显示
    下发的 rule.message。 */
@@ -289,7 +289,7 @@ document.addEventListener('alpine:init', function() {
         return r ? (r.message || '') : '';
       },
 
-      /* ── 定点数换算（spec §6）── */
+      /* ── 定点数换算 ── */
 
       /* 存储整数 → 显示值：非整数存量（legacy/损坏 wire）原样展示，
          交服务端 invalid/invalid_reason 标记，前端不静默改写。 */

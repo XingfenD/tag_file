@@ -166,7 +166,7 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 			// in-flight newest task is answered with the same skip as in the
 			// normal mode and nothing at all is mutated: a second queued row
 			// would cost a second model call and a second set of pending
-			// suggestions (spec §8 item 6), and clearing the existing ones
+			// suggestions, and clearing the existing ones
 			// without replacing them would only lose work.
 			if task := latest[item.fileID]; task != nil && (task.Status == TaskQueued || task.Status == TaskRunning) {
 				result.Skipped = append(result.Skipped, SkippedFile{item.path, "已在队列中"})

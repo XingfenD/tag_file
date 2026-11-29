@@ -230,7 +230,7 @@ func TestFilterSimilarFrames_SceneReturnIsDedupedAgainstAllKept(t *testing.T) {
 }
 
 func TestFilterSimilarFrames_RejectsUndecodableFrame(t *testing.T) {
-	// 不可解码的帧文件 → 返回 error(Review Focus #4)。
+	// 不可解码的帧文件 → 返回 error。
 	got, err := ai.FilterSimilarFrames(writeFrames(t, [][]byte{[]byte("not an image")}), 10, 10)
 	if err == nil {
 		t.Fatalf("undecodable frame kept %d frames with no error, want an error", len(got))

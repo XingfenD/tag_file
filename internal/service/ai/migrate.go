@@ -23,10 +23,9 @@ const migrationFrameIntervalFixedPoint = "ai_frame_interval_fixedpoint_v1"
 
 // MigrateFrameIntervalStorage applies the one-time ai_frame_interval data
 // migration. The ledger file (one applied ID per line) is the sole idempotence
-// guard. The file-ledger design is mandated by spec §6 and is deliberately NOT
-// transactional with the row: a fully-safe in-DB migration table committed
-// atomically with the value would be the robust alternative, but the spec chose
-// the file ledger for simplicity.
+// guard. The file ledger is deliberately NOT transactional with the row: a
+// fully-safe in-DB migration table committed atomically with the value would
+// be the robust alternative, chosen against it for simplicity.
 //
 // Ordering is ledger-durable-before-apply: the ID is written and fsynced BEFORE
 // the converted value, so the "converted row but no durable ledger record"

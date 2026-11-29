@@ -175,7 +175,7 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 		t.Fatalf("ollama_url value = %v, want default", url["value"])
 	}
 
-	// 无参数规则（url）的 params 必须是 {} 而非 null（spec §9）。
+	// 无参数规则（url）的 params 必须是 {} 而非 null。
 	urlRule, ok := findRule(listOf(url, "rules"), "url")
 	if !ok {
 		t.Fatalf("ollama_url rules missing url: %v", url["rules"])

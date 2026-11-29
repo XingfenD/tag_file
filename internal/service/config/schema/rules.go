@@ -96,14 +96,14 @@ func init() {
 		RuleMultiline:  {Role: RoleRender, Widget: "textarea"},
 		RuleSecret: {
 			Role:   RoleBehavior,
-			Hint:   "已设置，留空不修改", // 现状写死在 config_field.html 的占位文案，收编进注册表
+			Hint:   "已设置，留空不修改",
 			Widget: "password",
-			// Check nil：secret 不产生校验语义；掩码与留空不覆盖由服务端强制（spec §8）。
+			// Check nil：secret 不产生校验语义；掩码与留空不覆盖由服务端强制。
 		},
 	}
 }
 
-// RulesOf 把类型化约束描述符分解为指令（spec §4.3）。声明层是 ergonomics，
+// RulesOf 把类型化约束描述符分解为指令。声明层是 ergonomics，
 // 指令才是引擎与协议。输出顺序稳定：先值类型内建指令与无渲染效果的校验
 // 指令，再按注册表优先级（secret > oneof > multiline）输出带 Widget 的指令
 // ——互斥组合已由 validateDescriptor 排除，优先级是防御性兜底。
@@ -237,7 +237,7 @@ func intRangeParams(c *IntConstraintDescriptor) map[string]string {
 	return params
 }
 
-// optionParam 是 oneof 指令 options 参数的 JSON 投影（小写键，spec §4.3）。
+// optionParam 是 oneof 指令 options 参数的 JSON 投影（小写键）。
 // Option 本体沿用声明层结构，不为此加 json tag。
 type optionParam struct {
 	Value string `json:"value"`
@@ -293,14 +293,13 @@ func renderMessage(def ruleDef, params map[string]string) string {
 
 // ruleError 用某原语自身的注册表条目按其参数渲染通用失败文案：Check 内不
 // 重写文案字面量，ruleDefs 仍是唯一出处。细分文案（url 各分支、item_count
-// 项数界限等 spec 认可的特例）不在模板里，留在各 Check 内。
+// 项数界限等引擎特例）不在模板里，留在各 Check 内。
 func ruleError(kind RuleKind, p map[string]string) error {
 	return errors.New(renderMessage(ruleDefs[kind], p))
 }
 
 // describeRuleRange 用区间写法描述 int_range 的合法范围（显示单位），排他
-// 边界用圆括号表示——语义与旧 describeRange（validate.go）一致，只是边界
-// 来源从 Field 换成指令 Params（字符串形式，序列化时已 formatNum）。
+// 边界用圆括号表示。边界来源是指令 Params（字符串形式，序列化时已 formatNum）。
 func describeRuleRange(p map[string]string) string {
 	min, hasMin := p["min"]
 	max, hasMax := p["max"]
@@ -347,7 +346,7 @@ func parseOptions(optionsJSON string) ([]optionParam, error) {
 	return opts, nil
 }
 
-// checkRuleKindsKnown 是 spec §5.1 规则 6 的防御性检查：分解出的每个 kind
+// checkRuleKindsKnown 是分解层的防御性检查：分解出的每个 kind
 // 必须在 ruleDefs 中。类型化声明下由构造保证成立，此处兜底「新增原语忘写
 // 注册表」的编程错误——引擎绝不静默放行未知 kind。
 func checkRuleKindsKnown(rs RuleSet) error {
@@ -474,9 +473,9 @@ func checkBool(p map[string]string, v string) error {
 }
 
 // parseStringArray 解析 JSON 字符串数组（存储形态，元素一律是字符串，
-// Int/Bool 元素也不例外——与现状 scan_exclude 行编辑器传输一致）。
-// JSON null 会 Unmarshal 成 nil 切片且不报错，必须显式拒绝：spec §5.2
-// 要求容器是字符串数组，放行 null 会静默清空排除列表等存量配置。
+// Int/Bool 元素也不例外——scan_exclude 行编辑器传输一致）。
+// JSON null 会 Unmarshal 成 nil 切片且不报错，必须显式拒绝：容器要求是
+// 字符串数组，放行 null 会静默清空排除列表等存量配置。
 func parseStringArray(value string) ([]string, error) {
 	var items []string
 	if err := json.Unmarshal([]byte(value), &items); err != nil || items == nil {
@@ -538,8 +537,7 @@ func parseIntParam(p map[string]string, key string) (int, bool) {
 }
 
 // formatNum 用最短无尾零写法序列化一个显示单位的浮点边界（如 1 → "1"、
-// 0.5 → "0.5"），供 int_range 指令的 min/max 参数使用。原住旧 validate.go，
-// 旧 Field 模型删除后这里成为唯一出处。
+// 0.5 → "0.5"），供 int_range 指令的 min/max 参数使用。
 func formatNum(v float64) string {
 	return strconv.FormatFloat(v, 'f', -1, 64)
 }

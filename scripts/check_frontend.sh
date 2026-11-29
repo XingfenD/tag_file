@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 前端安全网（Wave 0/5）：JS 语法门 + JS↔模板双向引用一致性 + partial 定义引用检查。
+# 前端安全网：JS 语法门 + JS↔模板双向引用一致性 + partial 定义引用检查。
 # 语法：node --check 逐文件（vendor 除外——压缩产物不归我们维护）。
 # 引用：模板里写的每个 /static/js/*.js 必须存在；static/js 下（vendor 除外）
 #       每个文件必须恰好被一个模板加载——0 个是死代码，>1 个说明加载契约漂了。

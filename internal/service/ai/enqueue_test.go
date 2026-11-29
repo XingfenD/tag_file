@@ -248,8 +248,8 @@ func TestEnqueuePaths_ForceClearsPendingAndRequeues(t *testing.T) {
 
 // Force re-recognises finished or failed work. A file whose newest task is
 // still in flight must be left completely untouched: a second queued row would
-// mean a second model call and a second set of pending proposals (spec §8
-// item 6), and clearing the existing ones without producing anything would just
+// mean a second model call and a second set of pending proposals, and
+// clearing the existing ones without producing anything would just
 // destroy them.
 func TestEnqueuePaths_ForceLeavesInFlightUntouched(t *testing.T) {
 	setupTestDB(t)

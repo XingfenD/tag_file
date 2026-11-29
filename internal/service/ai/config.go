@@ -50,10 +50,10 @@ const (
 // above, so both enums can never drift apart.
 const RefineOff = "off"
 
-// Default values as stored in the config table. bootstrap seeds a fresh
-// database from these and Settings falls back to them, so the two can never
-// disagree; an empty model of the active provider means "not configured" and
-// the recognition path reports it.
+// Default values as stored in the config table. config.Service.SeedDefaults
+// seeds a fresh database from these and Settings falls back to them, so the
+// two can never disagree; an empty model of the active provider means
+// "not configured" and the recognition path reports it.
 const (
 	DefaultProvider = ProviderOllama
 
@@ -80,7 +80,7 @@ const (
 // The stored wire is an integer n meaning n / 10^FrameIntervalShift seconds, so
 // Shift=1 turns the legacy seconds value "1" into the wire "10" (still 1.0s).
 // It lives here next to the key and default it scales: the declaration in
-// config_schema.go and the data migration in bootstrap both reference it.
+// config_schema.go and MigrateFrameIntervalStorage both reference it.
 const FrameIntervalShift = 1
 
 // Bounds of the numeric keys, both enforced through intSetting's logged

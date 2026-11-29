@@ -107,9 +107,9 @@ var rootCmd = &cobra.Command{
 		// r.Run blocks for the life of the process and this codebase has no
 		// signal handler, so the deferred StopWorker runs when the listener fails
 		// rather than on Ctrl-C; a killed process leaves its running row for the
-		// next start's sweep to mark 重启中断. That is the recovery Task 8 is built
-		// around, and StopWorker would not cancel an in-flight recognition anyway
-		// (worst case ffmpeg 120s + HTTP 180s).
+		// next start's sweep to mark 重启中断. That is the recovery the worker is
+		// built around, and StopWorker would not cancel an in-flight recognition
+		// anyway (worst case ffmpeg 120s + HTTP 180s).
 		aiService.StartWorker()
 		defer aiService.StopWorker()
 

@@ -120,7 +120,7 @@ func TestRegisterAIBlock(t *testing.T) {
 	}
 }
 
-// 两组 provider URL 的指令组都必须含 required 与 url（spec §10 映射）。
+// 两组 provider URL 的指令组都必须含 required 与 url。
 func TestRegisterAIProviderURLRules(t *testing.T) {
 	for _, key := range []string{
 		ai.KeyOllamaURL, ai.KeyOpenAIURL, ai.KeyAnthropicURL,

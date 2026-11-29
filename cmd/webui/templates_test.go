@@ -55,7 +55,7 @@ func TestEmptyPartial(t *testing.T) {
 }
 
 // inlineEditCell partial：Alpine 表达式经 html/template 属性转义后，浏览器实体还原
-// 必须原样交回 Alpine（Review Focus 4 的渲染侧哨兵）。
+// 必须原样交回 Alpine。
 func TestInlineEditCellPartial(t *testing.T) {
 	tmpl, err := template.New("t").Funcs(handlers.FuncMap).
 		ParseFS(templateFS, "templates/partials/inline_edit.html")

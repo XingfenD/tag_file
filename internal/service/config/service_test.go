@@ -59,7 +59,7 @@ func TestSetValidatesKnownKey(t *testing.T) {
 	if err := svc.Set("ai_frame_interval", "0"); err == nil {
 		t.Fatalf("Set(ai_frame_interval, 0) 应返回错误")
 	}
-	// 定点数传输一律整数：非整数 wire（"0.05"）必须被服务端拒绝（Review Focus 4）。
+	// 定点数传输一律整数：非整数 wire（"0.05"）必须被服务端拒绝。
 	if err := svc.Set("ai_frame_interval", "0.05"); err == nil {
 		t.Fatalf("Set(ai_frame_interval, 0.05) 非整数 wire 应返回错误")
 	}
@@ -69,7 +69,7 @@ func TestSetValidatesKnownKey(t *testing.T) {
 	if err := svc.Set("ollama_url", "no-scheme"); err == nil {
 		t.Fatalf("Set(ollama_url, no-scheme) 应返回错误")
 	}
-	// 空模型名是「未配置」的合法取值（Review Focus 1）。
+	// 空模型名是「未配置」的合法取值。
 	if err := svc.Set("ollama_model", ""); err != nil {
 		t.Fatalf("Set(ollama_model, \"\") 应通过: %v", err)
 	}
@@ -276,7 +276,7 @@ func TestSetGroupSkipsUntouchedSecret(t *testing.T) {
 		t.Fatalf("label 应写入 v，实际为 %q", got)
 	}
 
-	// 显式提交空串的 secret 同样视为「保持不变」（Review Focus 3）：密钥按协议
+	// 显式提交空串的 secret 同样视为「保持不变」：密钥按协议
 	// 从不回传，客户端只能交回空占位，空串绝不能抹掉已存密钥。
 	if err := svc.SetGroup("testsecret_group", map[string]string{"testsecret_key": "", "testsecret_label": "v"}); err != nil {
 		t.Fatalf("提交空串密钥的 SetGroup 应返回 nil: %v", err)

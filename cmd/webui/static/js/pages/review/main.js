@@ -475,7 +475,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── 逐条编辑 ──
-         标签名字段带自动补全：选中已有标签就是把建议合并到该标签（spec §6），
+         标签名字段带自动补全：选中已有标签就是把建议合并到该标签，
          因为 Approve 会按名复用已有标签而不是新建。 */
       editSuggestion: function(item) {
         var self = this;

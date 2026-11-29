@@ -244,8 +244,8 @@ func TestAISuggestionRepo_ListAndCountPending(t *testing.T) {
 		t.Fatalf("expected counts for 2 files, got %d entries", len(counts))
 	}
 
-	// Task 9 builds tags from Final* on approval, so these three columns must
-	// round-trip exactly as written and never hold an empty name
+	// Approval builds tags from the Final* columns, so these three columns must
+	// round-trip exactly as written and never hold an empty name.
 	written := items[0]
 	got, err := repo.FindSuggestion(written.SuggestionID)
 	if err != nil {

@@ -126,7 +126,7 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 		t.Errorf("标签树的分组顺序不对 (场景内容=%d, 户外 / 海滩=%d, 主体=%d, 人像=%d):\n----\n%s",
 			sceneAt, beachAt, subjectAt, portraitAt, tree)
 	}
-	// spec §「不要求模型给父标签、置信度、描述」: 这些字样只能出现在禁止项里。
+	// 模型不许被要求输出父标签、置信度、描述: 这些字样只能出现在禁止项里。
 	for _, want := range []string{"只输出 JSON", "置信度", "父标签"} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("prompt 缺少 %q:\n----\n%s", want, prompt)
@@ -465,7 +465,7 @@ func TestMatchTag_HitsOnlyWithinCategory(t *testing.T) {
 		t.Errorf(`matchTag("植物", "树") = (%v, %v), want a hit`, derefID(id), err)
 	}
 
-	// 模型编出来的分类不是失败, 是审核期的人工纠正项 (Review Focus #3)。
+	// 模型编出来的分类不是失败, 是审核期的人工纠正项。
 	if id, err = svc.matchTag("不存在", "猫"); id != nil || err != nil {
 		t.Errorf(`matchTag("不存在", "猫") = (%v, %v), want (nil, nil)`, derefID(id), err)
 	}

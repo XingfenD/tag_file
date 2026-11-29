@@ -275,7 +275,7 @@ func TestFFmpegExtractor_AdaptiveIntervalCoversTail(t *testing.T) {
 	// 10fps 的 PTS 上有浮点漂移(本机实测选中帧 n=[0,6,12,19,26,32,38,44,51,58],
 	// 链尾 5.8 而非纸面的 5.4), 且 mpeg4 存的是受限(limited)范围 Y, 解码拉伸成 RGB
 	// 后存储亮度超过 229 就饱和到 255——纸面链尾 5.4 也读不出 229。拉伸计算本身
-	// 由纯函数 TestAdaptiveInterval 钉死; 本测试(spec Review Focus #1)的职责是
+	// 由纯函数 TestAdaptiveInterval 钉死; 本测试的职责是
 	// 预算内的全片覆盖: 候选不多于预算、亮度随帧序严格递增(铺到全片且不乱序)、
 	// 尾帧覆盖到后段。
 	extracted, err := ai.NewFFmpegExtractor().Extract(context.Background(), videoPath, 0.1, 1)

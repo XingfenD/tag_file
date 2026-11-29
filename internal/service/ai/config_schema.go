@@ -2,7 +2,7 @@ package ai
 
 import "github.com/XingfenD/tag_file/internal/service/config/schema"
 
-// 本文件把 AI 识别用到的 21 个配置键登记进块注册表（spec §10 映射），供设置页
+// 本文件把 AI 识别用到的 21 个配置键登记进块注册表，供设置页
 // 与写入校验读取。默认值与边界都引用 config.go 里的常量：注册表只做声明，
 // 取值语义仍住在消费方，因此设置页展示的默认值和 Settings 的回落值不可能不一致。
 // ai_provider 是封闭枚举，per-provider 的地址/模型/密钥按它条件显隐；

@@ -246,15 +246,15 @@ func (s *Service) alreadyTagged(filePath string, tagID uint, tagValue string) (b
 // deterministic, and recorded in approved_tag_id as it is filed.
 //
 // A tag is only ever created through tagSvc.AddTag, the one path that enforces the
-// service-layer uniqueness rules (spec §7), with no description and no parent: the
-// model is not asked for either (spec §5) and inventing a hierarchy from a review
+// service-layer uniqueness rules, with no description and no parent: the
+// model is not asked for either, and inventing a hierarchy from a review
 // click is nobody's decision but the reviewer's. A missing category is reported as
 // the error the category lookup produced and is never created automatically —
 // categories are few, meaningful and hand-designed, and an approval that silently
 // added one would bury that in a batch result.
 //
 // It writes no preset value either: nothing on this path touches the TagValue
-// dictionary, which stays manually maintained (spec §5 新值入库).
+// dictionary, which stays manually maintained.
 func (s *Service) resolveOrCreateTag(categoryName, tagName string) (*model.Tag, error) {
 	// Both guards are load-bearing, not tidiness: ListTags("") is "no category
 	// filter", so an empty category would let a name match a tag of some category
@@ -287,7 +287,7 @@ func (s *Service) resolveOrCreateTag(categoryName, tagName string) (*model.Tag, 
 	}
 	// 「已存在」 — somebody else filed that term between the lookup and the insert,
 	// the same new term approved from two batches at once, or a concurrent
-	// reviewer — is the trigger the brief names (spec §8 第 5 条). The reuse below
+	// reviewer — the exact race this path guards. The reuse below
 	// is deliberately NOT narrowed to that message by error-string matching (a
 	// comparison that would silently stop firing the day the tag service reworded
 	// it): ANY AddTag error earns a category-scoped re-query first. That is safe

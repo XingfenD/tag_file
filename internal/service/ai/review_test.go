@@ -182,7 +182,7 @@ func TestApprove_ReusesExistingTagAndDedupesAcrossFiles(t *testing.T) {
 	rightID := seedSuggestion(t, right.FileID, "服饰", "袜子", "黑色")
 
 	// Two separate batches for two files with the same brand new term: the second
-	// approval must find the tag the first one created and reuse it (spec §8 第 5 条).
+	// approval must find the tag the first one created and reuse it.
 	for _, id := range []uint{leftID, rightID} {
 		n, failures, err := newAISvc().Approve([]uint{id})
 		if err != nil || n != 1 || len(failures) != 0 {
@@ -299,7 +299,7 @@ func TestApprove_TwiceIsNoOpAndKeepsTagCnt(t *testing.T) {
 
 	// A terminal review status is terminal: approving the same id again names it as
 	// a failure and changes nothing — no second association, no second TagCnt step,
-	// no second tag (Review Focus #2).
+	// no second tag.
 	n, failures, err := newAISvc().Approve([]uint{id})
 	if err != nil {
 		t.Fatalf("second Approve returned error: %v", err)
@@ -361,7 +361,7 @@ func TestApprove_MissingCategoryFailsWithoutSideEffects(t *testing.T) {
 		t.Fatalf("failure text = %q, want it to name the missing category", failureText(failures))
 	}
 
-	// Nothing at all happened on the side (Review Focus #3): the suggestion is still
+	// Nothing at all happened on the side: the suggestion is still
 	// pending and editable, no category or tag was invented, the file is unchanged.
 	reviewed := suggestionOf(t, id)
 	if reviewed.ReviewStatus != ai.ReviewPending || reviewed.ApprovedTagID != nil || reviewed.ReviewedAt != nil {
@@ -403,17 +403,17 @@ func TestApprove_SameTagNameInOtherCategoryCreatesSeparateTag(t *testing.T) {
 	id := seedSuggestion(t, f.FileID, "动物", "猫", "橘色")
 	setFinal(t, id, "植物", "猫", "橘色")
 
-	// The brief pins this as "在 植物 下新建「猫」, 两条 TagID 不同". That outcome is
-	// not reachable through the sanctioned creation path, and the assertion is
-	// therefore NOT pinned here — see the report. tagSvc.AddTag checks duplicates with
+	// The outcome 「在 植物 下新建「猫」, 两条 TagID 不同」 is not
+	// reachable through the sanctioned creation path, and the assertion is
+	// therefore NOT pinned here. tagSvc.AddTag checks duplicates with
 	// the repository's ByParentAndName (internal/repository/tag/find.go), which filters
 	// on (parent_id IS NULL, tag_name) and not on category_id, so a root tag name is
 	// unique across the whole library and AddTag("植物", "猫") answers
 	// 「标签 '猫' 在此层级已存在」. Creating the tag around AddTag instead is forbidden
-	// by spec §7 (新标签创建必须走现有 tag service). What this test does pin is the
-	// half of Review Focus #3 that is real: the lookup is scoped to the reviewer's
-	// category, so approving under 植物 never silently borrows 动物's tag, and the
-	// refusal is reported as a failure that leaves everything where it was.
+	// (新标签创建必须走现有 tag service). What this test pins is the half that is
+	// real: the lookup is scoped to the reviewer's category, so approving under
+	// 植物 never silently borrows 动物's tag, and the refusal is reported as a
+	// failure that leaves everything where it was.
 	n, failures, err := newAISvc().Approve([]uint{id})
 	if err != nil {
 		t.Fatalf("Approve returned error: %v", err)
@@ -551,7 +551,7 @@ func TestApprove_ValueWithColonRoundTrips(t *testing.T) {
 	}
 
 	// The value is one string end to end: the colon is data, not a separator, so
-	// 黑色:长袜 must arrive whole (spec §5 标签值).
+	// 黑色:长袜 must arrive whole.
 	assoc := fileTagState(t, f.FilePath, f.FileID)
 	if len(assoc) != 1 {
 		t.Fatalf("expected one association, got %v", assoc)

@@ -2,7 +2,7 @@ package schema
 
 import "fmt"
 
-// Validate 按描述符校验存储形态的取值（spec §5.2 管线）：
+// Validate 按描述符校验存储形态的取值：
 // 描述符合法性（与取值无关，先于值校验）→ 容器解析（Single 原样；
 // Array/DynamicArray 必须是 JSON 字符串数组）→ 容器级指令（收到原始
 // value）→ 值级/项级指令（Single 跑一组；Array 逐位；DynamicArray 每项

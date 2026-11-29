@@ -61,7 +61,7 @@ type AITaskItem struct {
 // AISuggestionItem is the JSON representation of one tag proposal. CategoryName
 // / TagName / TagValue are what the model said and are never rewritten; the
 // Final* values are the effective ones a reviewer edits, and they start out as
-// a copy of what the model said (Task 8), so a row nobody touched has both
+// a copy of what the model said, so a row nobody touched has both
 // halves equal. MatchedTagPath is the tag-tree path behind MatchedTagID, empty
 // when the proposal matched no existing tag.
 type AISuggestionItem struct {

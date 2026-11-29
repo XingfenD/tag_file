@@ -158,7 +158,7 @@ func outputSnippet(output string) string {
 // inside this category, or (nil, nil) when there is no such tag. The pointer is what
 // lets the caller tell "no match" apart from a tag whose id would be a zero value, and
 // matching is exact because the prompt demands the library's spelling — the library
-// is a few hundred tags at most, so it is listed in memory (spec §5).
+// is a few hundred tags at most, so it is listed in memory.
 func (s *Service) matchTag(categoryName, tagName string) (*uint, error) {
 	// ListTags("") means "no category filter", which would let a suggestion without a
 	// category match a tag of the same name anywhere. No category is no match.
@@ -169,7 +169,7 @@ func (s *Service) matchTag(categoryName, tagName string) (*uint, error) {
 	tags, _, err := s.tagSvc.ListTags(categoryName, 0, 0)
 	if err != nil {
 		// 分类不存在时 ListTags 报「分类项 '%s' 不存在」。模型编出分类名是审核期由
-		// 人来纠正的事(spec §5/§6: 新词与错分类都进待审), 不该让整条识别失败,
+		// 人来纠正的事(新词与错分类都进待审), 不该让整条识别失败,
 		// 所以按未命中处理; 分类确实存在时剩下的只会是数据库故障, 那种错误必须上抛,
 		// 否则一批建议会全部静默变成「新标签」。
 		exists, cErr := s.categoryExists(categoryName)

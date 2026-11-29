@@ -120,7 +120,7 @@ document.addEventListener('alpine:init', function() {
         MediaViewer.open({ type: isImg ? 'image' : 'video', src: '/api/files/raw/' + f.id, alt: f.name });
       },
 
-      /* ── 侧栏目录树（directoryTree 组件实例经 DOM 查询获取，见 Task 2 裁决：
+      /* ── 侧栏目录树（directoryTree 组件实例经 DOM 查询获取：
           x-ref 不跨嵌套 x-data）──
          查询走 document：这些方法也会被树组件作用域里的闭包（onFileClick/onLoaded）
          调起，那时 this.$el 是 #wb-dir-tree 本身，从它内部再也找不到自己。

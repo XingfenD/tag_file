@@ -90,7 +90,7 @@
       flex-shrink: 0;
     }
 
-    /* nowrap 胶囊会顶穿卡片宽度，堆叠行内让位换行（Review Focus 2） */
+    /* nowrap 胶囊会顶穿卡片宽度，堆叠行内让位换行 */
     .table-wrap table tbody td .tag {
       white-space: normal; overflow-wrap: anywhere; max-width: 100%;
     }

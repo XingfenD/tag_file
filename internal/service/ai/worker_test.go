@@ -484,7 +484,7 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 		t.Errorf("失败只该有一行日志并带上原因, got %v", got)
 	}
 
-	// 抽帧失败同样只留下失败原因: 视频分支的另一半(Review Focus #4)。
+	// 抽帧失败同样只留下失败原因: 视频分支的另一半。
 	movie := registerMedia(t, "b.mp4", []byte("dummy video content"))
 	client.setResult(matchedJSON, nil)
 	svc.Extractor = fakeExtractor{err: errors.New("抽不出帧")}

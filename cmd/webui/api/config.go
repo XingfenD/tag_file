@@ -256,7 +256,7 @@ func projectRules(rules []schema.Rule) []schemaRuleResponse {
 }
 
 // nonNilParams 把 nil 参数归一化为空 map：无参数指令的 params 序列化为 {}
-// 而非 null（spec §9 钉 params 恒为对象）。
+// 而非 null（协议要求 params 恒为对象）。
 func nonNilParams(params map[string]string) map[string]string {
 	if params == nil {
 		return map[string]string{}
