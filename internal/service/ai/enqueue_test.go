@@ -518,12 +518,11 @@ func TestRetryTask_SkipsWhenFileAlreadyInFlight(t *testing.T) {
 	}
 }
 
-// The gate is a snapshot-then-insert with no database-level guard behind it, so
-// before Task 11 serialized it two concurrent batches for one never-recognised
-// file each read "no previous task" and both queued it: two model runs and two
-// sets of duplicate pending proposals for one file. Unreachable while nothing
-// called this over HTTP, reachable from two browser tabs the moment the WebUI
-// API exists, hence a permanent guard rather than a one-off check.
+// The gate is a snapshot-then-insert with no database-level guard behind it:
+// two concurrent batches for one never-recognised file each read "no previous
+// task" and both queue it — two model runs and two sets of duplicate pending
+// proposals for one file. Callers do arrive at once (two browser tabs, one
+// double click), hence a permanent guard rather than a one-off check.
 func TestEnqueuePaths_ConcurrentCallersQueueOnce(t *testing.T) {
 	setupTestDB(t)
 

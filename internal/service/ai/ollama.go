@@ -43,8 +43,9 @@ const ollamaNumPredict = 4096
 
 // Recognize posts one chat request carrying the prompt and every image
 // base64-encoded, and returns message.content exactly as the model wrote it: no
-// trimming, no parsing, no validation. Deciding what that text means is Task 7's
-// job, which is why the transport and the answer schema stay testable apart.
+// trimming, no parsing, no validation. Deciding what that text means is the
+// parser's job (ParseSuggestions), which is why the transport and the answer
+// schema stay testable apart.
 func (c *ollamaClient) Recognize(ctx context.Context, prompt string, images [][]byte) (string, error) {
 	if c.model == "" {
 		return "", errors.New("未配置 Ollama 模型名")

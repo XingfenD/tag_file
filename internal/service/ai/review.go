@@ -37,7 +37,7 @@ const (
 // UpdateSuggestion rewrites the effective values of one pending suggestion: what a
 // reviewer fixes on the review page (name, category, value) without changing what
 // the model said. The raw CategoryName/TagName/TagValue columns are never written
-// again after the pipeline inserted them (Task 8), so the comparison stays possible
+// again after the recognition pipeline inserted them, so the comparison stays possible
 // for as long as the row is unreviewed.
 //
 // Only a pending row is editable. Once a suggestion is approved its Final* values are
@@ -47,7 +47,7 @@ const (
 // The effective values are trimmed here, at write time — that is the deliberate
 // single source of truth for whitespace: what is stored is what Approve reads, what
 // the tag library is named, and what the reviewer sees again on reload. The other
-// writer of Final* is Task 8's pipeline, whose input Task 7's parser already trims,
+// writer of Final* is the recognition pipeline, whose input the parser already trims,
 // so nothing in the database ends up padded through this service. resolveOrCreateTag
 // correspondingly trims only inside its emptiness guards and never rewrites the
 // string it looks a tag up or creates a tag under (see there).

@@ -244,7 +244,7 @@ func TestOllamaClient_MissingModelAndTimeout(t *testing.T) {
 // request: a 200 whose body is not JSON at all (an HTML error page behind a proxy,
 // a plain-text gateway). The error has to name the parse failure, because
 // reporting 「模型返回空内容」 would blame the model for what is the server's
-// envelope, and Task 8 writes this text straight into ai_tasks.error.
+// envelope, and the pipeline writes this text straight into ai_tasks.error.
 func TestOllamaClient_UndecodableSuccessBody(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")

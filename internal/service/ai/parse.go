@@ -156,7 +156,7 @@ func outputSnippet(output string) string {
 
 // matchTag looks one suggestion up in the library: the id of the tag with this name
 // inside this category, or (nil, nil) when there is no such tag. The pointer is what
-// lets Task 9 tell "no match" apart from a tag whose id would be a zero value, and
+// lets the caller tell "no match" apart from a tag whose id would be a zero value, and
 // matching is exact because the prompt demands the library's spelling — the library
 // is a few hundred tags at most, so it is listed in memory (spec §5).
 func (s *Service) matchTag(categoryName, tagName string) (*uint, error) {

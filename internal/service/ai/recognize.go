@@ -212,7 +212,7 @@ func (s *Service) loadFrames(ctx context.Context, file *model.File, settings Set
 
 // buildSuggestions turns the model's raw terms into review-queue rows: every field
 // the model wrote is stored verbatim, the effective values start as a copy of it,
-// and nothing is created in the tag library — the human decides that later (Task 9).
+// and nothing is created in the tag library — the human decides that at review.
 func (s *Service) buildSuggestions(task *model.AITask, raws []RawTag) ([]model.AISuggestion, error) {
 	known, err := s.knownCategories()
 	if err != nil {
@@ -226,7 +226,7 @@ func (s *Service) buildSuggestions(task *model.AITask, raws []RawTag) ([]model.A
 		if known[raw.Category] {
 			// matchTag 只对存在的分类调用。它对陌生分类的答案本来就是「未命中」, 但
 			// 每问一次会 log 一行, 一批新词能把 stderr 刷满 —— 所以在这里分流, 陌生
-			// 分类统一汇总成下面的一行(Task 7 移交的降噪责任)。
+			// 分类统一汇总成下面的一行(集中降噪)。
 			matchedID, err = s.matchTag(raw.Category, raw.Tag)
 			if err != nil {
 				return nil, fmt.Errorf("匹配建议 %s/%s 失败: %w", raw.Category, raw.Tag, err)

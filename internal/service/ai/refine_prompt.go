@@ -37,7 +37,7 @@ const promptRefineRules = `整理要求:
 // the same tag library section the vision prompt showed (so normalisation has
 // something to normalise to), each frame's stored raw answer under a
 // 「第 %d 帧:」 label carrying its verbatim FrameIndex, and the refine rules.
-// It reads no frames and calls no model — Task 6 hands it what the frame
+// It reads no frames and calls no model — the caller hands it what the frame
 // repository kept.
 func (s *Service) BuildRefinePrompt(frames []model.AIFrameOutput) (string, error) {
 	library, err := s.renderPromptLibrary()

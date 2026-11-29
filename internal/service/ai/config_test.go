@@ -113,7 +113,7 @@ func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 	}
 	set("ai_max_frames", "25")
 	// 定点数 wire：整数 5 = 0.5 秒（Shift=1）。读侧只认整数，小数只存在于
-	// 显示层；旧存量小数 "0.5" 已由 Task 5 迁移转换为 "5"。
+	// 显示层；旧存量小数 "0.5" 已由启动迁移（MigrateFrameIntervalStorage）转换为 "5"。
 	seedRaw(t, "ai_frame_interval", "5")
 	seedRaw(t, "ai_frame_diff_threshold", "not-a-number")
 	set("ollama_model", "qwen2.5vl:7b")

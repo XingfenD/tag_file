@@ -7,7 +7,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 )
 
-// Task 5 的提示词拆分测试。与 parse_test.go 同包 (ai) 而不是 ai_test:
+// 提示词拆分测试，随 refine 阶段与 vision 阶段一并校验。与 parse_test.go 同包 (ai) 而不是 ai_test:
 // TestBuildPrompt_UnchangedAfterExtract 要用未导出的 renderPromptLibrary 与
 // promptHead/promptCategories/promptTree/promptRules 常量拼期望串,
 // TestVisionFreePrompt 要直接引用未导出常量 visionFreePrompt。

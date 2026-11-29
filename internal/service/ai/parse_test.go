@@ -25,8 +25,9 @@ import (
 // files here) for one reason: TestMatchTag has to call the unexported method
 // s.matchTag, and Go forbids reaching an unexported method from another package
 // even through an interface the test declares itself
-// ("*Service does not implement matcher (unexported method matchTag)"). Task 8
-// calls matchTag from inside this package, so its name stays unexported.
+// ("*Service does not implement matcher (unexported method matchTag)"). The
+// worker pipeline calls matchTag from inside this package, so its name stays
+// unexported.
 //
 // The cost is a fourth copy of the per-package DB bootstrap. That duplication is
 // the established shape of this repo (ai_test, tag_test, category_test, file_test

@@ -9,7 +9,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/ai"
 )
 
-// seedSuggestion inserts one pending suggestion in exactly the shape Task 8's
+// seedSuggestion inserts one pending suggestion in exactly the shape the recognition
 // pipeline writes it: the model's raw output and the effective Final* values hold
 // the same text, review_status is pending, nothing has been created in the tag
 // library. The task id stays 0 on purpose — the review gate reads the suggestion
@@ -385,10 +385,9 @@ func TestApprove_MissingCategoryFailsWithoutSideEffects(t *testing.T) {
 }
 
 func TestApprove_SameTagNameInOtherCategoryCreatesSeparateTag(t *testing.T) {
-	// This name is pinned by the plan; what the pinned reality now asserts is the
-	// refusal — a same-named tag under a second category cannot be created at all,
-	// so what this test proves is that another category's tag is never borrowed
-	// (the plan-vs-reality reconciliation lives in Task 15's acceptance doc).
+	// What this case pins is the refusal — a same-named tag under a second
+	// category cannot be created at all, so the test proves that another
+	// category's tag is never borrowed.
 	setupTestDB(t)
 	f := seedFile(t, "clothes/cat.jpg")
 	if _, err := newCategorySvc().AddCategory("动物", ""); err != nil {

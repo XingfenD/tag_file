@@ -26,7 +26,7 @@ func TestRegisterAIFields(t *testing.T) {
 	}{
 		{ai.KeyOllamaURL, schema.ValueString, ai.DefaultOllamaURL},
 		{ai.KeyOllamaModel, schema.ValueString, ai.DefaultOllamaModel},
-		// 定点数存储：wire 整数 10 = 显示 1.0 秒（Shift=1），Task 5 起引用 DefaultFrameInterval。
+		// 定点数存储：wire 整数 10 = 显示 1.0 秒（Shift=1），schema 引用 DefaultFrameInterval。
 		{ai.KeyFrameInterval, schema.ValueInt, "10"},
 		{ai.KeyDiffThreshold, schema.ValueInt, ai.DefaultDiffThreshold},
 		{ai.KeyMaxFrames, schema.ValueInt, ai.DefaultMaxFrames},

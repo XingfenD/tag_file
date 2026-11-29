@@ -18,7 +18,7 @@ const (
 	ReviewRejected = "rejected"
 )
 
-// File level AI tagging states derived from the two tables above (see Task 10).
+// File level AI tagging states derived from the two tables above.
 // They are display labels only: File.TagDone stays manual and untouched.
 const (
 	AIStatusRunning  = "running"
@@ -69,8 +69,8 @@ func (s *Service) FileStatuses(fileIDs []uint) (map[uint]string, error) {
 		// unexpected value leaves the file out of the map rather than guessing.
 		//
 		// Deliberately NOT `task.Error != ""` — a successful run can carry text
-		// here. When a model answer exceeded maxTaskSuggestions, Task 8 kept the
-		// first batch of proposals, marked the task done and recorded the
+		// here. When a model answer exceeds maxTaskSuggestions the pipeline keeps
+		// the first batch of proposals, marks the task done and records the
 		// discarded remainder in Error, so failure has exactly one signal:
 		// TaskFailed.
 		switch task.Status {

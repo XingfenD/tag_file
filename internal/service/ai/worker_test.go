@@ -187,7 +187,7 @@ func workerFixture(t *testing.T) {
 // match against: one category with one tag. Anything the suggestions below name
 // besides 「主体/猫」 is a term the model invented, which is a review decision and not
 // this pipeline's business. Tag names stay unique across categories on purpose
-// (Task 7 carry: ListTagValuesBatch keys by name, so a duplicate would make the
+// (ListTagValuesBatch keys by name, so a duplicate would make the
 // prompt nondeterministic).
 func seedTagLibrary(t *testing.T) *model.Tag {
 	t.Helper()
@@ -435,7 +435,7 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 		}
 	}
 
-	// Task 7 移交的降噪责任: 陌生分类每个任务汇总成一行, 而不是每条建议一行。
+	// 降噪责任: 陌生分类每个任务汇总成一行, 而不是每条建议一行。
 	if got := len(logs.containing("未知分类")); got != 2 {
 		t.Errorf("陌生分类日志 %d 行, want 2 (每任务一行汇总)", got)
 	}

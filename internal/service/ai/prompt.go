@@ -17,7 +17,7 @@ import (
 const promptTagDepthLimit = 20
 
 // promptContract is the one output shape the model is held to, verbatim and in one
-// place: ParseSuggestions decodes exactly this object, and Task 9 stores what comes
+// place: ParseSuggestions decodes exactly this object, and buildSuggestions stores what comes
 // out of it. Descriptions, confidence scores and parent tags are not part of it —
 // the spec discards descriptions and never asks the model for a hierarchy.
 const promptContract = `{"tags":[{"category":"<现有分类名>","tag":"<标签名>","value":"<可选,自由文本>"}]}`

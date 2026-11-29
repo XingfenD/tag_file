@@ -67,7 +67,7 @@ func TestFileStatuses_AllTransitions(t *testing.T) {
 // The reduction keeps the task with the largest task id, and only that row's
 // Status decides the label. Both halves are easy to get wrong: counting pending
 // proposals before looking at the newest task answers a stale row, and treating
-// a non-empty error column as a failure answers Task 8's successful truncation.
+// a non-empty error column as a failure answers the pipeline's successful truncation.
 func TestFileStatuses_LatestTaskWins(t *testing.T) {
 	setupTestDB(t)
 
@@ -92,7 +92,7 @@ func TestFileStatuses_LatestTaskWins(t *testing.T) {
 	seedTask(t, broke.FileID, ai.TaskDone)
 	seedTask(t, broke.FileID, ai.TaskFailed)
 
-	// 4. a successful run whose answer exceeded the per-task cap: Task 8 keeps
+	// 4. a successful run whose answer exceeded the per-task cap: the pipeline keeps
 	// the task done and records the loss in the error column, so a non-empty
 	// error says nothing about the status.
 	truncated := seedFile(t, "d.jpg")
@@ -157,7 +157,7 @@ func TestFileStatus_EmptyFileID(t *testing.T) {
 		if err != nil {
 			t.Fatalf("FileStatuses(%v): %v", ids, err)
 		}
-		// Non-nil and empty, so Task 11 marshals {} rather than null.
+		// Non-nil and empty, so the WebUI JSON marshals {} rather than null.
 		if empty == nil {
 			t.Errorf("FileStatuses(%v) = nil map, want an empty one", ids)
 		}
