@@ -45,6 +45,10 @@
             {{- range .Nav}}
             <a href="{{.Route}}" title="{{.NavLabel}}" class="{{if eq $.Active .Active}}active{{end}}">
                 {{template "icon" (dict "Name" .NavIcon "Class" "nav-icon")}} <span class="nav-label">{{.NavLabel}}</span>
+                {{- if eq .Active "review"}}
+                <span class="nav-badge" x-data x-show="$store.nav.pending > 0" x-text="$store.nav.pending"
+                      :title="navBadgeTitle($store.nav.pending, $store.nav.running)"></span>
+                {{- end}}
             </a>
             {{- end}}
         </nav>
@@ -61,6 +65,23 @@
     <div class="sidebar-overlay" aria-hidden="true"></div>
     <div class="main">
         {{template "content" .}}
+    </div>
+    <div class="modal-overlay cmd-palette" id="cmd-palette" x-data :class="$store.palette.open && 'active'" @click.self="$store.palette.close()">
+        <div class="modal cmd-palette-box">
+            <input id="cmd-palette-input" class="cmd-palette-input" type="text" autocomplete="off"
+                   placeholder="跳转到页面（Ctrl/Cmd + K）"
+                   x-model="$store.palette.query"
+                   @keydown.escape.prevent="$store.palette.close()"
+                   @keydown.enter.prevent="$store.palette.goFirst()">
+            <div class="cmd-palette-list">
+                <template x-for="it in $store.palette.filtered()" :key="it.href">
+                    <a class="cmd-palette-item" :href="it.href" @click="$store.palette.close()">
+                        <span x-text="it.label"></span><small x-text="it.hint"></small>
+                    </a>
+                </template>
+                <div class="cmd-palette-empty" x-show="$store.palette.filtered().length === 0">没有匹配的入口</div>
+            </div>
+        </div>
     </div>
     <div class="modal-overlay" id="confirm-modal" x-data :class="$store.confirm.active && 'active'" @click.self="$store.confirm.cancel()">
         <div class="modal">
@@ -141,6 +162,7 @@
     <script src="/static/js/core/events.js"></script>
     <script src="/static/js/core/lightbox.js"></script>
     <script src="/static/js/core/stores.js"></script>
+    <script src="/static/js/core/nav.js"></script>
     <script src="/static/js/core/components.js"></script>
     <script src="/static/js/core/tree.js"></script>
     <script src="/static/js/core/sidebar.js"></script>

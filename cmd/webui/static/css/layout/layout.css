@@ -56,6 +56,20 @@
     color: #dde;
   }
 
+  /* 待审角标：贴住导航项右缘，数量变化即时可见。 */
+  .nav-badge {
+    margin-left: auto;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background: var(--danger);
+    color: #fff;
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+  }
+
   .sidebar nav a.active {
     background: var(--accent-bg);
     backdrop-filter: blur(12px);
@@ -222,22 +236,41 @@
     transition: background var(--transition);
   }
 
-  .page-title {
-    font-family: var(--font-serif);
-    font-size: var(--text-2xl);
-    font-weight: 700;
-    color: var(--ink);
-    letter-spacing: 0.4px;
+  /* Page Header Bar：标题在左，页面级操作/计数/搜索框从右侧插槽进来。
+     收紧后的内边距把首屏竖向空间还给内容；吸顶与玻璃底仍在同一层。 */
+  .page-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
     position: sticky;
     top: 0;
     z-index: var(--z-sticky);
-    margin-bottom: 20px;
-    padding: 20px 24px 14px;
+    margin-bottom: 16px;
+    padding: 14px 20px 12px;
     background: var(--glass-bg-strong);
     backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));
     border-bottom: 1px solid var(--border);
     border-radius: var(--radius);
+  }
+
+  .page-title {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-serif);
+    font-size: var(--text-2xl);
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.4px;
+    margin: 0;
+  }
+
+  .page-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
 
   .page-title a {
@@ -431,7 +464,8 @@
 
     .main { padding: 16px; }
     /* 固定的汉堡按钮浮在吸顶标题左上，标题文字让出它的位置 */
-    .page-title { padding: 14px 16px 10px 56px; font-size: var(--text-xl); }
+    .page-header { padding: 14px 16px 10px 56px; }
+    .page-title { font-size: var(--text-xl); }
 
     /* 详情页脱离 100vh 硬高度：纵向堆叠，主区恢复自然滚动 */
     .main:has(.detail-layout) { overflow: auto; display: block; }

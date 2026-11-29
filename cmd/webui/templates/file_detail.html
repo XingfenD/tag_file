@@ -1,5 +1,5 @@
 {{define "content"}}
-<h2 class="page-title"><a href="/files">{{template "icon" (dict "Name" "arrow-left")}} 返回文件列表</a></h2>
+<div class="page-header"><h2 class="page-title"><a href="/files">{{template "icon" (dict "Name" "arrow-left")}} 返回文件列表</a></h2></div>
 
 <div class="detail-layout split-layout" x-data="fileDetailPage({{if .Recommend}}true{{else}}false{{end}})">
     <aside class="panel dir-sidebar scroll">

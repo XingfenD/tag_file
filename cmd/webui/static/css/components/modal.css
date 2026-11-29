@@ -61,6 +61,29 @@
   .modal-form .form-group .select-menu,
   .modal-form .form-group textarea { width: 100%; }
 
+  /* ── Command palette ── */
+  .cmd-palette-box { max-width: 520px; padding: 14px; }
+  .cmd-palette-input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--glass-bg-strong);
+    color: var(--ink);
+    font-size: var(--text-md);
+  }
+  .cmd-palette-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .cmd-palette-list { margin-top: 10px; max-height: 320px; overflow-y: auto; }
+  .cmd-palette-item {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    padding: 8px 10px; border-radius: var(--radius-sm);
+    color: var(--ink); font-size: var(--text-md);
+    transition: background var(--transition-fast), color var(--transition-fast);
+  }
+  .cmd-palette-item:hover, .cmd-palette-item:focus-visible { background: var(--accent-bg); color: var(--accent); }
+  .cmd-palette-item small { color: var(--ink-muted); font-size: var(--text-xs); }
+  .cmd-palette-empty { padding: 10px; color: var(--ink-muted); font-size: var(--text-sm); }
+
   /* 只读详情字段（type: static）：纯文本块而非输入框——无焦点环、无拖拽角、
      无文本光标；保留换行、长文滚动、可选中，滚动条走全站统一样式。 */
   .modal-form .modal-static-text {

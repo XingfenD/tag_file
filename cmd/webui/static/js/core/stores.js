@@ -212,8 +212,8 @@ window.Modal = {
 document.addEventListener('keydown', function(e) {
   if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
     e.preventDefault();
-    var searchInput = document.querySelector('[data-global-search]');
-    if (searchInput) searchInput.focus();
+    var palette = Alpine.store('palette');
+    if (palette) palette.show();
   }
   var modal = Alpine.store('modal');
   if (modal.active) {
@@ -229,6 +229,8 @@ document.addEventListener('keydown', function(e) {
     }
   }
   if (e.key === 'Escape') {
+    var palette = Alpine.store('palette');
+    if (palette && palette.open) palette.close();
     var confirm = Alpine.store('confirm');
     if (confirm.active) confirm.cancel();
     var activeDropdowns = document.querySelectorAll('.dropdown.active');

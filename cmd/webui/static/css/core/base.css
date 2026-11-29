@@ -132,7 +132,7 @@
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
-  .card, .stat-card, .page-title, .stagger > * { opacity: 1; animation: none; }
+  .card, .stat-card, .page-header, .page-title, .stagger > * { opacity: 1; animation: none; }
 }
 
 /* ── Reduced transparency: solid panels, no frost, no grain ── */
