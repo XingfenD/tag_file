@@ -112,11 +112,12 @@
     max-width: 100%; max-height: 100%;
     object-fit: contain;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
-    /* 位图解码完成前保持透明，避免黑底上先闪一块白/空框。 */
-    opacity: 0;
     transition: opacity 0.25s ease;
   }
-  .stage-media.is-loaded { opacity: 1; }
+  /* 只有位图靠解码完成信号淡入：视频在 loadeddata 之前可能长时间不可见，
+     隐藏它会连原生控制条一起藏掉。 */
+  img.stage-media { opacity: 0; }
+  img.stage-media.is-loaded { opacity: 1; }
   .stage-view img.stage-media { cursor: zoom-in; }
 
   /* 视频的放大入口是独立小钮：画面归原生控制条，点画面是播停。 */
