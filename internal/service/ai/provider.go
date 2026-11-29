@@ -37,21 +37,54 @@ var providerRegistry = map[string]providerSpec{
 	ProviderOpenAI: {
 		label: "OpenAI",
 		newClient: func(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient {
-			return NewOpenAIClient(e.URL, e.Model, e.APIKey, jsonMode)
+			return &providerClient{
+				provider: "OpenAI",
+				inner:    vlm.NewOpenAI(e.URL, e.Model, e.APIKey, vlm.WithJSONMode(jsonMode)),
+			}
 		},
 	},
 	ProviderAnthropic: {
 		label: "Anthropic",
 		newClient: func(e EndpointConfig, _ vlm.JSONMode) VisionClient {
-			return NewAnthropicClient(e.URL, e.Model, e.APIKey)
+			return &providerClient{
+				provider: "Anthropic",
+				inner:    vlm.NewAnthropic(e.URL, e.Model, e.APIKey),
+			}
 		},
 	},
 	ProviderOllama: {
 		label: "Ollama",
 		newClient: func(e EndpointConfig, _ vlm.JSONMode) VisionClient {
-			return NewOllamaClient(e.URL, e.Model)
+			return &providerClient{
+				provider: "Ollama",
+				inner:    vlm.NewOllama(e.URL, e.Model),
+			}
 		},
 	},
+}
+
+// NewOpenAIClient returns the vision client for one OpenAI-compatible server.
+// An empty apiKey sends no Authorization header at all, which is what local
+// servers that need no auth expect. jsonMode is the transport's response_format
+// policy: JSONModeTextOnly omits it on image-bearing calls and keeps it for
+// text-only ones, JSONModeAlways sends it on every call, and JSONModeOff never
+// sends it.
+func NewOpenAIClient(baseURL, model, apiKey string, jsonMode vlm.JSONMode) VisionClient {
+	return buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: baseURL, Model: model, APIKey: apiKey}, jsonMode)
+}
+
+// NewAnthropicClient returns the vision client for the Anthropic Messages API.
+// An empty apiKey sends no x-api-key header at all, while the anthropic-version
+// header is sent either way.
+func NewAnthropicClient(baseURL, model, apiKey string) VisionClient {
+	return buildClient(EndpointConfig{Provider: ProviderAnthropic, URL: baseURL, Model: model, APIKey: apiKey}, vlm.JSONModeAlways)
+}
+
+// NewOllamaClient returns the vision client for one Ollama server. Neither
+// value is read from config here: the caller passes both in, so a task keeps
+// using the settings that were in force when it was submitted.
+func NewOllamaClient(baseURL, model string) VisionClient {
+	return buildClient(EndpointConfig{Provider: ProviderOllama, URL: baseURL, Model: model}, vlm.JSONModeAlways)
 }
 
 // resolveSpec is the ONLY fallback-to-ollama site: an unknown provider value

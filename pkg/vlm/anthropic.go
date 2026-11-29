@@ -3,7 +3,6 @@ package vlm
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"net/http"
 	"strings"
 )
@@ -33,13 +32,6 @@ func NewAnthropic(baseURL, model, apiKey string, opts ...Option) Client {
 // by the prompt as the last text block, and returns the concatenation of the
 // answer's text blocks, in order, exactly as the model wrote them.
 func (c *anthropicClient) Complete(ctx context.Context, prompt string, images [][]byte) (string, error) {
-	if c.model == "" {
-		return "", ErrMissingModel
-	}
-	if c.baseURL == "" {
-		return "", ErrMissingBaseURL
-	}
-
 	// content is always an array of blocks, even with no frames: a nil block
 	// slice would marshal as "content": null. The images come first in frame
 	// order and the prompt is the LAST text block.
@@ -59,22 +51,14 @@ func (c *anthropicClient) Complete(ctx context.Context, prompt string, images []
 	}
 	blocks = append(blocks, anthropicContentBlock{Type: "text", Text: prompt})
 
-	body, err := json.Marshal(anthropicRequest{
+	request := anthropicRequest{
 		Model:     c.model,
 		MaxTokens: c.cfg.maxTokens,
 		Messages: []anthropicMessage{{
 			Role:    "user",
 			Content: blocks,
 		}},
-	})
-	if err != nil {
-		return "", &OpError{Provider: "Anthropic", Op: OpEncode, Err: err}
 	}
-
-	// One deadline shared by the caller's context and the internal ceiling: the
-	// shorter of the two fires.
-	ctx, cancel := context.WithTimeout(ctx, c.cfg.timeout)
-	defer cancel()
 
 	headers := map[string]string{"anthropic-version": c.cfg.anthropicVersion}
 	if c.apiKey != "" {
@@ -83,13 +67,8 @@ func (c *anthropicClient) Complete(ctx context.Context, prompt string, images []
 
 	// No stream field: the API defaults to non-streaming, which is all a
 	// recognition worker needs.
-	data, err := postJSON(ctx, c.cfg.httpClient, c.baseURL+"/v1/messages", body, headers, "Anthropic")
-	if err != nil {
-		return "", err
-	}
-
 	var reply anthropicResponse
-	if err := decodeJSON(data, &reply, "Anthropic"); err != nil {
+	if err := completeJSON(ctx, c.cfg, c.baseURL, c.model, "/v1/messages", request, &reply, headers, "Anthropic"); err != nil {
 		return "", err
 	}
 	// An answer is the concatenation of its text blocks and nothing else: a

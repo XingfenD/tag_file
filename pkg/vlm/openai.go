@@ -3,7 +3,6 @@ package vlm
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"net/http"
 	"strings"
 )
@@ -34,13 +33,6 @@ func NewOpenAI(baseURL, model, apiKey string, opts ...Option) Client {
 // base64 data URI whose MIME type is sniffed from the bytes, and returns the
 // first choice's message content exactly as the model wrote it.
 func (c *openAIClient) Complete(ctx context.Context, prompt string, images [][]byte) (string, error) {
-	if c.model == "" {
-		return "", ErrMissingModel
-	}
-	if c.baseURL == "" {
-		return "", ErrMissingBaseURL
-	}
-
 	// content is always an array of parts, even with no frames: a nil part slice
 	// would marshal as "content": null. The text part comes first and the images
 	// follow in frame order.
@@ -71,28 +63,13 @@ func (c *openAIClient) Complete(ctx context.Context, prompt string, images [][]b
 		request.ResponseFormat = &openAIResponseFormat{Type: "json_object"}
 	}
 
-	body, err := json.Marshal(request)
-	if err != nil {
-		return "", &OpError{Provider: "OpenAI", Op: OpEncode, Err: err}
-	}
-
-	// One deadline shared by the caller's context and the internal ceiling: the
-	// shorter of the two fires.
-	ctx, cancel := context.WithTimeout(ctx, c.cfg.timeout)
-	defer cancel()
-
 	headers := map[string]string{}
 	if c.apiKey != "" {
 		headers["Authorization"] = "Bearer " + c.apiKey
 	}
 
-	data, err := postJSON(ctx, c.cfg.httpClient, c.baseURL+"/chat/completions", body, headers, "OpenAI")
-	if err != nil {
-		return "", err
-	}
-
 	var reply openAIChatResponse
-	if err := decodeJSON(data, &reply, "OpenAI"); err != nil {
+	if err := completeJSON(ctx, c.cfg, c.baseURL, c.model, "/chat/completions", request, &reply, headers, "OpenAI"); err != nil {
 		return "", err
 	}
 	// A model that answers nothing is a failure, not a successful run with zero

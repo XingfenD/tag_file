@@ -3,7 +3,6 @@ package vlm
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"strings"
 )
 
@@ -27,13 +26,6 @@ func NewOllama(baseURL, model string, opts ...Option) Client {
 // Complete posts one chat request carrying the prompt and every image
 // base64-encoded, and returns message.content exactly as the model wrote it.
 func (c *ollamaClient) Complete(ctx context.Context, prompt string, images [][]byte) (string, error) {
-	if c.model == "" {
-		return "", ErrMissingModel
-	}
-	if c.baseURL == "" {
-		return "", ErrMissingBaseURL
-	}
-
 	encoded := make([]string, 0, len(images))
 	for _, image := range images {
 		// Plain base64: Ollama rejects the "data:image/jpeg;base64," prefix a
@@ -55,23 +47,8 @@ func (c *ollamaClient) Complete(ctx context.Context, prompt string, images [][]b
 		request.Format = "json"
 	}
 
-	body, err := json.Marshal(request)
-	if err != nil {
-		return "", &OpError{Provider: "Ollama", Op: OpEncode, Err: err}
-	}
-
-	// One deadline shared by the caller's context and the internal ceiling: the
-	// shorter of the two fires.
-	ctx, cancel := context.WithTimeout(ctx, c.cfg.timeout)
-	defer cancel()
-
-	data, err := postJSON(ctx, c.cfg.httpClient, c.baseURL+"/api/chat", body, nil, "Ollama")
-	if err != nil {
-		return "", err
-	}
-
 	var reply ollamaChatResponse
-	if err := decodeJSON(data, &reply, "Ollama"); err != nil {
+	if err := completeJSON(ctx, c.cfg, c.baseURL, c.model, "/api/chat", request, &reply, nil, "Ollama"); err != nil {
 		return "", err
 	}
 	// A model that answers nothing is a failure, not a successful run with zero

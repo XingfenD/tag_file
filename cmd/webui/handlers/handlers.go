@@ -5,6 +5,7 @@ import (
 	"html/template"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/render"
 )
 
 var FuncMap = template.FuncMap{
@@ -29,16 +30,12 @@ func dict(kv ...any) (map[string]any, error) {
 
 type Server struct {
 	pages        map[string]*template.Template
-	renderer     *TemplateRenderer
 	CoreVersion  string
 	WebuiVersion string
 }
 
 func NewServer(pages map[string]*template.Template) *Server {
-	return &Server{
-		pages:    pages,
-		renderer: NewTemplateRenderer(pages),
-	}
+	return &Server{pages: pages}
 }
 
 func (s *Server) RegisterRoutes(r *gin.Engine) {
@@ -77,5 +74,5 @@ func (s *Server) Render(c *gin.Context, page string, data map[string]any) {
 		c.String(500, "template not found: "+page)
 		return
 	}
-	c.Render(200, s.renderer.Instance(page, data))
+	c.Render(200, render.HTML{Template: tmpl, Data: data})
 }

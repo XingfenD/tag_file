@@ -199,6 +199,35 @@ func (c clientConfig) wantsJSON(imageCount int) bool {
 	}
 }
 
+// completeJSON runs the transport half every provider shares: validate the
+// endpoint, encode the provider's request, apply the call deadline, POST it,
+// and decode the provider's answer envelope. A provider only builds its wire
+// request, sets its auth headers, and extracts the answer.
+func completeJSON(ctx context.Context, cfg clientConfig, baseURL, model, path string, payload, reply any, headers map[string]string, provider string) error {
+	if model == "" {
+		return ErrMissingModel
+	}
+	if baseURL == "" {
+		return ErrMissingBaseURL
+	}
+
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return &OpError{Provider: provider, Op: OpEncode, Err: err}
+	}
+
+	// One deadline shared by the caller's context and the internal ceiling: the
+	// shorter of the two fires.
+	ctx, cancel := context.WithTimeout(ctx, cfg.timeout)
+	defer cancel()
+
+	data, err := postJSON(ctx, cfg.httpClient, baseURL+path, body, headers, provider)
+	if err != nil {
+		return err
+	}
+	return decodeJSON(data, reply, provider)
+}
+
 // postJSON sends one JSON POST and returns the body of a 2xx answer.
 // Content-Type is set here; headers carries provider-specific extras (auth).
 // The caller wraps ctx with its own deadline before calling.
