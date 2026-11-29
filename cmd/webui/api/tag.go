@@ -2,7 +2,6 @@ package api
 
 import (
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -41,9 +40,8 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 
 	categoryName := ""
 	if categoryIDStr != "" {
-		cid, parseErr := strconv.ParseUint(categoryIDStr, 10, 64)
-		if parseErr == nil {
-			cat, err := rt.CategorySvc.FindByID(uint(cid))
+		if cid, ok := optionalUintQuery(c, "category_id"); ok && cid != 0 {
+			cat, err := rt.CategorySvc.FindByID(cid)
 			if err == nil && cat != nil {
 				categoryName = cat.CategoryName
 			}
@@ -59,11 +57,11 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		paths := rt.TagSvc.TagPathsByIDs(tagIDs)
 		tree, err := rt.TagSvc.ListTagTree(categoryName)
 		if err != nil {
-			respond(c, err.Error(), "error")
+			respondErr(c, err.Error())
 			return
 		}
 		treeItems := convertTagTree(tree, paths)
-		respond(c, "ok", "success", map[string]any{
+		respondOK(c, "ok", map[string]any{
 			"view": "tree",
 			"tree": treeItems,
 		})
@@ -83,7 +81,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		tags, total, err = rt.TagSvc.ListTags("", (pg.Page-1)*pg.PageSize, pg.PageSize)
 	}
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 
@@ -108,7 +106,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		return tagItems[i].Path < tagItems[j].Path
 	})
 
-	respond(c, "ok", "success", map[string]any{
+	respondOK(c, "ok", map[string]any{
 		"view":       "flat",
 		"items":      tagItems,
 		"pagination": pg,
@@ -139,38 +137,34 @@ func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTre
 // HandleAddTag responds to POST /api/tags.
 // Reads category_id, tag_name, description, parent_tag_name from form data.
 func (rt *Router) HandleAddTag(c *gin.Context) {
-	categoryIDStr := c.PostForm("category_id")
 	tagName := c.PostForm("tag_name")
 	desc := c.PostForm("description")
 	parentTagName := c.PostForm("parent_tag_name")
 
-	categoryID, err := strconv.ParseUint(categoryIDStr, 10, 64)
-	if err != nil {
-		respond(c, "无效的分类ID", "error")
+	categoryID, ok := parseUintForm(c, "category_id", "无效的分类ID")
+	if !ok {
 		return
 	}
 
-	cat, err := rt.CategorySvc.FindByID(uint(categoryID))
+	cat, err := rt.CategorySvc.FindByID(categoryID)
 	if err != nil || cat == nil {
-		respond(c, "分类不存在", "error")
+		respondErr(c, "分类不存在")
 		return
 	}
 	categoryName := cat.CategoryName
 
 	if _, err := rt.TagSvc.AddTag(categoryName, tagName, desc, parentTagName); err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "标签 «"+tagName+"» 已添加", "success")
+	respondOK(c, "标签 «"+tagName+"» 已添加")
 }
 
 // HandleUpdateTag responds to PUT /api/tags/:id.
 // Reads tag_name, description, parent_tag_name from form data.
 func (rt *Router) HandleUpdateTag(c *gin.Context) {
-	idStr := c.Param("id")
-	id, err := strconv.ParseUint(idStr, 10, 64)
-	if err != nil {
-		respond(c, "无效的ID", "error")
+	id, ok := parseUintParam(c, "id", "无效的ID")
+	if !ok {
 		return
 	}
 	name := c.PostForm("tag_name")
@@ -180,45 +174,43 @@ func (rt *Router) HandleUpdateTag(c *gin.Context) {
 		v := c.PostForm("parent_tag_name")
 		parentName = &v
 	}
-	if _, err := rt.TagSvc.UpdateTag(uint(id), name, desc, parentName); err != nil {
-		respond(c, err.Error(), "error")
+	if _, err := rt.TagSvc.UpdateTag(id, name, desc, parentName); err != nil {
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "标签 «"+name+"» 已更新", "success")
+	respondOK(c, "标签 «"+name+"» 已更新")
 }
 
 // HandleRemoveTag responds to DELETE /api/tags/:id.
 // Looks up the tag name by ID, then removes it by name.
 func (rt *Router) HandleRemoveTag(c *gin.Context) {
-	idStr := c.Param("id")
-	id, err := strconv.ParseUint(idStr, 10, 64)
-	if err != nil {
-		respond(c, "无效的ID", "error")
+	id, ok := parseUintParam(c, "id", "无效的ID")
+	if !ok {
 		return
 	}
 
-	tag, err := rt.TagSvc.FindByID(uint(id))
+	tag, err := rt.TagSvc.FindByID(id)
 	if err != nil || tag == nil {
-		respond(c, "标签不存在", "error")
+		respondErr(c, "标签不存在")
 		return
 	}
-	if err := rt.TagSvc.RemoveTagByID(uint(id)); err != nil {
-		respond(c, err.Error(), "error")
+	if err := rt.TagSvc.RemoveTagByID(id); err != nil {
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "标签 «"+tag.TagName+"» 已删除", "success")
+	respondOK(c, "标签 «"+tag.TagName+"» 已删除")
 }
 
 // HandleListTagValues responds to GET /api/tags/values?tag_name=X.
 func (rt *Router) HandleListTagValues(c *gin.Context) {
 	tagName := c.Query("tag_name")
 	if tagName == "" {
-		respond(c, "缺少 tag_name 参数", "error")
+		respondErr(c, "缺少 tag_name 参数")
 		return
 	}
 	values, err := rt.TagSvc.ListTagValues(tagName)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 
@@ -231,14 +223,14 @@ func (rt *Router) HandleListTagValues(c *gin.Context) {
 		items = append(items, valItem{ID: v.ValueID, Value: v.Value})
 	}
 
-	respond(c, "ok", "success", map[string]any{"values": items})
+	respondOK(c, "ok", map[string]any{"values": items})
 }
 
 // HandleListTagValuesBatch responds to GET /api/tags/values/batch?names=A,B,C.
 func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
 	namesParam := c.Query("names")
 	if namesParam == "" {
-		respond(c, "缺少 names 参数", "error")
+		respondErr(c, "缺少 names 参数")
 		return
 	}
 	names := strings.Split(namesParam, ",")
@@ -248,7 +240,7 @@ func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
 
 	result, err := rt.TagSvc.ListTagValuesBatch(names)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 
@@ -265,7 +257,7 @@ func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
 		valuesMap[tagName] = items
 	}
 
-	respond(c, "ok", "success", map[string]any{"values": valuesMap})
+	respondOK(c, "ok", map[string]any{"values": valuesMap})
 }
 
 // HandleAddTagValue responds to POST /api/tags/values.
@@ -274,28 +266,28 @@ func (rt *Router) HandleAddTagValue(c *gin.Context) {
 	tagName := c.PostForm("tag_name")
 	val := c.PostForm("value")
 	if tagName == "" || val == "" {
-		respond(c, "标签名和值不能为空", "error")
+		respondErr(c, "标签名和值不能为空")
 		return
 	}
 	if _, err := rt.TagSvc.AddTagValue(tagName, val); err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "值 «"+val+"» 已添加", "success")
+	respondOK(c, "值 «"+val+"» 已添加")
 }
 
-// HandleRemoveTagValue responds to DELETE /api/tags/values/:id.
+// HandleRemoveTagValue responds to DELETE /api/tags/values.
 // Reads tag_name and value from the URL query.
 func (rt *Router) HandleRemoveTagValue(c *gin.Context) {
 	tagName := c.Query("tag_name")
 	val := c.Query("value")
 	if tagName == "" || val == "" {
-		respond(c, "标签名和值不能为空", "error")
+		respondErr(c, "标签名和值不能为空")
 		return
 	}
 	if err := rt.TagSvc.RemoveTagValue(tagName, val); err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "值 «"+val+"» 已删除", "success")
+	respondOK(c, "值 «"+val+"» 已删除")
 }

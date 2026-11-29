@@ -83,7 +83,7 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		tags.GET("/values/batch", rt.HandleListTagValuesBatch)
 		tags.GET("/values", rt.HandleListTagValues)
 		tags.POST("/values", rt.HandleAddTagValue)
-		tags.DELETE("/values/:id", rt.HandleRemoveTagValue)
+		tags.DELETE("/values", rt.HandleRemoveTagValue)
 	}
 
 	// Files
@@ -144,16 +144,17 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 
 const msgError = "error"
 
-// respond writes a JSON response using the standard envelope; error replies carry HTTP 400.
-func respond(c *gin.Context, msg, msgType string, extra ...map[string]any) {
-	status := http.StatusOK
-	if msgType == msgError {
-		status = http.StatusBadRequest
-	}
-	respondStatus(c, msg, msgType, status, extra...)
+// respondOK writes a successful JSON envelope.
+func respondOK(c *gin.Context, msg string, extra ...map[string]any) {
+	respondStatus(c, msg, "success", http.StatusOK, extra...)
 }
 
-// respondStatus is like respond but with an explicit HTTP status code.
+// respondErr writes a failed JSON envelope with HTTP 400.
+func respondErr(c *gin.Context, msg string, extra ...map[string]any) {
+	respondStatus(c, msg, msgError, http.StatusBadRequest, extra...)
+}
+
+// respondStatus writes a JSON envelope with an explicit HTTP status code.
 func respondStatus(c *gin.Context, msg, msgType string, status int, extra ...map[string]any) {
 	isOk := true
 	if msgType == msgError {
@@ -166,6 +167,47 @@ func respondStatus(c *gin.Context, msg, msgType string, status int, extra ...map
 		}
 	}
 	c.JSON(status, resp)
+}
+
+// parseUintParam reads a required uint path parameter, answering with errMsg
+// and reporting false when it is missing or malformed.
+func parseUintParam(c *gin.Context, name, errMsg string) (uint, bool) {
+	return parseUintValue(c.Param(name), c, errMsg)
+}
+
+// parseUintForm reads a required uint form field, answering with errMsg and
+// reporting false when it is missing or malformed.
+func parseUintForm(c *gin.Context, name, errMsg string) (uint, bool) {
+	return parseUintValue(c.PostForm(name), c, errMsg)
+}
+
+// parseUintQuery reads a required uint query parameter, answering with errMsg
+// and reporting false when it is missing or malformed.
+func parseUintQuery(c *gin.Context, name, errMsg string) (uint, bool) {
+	return parseUintValue(c.Query(name), c, errMsg)
+}
+
+// optionalUintQuery reads an optional positive uint query parameter. An absent
+// parameter yields 0 and true; a malformed or zero one reports false.
+func optionalUintQuery(c *gin.Context, name string) (uint, bool) {
+	raw := c.Query(name)
+	if raw == "" {
+		return 0, true
+	}
+	n, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil || n == 0 {
+		return 0, false
+	}
+	return uint(n), true
+}
+
+func parseUintValue(raw string, c *gin.Context, errMsg string) (uint, bool) {
+	n, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil || n == 0 {
+		respondErr(c, errMsg)
+		return 0, false
+	}
+	return uint(n), true
 }
 
 // parsePagination extracts pagination params from a gin context.

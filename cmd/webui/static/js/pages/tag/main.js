@@ -495,7 +495,7 @@ document.addEventListener('alpine:init', function() {
       removeTagValue: function(tagName, val) {
         var self = this;
         var params = 'tag_name=' + encodeURIComponent(tagName) + '&value=' + encodeURIComponent(val);
-        confirmDelete('确定删除值 ' + val + '？', '/api/tags/values/0?' + params, {
+        confirmDelete('确定删除值 ' + val + '？', '/api/tags/values?' + params, {
           name: val, okMsg: '预设值已删除', failMsg: '删除失败', onOk: function() { self.refresh(); }
         });
       }

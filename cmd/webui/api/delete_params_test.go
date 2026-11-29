@@ -40,7 +40,7 @@ func TestRemoveGroup_QueryParams(t *testing.T) {
 func TestRemoveTagValue_QueryParams(t *testing.T) {
 	r := newTestEngine(t)
 	f := seedFixture(t, "a.txt")
-	code, out := doRequest(t, r, "DELETE", "/api/tags/values/0?tag_name=tmp&value=v1", "")
+	code, out := doRequest(t, r, "DELETE", "/api/tags/values?tag_name=tmp&value=v1", "")
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
@@ -61,7 +61,7 @@ func TestDeleteEndpoints_MissingParams(t *testing.T) {
 	}{
 		{"untag", "/api/files/tag", "无效的文件路径"},
 		{"group", fmt.Sprintf("/api/files/group/%d", f.ExtraGroup), "文件 '' 未注册"},
-		{"value", "/api/tags/values/0", "标签名和值不能为空"},
+		{"value", "/api/tags/values", "标签名和值不能为空"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

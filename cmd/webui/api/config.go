@@ -37,7 +37,7 @@ func (rt *Router) HandleListConfig(c *gin.Context) {
 		configs, total, err = rt.ConfigSvc.List(offset, pg.PageSize)
 	}
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 
@@ -57,7 +57,7 @@ func (rt *Router) HandleListConfig(c *gin.Context) {
 		}
 	}
 
-	respond(c, "ok", "success", map[string]any{
+	respondOK(c, "ok", map[string]any{
 		"items":      items,
 		"pagination": pg,
 	})
@@ -69,10 +69,10 @@ func (rt *Router) HandleSetConfig(c *gin.Context) {
 	key := c.PostForm("key")
 	value := c.PostForm("value")
 	if err := rt.ConfigSvc.Set(key, value); err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "配置 «"+key+"» 已保存", "success")
+	respondOK(c, "配置 «"+key+"» 已保存")
 }
 
 // HandleUpdateConfig responds to PUT /api/config/:key.
@@ -81,20 +81,20 @@ func (rt *Router) HandleUpdateConfig(c *gin.Context) {
 	key := c.Param("key")
 	value := c.PostForm("value")
 	if err := rt.ConfigSvc.Update(key, value); err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "配置 «"+key+"» 已更新", "success")
+	respondOK(c, "配置 «"+key+"» 已更新")
 }
 
 // HandleUnsetConfig responds to DELETE /api/config/:key.
 func (rt *Router) HandleUnsetConfig(c *gin.Context) {
 	key := c.Param("key")
 	if err := rt.ConfigSvc.Delete(key); err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "配置 «"+key+"» 已删除", "success")
+	respondOK(c, "配置 «"+key+"» 已删除")
 }
 
 // HandleSetConfigGroup responds to POST /api/config/group.
@@ -102,12 +102,12 @@ func (rt *Router) HandleUnsetConfig(c *gin.Context) {
 func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 	group := c.PostForm("group")
 	if group == "" {
-		respond(c, "缺少分组参数", "error")
+		respondErr(c, "缺少分组参数")
 		return
 	}
 	block := configschema.BlockOf(group)
 	if block == nil {
-		respond(c, fmt.Sprintf("未知配置分组 '%s'", group), "error")
+		respondErr(c, fmt.Sprintf("未知配置分组 '%s'", group))
 		return
 	}
 
@@ -130,14 +130,14 @@ func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 			for _, k := range keys {
 				failures = append(failures, fieldFailure{Key: k, Msg: verrs[k]})
 			}
-			respond(c, "配置校验失败", "error", map[string]any{"failures": failures})
+			respondErr(c, "配置校验失败", map[string]any{"failures": failures})
 			return
 		}
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 
-	respond(c, "分组 «"+block.Title+"» 已保存", "success")
+	respondOK(c, "分组 «"+block.Title+"» 已保存")
 }
 
 // fieldFailure 是整组保存失败时单个键的校验原因，按键排序后回传。
@@ -151,7 +151,7 @@ type fieldFailure struct {
 func (rt *Router) HandleConfigSchema(c *gin.Context) {
 	cfgs, _, err := rt.ConfigSvc.List(0, 0)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 	stored := make(map[string]string, len(cfgs))
@@ -174,7 +174,7 @@ func (rt *Router) HandleConfigSchema(c *gin.Context) {
 		})
 	}
 
-	respond(c, "ok", "success", map[string]any{"blocks": out})
+	respondOK(c, "ok", map[string]any{"blocks": out})
 }
 
 // buildSchemaInputBox 把 InputBoxDescriptor 投影成前端契约：value/has_value 来自

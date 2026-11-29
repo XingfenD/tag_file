@@ -19,13 +19,13 @@ type SearchResultItem struct {
 func (rt *Router) HandleSearch(c *gin.Context) {
 	queryStr := c.PostForm("query")
 	if queryStr == "" {
-		respond(c, "缺少 query 参数", "error")
+		respondErr(c, "缺少 query 参数")
 		return
 	}
 
 	var query searchSvc.SearchQuery
 	if err := json.Unmarshal([]byte(queryStr), &query); err != nil {
-		respond(c, "无效的查询格式: "+err.Error(), "error")
+		respondErr(c, "无效的查询格式: "+err.Error())
 		return
 	}
 
@@ -41,7 +41,7 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 	offset := (page - 1) * pageSize
 	pageResults, total, err := rt.SearchSvc.SearchByQueryPaged(query, offset, pageSize)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 
@@ -76,7 +76,7 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 		items = append(items, SearchResultItem{File: fi, Tags: tagItems})
 	}
 
-	respond(c, "ok", "success", map[string]any{
+	respondOK(c, "ok", map[string]any{
 		"results":    items,
 		"pagination": pg,
 	})

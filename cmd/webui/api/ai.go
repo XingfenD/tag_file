@@ -104,15 +104,15 @@ func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 		recursive := c.PostForm("recursive") == "true"
 		result, err = rt.AISvc.EnqueueDir(dir, recursive, force)
 	default:
-		respond(c, "参数不完整: 需要 paths 或 dir", "error")
+		respondErr(c, "参数不完整: 需要 paths 或 dir")
 		return
 	}
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 
-	respond(c, fmt.Sprintf("已加入队列 %d 个文件, 跳过 %d 个", len(result.Queued), len(result.Skipped)), "success", map[string]any{
+	respondOK(c, fmt.Sprintf("已加入队列 %d 个文件, 跳过 %d 个", len(result.Queued), len(result.Skipped)), map[string]any{
 		"queued":  len(result.Queued),
 		"skipped": result.Skipped,
 	})
@@ -127,14 +127,14 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 
 	tasks, total, err := rt.AISvc.ListTasks(c.Query("status"), offset, pg.PageSize)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 	pg = computePagination(total, pg.Page, pg.PageSize)
 
 	pending, err := rt.AISvc.PendingCountByFile()
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 
@@ -144,7 +144,7 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	}
 	files, err := rt.filesOf(fileIDs)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 
@@ -162,7 +162,7 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	}
 	rawCounts, err := rt.AISvc.RawCountsBySource(sourceIDs)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 
@@ -200,7 +200,7 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 		})
 	}
 
-	respond(c, "ok", "success", map[string]any{
+	respondOK(c, "ok", map[string]any{
 		"items":      items,
 		"pagination": pg,
 	})
@@ -211,16 +211,15 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 // executing; the reason (unknown id, a status that is neither, a live run, the file
 // already having a newer run in flight) comes back as the error message.
 func (rt *Router) HandleRetryAITask(c *gin.Context) {
-	taskID, err := strconv.ParseUint(c.PostForm("task_id"), 10, 64)
-	if err != nil || taskID == 0 {
-		respond(c, "无效的任务ID", "error")
+	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
+	if !ok {
 		return
 	}
-	if err := rt.AISvc.RetryTask(uint(taskID)); err != nil {
-		respond(c, err.Error(), "error")
+	if err := rt.AISvc.RetryTask(taskID); err != nil {
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "任务已重新加入队列", "success")
+	respondOK(c, "任务已重新加入队列")
 }
 
 // HandleRefineAITask responds to POST /api/ai/tasks/refine.
@@ -229,16 +228,15 @@ func (rt *Router) HandleRetryAITask(c *gin.Context) {
 // neither done nor failed, no stored raws, the refine endpoint off, a live or
 // newer in-flight run) comes back as the service's error message verbatim.
 func (rt *Router) HandleRefineAITask(c *gin.Context) {
-	taskID, err := strconv.ParseUint(c.PostForm("task_id"), 10, 64)
-	if err != nil || taskID == 0 {
-		respond(c, "无效的任务ID", "error")
+	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
+	if !ok {
 		return
 	}
-	if err := rt.AISvc.RefineTask(uint(taskID)); err != nil {
-		respond(c, err.Error(), "error")
+	if err := rt.AISvc.RefineTask(taskID); err != nil {
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "任务已加入重新整理队列", "success")
+	respondOK(c, "任务已加入重新整理队列")
 }
 
 // AITaskRawItem is one stored first-pass answer, the row shape of the raw
@@ -255,23 +253,22 @@ type AITaskRawItem struct {
 // RefineTask use, so the list never advertises a raw this endpoint lacks. An
 // unknown id is the service-side wording, not an empty list.
 func (rt *Router) HandleAITaskRaw(c *gin.Context) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err != nil || id == 0 {
-		respond(c, "无效的任务ID", "error")
+	id, ok := parseUintParam(c, "id", "无效的任务ID")
+	if !ok {
 		return
 	}
-	task, err := rt.AISvc.FindTask(uint(id))
+	task, err := rt.AISvc.FindTask(id)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 	if task == nil {
-		respond(c, fmt.Sprintf("识别任务 %d 不存在", uint(id)), "error")
+		respondErr(c, fmt.Sprintf("识别任务 %d 不存在", id))
 		return
 	}
 	outputs, err := rt.AISvc.ListFrameOutputs(rawSourceID(task))
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 	items := make([]AITaskRawItem, 0, len(outputs))
@@ -281,23 +278,22 @@ func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 			RawText:    outputs[i].RawText,
 		})
 	}
-	respond(c, "ok", "success", map[string]any{"items": items})
+	respondOK(c, "ok", map[string]any{"items": items})
 }
 
 // HandleDeleteAITask responds to DELETE /api/ai/tasks/:id.
 // Removes the task and its still-pending suggestions; reviewed proposals stay.
 // A live running task is refused by the service, a stalled one is deletable.
 func (rt *Router) HandleDeleteAITask(c *gin.Context) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err != nil || id == 0 {
-		respond(c, "无效的任务ID", "error")
+	id, ok := parseUintParam(c, "id", "无效的任务ID")
+	if !ok {
 		return
 	}
-	if err := rt.AISvc.DeleteTask(uint(id)); err != nil {
-		respond(c, err.Error(), "error")
+	if err := rt.AISvc.DeleteTask(id); err != nil {
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "任务已删除", "success")
+	respondOK(c, "任务已删除")
 }
 
 // ---------------------------------------------------------------------------
@@ -313,14 +309,10 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 		status = aiSvc.ReviewPending
 	}
 
-	var fileID uint
-	if raw := c.Query("file_id"); raw != "" {
-		parsed, err := strconv.ParseUint(raw, 10, 64)
-		if err != nil || parsed == 0 {
-			respond(c, "无效的文件ID", "error")
-			return
-		}
-		fileID = uint(parsed)
+	fileID, ok := optionalUintQuery(c, "file_id")
+	if !ok {
+		respondErr(c, "无效的文件ID")
+		return
 	}
 
 	pg := parsePagination(c, 0, aiSuggestionPageSize)
@@ -328,7 +320,7 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 
 	suggestions, total, err := rt.AISvc.ListSuggestions(status, fileID, offset, pg.PageSize)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 	pg = computePagination(total, pg.Page, pg.PageSize)
@@ -343,7 +335,7 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 	}
 	files, err := rt.filesOf(fileIDs)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 	paths := rt.TagSvc.TagPathsByIDs(tagIDs)
@@ -371,7 +363,7 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 		})
 	}
 
-	respond(c, "ok", "success", map[string]any{
+	respondOK(c, "ok", map[string]any{
 		"items":      items,
 		"pagination": pg,
 	})
@@ -381,17 +373,16 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 // Rewrites the three effective values of a pending proposal. Only a pending row
 // is editable; an approved or rejected one is refused by the service.
 func (rt *Router) HandleUpdateAISuggestion(c *gin.Context) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err != nil || id == 0 {
-		respond(c, "无效的建议ID", "error")
+	id, ok := parseUintParam(c, "id", "无效的建议ID")
+	if !ok {
 		return
 	}
-	if err := rt.AISvc.UpdateSuggestion(uint(id),
+	if err := rt.AISvc.UpdateSuggestion(id,
 		c.PostForm("category_name"), c.PostForm("tag_name"), c.PostForm("tag_value")); err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "建议已更新", "success")
+	respondOK(c, "建议已更新")
 }
 
 // HandleApproveAISuggestions responds to POST /api/ai/suggestions/approve.
@@ -405,10 +396,10 @@ func (rt *Router) HandleApproveAISuggestions(c *gin.Context) {
 	}
 	approved, failures, err := rt.AISvc.Approve(ids)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, fmt.Sprintf("已通过 %d 条建议", approved), "success", map[string]any{
+	respondOK(c, fmt.Sprintf("已通过 %d 条建议", approved), map[string]any{
 		"approved": approved,
 		"failures": nonNilFailures(failures),
 	})
@@ -424,10 +415,10 @@ func (rt *Router) HandleRejectAISuggestions(c *gin.Context) {
 	}
 	rejected, failures, err := rt.AISvc.Reject(ids)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, fmt.Sprintf("已拒绝 %d 条建议", rejected), "success", map[string]any{
+	respondOK(c, fmt.Sprintf("已拒绝 %d 条建议", rejected), map[string]any{
 		"rejected": rejected,
 		"failures": nonNilFailures(failures),
 	})
@@ -443,14 +434,14 @@ func (rt *Router) HandleRejectAISuggestions(c *gin.Context) {
 func parseIDSlice(c *gin.Context, key string) ([]uint, bool) {
 	raw := c.PostFormArray(key)
 	if len(raw) == 0 {
-		respond(c, "参数不完整: 未选择任何建议", "error")
+		respondErr(c, "参数不完整: 未选择任何建议")
 		return nil, false
 	}
 	ids := make([]uint, 0, len(raw))
 	for _, item := range raw {
 		id, err := strconv.ParseUint(item, 10, 64)
 		if err != nil || id == 0 {
-			respond(c, "无效的建议ID: "+item, "error")
+			respondErr(c, "无效的建议ID: "+item)
 			return nil, false
 		}
 		ids = append(ids, uint(id))

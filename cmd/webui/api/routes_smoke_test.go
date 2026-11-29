@@ -65,7 +65,7 @@ func TestAllRoutes_RespondWithEnvelope(t *testing.T) {
 		{"POST", "/api/search", "query=" + url.QueryEscape(searchQuery), false},
 		{"DELETE", fmt.Sprintf("/api/files/tag?file_path=%s&tag_id=%d&tag_value=v1", f.Path, f.TagID), "", true},
 		{"DELETE", fmt.Sprintf("/api/files/group/%d?file_path=%s", f.ExtraGroup, f.Path), "", true},
-		{"DELETE", "/api/tags/values/0?tag_name=tmp&value=v1", "", true},
+		{"DELETE", "/api/tags/values?tag_name=tmp&value=v1", "", true},
 		{"DELETE", fmt.Sprintf("/api/tags/%d", f.TagID), "", false},
 		{"DELETE", fmt.Sprintf("/api/categories/%d", cat.CategoryID), "", false},
 	}

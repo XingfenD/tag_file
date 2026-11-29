@@ -1,8 +1,6 @@
 package api
 
 import (
-	"strconv"
-
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/gin-gonic/gin"
 )
@@ -22,11 +20,11 @@ func (rt *Router) HandleListCategories(c *gin.Context) {
 
 	items, updatedPg, err := rt.listCategories(q, pg)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
 
-	respond(c, "ok", "success", map[string]any{
+	respondOK(c, "ok", map[string]any{
 		"items":      items,
 		"pagination": updatedPg,
 	})
@@ -68,10 +66,10 @@ func (rt *Router) HandleAddCategory(c *gin.Context) {
 	desc := c.PostForm("description")
 	cat, err := rt.CategorySvc.AddCategory(name, desc)
 	if err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "分类 «"+name+"» 已添加", "success", map[string]any{
+	respondOK(c, "分类 «"+name+"» 已添加", map[string]any{
 		"category": map[string]any{
 			"id":   cat.CategoryID,
 			"name": cat.CategoryName,
@@ -83,39 +81,35 @@ func (rt *Router) HandleAddCategory(c *gin.Context) {
 // HandleUpdateCategory responds to PUT /api/categories/:id.
 // Reads name and description from form data.
 func (rt *Router) HandleUpdateCategory(c *gin.Context) {
-	idStr := c.Param("id")
-	id, err := strconv.ParseUint(idStr, 10, 64)
-	if err != nil {
-		respond(c, "无效的ID", "error")
+	id, ok := parseUintParam(c, "id", "无效的ID")
+	if !ok {
 		return
 	}
 	name := c.PostForm("name")
 	desc := c.PostForm("description")
-	if _, err := rt.CategorySvc.UpdateCategory(uint(id), name, desc); err != nil {
-		respond(c, err.Error(), "error")
+	if _, err := rt.CategorySvc.UpdateCategory(id, name, desc); err != nil {
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "分类 «"+name+"» 已更新", "success")
+	respondOK(c, "分类 «"+name+"» 已更新")
 }
 
 // HandleRemoveCategory responds to DELETE /api/categories/:id.
 // Looks up the category name by ID, then removes it by name.
 func (rt *Router) HandleRemoveCategory(c *gin.Context) {
-	idStr := c.Param("id")
-	id, err := strconv.ParseUint(idStr, 10, 64)
-	if err != nil {
-		respond(c, "无效的ID", "error")
+	id, ok := parseUintParam(c, "id", "无效的ID")
+	if !ok {
 		return
 	}
 
-	cat, err := rt.CategorySvc.FindByID(uint(id))
+	cat, err := rt.CategorySvc.FindByID(id)
 	if err != nil || cat == nil {
-		respond(c, "分类不存在", "error")
+		respondErr(c, "分类不存在")
 		return
 	}
 	if err := rt.CategorySvc.RemoveCategory(cat.CategoryName); err != nil {
-		respond(c, err.Error(), "error")
+		respondErr(c, err.Error())
 		return
 	}
-	respond(c, "分类 «"+cat.CategoryName+"» 已删除", "success")
+	respondOK(c, "分类 «"+cat.CategoryName+"» 已删除")
 }
