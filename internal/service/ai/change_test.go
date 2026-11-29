@@ -2,7 +2,7 @@ package ai
 
 import "testing"
 
-// 纯内存测试：hub 不碰数据库，零值 Service 即可用（changeSubs 惰性初始化）。
+// 纯内存测试：hub 不碰数据库，零值 Service 即可用（changeBus 零值就绪）。
 func TestSubscribeChange_DeliversCoalescesAndCancels(t *testing.T) {
 	var s Service
 	ch, cancel := s.SubscribeChange()

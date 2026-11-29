@@ -59,7 +59,7 @@ func TestNewServiceStoresInjectedDeps(t *testing.T) {
 	if s.Client != nil || s.RefineClient != nil {
 		t.Error("Client/RefineClient must stay nil for the test seam")
 	}
-	if s.wake == nil {
+	if s.w.wake == nil {
 		t.Error("wake channel must exist from construction so an enqueue can poke it")
 	}
 }

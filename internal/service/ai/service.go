@@ -3,6 +3,7 @@ package ai
 import (
 	"sync"
 
+	"github.com/XingfenD/tag_file/internal/eventbus"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
@@ -34,24 +35,10 @@ type Service struct {
 	// inject a fake. See refine.go.
 	RefineClient VisionClient
 
-	// Worker lifecycle, see worker.go: wake is the buffered "the queue grew"
-	// signal and exists from construction, so an enqueue can always poke it. The
-	// rest of the lifecycle lives in the run that is currently live: run is nil
-	// until the first StartWorker and is replaced by every start, and workerMu
-	// guards only that pointer swap (StopWorker copies the pointer under the lock
-	// and waits for the goroutine outside it).
-	wake     chan struct{}
-	workerMu sync.Mutex
-	run      *workerRun
-
-	// liveTaskMu guards liveTaskID: the id of the task this process's worker goroutine
-	// is executing right now, 0 when it is not inside one. It exists because the
-	// database cannot answer that question — a "running" row left behind by a dead
-	// process, or one whose failure write itself failed, is byte-identical to the row
-	// a live recognition is working on — and RetryTask must not re-queue the file the
-	// worker is busy with. Only the worker writes a non-zero value here.
-	liveTaskMu sync.Mutex
-	liveTaskID uint
+	// w groups the worker lifecycle state (wake signal, live run, in-flight
+	// task marker); see worker.go's workerCore. It exists from construction,
+	// so an enqueue can always poke the wake channel.
+	w *workerCore
 
 	// enqueueMu serialises every read-decide-write of a queued task, i.e. the two
 	// Enqueue* entry points (through enqueue) and RetryTask. Their gate is a
@@ -71,12 +58,11 @@ type Service struct {
 	// caller's snapshot land between two rows of the first one's batch.
 	enqueueMu sync.Mutex
 
-	// changeMu guards changeSubs, the broadcast set behind SubscribeChange (see
-	// change.go). Every mutation of task or suggestion state calls notifyChange,
-	// and the WebUI's SSE endpoint turns those signals into pushed refreshes so
-	// the review page never has to poll.
-	changeMu   sync.Mutex
-	changeSubs map[chan struct{}]struct{}
+	// changeBus is the broadcast behind SubscribeChange (see change.go), a
+	// zero-value-ready eventbus. Every mutation of task or suggestion state
+	// calls notifyChange, and the WebUI's SSE endpoint turns those signals into
+	// pushed refreshes so the review page never has to poll.
+	changeBus eventbus.Bus
 }
 
 func NewService(
@@ -95,6 +81,6 @@ func NewService(
 
 		Extractor: NewFFmpegExtractor(),
 
-		wake: make(chan struct{}, 1),
+		w: newWorkerCore(),
 	}
 }

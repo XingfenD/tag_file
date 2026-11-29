@@ -2,10 +2,12 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
-## [Unreleased]
+## [0.15.0] - 2026-11-29
 
 ### Changed / 变更
 
+- The AI change broadcast moves to a reusable `internal/eventbus.Bus`, and worker lifecycle state (wake, run, live-task marker) groups into `workerCore` behind `Service.w`.
+- AI 变更广播改用可复用的 `internal/eventbus.Bus`，worker 生命周期状态（wake、run、在跑任务标记）收拢进 `Service.w` 持有的 `workerCore`。
 - Tag path building and tag name/id resolution move from webui api helpers and CLI code into `tag.Service.TagPathsByIDs`/`ResolveTagID`; a `cmd/cli` guard test forbids any `cmd/` import of the repository layer, and `app.App` no longer exports repository fields.
 - 标签路径拼接与标签名/ID 解析从 webui api 辅助函数和 CLI 代码下沉为 `tag.Service.TagPathsByIDs`/`ResolveTagID`；`cmd/cli` 守护测试禁止 cmd 层导入仓储包，`app.App` 不再导出仓储字段。
 - AI providers resolve through one `providerRegistry` behind a flat `EndpointConfig`; `Settings.visionEndpoint`/`refineEndpoint` are the only per-stage field mappings, and label/check/client-build all read the registry.

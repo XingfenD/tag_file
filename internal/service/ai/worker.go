@@ -29,13 +29,37 @@ const claimRetryDelay = 5 * time.Second
 // StopWorker and done by the worker goroutine when it returns, and the sync.Once
 // belongs to the run so a repeated StopWorker within one cycle cannot close stop
 // twice while a start→stop→start sequence stops each cycle's own channel with a
-// fresh Once. A Service points at exactly one run: StartWorker creates it, and
-// StopWorker reads the pointer under Service.workerMu and then waits on done
-// outside the lock.
+// fresh Once. A workerCore points at exactly one run: StartWorker creates it,
+// and StopWorker reads the pointer under workerCore.workerMu and then waits on
+// done outside the lock.
 type workerRun struct {
 	stop     chan struct{}
 	done     chan struct{}
 	stopOnce sync.Once
+}
+
+// workerCore groups the worker lifecycle state that belongs to the Service as a
+// whole: wake is the buffered "the queue grew" signal and exists from
+// construction, so an enqueue can always poke it; run is nil until the first
+// StartWorker and is replaced by every start, and workerMu guards only that
+// pointer swap; liveTaskMu guards liveTaskID — the id of the task this
+// process's worker goroutine is executing right now, 0 when it is not inside
+// one. The marker exists because the database cannot answer that question: a
+// "running" row left behind by a dead process, or one whose failure write
+// itself failed, is byte-identical to the row a live recognition is working
+// on, and RetryTask must not re-queue the file the worker is busy with. Only
+// the worker writes a non-zero liveTaskID.
+type workerCore struct {
+	wake     chan struct{}
+	workerMu sync.Mutex
+	run      *workerRun
+
+	liveTaskMu sync.Mutex
+	liveTaskID uint
+}
+
+func newWorkerCore() *workerCore {
+	return &workerCore{wake: make(chan struct{}, 1)}
 }
 
 // StartWorker runs the restart sweep and launches the single recognition goroutine.
@@ -60,9 +84,9 @@ func (s *Service) StartWorker() {
 	}
 
 	run := &workerRun{stop: make(chan struct{}), done: make(chan struct{})}
-	s.workerMu.Lock()
-	s.run = run
-	s.workerMu.Unlock()
+	s.w.workerMu.Lock()
+	s.w.run = run
+	s.w.workerMu.Unlock()
 	go s.runWorker(run)
 }
 
@@ -83,9 +107,9 @@ func (s *Service) StartWorker() {
 // and its suggestions are kept, because the state this pipeline refuses to leave
 // behind is exactly the half-written one.
 func (s *Service) StopWorker() {
-	s.workerMu.Lock()
-	run := s.run
-	s.workerMu.Unlock()
+	s.w.workerMu.Lock()
+	run := s.w.run
+	s.w.workerMu.Unlock()
 	if run == nil {
 		return
 	}
@@ -100,8 +124,8 @@ func (s *Service) StopWorker() {
 // simply whatever ClaimNextQueued hands out, which is task_id order.
 //
 // The run arrives as a parameter because stop and done belong to this cycle,
-// while wake is read off the Service: it exists from construction, since an
-// enqueue has to be able to poke it whether or not a worker is running.
+// while wake is read off the Service's workerCore: it exists from construction,
+// since an enqueue has to be able to poke it whether or not a worker is running.
 func (s *Service) runWorker(run *workerRun) {
 	defer close(run.done)
 
@@ -143,7 +167,7 @@ func (s *Service) runWorker(run *workerRun) {
 		select {
 		case <-run.stop:
 			return
-		case <-s.wake:
+		case <-s.w.wake:
 		case <-retry:
 		}
 	}
@@ -182,16 +206,16 @@ func (s *Service) runTask(task *model.AITask) {
 
 // setLiveTask records (or clears, with 0) the task this process is recognising.
 func (s *Service) setLiveTask(taskID uint) {
-	s.liveTaskMu.Lock()
-	s.liveTaskID = taskID
-	s.liveTaskMu.Unlock()
+	s.w.liveTaskMu.Lock()
+	s.w.liveTaskID = taskID
+	s.w.liveTaskMu.Unlock()
 }
 
 // liveTask is the id setLiveTask last recorded, 0 when the worker is idle.
 func (s *Service) liveTask() uint {
-	s.liveTaskMu.Lock()
-	defer s.liveTaskMu.Unlock()
-	return s.liveTaskID
+	s.w.liveTaskMu.Lock()
+	defer s.w.liveTaskMu.Unlock()
+	return s.w.liveTaskID
 }
 
 // notifyWake tells the worker that the queue grew. The send never blocks and its
@@ -201,7 +225,7 @@ func (s *Service) liveTask() uint {
 // harmless, until one starts.
 func (s *Service) notifyWake() {
 	select {
-	case s.wake <- struct{}{}:
+	case s.w.wake <- struct{}{}:
 	default:
 	}
 }
