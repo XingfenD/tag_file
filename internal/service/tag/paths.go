@@ -15,7 +15,7 @@ func (s *Service) TagPathsByIDs(ids []uint) map[uint]string {
 	if len(ids) == 0 {
 		return nil
 	}
-	tags, _, err := s.tagRepo.List().Exec()
+	tags, _, err := s.tagRepo.List().Plain().Exec()
 	if err != nil {
 		log.Printf("[tag] TagPathsByIDs: list tags: %v", err)
 		return nil

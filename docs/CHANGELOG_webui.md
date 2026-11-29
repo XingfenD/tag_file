@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.1.1] - 2026-11-29
+
+### Changed / 变更
+
+- Tag listing and creation read the category once by id, and the autocomplete loads every tag with one `all=1` request instead of paging.
+- 标签列表与新建按 id 只查一次分类，自动补全用一次 `all=1` 请求取回全部标签，不再分页循环。
+
 ## [6.1.0] - 2026-11-29
 
 ### Changed / 变更

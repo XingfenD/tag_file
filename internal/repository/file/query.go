@@ -230,3 +230,49 @@ func (r *Repository) GetIndexedPaths() (map[string]bool, error) {
 	}
 	return m, nil
 }
+
+// FindIDsByPaths resolves a batch of paths to their file ids in one query.
+// Paths that are not indexed simply do not appear in the result.
+func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {
+	index := make(map[string]uint, len(paths))
+	if len(paths) == 0 {
+		return index, nil
+	}
+	const chunk = 500
+	for start := 0; start < len(paths); start += chunk {
+		end := start + chunk
+		if end > len(paths) {
+			end = len(paths)
+		}
+		var rows []struct {
+			FileID   uint   `gorm:"column:file_id"`
+			FilePath string `gorm:"column:file_path"`
+		}
+		if err := r.db.Model(&model.File{}).
+			Select("file_id, file_path").
+			Where("file_path IN ?", paths[start:end]).
+			Find(&rows).Error; err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			index[row.FilePath] = row.FileID
+		}
+	}
+	return index, nil
+}
+
+// FindPathsUnder lists the files under prefix (workspace-relative, trailing
+// slash: "" is the workspace root) in one query. recursive=false keeps the
+// direct children only. The comparison goes through substr/instr rather than
+// LIKE so a directory name containing % or _ stays exact.
+func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File, error) {
+	q := r.db.Model(&model.File{}).
+		Select("file_id, file_path").
+		Where("substr(file_path, 1, ?) = ?", len(prefix), prefix)
+	if !recursive {
+		q = q.Where("instr(substr(file_path, ?), '/') = 0", len(prefix)+1)
+	}
+	var files []model.File
+	err := q.Order("file_path").Find(&files).Error
+	return files, err
+}

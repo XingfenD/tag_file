@@ -1,5 +1,5 @@
 import test from 'node:test';
-import assert from 'node:assert/strict';
+import assert from 'node:assert';
 import { loadCore } from './helpers.mjs';
 
 function withFetch(status, envelope) {
@@ -45,4 +45,25 @@ test('enqueueAi: ok envelope passes through untouched (queued/skipped intact)', 
   const d = await s.API.enqueueAi(new URLSearchParams([['paths', 'x.mp4'], ['force', 'true']]));
   assert.deepEqual(d, env);
   assert.deepEqual(toasts, []);
+});
+
+test('loadAllTags fetches the whole list in one request', async () => {
+  const urls = [];
+  const s = loadCore(['api.js', 'utils.js'], {
+    fetch: async (u) => {
+      urls.push(u);
+      return new Response(JSON.stringify({
+        ok: true,
+        view: 'flat',
+        items: [{ id: 1, name: '标签', path: '类型/标签', cid: 2 }],
+        pagination: { page: 1, total: 1 },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    },
+    Response,
+  });
+
+  const all = await s.API.loadAllTags();
+  assert.equal(urls.length, 1);
+  assert.equal(urls[0], '/api/tags?view=flat&all=1');
+  assert.deepEqual(all, [{ name: '标签', path: '类型/标签', cat: '', cid: 2, id: 1 }]);
 });

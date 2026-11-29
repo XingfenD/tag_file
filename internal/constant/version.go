@@ -1,3 +1,3 @@
 package constant
 
-const CoreVersion = "0.17.1"
+const CoreVersion = "0.17.2"

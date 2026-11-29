@@ -284,16 +284,7 @@ func (s *Service) resolveOrCreateTag(categoryName, tagName string) (*model.Tag, 
 // creating a term and again when the creation was refused. It reports "no such tag"
 // as (nil, nil) and only returns an error when the category itself cannot be read.
 func (s *Service) findTag(categoryName, tagName string) (*model.Tag, error) {
-	tags, _, err := s.tagSvc.ListTags(categoryName, 0, 0)
-	if err != nil {
-		return nil, err
-	}
-	for i := range tags {
-		if tags[i].TagName == tagName {
-			return &tags[i], nil
-		}
-	}
-	return nil, nil
+	return s.tagSvc.FindByCategoryNameAndName(categoryName, tagName)
 }
 
 // pendingSuggestion is the gate both batch operations run through: the row must
