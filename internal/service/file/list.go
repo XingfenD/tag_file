@@ -135,6 +135,16 @@ func (s *Service) SearchFilesWithTags(keyword string) ([]FileWithTags, error) {
 	return result, nil
 }
 
+// CountFiles reports the indexed total and the done subset.
+func (s *Service) CountFiles() (total, done int64, err error) {
+	total, done, err = s.fileRepo.CountFiles()
+	if err != nil {
+		log.Printf("[file] CountFiles: %v", err)
+		return 0, 0, fmt.Errorf("统计文件失败: %w", err)
+	}
+	return total, done, nil
+}
+
 // FindIDsByPaths resolves a batch of workspace paths to file ids without
 // reading the table.
 func (s *Service) FindIDsByPaths(paths []string) (map[string]uint, error) {

@@ -66,6 +66,9 @@ func NewRouter(
 
 // RegisterRoutes registers all /api/... routes on the given gin router group.
 func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
+	// Home console aggregate
+	api.GET("/stats", rt.HandleStats)
+
 	// Categories
 	cats := api.Group("/categories")
 	{

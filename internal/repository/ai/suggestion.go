@@ -26,6 +26,13 @@ func (r *Repository) CreateSuggestions(items []model.AISuggestion) error {
 }
 
 // FindSuggestion loads a suggestion by primary key; returns (nil, nil) when absent.
+// CountSuggestionsByStatus counts review rows in one state.
+func (r *Repository) CountSuggestionsByStatus(status string) (int64, error) {
+	var n int64
+	err := r.db.Model(&model.AISuggestion{}).Where("review_status = ?", status).Count(&n).Error
+	return n, err
+}
+
 func (r *Repository) FindSuggestion(id uint) (*model.AISuggestion, error) {
 	var suggestion model.AISuggestion
 	err := r.db.First(&suggestion, id).Error

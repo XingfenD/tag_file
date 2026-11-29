@@ -1,29 +1,68 @@
 {{define "content"}}
 <div class="page-header"><h2 class="page-title">首页</h2></div>
 
-<div class="stats" x-data="homePage()">
-    <div class="panel stat-card">
-        <div class="num"><span x-text="files">-</span></div>
-        <div class="label">{{template "icon" (dict "Name" "file")}} 已索引文件</div>
+<div x-data="homePage()">
+    <div class="stats">
+        <div class="panel stat-card">
+            <div class="num"><span x-text="files">-</span></div>
+            <div class="label">{{template "icon" (dict "Name" "file")}} 已索引文件</div>
+        </div>
+        <div class="panel stat-card">
+            <div class="num"><span x-text="pending">-</span></div>
+            <div class="label">{{template "icon" (dict "Name" "clipboard-check")}} 待审建议</div>
+        </div>
+        <div class="panel stat-card">
+            <div class="num"><span x-text="running">-</span></div>
+            <div class="label">{{template "icon" (dict "Name" "clipboard")}} 运行中任务</div>
+        </div>
+        <div class="panel stat-card">
+            <div class="num"><span x-text="categories">-</span></div>
+            <div class="label">{{template "icon" (dict "Name" "layers")}} 分类标签</div>
+        </div>
+        <div class="panel stat-card">
+            <div class="num"><span x-text="tags">-</span></div>
+            <div class="label">{{template "icon" (dict "Name" "tag")}} 标签总数</div>
+        </div>
+        <div class="panel stat-card">
+            <div class="num"><span x-text="configs">-</span></div>
+            <div class="label">{{template "icon" (dict "Name" "settings")}} 配置项</div>
+        </div>
     </div>
-    <div class="panel stat-card">
-        <div class="num"><span x-text="categories">-</span></div>
-        <div class="label">{{template "icon" (dict "Name" "layers")}} 分类标签</div>
-    </div>
-    <div class="panel stat-card">
-        <div class="num"><span x-text="tags">-</span></div>
-        <div class="label">{{template "icon" (dict "Name" "tag")}} 标签总数</div>
-    </div>
-    <div class="panel stat-card">
-        <div class="num"><span x-text="configs">-</span></div>
-        <div class="label">{{template "icon" (dict "Name" "settings")}} 配置项</div>
-    </div>
-</div>
 
-<div class="card">
-    <h3 class="card-title">功能入口</h3>
-    <div class="toolbar mt-md">
-        <a href="/files/recommend" class="btn btn-primary">{{template "icon" (dict "Name" "dice")}} 随机打标</a>
+    <div class="panel stat-wide">
+        <div class="flex-between">
+            <span class="label">打标完成度</span>
+            <span class="text-muted fs-sm"><span x-text="done">-</span> / <span x-text="files">-</span></span>
+        </div>
+        <div class="stats-progress"><span :style="'width:' + completionPct() + '%'"></span></div>
+        <div class="text-muted fs-sm" x-show="error" x-text="error"></div>
+    </div>
+
+    <div class="card">
+        <h3 class="card-title">常用工作流</h3>
+        <div class="workflow-grid mt-md">
+            <a class="workflow-card" href="/files">
+                {{template "icon" (dict "Name" "folder")}}
+                <span class="workflow-name">扫描目录</span>
+                <span class="workflow-hint">把工作区里的新文件加入索引</span>
+            </a>
+            <a class="workflow-card" href="/review">
+                {{template "icon" (dict "Name" "image")}}
+                <span class="workflow-name">发起 AI 识别</span>
+                <span class="workflow-hint">对文件抽帧识别并生成标签建议</span>
+            </a>
+            <a class="workflow-card" href="/review">
+                {{template "icon" (dict "Name" "clipboard-check")}}
+                <span class="workflow-name">待审队列</span>
+                <span class="workflow-hint">逐条通过或拒绝 AI 建议</span>
+                <span class="badge badge-ai-pending" x-show="pending > 0" x-text="pending"></span>
+            </a>
+            <a class="workflow-card" href="/files/recommend">
+                {{template "icon" (dict "Name" "dice")}}
+                <span class="workflow-name">随机打标</span>
+                <span class="workflow-hint">从待打标文件里随机挑一个</span>
+            </a>
+        </div>
     </div>
 </div>
 
