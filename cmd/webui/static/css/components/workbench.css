@@ -143,6 +143,8 @@
 
   .stage-view audio { width: min(420px, 100%); }
 
+  .stage-meta { margin-left: auto; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--ink-muted); }
+
   .stage-fallback {
     display: flex; flex-direction: column; align-items: center; gap: 10px;
     text-align: center; padding: 24px;
@@ -191,6 +193,28 @@
   .tag-add-row { display: flex; gap: 8px; align-items: center; }
   .tag-add-value { flex: 1; min-width: 0; }
   .tag-add-row .btn { flex-shrink: 0; }
+
+  /* 最近使用标签：一行可点芯片，直接把常用标签再贴一次。 */
+  .recent-tags {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+    margin-bottom: 10px;
+  }
+  .recent-tags .tag { cursor: pointer; }
+
+  /* 推荐进度：剩余/总数倒推已推荐百分比。 */
+  .rec-progress {
+    flex-basis: 100%;
+    height: 4px; margin-top: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--border-light);
+    overflow: hidden;
+  }
+  .rec-progress span {
+    display: block; height: 100%;
+    background: var(--accent);
+    border-radius: inherit;
+    transition: width 0.3s ease;
+  }
 
   .tag-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
 

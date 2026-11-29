@@ -10,6 +10,31 @@ function escHtml(s) {
 }
 
 /* ── File Size Formatting ── */
+/* 秒数 → m:ss / h:mm:ss；非数值（元数据还没到）回空串，由调用方决定不渲染。 */
+function formatDuration(totalSeconds) {
+  var n = Number(totalSeconds);
+  if (!isFinite(n) || n < 0) return '';
+  n = Math.floor(n);
+  var h = Math.floor(n / 3600);
+  var m = Math.floor((n % 3600) / 60);
+  var s = n % 60;
+  var ss = (s < 10 ? '0' : '') + s;
+  if (h > 0) return h + ':' + (m < 10 ? '0' : '') + m + ':' + ss;
+  return m + ':' + ss;
+}
+
+/* 相邻路径：dir 序（DOM 顺序）里按 delta 走一步，两端回绕；当前路径不在
+   列表里时从第一行开始，保证快捷键任何时候都有落点。 */
+function adjacentPath(paths, current, delta) {
+  if (!paths || paths.length === 0) return '';
+  var i = paths.indexOf(current);
+  if (i === -1) return paths[0];
+  var next = i + delta;
+  if (next < 0) next = paths.length - 1;
+  if (next >= paths.length) next = 0;
+  return paths[next];
+}
+
 function formatSize(bytes) {
   if (bytes === 0) return '0 B';
   var units = ['B', 'KB', 'MB', 'GB', 'TB'];
