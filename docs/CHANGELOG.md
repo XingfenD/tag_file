@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.0] - 2026-11-29
+
+### Changed / 变更
+
+- Repository packages consolidate into `repo.go` plus `query.go`/`mutation.go`, one-off data migrations move from the external ledger file to transactional `data_migrations` rows, and the VLM transport shares one JSON request path.
+- 仓储包收敛为 `repo.go` 加 `query.go`/`mutation.go`，一次性数据迁移从外部账本文件改为事务化的 `data_migrations` 记录，VLM 传输共用一条 JSON 请求路径。
+
 ## [0.16.0] - 2026-11-29
 
 ### Changed / 变更

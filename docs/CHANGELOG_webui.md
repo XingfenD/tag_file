@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.1.0] - 2026-11-29
+
+### Changed / 变更
+
+- `api/file.go` splits into tree/detail/tag/group files, handlers answer through `respondOK`/`respondErr` and shared uint parsers, `DELETE /api/tags/values` drops the unused `:id`, and the search builder renders rows from JS factories instead of `__QB*__` prototypes.
+- `api/file.go` 拆为 tree/detail/tag/group 四个文件，处理器改用 `respondOK`/`respondErr` 与共享整数解析 helper，`DELETE /api/tags/values` 去掉无用的 `:id`，搜索构建器改由 JS 工厂直接渲染行骨架而非 `__QB*__` 原型。
+
 ## [6.0.2] - 2026-11-29
 
 ### Changed / 变更
