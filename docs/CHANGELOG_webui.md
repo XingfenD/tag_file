@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.0.1] - 2026-11-29
+
+### Changed / 变更
+
+- API handlers now resolve tag paths and tag name/ID lookups through `tag.Service` (backend decoupling); routes, JSON shapes, and page behavior are unchanged.
+- API 处理器的标签路径与标签名/ID 解析改经 `tag.Service`（后端解耦）；路由、JSON 结构与页面行为不变。
+
 ## [6.0.0] - 2026-11-22
 
 ### Added / 新增
