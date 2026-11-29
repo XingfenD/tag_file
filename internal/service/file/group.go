@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"gorm.io/gorm"
 )
 
@@ -14,7 +15,7 @@ func (s *Service) ListGroups(filePath string) ([]model.TagGroup, error) {
 		return nil, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return nil, fmt.Errorf("文件 '%s' 未注册", filePath)
+		return nil, serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 	return s.tagGroupRepo.FindGroups(file.FileID)
 }
@@ -31,7 +32,7 @@ func (s *Service) ListGroupsWithCounts(filePath string) ([]GroupWithCount, error
 		return nil, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return nil, fmt.Errorf("文件 '%s' 未注册", filePath)
+		return nil, serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 	rows, err := s.tagGroupRepo.FindGroupsWithCounts(file.FileID)
 	if err != nil {
@@ -50,12 +51,12 @@ func (s *Service) CreateGroup(filePath string, groupName string) (*model.TagGrou
 		return nil, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return nil, fmt.Errorf("文件 '%s' 未注册", filePath)
+		return nil, serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 
 	existing, _ := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
 	if existing != nil {
-		return nil, fmt.Errorf("标签组 '%s' 已存在", groupName)
+		return nil, serr.Conflictf("标签组 '%s' 已存在", groupName)
 	}
 
 	group := &model.TagGroup{
@@ -67,7 +68,7 @@ func (s *Service) CreateGroup(filePath string, groupName string) (*model.TagGrou
 		// Handle race condition: unique constraint violation
 		existing, findErr := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
 		if findErr == nil && existing != nil {
-			return nil, fmt.Errorf("标签组 '%s' 已存在", groupName)
+			return nil, serr.Conflictf("标签组 '%s' 已存在", groupName)
 		}
 		return nil, fmt.Errorf("创建标签组失败: %w", err)
 	}
@@ -80,18 +81,18 @@ func (s *Service) DeleteGroup(filePath string, groupID uint) error {
 		return fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return fmt.Errorf("文件 '%s' 未注册", filePath)
+		return serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 
 	group, err := s.tagGroupRepo.FindGroupByID(groupID)
 	if err != nil {
-		return fmt.Errorf("标签组不存在: %w", err)
+		return serr.NotFoundf("标签组不存在")
 	}
 	if group.FileID != file.FileID {
-		return fmt.Errorf("标签组不属于该文件")
+		return serr.Conflictf("标签组不属于该文件")
 	}
 	if group.IsDefault {
-		return fmt.Errorf("不能删除默认标签组")
+		return serr.Conflictf("不能删除默认标签组")
 	}
 
 	return s.tagGroupRepo.DeleteGroup(groupID)
@@ -103,7 +104,7 @@ func (s *Service) ListFileTagsByGroup(filePath string, groupID uint, offset, lim
 		return nil, 0, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return nil, 0, fmt.Errorf("文件 '%s' 未注册", filePath)
+		return nil, 0, serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 	return s.tagGroupRepo.GetFileTagsByGroup(file.FileID, groupID, offset, limit)
 }
@@ -121,15 +122,15 @@ func (s *Service) tagFileToGroup(filePath string, tagID uint, tagValue string, g
 		return fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return fmt.Errorf("文件 '%s' 未注册，请先 scan", filePath)
+		return serr.NotFoundf("文件 '%s' 未注册，请先 scan", filePath)
 	}
 
 	group, err := s.tagGroupRepo.FindGroupByID(groupID)
 	if err != nil {
-		return fmt.Errorf("标签组不存在: %w", err)
+		return serr.NotFoundf("标签组不存在")
 	}
 	if group.FileID != file.FileID {
-		return fmt.Errorf("标签组不属于该文件")
+		return serr.Conflictf("标签组不属于该文件")
 	}
 
 	tag, err := s.tagRepo.Find().ByID(tagID).Exec()
@@ -138,7 +139,7 @@ func (s *Service) tagFileToGroup(filePath string, tagID uint, tagValue string, g
 		return fmt.Errorf("查询标签失败: %w", err)
 	}
 	if tag == nil {
-		return fmt.Errorf("标签 %d 不存在", tagID)
+		return serr.NotFoundf("标签 %d 不存在", tagID)
 	}
 
 	has, err := s.tagGroupRepo.HasTagValue(groupID, tag.TagID, tagValue)
@@ -148,9 +149,9 @@ func (s *Service) tagFileToGroup(filePath string, tagID uint, tagValue string, g
 	}
 	if has {
 		if tagValue != "" {
-			return fmt.Errorf("标签组中已存在标签 '%s:%s'", tag.TagName, tagValue)
+			return serr.Conflictf("标签组中已存在标签 '%s:%s'", tag.TagName, tagValue)
 		}
-		return fmt.Errorf("标签组中已存在标签 '%s'", tag.TagName)
+		return serr.Conflictf("标签组中已存在标签 '%s'", tag.TagName)
 	}
 
 	if err := s.tagGroupRepo.AddTag(groupID, file.FileID, tag.TagID, tagValue); err != nil {
@@ -175,15 +176,15 @@ func (s *Service) untagFileFromGroup(filePath string, tagID uint, tagValue strin
 		return fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return fmt.Errorf("文件 '%s' 未注册", filePath)
+		return serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 
 	group, err := s.tagGroupRepo.FindGroupByID(groupID)
 	if err != nil {
-		return fmt.Errorf("标签组不存在: %w", err)
+		return serr.NotFoundf("标签组不存在")
 	}
 	if group.FileID != file.FileID {
-		return fmt.Errorf("标签组不属于该文件")
+		return serr.Conflictf("标签组不属于该文件")
 	}
 
 	tag, err := s.tagRepo.Find().ByID(tagID).Exec()
@@ -192,7 +193,7 @@ func (s *Service) untagFileFromGroup(filePath string, tagID uint, tagValue strin
 		return fmt.Errorf("查询标签失败: %w", err)
 	}
 	if tag == nil {
-		return fmt.Errorf("标签 %d 不存在", tagID)
+		return serr.NotFoundf("标签 %d 不存在", tagID)
 	}
 
 	has, err := s.tagGroupRepo.HasTagValue(groupID, tag.TagID, tagValue)
@@ -209,7 +210,7 @@ func (s *Service) untagFileFromGroup(filePath string, tagID uint, tagValue strin
 		}
 		return nil
 	}
-	return fmt.Errorf("标签组中不存在标签 '%s'", tag.TagName)
+	return serr.NotFoundf("标签组中不存在标签 '%s'", tag.TagName)
 }
 
 func (s *Service) RenameGroup(filePath string, groupID uint, newName string) error {
@@ -218,20 +219,20 @@ func (s *Service) RenameGroup(filePath string, groupID uint, newName string) err
 		return fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return fmt.Errorf("文件 '%s' 未注册", filePath)
+		return serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 
 	group, err := s.tagGroupRepo.FindGroupByID(groupID)
 	if err != nil {
-		return fmt.Errorf("标签组不存在: %w", err)
+		return serr.NotFoundf("标签组不存在")
 	}
 	if group.FileID != file.FileID {
-		return fmt.Errorf("标签组不属于该文件")
+		return serr.Conflictf("标签组不属于该文件")
 	}
 
 	existing, _ := s.tagGroupRepo.FindGroupByName(file.FileID, newName)
 	if existing != nil && existing.GroupID != groupID {
-		return fmt.Errorf("标签组 '%s' 已存在", newName)
+		return serr.Conflictf("标签组 '%s' 已存在", newName)
 	}
 
 	return s.tagGroupRepo.UpdateGroup(group).SetName(newName).Exec()

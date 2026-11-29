@@ -39,16 +39,10 @@ func NewServer(pages map[string]*template.Template) *Server {
 }
 
 func (s *Server) RegisterRoutes(r *gin.Engine) {
-	r.GET("/", s.HandlePage("home", "home"))
-	r.GET("/categories", s.HandlePage("categories", "category"))
-	r.GET("/tags", s.HandlePage("tags", "tag"))
-	r.GET("/files", s.HandlePage("files", "file"))
-	r.GET("/files/recommend", s.HandleRecommend)
-	r.GET("/files/detail/*path", s.HandlePage("files", "file_detail"))
-	r.GET("/files/groups/*path", s.HandlePage("files", "file_groups"))
-	r.GET("/review", s.HandlePage("review", "review"))
-	r.GET("/search", s.HandlePage("search", "search"))
-	r.GET("/config", s.HandlePage("config", "config"))
+	for _, p := range Pages {
+		r.GET(p.Route, s.HandlePage(p.Active, p.Name))
+	}
+	r.GET(RecommendRoute, s.HandleRecommend)
 }
 
 func (s *Server) HandlePage(active, page string) gin.HandlerFunc {
@@ -69,6 +63,7 @@ func (s *Server) Render(c *gin.Context, page string, data map[string]any) {
 	}
 	data["CoreVersion"] = s.CoreVersion
 	data["WebuiVersion"] = s.WebuiVersion
+	data["Nav"] = Nav()
 	tmpl := s.pages[page]
 	if tmpl == nil {
 		c.String(500, "template not found: "+page)

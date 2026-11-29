@@ -108,7 +108,7 @@ func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -127,14 +127,14 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 
 	tasks, total, err := rt.AISvc.ListTasks(c.Query("status"), offset, pg.PageSize)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	pg = computePagination(total, pg.Page, pg.PageSize)
 
 	pending, err := rt.AISvc.PendingCountByFile()
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -144,7 +144,7 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	}
 	files, err := rt.filesOf(fileIDs)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -162,7 +162,7 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	}
 	rawCounts, err := rt.AISvc.RawCountsBySource(sourceIDs)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -216,7 +216,7 @@ func (rt *Router) HandleRetryAITask(c *gin.Context) {
 		return
 	}
 	if err := rt.AISvc.RetryTask(taskID); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "任务已重新加入队列")
@@ -233,7 +233,7 @@ func (rt *Router) HandleRefineAITask(c *gin.Context) {
 		return
 	}
 	if err := rt.AISvc.RefineTask(taskID); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "任务已加入重新整理队列")
@@ -259,16 +259,16 @@ func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 	}
 	task, err := rt.AISvc.FindTask(id)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	if task == nil {
-		respondErr(c, fmt.Sprintf("识别任务 %d 不存在", id))
+		respondNotFound(c, fmt.Sprintf("识别任务 %d 不存在", id))
 		return
 	}
 	outputs, err := rt.AISvc.ListFrameOutputs(rawSourceID(task))
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	items := make([]AITaskRawItem, 0, len(outputs))
@@ -290,7 +290,7 @@ func (rt *Router) HandleDeleteAITask(c *gin.Context) {
 		return
 	}
 	if err := rt.AISvc.DeleteTask(id); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "任务已删除")
@@ -320,7 +320,7 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 
 	suggestions, total, err := rt.AISvc.ListSuggestions(status, fileID, offset, pg.PageSize)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	pg = computePagination(total, pg.Page, pg.PageSize)
@@ -335,7 +335,7 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 	}
 	files, err := rt.filesOf(fileIDs)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	paths := rt.TagSvc.TagPathsByIDs(tagIDs)
@@ -379,7 +379,7 @@ func (rt *Router) HandleUpdateAISuggestion(c *gin.Context) {
 	}
 	if err := rt.AISvc.UpdateSuggestion(id,
 		c.PostForm("category_name"), c.PostForm("tag_name"), c.PostForm("tag_value")); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "建议已更新")
@@ -396,7 +396,7 @@ func (rt *Router) HandleApproveAISuggestions(c *gin.Context) {
 	}
 	approved, failures, err := rt.AISvc.Approve(ids)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, fmt.Sprintf("已通过 %d 条建议", approved), map[string]any{
@@ -415,7 +415,7 @@ func (rt *Router) HandleRejectAISuggestions(c *gin.Context) {
 	}
 	rejected, failures, err := rt.AISvc.Reject(ids)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, fmt.Sprintf("已拒绝 %d 条建议", rejected), map[string]any{

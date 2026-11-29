@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"gorm.io/gorm"
 )
 
@@ -31,7 +32,7 @@ func (s *Service) tagFile(filePath string, tagID uint, tagValue string) error {
 		return fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return fmt.Errorf("文件 '%s' 未注册，请先 scan", filePath)
+		return serr.NotFoundf("文件 '%s' 未注册，请先 scan", filePath)
 	}
 
 	tag, err := s.tagRepo.Find().ByID(tagID).Exec()
@@ -40,7 +41,7 @@ func (s *Service) tagFile(filePath string, tagID uint, tagValue string) error {
 		return fmt.Errorf("查询标签失败: %w", err)
 	}
 	if tag == nil {
-		return fmt.Errorf("标签 %d 不存在", tagID)
+		return serr.NotFoundf("标签 %d 不存在", tagID)
 	}
 
 	group, err := s.ensureDefaultGroup(file.FileID)
@@ -55,9 +56,9 @@ func (s *Service) tagFile(filePath string, tagID uint, tagValue string) error {
 	}
 	if has {
 		if tagValue != "" {
-			return fmt.Errorf("文件已存在标签 '%s:%s'", tag.TagName, tagValue)
+			return serr.Conflictf("文件已存在标签 '%s:%s'", tag.TagName, tagValue)
 		}
-		return fmt.Errorf("文件已存在标签 '%s'", tag.TagName)
+		return serr.Conflictf("文件已存在标签 '%s'", tag.TagName)
 	}
 
 	if err := s.tagGroupRepo.AddTag(group.GroupID, file.FileID, tag.TagID, tagValue); err != nil {
@@ -104,7 +105,7 @@ func (s *Service) untagFile(filePath string, tagID uint, tagValue string) error 
 		return fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return fmt.Errorf("文件 '%s' 未注册", filePath)
+		return serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 
 	tag, err := s.tagRepo.Find().ByID(tagID).Exec()
@@ -113,12 +114,12 @@ func (s *Service) untagFile(filePath string, tagID uint, tagValue string) error 
 		return fmt.Errorf("查询标签失败: %w", err)
 	}
 	if tag == nil {
-		return fmt.Errorf("标签 %d 不存在", tagID)
+		return serr.NotFoundf("标签 %d 不存在", tagID)
 	}
 
 	group, err := s.tagGroupRepo.FindDefaultGroup(file.FileID)
 	if err != nil {
-		return fmt.Errorf("默认标签组不存在")
+		return serr.NotFoundf("默认标签组不存在")
 	}
 
 	has, err := s.tagGroupRepo.HasTagValue(group.GroupID, tag.TagID, tagValue)
@@ -127,7 +128,7 @@ func (s *Service) untagFile(filePath string, tagID uint, tagValue string) error 
 		return fmt.Errorf("查询关联失败: %w", err)
 	}
 	if !has {
-		return fmt.Errorf("文件不存在标签 '%s'", tag.TagName)
+		return serr.NotFoundf("文件不存在标签 '%s'", tag.TagName)
 	}
 
 	if err := s.tagGroupRepo.RemoveTag(group.GroupID, tag.TagID, tagValue); err != nil {

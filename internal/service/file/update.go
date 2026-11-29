@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 func (s *Service) RenameFile(oldPath string, newName string) (*model.File, error) {
@@ -16,7 +17,7 @@ func (s *Service) RenameFile(oldPath string, newName string) (*model.File, error
 		return nil, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return nil, fmt.Errorf("文件 '%s' 未注册", oldPath)
+		return nil, serr.NotFoundf("文件 '%s' 未注册", oldPath)
 	}
 
 	// newName is joined onto the file's own directory, so anything carrying a
@@ -30,8 +31,11 @@ func (s *Service) RenameFile(oldPath string, newName string) (*model.File, error
 	oldAbs := filepath.Join(cwd, oldPath)
 	newAbs := filepath.Join(filepath.Dir(oldAbs), newName)
 
+	if _, statErr := os.Stat(oldAbs); statErr != nil {
+		return nil, serr.NotFoundf("文件 '%s' 不存在于磁盘", oldPath)
+	}
 	if _, err := os.Stat(newAbs); err == nil {
-		return nil, fmt.Errorf("目标文件名 '%s' 已存在", newName)
+		return nil, serr.Conflictf("目标文件名 '%s' 已存在", newName)
 	}
 
 	if err := os.Rename(oldAbs, newAbs); err != nil {

@@ -60,7 +60,7 @@ func TestDeleteEndpoints_MissingParams(t *testing.T) {
 		msg    string
 	}{
 		{"untag", "/api/files/tag", "无效的文件路径"},
-		{"group", fmt.Sprintf("/api/files/group/%d", f.ExtraGroup), "文件 '' 未注册"},
+		{"group", fmt.Sprintf("/api/files/group/%d", f.ExtraGroup), "无效的文件路径"},
 		{"value", "/api/tags/values", "标签名和值不能为空"},
 	}
 	for _, tc := range cases {

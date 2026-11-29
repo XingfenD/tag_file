@@ -73,8 +73,10 @@ func TestAllRoutes_RespondWithEnvelope(t *testing.T) {
 	for _, rt := range routes {
 		t.Run(rt.method+" "+rt.target, func(t *testing.T) {
 			code, out := doRequest(t, r, rt.method, rt.target, rt.body)
-			if code != 200 && code != 400 {
-				t.Fatalf("got %d %v, want 200 or 400", code, out)
+			// Envelope shape is the contract here; the status class is asserted
+			// per endpoint in the dedicated tests.
+			if code != 200 && code != 400 && code != 404 && code != 409 {
+				t.Fatalf("got %d %v, want a 2xx/4xx envelope", code, out)
 			}
 			if _, ok := out["ok"]; !ok {
 				t.Fatalf("response has no ok key: %v", out)

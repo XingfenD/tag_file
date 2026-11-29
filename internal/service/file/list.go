@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 type FileWithTags struct {
@@ -55,7 +56,7 @@ func (s *Service) GetFileInfo(path string) (*model.File, []model.Tag, map[uint][
 		return nil, nil, nil, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return nil, nil, nil, fmt.Errorf("文件 '%s' 未注册", path)
+		return nil, nil, nil, serr.NotFoundf("文件 '%s' 未注册", path)
 	}
 	group, err := s.tagGroupRepo.FindDefaultGroup(file.FileID)
 	if err != nil {

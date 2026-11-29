@@ -20,7 +20,7 @@ func (rt *Router) HandleListCategories(c *gin.Context) {
 
 	items, updatedPg, err := rt.listCategories(q, pg)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -66,7 +66,7 @@ func (rt *Router) HandleAddCategory(c *gin.Context) {
 	desc := c.PostForm("description")
 	cat, err := rt.CategorySvc.AddCategory(name, desc)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "分类 «"+name+"» 已添加", map[string]any{
@@ -88,7 +88,7 @@ func (rt *Router) HandleUpdateCategory(c *gin.Context) {
 	name := c.PostForm("name")
 	desc := c.PostForm("description")
 	if _, err := rt.CategorySvc.UpdateCategory(id, name, desc); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "分类 «"+name+"» 已更新")
@@ -104,11 +104,11 @@ func (rt *Router) HandleRemoveCategory(c *gin.Context) {
 
 	cat, err := rt.CategorySvc.FindByID(id)
 	if err != nil || cat == nil {
-		respondErr(c, "分类不存在")
+		respondNotFound(c, "分类不存在")
 		return
 	}
 	if err := rt.CategorySvc.RemoveCategory(cat.CategoryName); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "分类 «"+cat.CategoryName+"» 已删除")

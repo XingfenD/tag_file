@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 // Recommendation scopes.
@@ -31,7 +32,7 @@ func (s *Service) RandomFile(scope string, exclude []uint) (*RandomPick, error) 
 	switch scope {
 	case ScopeTodo, ScopeUntagged, ScopeAll:
 	default:
-		return nil, fmt.Errorf("无效的推荐范围: %s", scope)
+		return nil, serr.Invalidf("无效的推荐范围: %s", scope)
 	}
 
 	file, pool, err := s.fileRepo.Random().Scope(scope).Exclude(exclude).Exec()

@@ -64,8 +64,8 @@ func TestAddTagStillRejectsDuplicateRoot(t *testing.T) {
 	seedFixture(t, "a.txt")
 
 	code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=tmp&description=")
-	if code != 400 || out["ok"] != false {
-		t.Fatalf("got %d %v, want 400 ok=false", code, out)
+	if code != 409 || out["ok"] != false {
+		t.Fatalf("got %d %v, want 409 ok=false", code, out)
 	}
 	if msg, _ := out["msg"].(string); !strings.Contains(msg, "已存在") {
 		t.Errorf("msg = %q, want the duplicate wording", msg)

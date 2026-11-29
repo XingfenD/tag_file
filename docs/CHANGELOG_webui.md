@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.1.3] - 2026-11-29
+
+### Changed / 变更
+
+- Missing resources answer 404, duplicates and state conflicts answer 409, and unexpected failures answer 500; page templates, routes and the sidebar now come from one `handlers.Pages` registry.
+- 资源不存在返回 404，重名与状态冲突返回 409，未预期失败返回 500；页面模板、路由与侧边栏统一由 `handlers.Pages` 清单驱动。
+
 ## [6.1.2] - 2026-11-29
 
 ### Changed / 变更

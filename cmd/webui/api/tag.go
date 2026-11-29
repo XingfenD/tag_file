@@ -53,7 +53,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	if view == "tree" {
 		tree, err := rt.TagSvc.ListTagTree(categoryName)
 		if err != nil {
-			respondErr(c, err.Error())
+			respondServiceErr(c, err)
 			return
 		}
 		tagIDs := make([]uint, 0, 16)
@@ -90,7 +90,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		tags, total, err = rt.TagSvc.ListTagsByCategoryID(categoryID, (pg.Page-1)*pg.PageSize, pg.PageSize)
 	}
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -161,12 +161,12 @@ func (rt *Router) HandleAddTag(c *gin.Context) {
 
 	cat, err := rt.CategorySvc.FindByID(categoryID)
 	if err != nil || cat == nil {
-		respondErr(c, "分类不存在")
+		respondNotFound(c, "分类不存在")
 		return
 	}
 
 	if _, err := rt.TagSvc.AddTagByCategoryID(cat.CategoryID, tagName, desc, parentTagName); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "标签 «"+tagName+"» 已添加")
@@ -187,7 +187,7 @@ func (rt *Router) HandleUpdateTag(c *gin.Context) {
 		parentName = &v
 	}
 	if _, err := rt.TagSvc.UpdateTag(id, name, desc, parentName); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "标签 «"+name+"» 已更新")
@@ -203,11 +203,11 @@ func (rt *Router) HandleRemoveTag(c *gin.Context) {
 
 	tag, err := rt.TagSvc.FindByID(id)
 	if err != nil || tag == nil {
-		respondErr(c, "标签不存在")
+		respondNotFound(c, "标签不存在")
 		return
 	}
 	if err := rt.TagSvc.RemoveTagByID(id); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "标签 «"+tag.TagName+"» 已删除")
@@ -222,7 +222,7 @@ func (rt *Router) HandleListTagValues(c *gin.Context) {
 	}
 	values, err := rt.TagSvc.ListTagValues(tagName)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -252,7 +252,7 @@ func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
 
 	result, err := rt.TagSvc.ListTagValuesBatch(names)
 	if err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -282,7 +282,7 @@ func (rt *Router) HandleAddTagValue(c *gin.Context) {
 		return
 	}
 	if _, err := rt.TagSvc.AddTagValue(tagName, val); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "值 «"+val+"» 已添加")
@@ -298,7 +298,7 @@ func (rt *Router) HandleRemoveTagValue(c *gin.Context) {
 		return
 	}
 	if err := rt.TagSvc.RemoveTagValue(tagName, val); err != nil {
-		respondErr(c, err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "值 «"+val+"» 已删除")

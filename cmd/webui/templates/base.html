@@ -36,27 +36,11 @@
     <aside class="sidebar">
         <div class="sidebar-brand"><span class="brand-text"><img class="brand-logo" src="/static/favicon.svg" alt=""><span class="brand-words">Tag<span>File</span></span></span><button type="button" id="nav-collapse" title="折叠/展开导航" aria-label="折叠导航">{{template "icon" (dict "Name" "chevron-left")}}</button></div>
         <nav id="sidebar-nav">
-            <a href="/" title="首页" class="{{if eq .Active "home"}}active{{end}}">
-                {{template "icon" (dict "Name" "home" "Class" "nav-icon")}} <span class="nav-label">首页</span>
+            {{- range .Nav}}
+            <a href="{{.Route}}" title="{{.NavLabel}}" class="{{if eq $.Active .Active}}active{{end}}">
+                {{template "icon" (dict "Name" .NavIcon "Class" "nav-icon")}} <span class="nav-label">{{.NavLabel}}</span>
             </a>
-            <a href="/categories" title="分类管理" class="{{if eq .Active "categories"}}active{{end}}">
-                {{template "icon" (dict "Name" "layers" "Class" "nav-icon")}} <span class="nav-label">分类管理</span>
-            </a>
-            <a href="/tags" title="标签管理" class="{{if eq .Active "tags"}}active{{end}}">
-                {{template "icon" (dict "Name" "tag" "Class" "nav-icon")}} <span class="nav-label">标签管理</span>
-            </a>
-            <a href="/files" title="文件管理" class="{{if eq .Active "files"}}active{{end}}">
-                {{template "icon" (dict "Name" "file" "Class" "nav-icon")}} <span class="nav-label">文件管理</span>
-            </a>
-            <a href="/review" title="待审队列" class="{{if eq .Active "review"}}active{{end}}">
-                {{template "icon" (dict "Name" "clipboard-check" "Class" "nav-icon")}} <span class="nav-label">待审队列</span>
-            </a>
-            <a href="/search" title="标签搜索" class="{{if eq .Active "search"}}active{{end}}">
-                {{template "icon" (dict "Name" "search" "Class" "nav-icon")}} <span class="nav-label">标签搜索</span>
-            </a>
-            <a href="/config" title="系统配置" class="{{if eq .Active "config"}}active{{end}}">
-                {{template "icon" (dict "Name" "settings" "Class" "nav-icon")}} <span class="nav-label">系统配置</span>
-            </a>
+            {{- end}}
         </nav>
         <div class="sidebar-footer">
             <div class="theme-toggle">

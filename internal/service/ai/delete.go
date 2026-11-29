@@ -1,6 +1,10 @@
 package ai
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/XingfenD/tag_file/internal/service/serr"
+)
 
 // DeleteTask removes one task and its still-pending suggestions; reviewed
 // proposals stay as history. A queued row is deletable (that is a cancel), and
@@ -19,10 +23,10 @@ func (s *Service) DeleteTask(taskID uint) error {
 		return fmt.Errorf("查询识别任务失败: %w", err)
 	}
 	if task == nil {
-		return fmt.Errorf("识别任务 %d 不存在", taskID)
+		return serr.NotFoundf("识别任务 %d 不存在", taskID)
 	}
 	if task.Status == TaskRunning && s.liveTask() == task.TaskID {
-		return fmt.Errorf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
+		return serr.Conflictf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
 	}
 	affected, err := s.aiRepo.DeleteTask(task.TaskID, task.Status)
 	if err != nil {

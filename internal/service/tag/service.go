@@ -7,6 +7,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"gorm.io/gorm"
 )
 
@@ -40,7 +41,7 @@ func (s *Service) AddTag(categoryName string, tagName string, description string
 		return nil, fmt.Errorf("查询分类项失败: %w", err)
 	}
 	if category == nil {
-		return nil, fmt.Errorf("分类项 '%s' 不存在，请先创建分类项", categoryName)
+		return nil, serr.NotFoundf("分类项 '%s' 不存在，请先创建分类项", categoryName)
 	}
 	return s.AddTagByCategoryID(category.CategoryID, tagName, description, parentTagName)
 }
@@ -57,7 +58,7 @@ func (s *Service) AddTagByCategoryID(categoryID uint, tagName string, descriptio
 			return nil, fmt.Errorf("查询父标签失败: %w", err)
 		}
 		if len(parents) == 0 {
-			return nil, fmt.Errorf("父标签 '%s' 不存在", parentTagName)
+			return nil, serr.NotFoundf("父标签 '%s' 不存在", parentTagName)
 		}
 		parentID = &parents[0].TagID
 	}
@@ -68,7 +69,7 @@ func (s *Service) AddTagByCategoryID(categoryID uint, tagName string, descriptio
 		return nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	if len(existing) > 0 {
-		return nil, fmt.Errorf("标签 '%s' 在此层级已存在", tagName)
+		return nil, serr.Conflictf("标签 '%s' 在此层级已存在", tagName)
 	}
 
 	tag, err := s.tagRepo.Create().SetName(tagName).SetCategoryID(categoryID).SetParentID(parentID).SetDescription(description).Exec()
@@ -111,7 +112,7 @@ func (s *Service) RemoveTag(tagName string) (int64, error) {
 		return 0, fmt.Errorf("删除标签失败: %w", err)
 	}
 	if count == 0 {
-		return 0, fmt.Errorf("标签 '%s' 不存在", tagName)
+		return 0, serr.NotFoundf("标签 '%s' 不存在", tagName)
 	}
 	return count, nil
 }
@@ -126,7 +127,7 @@ func (s *Service) ListTags(categoryName string, offset, limit int) ([]model.Tag,
 		return nil, 0, fmt.Errorf("查询分类项失败: %w", err)
 	}
 	if category == nil {
-		return nil, 0, fmt.Errorf("分类项 '%s' 不存在", categoryName)
+		return nil, 0, serr.NotFoundf("分类项 '%s' 不存在", categoryName)
 	}
 	return s.listTags(category.CategoryID, offset, limit)
 }
@@ -156,7 +157,7 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription string, n
 		return nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	if tag == nil {
-		return nil, fmt.Errorf("标签 ID %d 不存在", tagID)
+		return nil, serr.NotFoundf("标签 ID %d 不存在", tagID)
 	}
 
 	if newName != "" && newName != tag.TagName {
@@ -184,7 +185,7 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription string, n
 			return nil, fmt.Errorf("查询父标签失败: %w", err)
 		}
 		if len(parents) == 0 {
-			return nil, fmt.Errorf("父标签 '%s' 不存在", *newParentTagName)
+			return nil, serr.NotFoundf("父标签 '%s' 不存在", *newParentTagName)
 		}
 		var parent *model.Tag
 		for i := range parents {
@@ -229,7 +230,7 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription string, n
 		}
 		for _, t := range existing {
 			if t.TagID != tagID {
-				return nil, fmt.Errorf("标签 '%s' 在此层级已存在", checkName)
+				return nil, serr.Conflictf("标签 '%s' 在此层级已存在", checkName)
 			}
 		}
 	}
@@ -286,7 +287,7 @@ func (s *Service) GetDescendantIDs(tagName string) ([]uint, error) {
 		return nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	if len(tags) == 0 {
-		return nil, fmt.Errorf("标签 '%s' 不存在", tagName)
+		return nil, serr.NotFoundf("标签 '%s' 不存在", tagName)
 	}
 
 	tagIDs := make([]uint, len(tags))
@@ -326,7 +327,7 @@ func (s *Service) AddTagValue(tagName string, value string) (*model.TagValue, er
 		return nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	if len(tags) == 0 {
-		return nil, fmt.Errorf("标签 '%s' 不存在", tagName)
+		return nil, serr.NotFoundf("标签 '%s' 不存在", tagName)
 	}
 	tag := tags[0]
 
@@ -336,7 +337,7 @@ func (s *Service) AddTagValue(tagName string, value string) (*model.TagValue, er
 		return nil, fmt.Errorf("查询标签值失败: %w", err)
 	}
 	if existing != nil {
-		return nil, fmt.Errorf("标签值 '%s' 已存在", value)
+		return nil, serr.Conflictf("标签值 '%s' 已存在", value)
 	}
 
 	val := &model.TagValue{TagID: tag.TagID, Value: value}
@@ -354,7 +355,7 @@ func (s *Service) RemoveTagValue(tagName string, value string) error {
 		return fmt.Errorf("查询标签失败: %w", err)
 	}
 	if len(tags) == 0 {
-		return fmt.Errorf("标签 '%s' 不存在", tagName)
+		return serr.NotFoundf("标签 '%s' 不存在", tagName)
 	}
 
 	val, err := s.tagRepo.FindValueByName(tags[0].TagID, value)
@@ -363,7 +364,7 @@ func (s *Service) RemoveTagValue(tagName string, value string) error {
 		return fmt.Errorf("查询标签值失败: %w", err)
 	}
 	if val == nil {
-		return fmt.Errorf("标签值 '%s' 不存在", value)
+		return serr.NotFoundf("标签值 '%s' 不存在", value)
 	}
 	return s.tagRepo.DeleteValue(val.ValueID)
 }
@@ -374,7 +375,7 @@ func (s *Service) ListTagValues(tagName string) ([]model.TagValue, error) {
 		return nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	if len(tags) == 0 {
-		return nil, fmt.Errorf("标签 '%s' 不存在", tagName)
+		return nil, serr.NotFoundf("标签 '%s' 不存在", tagName)
 	}
 	return s.tagRepo.ListValues(tags[0].TagID)
 }

@@ -1,8 +1,8 @@
 package ai
 
 import (
-	"errors"
 	"fmt"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 
 	"github.com/XingfenD/tag_file/internal/model"
 )
@@ -29,7 +29,7 @@ func (s *Service) RefineTask(taskID uint) error {
 		return fmt.Errorf("查询识别任务失败: %w", err)
 	}
 	if task == nil {
-		return fmt.Errorf("识别任务 %d 不存在", taskID)
+		return serr.NotFoundf("识别任务 %d 不存在", taskID)
 	}
 	// The live check precedes the status set, as in RetryTask: a row the
 	// worker is inside is not a stale one, and the user gets "wait for it".
@@ -37,7 +37,7 @@ func (s *Service) RefineTask(taskID uint) error {
 		return fmt.Errorf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
 	}
 	if task.Status != TaskDone && task.Status != TaskFailed {
-		return fmt.Errorf("仅已完成或失败的任务可重新整理,当前状态 '%s'", task.Status)
+		return serr.Conflictf("仅已完成或失败的任务可重新整理,当前状态 '%s'", task.Status)
 	}
 
 	// 归一化: a refine task points at the ORIGINAL vision task, never at the
@@ -63,10 +63,10 @@ func (s *Service) RefineTask(taskID uint) error {
 	if !hasRaws {
 		// The source row is gone or never stored an answer: 阶段二从库读,
 		// 库里没有就没有可整理的内容。
-		return errors.New("该任务没有识图原文, 无法重新整理")
+		return serr.Conflictf("该任务没有识图原文, 无法重新整理")
 	}
 	if !refineEnabled(s.Settings()) {
-		return errors.New("未开启整理端点, 请先在配置页配置")
+		return serr.Conflictf("未开启整理端点, 请先在配置页配置")
 	}
 
 	// The old row is never rewritten, so without this guard a second click
@@ -77,7 +77,7 @@ func (s *Service) RefineTask(taskID uint) error {
 		return err
 	}
 	if inFlight != nil {
-		return fmt.Errorf("该文件已有进行中的识别任务 %d,请勿重复提交", inFlight.TaskID)
+		return serr.Conflictf("该文件已有进行中的识别任务 %d,请勿重复提交", inFlight.TaskID)
 	}
 	// 「最新任务拥有待审集合」: the fresh run would otherwise pile a second
 	// copy of the proposals on unreviewed ones. This stays behind every
