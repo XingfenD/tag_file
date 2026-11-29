@@ -53,7 +53,7 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 			allTagIDs = append(allTagIDs, t.TagID)
 		}
 	}
-	idToTag := rt.loadTagPathMap(allTagIDs)
+	paths := rt.TagSvc.TagPathsByIDs(allTagIDs)
 
 	items := make([]SearchResultItem, 0, len(pageResults))
 	for _, r := range pageResults {
@@ -70,7 +70,7 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 			tagItems = append(tagItems, FileTagItem{
 				TagID:   t.TagID,
 				TagName: t.TagName,
-				TagPath: buildTagPath(t.TagID, idToTag, 0),
+				TagPath: paths[t.TagID],
 			})
 		}
 		items = append(items, SearchResultItem{File: fi, Tags: tagItems})

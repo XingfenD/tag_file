@@ -22,12 +22,6 @@ func TestAppWiresOneInstanceEach(t *testing.T) {
 		"Search":       a.Search,
 		"Export":       a.Export,
 		"AI":           a.AI,
-		"AIRepo":       a.AIRepo,
-		"CategoryRepo": a.CategoryRepo,
-		"ConfigRepo":   a.ConfigRepo,
-		"FileRepo":     a.FileRepo,
-		"TagRepo":      a.TagRepo,
-		"TagGroupRepo": a.TagGroupRepo,
 	} {
 		if svc == nil {
 			t.Errorf("field %s is nil", name)

@@ -6,6 +6,8 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Changed / 变更
 
+- Tag path building and tag name/id resolution move from webui api helpers and CLI code into `tag.Service.TagPathsByIDs`/`ResolveTagID`; a `cmd/cli` guard test forbids any `cmd/` import of the repository layer, and `app.App` no longer exports repository fields.
+- 标签路径拼接与标签名/ID 解析从 webui api 辅助函数和 CLI 代码下沉为 `tag.Service.TagPathsByIDs`/`ResolveTagID`；`cmd/cli` 守护测试禁止 cmd 层导入仓储包，`app.App` 不再导出仓储字段。
 - AI providers resolve through one `providerRegistry` behind a flat `EndpointConfig`; `Settings.visionEndpoint`/`refineEndpoint` are the only per-stage field mappings, and label/check/client-build all read the registry.
 - AI provider 统一经 `providerRegistry` 解析为扁平 `EndpointConfig`：标签、空模型校验、客户端构造都读注册表，per-stage 字段映射只剩 `Settings.visionEndpoint`/`refineEndpoint` 两处。
 - Startup hooks move from `bootstrap.InitDB` to `app.Boot` (with `config.Service.SeedDefaults` and `ai.MigrateFrameIntervalStorage`), the scan config block registers from the `file` service, and bootstrap no longer imports the service layer.

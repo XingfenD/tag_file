@@ -35,16 +35,6 @@ type App struct {
 	Search   *searchSvc.Service
 	Export   *exportSvc.Service
 	AI       *ai.Service
-
-	// Repositories are exposed so callers that need raw data access (the CLI
-	// file-type helpers, test seeding/assertions) share the exact same handle
-	// the services use — no second connection, no divergent state.
-	AIRepo       *repoAI.Repository
-	CategoryRepo *repoCategory.Repository
-	ConfigRepo   *repoConfig.Repository
-	FileRepo     *repoFile.Repository
-	TagRepo      *repoTag.Repository
-	TagGroupRepo *repoTagGroup.Repository
 }
 
 func New(db *gorm.DB) *App {
@@ -74,13 +64,6 @@ func New(db *gorm.DB) *App {
 		Search:   searchS,
 		Export:   exportS,
 		AI:       aiS,
-
-		AIRepo:       aiRepo,
-		CategoryRepo: categoryRepo,
-		ConfigRepo:   configRepo,
-		FileRepo:     fileRepo,
-		TagRepo:      tagRepo,
-		TagGroupRepo: tagGroupRepo,
 	}
 }
 

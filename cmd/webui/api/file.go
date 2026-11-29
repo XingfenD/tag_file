@@ -379,11 +379,11 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	for _, ft := range fileTags {
 		fileTagIDs = append(fileTagIDs, ft.Tag.TagID)
 	}
-	idToTag := rt.loadTagPathMap(fileTagIDs)
+	paths := rt.TagSvc.TagPathsByIDs(fileTagIDs)
 
 	tagItems := make([]FileTagItem, 0, len(fileTags))
 	for _, ft := range fileTags {
-		tagPath := buildTagPath(ft.Tag.TagID, idToTag, 0)
+		tagPath := paths[ft.Tag.TagID]
 		tagItems = append(tagItems, FileTagItem{
 			ID:       ft.ID,
 			TagID:    ft.Tag.TagID,

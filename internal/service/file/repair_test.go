@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
@@ -12,8 +13,9 @@ import (
 // mime.TypeByExtension 落空的产物）必须在启动时被重算成规范 MIME 型；
 // 已经是 MIME 型的、以及兜底表外合法的裸扩展名（如 .md）一律不许碰。
 func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
-	a := app.New(testdb.New(t))
-	repo := a.FileRepo
+	db := testdb.New(t)
+	a := app.New(db)
+	repo := repoFile.NewRepository(db)
 	seed := []struct{ path, typ string }{
 		{"vid/clip.mp4", ".mp4"},
 		{"vid/clip.mov", ".mov"},

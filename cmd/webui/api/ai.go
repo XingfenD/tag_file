@@ -355,14 +355,14 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 		respond(c, err.Error(), "error")
 		return
 	}
-	idToTag := rt.loadTagPathMap(tagIDs)
+	paths := rt.TagSvc.TagPathsByIDs(tagIDs)
 
 	items := make([]AISuggestionItem, 0, len(suggestions))
 	for i := range suggestions {
 		s := &suggestions[i]
 		path := ""
 		if s.MatchedTagID != nil {
-			path = buildTagPath(*s.MatchedTagID, idToTag, 0)
+			path = paths[*s.MatchedTagID]
 		}
 		items = append(items, AISuggestionItem{
 			SuggestionID:      s.SuggestionID,

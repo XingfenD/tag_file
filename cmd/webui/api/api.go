@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/XingfenD/tag_file/internal/model"
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
@@ -214,59 +213,4 @@ func computePagination(total int64, page, pageSize int) Pagination {
 		Start:      offset + 1,
 		End:        end,
 	}
-}
-
-// loadTagPathMap loads only the tags needed to build paths for the given tag IDs,
-// including all ancestor tags up to the root.
-func (rt *Router) loadTagPathMap(tagIDs []uint) map[uint]*model.Tag {
-	if len(tagIDs) == 0 {
-		return nil
-	}
-	loaded := make(map[uint]*model.Tag)
-	toLoad := make(map[uint]bool, len(tagIDs))
-	for _, id := range tagIDs {
-		toLoad[id] = true
-	}
-	for len(toLoad) > 0 {
-		var ids []uint
-		for id := range toLoad {
-			ids = append(ids, id)
-		}
-		tags, err := rt.TagSvc.FindByIDs(ids)
-		if err != nil || len(tags) == 0 {
-			break
-		}
-		next := make(map[uint]bool)
-		for i := range tags {
-			t := tags[i]
-			loaded[t.TagID] = &t
-			delete(toLoad, t.TagID)
-			if t.ParentID != nil && loaded[*t.ParentID] == nil {
-				next[*t.ParentID] = true
-			}
-		}
-		toLoad = next
-	}
-	return loaded
-}
-
-// buildTagPath recursively builds the full path string for a tag,
-// e.g. "Parent / Child / Tag".
-// Depth is limited to 20 to prevent infinite recursion from cycles.
-func buildTagPath(tagID uint, idToTag map[uint]*model.Tag, depth int) string {
-	if depth > 20 {
-		return "..."
-	}
-	t, ok := idToTag[tagID]
-	if !ok {
-		return "?"
-	}
-	if t.ParentID == nil {
-		return t.TagName
-	}
-	parent, ok := idToTag[*t.ParentID]
-	if !ok {
-		return t.TagName
-	}
-	return buildTagPath(parent.TagID, idToTag, depth+1) + " / " + t.TagName
 }

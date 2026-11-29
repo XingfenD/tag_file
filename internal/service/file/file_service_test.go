@@ -4,12 +4,14 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
 func TestFileService_SetFileTagDone(t *testing.T) {
-	a := app.New(testdb.New(t))
-	repo := a.FileRepo
+	db := testdb.New(t)
+	a := app.New(db)
+	repo := repoFile.NewRepository(db)
 	f, err := repo.Create().SetPath("a/b.jpg").SetName("b.jpg").Exec()
 	if err != nil {
 		t.Fatalf("create file: %v", err)

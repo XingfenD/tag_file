@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/XingfenD/tag_file/cmd/cli/commands/util"
@@ -12,31 +11,6 @@ import (
 	svcfile "github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/spf13/cobra"
 )
-
-func resolveTagID(a *app.App, input string) (uint, error) {
-	id, err := strconv.ParseUint(input, 10, 64)
-	if err == nil {
-		return uint(id), nil
-	}
-	tags, err := a.TagRepo.Find().ByName(input).Preload("Category").All()
-	if err != nil {
-		return 0, fmt.Errorf("查询标签失败: %w", err)
-	}
-	switch len(tags) {
-	case 0:
-		return 0, fmt.Errorf("标签 '%s' 不存在", input)
-	case 1:
-		return tags[0].TagID, nil
-	default:
-		lines := make([]string, 0, len(tags)+1)
-		lines = append(lines, fmt.Sprintf("标签 '%s' 存在多个匹配:", input))
-		for _, t := range tags {
-			lines = append(lines, fmt.Sprintf("  ID=%-4d 分类=%s", t.TagID, t.Category.CategoryName))
-		}
-		lines = append(lines, "请使用标签ID指定")
-		return 0, fmt.Errorf("%s", strings.Join(lines, "\n"))
-	}
-}
 
 func NewCmd(a *app.App) *cobra.Command {
 	fileCmd := &cobra.Command{
@@ -124,7 +98,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		Run: func(cmd *cobra.Command, args []string) {
 			filePath := args[0]
-			tagID, err := resolveTagID(a, args[1])
+			tagID, err := a.Tag.ResolveTagID(args[1])
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "错误:", err)
 				os.Exit(1)
@@ -149,7 +123,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		Run: func(cmd *cobra.Command, args []string) {
 			filePath := args[0]
-			tagID, err := resolveTagID(a, args[1])
+			tagID, err := a.Tag.ResolveTagID(args[1])
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "错误:", err)
 				os.Exit(1)
@@ -392,7 +366,7 @@ func NewCmd(a *app.App) *cobra.Command {
 				fmt.Fprintln(os.Stderr, "错误:", err)
 				os.Exit(1)
 			}
-			tagID, err := resolveTagID(a, args[2])
+			tagID, err := a.Tag.ResolveTagID(args[2])
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "错误:", err)
 				os.Exit(1)
@@ -420,7 +394,7 @@ func NewCmd(a *app.App) *cobra.Command {
 				fmt.Fprintln(os.Stderr, "错误:", err)
 				os.Exit(1)
 			}
-			tagID, err := resolveTagID(a, args[2])
+			tagID, err := a.Tag.ResolveTagID(args[2])
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "错误:", err)
 				os.Exit(1)

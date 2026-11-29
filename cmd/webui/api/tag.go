@@ -52,16 +52,17 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 
 	if view == "tree" {
 		allTags, _, _ := rt.TagSvc.ListTags("", 0, 0)
-		idToTag := make(map[uint]*model.Tag, len(allTags))
+		tagIDs := make([]uint, len(allTags))
 		for i := range allTags {
-			idToTag[allTags[i].TagID] = &allTags[i]
+			tagIDs[i] = allTags[i].TagID
 		}
+		paths := rt.TagSvc.TagPathsByIDs(tagIDs)
 		tree, err := rt.TagSvc.ListTagTree(categoryName)
 		if err != nil {
 			respond(c, err.Error(), "error")
 			return
 		}
-		treeItems := convertTagTree(tree, idToTag)
+		treeItems := convertTagTree(tree, paths)
 		respond(c, "ok", "success", map[string]any{
 			"view": "tree",
 			"tree": treeItems,
@@ -92,14 +93,14 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	for i, t := range tags {
 		tagIDs[i] = t.TagID
 	}
-	idToTag := rt.loadTagPathMap(tagIDs)
+	paths := rt.TagSvc.TagPathsByIDs(tagIDs)
 
 	tagItems := make([]TagItem, len(tags))
 	for i, t := range tags {
 		tagItems[i] = TagItem{
 			ID:   t.TagID,
 			Name: t.TagName,
-			Path: buildTagPath(t.TagID, idToTag, 0),
+			Path: paths[t.TagID],
 			CID:  t.CategoryID,
 		}
 	}
@@ -115,10 +116,10 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 }
 
 // convertTagTree recursively converts service-level TagTreeNode to API-level TagTreeItem.
-func convertTagTree(nodes []tagSvc.TagTreeNode, idToTag map[uint]*model.Tag) []*TagTreeItem {
+func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTreeItem {
 	items := make([]*TagTreeItem, 0, len(nodes))
 	for _, n := range nodes {
-		path := buildTagPath(n.Tag.TagID, idToTag, 0)
+		path := paths[n.Tag.TagID]
 		item := &TagTreeItem{
 			Tag: TagItem{
 				ID:   n.Tag.TagID,
@@ -128,7 +129,7 @@ func convertTagTree(nodes []tagSvc.TagTreeNode, idToTag map[uint]*model.Tag) []*
 			},
 		}
 		if len(n.Children) > 0 {
-			item.Children = convertTagTree(n.Children, idToTag)
+			item.Children = convertTagTree(n.Children, paths)
 		}
 		items = append(items, item)
 	}
