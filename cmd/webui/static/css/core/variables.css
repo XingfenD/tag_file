@@ -17,7 +17,7 @@
     --radius: 8px;
     --radius-sm: 6px;
     --radius-xs: 4px;
-    /* 胶囊圆角：写死 9px/20px 处实际都靠 overflow 兜底，token 化为语义正确的 999px */
+    /* 胶囊圆角：999px 保证完全圆头，超出容器的部分由 overflow 兜底 */
     --radius-pill: 999px;
     --transition: 0.22s ease;
     --transition-fast: 0.15s ease;

@@ -154,7 +154,7 @@ document.addEventListener('alpine:init', function() {
          原位互换；当前取值在某槽没有候选时整槽收起（模板对槽做
          x-show="slotVisible(entry, g)"），其余字段相对位置不动。
          切换控制键（如推理端点类型）时段位出现/消失是正常语义，
-         不再用隐形占位行撑高——空白比跳动更难看。 */
+         不用隐形占位行撑高——空白比跳动更难看。 */
       buildLayout: function(boxes) {
         var layout = [];
         var zones = {};      // show_if.key -> 该控制键的槽条目数组

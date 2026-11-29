@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// GET / 渲染首页的回归门：首页路由由 HandleHome 改为 HandlePage("home","home") 后行为不变。
+// GET / 渲染首页的回归门。
 func TestHomeRouteRenders(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	base, err := template.New("base").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/base.html")

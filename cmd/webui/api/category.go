@@ -32,8 +32,7 @@ func (rt *Router) HandleListCategories(c *gin.Context) {
 	})
 }
 
-// listCategories is a non-HTTP Go function that returns categorized items with pagination.
-// It can be called directly with typed structs (no HTTP concerns).
+// listCategories returns categorized items with pagination.
 func (rt *Router) listCategories(q string, pg Pagination) ([]CategoryItem, Pagination, error) {
 	var categories []model.TagCategory
 	var total int64

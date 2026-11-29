@@ -11,8 +11,7 @@ import (
 
 // repoImport is the import prefix presentation layers must not reach: cmd/
 // talks to internal/service only, never straight to the repository layer.
-// The literal is built at runtime so this guard file never trips its own scan.
-const repoImport = "github.com/XingfenD/tag_file/internal/" + "repository"
+const repoImport = "github.com/XingfenD/tag_file/internal/repository"
 
 // TestCmdNoRepositoryImports walks every Go file under cmd/ (tests included)
 // and fails with the offending file list if any reaches the repository layer.

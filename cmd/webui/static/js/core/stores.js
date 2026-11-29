@@ -18,7 +18,7 @@ var TOAST_ICONS = {
 document.addEventListener('alpine:init', function() {
   /* ── Toast ──
      文案里的 «实体名» 是后端/前端共用的轻量标记：segments() 把它解析成
-     .entity-chip 芯片（与确认弹窗同一设计语言），用户看到的不再是书名号。
+     .entity-chip 芯片（与确认弹窗同一设计语言）。
      每条 toast 自带 id 与倒计时：悬停暂停（底部进度条由 CSS 同步暂停），
      离开续计；dismiss 先标 leaving 播退场动画、动画结束才移出数组，动画与
      移除由同一时钟驱动。堆叠上限 maxItems，超出时最早一条自动退场。 */
@@ -87,8 +87,8 @@ document.addEventListener('alpine:init', function() {
   });
 
   /* ── Confirm Modal ──
-     name 是被操作实体的名字：文案里不再用书名号包裹，模态按 segments()
-     把它渲染成 .entity-chip 芯片（与 .tag 同一套 accent 配色）。 */
+     name 是被操作实体的名字：模态按 segments() 把它渲染成 .entity-chip
+     芯片（与 .tag 同一套 accent 配色）。 */
   Alpine.store('confirm', {
     active: false,
     msg: '',

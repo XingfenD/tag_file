@@ -55,6 +55,44 @@ func TestProviderClients_MissingConfigWording(t *testing.T) {
 	}
 }
 
+// TestProviderClient_ErrorsStayMatchable pins that re-wording a failure does
+// not cut callers off from the technical cause: every adapted sentinel and
+// typed error must still answer errors.Is / errors.As.
+func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
+	client := ai.NewOllamaClient("http://example.invalid", "")
+
+	if _, err := client.Recognize(context.Background(), "p", nil); !errors.Is(err, vlm.ErrMissingModel) {
+		t.Errorf("missing model error = %v, want errors.Is(err, vlm.ErrMissingModel)", err)
+	}
+
+	client = ai.NewOllamaClient("", "m")
+	if _, err := client.Recognize(context.Background(), "p", nil); !errors.Is(err, vlm.ErrMissingBaseURL) {
+		t.Errorf("missing base URL error = %v, want errors.Is(err, vlm.ErrMissingBaseURL)", err)
+	}
+
+	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		fmt.Fprint(w, "upstream down")
+	}))
+	defer failSrv.Close()
+
+	_, err := ai.NewOpenAIClient(failSrv.URL, "m", "k", vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
+	var statusErr *vlm.HTTPStatusError
+	if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusBadGateway {
+		t.Errorf("status error = %v, want errors.As to reach *vlm.HTTPStatusError with status %d", err, http.StatusBadGateway)
+	}
+
+	emptySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"choices":[]}`)
+	}))
+	defer emptySrv.Close()
+
+	_, err = ai.NewOpenAIClient(emptySrv.URL, "m", "k", vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
+	if !errors.Is(err, vlm.ErrEmptyResponse) {
+		t.Errorf("empty answer error = %v, want errors.Is(err, vlm.ErrEmptyResponse)", err)
+	}
+}
+
 func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {
 	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)

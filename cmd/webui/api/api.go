@@ -1,6 +1,5 @@
 // Package api provides the JSON data layer for the TagFile Web UI.
-// It exposes RESTful /api/... endpoints consumed by frontend JavaScript
-// and typed Go functions that page handlers can call directly.
+// It exposes RESTful /api/... endpoints consumed by frontend JavaScript.
 package api
 
 import (
@@ -179,7 +178,6 @@ func parsePagination(c *gin.Context, total int64, pageSize int) Pagination {
 }
 
 // computePagination computes a Pagination struct from raw values.
-// Used both by HTTP handlers and direct Go callers.
 func computePagination(total int64, page, pageSize int) Pagination {
 	if pageSize < 1 {
 		pageSize = 10

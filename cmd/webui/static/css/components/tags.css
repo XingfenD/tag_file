@@ -46,7 +46,7 @@
   .badge-optional { color: var(--ink-muted); background: var(--glass-bg-strong); }
 
   /* 文案里的实体名芯片：确认弹窗与 toast 共用，与 .tag 同一套 accent 配色，
-     非交互所以不带 hover 抬升/光晕。名字由设计语言突出，文案不再用书名号包裹。 */
+     非交互所以不带 hover 抬升/光晕。名字由设计语言突出，不使用书名号。 */
   .entity-chip {
     display: inline-block; padding: 1px 8px;
     background: var(--accent-bg); color: var(--accent);
@@ -63,7 +63,7 @@
   .badge-ai-approved { color: var(--success); background: var(--success-bg); }
   .badge-ai-failed   { color: var(--danger);  background: var(--danger-bg); }
 
-  /* 任务状态列的错误入口：原因不再内联截断展示，徽章+「详情」整体可点，
+  /* 任务状态列的错误入口：原因以徽章+「详情」整体呈现，
      点开只读模态看全文。虚线下划线是唯一的可点暗示，hover 提到 accent。 */
   .task-error-trigger { cursor: pointer; white-space: nowrap; }
   .task-error-hint {

@@ -30,8 +30,7 @@
 </div>
 
 <div id="search-results">
-    <!-- 结果区只有一块面板：没搜、没命中、有命中都在同一个容器里换内容，
-         不再出现「空态摊在背景上、结果在面板里」的两套待遇 -->
+    <!-- 结果区只有一块面板：没搜、没命中、有命中都在同一个容器里换内容 -->
     <div class="card">
         <h3 class="card-title" x-show="searched && results.length > 0"
             x-text="'搜索结果 (' + pagination.total + ' 个文件)'"></h3>

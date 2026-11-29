@@ -96,8 +96,8 @@
   /* Alpine x-if 只认单根：底+主体两层包进 contents 层，定位仍归 .stage-view。 */
   .stage-layer { display: contents; }
 
-  /* 氛围底：媒体自身的模糊放大拷贝铺满舞台。竖图/横条任何比例都不再摊在
-     纯色板上；外扩 36px 把模糊白边顶到 .stage-panel 的 overflow 裁切线外。 */
+  /* 氛围底：媒体自身的模糊放大拷贝铺满舞台。竖图/横条任何比例都铺满舞台；
+     外扩 36px 把模糊白边顶到 .stage-panel 的 overflow 裁切线外。 */
   .stage-ambient {
     position: absolute; inset: -36px;
     width: auto; height: auto;

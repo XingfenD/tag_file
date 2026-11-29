@@ -25,21 +25,35 @@ func (c *providerClient) Recognize(ctx context.Context, prompt string, images []
 	return answer, nil
 }
 
+// providerError re-words a transport failure for the task log while keeping
+// its cause reachable through errors.Is/errors.As.
+type providerError struct {
+	msg string
+	err error
+}
+
+func (e *providerError) Error() string { return e.msg }
+
+func (e *providerError) Unwrap() error { return e.err }
+
 // wrapProviderError keeps the technical cause reachable through errors.Is/As
 // while restoring the Chinese wording the service has always shown.
 func wrapProviderError(provider string, err error) error {
 	switch {
 	case errors.Is(err, vlm.ErrMissingModel):
-		return fmt.Errorf("未配置 %s 模型名", provider)
+		return &providerError{msg: fmt.Sprintf("未配置 %s 模型名", provider), err: err}
 	case errors.Is(err, vlm.ErrMissingBaseURL):
-		return fmt.Errorf("未配置 %s 服务地址", provider)
+		return &providerError{msg: fmt.Sprintf("未配置 %s 服务地址", provider), err: err}
 	case errors.Is(err, vlm.ErrEmptyResponse):
-		return errors.New("模型返回空内容")
+		return &providerError{msg: "模型返回空内容", err: err}
 	}
 
 	var statusErr *vlm.HTTPStatusError
 	if errors.As(err, &statusErr) {
-		return fmt.Errorf("%s 返回状态码 %d: %s", provider, statusErr.StatusCode, vlm.Snippet(statusErr.Body))
+		return &providerError{
+			msg: fmt.Sprintf("%s 返回状态码 %d: %s", provider, statusErr.StatusCode, vlm.Snippet(statusErr.Body)),
+			err: statusErr,
+		}
 	}
 
 	var decodeErr *vlm.DecodeError

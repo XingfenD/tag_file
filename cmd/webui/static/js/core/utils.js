@@ -88,7 +88,7 @@ function aiBadgeText(status) {
 /* ── 批量识别跳过播报 ──
    文件树的「批量识别」与待审队列的「发起识别」拿到同一形状的 skipped
    （[{path, reason}]），播报文案逐字相同——这份汇总住在 core，两处页面
-   只调不再抄。原因按首次出现顺序聚合，计数与去重逻辑两边原本就一致。 */
+   共用这一份。原因按首次出现顺序聚合。 */
 function skipSummary(skipped) {
   var counts = {}, order = [];
   skipped.forEach(function(s) {
@@ -115,7 +115,7 @@ function reportResult(d, okFallback, failFallback, okType) {
    showConfirm+API.del+reportResult 的全站单源：参数永远在 URL query
    （Go 只解析 POST/PUT/PATCH body，API.del 无 body）；成功播报默认 'info'
    （删除类语义归一）；reject 走 API.onError，失败不执行任何刷新。
-   opts.name 是被删实体名，模态渲染成芯片，文案里不再包书名号。 */
+   opts.name 是被删实体名，模态把它渲染成芯片。 */
 function confirmDelete(msg, url, opts) {
   opts = opts || {};
   showConfirm(msg, function() {
