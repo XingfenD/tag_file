@@ -5,11 +5,11 @@ import (
 	"testing"
 )
 
-// refineEnabled 是阶段二的总开关：off 必须为 false（默认态即今天的单段
-// 行为），其余枚举值都是某个端点。
+// refineEnabled 是阶段二的总开关：off 必须为 false（默认态即单段行为），
+// 其余枚举值都是某个端点。
 func TestRefineEnabled(t *testing.T) {
 	if refineEnabled(Settings{RefineProvider: RefineOff}) {
-		t.Error("off 不应启用整理（默认状态必须与今天一致）")
+		t.Error("off 不应启用整理（默认状态必须保持单段行为）")
 	}
 	for _, p := range []string{ProviderOllama, ProviderOpenAI, ProviderAnthropic} {
 		if !refineEnabled(Settings{RefineProvider: p}) {

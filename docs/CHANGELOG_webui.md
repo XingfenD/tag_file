@@ -6,8 +6,8 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
-- Review-dialog help text and badge tooltips are shortened and freed of layout-direction wording; the category-bar drag tooltip and the file-detail error hint are corrected; over-fitted frontend source-snapshot tests are removed, with their checks carried by behavior-level gates; page and API comments are trimmed to concise invariant notes.
-- 审核弹窗 help 与徽章 tooltip 精简并去掉排版方位措辞；分类栏拖拽提示与文件详情错误空态文案修正；删除过拟合的前端源码快照测试，相关约束由行为级门禁承接；页面与 API 注释压缩为简明的不变量说明。
+- Review-dialog help text and badge tooltips are shortened and freed of layout-direction wording; the category-bar drag tooltip and the file-detail error hint are corrected; over-fitted frontend source-snapshot tests are removed — the JS↔template load contract and load-bearing template invariants sit behind check_frontend.sh sentinels while module behavior stays covered by node tests; page and API comments are trimmed to concise invariant notes.
+- 审核弹窗 help 与徽章 tooltip 精简并去掉排版方位措辞；分类栏拖拽提示与文件详情错误空态文案修正；删除过拟合的前端源码快照测试——JS↔模板加载契约与承重模板不变量改由 check_frontend.sh 哨兵看守，模块行为仍由 node 测试覆盖；页面与 API 注释压缩为简明的不变量说明。
 
 ## [6.0.1] - 2026-11-29
 

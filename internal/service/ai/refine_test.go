@@ -174,7 +174,7 @@ func TestRecognize_OffModeRegression(t *testing.T) {
 	svc.StopWorker()
 
 	task := newestTask(t, movie.FileID)
-	// 首条原因用 ParseSuggestions 对畸形串的实际错误断言: 注记要逐字等于今天的形状。
+	// 首条原因用 ParseSuggestions 对畸形串的实际错误断言: 注记要与单段管线的形状逐字一致。
 	_, parseErr := ai.ParseSuggestions(malformed)
 	if parseErr == nil {
 		t.Fatal("畸形串竟然解析成功了, 这条回归断言失去了对象")
@@ -589,7 +589,7 @@ func TestRecognize_RefineTaskSkipsVision(t *testing.T) {
 
 // TestRecognize_RefineTaskSourceGone: a re-refine task whose source row is
 // gone (deleted, or never existed) fails naming the missing raws — the state
-// spec 5.2 promises when the source was deleted out from under the queue.
+// the two-stage design promises when the source was deleted out from under the queue.
 func TestRecognize_RefineTaskSourceGone(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
