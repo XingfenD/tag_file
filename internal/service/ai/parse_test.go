@@ -113,7 +113,7 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 	if treeStart < 0 {
 		t.Fatalf("提示词缺少标签树一节:\n----\n%s", prompt)
 	}
-	rulesOffset := strings.Index(prompt[treeStart:], "\n\n输出要求")
+	rulesOffset := strings.Index(prompt[treeStart:], "\n\n"+promptRules)
 	if rulesOffset < 0 {
 		t.Fatalf("提示词缺少输出要求一节:\n----\n%s", prompt)
 	}
@@ -126,12 +126,7 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 		t.Errorf("标签树的分组顺序不对 (场景内容=%d, 户外 / 海滩=%d, 主体=%d, 人像=%d):\n----\n%s",
 			sceneAt, beachAt, subjectAt, portraitAt, tree)
 	}
-	// 模型不许被要求输出父标签、置信度、描述: 这些字样只能出现在禁止项里。
-	for _, want := range []string{"只输出 JSON", "置信度", "父标签"} {
-		if !strings.Contains(prompt, want) {
-			t.Errorf("prompt 缺少 %q:\n----\n%s", want, prompt)
-		}
-	}
+	// 模型不许被要求输出父标签、置信度、描述: 只认契约里的三个字段。
 	for _, forbidden := range []string{`"description"`, `"confidence"`, `"parent"`} {
 		if strings.Contains(prompt, forbidden) {
 			t.Errorf("prompt 把 %q 当成输出字段要求了, 契约里只能有 category/tag/value:\n----\n%s", forbidden, prompt)

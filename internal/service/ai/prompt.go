@@ -45,10 +45,8 @@ const promptRules = `输出要求:
 // is reuse — a model that cannot see 「海滩」 invents 「沙滩」, and the review
 // queue fills up with synonyms.
 //
-// The library section is byte-identical to what this function rendered inline
-// before the extraction — TestBuildPrompt_UnchangedAfterExtract pins that:
-// BuildPrompt is head + "\n\n" + library + "\n" +
-// rules + "\n", and renderPromptLibrary owns everything between the two fixed parts.
+// BuildPrompt is head + "\n\n" + library + "\n" + rules + "\n";
+// renderPromptLibrary owns everything between the two fixed parts.
 func (s *Service) BuildPrompt() (string, error) {
 	library, err := s.renderPromptLibrary()
 	if err != nil {

@@ -123,22 +123,28 @@ func TestStackedTablesWrappedInTableWrap(t *testing.T) {
 //   - 视频节点不绑 @click：放大入口只在图片上，视频保留原生控件点击。
 func TestFileDetailStructure(t *testing.T) {
 	out := renderPageContent(t, "file_detail")
-	if strings.Contains(out, `x-show="recommend`) {
-		t.Error("file_detail: recommend blocks use x-show (must be x-if: x-show keeps inner bindings evaluating)")
-	}
-	if !strings.Contains(out, `x-if="recommend"`) {
-		t.Error("file_detail: no x-if=\"recommend\" block found")
-	}
-
 	doc := parseHTML(t, "file_detail", out)
+
+	hasRecommendIf := false
 	videos := 0
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode && n.Data == "video" && hasClass(n, "stage-media") {
-			videos++
+		if n.Type == html.ElementNode {
 			for _, a := range n.Attr {
-				if a.Key == "@click" {
-					t.Errorf("file_detail: <video class=\"stage-media\"> binds @click — click-to-zoom is image-only")
+				switch {
+				// 只认以 recommend 开头的表达式；"loading || (recommend && …)" 这类复合条件不算推荐区块。
+				case a.Key == "x-show" && strings.HasPrefix(a.Val, "recommend"):
+					t.Errorf("file_detail: recommend blocks use x-show (must be x-if: x-show keeps inner bindings evaluating)")
+				case a.Key == "x-if" && a.Val == "recommend":
+					hasRecommendIf = true
+				}
+			}
+			if n.Data == "video" && hasClass(n, "stage-media") {
+				videos++
+				for _, a := range n.Attr {
+					if a.Key == "@click" {
+						t.Errorf("file_detail: <video class=\"stage-media\"> binds @click — click-to-zoom is image-only")
+					}
 				}
 			}
 		}
@@ -147,6 +153,9 @@ func TestFileDetailStructure(t *testing.T) {
 		}
 	}
 	walk(doc)
+	if !hasRecommendIf {
+		t.Error("file_detail: no x-if attribute mentioning recommend was found")
+	}
 	if videos == 0 {
 		t.Error("file_detail: rendered output has no <video class=\"stage-media\"> — the check would pass vacuously")
 	}

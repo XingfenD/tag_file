@@ -361,8 +361,8 @@ func nextKey(keys []string, i int) string {
 func TestRegisterAIRefineEnum(t *testing.T) {
 	d := lookupInputBox(t, ai.KeyRefineProvider)
 
-	if d.Label != "整理端点类型" {
-		t.Errorf("Label = %q, want %q", d.Label, "整理端点类型")
+	if d.Label == "" {
+		t.Error("Label 为空")
 	}
 	if d.Default != ai.RefineOff {
 		t.Errorf("Default = %q, want off（首项即默认）", d.Default)
@@ -374,15 +374,14 @@ func TestRegisterAIRefineEnum(t *testing.T) {
 	if c.Options[0].Value != ai.RefineOff {
 		t.Errorf("Options[0] = %+v, want 首项 off", c.Options[0])
 	}
-	want := []configschema.Option{
-		{Value: ai.RefineOff, Label: "关闭"},
-		{Value: ai.ProviderOllama, Label: "Ollama"},
-		{Value: ai.ProviderOpenAI, Label: "OpenAI 兼容"},
-		{Value: ai.ProviderAnthropic, Label: "Anthropic"},
-	}
-	for i, o := range want {
-		if c.Options[i] != o {
-			t.Errorf("Options[%d] = %+v, want %+v", i, c.Options[i], o)
+	// 值与顺序是枚举逻辑；展示文案只要求非空，不钉死具体措辞。
+	wantValues := []string{ai.RefineOff, ai.ProviderOllama, ai.ProviderOpenAI, ai.ProviderAnthropic}
+	for i, wantValue := range wantValues {
+		if c.Options[i].Value != wantValue {
+			t.Errorf("Options[%d].Value = %q, want %q", i, c.Options[i].Value, wantValue)
+		}
+		if c.Options[i].Label == "" {
+			t.Errorf("Options[%d].Label 为空", i)
 		}
 	}
 

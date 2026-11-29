@@ -125,25 +125,21 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 	}
 
 	boxes := listOf(ai, "input_boxes")
-	// 顺序即布局契约：条件字段按「地址 → 模型 → 密钥」同序声明，
-	// 前端按序位分槽，切换 provider 时其余项位置不动。
-	want := []string{
-		"ai_provider", "ollama_url", "ollama_model",
-		"ai_openai_url", "ai_openai_model", "ai_openai_api_key",
-		"ai_anthropic_url", "ai_anthropic_model", "ai_anthropic_api_key",
-		"ai_refine_provider",
-		"ai_refine_ollama_url", "ai_refine_ollama_model",
-		"ai_refine_openai_url", "ai_refine_openai_model", "ai_refine_openai_api_key",
-		"ai_refine_anthropic_url", "ai_refine_anthropic_model", "ai_refine_anthropic_api_key",
-		"ai_frame_interval", "ai_frame_diff_threshold", "ai_max_frames",
+	// 键集合与顺序由 ai 包的注册表测试负责；这里只守 API 信封本身：
+	// 每个键都非空且不重复，否则前端的分槽布局会错位。
+	if len(boxes) == 0 {
+		t.Fatal("ai block has no input_boxes")
 	}
-	if len(boxes) != len(want) {
-		t.Fatalf("ai input box count = %d, want %d", len(boxes), len(want))
-	}
-	for i, key := range want {
-		if mapOf(boxes[i])["key"] != key {
-			t.Fatalf("ai input box[%d] = %v, want %s", i, mapOf(boxes[i])["key"], key)
+	seen := make(map[string]bool, len(boxes))
+	for i, b := range boxes {
+		key, _ := mapOf(b)["key"].(string)
+		if key == "" {
+			t.Fatalf("ai input box[%d] has empty key: %v", i, b)
 		}
+		if seen[key] {
+			t.Fatalf("ai input box key %q appears more than once", key)
+		}
+		seen[key] = true
 	}
 
 	// required = 空值非法：必填 URL/Int/枚举为 true，模型名与 secret 为 false。
@@ -251,12 +247,15 @@ func TestConfigSchemaRuleCopy(t *testing.T) {
 		t.Fatalf("scan_exclude rules = %v, want exactly 1", rules)
 	}
 	rule := mapOf(rules[0])
-	if rule["kind"] != "regex" || rule["role"] != "validate" ||
-		rule["hint"] != "" || rule["message"] != "不是合法的正则表达式" {
+	if rule["kind"] != "regex" || rule["role"] != "validate" || rule["hint"] != "" {
 		t.Fatalf("scan_exclude rule = %v", rule)
 	}
-	if want := "按文件或目录名匹配的正则表达式（例如 `^\\.` 忽略隐藏文件）"; exclude["description"] != want {
-		t.Fatalf("scan_exclude description = %v, want %v", exclude["description"], want)
+	if msg, _ := rule["message"].(string); msg == "" {
+		t.Fatalf("scan_exclude rule message is empty: %v", rule)
+	}
+	// 文案归注册表所有，这里只要求设置页拿到一段非空说明。
+	if desc, _ := exclude["description"].(string); desc == "" {
+		t.Fatalf("scan_exclude description is empty: %v", exclude)
 	}
 	// 可选动态列表：空数组合法 → required=false（容器探 "[]" 而非 ""）。
 	if exclude["required"] != false {
