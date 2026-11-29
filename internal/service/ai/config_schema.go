@@ -122,6 +122,7 @@ func init() {
 			{
 				Key:         KeyRefineProvider,
 				Label:       "整理端点类型",
+				Description: "可选的二阶段文本模型，用于汇总多帧识图结果并规整标签；关闭则直接使用单阶段识图结果",
 				ValueType:   schema.ValueString,
 				Container:   schema.ContainerSingle,
 				Default:     DefaultRefineProvider,
@@ -237,6 +238,7 @@ func init() {
 				// 除首帧外的所有帧。
 				Key:         KeyDiffThreshold,
 				Label:       "近似帧过滤阈值",
+				Description: "相邻帧 dHash 汉明距离阈值（1–64）；数值越大去重越激进，保留的帧越少",
 				ValueType:   schema.ValueInt,
 				Container:   schema.ContainerSingle,
 				Default:     DefaultDiffThreshold,

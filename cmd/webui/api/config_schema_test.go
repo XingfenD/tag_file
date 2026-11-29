@@ -255,8 +255,8 @@ func TestConfigSchemaRuleCopy(t *testing.T) {
 		rule["hint"] != "" || rule["message"] != "不是合法的正则表达式" {
 		t.Fatalf("scan_exclude rule = %v", rule)
 	}
-	if exclude["description"] != "输入正则表达式" {
-		t.Fatalf("scan_exclude description = %v, want 输入正则表达式", exclude["description"])
+	if want := "按文件或目录名匹配的正则表达式（例如 `^\\.` 忽略隐藏文件）"; exclude["description"] != want {
+		t.Fatalf("scan_exclude description = %v, want %v", exclude["description"], want)
 	}
 	// 可选动态列表：空数组合法 → required=false（容器探 "[]" 而非 ""）。
 	if exclude["required"] != false {

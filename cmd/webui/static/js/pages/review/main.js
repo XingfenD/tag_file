@@ -398,8 +398,8 @@ document.addEventListener('alpine:init', function() {
               escHtml(self.clip(s.file_path, 40)) + '</a>'
             : '<span class="text-muted">文件已不在库里</span>';
           var matchCell = s.matched_tag_path
-            ? '<span class="badge badge-done" title="识别时匹配到已有标签；通过时按标签名复用，不会新建">复用</span> ' + escHtml(s.matched_tag_path)
-            : '<span class="badge" title="识别时没有匹配到已有标签；若编辑成已有标签名，通过时同样复用">新词</span>';
+            ? '<span class="badge badge-done" title="匹配到已有标签，通过时直接复用">复用</span> ' + escHtml(s.matched_tag_path)
+            : '<span class="badge" title="未匹配到已有标签，通过时按最终名称新建或复用">新词</span>';
           return '<tr>' +
             '<td data-label=""><input type="checkbox" data-action="toggle" data-id="' + escHtml(id) + '"' +
               (self.selected.indexOf(id) !== -1 ? ' checked' : '') + '></td>' +
@@ -487,7 +487,7 @@ document.addEventListener('alpine:init', function() {
               placeholder: '已有分类名', help: '必须是已有分类：通过时不会自动新建分类。' },
             { label: '标签名', name: 'tag_name', value: item.final_tag_name, required: true,
               placeholder: '输入以搜索已有标签...', autocomplete: { tags: this.allTags },
-              help: '上方输入一个全新标签名，通过时会在该分类下新建；在下方搜索框选中已有标签，通过时会合并到那个标签（复用，不新建）。' },
+              help: '输入新名称将在通过时新建；选择已有标签则直接复用。' },
             { label: '值', name: 'tag_value', value: item.final_value, placeholder: '可选' }
           ],
           onSave: async function(values) {

@@ -27,7 +27,7 @@
         <div class="card" x-show="loading || error || (recommend && recEmpty)">
             {{template "empty" (dict "Text" "加载中..." "Icon" "file" "Show" "loading")}}
             {{template "empty" (dict "Text" "这个范围内没有可推荐的文件" "Icon" "dice" "Show" "!loading && recommend && recEmpty")}}
-            {{template "empty" (dict "TextExpr" "error" "Icon" "warning" "Hint" "文件可能已被移动或删除，请返回文件列表查看" "Show" "!loading && error")}}
+            {{template "empty" (dict "TextExpr" "error" "Icon" "warning" "Hint" "请刷新重试，或返回文件列表确认文件状态" "Show" "!loading && error")}}
         </div>
 
         <template x-if="!loading && !error && detail">

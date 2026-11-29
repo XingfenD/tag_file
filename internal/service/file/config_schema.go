@@ -25,7 +25,7 @@ func init() {
 			{
 				Key:         "scan_exclude",
 				Label:       "扫描排除规则",
-				Description: "输入正则表达式",
+				Description: "按文件或目录名匹配的正则表达式（例如 `^\\.` 忽略隐藏文件）",
 				ValueType:   schema.ValueString,
 				Container:   schema.ContainerDynamicArray,
 				Default:     string(excludeDefault),
