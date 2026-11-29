@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/model"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
@@ -48,9 +49,28 @@ func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 		}
 	}
 
-	// 幂等：再跑一遍不得报错，也不得再改动任何行
+	var marker int64
+	if err := db.Model(&model.DataMigration{}).Where("id = ?", "file_type_mime_repair_v1").Count(&marker).Error; err != nil {
+		t.Fatalf("count marker: %v", err)
+	}
+	if marker != 1 {
+		t.Errorf("data_migrations rows = %d, want 1", marker)
+	}
+
+	// 幂等且已标记：第二次启动必须直接短路，不再扫描/修复 files 表。
+	// 新插入的裸扩展名行保持原样，证明没有回到全表扫描。
+	if _, err := repo.Create().SetPath("vid/late.mp4").SetName("late.mp4").SetType(".mp4").Exec(); err != nil {
+		t.Fatalf("seed late file: %v", err)
+	}
 	if err := file.RepairFileTypes(a.DB); err != nil {
 		t.Fatalf("second repair: %v", err)
+	}
+	late, err := repo.Find().ByPath("vid/late.mp4").Exec()
+	if err != nil || late == nil {
+		t.Fatalf("find late file: %v", err)
+	}
+	if late.FileType != ".mp4" {
+		t.Errorf("late file_type = %q, want %q (marker must short-circuit the scan)", late.FileType, ".mp4")
 	}
 }
 

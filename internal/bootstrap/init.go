@@ -55,8 +55,8 @@ func backupDBIfNeeded(dbPath string) error {
 	return os.WriteFile(versionFile, []byte(constant.CoreVersion), 0644)
 }
 
-// LedgerPath is where applied data-migration IDs are recorded, next to
-// core_version in the workspace's .tagfile directory.
+// LedgerPath is the legacy data-migration ledger written by earlier versions.
+// It is read once to backfill data_migrations and never written again.
 func LedgerPath() string {
 	return filepath.Join(filepath.Dir(dbPath), "config_migrations")
 }

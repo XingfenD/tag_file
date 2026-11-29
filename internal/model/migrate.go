@@ -18,5 +18,6 @@ func Migrate(db *gorm.DB) error {
 		&AITask{},
 		&AISuggestion{},
 		&AIFrameOutput{},
+		&DataMigration{},
 	)
 }

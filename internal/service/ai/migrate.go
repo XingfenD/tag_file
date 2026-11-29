@@ -8,85 +8,99 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
-// migrationFrameIntervalFixedPoint is the ledger ID of the one data migration:
-// ai_frame_interval flips from decimal seconds ("1"=1s) to a fixed-point
-// integer wire ("10"=1s, Shift=1). Idempotence comes ONLY from the ledger
-// file, never from value inspection: the ID is recorded even when there is
-// nothing to convert.
+// migrationFrameIntervalFixedPoint is the data_migrations ID of the one data
+// migration: ai_frame_interval flips from decimal seconds ("1"=1s) to a
+// fixed-point integer wire ("10"=1s, Shift=1). The marker is recorded even when
+// there is nothing to convert.
 const migrationFrameIntervalFixedPoint = "ai_frame_interval_fixedpoint_v1"
 
 // MigrateFrameIntervalStorage applies the one-time ai_frame_interval data
-// migration. The ledger file (one applied ID per line) is the sole idempotence
-// guard; it is deliberately not transactional with the row — simpler than an
-// in-DB migration table committed with the value.
+// migration in a single transaction: the converted row and its data_migrations
+// marker commit together, so a crash can neither double-convert "10"→"100" nor
+// leave a converted row unrecorded.
 //
-// Ordering is ledger-durable-before-apply: the ID is written and fsynced
-// BEFORE the converted value, so a crash can never leave a converted row the
-// next start re-migrates and double-converts ("10"→"100"). The residual
-// window is the other direction — ledger says applied, row update did not
-// land — and the stale value then survives: a non-integer wire fails the
-// settings page's validation, while an integer wire is silently read as 10×
-// off by shiftedIntSetting and needs a manual check.
+// legacyLedgerPath is read only for compatibility with databases whose previous
+// run used the external ledger file: when it already names this migration, the
+// transaction only backfills the marker and never recomputes the value.
 //
 // The write stays at the DB layer rather than going through config.Service.Set:
-// Set runs validateKnown, which could reject an out-of-range legacy decimal
-// after the ledger id is already appended, stranding the row unconverted.
-// Migrate returns real errors; app.Boot logs them and keeps starting.
-func MigrateFrameIntervalStorage(db *gorm.DB, ledgerPath string) error {
-	applied, err := readMigrationLedger(ledgerPath)
-	if err != nil {
-		// Cannot tell what already ran; touching the row here could double-convert.
-		return fmt.Errorf("read migration ledger: %w", err)
-	}
-	if applied[migrationFrameIntervalFixedPoint] {
-		return nil
-	}
-
-	// Compute the converted value before touching the ledger so a ledger write
-	// failure aborts cleanly with the row untouched.
-	var cfg model.Config
-	err = db.Where("config_name = ?", KeyFrameInterval).First(&cfg).Error
-	newValue := ""
-	switch {
-	case errors.Is(err, gorm.ErrRecordNotFound):
-		// Fresh database: nothing to convert, but still record the ID below.
-	case err != nil:
-		return fmt.Errorf("read %s row: %w", KeyFrameInterval, err)
-	default:
-		value, perr := strconv.ParseFloat(cfg.ConfigValue, 64)
-		if perr != nil {
-			// Unreadable values are kept and handed to the settings page's
-			// validation to flag, never silently rewritten.
-			log.Printf("[ai] migration %s: %q is not a legacy decimal, keeping as-is", migrationFrameIntervalFixedPoint, cfg.ConfigValue)
-		} else {
-			scaled := int64(math.Round(value * math.Pow(10, float64(FrameIntervalShift))))
-			newValue = strconv.FormatInt(scaled, 10)
+// Set runs validateKnown, which could reject an out-of-range legacy decimal and
+// abort the migration. Migrate returns real errors; app.Boot logs them and keeps
+// starting.
+func MigrateFrameIntervalStorage(db *gorm.DB, legacyLedgerPath string) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		applied, err := migrationApplied(tx, migrationFrameIntervalFixedPoint)
+		if err != nil {
+			return fmt.Errorf("check migration marker: %w", err)
 		}
-	}
+		if applied {
+			return nil
+		}
 
-	if err := appendMigrationLedger(ledgerPath, migrationFrameIntervalFixedPoint); err != nil {
-		return fmt.Errorf("append migration ledger: %w", err)
-	}
+		if legacyLedgerPath != "" {
+			legacy, lerr := readMigrationLedger(legacyLedgerPath)
+			if lerr != nil {
+				return fmt.Errorf("read legacy migration ledger: %w", lerr)
+			}
+			if legacy[migrationFrameIntervalFixedPoint] {
+				return recordMigration(tx, migrationFrameIntervalFixedPoint)
+			}
+		}
 
-	if newValue == "" {
-		return nil // fresh DB or kept-as-is unreadable value: nothing to write
-	}
-	if err := db.Model(&model.Config{}).Where("config_name = ?", KeyFrameInterval).
-		Update("config_value", newValue).Error; err != nil {
-		return fmt.Errorf("write migration value %q for %s: %w", newValue, KeyFrameInterval, err)
-	}
-	log.Printf("[ai] migration %s: %q → %q", migrationFrameIntervalFixedPoint, cfg.ConfigValue, newValue)
-	return nil
+		var cfg model.Config
+		err = tx.Where("config_name = ?", KeyFrameInterval).First(&cfg).Error
+		newValue := ""
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			// Fresh database: nothing to convert, but still record the marker.
+		case err != nil:
+			return fmt.Errorf("read %s row: %w", KeyFrameInterval, err)
+		default:
+			value, perr := strconv.ParseFloat(cfg.ConfigValue, 64)
+			if perr != nil {
+				// Unreadable values are kept and handed to the settings page's
+				// validation to flag, never silently rewritten.
+				log.Printf("[ai] migration %s: %q is not a legacy decimal, keeping as-is", migrationFrameIntervalFixedPoint, cfg.ConfigValue)
+			} else {
+				scaled := int64(math.Round(value * math.Pow(10, float64(FrameIntervalShift))))
+				newValue = strconv.FormatInt(scaled, 10)
+			}
+		}
+
+		if newValue != "" {
+			if err := tx.Model(&model.Config{}).Where("config_name = ?", KeyFrameInterval).
+				Update("config_value", newValue).Error; err != nil {
+				return fmt.Errorf("write migration value %q for %s: %w", newValue, KeyFrameInterval, err)
+			}
+			log.Printf("[ai] migration %s: %q → %q", migrationFrameIntervalFixedPoint, cfg.ConfigValue, newValue)
+		}
+		return recordMigration(tx, migrationFrameIntervalFixedPoint)
+	})
 }
 
-// readMigrationLedger returns the set of applied migration IDs. A missing ledger
-// means nothing has run yet; any other read error is returned so the caller can
-// bail out rather than risk re-applying a migration it cannot see.
+func migrationApplied(db *gorm.DB, id string) (bool, error) {
+	var count int64
+	err := db.Model(&model.DataMigration{}).Where("id = ?", id).Count(&count).Error
+	return count > 0, err
+}
+
+// recordMigration writes the applied marker. ON CONFLICT DO NOTHING keeps a
+// concurrent boot that lost the race from failing after its value update landed.
+func recordMigration(db *gorm.DB, id string) error {
+	return db.Clauses(clause.OnConflict{DoNothing: true}).
+		Create(&model.DataMigration{ID: id, AppliedAt: time.Now()}).Error
+}
+
+// readMigrationLedger returns the set of IDs an old external ledger recorded. A
+// missing ledger means nothing has run; any other read error is returned so the
+// caller can bail out rather than risk re-applying a migration it cannot see.
 func readMigrationLedger(path string) (map[string]bool, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -102,23 +116,4 @@ func readMigrationLedger(path string) (map[string]bool, error) {
 		}
 	}
 	return applied, nil
-}
-
-func appendMigrationLedger(path string, id string) error {
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	if _, err := f.WriteString(id + "\n"); err != nil {
-		return err
-	}
-	// fsync the ledger before the value write: if the append sat in the page
-	// cache while the row update went durable, the next start would re-run the
-	// migration and double-convert "10"→"100". This ordering is what makes the
-	// idempotence guarantee one-directional.
-	if err := f.Sync(); err != nil {
-		return err
-	}
-	return nil
 }

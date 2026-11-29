@@ -71,6 +71,7 @@ func New(db *gorm.DB) *App {
 // the frame-interval data migration, config default seeding, and stored
 // file-type repair. Each failure is logged and startup continues — none of
 // them can leave the database in a state worth refusing to serve over.
+// ledgerPath is the legacy external ledger, read only to backfill a marker.
 func (a *App) Boot(ledgerPath string) {
 	if err := ai.MigrateFrameIntervalStorage(a.DB, ledgerPath); err != nil {
 		log.Printf("[app] config migration failed, continuing startup: %v", err)

@@ -1,37 +1,56 @@
 package file
 
 import (
+	"errors"
 	"log"
+	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
-// RepairFileTypes 是 0.14.1 类型判定的存量半边：在那之前扫入的行把扩展名
-// 按字面存进了 file_type（musl 容器里 mime.TypeByExtension 查空的产物），而
-// 扫描只建不改、重扫跳过已索引路径，升级后这批文件的媒体分类与可播判定照样
-// 失配。启动时对所有「非 MIME 形态」（类型串里没有 /）的行现算 mediamime.TypeByExtension，
-// 值变了才写回。幂等靠值检：兜底表外的裸扩展名（.md 之类）重算得自身，第二
-// 遍起零写回；无扩展名或空类型同理由 want==stored/空串短路。
+// migrationFileTypeMimeRepair is the data_migrations ID of the one-time repair
+// for rows scanned before 0.14.1, when file_type stored a bare extension
+// (mime.TypeByExtension is empty inside musl containers) instead of a MIME type.
+const migrationFileTypeMimeRepair = "file_type_mime_repair_v1"
+
+// RepairFileTypes rewrites "non-MIME" file_type rows (no "/" in the value) to
+// mediamime.TypeByExtension. It runs once: the data_migrations marker makes
+// every later startup an O(1) primary-key lookup instead of a full files table
+// scan. Rows the fallback table does not know (.md and friends) and empty types
+// recompute to themselves and are left untouched.
 func RepairFileTypes(db *gorm.DB) error {
-	var files []model.File
-	if err := db.Where("file_type NOT LIKE ?", "%/%").Find(&files).Error; err != nil {
-		return err
-	}
-	fixed := 0
-	for i := range files {
-		want := mediamime.TypeByExtension(files[i].FilePath)
-		if want == "" || want == files[i].FileType {
-			continue
-		}
-		if err := db.Model(&files[i]).Update("file_type", want).Error; err != nil {
+	return db.Transaction(func(tx *gorm.DB) error {
+		var marker model.DataMigration
+		err := tx.Where("id = ?", migrationFileTypeMimeRepair).First(&marker).Error
+		switch {
+		case err == nil:
+			return nil
+		case !errors.Is(err, gorm.ErrRecordNotFound):
 			return err
 		}
-		fixed++
-	}
-	if fixed > 0 {
-		log.Printf("[file] repaired %d stored file type(s) to MIME form", fixed)
-	}
-	return nil
+
+		var files []model.File
+		if err := tx.Where("file_type NOT LIKE ?", "%/%").Find(&files).Error; err != nil {
+			return err
+		}
+		fixed := 0
+		for i := range files {
+			want := mediamime.TypeByExtension(files[i].FilePath)
+			if want == "" || want == files[i].FileType {
+				continue
+			}
+			if err := tx.Model(&files[i]).Update("file_type", want).Error; err != nil {
+				return err
+			}
+			fixed++
+		}
+		if fixed > 0 {
+			log.Printf("[file] repaired %d stored file type(s) to MIME form", fixed)
+		}
+		return tx.Clauses(clause.OnConflict{DoNothing: true}).
+			Create(&model.DataMigration{ID: migrationFileTypeMimeRepair, AppliedAt: time.Now()}).Error
+	})
 }

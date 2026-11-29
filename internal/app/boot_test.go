@@ -1,9 +1,6 @@
 package app
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -13,15 +10,14 @@ import (
 
 // Boot is the best-effort startup sequence (migration → seed → repair). Two
 // runs over one fresh database must land exactly where one run lands: every
-// registered key seeded once, the fixed-point default in place, the migration
-// ledger holding the ID exactly once.
+// registered key seeded once, the fixed-point default in place, and each
+// data-migration marker written exactly once.
 func TestBootIdempotent(t *testing.T) {
 	db := testdb.New(t)
 	a := New(db)
-	ledger := filepath.Join(t.TempDir(), "config_migrations")
 
 	for i := 0; i < 2; i++ {
-		a.Boot(ledger)
+		a.Boot("")
 	}
 
 	boxes := configschema.All()
@@ -46,17 +42,13 @@ func TestBootIdempotent(t *testing.T) {
 		t.Errorf("ai_frame_interval = %q, want %q", frame.ConfigValue, "10")
 	}
 
-	data, err := os.ReadFile(ledger)
-	if err != nil {
-		t.Fatalf("read ledger: %v", err)
-	}
-	var ids []string
-	for _, line := range strings.Split(string(data), "\n") {
-		if id := strings.TrimSpace(line); id != "" {
-			ids = append(ids, id)
+	for _, id := range []string{"ai_frame_interval_fixedpoint_v1", "file_type_mime_repair_v1"} {
+		var count int64
+		if err := db.Model(&model.DataMigration{}).Where("id = ?", id).Count(&count).Error; err != nil {
+			t.Fatalf("count migration %s: %v", id, err)
 		}
-	}
-	if len(ids) != 1 {
-		t.Errorf("ledger holds %d entries after two Boot runs, want exactly 1: %v", len(ids), ids)
+		if count != 1 {
+			t.Errorf("data_migrations %s has %d rows after two Boot runs, want exactly 1", id, count)
+		}
 	}
 }
