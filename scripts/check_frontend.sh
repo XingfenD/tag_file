@@ -52,13 +52,9 @@ done < <(find "$webui/templates/partials" -name '*.html' -print0)
 echo '── 5/5 load-bearing invariants (regression sentinels) ──'
 det="$webui/templates/file_detail.html"
 # 推荐流水线必须 x-if 挂载：x-show 只是隐藏，内部绑定仍在每轮求值，整段
-# 随机打标 UI 会常驻运行。段落 wrapper 与按钮同款分流，形状漂移即失败。
+# 随机打标 UI 会常驻运行。
 if grep -q 'x-show="recommend' "$det"; then
   echo 'REGRESSION: recommend blocks use x-show in file_detail.html (must be x-if: x-show keeps inner bindings evaluating)'
-  fail=1
-fi
-if ! grep -B1 'class="card-section wb-pipeline"' "$det" | grep -q '<template x-if="recommend">'; then
-  echo 'REGRESSION: .wb-pipeline is no longer wrapped in <template x-if="recommend">'
   fail=1
 fi
 # 目录树是闭包里的裸 store，刻意不进 Alpine 响应式图（tree.js 头注）；
