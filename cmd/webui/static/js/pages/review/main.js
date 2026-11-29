@@ -72,6 +72,11 @@ document.addEventListener('alpine:init', function() {
       selected: sel.selected,
       allTags: [],
       busy: false,
+      /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
+      sugFilter: 'all',
+      lastToggledId: 0,
+      /* 发起识别默认收起，首屏先给任务状态与待审建议。 */
+      enqueueOpen: false,
 
       /* ── Lifecycle ── */
       init: function() {
@@ -122,13 +127,23 @@ document.addEventListener('alpine:init', function() {
             for (var i = 0; i < self.tasks.length; i++) {
               if (self.tasks[i].task_id === id) { self.deleteTask(self.tasks[i]); return; }
             }
+          },
+          'approve-one': function(el, e) {
+            e.preventDefault();
+            var id = parseInt(el.getAttribute('data-id'), 10);
+            if (!isNaN(id)) self.reviewOne(id, 'approve');
+          },
+          'reject-one': function(el, e) {
+            e.preventDefault();
+            var id = parseInt(el.getAttribute('data-id'), 10);
+            if (!isNaN(id)) self.reviewOne(id, 'reject');
           }
         });
         delegate(this.$el, 'change', {
           'select-all': function(el) { self.toggleAll(el.checked); },
-          toggle: function(el) {
+          toggle: function(el, e) {
             var id = parseInt(el.getAttribute('data-id'), 10);
-            if (!isNaN(id)) self.toggleOne(id, el.checked);
+            if (!isNaN(id)) self.toggleOne(id, el.checked, !!(e && e.shiftKey));
           }
         });
         // 标签名自动补全的数据源；拉不到就只是没有候选，不影响审核本身。
@@ -389,9 +404,23 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── 建议表 ── */
+      filteredSuggestions: function() {
+        var f = this.sugFilter;
+        if (f !== 'reuse' && f !== 'new') return this.suggestions;
+        return this.suggestions.filter(function(s) {
+          return f === 'reuse' ? !!s.matched_tag_path : !s.matched_tag_path;
+        });
+      },
+
+      setSugFilter: function(f) {
+        this.sugFilter = f;
+        this.lastToggledId = 0;
+        this.pruneSelected();
+      },
+
       sugRowsHtml: function() {
         var self = this;
-        return this.suggestions.map(function(s) {
+        return this.filteredSuggestions().map(function(s) {
           var id = s.suggestion_id;
           var fileCell = s.file_path
             ? fileThumbHtml(s.file_id, s.file_path, 'file-thumb-sm file-thumb-preview') +
@@ -409,8 +438,10 @@ document.addEventListener('alpine:init', function() {
             '<td data-label="标签">' + self.valueCell(s.final_tag_name, s.tag_name) + '</td>' +
             '<td data-label="值">' + self.valueCell(s.final_value, s.tag_value) + '</td>' +
             '<td data-label="识别匹配">' + matchCell + '</td>' +
-            '<td class="col-actions" data-label="操作"><button class="btn btn-default btn-sm" data-action="edit" data-id="' +
-              escHtml(id) + '">编辑</button></td>' +
+            '<td class="col-actions" data-label="操作">' +
+              '<button class="btn btn-ghost btn-sm" title="通过" aria-label="通过" data-action="approve-one" data-id="' + escHtml(id) + '">' + iconHtml('check') + '</button>' +
+              '<button class="btn btn-ghost btn-sm" title="拒绝" aria-label="拒绝" data-action="reject-one" data-id="' + escHtml(id) + '">' + iconHtml('close') + '</button>' +
+              '<button class="btn btn-default btn-sm" data-action="edit" data-id="' + escHtml(id) + '">编辑</button></td>' +
             '</tr>';
         }).join('');
       },
@@ -427,14 +458,21 @@ document.addEventListener('alpine:init', function() {
       },
 
       sugIds: function() {
-        return this.suggestions.map(function(s) { return s.suggestion_id; });
+        return this.filteredSuggestions().map(function(s) { return s.suggestion_id; });
       },
 
       allSelected: function() { return sel.allSelected.call(this, this.sugIds()); },
 
       pruneSelected: function() { sel.prune.call(this, this.sugIds()); },
 
-      toggleOne: function(id, checked) { sel.toggle.call(this, id, checked); },
+      toggleOne: function(id, checked, shift) {
+        if (shift && this.lastToggledId) {
+          sel.toggleRange.call(this, this.sugIds(), this.lastToggledId, id, checked);
+        } else {
+          sel.toggle.call(this, id, checked);
+        }
+        this.lastToggledId = id;
+      },
 
       toggleAll: function(checked) { sel.toggleAll.call(this, this.sugIds(), checked); },
 
@@ -443,6 +481,27 @@ document.addEventListener('alpine:init', function() {
           if (this.suggestions[i].suggestion_id === id) return this.suggestions[i];
         }
         return null;
+      },
+
+      toggleEnqueue: function() { this.enqueueOpen = !this.enqueueOpen; },
+
+      /* ── 单行审核 ── */
+      reviewOne: async function(id, kind) {
+        var approve = kind === 'approve';
+        var params = new URLSearchParams();
+        params.append('ids', id);
+        this.busy = true;
+        try {
+          var d = await API.post('/api/ai/suggestions/' + (approve ? 'approve' : 'reject'), params);
+          if (!reportResult(d, approve ? '已通过 1 条建议' : '已拒绝 1 条建议',
+              approve ? '通过失败' : '拒绝失败')) return;
+          this.reportFailures(d.failures || []);
+          this.refresh();
+        } catch (err) {
+          API.onError(err);
+        } finally {
+          this.busy = false;
+        }
       },
 
       /* ── 批量审核 ── */

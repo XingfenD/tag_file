@@ -229,6 +229,18 @@ function delegate(root, evtName, handlers) {
   });
 }
 
+/* 可见 id 序列里 from..to 的闭区间（方向无关）；任一端不在列表时退化为
+   单点，两端都缺则为空——Shift 连选只按当前页的可见顺序解释。 */
+function rangeIds(ids, from, to) {
+  var a = ids.indexOf(from);
+  var b = ids.indexOf(to);
+  if (a === -1) a = b;
+  if (b === -1) b = a;
+  if (a === -1) return [];
+  if (a > b) { var t = a; a = b; b = t; }
+  return ids.slice(a, b + 1);
+}
+
 /* 多选集行为包（filter/concat 惯用式单源）：方法都按 this[key] 读写，
    宿主（Alpine 代理对象）用 .call(this,...) 转调保证响应性；初始键值供宿主直接铺进 state。 */
 function createSelection(key) {
@@ -237,6 +249,11 @@ function createSelection(key) {
   bag.toggle = function(id, checked) {
     var rest = this[key].filter(function(s) { return s !== id; });
     this[key] = checked ? rest.concat([id]) : rest;
+  };
+  bag.toggleRange = function(ids, from, to, checked) {
+    var range = rangeIds(ids, from, to);
+    var rest = this[key].filter(function(s) { return range.indexOf(s) === -1; });
+    this[key] = checked ? rest.concat(range) : rest;
   };
   bag.toggleAll = function(ids, checked) {
     this[key] = checked ? ids.slice() : [];
