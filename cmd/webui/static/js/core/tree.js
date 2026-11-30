@@ -92,17 +92,23 @@ document.addEventListener('alpine:init', function() {
          （节点数据）刻意不走代理；每次求值后在 nextTick 重挂监听、回放
          懒追加行、同步勾选。afterRender 只动 DOM 不回写状态，无循环。
          depth 写进 details 的 --td：目录行吸顶时按深度错开，黏出层级栈。 */
+      currentFilter: function() {
+        return cfg.filter ? cfg.filter() : 'all';
+      },
+
       treeHtml: function() {
         var self = this;
         this.renderToken;
+        var filter = this.currentFilter();
         function nodeHtml(n, depth) {
-          if (!n.is_dir) return self.fileRowHtml(n);
+          if (!n.is_dir) return treeNodeMatches(n, filter) ? self.fileRowHtml(n) : '';
           var badge = n.tag_cnt > 0 ? '<span class="badge" style="margin-left:4px">' + n.tag_cnt + '</span>' : '';
           var counts = (typeof n.file_count === 'number')
             ? '<span class="tree-count"><span class="tree-count-done">' + iconHtml('check') + (n.done_count || 0) + '</span>/' + n.file_count + '</span>'
             : '';
-          var children = '';
-          if (n.children) children = '<div class="tree-children">' + n.children.map(function(c) { return nodeHtml(c, depth + 1); }).join('') + '</div>';
+          var childHtml = n.children ? n.children.map(function(c) { return nodeHtml(c, depth + 1); }).filter(Boolean) : [];
+          if (filter !== 'all' && childHtml.length === 0) return '';
+          var children = childHtml.length ? '<div class="tree-children">' + childHtml.join('') + '</div>' : '';
           return '<details class="tree-dir" data-tree-path="' + escHtml(n.path || '') + '" style="--td:' + depth + '">' +
             '<summary class="tree-summary"><span class="tree-caret">' + iconHtml('chevron-right') + '</span>' +
             '<span class="tree-dir-name">' + escHtml(n.name) + '</span>/ ' + badge + counts + '</summary>' +
@@ -124,7 +130,7 @@ document.addEventListener('alpine:init', function() {
         var nameHtml = n.indexed
           ? '<a href="' + fileDetailHref(n.path) + '">' + escHtml(n.name) + '</a>'
           : '<span style="color:var(--ink-muted)">' + escHtml(n.name) + '</span>';
-        var icon = n.indexed ? iconHtml(iconForName(n.name)) : '';
+        var icon = n.indexed ? fileThumbHtml(n.id, n.name, 'file-thumb-sm file-thumb-preview') : '';
         /* 勾选列归 cfg.picks：每行都留 .tree-pick 格，只有已索引媒体文件才有复选框——
            非媒体（音频、文档…）给了也只会被入队闸门跳过，未索引文件压根没有路径可入队。 */
         var pick = cfg.picks ? '<span class="tree-pick">' +

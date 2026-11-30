@@ -20,13 +20,13 @@
     box-shadow: var(--glow-sm);
   }
   .pagination span.disabled { color: var(--border); pointer-events: none; }
-  /* 页码计数文字：分页统一 partial（5.4.0）后由这个类着色，取代五处内联样式；
-     category 的计数原为 --ink-light，自本版起与其余五站同为 --ink-muted。 */
+  /* 页码计数文字统一用 --ink-muted，各页分页同色。 */
   .pagination .page-info { color: var(--ink-muted); }
 
   /* ── Dropdown ── */
+  /* 显隐走 opacity/visibility：切换时不重建布局，也不会在打开瞬间整块闪现。 */
   .dropdown {
-    display: none; position: absolute; top: 100%; left: 0; z-index: 100;
+    position: absolute; top: 100%; left: 0; z-index: var(--z-dropdown);
     background: var(--menu-bg);
     backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));
@@ -35,9 +35,16 @@
     max-height: 200px; overflow-y: auto; min-width: 200px;
     box-shadow: var(--glass-shadow-hover);
     margin-top: 4px;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(-4px);
+    transition: opacity var(--transition-fast), transform var(--transition-fast),
+      visibility var(--transition-fast);
   }
 
-  .dropdown.active { display: block; }
+  .dropdown.active {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transform: translateY(0);
+  }
 
   .dropdown-item {
     padding: 7px 14px; cursor: pointer; font-size: var(--text-sm); color: var(--ink);
@@ -54,7 +61,7 @@
   .tab {
     padding: 7px 16px; font-size: var(--text-sm); font-weight: 500; color: var(--ink-muted);
     cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px;
-    transition: all var(--transition); text-decoration: none;
+    transition: color var(--transition), border-color var(--transition); text-decoration: none;
     display: inline-flex; align-items: center; gap: 4px;
   }
 
@@ -88,7 +95,8 @@
   .segmented button {
     padding: 4px 14px; color: var(--ink-light); text-decoration: none;
     border: none; border-right: 1px solid var(--border); background: none;
-    transition: all var(--transition); font-weight: 400; cursor: pointer;
+    transition: background-color var(--transition), color var(--transition), box-shadow var(--transition);
+    font-weight: 400; cursor: pointer;
     font-size: inherit; font-family: inherit; line-height: inherit;
   }
 

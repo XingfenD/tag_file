@@ -196,6 +196,13 @@ func (r *Repository) FailRunning(reason string) (int64, error) {
 	return res.RowsAffected, res.Error
 }
 
+// CountTasksByStatus counts task rows in one state.
+func (r *Repository) CountTasksByStatus(status string) (int64, error) {
+	var n int64
+	err := r.db.Model(&model.AITask{}).Where("status = ?", status).Count(&n).Error
+	return n, err
+}
+
 // LatestTaskPerFile returns the newest task row of every file in one query,
 // where newest means the largest task id.
 func (r *Repository) LatestTaskPerFile() ([]model.AITask, error) {

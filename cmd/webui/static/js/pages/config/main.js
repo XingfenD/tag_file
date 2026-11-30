@@ -87,10 +87,36 @@ document.addEventListener('alpine:init', function() {
       schemaLoadError: '',
       blocks: [],
       activeNav: '',
-      navObserver: null,
+      disconnectNav: null,
+      filter: '',
 
       init: function() {
         this.loadSchema();
+        var self = this;
+        window.addEventListener('beforeunload', function(e) {
+          if (!self.anyDirty()) return;
+          e.preventDefault();
+          e.returnValue = '';
+        });
+      },
+
+      /* ── 未保存变更 ── */
+      groupDirty: function(g) {
+        return !!(g && g.input_boxes && g.input_boxes.some(function(f) { return f.touched; }));
+      },
+
+      anyDirty: function() {
+        return this.blocks.some(function(g) { return this.groupDirty(g); }, this);
+      },
+
+      /* ── 配置项过滤：分组标题/字段名/描述命中即保留整组 ── */
+      groupVisible: function(g) {
+        var q = String(this.filter || '').trim().toLowerCase();
+        if (!q) return true;
+        if (String(g.title || '').toLowerCase().indexOf(q) !== -1) return true;
+        return (g.input_boxes || []).some(function(f) {
+          return [f.key, f.label, f.description].join(' ').toLowerCase().indexOf(q) !== -1;
+        });
       },
 
       /* ── 配置目录侧栏：点击滚到卡片，滚动反向点亮当前项 ── */
@@ -102,16 +128,16 @@ document.addEventListener('alpine:init', function() {
 
       observeCards: function() {
         var self = this;
-        if (!('IntersectionObserver' in window)) return;
-        if (this.navObserver) this.navObserver.disconnect();
-        this.navObserver = new IntersectionObserver(function(entries) {
-          entries.forEach(function(en) {
-            if (en.isIntersecting) self.activeNav = en.target.id;
-          });
-        }, { rootMargin: '-96px 0px -60% 0px' });
-        document.querySelectorAll('.config-group, #config-card-export').forEach(function(el) {
-          self.navObserver.observe(el);
-        });
+        if (this.disconnectNav) this.disconnectNav();
+        this.disconnectNav = observeSections(
+          document.querySelectorAll('.config-group, #config-card-export'),
+          '-96px 0px -60% 0px',
+          function(id) { self.activeNav = id; }
+        );
+      },
+
+      destroy: function() {
+        if (this.disconnectNav) this.disconnectNav();
       },
 
       /* ── schema 加载（整页加载守卫）── */

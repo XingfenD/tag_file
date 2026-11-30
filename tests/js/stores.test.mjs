@@ -202,3 +202,29 @@ test('toast icon falls back to info for unknown types', () => {
   assert.notEqual(t.icon('success'), t.icon('error'));
   assert.equal(t.icon('不存在的类型'), t.icon('info'));
 });
+/* ── Confirm store：语义分级 ── */
+
+test('confirm defaults to a danger confirmation', () => {
+  const c = loadStores().confirm;
+  c.show('删？', null, null);
+  assert.equal(c.title, '确认操作');
+  assert.equal(c.confirmText, '确认');
+  assert.equal(c.variant, 'danger');
+});
+
+test('confirm accepts title, confirmText and a primary variant without losing the name channel', () => {
+  const c = loadStores().confirm;
+  c.show('重新识别会丢弃待审建议，继续？', null, null, '扫描设置', {
+    title: '重新识别', confirmText: '重新识别', variant: 'primary',
+  });
+  assert.equal(c.title, '重新识别');
+  assert.equal(c.confirmText, '重新识别');
+  assert.equal(c.variant, 'primary');
+  assert.equal(render(c.segments()), '重新识别会丢弃待审建议，继续？');
+});
+
+test('an unknown variant falls back to danger', () => {
+  const c = loadStores().confirm;
+  c.show('删？', null, null, '', { variant: 'warning' });
+  assert.equal(c.variant, 'danger');
+});

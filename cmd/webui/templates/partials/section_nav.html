@@ -1,0 +1,11 @@
+{{define "sectionNav"}}
+<aside class="panel dir-sidebar section-nav" x-data="sectionNav()">
+    <div class="dir-section-title">{{.Title}}</div>
+    <nav class="section-nav-list">
+        {{range .Items}}
+        <a class="section-nav-item" :class="{ active: active === '{{.ID}}' }"
+           href="#{{.ID}}" data-target="{{.ID}}" @click.prevent="jump('{{.ID}}')">{{.Label}}</a>
+        {{end}}
+    </nav>
+</aside>
+{{end}}

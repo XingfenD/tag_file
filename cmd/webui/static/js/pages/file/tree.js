@@ -13,10 +13,7 @@ document.addEventListener('alpine:init', function() {
       /* 批量识别：勾选的是已索引媒体文件的相对路径（与 File.FilePath 同形） */
       selectedPaths: picks.selectedPaths,
       aiSubmitting: false,
-      scanDir: '',
-      scanning: false,
-      importing: false,
-      importPath: '',
+      treeFilter: 'all',
       sortField: 'name',
       sortOrder: 'asc',
 
@@ -32,6 +29,8 @@ document.addEventListener('alpine:init', function() {
 
       /* sortControls 组件的 onChange 落点：镜像回页面属性供组件闭包读取。
          存储写入与 orderLabelHtml 文案都由组件负责。 */
+      setTreeFilter: function(f) { this.treeFilter = f; },
+
       applySort: function(field, order) {
         this.sortField = field;
         this.sortOrder = order;
@@ -75,41 +74,6 @@ document.addEventListener('alpine:init', function() {
           API.onError(e);
         } finally {
           this.aiSubmitting = false;
-        }
-      },
-
-      submitScan: async function() {
-        if (this.scanning) return;
-        this.scanning = true;
-        try {
-          // scan/import 两处服务端总带 msg，fallback 传空串保持原样逐字。
-          var data = await API.post('/api/files/scan', { dir: this.scanDir });
-          if (reportResult(data, '', '')) this.reloadTree();
-        } catch (e) {
-          API.onError(e);
-        } finally {
-          this.scanning = false;
-        }
-      },
-
-      onFilePicked: function(evt) {
-        var f = evt.target.files[0];
-        this.importPath = f ? f.name : '';
-      },
-
-      submitImport: async function() {
-        if (this.importing) return;
-        var form = this.$refs.importForm;
-        if (!form) return;
-        this.importing = true;
-        try {
-          var r = await fetch('/api/files/import', { method: 'POST', body: new FormData(form) });
-          var data = await r.json();
-          if (reportResult(data, '', '')) this.reloadTree();
-        } catch (e) {
-          API.onError(e);
-        } finally {
-          this.importing = false;
         }
       }
     };

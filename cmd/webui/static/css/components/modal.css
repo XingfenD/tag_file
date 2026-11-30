@@ -3,16 +3,23 @@
    ═══════════════════════════════════════════ */
 
 @layer components {
+  /* display 走 allow-discrete：关闭时先播透明度/位移动画，再真正撤出布局；
+     @starting-style 给首次挂载一个起点，避免入场从终态瞬跳。 */
   .modal-overlay {
     display: none; position: fixed; inset: 0;
-    background: rgba(0, 0, 0, 0.3); z-index: 1000;
+    background: rgba(0, 0, 0, 0.3); z-index: var(--z-modal);
     align-items: center; justify-content: center;
+    opacity: 0;
     backdrop-filter: blur(var(--glass-blur-xs));
     -webkit-backdrop-filter: blur(var(--glass-blur-xs));
-    animation: fadeIn 0.15s ease;
+    transition: opacity 0.16s ease, display 0.2s allow-discrete;
   }
 
-  .modal-overlay.active { display: flex; }
+  .modal-overlay.active { display: flex; opacity: 1; }
+
+  @starting-style {
+    .modal-overlay.active { opacity: 0; }
+  }
 
   .modal {
     background: var(--glass-bg-strong);
@@ -23,7 +30,11 @@
     box-shadow: var(--glass-shadow-hover);
     padding: 28px 32px;
     max-width: 420px; width: 90%;
-    animation: modalIn 0.2s ease;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+
+  @starting-style {
+    .modal-overlay.active .modal { opacity: 0; transform: translateY(-8px) scale(0.96); }
   }
 
   .modal-title {
@@ -49,6 +60,30 @@
   .modal-form .form-group input:not([type="checkbox"]),
   .modal-form .form-group .select-menu,
   .modal-form .form-group textarea { width: 100%; }
+
+  /* ── Command palette ── */
+  .cmd-palette-box { max-width: 520px; padding: 14px; }
+  .cmd-palette-input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--glass-bg-strong);
+    color: var(--ink);
+    font-size: var(--text-md);
+  }
+  .cmd-palette-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .cmd-palette-list { margin-top: 10px; max-height: 320px; overflow-y: auto; }
+  .cmd-palette-item {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    padding: 8px 10px; border-radius: var(--radius-sm);
+    color: var(--ink); font-size: var(--text-md);
+    transition: background var(--transition-fast), color var(--transition-fast);
+  }
+  .cmd-palette-item:hover, .cmd-palette-item:focus-visible,
+  .cmd-palette-item.active { background: var(--accent-bg); color: var(--accent); }
+  .cmd-palette-item small { color: var(--ink-muted); font-size: var(--text-xs); }
+  .cmd-palette-empty { padding: 10px; color: var(--ink-muted); font-size: var(--text-sm); }
 
   /* 只读详情字段（type: static）：纯文本块而非输入框——无焦点环、无拖拽角、
      无文本光标；保留换行、长文滚动、可选中，滚动条走全站统一样式。 */

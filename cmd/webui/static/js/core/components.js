@@ -263,7 +263,8 @@ document.addEventListener('alpine:init', function() {
         return readStoredJSON(localStorage, storageKey, {});
       },
       init: function() {
-        this.collapsed = !!this.readMap()[cfg.id];
+        var stored = this.readMap()[cfg.id];
+        this.collapsed = stored === undefined ? !!cfg.startCollapsed : !!stored;
       },
       toggle: function() {
         this.collapsed = !this.collapsed;
@@ -399,6 +400,39 @@ document.addEventListener('alpine:init', function() {
         } else if (k.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
           this.typeAhead(k.toLowerCase());
         }
+      }
+    };
+  });
+
+  /* ── 页内目录 ──
+     锚点在模板里静态列好，组件只负责滚到目标并反向高亮当前区块；
+     观察与吸顶留白由 core/scrollspy.js 统一处理。 */
+  Alpine.data('sectionNav', function() {
+    return {
+      active: '',
+      disconnect: null,
+
+      init: function() {
+        var self = this;
+        var targets = [];
+        Array.prototype.forEach.call(this.$el.querySelectorAll('[data-target]'), function(a) {
+          var el = document.getElementById(a.getAttribute('data-target'));
+          if (el) targets.push(el);
+        });
+        this.disconnect = observeSections(targets, '-80px 0px -65% 0px', function(id) {
+          self.active = id;
+        });
+      },
+
+      destroy: function() {
+        if (this.disconnect) this.disconnect();
+      },
+
+      jump: function(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        this.active = id;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     };
   });

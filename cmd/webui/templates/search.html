@@ -1,53 +1,78 @@
 {{define "content"}}
-<h2 class="page-title">标签搜索</h2>
+<div class="page-header"><h2 class="page-title">标签搜索</h2></div>
 
-<div x-data="searchPage()">
+{{/* 构建器行的原型：search/main.js 克隆并按 __TOKEN__ 替换参数，结构只在
+     partials 里定义一次。模板内容惰性，Alpine 只处理克隆出来的节点。 */}}
+<template id="qb-proto-tagsearch">
+    {{template "tagSearchField" (dict "Bare" 1 "OuterClass" "qb-tagwrap" "DataExpr" "tags: () => allTags" "OnPicked" "onRowTagPicked('__PATH__', $event.detail.name)" "InputClass" "__INPUT_CLASS__" "Placeholder" "__PLACEHOLDER__" "DataPath" "__PATH__" "DataField" "__FIELD__" "OnInput" "render" "KeyPrefix" "qb")}}
+</template>
+<template id="qb-proto-selectmenu">
+    {{template "selectMenuField" (dict "DataExpr" "__CFG_EXPR__" "OuterClass" "__WIDTH_CLASS__" "DataPath" "__PATH__" "DataField" "__FIELD__" "KeyExpr" "o.value")}}
+</template>
 
-<div class="card">
+<div class="split-layout page-layout" x-data="searchPage()">
+    {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
+        (dict "ID" "search-conditions" "Label" "搜索条件")
+        (dict "ID" "search-results" "Label" "搜索结果")))}}
+    <div class="split-main">
+
+<div class="card" id="search-conditions" data-section>
     <h3 class="card-title">搜索条件</h3>
     <div id="query-builder" x-html="builderHtml"></div>
-    <div style="margin-top:12px;display:flex;gap:8px">
+    <div class="mt-sm flex-row gap-2">
         <button class="btn btn-default" id="add-condition-btn" @click="addRowTo(root, '')">+ 添加条件</button>
         <button class="btn btn-default" id="add-group-btn" @click="addTopGroup()">+ 添加分组</button>
         <button class="btn btn-primary" id="search-btn" :disabled="searching" x-text="searching ? '搜索中...' : '搜索'" @click="doSearch(1)"></button>
     </div>
     <div id="search-history">
-        <div class="flex-between" style="margin-top:12px" x-show="history.length > 0">
-            <span class="text-muted" style="font-size:12px">最近搜索</span>
-            <a href="#" class="btn btn-ghost" style="font-size:11px" @click.prevent="clearHistory()">清除</a>
+        <div class="flex-between mt-sm" x-show="history.length > 0">
+            <span class="text-muted fs-sm">最近搜索</span>
+            <a href="#" class="btn btn-ghost fs-xs" @click.prevent="clearHistory()">清除</a>
         </div>
-        <div class="toolbar toolbar-wrap" style="margin-top:6px">
+        <div class="toolbar toolbar-wrap mt-xs">
             <template x-for="h in history" :key="h.raw">
-                <a href="#" class="tag tag-clickable" style="font-size:12px"
+                <a href="#" class="tag tag-clickable fs-sm"
                    @click.prevent="useHistory(h)" x-text="h.summary"></a>
             </template>
         </div>
     </div>
 </div>
 
-<div id="search-results">
+<div id="search-results" data-section>
     <!-- 结果区只有一块面板：没搜、没命中、有命中都在同一个容器里换内容 -->
     <div class="card">
-        <h3 class="card-title" x-show="searched && results.length > 0"
-            x-text="'搜索结果 (' + pagination.total + ' 个文件)'"></h3>
+        <div class="card-header">
+            <h3 class="card-title" x-show="searched && results.length > 0"
+                x-text="'搜索结果 (' + pagination.total + ' 个文件)'"></h3>
+            <div class="segmented" id="result-view-toggle" x-show="searched && results.length > 0">
+                <button type="button" :class="{active: resultView === 'list'}" @click="setResultView('list')">列表</button>
+                <button type="button" :class="{active: resultView === 'grid'}" @click="setResultView('grid')">缩略图</button>
+            </div>
+        </div>
         {{template "empty" (dict "Text" "添加条件开始搜索" "Icon" "search" "Show" "!searched")}}
         {{template "empty" (dict "Text" "未找到匹配文件" "Icon" "search" "Hint" "尝试调整搜索条件" "Show" "searched && results.length === 0")}}
+        <div class="result-list" :class="{'result-grid': resultView === 'grid'}">
         <template x-for="item in results" :key="item.file.id">
             <div class="result-item">
-                <a class="file-name" :href="'/files/detail/' + encodePath(item.file.path)" x-text="item.file.name"></a>
+                <div class="result-head">
+                    <span x-html="fileThumbHtml(item.file.id, item.file.type || item.file.name, 'file-thumb-sm file-thumb-preview')"></span>
+                    <a class="file-name" :href="'/files/detail/' + encodePath(item.file.path)" x-text="item.file.name"></a>
+                </div>
                 <div class="file-meta"
                      x-text="item.file.path + ' · ' + formatSize(item.file.size) + ' · ' + (item.file.type || '未知')"></div>
-                <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px">
+                <div class="mt-sm flex-row gap-1">
                     <template x-for="t in item.tags" :key="t.tag_path">
                         <span class="tag" x-text="t.tag_path"></span>
                     </template>
                 </div>
             </div>
         </template>
+        </div>
         {{template "pager" (dict "P" "pagination" "Fn" "doSearch")}}
     </div>
 </div>
 
+    </div>
 </div>
 
 <script src="/static/js/pages/search/main.js"></script>

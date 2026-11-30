@@ -49,6 +49,8 @@ var partialTemplates = []string{
 	"templates/partials/pager.html",
 	"templates/partials/sort_field.html",
 	"templates/partials/inline_edit.html",
+	"templates/partials/section_nav.html",
+	"templates/partials/scan_import.html",
 }
 
 var rootCmd = &cobra.Command{

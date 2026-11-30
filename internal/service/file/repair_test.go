@@ -10,8 +10,8 @@ import (
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
-// 存量修复门：0.14.1 之前扫入的裸扩展名类型（musl 容器没有 /etc/mime.types 时
-// mime.TypeByExtension 落空的产物）必须在启动时被重算成规范 MIME 型；
+// 存量修复门：MIME 表不可用时扫入的裸扩展名类型（如 musl 容器没有 /etc/mime.types
+// 使 mime.TypeByExtension 落空）必须在启动时被重算成规范 MIME 型；
 // 已经是 MIME 型的、以及兜底表外合法的裸扩展名（如 .md）一律不许碰。
 func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 	db := testdb.New(t)

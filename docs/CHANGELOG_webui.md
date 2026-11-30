@@ -2,6 +2,60 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.4] - 2026-12-01
+
+### Changed / 变更
+
+- The scan and import section moves to the home console, collapsing like a config group; the file page becomes a full-width file list.
+- 扫描与导入移到首页控制台，按配置分组的方式折叠；文件页变为整宽文件列表。
+
+## [6.4.3] - 2026-12-01
+
+### Changed / 变更
+
+- Section rails and the config directory share one scrollspy implementation; the config directory re-attaches after async cards render.
+- 页内目录与配置目录共用同一套 scrollspy 实现，配置目录在异步卡片渲染后重新挂载。
+
+## [6.4.2] - 2026-12-01
+
+### Fixed / 修复
+
+- The header progress recomputes when the viewport or page content resizes, so the collapsed width stays correct after async data loads.
+- 视口或页面内容尺寸变化时重算标题进度，异步数据加载后收缩宽度仍正确。
+
+## [6.4.1] - 2026-11-30
+
+### Fixed / 修复
+
+- The config page's collapsed header now matches its directory rail width; every rail and the collapsed header share one default width variable.
+- 配置页收缩后的标题与目录栏同宽；所有目录栏与收缩标题共用同一个默认宽度变量。
+
+## [6.4.0] - 2026-11-30
+
+### Changed / 变更
+
+- Every page now has a section-directory rail; the page header stays visible and shrinks continuously with scroll from the content width to the rail width, completing exactly when the content top reaches the header's original top, and the tag and file-detail workbenches seat the title in the rail column.
+- 每个页面新增页内目录栏；吸顶页头始终可见，随滚动从内容宽度连续收窄到目录栏宽度，并在内容顶部到达原标题栏顶部时恰好收满；标签页与文件详情工作台把标题放进目录栏顶部。
+
+## [6.3.1] - 2026-11-30
+
+### Fixed / 修复
+
+- The page header stays visible and interpolates its padding and title size continuously with scroll progress, replacing the retract/compact behavior.
+- 页头保持可见，内边距与标题字号随滚动进度连续插值，取代向下收起/紧凑态的行为。
+
+## [6.2.0] - 2026-11-30
+
+### Changed / 变更
+
+- Adds a page header bar with an action slot, a Ctrl/Cmd+K command palette, a live review badge, a stats-backed home console, detail-page keyboard flow with recent tag chips, and review one-click/range/filter actions; unifies split layouts, status metadata, confirm variants and file thumbnails, and polishes the tag/file/search/config workflows.
+- 新增带操作插槽的页头栏、Ctrl/Cmd+K 命令面板、待审实时角标、由统计接口驱动的首页控制台、详情页键盘流与最近标签芯片、待审单行/连选/过滤操作；统一分栏布局、状态元数据、确认弹窗分级与文件缩略图，并打磨标签/文件/搜索/配置页工作流。
+
+### Fixed / 修复
+
+- Pages share one SSE connection per stream, the flat tag editor prefills the saved description, the command palette supports arrow-key navigation, and thumbnail hover zoom no longer clips as aggressively in tables.
+- 同页面按流复用一条 SSE 连接，标签平铺编辑弹窗回填已保存描述，命令面板支持方向键选择，表格内缩略图悬停放大的裁切明显收敛。
+
 ## [6.1.4] - 2026-11-29
 
 ### Fixed / 修复

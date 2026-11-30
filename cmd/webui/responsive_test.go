@@ -160,3 +160,193 @@ func TestFileDetailStructure(t *testing.T) {
 		t.Error("file_detail: rendered output has no <video class=\"stage-media\"> — the check would pass vacuously")
 	}
 }
+
+// 页面目录的每个锚点都必须落在同一份渲染结果里的 id 上，否则点一下只是
+// 改地址栏。页面清单在此维护，新增目录页时补进来。
+func TestSectionRailTargetsExist(t *testing.T) {
+	for _, page := range []string{"home", "category", "review", "search", "file_groups"} {
+		out := renderPageContent(t, page)
+		doc := parseHTML(t, page, out)
+
+		rails := 0
+		var targets []string
+		ids := map[string]bool{}
+		var walk func(*html.Node, bool)
+		walk = func(n *html.Node, inLayout bool) {
+			if n.Type == html.ElementNode {
+				inLayout = inLayout || hasClass(n, "page-layout")
+				if n.Data == "aside" && hasClass(n, "section-nav") {
+					rails++
+					if !inLayout {
+						t.Errorf("%s: section rail is outside .page-layout", page)
+					}
+				}
+				for _, a := range n.Attr {
+					switch {
+					case a.Key == "id":
+						ids[a.Val] = true
+					case a.Key == "data-target" && n.Data == "a":
+						targets = append(targets, a.Val)
+					}
+				}
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c, inLayout)
+			}
+		}
+		walk(doc, false)
+
+		if rails != 1 {
+			t.Errorf("%s: section rail count = %d, want 1", page, rails)
+		}
+		if len(targets) < 2 {
+			t.Errorf("%s: section rail has %d links, want at least 2", page, len(targets))
+		}
+		for _, id := range targets {
+			if !ids[id] {
+				t.Errorf("%s: section link targets #%s, which the page does not render", page, id)
+			}
+		}
+	}
+}
+
+// 工作台的标题不在整页顶部，而是左栏第一格；右侧面板从第一行就铺满。
+func TestWorkbenchRailHeader(t *testing.T) {
+	for _, page := range []string{"tag", "file_detail"} {
+		doc := parseHTML(t, page, renderPageContent(t, page))
+		var layout *html.Node
+		var walk func(*html.Node)
+		walk = func(n *html.Node) {
+			if n.Type == html.ElementNode && hasClass(n, "workbench-layout") {
+				layout = n
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
+			}
+		}
+		walk(doc)
+		if layout == nil {
+			t.Fatalf("%s: no .workbench-layout", page)
+		}
+		header, main := false, false
+		var scan func(*html.Node)
+		scan = func(n *html.Node) {
+			if n.Type == html.ElementNode {
+				if hasClass(n, "page-header") && hasClass(n, "page-header--rail") {
+					header = true
+				}
+				if hasClass(n, "split-main") || hasClass(n, "detail-main") {
+					main = true
+				}
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				scan(c)
+			}
+		}
+		for c := layout.FirstChild; c != nil; c = c.NextSibling {
+			scan(c)
+		}
+		if !header || !main {
+			t.Errorf("%s: rail header=%v main=%v, want both inside the layout", page, header, main)
+		}
+	}
+}
+
+// 扫描与导入归首页：卡片、两个表单、可键盘操作的折叠头和目录顺序。
+func TestHomeOwnsScanImport(t *testing.T) {
+	doc := parseHTML(t, "home", renderPageContent(t, "home"))
+	var card *html.Node
+	var targets []string
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			for _, a := range n.Attr {
+				if a.Key == "id" && a.Val == "home-scan" {
+					card = n
+				}
+				if a.Key == "data-target" && n.Data == "a" {
+					targets = append(targets, a.Val)
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+
+	if card == nil || !hasClass(card, "config-group") {
+		t.Fatal("home: #home-scan is missing or not a config-group card")
+	}
+
+	ids := map[string]*html.Node{}
+	var head *html.Node
+	var scan func(*html.Node)
+	scan = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			if hasClass(n, "config-group-head") {
+				head = n
+			}
+			for _, a := range n.Attr {
+				if a.Key == "id" {
+					ids[a.Val] = n
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			scan(c)
+		}
+	}
+	scan(card)
+
+	for _, id := range []string{"scan-form", "import-form", "home-scan-body"} {
+		if ids[id] == nil {
+			t.Errorf("home: #%s is not inside #home-scan", id)
+		}
+	}
+	if head == nil {
+		t.Fatal("home: #home-scan has no config-group-head")
+	}
+	headAttrs := map[string]string{}
+	for _, a := range head.Attr {
+		headAttrs[a.Key] = a.Val
+	}
+	for key, want := range map[string]string{
+		"role":                   "button",
+		"tabindex":               "0",
+		"aria-controls":          "home-scan-body",
+		":aria-expanded":         "!collapsed",
+		"@keydown.enter.prevent": "toggle()",
+		"@keydown.space.prevent": "toggle()",
+	} {
+		if headAttrs[key] != want {
+			t.Errorf("home: scan head %s = %q, want %q", key, headAttrs[key], want)
+		}
+	}
+
+	if got := strings.Join(targets, ","); got != "home-overview,home-progress,home-scan,home-workflows" {
+		t.Errorf("home: rail order = %s", got)
+	}
+}
+
+// 文件页只留文件列表：扫描/导入已归首页，单项目的目录也不再保留。
+func TestFilePageHasNoScanOrRail(t *testing.T) {
+	doc := parseHTML(t, "file", renderPageContent(t, "file"))
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			if hasClass(n, "section-nav") {
+				t.Error("file: single-section page must not render a section rail")
+			}
+			for _, a := range n.Attr {
+				if a.Key == "id" && (a.Val == "scan-form" || a.Val == "import-form") {
+					t.Errorf("file: %s moved to the home page", a.Val)
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+}

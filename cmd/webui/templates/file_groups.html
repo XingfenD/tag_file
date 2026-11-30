@@ -1,14 +1,18 @@
 {{define "content"}}
-<h2 class="page-title"><a :href="detailLink()">{{template "icon" (dict "Name" "arrow-left")}} 返回文件详情</a></h2>
+<div class="page-header"><h2 class="page-title"><a :href="detailLink()">{{template "icon" (dict "Name" "arrow-left")}} 返回文件详情</a></h2></div>
 
-<div x-data="fileGroupsPage()">
+<div class="split-layout page-layout" x-data="fileGroupsPage()">
+    {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
+        (dict "ID" "file-groups-add" "Label" "添加标签组")
+        (dict "ID" "file-groups-list" "Label" "标签组列表")))}}
+    <div class="split-main">
 
 <div class="card">
     <h3 class="card-title">标签组管理: <span x-text="fileName"></span></h3>
     <p class="text-muted mt-sm"><code x-text="filePath"></code></p>
 </div>
 
-<div class="card">
+<div class="card" id="file-groups-add" data-section>
     <h3 class="card-title">添加标签组</h3>
     <form class="form-row mt-md" @submit.prevent="submitAddGroup()">
         <div class="form-group">
@@ -18,7 +22,7 @@
     </form>
 </div>
 
-<div class="card">
+<div class="card" id="file-groups-list" data-section>
     <h3 class="card-title">标签组列表 (<span x-text="groups.length"></span> 个)</h3>
     <div id="groups-content">
         {{template "empty" (dict "Text" "加载中..." "Icon" "clipboard" "Show" "loading")}}
@@ -30,9 +34,9 @@
             <tbody>
                 <template x-for="g in groups" :key="g.id">
                     <tr :id="'g-' + g.id">
-                        <td class="g-name" data-label="组名" style="font-weight:500">
+                        <td class="g-name fw-500" data-label="组名">
                             {{template "inlineEditCell" (dict "Value" "g.name" "OnSave" "(v) => renameGroup(g, v)")}}
-                            <span class="badge badge-red" style="margin-left:6px" x-show="g.is_default">默认</span>
+                            <span class="badge badge-red ml-sm" x-show="g.is_default">默认</span>
                         </td>
                         <td data-label="标签数" x-text="g.tag_count"></td>
                         <td data-label="类型" x-text="g.is_default ? '默认组' : '自定义组'"></td>
@@ -47,6 +51,7 @@
     </div>
 </div>
 
+    </div>
 </div>
 
 <script src="/static/js/pages/file/groups.js"></script>

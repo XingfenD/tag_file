@@ -10,7 +10,11 @@ import (
 
 var FuncMap = template.FuncMap{
 	"dict": dict,
+	"list": list,
 }
+
+// list 收拢为切片，供 partial 传有序条目：{{template "x" (dict "Items" (list ...))}}。
+func list(v ...any) []any { return v }
 
 // dict 把成对的字面量拼成 map[string]any，供 partial 传多参（{{template "x" (dict "K" "v" ...)}}）。
 func dict(kv ...any) (map[string]any, error) {

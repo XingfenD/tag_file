@@ -76,20 +76,39 @@
   }
 
   /* ── Utility ── */
+  .mt-xs { margin-top: 6px; }
   .mt-sm { margin-top: 8px; }
   .mt-md { margin-top: 16px; }
   .mb-sm { margin-bottom: 8px; }
   .mb-md { margin-bottom: 16px; }
   .text-muted { color: var(--ink-muted); }
+  .fs-2xs { font-size: var(--text-2xs); }
+  .fs-xs { font-size: var(--text-xs); }
+  .fs-sm { font-size: var(--text-sm); }
+  .fw-500 { font-weight: 500; }
+  .fw-600 { font-weight: 600; }
+  .ml-hair { margin-left: 2px; }
+  .ml-sm { margin-left: 6px; }
+  .w-full { width: 100%; }
+  .d-none { display: none; }
+  .pos-rel { position: relative; }
+  .align-end { align-items: flex-end; }
+  .flex-row { display: flex; flex-wrap: wrap; }
+  .gap-1 { gap: 4px; }
+  .gap-2 { gap: 8px; }
+  .cursor-pointer { cursor: pointer; }
 
   .loading-hint { color: var(--ink-muted); font-size: var(--text-sm); padding: 8px 0; }
   .text-danger { color: var(--danger); }
   .text-mono { font-family: var(--font-mono); font-size: var(--text-sm); }
   .flex-between { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 
+  /* ── Icon sprite host ── */
+  .sprite-root { display: none; }
+
   /* ── Grain overlay ── */
   .grain {
-    position: fixed; inset: 0; z-index: 10000; pointer-events: none;
+    position: fixed; inset: 0; z-index: var(--z-grain); pointer-events: none;
     opacity: 0.045;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
@@ -113,7 +132,7 @@
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
-  .card, .stat-card, .page-title, .stagger > * { opacity: 1; animation: none; }
+  .card, .stat-card, .page-header, .page-title, .stagger > * { opacity: 1; animation: none; }
 }
 
 /* ── Reduced transparency: solid panels, no frost, no grain ── */

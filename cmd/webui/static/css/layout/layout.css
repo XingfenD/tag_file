@@ -56,6 +56,20 @@
     color: #dde;
   }
 
+  /* 待审角标：贴住导航项右缘，数量变化即时可见。 */
+  .nav-badge {
+    margin-left: auto;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background: var(--danger);
+    color: #fff;
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+  }
+
   .sidebar nav a.active {
     background: var(--accent-bg);
     backdrop-filter: blur(12px);
@@ -220,24 +234,61 @@
     padding: 32px 40px;
     overflow-y: auto;
     transition: background var(--transition);
+    /* 目录栏吸顶位置：与收缩后的标题块底部保持固定间距。
+       在 .main 上求值才能读到 --header-progress。 */
+    --rail-sticky-top: calc(70px - 10px * var(--header-progress, 0));
   }
 
-  .page-title {
-    font-family: var(--font-serif);
-    font-size: var(--text-2xl);
-    font-weight: 700;
-    color: var(--ink);
-    letter-spacing: 0.4px;
+  /* Page Header Bar：标题在左，页面级操作/计数/搜索框从右侧插槽进来。
+     滚动位置经 --header-progress（0..1）连续插值内边距、字号与间距。 */
+  .page-header {
+    --hp: var(--header-progress, 0);
+    --rail-w: var(--dir-sidebar-w, var(--rail-default));
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
     position: sticky;
     top: 0;
-    z-index: 10;
-    margin-bottom: 20px;
-    padding: 20px 24px 14px;
+    z-index: var(--z-sticky);
+    /* 内外边距等量互补：标题块总高恒定，滚动收缩不会反过来改变页面可滚距离。
+       宽度与字号仍随 --hp 连续插值。 */
+    margin-bottom: calc(16px + 10px * var(--hp));
+    padding: calc(14px - 6px * var(--hp)) calc(20px - 6px * var(--hp)) calc(12px - 4px * var(--hp));
     background: var(--glass-bg-strong);
     backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));
     border-bottom: 1px solid var(--border);
+    border-bottom-color: color-mix(in srgb, var(--glass-border-hover) calc(var(--hp) * 100%), var(--border));
     border-radius: var(--radius);
+  }
+
+  /* 有目录的页面：标题随滚动从左收窄到目录栏宽度，落在目录正上方。
+     100% 是 .main 的内容宽度，与目录左边缘同起点。 */
+  .main:has(.dir-sidebar) .page-header:not(.page-header--rail) {
+    width: calc(100% - (100% - var(--rail-w)) * var(--hp));
+  }
+
+  .page-title {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-serif);
+    font-size: calc(var(--text-2xl) - (var(--text-2xl) - var(--text-xl)) * var(--hp));
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.4px;
+    margin: 0;
+    line-height: 28px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .page-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
 
   .page-title a {
@@ -253,24 +304,62 @@
   .page-title a:hover { color: var(--accent); }
 
   /* ── File Detail Layout ── */
+  /* 左右分栏原语：左栏定宽 + 右内容自适应；.detail-layout 撑满视口、
+     .config-layout 顶对齐，各自只留修饰声明。 */
+  .split-layout {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    min-height: 0;
+  }
+
+  .split-layout > .split-main {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+
   /* When detail-layout exists, prevent .main from scrolling so inner panels scroll independently */
   .main:has(.detail-layout) {
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
 
+  /* 工作台撑满标题以下的高度：flex:1 由标题的实际高决定，不依赖 100vh 常量。 */
   .detail-layout {
-    display: flex;
-    gap: 20px;
+    flex: 1;
     align-items: stretch;
-    /* Fill remaining viewport height below .page-title (~90px) and .main padding (32px top + 32px bottom = 64px) */
-    height: calc(100vh - 154px);
   }
+
+  /* 工作台：标题占左栏顶部一格，右面板跨两行，右上角不留空洞。
+     列宽由 --dir-sidebar-w 决定。 */
+  .split-layout.workbench-layout {
+    display: grid;
+    grid-template-columns: var(--dir-sidebar-w, var(--rail-default)) 5px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 0;
+    align-items: stretch;
+  }
+  .workbench-layout > .page-header--rail {
+    grid-column: 1; grid-row: 1;
+    position: static;
+    width: auto;
+    margin: 0 0 12px;
+    padding: 10px 14px;
+  }
+  .workbench-layout > .page-header--rail .page-title { font-size: var(--text-lg); }
+  .workbench-layout > .dir-sidebar { grid-column: 1; grid-row: 2; width: auto; min-height: 0; }
+  .workbench-layout > .dir-resize { grid-column: 2; grid-row: 2; margin: 0; }
+  .workbench-layout > .split-main,
+  .workbench-layout > .detail-main { grid-column: 3; grid-row: 1 / -1; }
 
   /* 面板配方住 card.css（挂 .panel）；这里只留布局差异。
-     入场动画是面板级的：与 .card/.tag-content-panel 同一条 revealUp 配方——
-     fadeUpIn 是行级动画（目录项、表格行用它），面板用它等于没有动画。 */
+     入场动画只属于面板：与 .card/.tag-content-panel 同一条 revealUp 配方，
+     行级列表不挂全局动画，面板是首屏唯一需要揭示的一层。 */
   .dir-sidebar {
-    width: var(--dir-sidebar-w, 240px);
+    width: var(--dir-sidebar-w, var(--rail-default));
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -335,9 +424,7 @@
     gap: 7px;
     font-size: var(--text-sm);
     transition: background var(--transition);
-    animation: fadeUpIn 0.35s ease both;
   }
-  /* Stagger delay set via .stagger + staggerChildren() JS */
 
   .dir-file-list li:hover { background: var(--accent-bg); }
   .dir-file-list li.current {
@@ -357,6 +444,24 @@
   .dir-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; font-size: var(--text-sm); }
   .dir-file-size { font-size: var(--text-2xs); color: var(--ink-muted); flex-shrink: 0; font-family: var(--font-mono); }
 
+  /* 页内目录：与配置目录同一块玻璃侧栏，吸顶跟随标题收缩。
+     窄屏整页堆叠时目录没有落点，和配置目录一起隐藏。 */
+  .section-nav {
+    position: sticky;
+    top: var(--rail-sticky-top, 70px);
+    align-self: flex-start;
+  }
+  .section-nav-list { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; }
+  .section-nav-item {
+    padding: 7px 12px; border-radius: var(--radius-sm);
+    color: var(--ink); text-decoration: none;
+    font-size: var(--text-sm);
+    transition: background var(--transition), color var(--transition);
+  }
+  .section-nav-item:hover { background: var(--accent-bg); }
+  .section-nav-item.active { background: var(--accent-bg); color: var(--accent); }
+  .page-layout [data-section] { scroll-margin-top: var(--section-scroll-margin); }
+
   .dimmed { color: var(--ink-muted) !important; opacity: 0.5; }
 
   .sort-controls { display: flex; gap: 3px; align-items: center; }
@@ -373,6 +478,20 @@
 
   /* ── Search Results ── */
   .result-item { padding: 14px 0; border-bottom: 1px solid var(--border-light); }
+  .result-head { display: flex; align-items: center; gap: 8px; }
+  /* 缩略图网格：每个结果一张小卡，列表态仍是分隔线堆叠。 */
+  .result-list.result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 12px;
+  }
+  .result-grid .result-item {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .result-grid .file-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .result-item:last-child { border-bottom: none; }
   .result-item .file-name { font-family: var(--font-sans); font-size: var(--text-lg); font-weight: 600; color: var(--ink); }
   .result-item .file-meta { font-size: var(--text-xs); color: var(--ink-muted); margin-top: 3px; font-family: var(--font-mono); }
@@ -385,7 +504,7 @@
   /* 平板：轻收紧，侧栏仍是常驻双栏 */
   @media (max-width: 1024px) {
     .main { padding: 20px 24px; }
-    .dir-sidebar { width: var(--dir-sidebar-w, 200px); }
+    :root { --rail-default: 200px; }
   }
 
   /* 手机：侧栏移出屏幕变抽屉，遮罩随 body.sidebar-open 起落 */
@@ -393,7 +512,7 @@
     body { height: 100dvh; }
 
     #sidebar-toggle {
-      display: flex; position: fixed; top: 10px; left: 10px; z-index: 101;
+      display: flex; position: fixed; top: 10px; left: 10px; z-index: calc(var(--z-drawer) + 1);
       align-items: center; justify-content: center;
       width: 36px; height: 36px; border-radius: var(--radius-sm);
       background: var(--glass-bg-strong); border: 1px solid var(--border);
@@ -404,25 +523,31 @@
 
     .sidebar {
       position: fixed; inset: 0 auto 0 -240px; width: 230px; height: 100dvh;
-      z-index: 100;
+      z-index: var(--z-drawer);
       transition: transform var(--transition);
     }
     body.sidebar-open .sidebar { transform: translateX(240px); }
 
     .sidebar-overlay {
-      position: fixed; inset: 0; z-index: 99;
+      position: fixed; inset: 0; z-index: calc(var(--z-drawer) - 1);
       background: rgba(0, 0, 0, 0.45);
     }
     body.sidebar-open .sidebar-overlay { display: block; }
 
     .main { padding: 16px; }
     /* 固定的汉堡按钮浮在吸顶标题左上，标题文字让出它的位置 */
-    .page-title { padding: 14px 16px 10px 56px; font-size: var(--text-xl); }
+    .page-header { --rail-w: 100%; padding: calc(14px - 6px * var(--hp)) 16px calc(10px - 4px * var(--hp)) 56px; }
+    .page-title { font-size: calc(var(--text-xl) + 2px - 2px * var(--hp)); }
 
     /* 详情页脱离 100vh 硬高度：纵向堆叠，主区恢复自然滚动 */
-    .main:has(.detail-layout) { overflow: auto; }
-    .detail-layout { flex-direction: column; height: auto; }
+    .main:has(.detail-layout) { overflow: auto; display: block; }
+    .split-layout { flex-direction: column; align-items: stretch; }
+    .split-layout > .split-main { width: 100%; }
+    .detail-layout { flex: none; }
+    .split-layout.workbench-layout { display: flex; flex-direction: column; }
+    .workbench-layout > .page-header--rail { padding: 10px 14px 10px 56px; }
     .dir-sidebar { width: auto; max-height: 30vh; }
     .dir-resize { display: none; }
+    .section-nav { display: none; }
   }
 }

@@ -1,37 +1,17 @@
 {{define "content"}}
-<h2 class="page-title">文件管理</h2>
+<div class="page-header"><h2 class="page-title">文件管理</h2></div>
 
 <div x-data="fileTreePage()">
 
-<div class="card">
-    <h3 class="card-title">扫描目录</h3>
-    <form id="scan-form" class="form-row mt-md" @submit.prevent="submitScan()">
-        <div class="form-group">
-            <input name="dir" x-model="scanDir" placeholder="留空为当前目录" class="input-w-xl">
-        </div>
-        <button type="submit" class="btn btn-primary" :disabled="scanning" x-text="scanning ? '扫描中...' : '扫描'"></button>
-    </form>
-</div>
-
-<div class="card">
-    <h3 class="card-title">导入文件</h3>
-    <form id="import-form" x-ref="importForm" enctype="multipart/form-data" class="form-row mt-md" @submit.prevent="submitImport()">
-        <div class="form-group">
-            <div class="toolbar">
-                <input type="text" name="path" id="import-path" x-model="importPath" placeholder="E:\path\to\file.pdf" class="input-w-xl">
-                <label class="btn btn-default" style="cursor:pointer">
-                    <input type="file" name="file" id="import-file" style="display:none" @change="onFilePicked">
-                    浏览
-                </label>
-            </div>
-        </div>
-        <button type="submit" class="btn btn-primary" :disabled="importing" x-text="importing ? '导入中...' : '导入'"></button>
-    </form>
-</div>
-
-<div class="card">
+<div class="card" id="file-list">
     <div class="card-header">
         <h3 class="card-title">文件列表</h3>
+        <div class="segmented" id="tree-filter">
+            <button type="button" :class="{active: treeFilter === 'all'}" @click="setTreeFilter('all')">全部</button>
+            <button type="button" :class="{active: treeFilter === 'unindexed'}" @click="setTreeFilter('unindexed')">未索引</button>
+            <button type="button" :class="{active: treeFilter === 'indexed'}" @click="setTreeFilter('indexed')">已索引</button>
+            <button type="button" :class="{active: treeFilter === 'ai'}" @click="setTreeFilter('ai')">AI 状态</button>
+        </div>
         <div class="toolbar">
             {{template "sortControlsField" (dict "IdRoot" "tree-sort" "Prefix" "tagfile_tree")}}
             <a href="/files/recommend" class="btn btn-default btn-sm">{{template "icon" (dict "Name" "dice")}} 随机打标</a>
@@ -45,12 +25,13 @@
     <div id="file-tree" x-data="directoryTree({
              picks: true,
              sort: () => ({field: sortField, order: sortOrder}),
+             filter: () => treeFilter,
              onTogglePick: (path, checked) => togglePick(path, checked),
              getPicks: () => selectedPaths
          })">
         {{template "empty" (dict "Text" "加载中..." "Icon" "file" "Show" "loading")}}
         {{template "empty" (dict "TextExpr" "error" "Icon" "warning" "Show" "!loading && error")}}
-        {{template "empty" (dict "Text" "暂无文件" "Icon" "file" "Hint" "请先扫描目录或导入文件" "Show" "!loading && !error && isEmpty")}}
+        {{template "empty" (dict "Text" "暂无文件" "Icon" "file" "Hint" "在首页「扫描与导入」中添加文件" "Show" "!loading && !error && isEmpty")}}
         <div class="tree-root" x-show="!loading && !error" x-html="treeHtml()"></div>
     </div>
 </div>

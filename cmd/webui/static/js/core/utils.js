@@ -10,6 +10,31 @@ function escHtml(s) {
 }
 
 /* ── File Size Formatting ── */
+/* 秒数 → m:ss / h:mm:ss；非数值（元数据还没到）回空串，由调用方决定不渲染。 */
+function formatDuration(totalSeconds) {
+  var n = Number(totalSeconds);
+  if (!isFinite(n) || n < 0) return '';
+  n = Math.floor(n);
+  var h = Math.floor(n / 3600);
+  var m = Math.floor((n % 3600) / 60);
+  var s = n % 60;
+  var ss = (s < 10 ? '0' : '') + s;
+  if (h > 0) return h + ':' + (m < 10 ? '0' : '') + m + ':' + ss;
+  return m + ':' + ss;
+}
+
+/* 相邻路径：dir 序（DOM 顺序）里按 delta 走一步，两端回绕；当前路径不在
+   列表里时从第一行开始，保证快捷键任何时候都有落点。 */
+function adjacentPath(paths, current, delta) {
+  if (!paths || paths.length === 0) return '';
+  var i = paths.indexOf(current);
+  if (i === -1) return paths[0];
+  var next = i + delta;
+  if (next < 0) next = paths.length - 1;
+  if (next >= paths.length) next = 0;
+  return paths[next];
+}
+
 function formatSize(bytes) {
   if (bytes === 0) return '0 B';
   var units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -38,6 +63,25 @@ function iconForMime(mimeType) {
   return 'file';
 }
 
+/* 媒体缩略图原语：图片文件给懒加载的 raw 预览，其余类型回退到类型图标。
+   名称与 MIME 都可传：带顶层 type/ 前缀的按 MIME 判，否则按扩展名判。
+   id 为 0（未索引/无 raw）时绝不发请求。 */
+function fileThumbHtml(id, mimeOrName, cls) {
+  var value = String(mimeOrName || '');
+  var kind = /^(image|video|audio|application|text|font|model)\//.test(value)
+    ? iconForMime(value)
+    : iconForName(value);
+  var wrap = 'file-thumb' + (cls ? ' ' + cls : '');
+  if (kind === 'image' && id) {
+    return '<span class="' + wrap + '">' +
+      iconHtml('image') +
+      '<img class="file-thumb-img" loading="lazy" alt="" src="/api/files/raw/' + id + '"' +
+      ' onerror="this.remove()">' +
+      '</span>';
+  }
+  return '<span class="' + wrap + '">' + iconHtml(kind) + '</span>';
+}
+
 function iconForName(name) {
   if (!name) return 'file';
   var parts = name.split('.');
@@ -55,24 +99,31 @@ function encodePath(path) {
   return path.split('/').map(function(s) { return encodeURIComponent(s); }).join('/');
 }
 
-/* ── AI 状态徽章（跨页共享的唯一一份映射） ──
-   详情页/侧栏徽章与文件树行内状态共用同一 badgeClass + label：配色唯一来源是
-   tags.css 的 badge-ai-*（.tree-status 只出尺寸），四个状态只写一次——往表里加
-   一个状态，两处页面同时生效，不必再在三个 switch 之间手工配对（class 配了、
-   label 漏了会静默渲染出空徽章）。
-   状态缺失（ai_status 是 omitempty，即从未识别过）或表里没有的值一律返回
-   null/''，调用方据此「不渲染徽章」——不发明第五种状态。 */
-var AI_STATUS_META = {
+/* ── 状态徽章（跨页共享的唯一一份映射） ──
+   任务状态与文件 AI 状态共用同一 badgeClass + label：配色唯一来源是 tags.css 的
+   badge-ai-*（.tree-status 只出尺寸），每个状态只写一次，详情页/侧栏/文件树同时
+   生效。queued/done 属于任务维度，AI 维度只认后四个。
+   状态缺失（ai_status 是 omitempty，即从未识别过）或表里没有的值一律返回 null/''，
+   调用方据此「不渲染徽章」——不发明第五种状态。 */
+var STATUS_META = {
+  queued:   { label: '排队中',   badgeClass: 'badge-ai-pending' },
   running:  { label: '识别中',   badgeClass: 'badge-ai-running' },
+  done:     { label: '已完成',   badgeClass: 'badge-done' },
+  failed:   { label: '识别失败', badgeClass: 'badge-ai-failed' },
   pending:  { label: '待审',     badgeClass: 'badge-ai-pending' },
-  approved: { label: 'AI 通过',  badgeClass: 'badge-ai-approved' },
-  failed:   { label: '识别失败', badgeClass: 'badge-ai-failed' }
+  approved: { label: 'AI 通过',  badgeClass: 'badge-ai-approved' }
 };
 
-function aiStatusMeta(status) {
+var AI_STATUS_KEYS = { running: true, pending: true, approved: true, failed: true };
+
+function statusMeta(status) {
   if (!status) return null;
   // hasOwnProperty：'constructor'/'toString' 之类的键不能顺带命中原型上的东西。
-  return Object.prototype.hasOwnProperty.call(AI_STATUS_META, status) ? AI_STATUS_META[status] : null;
+  return Object.prototype.hasOwnProperty.call(STATUS_META, status) ? STATUS_META[status] : null;
+}
+
+function aiStatusMeta(status) {
+  return AI_STATUS_KEYS[status] ? statusMeta(status) : null;
 }
 
 function aiBadgeClass(status) {
@@ -122,7 +173,7 @@ function confirmDelete(msg, url, opts) {
     API.del(url).then(function(d) {
       if (reportResult(d, opts.okMsg || '', opts.failMsg || '', opts.okType || 'info') && opts.onOk) opts.onOk();
     }).catch(API.onError);
-  }, null, opts.name);
+  }, null, opts.name, opts.confirm);
 }
 
 /* 行内编辑的 onSave 需要 throw 语义触发回滚，reportResult 只回布尔。 */
@@ -175,14 +226,56 @@ function delegate(root, evtName, handlers) {
   });
 }
 
+/* 可见 id 序列里 from..to 的闭区间（方向无关）；任一端不在列表时退化为
+   单点，两端都缺则为空——Shift 连选只按当前页的可见顺序解释。 */
+function rangeIds(ids, from, to) {
+  var a = ids.indexOf(from);
+  var b = ids.indexOf(to);
+  if (a === -1) a = b;
+  if (b === -1) b = a;
+  if (a === -1) return [];
+  if (a > b) { var t = a; a = b; b = t; }
+  return ids.slice(a, b + 1);
+}
+
 /* 多选集行为包（filter/concat 惯用式单源）：方法都按 this[key] 读写，
    宿主（Alpine 代理对象）用 .call(this,...) 转调保证响应性；初始键值供宿主直接铺进 state。 */
+
+/* 文件树快捷过滤：all / unindexed / indexed / ai（有 AI 状态的已索引文件）。 */
+function treeNodeMatches(n, filter) {
+  if (!n) return false;
+  if (filter === 'unindexed') return !n.indexed;
+  if (filter === 'indexed') return !!n.indexed;
+  if (filter === 'ai') return !!n.indexed && !!n.ai_status;
+  return true;
+}
+
+/* 搜索页状态 ↔ URL 片段：JSON + encodeURIComponent，刷新/分享都能还原。 */
+function encodeSearchState(state) {
+  return encodeURIComponent(JSON.stringify(state));
+}
+
+function decodeSearchState(token) {
+  if (!token) return null;
+  try {
+    var state = JSON.parse(decodeURIComponent(token));
+    return state && state.query ? state : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 function createSelection(key) {
   var bag = {};
   bag[key] = [];
   bag.toggle = function(id, checked) {
     var rest = this[key].filter(function(s) { return s !== id; });
     this[key] = checked ? rest.concat([id]) : rest;
+  };
+  bag.toggleRange = function(ids, from, to, checked) {
+    var range = rangeIds(ids, from, to);
+    var rest = this[key].filter(function(s) { return range.indexOf(s) === -1; });
+    this[key] = checked ? rest.concat(range) : rest;
   };
   bag.toggleAll = function(ids, checked) {
     this[key] = checked ? ids.slice() : [];

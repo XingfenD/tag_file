@@ -89,3 +89,24 @@ func TestFileTreeAggregatesSubtreeTotals(t *testing.T) {
 		t.Errorf("file leaf must not carry done_count, got %v", root["done_count"])
 	}
 }
+
+// The file tree carries each indexed file's id: the thumbnails in the tree
+// request /api/files/raw/<id>, and a name alone cannot address a duplicate.
+func TestFileTreeLeafCarriesFileID(t *testing.T) {
+	r := newTestEngine(t)
+	f := model.File{FilePath: "pics/a.jpg", FileName: "a.jpg", FileSize: 1, FileType: "image/jpeg"}
+	mustCreate(t, testDB, &f)
+
+	code, out := doRequest(t, r, "GET", "/api/files", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("got %d %v, want 200 ok=true", code, out)
+	}
+	tree, _ := out["tree"].([]any)
+	leaf := findTreeNode(t, tree, "pics/a.jpg")
+	if leaf == nil {
+		t.Fatal("pics/a.jpg not found in tree")
+	}
+	if got, _ := leaf["id"].(float64); uint(got) != f.FileID {
+		t.Errorf("leaf id = %v, want %d", leaf["id"], f.FileID)
+	}
+}

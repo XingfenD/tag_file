@@ -1,7 +1,6 @@
 {{define "content"}}
-<h2 class="page-title"><a href="/files">{{template "icon" (dict "Name" "arrow-left")}} 返回文件列表</a></h2>
-
-<div class="detail-layout" x-data="fileDetailPage({{if .Recommend}}true{{else}}false{{end}})">
+<div class="detail-layout split-layout workbench-layout" x-data="fileDetailPage({{if .Recommend}}true{{else}}false{{end}})" @keydown.window="onKeydown($event)">
+    <div class="page-header page-header--rail"><h2 class="page-title"><a href="/files">{{template "icon" (dict "Name" "arrow-left")}} 返回文件列表</a></h2></div>
     <aside class="panel dir-sidebar scroll">
         <div class="dir-header">
             {{template "sortControlsField" (dict "IdRoot" "sort" "Prefix" "tagfile_detail")}}
@@ -31,7 +30,7 @@
         </div>
 
         <template x-if="!loading && !error && detail">
-            <div class="wb">
+            <div class="wb split-main">
                 <!-- 命令头：文件身份 + 流水线下一步。z-index 抬高让范围下拉盖过下方两块面板 -->
                 <header class="card card-slim wb-head">
                     <div class="wb-head-row">
@@ -71,6 +70,9 @@
                         </div>
                         <span class="text-muted wb-rec-counts"
                               x-text="'范围内共 ' + recTotal + ' 个 · 剩余 ' + recRemaining + ' 个 · 本次已推荐 ' + recSeenCount"></span>
+                        <div class="rec-progress" title="本次推荐的进度">
+                            <span :style="'width:' + (recTotal > 0 ? Math.round((recTotal - recRemaining) * 100 / recTotal) : 0) + '%'"></span>
+                        </div>
                     </div>
                     </template>
                 </header>
@@ -82,13 +84,13 @@
                             <template x-if="detail.media_type === 'image'">
                                 <div class="stage-layer">
                                     <img class="stage-ambient" :src="'/api/files/raw/' + detail.file.id" alt="" aria-hidden="true">
-                                    <img class="stage-media" :src="'/api/files/raw/' + detail.file.id" alt="" @click="openViewer()" title="点击放大查看">
+                                    <img class="stage-media" :class="{'is-loaded': stageLoaded}" :src="'/api/files/raw/' + detail.file.id" alt="" @load="onMediaLoad($event)" @click="openViewer()" title="点击放大查看">
                                 </div>
                             </template>
                             <template x-if="detail.media_type === 'video' && detail.video_playable">
                                 <div class="stage-layer">
                                     <video class="stage-ambient" :src="'/api/files/raw/' + detail.file.id" muted playsinline preload="auto" aria-hidden="true"></video>
-                                    <video controls class="stage-media" :src="'/api/files/raw/' + detail.file.id" :type="detail.file.type"></video>
+                                    <video controls class="stage-media" :class="{'is-loaded': stageLoaded}" :src="'/api/files/raw/' + detail.file.id" :type="detail.file.type" @loadeddata="onMediaLoad($event)"></video>
                                     <button type="button" class="stage-expand" title="放大查看" aria-label="放大查看" @click="openViewer()">{{template "icon" (dict "Name" "search")}}</button>
                                 </div>
                             </template>
@@ -111,6 +113,7 @@
                         <div class="stage-foot">
                             <span class="stage-type" x-html="iconHtml(iconForMime(detail.file.type))"></span>
                             <span class="stage-size" x-text="formatSize(detail.file.size)"></span>
+                            <span class="stage-meta" x-show="stageMeta" x-text="stageMeta"></span>
                         </div>
                     </section>
 
@@ -143,6 +146,13 @@
                                         <button type="submit" class="btn btn-primary btn-sm">添加</button>
                                     </div>
                                 </form>
+
+                                <div class="recent-tags" x-show="recentTags.length > 0">
+                                    <span class="text-muted fs-2xs">最近使用</span>
+                                    <template x-for="t in recentTags" :key="'rt' + t.id">
+                                        <button type="button" class="tag tag-clickable" @click="quickAddRecent(t)" x-text="t.name"></button>
+                                    </template>
+                                </div>
 
                                 <div class="tag-list scroll">
                                     {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Hint" "在上方搜索并添加标签" "Show" "(!detail.tags || detail.tags.length === 0)")}}

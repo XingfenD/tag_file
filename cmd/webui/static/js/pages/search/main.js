@@ -32,34 +32,34 @@ var SEARCH_SPEC = {
 };
 var MAX_HISTORY = 10;
 
-/* 构建器行的两段骨架工厂。行参数（path、字段、回调）直接拼进属性；结构对应
-   templates/partials/tag_search.html 与 templates/partials/select_menu.html 的
-   构建器子集，改动这两处的类名/ARIA/绑定时要同步这里。path 只含数字与 '/'。 */
+/* 构建器行的骨架来自 search.html 的两个 <template> 原型（partials 单源渲染），
+   这里只做占位符替换。path 只含数字与 '/'；cfgExpr 是本页生成的表达式串。 */
+function protoRow(id, tokens) {
+  var tpl = document.getElementById(id);
+  if (!tpl) return '';
+  var html = tpl.innerHTML;
+  for (var token in tokens) {
+    html = html.split(token).join(tokens[token]);
+  }
+  return html;
+}
+
 function tagSearchRowHtml(path, field, inputCls, placeholder) {
-  return '<div class="qb-tagwrap" style="position:relative" x-data="tagSearch({ tags: () => allTags })" @tag-selected="onRowTagPicked(\'' + path + '\', $event.detail.name)">' +
-    '<input class="' + inputCls + '" x-model="value" placeholder="' + placeholder + '" autocomplete="off" data-path="' + path + '" data-field="' + field + '"' +
-    ' :class="{\'tag-selected\': selectedId}" @input="render" @focus="render" @keydown="onKeydown">' +
-    '<div class="dropdown" :class="{active: open}">' +
-    '<template x-for="(t, i) in filtered" :key="t.id">' +
-    '<div class="dropdown-item" :class="{highlighted: i === highlight}" @mouseover="highlight = i" @mousedown.prevent="select(t)">' +
-    '<span x-text="t.path || t.name"></span> <small x-text="\' (\' + (t.cat || \'\') + \')\'"></small></div>' +
-    '</template></div></div>';
+  return protoRow('qb-proto-tagsearch', {
+    '__PATH__': path,
+    '__FIELD__': field,
+    '__INPUT_CLASS__': inputCls,
+    '__PLACEHOLDER__': placeholder,
+  });
 }
 
 function selectMenuRowHtml(path, field, cfgExpr, widthCls) {
-  return '<div class="select-menu ' + widthCls + '" data-path="' + path + '" data-field="' + field + '" x-data="selectMenu({ ' + cfgExpr + ' })"' +
-    ' @click.outside="close()" @keydown.escape.window="close()">' +
-    '<button type="button" x-ref="trigger" class="select-menu-trigger" role="combobox" aria-haspopup="listbox" aria-autocomplete="list"' +
-    ' :aria-expanded="open ? \'true\' : \'false\'" :aria-controls="listId"' +
-    ' :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"' +
-    ' @click="toggle()" @keydown="onKeydown($event)"><span class="select-menu-label" x-text="label"></span></button>' +
-    '<div class="dropdown select-menu-list" :class="{active: open}" role="listbox" :id="listId">' +
-    '<template x-for="(o, i) in options" :key="o.value">' +
-    '<div class="dropdown-item" role="option" :id="optionId(i)"' +
-    ' :class="{highlighted: i === highlight, selected: String(o.value) === value}"' +
-    ' :aria-selected="String(o.value) === value ? \'true\' : \'false\'"' +
-    ' @click="pick(i)" @mousemove="highlight = i"><span x-text="o.label"></span></div>' +
-    '</template></div></div>';
+  return protoRow('qb-proto-selectmenu', {
+    '__PATH__': path,
+    '__FIELD__': field,
+    '__CFG_EXPR__': cfgExpr,
+    '__WIDTH_CLASS__': widthCls,
+  });
 }
 
 document.addEventListener('alpine:init', function() {
@@ -86,6 +86,7 @@ document.addEventListener('alpine:init', function() {
       results: [],
       pagination: {},
       history: [],
+      resultView: 'list',
 
       init: function() {
         var self = this;
@@ -139,6 +140,30 @@ document.addEventListener('alpine:init', function() {
         });
         this.loadHistory();
         this.fetchAllTags();
+        this.restoreFromUrl();
+      },
+
+      /* 搜索条件与视图写回 URL：刷新保留、复制链接可分享。 */
+      syncUrl: function() {
+        var state = { query: this._lastQuery || this.buildQuery(), view: this.resultView };
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', window.location.pathname + '?q=' + encodeSearchState(state));
+        }
+      },
+
+      restoreFromUrl: function() {
+        if (!window.location || !window.location.search) return;
+        var raw = new URLSearchParams(window.location.search).get('q');
+        var state = decodeSearchState(raw);
+        if (!state) return;
+        if (state.view === 'grid' || state.view === 'list') this.resultView = state.view;
+        this.useHistory({ query: state.query });
+        this.doSearch(1);
+      },
+
+      setResultView: function(v) {
+        this.resultView = v === 'grid' ? 'grid' : 'list';
+        if (this.searched) this.syncUrl();
       },
 
       fetchAllTags: async function() {
@@ -249,7 +274,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── Render builder (x-html, recursive groups) ──
-         行骨架由 tagSearchRowHtml/selectMenuRowHtml 直接产出，行参数就是属性值。 */
+         行骨架由 tagSearchRowHtml/selectMenuRowHtml 克隆模板原型产出。 */
       get builderHtml() {
         /* cfgExpr = selectMenu 构造参整串（options/value 活 getter + onChange 写回行）。 */
         function menuCfg(path, field, optsExpr, valueExpr) {
@@ -370,6 +395,7 @@ document.addEventListener('alpine:init', function() {
         }
         this.page = page || 1;
         this._lastQuery = query;
+        this.syncUrl();
         await loadPaged(this, SEARCH_SPEC, false);
       },
 

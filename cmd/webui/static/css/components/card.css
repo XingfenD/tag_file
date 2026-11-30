@@ -23,6 +23,32 @@
   /* 消费者的差异声明（同层内按文件顺序压过上面的配方） */
   .stat-card, .dir-sidebar, .tag-content-panel { background: var(--glass-bg-strong); }
 
+  /* 媒体缩略图：图标垫在图片下面，图片加载失败时 onerror 移除它、图标露出。 */
+  .file-thumb {
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: none; width: 28px; height: 28px;
+    border-radius: var(--radius-xs);
+    background: var(--surface);
+    color: var(--ink-muted);
+    overflow: hidden;
+    vertical-align: middle;
+  }
+  .file-thumb .icon { width: 15px; height: 15px; }
+  .file-thumb-sm { width: 22px; height: 22px; }
+  .file-thumb-lg { width: 44px; height: 44px; }
+  .file-thumb-img {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%; object-fit: cover;
+  }
+  /* 悬停放大预览：只放大缩略图自身，不改变行高（absolute 图片撑不开布局）。 */
+  .file-thumb-preview { transition: transform var(--transition-fast), box-shadow var(--transition-fast); }
+  .file-thumb-preview:hover {
+    transform: scale(1.8);
+    box-shadow: var(--glass-shadow-hover);
+    z-index: var(--z-sticky);
+  }
+
   /* ── Card ── */
   .card {
     margin-bottom: 18px;
@@ -98,4 +124,48 @@
 
   .stat-card .label { font-size: var(--text-sm); color: var(--ink-muted); margin-top: 6px; letter-spacing: 0.3px; }
   .stat-card .label .icon { width: 13px; height: 13px; }
+
+  /* 完成度进度条：0 宽度也保留轨道，数字未加载时不会跳版。 */
+  .stat-wide { padding: 16px 20px; margin: 8px 0 18px; }
+  .stat-wide .label { font-size: var(--text-sm); color: var(--ink-muted); letter-spacing: 0.3px; }
+  .stats-progress {
+    height: 8px; margin: 10px 0 6px;
+    border-radius: var(--radius-pill);
+    background: var(--border-light);
+    overflow: hidden;
+  }
+  .stats-progress span {
+    display: block; height: 100%;
+    background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+    border-radius: inherit;
+    transition: width 0.4s ease;
+  }
+
+  /* 首页工作流入口：一卡一条路径，图标 + 名称 + 一句说明。 */
+  .workflow-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+  }
+  .workflow-card {
+    position: relative;
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast),
+      border-color var(--transition-fast), background var(--transition-fast);
+  }
+  .workflow-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--glass-border-hover);
+    background: var(--accent-bg);
+    box-shadow: var(--glass-shadow);
+  }
+  .workflow-card > .icon { width: 20px; height: 20px; color: var(--accent); }
+  .workflow-name { font-weight: 600; font-size: var(--text-lg); }
+  .workflow-hint { font-size: var(--text-xs); color: var(--ink-muted); }
+  .workflow-card .badge { position: absolute; top: 12px; right: 12px; }
 }

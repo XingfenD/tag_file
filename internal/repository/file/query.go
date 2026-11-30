@@ -231,6 +231,19 @@ func (r *Repository) GetIndexedPaths() (map[string]bool, error) {
 	return m, nil
 }
 
+// CountFiles returns the indexed file total and how many are marked done in
+// one row, which is the home console's completion ratio.
+func (r *Repository) CountFiles() (total, done int64, err error) {
+	var row struct {
+		Total int64
+		Done  int64
+	}
+	err = r.db.Model(&model.File{}).
+		Select("COUNT(*) AS total, COALESCE(SUM(CASE WHEN tag_done THEN 1 ELSE 0 END), 0) AS done").
+		Scan(&row).Error
+	return row.Total, row.Done, err
+}
+
 // FindIDsByPaths resolves a batch of paths to their file ids in one query.
 // Paths that are not indexed simply do not appear in the result.
 func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {

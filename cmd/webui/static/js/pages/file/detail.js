@@ -42,12 +42,18 @@ document.addEventListener('alpine:init', function() {
       addTagValue: '',
       tagValueChoices: [],
       addTagSelectedId: 0,
+      addTagSelectedName: '',
       addTagReset: 0,
+      recentTags: [],
+      stageMeta: '',
       recommend: !!isRecommend,
       aiWorking: false,
       aiSub: null,
+      /* 舞台媒体的解码完成标记：模板用 @load 置 true，换文件时清零重播淡入。 */
+      stageLoaded: false,
 
       init: function() {
+        this.loadRecentTags();
         if (this.recommend) {
           this.recScope = sessionStorage.getItem('tagfile_recommend_scope') || 'todo';
           this.recSeen = this.readSeen();
@@ -171,6 +177,10 @@ document.addEventListener('alpine:init', function() {
         if (this.currentGroupID === 0 && d.groups && d.groups.length > 0) {
           this.currentGroupID = d.groups[0].id;
         }
+        if (!this.detail || this.detail.file.id !== d.file.id) {
+          this.stageLoaded = false;
+          this.stageMeta = '';
+        }
         this.detail = d;
         this.detailStamp = detailStamp(d);
         /* 打标/删标也经这条重取路径（reloadGroupsAndTags）：先把当前行按新
@@ -258,6 +268,55 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── Tag done toggle（直开模式）── */
+      /* ── 键盘流 ──
+         / 聚焦加标签输入框；Cmd/Ctrl+Enter 完成（推荐模式为完成并下一个）；
+         [ / ] 在工作台目录树里切换相邻文件。输入框内不抢按键。 */
+      onKeydown: function(e) {
+        var t = e.target || {};
+        var tag = String(t.tagName || '').toLowerCase();
+        var typing = tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable;
+
+        if (e.key === '/' && !typing) {
+          e.preventDefault();
+          var input = document.getElementById('add-tag-input');
+          if (input) input.focus();
+          return;
+        }
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault();
+          if (this.recommend) this.doneAndNext();
+          else this.toggleTagDone();
+          return;
+        }
+        if (typing) return;
+        if ((e.key === '[' || e.key === ']') && !this.recommend) {
+          e.preventDefault();
+          this.stepFile(e.key === ']' ? 1 : -1);
+        }
+      },
+
+      stepFile: function(delta) {
+        var rows = document.querySelectorAll('#wb-dir-tree .tree-file[data-file-path]');
+        var paths = [];
+        for (var i = 0; i < rows.length; i++) {
+          var p = rows[i].getAttribute('data-file-path');
+          if (p) paths.push(p);
+        }
+        var next = adjacentPath(paths, this.filePath, delta);
+        if (next && next !== this.filePath) this.navigateToFile(next);
+      },
+
+      /* 舞台脚下的补充信息：图片尺寸或视频时长，元数据到达后才出现。 */
+      onMediaLoad: function(e) {
+        var el = e.target || {};
+        if (el.tagName === 'IMG' && el.naturalWidth) {
+          this.stageMeta = el.naturalWidth + '×' + el.naturalHeight;
+        } else if (el.tagName === 'VIDEO') {
+          this.stageMeta = formatDuration(el.duration || 0);
+        }
+        this.stageLoaded = true;
+      },
+
       toggleTagDone: async function() {
         var f = this.detail.file;
         var next = !f.tag_done;
@@ -291,7 +350,7 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         showConfirm('该文件已有 AI 结果，重新识别会丢弃尚未审核的建议，确定继续？', function() {
           self.submitAiTask(true);
-        });
+        }, null, '', { title: '重新识别', confirmText: '重新识别', variant: 'primary' });
       },
 
       submitAiTask: async function(force) {
@@ -319,7 +378,56 @@ document.addEventListener('alpine:init', function() {
       /* ── Tag adding ── */
       onTagPicked: function(evt) {
         this.addTagSelectedId = parseInt(evt.id) || 0;
+        this.addTagSelectedName = evt.name || '';
         this.loadTagValueChoices(evt.name);
+      },
+
+      /* ── 最近使用标签 ──
+         localStorage 只有 id/name 两个字段；点击芯片直接为当前文件贴标，
+         省掉「搜索 → 选中 → 添加」三步。上限 8 条，重复使用前置。 */
+      readRecentTags: function() {
+        try {
+          var raw = localStorage.getItem('tagfile_recent_tags');
+          var list = JSON.parse(raw || '[]');
+          if (!Array.isArray(list)) return [];
+          return list.filter(function(t) { return t && t.id; }).slice(0, 8);
+        } catch (e) {
+          return [];
+        }
+      },
+
+      loadRecentTags: function() {
+        this.recentTags = this.readRecentTags();
+      },
+
+      rememberTag: function(tag) {
+        if (!tag || !tag.id) return;
+        var id = Number(tag.id);
+        var list = (this.recentTags || []).filter(function(t) { return Number(t.id) !== id; });
+        list.unshift({ id: id, name: tag.name || '' });
+        this.recentTags = list.slice(0, 8);
+        try {
+          localStorage.setItem('tagfile_recent_tags', JSON.stringify(this.recentTags));
+        } catch (e) {
+          /* 隐私模式禁写：芯片仍在本次会话内可用。 */
+        }
+      },
+
+      quickAddRecent: async function(tag) {
+        if (!tag || !tag.id) return;
+        try {
+          var data = await API.post('/api/files/tag', {
+            file_path: this.filePath,
+            group_id: this.currentGroupID,
+            tag_id: tag.id,
+            tag_value: ''
+          });
+          if (!reportResult(data, '标签已添加', '')) return;
+          this.rememberTag(tag);
+          this.reloadGroupsAndTags();
+        } catch (e) {
+          API.onError(e);
+        }
       },
 
       loadTagValueChoices: async function(tagName) {
@@ -343,7 +451,9 @@ document.addEventListener('alpine:init', function() {
             tag_value: this.addTagValue
           });
           if (!reportResult(data, '标签已添加', '')) return;
+          this.rememberTag({ id: this.addTagSelectedId, name: this.addTagSelectedName });
           this.addTagSelectedId = 0;
+          this.addTagSelectedName = '';
           this.addTagValue = '';
           this.tagValueChoices = [];
           this.addTagReset = (this.addTagReset || 0) + 1;

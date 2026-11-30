@@ -1,6 +1,10 @@
 package ai
 
-import "github.com/XingfenD/tag_file/internal/model"
+import (
+	"fmt"
+
+	"github.com/XingfenD/tag_file/internal/model"
+)
 
 // This file holds the read-only pass-throughs the WebUI API layer needs so
 // that cmd/webui/ never reaches into internal/repository/ai. Each method is
@@ -26,6 +30,24 @@ func (s *Service) ListSuggestions(status string, fileID uint, offset, limit int)
 // counts internally and deliberately does not go through here: one derives a
 // display label, the other reports a number, so a request that wants both
 // pays two reads rather than sharing one snapshot.
+// PendingSuggestionCount is the size of the review queue.
+func (s *Service) PendingSuggestionCount() (int64, error) {
+	n, err := s.aiRepo.CountSuggestionsByStatus(ReviewPending)
+	if err != nil {
+		return 0, fmt.Errorf("统计待审建议失败: %w", err)
+	}
+	return n, nil
+}
+
+// RunningTaskCount is how many recognitions are live right now.
+func (s *Service) RunningTaskCount() (int64, error) {
+	n, err := s.aiRepo.CountTasksByStatus(TaskRunning)
+	if err != nil {
+		return 0, fmt.Errorf("统计运行中任务失败: %w", err)
+	}
+	return n, nil
+}
+
 func (s *Service) PendingCountByFile() (map[uint]int64, error) {
 	return s.aiRepo.CountPendingByFile()
 }

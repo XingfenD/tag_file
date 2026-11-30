@@ -9,6 +9,7 @@ import (
 // AIStatus is only ever set on file leaves; a directory has no status of its
 // own.
 type FileTreeNode struct {
+	ID        uint            `json:"id,omitempty"`
 	Name      string          `json:"name"`
 	Path      string          `json:"path"`
 	IsDir     bool            `json:"is_dir"`
@@ -96,6 +97,7 @@ func convertTreeNodes(nodes []*fileSvc.TreeNode, aiStatus map[uint]string) []*Fi
 	result := make([]*FileTreeNode, len(nodes))
 	for i, n := range nodes {
 		result[i] = &FileTreeNode{
+			ID:       n.FileID,
 			Name:     n.Name,
 			Path:     n.Path,
 			IsDir:    n.IsDir,
