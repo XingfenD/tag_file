@@ -133,3 +133,53 @@ test('headerTravelRange spans the header block down to the content top', () => {
   assert.equal(s.headerTravelRange(0, 0), 80);
   assert.equal(s.headerTravelRange(0, 0, 120), 120);
 });
+
+// 异步内容或窗口尺寸变化后，进度在下一次滚动前就要重算。
+test('bindHeaderScroll recomputes on resize and content resize', () => {
+  const props = {};
+  const resizeListeners = [];
+  const observed = [];
+  let roCallback;
+  const layoutEl = {};
+  const headerEl = {
+    offsetHeight: 55,
+    classList: { contains: () => false },
+  };
+  const mainEl = {
+    scrollTop: 0,
+    scrollHeight: 1000,
+    clientHeight: 500,
+    querySelector: (sel) => {
+      if (sel === '.page-header') return headerEl;
+      if (sel === '.page-layout') return layoutEl;
+      return null;
+    },
+    addEventListener: () => {},
+    style: { setProperty: (k, v) => { props[k] = v; } },
+  };
+  function ResizeObserver(cb) {
+    roCallback = cb;
+    this.observe = (el) => observed.push(el);
+  }
+
+  loadSidebar({
+    document: { querySelector: (sel) => (sel === '.main' ? mainEl : null) },
+    window: {
+      requestAnimationFrame: (fn) => fn(),
+      getComputedStyle: () => ({ marginBottom: '16px' }),
+      addEventListener: (evt, fn) => { if (evt === 'resize') resizeListeners.push(fn); },
+      ResizeObserver,
+    },
+  });
+
+  assert.deepEqual(observed, [layoutEl]);
+  assert.equal(resizeListeners.length, 1);
+
+  mainEl.scrollTop = 35.5;
+  resizeListeners[0]();
+  assert.ok(Math.abs(parseFloat(props['--header-progress']) - 0.5) < 1e-4);
+
+  mainEl.scrollTop = 71;
+  roCallback();
+  assert.equal(parseFloat(props['--header-progress']), 1);
+});

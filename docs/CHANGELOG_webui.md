@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.2] - 2026-12-01
+
+### Fixed / 修复
+
+- The header progress recomputes when the viewport or page content resizes, so the collapsed width stays correct after async data loads.
+- 视口或页面内容尺寸变化时重算标题进度，异步数据加载后收缩宽度仍正确。
+
 ## [6.4.1] - 2026-11-30
 
 ### Fixed / 修复

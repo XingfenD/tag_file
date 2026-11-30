@@ -129,10 +129,17 @@ function bindHeaderScroll() {
     main.style.setProperty('--header-progress', p.toFixed(4));
   }
 
-  update();
-  main.addEventListener('scroll', function () {
+  function schedule() {
     if (ticking) return;
     ticking = true;
     (window.requestAnimationFrame || function (fn) { fn(); })(update);
-  }, { passive: true });
+  }
+
+  update();
+  main.addEventListener('scroll', schedule, { passive: true });
+  // 异步数据把页面撑高、或窗口尺寸变化时，在下一次滚动前也重算一次。
+  if (window.addEventListener) window.addEventListener('resize', schedule);
+  if (window.ResizeObserver) {
+    new window.ResizeObserver(schedule).observe(main.querySelector('.page-layout') || main);
+  }
 }
