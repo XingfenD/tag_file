@@ -14,7 +14,9 @@ sits permanently in the rail column's top cell.
   groups. The tag page, config page and file detail already have functional
   rails and keep them.
 - Scrollable pages: continuous width/padding/title-size interpolation, driven
-  by `--header-progress` (0..1 over the first 80px of `.main` scroll).
+  by `--header-progress` (0..1 over the header block's travel). The collapse
+  completes exactly when the content top reaches the header's original top,
+  i.e. after `header height + bottom margin`.
 - Workbench pages (`/tags`, `/files/detail/*`): grid with the title in the
   top-left cell and the right panel spanning both rows, so the top-right has
   no empty strip.
@@ -71,6 +73,9 @@ sits permanently in the rail column's top cell.
 - `config.css` keeps its rail-top sync:
   `top: calc(70px - 10px * var(--header-progress, 0))`. New section rails use
   the same offset.
+- The progress range comes from `headerTravelRange(offsetHeight, marginBottom)`
+  and is capped by the page's real scroll distance, so a short page finishes
+  the collapse at its bottom.
 - `--rail-w` resolves to `var(--dir-sidebar-w, 240px)`, so a resized rail also
   resizes the collapsed header.
 

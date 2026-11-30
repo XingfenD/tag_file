@@ -344,9 +344,11 @@ fixed `line-height` to `.page-title`.
 Keep the header's outer height constant: shrink vertical padding by 6px/4px
 and grow `margin-bottom` by 10px. A shrinking in-flow header would otherwise
 change the page's scroll height, and the scroll-driven width would feed back
-into its own progress. `headerScrollRange` caps the progress range at the
-page's real scroll distance, and `bindHeaderScroll` pins progress to 1 when
-`scrollTop` is within 1px of the bottom.
+into its own progress. `headerTravelRange(offsetHeight, marginBottom)` is the
+progress range, so the collapse completes when the content top reaches the
+header's original top. `headerScrollRange` caps it at the page's real scroll
+distance, and `bindHeaderScroll` pins progress to 1 when `scrollTop` is within
+1px of the bottom.
 
 Media queries: `@media (max-width: 1024px)` → `.page-header { --rail-w: var(--dir-sidebar-w, 200px); }`;
 `@media (max-width: 768px)` → `.page-header { --rail-w: 100%; }`.

@@ -33,7 +33,11 @@ test('bindHeaderScroll writes the progress variable and never hides the header',
   const scrollListeners = [];
   let classToggles = 0;
 
-  const headerEl = { matches: () => false, classList: { contains: () => false, toggle: () => { classToggles++; } } };
+  const headerEl = {
+    matches: () => false,
+    offsetHeight: 55,
+    classList: { contains: () => false, toggle: () => { classToggles++; } },
+  };
   const mainEl = {
     scrollTop: 0,
     scrollHeight: 1000,
@@ -46,15 +50,22 @@ test('bindHeaderScroll writes the progress variable and never hides the header',
 
   loadSidebar({
     document: { querySelector: (sel) => (sel === '.main' ? mainEl : null) },
-    window: { requestAnimationFrame: (fn) => fn() },
+    window: {
+      requestAnimationFrame: (fn) => fn(),
+      getComputedStyle: () => ({ marginBottom: '16px' }),
+    },
   });
 
   assert.equal(scrollListeners.length, 1);
   assert.equal(props['--header-progress'], '0.0000');
 
-  mainEl.scrollTop = 40;
+  // 标题块行程 = 55 + 16 = 71px，滚到这里动画正好收满。
+  mainEl.scrollTop = 35.5;
   scrollListeners[0]();
-  assert.equal(parseFloat(props['--header-progress']), 0.5);
+  assert.ok(Math.abs(parseFloat(props['--header-progress']) - 0.5) < 1e-4);
+  mainEl.scrollTop = 71;
+  scrollListeners[0]();
+  assert.equal(parseFloat(props['--header-progress']), 1);
 
   mainEl.scrollTop = 200;
   scrollListeners[0]();
@@ -112,4 +123,14 @@ test('bindHeaderScroll pins the progress at the bottom of a short page', () => {
   mainEl.scrollTop = 38.5;
   listeners[0]();
   assert.equal(props['--header-progress'], '1.0000');
+});
+
+// 进度范围就是「标题高度 + 下边距」：内容顶端到达原标题栏顶时动画收满。
+test('headerTravelRange spans the header block down to the content top', () => {
+  const s = loadSidebar();
+
+  assert.equal(s.headerTravelRange(55, 16), 71);
+  assert.equal(s.headerTravelRange(45, 26), 71);
+  assert.equal(s.headerTravelRange(0, 0), 80);
+  assert.equal(s.headerTravelRange(0, 0, 120), 120);
 });
