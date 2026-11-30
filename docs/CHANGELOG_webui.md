@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.1] - 2026-11-30
+
+### Fixed / 修复
+
+- The config page's collapsed header now matches its directory rail width; every rail and the collapsed header share one default width variable.
+- 配置页收缩后的标题与目录栏同宽；所有目录栏与收缩标题共用同一个默认宽度变量。
+
 ## [6.4.0] - 2026-11-30
 
 ### Changed / 变更

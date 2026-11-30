@@ -182,7 +182,7 @@
   .config-layout .dir-sidebar {
     position: sticky;
     top: calc(70px - 10px * var(--header-progress, 0));
-    width: var(--dir-sidebar-w, 200px);
+    width: var(--dir-sidebar-w, var(--rail-default));
     flex-shrink: 0;
     padding: 12px 8px;
     max-height: calc(100vh - 120px);

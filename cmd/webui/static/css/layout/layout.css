@@ -241,7 +241,7 @@
      标题始终吸顶可见，没有隐藏档位。 */
   .page-header {
     --hp: var(--header-progress, 0);
-    --rail-w: var(--dir-sidebar-w, 240px);
+    --rail-w: var(--dir-sidebar-w, var(--rail-default));
     display: flex;
     align-items: center;
     gap: 12px;
@@ -334,7 +334,7 @@
      列宽仍由 --dir-sidebar-w 决定，拖拽把手只是换了网格列。 */
   .split-layout.workbench-layout {
     display: grid;
-    grid-template-columns: var(--dir-sidebar-w, 240px) 5px minmax(0, 1fr);
+    grid-template-columns: var(--dir-sidebar-w, var(--rail-default)) 5px minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     column-gap: 12px;
     row-gap: 0;
@@ -357,7 +357,7 @@
      入场动画只属于面板：与 .card/.tag-content-panel 同一条 revealUp 配方，
      行级列表不挂全局动画，面板是首屏唯一需要揭示的一层。 */
   .dir-sidebar {
-    width: var(--dir-sidebar-w, 240px);
+    width: var(--dir-sidebar-w, var(--rail-default));
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -502,8 +502,7 @@
   /* 平板：轻收紧，侧栏仍是常驻双栏 */
   @media (max-width: 1024px) {
     .main { padding: 20px 24px; }
-    .dir-sidebar { width: var(--dir-sidebar-w, 200px); }
-    .page-header { --rail-w: var(--dir-sidebar-w, 200px); }
+    :root { --rail-default: 200px; }
   }
 
   /* 手机：侧栏移出屏幕变抽屉，遮罩随 body.sidebar-open 起落 */
