@@ -91,3 +91,49 @@ test('opts.event overrides the listened event name; default stays change', () =>
   instances[0].listeners.progress({});
   assert.equal(custom, 1);
 });
+
+test('subscribers on the same url share one EventSource until the last leaves', () => {
+  const { ES, instances } = fakeES();
+  const t = timerStubs();
+  const s = loadCore(['events.js'], { window: { EventSource: ES }, setInterval: t.setInterval, clearInterval: t.clearInterval });
+  let a = 0, b = 0;
+  const unsubA = s.subscribeEvents('/api/ai/events', { onEvent: () => { a++; }, onFallback: () => {}, interval: 3000 });
+  const unsubB = s.subscribeEvents('/api/ai/events', { onEvent: () => { b++; }, onFallback: () => {}, interval: 5000 });
+
+  assert.equal(instances.length, 1, 'one page must not hold two SSE connections to the same stream');
+  instances[0].listeners.change({});
+  assert.equal(a, 1);
+  assert.equal(b, 1);
+
+  unsubA();
+  assert.equal(instances[0].closed, 0, 'closing early would starve the remaining subscriber');
+  unsubB();
+  assert.equal(instances[0].closed, 1);
+});
+
+test('subscribers on the same url share one polling timer', () => {
+  const t = timerStubs();
+  const s = loadCore(['events.js'], { window: {}, setInterval: t.setInterval, clearInterval: t.clearInterval });
+  let a = 0, b = 0;
+  const unsubA = s.subscribeEvents('/x', { onEvent: () => {}, onFallback: () => { a++; }, interval: 3000 });
+  const unsubB = s.subscribeEvents('/x', { onEvent: () => {}, onFallback: () => { b++; }, interval: 3000 });
+
+  assert.equal(t.state.registered.length, 1, 'one page must not poll the same stream twice');
+  t.state.registered[0].fn();
+  assert.equal(a, 1);
+  assert.equal(b, 1);
+
+  unsubA();
+  assert.deepEqual(t.state.cleared, []);
+  unsubB();
+  assert.deepEqual(t.state.cleared, [t.state.registered[0].id]);
+});
+
+test('different event names on one url stay independent streams', () => {
+  const { ES, instances } = fakeES();
+  const t = timerStubs();
+  const s = loadCore(['events.js'], { window: { EventSource: ES }, setInterval: t.setInterval, clearInterval: t.clearInterval });
+  s.subscribeEvents('/x', { event: 'progress', onEvent: () => {}, onFallback: () => {}, interval: 1000 });
+  s.subscribeEvents('/x', { onEvent: () => {}, onFallback: () => {}, interval: 1000 });
+  assert.equal(instances.length, 2);
+});

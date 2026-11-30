@@ -503,7 +503,7 @@ document.addEventListener('alpine:init', function() {
             { label: '标签名', name: 'tag_name', value: item.name, required: true },
             { label: '父标签（可选）', name: 'parent_tag_name', value: this.parentOf(item),
               placeholder: '搜索...', autocomplete: { tags: tagsForAutocomplete } },
-            { label: '描述', name: 'description', value: item.description || '' }
+            { label: '描述', name: 'description', value: item.desc || item.description || '' }
           ],
           size: 'lg',
           onSave: async function(values) {

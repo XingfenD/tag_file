@@ -63,3 +63,16 @@ test('hovering a collapsed node while dragging expands it after the delay', () =
   timers[0].fn();
   assert.equal(obj.collapsed[5], undefined, 'node should be expanded after the hover delay');
 });
+
+test('the flat-view edit modal prefills the description from desc', () => {
+  let shown = null;
+  const { obj } = loadTagPage({
+    Modal: { show: (opts) => { shown = opts; } },
+  });
+  obj.allTags = () => [];
+  obj.parentOf = () => '';
+  obj.editFlatTag({ id: 3, name: 't3', desc: '已有描述', cid: 1 });
+
+  const field = shown.fields.find((f) => f.name === 'description');
+  assert.equal(field.value, '已有描述');
+});

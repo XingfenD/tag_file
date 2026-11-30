@@ -24,10 +24,13 @@ function loadNav() {
   const listeners = {};
   const stores = {};
   const calls = [];
-  const sandbox = loadCore(['utils.js', 'events.js', 'nav.js'], {
-    document: { addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); } },
+  const sandbox = loadCore(['utils.js', 'events.js', 'components.js', 'nav.js'], {
+    document: {
+      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
+      getElementById: () => null,
+    },
     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    window: { EventSource: function () { this.addEventListener = () => {}; this.close = () => {}; } },
+    window: { location: {}, EventSource: function () { this.addEventListener = () => {}; this.close = () => {}; } },
     API: {
       get: async (url) => {
         calls.push(url);
@@ -36,7 +39,11 @@ function loadNav() {
         return { ok: false };
       },
     },
-    Alpine: { store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; } },
+    Alpine: {
+      store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; },
+      data: () => {},
+      nextTick: (fn) => fn(),
+    },
   });
   (listeners['alpine:init'] || []).forEach((fn) => fn());
   return { store: stores.nav, calls, sandbox };
@@ -51,4 +58,24 @@ test('the nav badge reads pending suggestions and running tasks', async () => {
   assert.ok(calls.some((u) => u.indexOf('/api/ai/tasks?status=running') === 0));
   assert.equal(sandbox.navBadgeTitle(4, 2), '待审 4 · 运行中 2');
   assert.equal(sandbox.navBadgeTitle(0, 0), '');
+});
+
+test('the command palette moves the highlight with the arrow keys and enters the selection', () => {
+  const { store, sandbox } = loadNav();
+  const palette = sandbox.Alpine.store('palette');
+  palette.show();
+  assert.equal(palette.open, true);
+  assert.equal(palette.highlight, 0);
+
+  const down = { key: 'ArrowDown', preventDefault: () => {} };
+  palette.onKeydown(down);
+  assert.equal(palette.highlight, 1);
+  palette.onKeydown(down);
+  assert.equal(palette.highlight, 2);
+  palette.onKeydown({ key: 'ArrowUp', preventDefault: () => {} });
+  assert.equal(palette.highlight, 1);
+
+  palette.onKeydown({ key: 'Enter', preventDefault: () => {} });
+  assert.equal(sandbox.window.location.href, palette.items[1].href);
+  assert.equal(store.pending, 0);
 });

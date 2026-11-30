@@ -80,7 +80,8 @@
     color: var(--ink); font-size: var(--text-md);
     transition: background var(--transition-fast), color var(--transition-fast);
   }
-  .cmd-palette-item:hover, .cmd-palette-item:focus-visible { background: var(--accent-bg); color: var(--accent); }
+  .cmd-palette-item:hover, .cmd-palette-item:focus-visible,
+  .cmd-palette-item.active { background: var(--accent-bg); color: var(--accent); }
   .cmd-palette-item small { color: var(--ink-muted); font-size: var(--text-xs); }
   .cmd-palette-empty { padding: 10px; color: var(--ink-muted); font-size: var(--text-sm); }
 

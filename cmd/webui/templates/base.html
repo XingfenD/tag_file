@@ -71,11 +71,12 @@
             <input id="cmd-palette-input" class="cmd-palette-input" type="text" autocomplete="off"
                    placeholder="跳转到页面（Ctrl/Cmd + K）"
                    x-model="$store.palette.query"
-                   @keydown.escape.prevent="$store.palette.close()"
-                   @keydown.enter.prevent="$store.palette.goFirst()">
+                   @input="$store.palette.onInput()"
+                   @keydown="$store.palette.onKeydown($event)">
             <div class="cmd-palette-list">
-                <template x-for="it in $store.palette.filtered()" :key="it.href">
-                    <a class="cmd-palette-item" :href="it.href" @click="$store.palette.close()">
+                <template x-for="(it, i) in $store.palette.filtered()" :key="it.href">
+                    <a class="cmd-palette-item" :class="{active: i === $store.palette.highlight}" :href="it.href"
+                       @mouseover="$store.palette.highlight = i" @click="$store.palette.close()">
                         <span x-text="it.label"></span><small x-text="it.hint"></small>
                     </a>
                 </template>

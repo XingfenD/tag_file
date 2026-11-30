@@ -44,7 +44,7 @@
   /* 悬停放大预览：只放大缩略图自身，不改变行高（absolute 图片撑不开布局）。 */
   .file-thumb-preview { transition: transform var(--transition-fast), box-shadow var(--transition-fast); }
   .file-thumb-preview:hover {
-    transform: scale(2.4);
+    transform: scale(1.8);
     box-shadow: var(--glass-shadow-hover);
     z-index: var(--z-sticky);
   }

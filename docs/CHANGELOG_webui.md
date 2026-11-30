@@ -9,6 +9,11 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Adds a page header bar with an action slot, a Ctrl/Cmd+K command palette, a live review badge, a stats-backed home console, detail-page keyboard flow with recent tag chips, and review one-click/range/filter actions; unifies split layouts, status metadata, confirm variants and file thumbnails, and polishes the tag/file/search/config workflows.
 - 新增带操作插槽的页头栏、Ctrl/Cmd+K 命令面板、待审实时角标、由统计接口驱动的首页控制台、详情页键盘流与最近标签芯片、待审单行/连选/过滤操作；统一分栏布局、状态元数据、确认弹窗分级与文件缩略图，并打磨标签/文件/搜索/配置页工作流。
 
+### Fixed / 修复
+
+- Pages share one SSE connection per stream, the flat tag editor prefills the saved description, the command palette supports arrow-key navigation, and thumbnail hover zoom no longer clips as aggressively in tables.
+- 同页面按流复用一条 SSE 连接，标签平铺编辑弹窗回填已保存描述，命令面板支持方向键选择，表格内缩略图悬停放大的裁切明显收敛。
+
 ## [6.1.4] - 2026-11-29
 
 ### Fixed / 修复

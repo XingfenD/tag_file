@@ -38,10 +38,12 @@ document.addEventListener('alpine:init', function() {
   Alpine.store('palette', {
     open: false,
     query: '',
+    highlight: 0,
     items: COMMAND_ITEMS,
     filtered: function() { return commandMatches(this.items, this.query); },
     show: function() {
       this.query = '';
+      this.highlight = 0;
       this.open = true;
       Alpine.nextTick(function() {
         var input = document.getElementById('cmd-palette-input');
@@ -49,9 +51,22 @@ document.addEventListener('alpine:init', function() {
       });
     },
     close: function() { this.open = false; },
-    goFirst: function() {
-      var first = this.filtered()[0];
-      if (first) window.location.href = first.href;
+    onInput: function() { this.highlight = 0; },
+    /* ↑/↓ 走 core/components.js 的 suggestKeydown / suggestStep 原语：
+       与标签联想框同一套回绕与 Enter 语义。 */
+    onKeydown: function(e) {
+      var self = this;
+      suggestKeydown(e, {
+        items: function() { return self.filtered(); },
+        isOpen: function() { return self.open; },
+        open: function() { self.show(); },
+        getHighlight: function() { return self.highlight; },
+        setHighlight: function(i) { self.highlight = i; },
+        pick: function(i) {
+          var item = self.filtered()[i];
+          if (item) window.location.href = item.href;
+        }
+      });
     }
   });
 
