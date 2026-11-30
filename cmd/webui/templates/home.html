@@ -1,8 +1,13 @@
 {{define "content"}}
 <div class="page-header"><h2 class="page-title">首页</h2></div>
 
-<div x-data="homePage()">
-    <div class="stats">
+<div class="split-layout page-layout" x-data="homePage()">
+    {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
+        (dict "ID" "home-overview" "Label" "概览")
+        (dict "ID" "home-progress" "Label" "打标完成度")
+        (dict "ID" "home-workflows" "Label" "常用工作流")))}}
+    <div class="split-main">
+    <div class="stats" id="home-overview" data-section>
         <div class="panel stat-card">
             <div class="num"><span x-text="files">-</span></div>
             <div class="label">{{template "icon" (dict "Name" "file")}} 已索引文件</div>
@@ -29,7 +34,7 @@
         </div>
     </div>
 
-    <div class="panel stat-wide">
+    <div class="panel stat-wide" id="home-progress" data-section>
         <div class="flex-between">
             <span class="label">打标完成度</span>
             <span class="text-muted fs-sm"><span x-text="done">-</span> / <span x-text="files">-</span></span>
@@ -38,7 +43,7 @@
         <div class="text-muted fs-sm" x-show="error" x-text="error"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="home-workflows" data-section>
         <h3 class="card-title">常用工作流</h3>
         <div class="workflow-grid mt-md">
             <a class="workflow-card" href="/files">
@@ -63,6 +68,7 @@
                 <span class="workflow-hint">从待打标文件里随机挑一个</span>
             </a>
         </div>
+    </div>
     </div>
 </div>
 

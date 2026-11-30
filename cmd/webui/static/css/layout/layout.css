@@ -406,6 +406,24 @@
   .dir-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; font-size: var(--text-sm); }
   .dir-file-size { font-size: var(--text-2xs); color: var(--ink-muted); flex-shrink: 0; font-family: var(--font-mono); }
 
+  /* 页内目录：与配置目录同一块玻璃侧栏，吸顶跟随标题收缩。
+     窄屏整页堆叠时目录没有落点，和配置目录一起隐藏。 */
+  .section-nav {
+    position: sticky;
+    top: calc(84px - 34px * var(--header-progress, 0));
+    align-self: flex-start;
+  }
+  .section-nav-list { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; }
+  .section-nav-item {
+    padding: 7px 12px; border-radius: var(--radius-sm);
+    color: var(--ink); text-decoration: none;
+    font-size: var(--text-sm);
+    transition: background var(--transition), color var(--transition);
+  }
+  .section-nav-item:hover { background: var(--accent-bg); }
+  .section-nav-item.active { background: var(--accent-bg); color: var(--accent); }
+  .page-layout [data-section] { scroll-margin-top: 96px; }
+
   .dimmed { color: var(--ink-muted) !important; opacity: 0.5; }
 
   .sort-controls { display: flex; gap: 3px; align-items: center; }
@@ -490,5 +508,6 @@
     .detail-layout { flex: none; }
     .dir-sidebar { width: auto; max-height: 30vh; }
     .dir-resize { display: none; }
+    .section-nav { display: none; }
   }
 }

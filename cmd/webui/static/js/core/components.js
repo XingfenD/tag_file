@@ -403,4 +403,33 @@ document.addEventListener('alpine:init', function() {
     };
   });
 
+  /* ── 页内目录 ──
+     锚点在模板里静态列好，组件只负责滚到目标并反高点亮当前区块。
+     IntersectionObserver 的顶部留出吸顶标题的高度。 */
+  Alpine.data('sectionNav', function() {
+    return {
+      active: '',
+      init: function() {
+        var self = this;
+        var links = this.$el.querySelectorAll('[data-target]');
+        if (!('IntersectionObserver' in window)) return;
+        this.observer = new IntersectionObserver(function(entries) {
+          entries.forEach(function(en) {
+            if (en.isIntersecting) self.active = en.target.id;
+          });
+        }, { rootMargin: '-80px 0px -65% 0px' });
+        Array.prototype.forEach.call(links, function(a) {
+          var el = document.getElementById(a.getAttribute('data-target'));
+          if (el) self.observer.observe(el);
+        });
+      },
+      jump: function(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        this.active = id;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+  });
+
 });

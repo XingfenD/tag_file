@@ -160,3 +160,48 @@ func TestFileDetailStructure(t *testing.T) {
 		t.Error("file_detail: rendered output has no <video class=\"stage-media\"> — the check would pass vacuously")
 	}
 }
+
+// 页面目录的每个锚点都必须落在同一份渲染结果里的 id 上，否则点一下只是
+// 改地址栏。railPages 随页面接入逐步扩展。
+func TestSectionRailTargetsExist(t *testing.T) {
+	for _, page := range []string{"home"} {
+		out := renderPageContent(t, page)
+		doc := parseHTML(t, page, out)
+
+		rails := 0
+		var targets []string
+		ids := map[string]bool{}
+		var walk func(*html.Node)
+		walk = func(n *html.Node) {
+			if n.Type == html.ElementNode {
+				if n.Data == "aside" && hasClass(n, "section-nav") {
+					rails++
+				}
+				for _, a := range n.Attr {
+					switch {
+					case a.Key == "id":
+						ids[a.Val] = true
+					case a.Key == "data-target" && n.Data == "a":
+						targets = append(targets, a.Val)
+					}
+				}
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
+			}
+		}
+		walk(doc)
+
+		if rails != 1 {
+			t.Errorf("%s: section rail count = %d, want 1", page, rails)
+		}
+		if len(targets) < 2 {
+			t.Errorf("%s: section rail has %d links, want at least 2", page, len(targets))
+		}
+		for _, id := range targets {
+			if !ids[id] {
+				t.Errorf("%s: section link targets #%s, which the page does not render", page, id)
+			}
+		}
+	}
+}
