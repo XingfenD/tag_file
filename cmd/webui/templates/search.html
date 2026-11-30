@@ -10,9 +10,13 @@
     {{template "selectMenuField" (dict "DataExpr" "__CFG_EXPR__" "OuterClass" "__WIDTH_CLASS__" "DataPath" "__PATH__" "DataField" "__FIELD__" "KeyExpr" "o.value")}}
 </template>
 
-<div x-data="searchPage()">
+<div class="split-layout page-layout" x-data="searchPage()">
+    {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
+        (dict "ID" "search-conditions" "Label" "搜索条件")
+        (dict "ID" "search-results" "Label" "搜索结果")))}}
+    <div class="split-main">
 
-<div class="card">
+<div class="card" id="search-conditions" data-section>
     <h3 class="card-title">搜索条件</h3>
     <div id="query-builder" x-html="builderHtml"></div>
     <div class="mt-sm flex-row gap-2">
@@ -34,7 +38,7 @@
     </div>
 </div>
 
-<div id="search-results">
+<div id="search-results" data-section>
     <!-- 结果区只有一块面板：没搜、没命中、有命中都在同一个容器里换内容 -->
     <div class="card">
         <div class="card-header">
@@ -68,6 +72,7 @@
     </div>
 </div>
 
+    </div>
 </div>
 
 <script src="/static/js/pages/search/main.js"></script>

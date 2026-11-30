@@ -1,9 +1,13 @@
 {{define "content"}}
 <div class="page-header"><h2 class="page-title">文件管理</h2></div>
 
-<div x-data="fileTreePage()">
+<div class="split-layout page-layout" x-data="fileTreePage()">
+    {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
+        (dict "ID" "file-import" "Label" "扫描与导入")
+        (dict "ID" "file-list" "Label" "文件列表")))}}
+    <div class="split-main">
 
-<div class="card">
+<div class="card" id="file-import" data-section>
     <div class="card-header">
         <h3 class="card-title">扫描与导入</h3>
         <button type="button" class="btn btn-default btn-sm" id="file-tools-toggle"
@@ -32,7 +36,7 @@
     </div>
 </div>
 
-<div class="card">
+<div class="card" id="file-list" data-section>
     <div class="card-header">
         <h3 class="card-title">文件列表</h3>
         <div class="segmented" id="tree-filter">
@@ -65,6 +69,7 @@
     </div>
 </div>
 
+    </div>
 </div>
 
 <script src="/static/js/pages/file/tree.js"></script>

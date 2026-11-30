@@ -164,7 +164,7 @@ func TestFileDetailStructure(t *testing.T) {
 // 页面目录的每个锚点都必须落在同一份渲染结果里的 id 上，否则点一下只是
 // 改地址栏。railPages 随页面接入逐步扩展。
 func TestSectionRailTargetsExist(t *testing.T) {
-	for _, page := range []string{"home"} {
+	for _, page := range []string{"home", "category", "file", "review", "search"} {
 		out := renderPageContent(t, page)
 		doc := parseHTML(t, page, out)
 
@@ -176,6 +176,9 @@ func TestSectionRailTargetsExist(t *testing.T) {
 			if n.Type == html.ElementNode {
 				if n.Data == "aside" && hasClass(n, "section-nav") {
 					rails++
+					if n.Parent == nil || !hasClass(n.Parent, "page-layout") {
+						t.Errorf("%s: section rail is not a direct child of .page-layout", page)
+					}
 				}
 				for _, a := range n.Attr {
 					switch {

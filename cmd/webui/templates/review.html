@@ -1,9 +1,14 @@
 {{define "content"}}
 <div class="page-header"><h2 class="page-title">待审队列</h2></div>
 
-<div x-data="reviewPage()">
+<div class="split-layout page-layout" x-data="reviewPage()">
+    {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
+        (dict "ID" "ai-enqueue-card" "Label" "发起识别")
+        (dict "ID" "ai-task-card" "Label" "任务状态")
+        (dict "ID" "ai-sug-card" "Label" "待审建议")))}}
+    <div class="split-main">
 
-<div class="card" id="ai-enqueue-card" :class="{ 'card-dropdown-open': dirOpen }">
+<div class="card" id="ai-enqueue-card" data-section :class="{ 'card-dropdown-open': dirOpen }">
     <div class="card-header">
         <h3 class="card-title">发起识别</h3>
         <button type="button" class="btn btn-default btn-sm" id="ai-enqueue-toggle"
@@ -39,7 +44,7 @@
     </form>
 </div>
 
-<div class="card" id="ai-task-card">
+<div class="card" id="ai-task-card" data-section>
     <div class="card-header">
         <h3 class="card-title">任务状态</h3>
     </div>
@@ -60,7 +65,7 @@
     {{template "pager" (dict "P" "taskPagination" "Fn" "goToTaskPage" "Id" "ai-task-pagination")}}
 </div>
 
-<div class="card" id="ai-sug-card">
+<div class="card" id="ai-sug-card" data-section>
     <div class="card-header">
         <h3 class="card-title">待审建议</h3>
         <div class="toolbar">
@@ -93,6 +98,7 @@
     {{template "pager" (dict "P" "sugPagination" "Fn" "goToSugPage" "Id" "ai-sug-pagination")}}
 </div>
 
+    </div>
 </div>
 
 <script src="/static/js/pages/review/main.js"></script>

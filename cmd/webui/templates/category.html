@@ -1,9 +1,13 @@
 {{define "content"}}
 <div class="page-header"><h2 class="page-title">分类管理</h2></div>
 
-<div x-data="categoryPage()">
+<div class="split-layout page-layout" x-data="categoryPage()">
+    {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
+        (dict "ID" "category-add" "Label" "添加分类")
+        (dict "ID" "category-list" "Label" "分类列表")))}}
+    <div class="split-main">
 
-<div class="card">
+<div class="card" id="category-add" data-section>
     <h3 class="card-title">添加分类</h3>
     <form class="form-row mt-md" @submit.prevent="submitAdd()">
         <div class="form-group">
@@ -16,7 +20,7 @@
     </form>
 </div>
 
-<div class="card">
+<div class="card" id="category-list" data-section>
     <div class="card-header">
         <h3 class="card-title">分类列表</h3>
         {{template "searchForm" (dict "Wrap" 1 "Placeholder" "搜索分类..." "ClearExpr" "q" "ClearHref" "/categories")}}
@@ -49,6 +53,7 @@
     {{template "pager" (dict "P" "pagination" "Fn" "goToPage")}}
 </div>
 
+    </div>
 </div>
 
 <script src="/static/js/pages/category/main.js"></script>
