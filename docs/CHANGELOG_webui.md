@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.4] - 2026-12-01
+
+### Changed / 变更
+
+- The scan and import section moves to the home console, collapsing like a config group; the file page becomes a full-width file list.
+- 扫描与导入移到首页控制台，按配置分组的方式折叠；文件页变为整宽文件列表。
+
 ## [6.4.3] - 2026-12-01
 
 ### Changed / 变更
