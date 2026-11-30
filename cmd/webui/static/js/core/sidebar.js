@@ -92,6 +92,15 @@ function headerProgress(scrollTop, range) {
   return y / r;
 }
 
+/* 可滚动距离不足 80px 的页面滚到底也收不满：进度范围取两者较小值，
+   保证每页滚到底标题都落到目录栏宽度。 */
+function headerScrollRange(scrollHeight, clientHeight, range) {
+  var r = Number(range);
+  if (!isFinite(r) || r <= 0) r = HEADER_SCROLL_RANGE;
+  var max = Math.max(0, (Number(scrollHeight) || 0) - (Number(clientHeight) || 0));
+  return max > 0 ? Math.min(r, max) : r;
+}
+
 function bindHeaderScroll() {
   var main = document.querySelector('.main');
   var header = main ? main.querySelector('.page-header') : null;
@@ -102,7 +111,13 @@ function bindHeaderScroll() {
 
   function update() {
     ticking = false;
-    var p = headerProgress(main.scrollTop || 0, HEADER_SCROLL_RANGE);
+    var y = main.scrollTop || 0;
+    var max = (main.scrollHeight || 0) - (main.clientHeight || 0);
+    var range = headerScrollRange(main.scrollHeight, main.clientHeight, HEADER_SCROLL_RANGE);
+    var p = headerProgress(y, range);
+    // 小数高度会让 scrollTop 停在 max - 0.5 之类的位置：滚到底直接钉到 1，
+    // 保证标题块与目录栏同宽。
+    if (max > 0 && y >= max - 1) p = 1;
     main.style.setProperty('--header-progress', p.toFixed(4));
   }
 

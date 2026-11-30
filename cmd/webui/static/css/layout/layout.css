@@ -249,8 +249,10 @@
     position: sticky;
     top: 0;
     z-index: var(--z-sticky);
-    margin-bottom: calc(16px - 8px * var(--hp));
-    padding: calc(14px - 8px * var(--hp)) calc(20px - 6px * var(--hp)) calc(12px - 6px * var(--hp));
+    /* 内外边距等量互补：标题块总高恒定，滚动收缩不会反过来改变页面可滚距离。
+       宽度与字号仍随 --hp 连续插值。 */
+    margin-bottom: calc(16px + 10px * var(--hp));
+    padding: calc(14px - 6px * var(--hp)) calc(20px - 6px * var(--hp)) calc(12px - 4px * var(--hp));
     background: var(--glass-bg-strong);
     backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));
@@ -274,6 +276,7 @@
     color: var(--ink);
     letter-spacing: 0.4px;
     margin: 0;
+    line-height: 28px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -443,7 +446,7 @@
      窄屏整页堆叠时目录没有落点，和配置目录一起隐藏。 */
   .section-nav {
     position: sticky;
-    top: calc(84px - 34px * var(--header-progress, 0));
+    top: calc(70px - 10px * var(--header-progress, 0));
     align-self: flex-start;
   }
   .section-nav-list { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; }
@@ -532,7 +535,7 @@
 
     .main { padding: 16px; }
     /* 固定的汉堡按钮浮在吸顶标题左上，标题文字让出它的位置 */
-    .page-header { --rail-w: 100%; padding: calc(14px - 8px * var(--hp)) 16px calc(10px - 4px * var(--hp)) 56px; }
+    .page-header { --rail-w: 100%; padding: calc(14px - 6px * var(--hp)) 16px calc(10px - 4px * var(--hp)) 56px; }
     .page-title { font-size: calc(var(--text-xl) + 2px - 2px * var(--hp)); }
 
     /* 详情页脱离 100vh 硬高度：纵向堆叠，主区恢复自然滚动 */
@@ -541,6 +544,7 @@
     .split-layout > .split-main { width: 100%; }
     .detail-layout { flex: none; }
     .split-layout.workbench-layout { display: flex; flex-direction: column; }
+    .workbench-layout > .page-header--rail { padding: 10px 14px 10px 56px; }
     .dir-sidebar { width: auto; max-height: 30vh; }
     .dir-resize { display: none; }
     .section-nav { display: none; }

@@ -31,7 +31,9 @@ sits permanently in the rail column's top cell.
 
 - **Header morph**: keep the header sticky and interpolate
   `width: calc(100% - (100% - var(--rail-w)) * var(--hp))`. The right edge
-  moves left; the left edge stays aligned with the rail.
+  moves left; the left edge stays aligned with the rail. Padding shrinks while
+  the bottom margin grows by the same amount, so the header block's outer
+  height is constant and the shrink cannot change the page's scroll height.
 - **Rail component**: reuse `.dir-sidebar` as the panel shell. New rails are
   sticky section indexes built from a shared `sectionNav` partial and one
   Alpine `sectionNav` component.
@@ -67,7 +69,7 @@ sits permanently in the rail column's top cell.
   the target clear of the sticky header.
 - An IntersectionObserver highlights the section currently in view.
 - `config.css` keeps its rail-top sync:
-  `top: calc(84px - 34px * var(--header-progress, 0))`. New section rails use
+  `top: calc(70px - 10px * var(--header-progress, 0))`. New section rails use
   the same offset.
 - `--rail-w` resolves to `var(--dir-sidebar-w, 240px)`, so a resized rail also
   resizes the collapsed header.

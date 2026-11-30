@@ -148,7 +148,7 @@ In `cmd/webui/static/css/layout/layout.css`, after the `.dir-file-*` rules:
      窄屏整页堆叠时目录没有落点，和配置目录一起隐藏。 */
   .section-nav {
     position: sticky;
-    top: calc(84px - 34px * var(--header-progress, 0));
+    top: calc(70px - 10px * var(--header-progress, 0));
     align-self: flex-start;
   }
   .section-nav-list { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; }
@@ -338,8 +338,15 @@ and after the base rule:
   }
 ```
 
-Add `white-space: nowrap; overflow: hidden; text-overflow: ellipsis;` to
-`.page-title`.
+Add `white-space: nowrap; overflow: hidden; text-overflow: ellipsis;` and a
+fixed `line-height` to `.page-title`.
+
+Keep the header's outer height constant: shrink vertical padding by 6px/4px
+and grow `margin-bottom` by 10px. A shrinking in-flow header would otherwise
+change the page's scroll height, and the scroll-driven width would feed back
+into its own progress. `headerScrollRange` caps the progress range at the
+page's real scroll distance, and `bindHeaderScroll` pins progress to 1 when
+`scrollTop` is within 1px of the bottom.
 
 Media queries: `@media (max-width: 1024px)` → `.page-header { --rail-w: var(--dir-sidebar-w, 200px); }`;
 `@media (max-width: 768px)` → `.page-header { --rail-w: 100%; }`.

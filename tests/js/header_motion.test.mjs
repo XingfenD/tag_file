@@ -79,3 +79,37 @@ test('bindHeaderScroll leaves workbench rail headers alone', () => {
   assert.equal(listeners.length, 0);
   assert.equal(wrote, false);
 });
+
+// 短页面只有几十像素可滚：滚到底必须收满，而不是卡在中间宽度。
+test('headerScrollRange shrinks to the available scroll distance', () => {
+  const s = loadSidebar();
+
+  assert.equal(s.headerScrollRange(1000, 500), 80);
+  assert.equal(s.headerScrollRange(812, 766), 46);
+  assert.equal(s.headerScrollRange(500, 500), 80);
+  assert.equal(s.headerScrollRange(300, 500), 80);
+});
+
+// 短页面滚到底时 scrollTop 常常差不到 1px；最后这一段必须收满。
+test('bindHeaderScroll pins the progress at the bottom of a short page', () => {
+  const props = {};
+  const listeners = [];
+  const headerEl = { classList: { contains: () => false } };
+  const mainEl = {
+    scrollTop: 0,
+    scrollHeight: 539,
+    clientHeight: 500,
+    querySelector: () => headerEl,
+    addEventListener: (evt, fn) => { if (evt === 'scroll') listeners.push(fn); },
+    style: { setProperty: (k, v) => { props[k] = v; } },
+  };
+
+  loadSidebar({
+    document: { querySelector: (sel) => (sel === '.main' ? mainEl : null) },
+    window: { requestAnimationFrame: (fn) => fn() },
+  });
+
+  mainEl.scrollTop = 38.5;
+  listeners[0]();
+  assert.equal(props['--header-progress'], '1.0000');
+});
