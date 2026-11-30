@@ -164,7 +164,7 @@ func TestFileDetailStructure(t *testing.T) {
 // 页面目录的每个锚点都必须落在同一份渲染结果里的 id 上，否则点一下只是
 // 改地址栏。页面清单在此维护，新增目录页时补进来。
 func TestSectionRailTargetsExist(t *testing.T) {
-	for _, page := range []string{"home", "category", "file", "review", "search", "file_groups"} {
+	for _, page := range []string{"home", "category", "review", "search", "file_groups"} {
 		out := renderPageContent(t, page)
 		doc := parseHTML(t, page, out)
 
@@ -286,4 +286,26 @@ func TestHomeOwnsScanImport(t *testing.T) {
 	if !railTarget {
 		t.Error("home: section rail does not link to home-scan")
 	}
+}
+
+// 文件页只留文件列表：扫描/导入已归首页，单项目的目录也不再保留。
+func TestFilePageHasNoScanOrRail(t *testing.T) {
+	doc := parseHTML(t, "file", renderPageContent(t, "file"))
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			if hasClass(n, "section-nav") {
+				t.Error("file: single-section page must not render a section rail")
+			}
+			for _, a := range n.Attr {
+				if a.Key == "id" && (a.Val == "scan-form" || a.Val == "import-form") {
+					t.Errorf("file: %s moved to the home page", a.Val)
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
 }

@@ -1,42 +1,9 @@
 {{define "content"}}
 <div class="page-header"><h2 class="page-title">文件管理</h2></div>
 
-<div class="split-layout page-layout" x-data="fileTreePage()">
-    {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
-        (dict "ID" "file-import" "Label" "扫描与导入")
-        (dict "ID" "file-list" "Label" "文件列表")))}}
-    <div class="split-main">
+<div x-data="fileTreePage()">
 
-<div class="card" id="file-import" data-section>
-    <div class="card-header">
-        <h3 class="card-title">扫描与导入</h3>
-        <button type="button" class="btn btn-default btn-sm" id="file-tools-toggle"
-                :aria-expanded="toolsOpen ? 'true' : 'false'" @click="toggleTools()"
-                x-text="toolsOpen ? '收起' : '展开'"></button>
-    </div>
-    <div x-show="toolsOpen">
-        <form id="scan-form" class="form-row mt-md" @submit.prevent="submitScan()">
-            <div class="form-group">
-                <input name="dir" x-model="scanDir" placeholder="留空为当前目录" class="input-w-xl">
-            </div>
-            <button type="submit" class="btn btn-primary" :disabled="scanning" x-text="scanning ? '扫描中...' : '扫描'"></button>
-        </form>
-        <form id="import-form" x-ref="importForm" enctype="multipart/form-data" class="form-row mt-md" @submit.prevent="submitImport()">
-            <div class="form-group">
-                <div class="toolbar">
-                    <input type="text" name="path" id="import-path" x-model="importPath" placeholder="E:\path\to\file.pdf" class="input-w-xl">
-                    <label class="btn btn-default cursor-pointer">
-                        <input type="file" name="file" id="import-file" class="d-none" @change="onFilePicked">
-                        浏览
-                    </label>
-                </div>
-            </div>
-            <button type="submit" class="btn btn-primary" :disabled="importing" x-text="importing ? '导入中...' : '导入'"></button>
-        </form>
-    </div>
-</div>
-
-<div class="card" id="file-list" data-section>
+<div class="card" id="file-list">
     <div class="card-header">
         <h3 class="card-title">文件列表</h3>
         <div class="segmented" id="tree-filter">
@@ -64,12 +31,11 @@
          })">
         {{template "empty" (dict "Text" "加载中..." "Icon" "file" "Show" "loading")}}
         {{template "empty" (dict "TextExpr" "error" "Icon" "warning" "Show" "!loading && error")}}
-        {{template "empty" (dict "Text" "暂无文件" "Icon" "file" "Hint" "请先扫描目录或导入文件" "Show" "!loading && !error && isEmpty")}}
+        {{template "empty" (dict "Text" "暂无文件" "Icon" "file" "Hint" "在首页「扫描与导入」中添加文件" "Show" "!loading && !error && isEmpty")}}
         <div class="tree-root" x-show="!loading && !error" x-html="treeHtml()"></div>
     </div>
 </div>
 
-    </div>
 </div>
 
 <script src="/static/js/pages/file/tree.js"></script>
