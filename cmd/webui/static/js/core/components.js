@@ -263,7 +263,8 @@ document.addEventListener('alpine:init', function() {
         return readStoredJSON(localStorage, storageKey, {});
       },
       init: function() {
-        this.collapsed = !!this.readMap()[cfg.id];
+        var stored = this.readMap()[cfg.id];
+        this.collapsed = stored === undefined ? !!cfg.startCollapsed : !!stored;
       },
       toggle: function() {
         this.collapsed = !this.collapsed;
