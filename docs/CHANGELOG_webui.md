@@ -9,6 +9,13 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Every page now has a section-directory rail; the page header stays visible and shrinks continuously with scroll from the content width to the rail width, completing exactly when the content top reaches the header's original top, and the tag and file-detail workbenches seat the title in the rail column.
 - 每个页面新增页内目录栏；吸顶页头始终可见，随滚动从内容宽度连续收窄到目录栏宽度，并在内容顶部到达原标题栏顶部时恰好收满；标签页与文件详情工作台把标题放进目录栏顶部。
 
+## [6.3.1] - 2026-11-30
+
+### Fixed / 修复
+
+- The page header stays visible and interpolates its padding and title size continuously with scroll progress, replacing the retract/compact behavior.
+- 页头保持可见，内边距与标题字号随滚动进度连续插值，取代向下收起/紧凑态的行为。
+
 ## [6.2.0] - 2026-11-30
 
 ### Changed / 变更
