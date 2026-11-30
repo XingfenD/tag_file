@@ -8,10 +8,10 @@ import { loadCore } from './helpers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-function loadHomePage(stats) {
+function loadHomePage(stats, opts = {}) {
   const listeners = {};
   const calls = [];
-  const sandbox = loadCore([], {
+  const sandbox = loadCore(['utils.js'], {
     document: { addEventListener: (evt, fn) => { listeners[evt] = fn; } },
     API: {
       get: async (url) => {
@@ -19,6 +19,8 @@ function loadHomePage(stats) {
         if (url === '/api/stats') return { ok: true, stats };
         return { ok: false };
       },
+      post: opts.post || (async () => ({ ok: true })),
+      onError: () => {},
     },
   });
   let factory = null;
@@ -49,6 +51,22 @@ test('home reads one stats request and renders every console number', async () =
   assert.equal(obj.tags, 12);
   assert.equal(obj.configs, 5);
   assert.equal(obj.completionPct(), 25);
+});
+
+test('a successful scan refreshes the stats', async () => {
+  const { obj, calls } = loadHomePage({ files: 1 }, {
+    post: async () => ({ ok: true, msg: '扫描完成' }),
+  });
+  await obj.submitScan();
+  assert.deepEqual(calls, ['/api/stats']);
+});
+
+test('a failed scan leaves the console numbers alone', async () => {
+  const { obj, calls } = loadHomePage({ files: 1 }, {
+    post: async () => ({ ok: false, msg: '扫描失败' }),
+  });
+  await obj.submitScan();
+  assert.deepEqual(calls, []);
 });
 
 test('completion is 0 on an empty library and never exceeds 100', () => {

@@ -50,6 +50,7 @@
     margin-bottom: 4px;
   }
   .config-group-head .card-title { flex: 1; }
+  .config-group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
   .config-group-arrow {
     color: var(--ink-muted); width: 14px;
     transition: transform var(--transition);

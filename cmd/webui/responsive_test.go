@@ -252,20 +252,20 @@ func TestWorkbenchRailHeader(t *testing.T) {
 	}
 }
 
-// 扫描与导入归首页：卡片、两个表单和目录锚点都必须在首页渲染。
+// 扫描与导入归首页：卡片、两个表单、可键盘操作的折叠头和目录顺序。
 func TestHomeOwnsScanImport(t *testing.T) {
 	doc := parseHTML(t, "home", renderPageContent(t, "home"))
-	ids := map[string]*html.Node{}
-	railTarget := false
+	var card *html.Node
+	var targets []string
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
 		if n.Type == html.ElementNode {
 			for _, a := range n.Attr {
-				if a.Key == "id" {
-					ids[a.Val] = n
+				if a.Key == "id" && a.Val == "home-scan" {
+					card = n
 				}
-				if a.Key == "data-target" && a.Val == "home-scan" {
-					railTarget = true
+				if a.Key == "data-target" && n.Data == "a" {
+					targets = append(targets, a.Val)
 				}
 			}
 		}
@@ -275,16 +275,57 @@ func TestHomeOwnsScanImport(t *testing.T) {
 	}
 	walk(doc)
 
-	if ids["home-scan"] == nil || !hasClass(ids["home-scan"], "config-group") {
-		t.Error("home: #home-scan is missing or not a config-group card")
+	if card == nil || !hasClass(card, "config-group") {
+		t.Fatal("home: #home-scan is missing or not a config-group card")
 	}
-	for _, id := range []string{"scan-form", "import-form"} {
-		if ids[id] == nil {
-			t.Errorf("home: missing #%s", id)
+
+	ids := map[string]*html.Node{}
+	var head *html.Node
+	var scan func(*html.Node)
+	scan = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			if hasClass(n, "config-group-head") {
+				head = n
+			}
+			for _, a := range n.Attr {
+				if a.Key == "id" {
+					ids[a.Val] = n
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			scan(c)
 		}
 	}
-	if !railTarget {
-		t.Error("home: section rail does not link to home-scan")
+	scan(card)
+
+	for _, id := range []string{"scan-form", "import-form", "home-scan-body"} {
+		if ids[id] == nil {
+			t.Errorf("home: #%s is not inside #home-scan", id)
+		}
+	}
+	if head == nil {
+		t.Fatal("home: #home-scan has no config-group-head")
+	}
+	headAttrs := map[string]string{}
+	for _, a := range head.Attr {
+		headAttrs[a.Key] = a.Val
+	}
+	for key, want := range map[string]string{
+		"role":                   "button",
+		"tabindex":               "0",
+		"aria-controls":          "home-scan-body",
+		":aria-expanded":         "!collapsed",
+		"@keydown.enter.prevent": "toggle()",
+		"@keydown.space.prevent": "toggle()",
+	} {
+		if headAttrs[key] != want {
+			t.Errorf("home: scan head %s = %q, want %q", key, headAttrs[key], want)
+		}
+	}
+
+	if got := strings.Join(targets, ","); got != "home-overview,home-progress,home-scan,home-workflows" {
+		t.Errorf("home: rail order = %s", got)
 	}
 }
 
