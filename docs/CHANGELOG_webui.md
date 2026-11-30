@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.3.0] - 2026-11-30
+
+### Changed / 变更
+
+- The sticky page header retracts upward when scrolling down `.main` to free viewport space and re-enters in a compact state on upward scroll, shifting the config sidebar top offset in sync.
+- 吸顶页头在 `.main` 向下滚动时向上收起以让出内容空间，向上回滚时以紧凑态浮现，配置页左侧目录同步调整顶部偏移。
+
 ## [6.2.0] - 2026-11-30
 
 ### Changed / 变更

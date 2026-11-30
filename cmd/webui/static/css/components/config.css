@@ -187,7 +187,9 @@
     padding: 12px 8px;
     max-height: calc(100vh - 120px);
     overflow-y: auto;
+    transition: top 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   }
+  .main.header-hidden .config-layout .dir-sidebar { top: 20px; }
   .config-nav { display: flex; flex-direction: column; gap: 2px; }
   .config-nav-item {
     display: flex; align-items: center; gap: 8px;

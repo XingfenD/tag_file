@@ -81,10 +81,10 @@
   .stat-card:nth-child(4) { animation-delay: 0.26s; }
 
   /* ── Page Title Fade ── */
+  /* 只过渡透明度：不能用带 transform 的 revealUp + forwards，否则会锁死滚动隐藏时的位移。 */
   .page-header {
     opacity: 0;
-    animation: revealUp 0.4s ease forwards;
-    animation-delay: 0.03s;
+    animation: fadeIn 0.3s ease forwards;
   }
 }
 
@@ -92,6 +92,7 @@
 @media (prefers-reduced-motion: reduce) {
   /* revealUp 家族的基线都是 opacity:0，关掉动画时必须同时把可见性钉回来 */
   .card, .stat-card, .page-header, .page-title, .dir-sidebar, .tag-content-panel, .stage-panel, .tag-panel { opacity: 1; animation: none; }
+  .page-header, .page-title, .config-layout .dir-sidebar { transition: none; }
   .toast, .toast-leaving { animation: none; }
   .stage-media { opacity: 1; }
   .toast-progress { display: none; }

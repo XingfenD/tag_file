@@ -74,4 +74,69 @@
       }
     });
   });
+
+  bindHeaderScroll();
 })();
+
+/* ── 顶栏滚动让位状态机 ──
+   向下滚动超过 hideAt 时收出视口让出内容空间；向上回滚时以紧凑态浮现，
+   回到顶部附近恢复完整标题栏。带死区防抖，触底回弹与聚焦内部时不误隐。 */
+function computeHeaderMotion(prevY, nextY, prevHidden, opts) {
+  opts = opts || {};
+  var compactAt = opts.compactAt != null ? opts.compactAt : 16;
+  var hideAt = opts.hideAt != null ? opts.hideAt : 56;
+  var threshold = opts.deltaThreshold != null ? opts.deltaThreshold : 6;
+  var y = Math.max(0, nextY || 0);
+
+  if (y <= compactAt) {
+    return { compact: false, hidden: false, nextPrevY: y };
+  }
+  if (opts.focusWithin) {
+    return { compact: true, hidden: false, nextPrevY: y };
+  }
+
+  var delta = y - (prevY || 0);
+  if (Math.abs(delta) < threshold) {
+    return { compact: true, hidden: !!prevHidden, nextPrevY: prevY || 0 };
+  }
+  if (delta > 0) {
+    return { compact: true, hidden: y > hideAt, nextPrevY: y };
+  }
+  if (opts.atBottom) {
+    return { compact: true, hidden: !!prevHidden, nextPrevY: y };
+  }
+  return { compact: true, hidden: false, nextPrevY: y };
+}
+
+function bindHeaderScroll() {
+  var main = document.querySelector('.main');
+  var header = main ? main.querySelector('.page-header') : null;
+  if (!main || !header) return;
+
+  var prevY = Math.max(0, main.scrollTop || 0);
+  var hidden = false;
+  var ticking = false;
+
+  function update() {
+    ticking = false;
+    var y = main.scrollTop || 0;
+    var atBottom = main.scrollHeight > main.clientHeight &&
+      (y + main.clientHeight >= main.scrollHeight - 4);
+    var focusWithin = !!(header.matches && header.matches(':focus-within'));
+    var state = computeHeaderMotion(prevY, y, hidden, {
+      atBottom: atBottom,
+      focusWithin: focusWithin
+    });
+    prevY = state.nextPrevY;
+    hidden = state.hidden;
+    header.classList.toggle('is-compact', state.compact);
+    header.classList.toggle('is-hidden', state.hidden);
+    main.classList.toggle('header-hidden', state.hidden);
+  }
+
+  main.addEventListener('scroll', function () {
+    if (ticking) return;
+    ticking = true;
+    (window.requestAnimationFrame || function (fn) { fn(); })(update);
+  }, { passive: true });
+}

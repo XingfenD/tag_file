@@ -237,7 +237,7 @@
   }
 
   /* Page Header Bar：标题在左，页面级操作/计数/搜索框从右侧插槽进来。
-     收紧后的内边距把首屏竖向空间还给内容；吸顶与玻璃底仍在同一层。 */
+     向下滚动时平滑收出视口让出内容空间，向上微回滚时以紧凑态浮现。 */
   .page-header {
     display: flex;
     align-items: center;
@@ -253,6 +253,25 @@
     -webkit-backdrop-filter: blur(var(--glass-blur));
     border-bottom: 1px solid var(--border);
     border-radius: var(--radius);
+    transition:
+      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.22s ease,
+      padding 0.22s ease,
+      box-shadow 0.22s ease,
+      border-color 0.22s ease;
+    will-change: transform, opacity;
+  }
+
+  .page-header.is-compact {
+    padding: 8px 16px;
+    box-shadow: var(--glass-shadow-hover);
+    border-color: var(--glass-border-hover);
+  }
+
+  .page-header.is-hidden {
+    transform: translateY(calc(-100% - 20px));
+    opacity: 0;
+    pointer-events: none;
   }
 
   .page-title {
@@ -264,6 +283,11 @@
     color: var(--ink);
     letter-spacing: 0.4px;
     margin: 0;
+    transition: font-size 0.22s ease;
+  }
+
+  .page-header.is-compact .page-title {
+    font-size: var(--text-xl);
   }
 
   .page-header-actions {
@@ -478,6 +502,7 @@
     .main { padding: 16px; }
     /* 固定的汉堡按钮浮在吸顶标题左上，标题文字让出它的位置 */
     .page-header { padding: 14px 16px 10px 56px; }
+    .page-header.is-compact { padding: 10px 14px 8px 56px; }
     .page-title { font-size: var(--text-xl); }
 
     /* 详情页脱离 100vh 硬高度：纵向堆叠，主区恢复自然滚动 */
