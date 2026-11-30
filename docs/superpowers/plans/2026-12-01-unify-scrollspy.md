@@ -15,7 +15,7 @@
 - Preserve the current root margins exactly: section rails `-80px 0px -65% 0px`; config `-96px 0px -60% 0px`.
 - Preserve `active` / `activeNav` names and the `jump` / `jumpTo` behavior.
 - Config dirty dots (`groupDirty`) and invalid badges (`groupInvalidCount`) are not part of the scrollspy and must not move.
-- No visual, markup, or CSS changes. No version bump or changelog entry.
+- No visual, markup, or CSS changes. Per `AGENTS.md`, any final merge/release touching `cmd/webui/` should update `docs/CHANGELOG_webui.md` and `WebuiVersion`.
 - Every new JS file must be loaded by exactly one template (`scripts/check_frontend.sh`).
 
 ## Review Focus
@@ -107,11 +107,11 @@ Create `cmd/webui/static/js/core/scrollspy.js`:
    ═══════════════════════════════════════════ */
 
 function observeSections(targets, rootMargin, onActive) {
-  if (typeof IntersectionObserver === 'undefined') return function () {};
+  if (typeof IntersectionObserver === 'undefined' || !targets || !targets.length) return function () {};
 
   var observer = new IntersectionObserver(function (entries) {
     entries.forEach(function (en) {
-      if (en.isIntersecting) onActive(en.target.id);
+      if (en.isIntersecting && en.target && en.target.id) onActive(en.target.id);
     });
   }, { rootMargin: rootMargin });
 
@@ -158,7 +158,7 @@ git commit -m "feat(webui): add a shared section scrollspy"
 
 - [ ] **Step 1: Update the test**
 
-In `tests/js/section_nav.test.mjs`, load both scripts:
+In `tests/js/section_nav.test.mjs`, update `loadComponents` to load both scripts:
 
 ```js
 loadCore(['scrollspy.js', 'components.js'], { ... });
@@ -171,8 +171,7 @@ const instances = [];
 function Observer(cb) {
   this.cb = cb;
   this.targets = [];
-  this.observed = (el) => this.targets.push(el);
-  this.observe = this.observed;
+  this.observe = (el) => this.targets.push(el);
   this.disconnect = () => { this.disconnected = true; };
   instances.push(this);
 }
@@ -362,6 +361,7 @@ Expected: FAIL because `observeCards` still constructs its own observer.
 In `cmd/webui/static/js/pages/config/main.js`:
 
 - Replace `navObserver: null,` with `disconnectNav: null,`.
+- Add `destroy: function() { if (this.disconnectNav) this.disconnectNav(); },` for symmetric teardown.
 - Replace the body of `observeCards`:
 
 ```js
@@ -417,7 +417,7 @@ node --test tests/js/*.test.mjs
 bash scripts/check_frontend.sh
 ```
 
-Expected: all green; JS count 130 + the new scrollspy/config tests.
+Expected: all green; JS count 132 (129 baseline + 3 new scrollspy/config tests).
 
 - [ ] **Step 4: No commit unless verification required a fix**
 
