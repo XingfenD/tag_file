@@ -87,7 +87,7 @@ document.addEventListener('alpine:init', function() {
       schemaLoadError: '',
       blocks: [],
       activeNav: '',
-      navObserver: null,
+      disconnectNav: null,
       filter: '',
 
       init: function() {
@@ -128,16 +128,16 @@ document.addEventListener('alpine:init', function() {
 
       observeCards: function() {
         var self = this;
-        if (!('IntersectionObserver' in window)) return;
-        if (this.navObserver) this.navObserver.disconnect();
-        this.navObserver = new IntersectionObserver(function(entries) {
-          entries.forEach(function(en) {
-            if (en.isIntersecting) self.activeNav = en.target.id;
-          });
-        }, { rootMargin: '-96px 0px -60% 0px' });
-        document.querySelectorAll('.config-group, #config-card-export').forEach(function(el) {
-          self.navObserver.observe(el);
-        });
+        if (this.disconnectNav) this.disconnectNav();
+        this.disconnectNav = observeSections(
+          document.querySelectorAll('.config-group, #config-card-export'),
+          '-96px 0px -60% 0px',
+          function(id) { self.activeNav = id; }
+        );
+      },
+
+      destroy: function() {
+        if (this.disconnectNav) this.disconnectNav();
       },
 
       /* ── schema 加载（整页加载守卫）── */
