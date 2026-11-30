@@ -404,25 +404,29 @@ document.addEventListener('alpine:init', function() {
   });
 
   /* ── 页内目录 ──
-     锚点在模板里静态列好，组件只负责滚到目标并反向高亮当前区块。
-     IntersectionObserver 的顶部留出吸顶标题的高度。 */
+     锚点在模板里静态列好，组件只负责滚到目标并反向高亮当前区块；
+     观察与吸顶留白由 core/scrollspy.js 统一处理。 */
   Alpine.data('sectionNav', function() {
     return {
       active: '',
+      disconnect: null,
+
       init: function() {
         var self = this;
-        var links = this.$el.querySelectorAll('[data-target]');
-        if (!('IntersectionObserver' in window)) return;
-        this.observer = new IntersectionObserver(function(entries) {
-          entries.forEach(function(en) {
-            if (en.isIntersecting) self.active = en.target.id;
-          });
-        }, { rootMargin: '-80px 0px -65% 0px' });
-        Array.prototype.forEach.call(links, function(a) {
+        var targets = [];
+        Array.prototype.forEach.call(this.$el.querySelectorAll('[data-target]'), function(a) {
           var el = document.getElementById(a.getAttribute('data-target'));
-          if (el) self.observer.observe(el);
+          if (el) targets.push(el);
+        });
+        this.disconnect = observeSections(targets, '-80px 0px -65% 0px', function(id) {
+          self.active = id;
         });
       },
+
+      destroy: function() {
+        if (this.disconnect) this.disconnect();
+      },
+
       jump: function(id) {
         var el = document.getElementById(id);
         if (!el) return;

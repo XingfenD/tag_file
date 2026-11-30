@@ -7,7 +7,7 @@ import { loadCore } from './helpers.mjs';
 function loadComponents(stubs = {}) {
   let initCb;
   const components = {};
-  loadCore(['components.js'], {
+  loadCore(['scrollspy.js', 'components.js'], {
     Alpine: { data: (name, factory) => { components[name] = factory; } },
     ...stubs,
     document: {
@@ -41,21 +41,24 @@ test('sectionNav.jump activates the link and scrolls its target into view', () =
   assert.equal(calls.length, 1);
 });
 
-test('sectionNav.init observes every rail target', () => {
-  const observed = [];
+test('sectionNav.init observes existing rail targets and stops on destroy', () => {
+  const instances = [];
   const links = [
     { getAttribute: () => 'home-overview' },
+    { getAttribute: () => 'missing' },
     { getAttribute: () => 'home-progress' },
   ];
   function Observer(cb) {
     this.cb = cb;
-    this.observe = (el) => observed.push(el);
-    this.disconnect = () => {};
+    this.targets = [];
+    this.observe = (el) => this.targets.push(el);
+    this.disconnect = () => { this.disconnected = true; };
+    instances.push(this);
   }
   const { components } = loadComponents({
     document: {
       addEventListener: () => {},
-      getElementById: (id) => ({ id }),
+      getElementById: (id) => (id === 'missing' ? null : { id }),
     },
     window: { IntersectionObserver: Observer },
     IntersectionObserver: Observer,
@@ -64,8 +67,11 @@ test('sectionNav.init observes every rail target', () => {
   const nav = components.sectionNav();
   nav.$el = { querySelectorAll: () => links };
   nav.init();
-  assert.deepEqual(observed.map((el) => el.id), ['home-overview', 'home-progress']);
+  assert.deepEqual(instances[0].targets.map((el) => el.id), ['home-overview', 'home-progress']);
 
-  nav.observer.cb([{ isIntersecting: true, target: { id: 'home-progress' } }]);
+  instances[0].cb([{ isIntersecting: true, target: { id: 'home-progress' } }]);
   assert.equal(nav.active, 'home-progress');
+
+  nav.destroy();
+  assert.equal(instances[0].disconnected, true);
 });
