@@ -286,8 +286,8 @@
   .page-title a:hover { color: var(--accent); }
 
   /* ── File Detail Layout ── */
-  /* 左右分栏原语：左栏定宽 + 右内容自适应。页面只加自己的修饰类
-     （.detail-layout 撑满视口、.config-layout 顶对齐），不再各写一份 flex。 */
+  /* 左右分栏原语：左栏定宽 + 右内容自适应；.detail-layout 撑满视口、
+     .config-layout 顶对齐，各自只留修饰声明。 */
   .split-layout {
     display: flex;
     gap: 20px;
@@ -308,15 +308,15 @@
     flex-direction: column;
   }
 
-  /* 工作台撑满标题以下的高度：flex:1 由标题的实际高决定，不再手算 100vh 减常量。 */
+  /* 工作台撑满标题以下的高度：flex:1 由标题的实际高决定，不依赖 100vh 常量。 */
   .detail-layout {
     flex: 1;
     align-items: stretch;
   }
 
   /* 面板配方住 card.css（挂 .panel）；这里只留布局差异。
-     入场动画是面板级的：与 .card/.tag-content-panel 同一条 revealUp 配方——
-     行级列表不再挂全局入场动画，面板是首屏唯一需要揭示的一层。 */
+     入场动画只属于面板：与 .card/.tag-content-panel 同一条 revealUp 配方，
+     行级列表不挂全局动画，面板是首屏唯一需要揭示的一层。 */
   .dir-sidebar {
     width: var(--dir-sidebar-w, 240px);
     flex-shrink: 0;

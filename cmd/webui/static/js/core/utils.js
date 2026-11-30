@@ -99,15 +99,12 @@ function encodePath(path) {
   return path.split('/').map(function(s) { return encodeURIComponent(s); }).join('/');
 }
 
-/* ── AI 状态徽章（跨页共享的唯一一份映射） ──
-   详情页/侧栏徽章与文件树行内状态共用同一 badgeClass + label：配色唯一来源是
-   tags.css 的 badge-ai-*（.tree-status 只出尺寸），四个状态只写一次——往表里加
-   一个状态，两处页面同时生效，不必再在三个 switch 之间手工配对（class 配了、
-   label 漏了会静默渲染出空徽章）。
-   状态缺失（ai_status 是 omitempty，即从未识别过）或表里没有的值一律返回
-   null/''，调用方据此「不渲染徽章」——不发明第五种状态。 */
-/* 任务状态与文件 AI 状态共用一份元数据：同一个 key 的徽章配色与文案只定义
-   一次，页面不再各抄一份 map。queued/done 属于任务维度，AI 维度只认后四个。 */
+/* ── 状态徽章（跨页共享的唯一一份映射） ──
+   任务状态与文件 AI 状态共用同一 badgeClass + label：配色唯一来源是 tags.css 的
+   badge-ai-*（.tree-status 只出尺寸），每个状态只写一次，详情页/侧栏/文件树同时
+   生效。queued/done 属于任务维度，AI 维度只认后四个。
+   状态缺失（ai_status 是 omitempty，即从未识别过）或表里没有的值一律返回 null/''，
+   调用方据此「不渲染徽章」——不发明第五种状态。 */
 var STATUS_META = {
   queued:   { label: '排队中',   badgeClass: 'badge-ai-pending' },
   running:  { label: '识别中',   badgeClass: 'badge-ai-running' },

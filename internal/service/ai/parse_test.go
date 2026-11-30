@@ -284,7 +284,7 @@ func TestParseSuggestions_RepairsElementBrackets(t *testing.T) {
 }
 
 // spec 只要 category/tag/value 三个字段: 描述与置信度一律丢弃。丢弃的方式是「看不见」
-// 而不是「报错」—— 模型自己加戏是常态, 加字段不该让整次识别失败, 所以现在也没有开
+// 而不是「报错」—— 模型自己加戏是常态, 加字段不该让整次识别失败, 因此没有开
 // DisallowUnknownFields。这几条负向断言把该行为钉住: 将来谁改成严格解码, 这里先红。
 func TestParseSuggestions_IgnoresUnknownFieldsAndMissingValue(t *testing.T) {
 	want := []RawTag{{Category: "场景内容", Tag: "海滩", Value: "日落"}}
