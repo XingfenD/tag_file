@@ -59,7 +59,6 @@ test('bindHeaderScroll writes the progress variable and never hides the header',
   assert.equal(scrollListeners.length, 1);
   assert.equal(props['--header-progress'], '0.0000');
 
-  // 标题块行程 = 55 + 16 = 71px，滚到这里动画正好收满。
   mainEl.scrollTop = 35.5;
   scrollListeners[0]();
   assert.ok(Math.abs(parseFloat(props['--header-progress']) - 0.5) < 1e-4);
@@ -91,7 +90,7 @@ test('bindHeaderScroll leaves workbench rail headers alone', () => {
   assert.equal(wrote, false);
 });
 
-// 短页面只有几十像素可滚：滚到底必须收满，而不是卡在中间宽度。
+// 可滚距离不足一个行程时，范围取可滚距离。
 test('headerScrollRange shrinks to the available scroll distance', () => {
   const s = loadSidebar();
 

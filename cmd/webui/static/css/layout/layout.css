@@ -234,11 +234,13 @@
     padding: 32px 40px;
     overflow-y: auto;
     transition: background var(--transition);
+    /* 目录栏吸顶位置：与收缩后的标题块底部保持固定间距。
+       在 .main 上求值才能读到 --header-progress。 */
+    --rail-sticky-top: calc(70px - 10px * var(--header-progress, 0));
   }
 
   /* Page Header Bar：标题在左，页面级操作/计数/搜索框从右侧插槽进来。
-     滚动位置经 --header-progress（0..1）连续插值内边距、字号与间距；
-     标题始终吸顶可见，没有隐藏档位。 */
+     滚动位置经 --header-progress（0..1）连续插值内边距、字号与间距。 */
   .page-header {
     --hp: var(--header-progress, 0);
     --rail-w: var(--dir-sidebar-w, var(--rail-default));
@@ -331,7 +333,7 @@
   }
 
   /* 工作台：标题占左栏顶部一格，右面板跨两行，右上角不留空洞。
-     列宽仍由 --dir-sidebar-w 决定，拖拽把手只是换了网格列。 */
+     列宽由 --dir-sidebar-w 决定。 */
   .split-layout.workbench-layout {
     display: grid;
     grid-template-columns: var(--dir-sidebar-w, var(--rail-default)) 5px minmax(0, 1fr);
@@ -446,7 +448,7 @@
      窄屏整页堆叠时目录没有落点，和配置目录一起隐藏。 */
   .section-nav {
     position: sticky;
-    top: calc(70px - 10px * var(--header-progress, 0));
+    top: var(--rail-sticky-top, 70px);
     align-self: flex-start;
   }
   .section-nav-list { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; }
@@ -458,7 +460,7 @@
   }
   .section-nav-item:hover { background: var(--accent-bg); }
   .section-nav-item.active { background: var(--accent-bg); color: var(--accent); }
-  .page-layout [data-section] { scroll-margin-top: 96px; }
+  .page-layout [data-section] { scroll-margin-top: var(--section-scroll-margin); }
 
   .dimmed { color: var(--ink-muted) !important; opacity: 0.5; }
 

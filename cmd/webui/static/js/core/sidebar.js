@@ -79,8 +79,7 @@
 })();
 
 /* ── 顶栏滚动进度 ──
-   滚动位置映射成 0..1 的连续进度，写在 .main 的 --header-progress 上；
-   页面标题栏用 calc() 直接插值内边距、字号与间距，始终可见，不设状态档位。 */
+   把滚动位置映射成 0..1 的 --header-progress，标题栏据此插值宽度、内边距与字号。 */
 var HEADER_SCROLL_RANGE = 80;
 
 function headerProgress(scrollTop, range) {

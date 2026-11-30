@@ -404,7 +404,7 @@ document.addEventListener('alpine:init', function() {
   });
 
   /* ── 页内目录 ──
-     锚点在模板里静态列好，组件只负责滚到目标并反高点亮当前区块。
+     锚点在模板里静态列好，组件只负责滚到目标并反向高亮当前区块。
      IntersectionObserver 的顶部留出吸顶标题的高度。 */
   Alpine.data('sectionNav', function() {
     return {
