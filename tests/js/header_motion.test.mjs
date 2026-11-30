@@ -33,7 +33,7 @@ test('bindHeaderScroll writes the progress variable and never hides the header',
   const scrollListeners = [];
   let classToggles = 0;
 
-  const headerEl = { matches: () => false, classList: { toggle: () => { classToggles++; } } };
+  const headerEl = { matches: () => false, classList: { contains: () => false, toggle: () => { classToggles++; } } };
   const mainEl = {
     scrollTop: 0,
     scrollHeight: 1000,
@@ -60,4 +60,22 @@ test('bindHeaderScroll writes the progress variable and never hides the header',
   scrollListeners[0]();
   assert.equal(parseFloat(props['--header-progress']), 1);
   assert.equal(classToggles, 0, 'the continuous header must not toggle state classes');
+});
+
+// 工作台的标题已经固定在目录栏顶部，没有整页滚动可跟随。
+test('bindHeaderScroll leaves workbench rail headers alone', () => {
+  const listeners = [];
+  let wrote = false;
+  const headerEl = { classList: { contains: (c) => c === 'page-header--rail' } };
+  const mainEl = {
+    scrollTop: 40,
+    querySelector: () => headerEl,
+    addEventListener: (evt, fn) => listeners.push(fn),
+    style: { setProperty: () => { wrote = true; } },
+  };
+
+  loadSidebar({ document: { querySelector: (sel) => (sel === '.main' ? mainEl : null) } });
+
+  assert.equal(listeners.length, 0);
+  assert.equal(wrote, false);
 });

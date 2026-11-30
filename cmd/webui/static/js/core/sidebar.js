@@ -96,6 +96,7 @@ function bindHeaderScroll() {
   var main = document.querySelector('.main');
   var header = main ? main.querySelector('.page-header') : null;
   if (!main || !header) return;
+  if (header.classList.contains('page-header--rail')) return;
 
   var ticking = false;
 
