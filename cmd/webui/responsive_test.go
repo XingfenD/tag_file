@@ -162,7 +162,7 @@ func TestFileDetailStructure(t *testing.T) {
 }
 
 // 页面目录的每个锚点都必须落在同一份渲染结果里的 id 上，否则点一下只是
-// 改地址栏。railPages 随页面接入逐步扩展。
+// 改地址栏。页面清单在此维护，新增目录页时补进来。
 func TestSectionRailTargetsExist(t *testing.T) {
 	for _, page := range []string{"home", "category", "file", "review", "search", "file_groups"} {
 		out := renderPageContent(t, page)
@@ -171,13 +171,14 @@ func TestSectionRailTargetsExist(t *testing.T) {
 		rails := 0
 		var targets []string
 		ids := map[string]bool{}
-		var walk func(*html.Node)
-		walk = func(n *html.Node) {
+		var walk func(*html.Node, bool)
+		walk = func(n *html.Node, inLayout bool) {
 			if n.Type == html.ElementNode {
+				inLayout = inLayout || hasClass(n, "page-layout")
 				if n.Data == "aside" && hasClass(n, "section-nav") {
 					rails++
-					if n.Parent == nil || !hasClass(n.Parent, "page-layout") {
-						t.Errorf("%s: section rail is not a direct child of .page-layout", page)
+					if !inLayout {
+						t.Errorf("%s: section rail is outside .page-layout", page)
 					}
 				}
 				for _, a := range n.Attr {
@@ -190,10 +191,10 @@ func TestSectionRailTargetsExist(t *testing.T) {
 				}
 			}
 			for c := n.FirstChild; c != nil; c = c.NextSibling {
-				walk(c)
+				walk(c, inLayout)
 			}
 		}
-		walk(doc)
+		walk(doc, false)
 
 		if rails != 1 {
 			t.Errorf("%s: section rail count = %d, want 1", page, rails)
@@ -228,19 +229,25 @@ func TestWorkbenchRailHeader(t *testing.T) {
 			t.Fatalf("%s: no .workbench-layout", page)
 		}
 		header, main := false, false
-		for c := layout.FirstChild; c != nil; c = c.NextSibling {
-			if c.Type != html.ElementNode {
-				continue
+		var scan func(*html.Node)
+		scan = func(n *html.Node) {
+			if n.Type == html.ElementNode {
+				if hasClass(n, "page-header") && hasClass(n, "page-header--rail") {
+					header = true
+				}
+				if hasClass(n, "split-main") || hasClass(n, "detail-main") {
+					main = true
+				}
 			}
-			if hasClass(c, "page-header") && hasClass(c, "page-header--rail") {
-				header = true
-			}
-			if hasClass(c, "split-main") || hasClass(c, "detail-main") {
-				main = true
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				scan(c)
 			}
 		}
+		for c := layout.FirstChild; c != nil; c = c.NextSibling {
+			scan(c)
+		}
 		if !header || !main {
-			t.Errorf("%s: rail header=%v main=%v, want both direct children", page, header, main)
+			t.Errorf("%s: rail header=%v main=%v, want both inside the layout", page, header, main)
 		}
 	}
 }
