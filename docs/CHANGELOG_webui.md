@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.0] - 2026-11-30
+
+### Added / 新增
+
+- Every page now has a section-directory rail; the sticky header narrows to the rail width as the page scrolls, and the tag and file-detail workbenches seat the title in the rail column so the main panel starts at the top.
+- 每个页面新增页内目录栏；吸顶标题随滚动收窄到目录栏宽度，标签页与文件详情工作台把标题放进目录栏顶部，主面板从顶部铺满。
+
 ## [6.3.1] - 2026-11-30
 
 ### Fixed / 修复
