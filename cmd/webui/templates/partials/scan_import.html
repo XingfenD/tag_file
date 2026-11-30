@@ -1,0 +1,34 @@
+{{define "scanImport"}}
+<div class="card config-group" id="home-scan" data-section
+     x-data="configGroup({ id: 'home-scan', key: 'tagfile_home_scan_collapsed', startCollapsed: true })">
+    <div class="config-group-head" @click="toggle()">
+        <span class="config-group-arrow" x-html="collapsed ? iconHtml('chevron-right') : iconHtml('chevron-down')"></span>
+        <h3 class="card-title">扫描与导入</h3>
+    </div>
+    <div class="config-group-body" x-cloak :class="{'is-collapsed': collapsed, 'clipping': clipBody}"
+         :inert="collapsed"
+         @transitionrun="clipBodyRun($event, $el)" @transitionend="clipBodyEnd($event, $el)"
+         @transitioncancel="clipBody = false">
+        <div class="config-group-inner">
+            <form id="scan-form" class="form-row mt-md" @submit.prevent="submitScan()">
+                <div class="form-group">
+                    <input name="dir" x-model="scanDir" placeholder="留空为当前目录" class="input-w-xl">
+                </div>
+                <button type="submit" class="btn btn-primary" :disabled="scanning" x-text="scanning ? '扫描中...' : '扫描'"></button>
+            </form>
+            <form id="import-form" enctype="multipart/form-data" class="form-row mt-md" @submit.prevent="submitImport($el)">
+                <div class="form-group">
+                    <div class="toolbar">
+                        <input type="text" name="path" id="import-path" x-model="importPath" placeholder="E:\path\to\file.pdf" class="input-w-xl">
+                        <label class="btn btn-default cursor-pointer">
+                            <input type="file" name="file" id="import-file" class="d-none" @change="onFilePicked">
+                            浏览
+                        </label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" :disabled="importing" x-text="importing ? '导入中...' : '导入'"></button>
+            </form>
+        </div>
+    </div>
+</div>
+{{end}}

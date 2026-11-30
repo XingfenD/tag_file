@@ -251,3 +251,39 @@ func TestWorkbenchRailHeader(t *testing.T) {
 		}
 	}
 }
+
+// 扫描与导入归首页：卡片、两个表单和目录锚点都必须在首页渲染。
+func TestHomeOwnsScanImport(t *testing.T) {
+	doc := parseHTML(t, "home", renderPageContent(t, "home"))
+	ids := map[string]*html.Node{}
+	railTarget := false
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			for _, a := range n.Attr {
+				if a.Key == "id" {
+					ids[a.Val] = n
+				}
+				if a.Key == "data-target" && a.Val == "home-scan" {
+					railTarget = true
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+
+	if ids["home-scan"] == nil || !hasClass(ids["home-scan"], "config-group") {
+		t.Error("home: #home-scan is missing or not a config-group card")
+	}
+	for _, id := range []string{"scan-form", "import-form"} {
+		if ids[id] == nil {
+			t.Errorf("home: missing #%s", id)
+		}
+	}
+	if !railTarget {
+		t.Error("home: section rail does not link to home-scan")
+	}
+}

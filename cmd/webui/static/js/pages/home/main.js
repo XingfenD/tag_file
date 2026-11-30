@@ -14,9 +14,18 @@ document.addEventListener('alpine:init', function() {
       running: '-',
       error: '',
 
-      /* 首页只取一次 /api/stats：聚合数与文件树无关，拉全树再递归计数
-         会把首屏成本绑在库的大小上。 */
-      init: async function() {
+      scanDir: '',
+      scanning: false,
+      importing: false,
+      importPath: '',
+
+      /* 首页只看 /api/stats 的聚合数：拉全树再递归计数会把首屏成本绑在库的
+         大小上；扫描/导入成功后也只重取这一个接口。 */
+      init: function() {
+        return this.refreshStats();
+      },
+
+      refreshStats: async function() {
         try {
           var data = await API.get('/api/stats');
           if (!data || !data.ok || !data.stats) {
@@ -45,6 +54,38 @@ document.addEventListener('alpine:init', function() {
         this.configs = '?';
         this.pending = '?';
         this.running = '?';
+      },
+
+      submitScan: async function() {
+        if (this.scanning) return;
+        this.scanning = true;
+        try {
+          var data = await API.post('/api/files/scan', { dir: this.scanDir });
+          if (reportResult(data, '', '')) this.refreshStats();
+        } catch (e) {
+          API.onError(e);
+        } finally {
+          this.scanning = false;
+        }
+      },
+
+      onFilePicked: function(evt) {
+        var f = evt.target.files[0];
+        this.importPath = f ? f.name : '';
+      },
+
+      submitImport: async function(form) {
+        if (this.importing || !form) return;
+        this.importing = true;
+        try {
+          var r = await fetch('/api/files/import', { method: 'POST', body: new FormData(form) });
+          var data = await r.json();
+          if (reportResult(data, '', '')) this.refreshStats();
+        } catch (e) {
+          API.onError(e);
+        } finally {
+          this.importing = false;
+        }
       },
 
       completionPct: function() {

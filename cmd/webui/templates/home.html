@@ -5,6 +5,7 @@
     {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
         (dict "ID" "home-overview" "Label" "概览")
         (dict "ID" "home-progress" "Label" "打标完成度")
+        (dict "ID" "home-scan" "Label" "扫描与导入")
         (dict "ID" "home-workflows" "Label" "常用工作流")))}}
     <div class="split-main">
     <div class="stats" id="home-overview" data-section>
@@ -43,10 +44,12 @@
         <div class="text-muted fs-sm" x-show="error" x-text="error"></div>
     </div>
 
+    {{template "scanImport"}}
+
     <div class="card" id="home-workflows" data-section>
         <h3 class="card-title">常用工作流</h3>
         <div class="workflow-grid mt-md">
-            <a class="workflow-card" href="/files">
+            <a class="workflow-card" href="#home-scan">
                 {{template "icon" (dict "Name" "folder")}}
                 <span class="workflow-name">扫描目录</span>
                 <span class="workflow-hint">把工作区里的新文件加入索引</span>
