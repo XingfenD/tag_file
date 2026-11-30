@@ -4,24 +4,10 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ## [6.4.0] - 2026-11-30
 
-### Added / 新增
-
-- Every page now has a section-directory rail; the sticky header narrows to the rail width as the page scrolls, and the tag and file-detail workbenches seat the title in the rail column so the main panel starts at the top.
-- 每个页面新增页内目录栏；吸顶标题随滚动收窄到目录栏宽度，标签页与文件详情工作台把标题放进目录栏顶部，主面板从顶部铺满。
-
-## [6.3.1] - 2026-11-30
-
-### Fixed / 修复
-
-- The page header now stays visible and interpolates its padding and title size continuously with scroll progress instead of switching between full, compact and hidden states.
-- 页头保持可见，内边距与标题字号随滚动进度连续插值，不再在完整、紧凑、隐藏三档之间切换。
-
-## [6.3.0] - 2026-11-30
-
 ### Changed / 变更
 
-- The sticky page header retracts upward when scrolling down `.main` to free viewport space and re-enters in a compact state on upward scroll, shifting the config sidebar top offset in sync.
-- 吸顶页头在 `.main` 向下滚动时向上收起以让出内容空间，向上回滚时以紧凑态浮现，配置页左侧目录同步调整顶部偏移。
+- Every page now has a section-directory rail; the page header stays visible and shrinks continuously with scroll from the content width to the rail width, completing exactly when the content top reaches the header's original top, and the tag and file-detail workbenches seat the title in the rail column.
+- 每个页面新增页内目录栏；吸顶页头始终可见，随滚动从内容宽度连续收窄到目录栏宽度，并在内容顶部到达原标题栏顶部时恰好收满；标签页与文件详情工作台把标题放进目录栏顶部。
 
 ## [6.2.0] - 2026-11-30
 
