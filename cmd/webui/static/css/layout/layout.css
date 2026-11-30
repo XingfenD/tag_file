@@ -327,6 +327,29 @@
     align-items: stretch;
   }
 
+  /* 工作台：标题占左栏顶部一格，右面板跨两行，右上角不留空洞。
+     列宽仍由 --dir-sidebar-w 决定，拖拽把手只是换了网格列。 */
+  .split-layout.workbench-layout {
+    display: grid;
+    grid-template-columns: var(--dir-sidebar-w, 240px) 5px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 0;
+    align-items: stretch;
+  }
+  .workbench-layout > .page-header--rail {
+    grid-column: 1; grid-row: 1;
+    position: static;
+    width: auto;
+    margin: 0 0 12px;
+    padding: 10px 14px;
+  }
+  .workbench-layout > .page-header--rail .page-title { font-size: var(--text-lg); }
+  .workbench-layout > .dir-sidebar { grid-column: 1; grid-row: 2; width: auto; min-height: 0; }
+  .workbench-layout > .dir-resize { grid-column: 2; grid-row: 2; margin: 0; }
+  .workbench-layout > .split-main,
+  .workbench-layout > .detail-main { grid-column: 3; grid-row: 1 / -1; }
+
   /* 面板配方住 card.css（挂 .panel）；这里只留布局差异。
      入场动画只属于面板：与 .card/.tag-content-panel 同一条 revealUp 配方，
      行级列表不挂全局动画，面板是首屏唯一需要揭示的一层。 */
@@ -517,6 +540,7 @@
     .split-layout { flex-direction: column; align-items: stretch; }
     .split-layout > .split-main { width: 100%; }
     .detail-layout { flex: none; }
+    .split-layout.workbench-layout { display: flex; flex-direction: column; }
     .dir-sidebar { width: auto; max-height: 30vh; }
     .dir-resize { display: none; }
     .section-nav { display: none; }

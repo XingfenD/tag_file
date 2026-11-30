@@ -1,7 +1,6 @@
 {{define "content"}}
-<div class="page-header"><h2 class="page-title"><a href="/files">{{template "icon" (dict "Name" "arrow-left")}} 返回文件列表</a></h2></div>
-
-<div class="detail-layout split-layout" x-data="fileDetailPage({{if .Recommend}}true{{else}}false{{end}})" @keydown.window="onKeydown($event)">
+<div class="detail-layout split-layout workbench-layout" x-data="fileDetailPage({{if .Recommend}}true{{else}}false{{end}})" @keydown.window="onKeydown($event)">
+    <div class="page-header page-header--rail"><h2 class="page-title"><a href="/files">{{template "icon" (dict "Name" "arrow-left")}} 返回文件列表</a></h2></div>
     <aside class="panel dir-sidebar scroll">
         <div class="dir-header">
             {{template "sortControlsField" (dict "IdRoot" "sort" "Prefix" "tagfile_detail")}}

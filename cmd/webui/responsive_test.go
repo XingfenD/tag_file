@@ -208,3 +208,39 @@ func TestSectionRailTargetsExist(t *testing.T) {
 		}
 	}
 }
+
+// 工作台的标题不在整页顶部，而是左栏第一格；右侧面板从第一行就铺满。
+func TestWorkbenchRailHeader(t *testing.T) {
+	for _, page := range []string{"tag", "file_detail"} {
+		doc := parseHTML(t, page, renderPageContent(t, page))
+		var layout *html.Node
+		var walk func(*html.Node)
+		walk = func(n *html.Node) {
+			if n.Type == html.ElementNode && hasClass(n, "workbench-layout") {
+				layout = n
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
+			}
+		}
+		walk(doc)
+		if layout == nil {
+			t.Fatalf("%s: no .workbench-layout", page)
+		}
+		header, main := false, false
+		for c := layout.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type != html.ElementNode {
+				continue
+			}
+			if hasClass(c, "page-header") && hasClass(c, "page-header--rail") {
+				header = true
+			}
+			if hasClass(c, "split-main") || hasClass(c, "detail-main") {
+				main = true
+			}
+		}
+		if !header || !main {
+			t.Errorf("%s: rail header=%v main=%v, want both direct children", page, header, main)
+		}
+	}
+}
