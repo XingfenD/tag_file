@@ -181,15 +181,13 @@
   .config-load-guard { flex-basis: 100%; }
   .config-layout .dir-sidebar {
     position: sticky;
-    top: 84px;
+    top: calc(84px - 34px * var(--header-progress, 0));
     width: var(--dir-sidebar-w, 200px);
     flex-shrink: 0;
     padding: 12px 8px;
     max-height: calc(100vh - 120px);
     overflow-y: auto;
-    transition: top 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .main.header-hidden .config-layout .dir-sidebar { top: 20px; }
   .config-nav { display: flex; flex-direction: column; gap: 2px; }
   .config-nav-item {
     display: flex; align-items: center; gap: 8px;

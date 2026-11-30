@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.3.1] - 2026-11-30
+
+### Fixed / 修复
+
+- The page header now stays visible and interpolates its padding and title size continuously with scroll progress instead of switching between full, compact and hidden states.
+- 页头保持可见，内边距与标题字号随滚动进度连续插值，不再在完整、紧凑、隐藏三档之间切换。
+
 ## [6.3.0] - 2026-11-30
 
 ### Changed / 变更

@@ -237,8 +237,10 @@
   }
 
   /* Page Header Bar：标题在左，页面级操作/计数/搜索框从右侧插槽进来。
-     向下滚动时平滑收出视口让出内容空间，向上微回滚时以紧凑态浮现。 */
+     滚动位置经 --header-progress（0..1）连续插值内边距、字号与间距；
+     标题始终吸顶可见，没有隐藏档位。 */
   .page-header {
+    --hp: var(--header-progress, 0);
     display: flex;
     align-items: center;
     gap: 12px;
@@ -246,48 +248,25 @@
     position: sticky;
     top: 0;
     z-index: var(--z-sticky);
-    margin-bottom: 16px;
-    padding: 14px 20px 12px;
+    margin-bottom: calc(16px - 8px * var(--hp));
+    padding: calc(14px - 8px * var(--hp)) calc(20px - 6px * var(--hp)) calc(12px - 6px * var(--hp));
     background: var(--glass-bg-strong);
     backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));
     border-bottom: 1px solid var(--border);
+    border-bottom-color: color-mix(in srgb, var(--glass-border-hover) calc(var(--hp) * 100%), var(--border));
     border-radius: var(--radius);
-    transition:
-      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 0.22s ease,
-      padding 0.22s ease,
-      box-shadow 0.22s ease,
-      border-color 0.22s ease;
-    will-change: transform, opacity;
-  }
-
-  .page-header.is-compact {
-    padding: 8px 16px;
-    box-shadow: var(--glass-shadow-hover);
-    border-color: var(--glass-border-hover);
-  }
-
-  .page-header.is-hidden {
-    transform: translateY(calc(-100% - 20px));
-    opacity: 0;
-    pointer-events: none;
   }
 
   .page-title {
     flex: 1;
     min-width: 0;
     font-family: var(--font-serif);
-    font-size: var(--text-2xl);
+    font-size: calc(var(--text-2xl) - (var(--text-2xl) - var(--text-xl)) * var(--hp));
     font-weight: 700;
     color: var(--ink);
     letter-spacing: 0.4px;
     margin: 0;
-    transition: font-size 0.22s ease;
-  }
-
-  .page-header.is-compact .page-title {
-    font-size: var(--text-xl);
   }
 
   .page-header-actions {
@@ -501,9 +480,8 @@
 
     .main { padding: 16px; }
     /* 固定的汉堡按钮浮在吸顶标题左上，标题文字让出它的位置 */
-    .page-header { padding: 14px 16px 10px 56px; }
-    .page-header.is-compact { padding: 10px 14px 8px 56px; }
-    .page-title { font-size: var(--text-xl); }
+    .page-header { padding: calc(14px - 8px * var(--hp)) 16px calc(10px - 4px * var(--hp)) 56px; }
+    .page-title { font-size: calc(var(--text-xl) + 2px - 2px * var(--hp)); }
 
     /* 详情页脱离 100vh 硬高度：纵向堆叠，主区恢复自然滚动 */
     .main:has(.detail-layout) { overflow: auto; display: block; }
