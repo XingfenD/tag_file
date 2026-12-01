@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.9] - 2026-12-01
+
+### Fixed / 修复
+
+- The file page locks outer scrolling so the tree scrolls independently without the page header overlapping sticky directory rows; sticky directory rows stay near-opaque on hover instead of revealing rows underneath; hiding the current-file band inside a collapsed folder resets its offset so the sidebar scrollbar no longer overscrolls.
+- 文件管理页锁定外层滚动并让目录树独立滚动，标题栏不再遮挡吸顶目录行；吸顶目录行悬停时保持近不透明底色，不再透出下方文件行；折叠目录隐藏当前行色带时归零偏移，侧栏滚动条不再多出空白行程。
+
 ## [6.4.8] - 2026-12-01
 
 ### Changed / 变更

@@ -264,10 +264,11 @@
   }
 
   /* 有目录的页面：标题随滚动从左收窄到目录栏宽度，落在目录正上方。
-     100% 是 .main 的内容宽度，与目录左边缘同起点。 */
+     100% 是 .main 的内容宽度，与目录左边缘同起点；无目录页不吸顶，避免遮挡内部粘性树。 */
   .main:has(.dir-sidebar) .page-header:not(.page-header--rail) {
     width: calc(100% - (100% - var(--rail-w)) * var(--hp));
   }
+  .main:not(:has(.dir-sidebar)) .page-header { position: static; }
 
   .page-title {
     flex: 1;
@@ -319,12 +320,20 @@
     min-height: 0;
   }
 
-  /* When detail-layout exists, prevent .main from scrolling so inner panels scroll independently */
-  .main:has(.detail-layout) {
+  /* 工作台与文件列表页锁定外层滚动，由内部面板/树独立滚动，粘性目录行贴在各自容器顶端。 */
+  .main:has(.detail-layout),
+  .main:has(.file-page) {
     overflow: hidden;
     display: flex;
     flex-direction: column;
   }
+  .file-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .file-page > .card {
+    flex: 1; min-height: 0; margin-bottom: 0;
+    display: flex; flex-direction: column;
+  }
+  .file-page > .card:hover { transform: none; }
+  #file-tree { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
 
   /* 工作台撑满标题以下的高度：flex:1 由标题的实际高决定，不依赖 100vh 常量。 */
   .detail-layout {
@@ -539,8 +548,10 @@
     .page-header { --rail-w: 100%; padding: calc(14px - 6px * var(--hp)) 16px calc(10px - 4px * var(--hp)) 56px; }
     .page-title { font-size: calc(var(--text-xl) + 2px - 2px * var(--hp)); }
 
-    /* 详情页脱离 100vh 硬高度：纵向堆叠，主区恢复自然滚动 */
-    .main:has(.detail-layout) { overflow: auto; display: block; }
+    /* 详情页与文件列表页脱离视口锁定：纵向堆叠，主区恢复自然滚动 */
+    .main:has(.detail-layout),
+    .main:has(.file-page) { overflow: auto; display: block; }
+    .file-page, .file-page > .card, #file-tree { flex: none; overflow: visible; }
     .split-layout { flex-direction: column; align-items: stretch; }
     .split-layout > .split-main { width: 100%; }
     .detail-layout { flex: none; }

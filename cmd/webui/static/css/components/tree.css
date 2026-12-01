@@ -25,6 +25,10 @@
   }
 
   .tree-summary:hover { background: var(--accent-bg); }
+  /* 吸顶目录行 hover 时保持近不透明底，避免退回半透明的 --accent-bg 导致底下滚过的文件行透出。 */
+  .tree-dir > .tree-summary:hover {
+    background: color-mix(in srgb, var(--accent) 12%, var(--menu-bg));
+  }
 
   /* 目录展开标记：与全站描边图标同一套 chevron（sprite），旋转即开合 */
   .tree-caret {
