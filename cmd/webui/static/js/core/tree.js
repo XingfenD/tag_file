@@ -36,8 +36,10 @@ document.addEventListener('alpine:init', function() {
         this.loading = true;
         try {
           var data = await API.get('/api/files');
-          if (data.ok && data.tree) {
-            nodes = data.tree;
+          /* 成败只看 ok：空工作区可能回 null 树，msg 是成功提示不是错误文案，
+             空态由 isEmpty 呈现。 */
+          if (data.ok) {
+            nodes = data.tree || [];
             this.error = '';
           } else {
             nodes = [];

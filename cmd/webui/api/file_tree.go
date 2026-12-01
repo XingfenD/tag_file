@@ -83,6 +83,10 @@ func (rt *Router) HandleFileTree(c *gin.Context) {
 	}
 
 	tree := convertTreeNodes(treeNodes, aiStatus)
+	if tree == nil {
+		// 空工作区回 []：页面用数组判空态，null 会被当成加载失败。
+		tree = []*FileTreeNode{}
+	}
 	for _, n := range tree {
 		computeDirStats(n)
 	}
