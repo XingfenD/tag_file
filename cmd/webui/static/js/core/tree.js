@@ -305,7 +305,10 @@ document.addEventListener('alpine:init', function() {
         /* 收起的 details 走 content-visibility: hidden——行仍保留最后一次的
            布局尺寸，量高判不出不可见，按祖先的折叠状态判定。 */
         if (!row || row.offsetHeight === 0 || row.closest('details:not([open])')) {
-          band.classList.add('hidden');
+          /* 隐藏时归零高度与偏移，避免残留的 translateY 撑大 .dir-section 的可滚高度。 */
+          band.classList.add('hidden', 'no-move');
+          band.style.height = '0px';
+          band.style.transform = 'translateY(0)';
           return;
         }
         var y, a;

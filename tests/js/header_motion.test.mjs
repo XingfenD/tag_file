@@ -42,7 +42,11 @@ test('bindHeaderScroll writes the progress variable and never hides the header',
     scrollTop: 0,
     scrollHeight: 1000,
     clientHeight: 500,
-    querySelector: (sel) => (sel === '.page-header' ? headerEl : null),
+    querySelector: (sel) => {
+      if (sel === '.page-header') return headerEl;
+      if (sel === '.dir-sidebar') return {};
+      return null;
+    },
     addEventListener: (evt, fn) => { if (evt === 'scroll') scrollListeners.push(fn); },
     classList: { toggle: () => { classToggles++; } },
     style: { setProperty: (k, v) => { props[k] = v; } },
@@ -100,6 +104,24 @@ test('headerScrollRange shrinks to the available scroll distance', () => {
   assert.equal(s.headerScrollRange(300, 500), 80);
 });
 
+// 没有目录侧栏的页面（如文件管理）不做标题收缩。
+test('bindHeaderScroll skips pages without a rail sidebar', () => {
+  const listeners = [];
+  let wrote = false;
+  const headerEl = { classList: { contains: () => false } };
+  const mainEl = {
+    scrollTop: 40,
+    querySelector: (sel) => (sel === '.page-header' ? headerEl : null),
+    addEventListener: (evt, fn) => listeners.push(fn),
+    style: { setProperty: () => { wrote = true; } },
+  };
+
+  loadSidebar({ document: { querySelector: (sel) => (sel === '.main' ? mainEl : null) } });
+
+  assert.equal(listeners.length, 0);
+  assert.equal(wrote, false);
+});
+
 // 短页面滚到底时 scrollTop 常常差不到 1px；最后这一段必须收满。
 test('bindHeaderScroll pins the progress at the bottom of a short page', () => {
   const props = {};
@@ -109,7 +131,7 @@ test('bindHeaderScroll pins the progress at the bottom of a short page', () => {
     scrollTop: 0,
     scrollHeight: 539,
     clientHeight: 500,
-    querySelector: () => headerEl,
+    querySelector: (sel) => (sel === '.page-header' ? headerEl : {}),
     addEventListener: (evt, fn) => { if (evt === 'scroll') listeners.push(fn); },
     style: { setProperty: (k, v) => { props[k] = v; } },
   };
@@ -151,6 +173,7 @@ test('bindHeaderScroll recomputes on resize and content resize', () => {
     clientHeight: 500,
     querySelector: (sel) => {
       if (sel === '.page-header') return headerEl;
+      if (sel === '.dir-sidebar') return {};
       if (sel === '.page-layout') return layoutEl;
       return null;
     },
