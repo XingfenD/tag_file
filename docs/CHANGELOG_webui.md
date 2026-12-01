@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.10] - 2026-12-01
+
+### Changed / 变更
+
+- The schema admin page moves onto the shared page header, resizable rail and card layout, with keyboard-reachable scenario entries.
+- 场景管理页改用共享页头、可拖拽侧栏与卡片布局，场景条目键盘可达。
+
 ## [6.4.9] - 2026-12-01
 
 ### Fixed / 修复

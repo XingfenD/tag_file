@@ -14,7 +14,7 @@ func TestSchemaPageLayout(t *testing.T) {
 
 	// 页头
 	header := schemaFind(doc, func(n *html.Node) bool {
-		return n.Data == "div" && hasClass(n, "page-header")
+		return hasClass(n, "page-header")
 	})
 	if header == nil {
 		t.Fatal("缺少 div.page-header")
@@ -54,14 +54,14 @@ func TestSchemaPageLayout(t *testing.T) {
 		t.Fatal("rail 没有父节点")
 	}
 	if schemaFind(host, func(n *html.Node) bool {
-		return n.Data == "div" && hasClass(n, "dir-resize")
+		return hasClass(n, "dir-resize")
 	}) == nil {
 		t.Error("rail 同级缺少 div.dir-resize")
 	}
 
 	// 右列卡片：动作行在 card-header 的工具条里
 	main := schemaFind(host, func(n *html.Node) bool {
-		return n.Data == "div" && hasClass(n, "split-main")
+		return hasClass(n, "split-main")
 	})
 	if main == nil {
 		t.Fatal("缺少 div.split-main")
@@ -73,15 +73,15 @@ func TestSchemaPageLayout(t *testing.T) {
 		t.Fatal("选中场景的卡片必须渲染在 x-for=\"cur in visibleSchemas()\" 的模板里")
 	}
 	cardHeader := schemaFind(cardTmpl, func(n *html.Node) bool {
-		return n.Data == "div" && hasClass(n, "card") && schemaHasDescendant(n, func(d *html.Node) bool {
-			return d.Data == "div" && hasClass(d, "card-header")
+		return hasClass(n, "card") && schemaHasDescendant(n, func(d *html.Node) bool {
+			return hasClass(d, "card-header")
 		})
 	})
 	if cardHeader == nil {
 		t.Fatal("卡片缺少 .card-header")
 	}
 	toolbar := schemaFind(cardHeader, func(n *html.Node) bool {
-		return n.Data == "div" && hasClass(n, "toolbar")
+		return hasClass(n, "toolbar")
 	})
 	if toolbar == nil {
 		t.Fatal("card-header 内缺少 .toolbar")

@@ -5,8 +5,16 @@
    ═══════════════════════════════════════════ */
 
 @layer components {
-  /* rail 需要自己的内边距：.panel 与 .dir-sidebar 都不提供，配置页也是各自声明。 */
-  .schema-page > .dir-sidebar { padding: 12px 8px; }
+  /* rail 需要自己的内边距：.panel 与 .dir-sidebar 都不提供，配置页也是各自声明。
+     吸顶让场景清单在长字段表滚动时保持可见；列表过长时在栏内滚动。 */
+  .schema-page > .dir-sidebar {
+    padding: 12px 8px;
+    position: sticky;
+    top: var(--rail-sticky-top, 70px);
+    align-self: flex-start;
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+  }
 
   /* 场景管理页左栏的新建表单：固定在场景清单下方。 */
   .schema-add { display: flex; gap: 8px; margin-top: 8px; }
@@ -30,7 +38,7 @@
 
   /* ── 窄屏：场景 rail 保持可用，拖拽把手让位 ── */
   @media (max-width: 768px) {
-    .schema-page > .dir-sidebar { width: auto; max-height: none; }
+    .schema-page > .dir-sidebar { width: auto; max-height: none; position: static; }
     .schema-page .config-nav { flex-direction: row; flex-wrap: wrap; }
     .schema-page .config-nav-item { width: auto; }
     .schema-page .dir-resize { display: none; }
