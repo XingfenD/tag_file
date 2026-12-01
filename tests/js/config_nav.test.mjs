@@ -45,6 +45,29 @@ test('observeCards re-observes the rendered cards and tracks the active id', () 
   assert.equal(calls.length, 2);
 });
 
+test('jumpTo scrolls the first block to the page top and the rest to their card', () => {
+  const calls = [];
+  const main = { scrollTo: (opts) => calls.push(opts) };
+  const card = { scrollIntoView: (opts) => calls.push(opts) };
+  const { sandbox, components } = loadConfig();
+  sandbox.document.querySelector = (sel) => (sel === '.main' ? main : null);
+  sandbox.document.getElementById = (id) => (id === 'missing' ? null : card);
+
+  const page = components.configPage();
+  page.blocks = [{ id: 'a' }, { id: 'b' }];
+
+  page.jumpTo('config-card-a');
+  assert.deepEqual(calls, [{ top: 0, behavior: 'smooth' }]);
+  assert.equal(page.activeNav, 'config-card-a');
+
+  page.jumpTo('config-card-b');
+  assert.equal(page.activeNav, 'config-card-b');
+  assert.deepEqual(calls[1], { behavior: 'smooth', block: 'start' });
+
+  page.jumpTo('missing');
+  assert.equal(calls.length, 2);
+});
+
 test('loadSchema attaches the config observer from the next tick', async () => {
   const calls = [];
   const targets = [{ id: 'config-card-a' }];

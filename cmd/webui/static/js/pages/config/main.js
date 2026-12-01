@@ -123,7 +123,17 @@ document.addEventListener('alpine:init', function() {
       jumpTo: function(id) {
         this.activeNav = id;
         var el = document.getElementById(id);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (!el) return;
+        /* 首块在标题栏展开时就贴着内容顶端：按 scroll-margin 对齐会多滚
+           几十像素，标题栏停在刚收缩一点的位置；直接回顶。 */
+        if (this.blocks.length && id === 'config-card-' + this.blocks[0].id) {
+          var main = document.querySelector('.main');
+          if (main) {
+            main.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+          }
+        }
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       },
 
       observeCards: function() {
