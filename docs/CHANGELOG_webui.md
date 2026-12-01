@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.8] - 2026-12-01
+
+### Changed / 变更
+
+- Select carets rotate and tint while their menu is open, and checkbox checks pop in with a transition.
+- 下拉箭头在菜单展开时翻转变色，复选框勾选增加弹入过渡。
+
 ## [6.4.7] - 2026-12-01
 
 ### Fixed / 修复
