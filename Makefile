@@ -1,4 +1,4 @@
-.PHONY: all build build-webui test clean install run run-webui setup completion fe-check fe-test
+.PHONY: all build build-webui test clean install run run-webui setup demo completion fe-check fe-test
 
 BINARY_NAME := tagfile.out
 WEBUI_NAME := tagfile-webui.out
@@ -34,6 +34,9 @@ run: build
 setup: build
 	bash scripts/setup_test_workspace.sh
 
+demo: build
+	bash scripts/setup_demo_workspace.sh
+
 completion: build
 	./$(BINARY_NAME) completion zsh > /tmp/_tagfile && echo "source /tmp/_tagfile" ; \
 	./$(BINARY_NAME) completion bash > /tmp/tagfile.bash && echo "source /tmp/tagfile.bash" ; \
@@ -47,3 +50,6 @@ build-windows:
 
 docker-build:
 	docker build -t tagfile-webui .
+
+docker-demo:
+	docker build -f Dockerfile.demo -t tagfile-webui-demo .

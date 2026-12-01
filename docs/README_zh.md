@@ -135,3 +135,10 @@ docker run -d -p 8088:8088 -v /path/to/files:/data tagfile-webui
 ```
 
 `/data` 为工作目录，SQLite 数据库自动创建于 `/data/.tagfile/tagfile.db`。
+
+想直接看界面而不准备自己的文件，用演示镜像。它内置了 `make demo` 生成的工作区，容器一起来就带着文件、标签、识别任务和待审建议：
+
+```bash
+make docker-demo
+docker run -d -p 8090:8088 tagfile-webui-demo
+```
