@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.7] - 2026-12-01
+
+### Fixed / 修复
+
+- Open dropdowns inside a card stay above the following cards instead of being clipped by them.
+- 卡片内打开的下拉列表不再被后面的卡片遮挡。
+
 ## [6.4.6] - 2026-12-01
 
 ### Changed / 变更
