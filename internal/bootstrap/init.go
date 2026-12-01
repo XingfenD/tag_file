@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/XingfenD/tag_file/internal/constant"
@@ -26,13 +27,14 @@ func backupDBIfNeeded(dbPath string) error {
 		return fmt.Errorf("read version file: %w", err)
 	}
 
-	if string(prevVersion) == constant.CoreVersion {
+	prev := strings.TrimSpace(string(prevVersion))
+	if prev == constant.CoreVersion {
 		return nil
 	}
 
-	if len(prevVersion) > 0 {
+	if prev != "" {
 		ts := time.Now().Format("20060102_150405")
-		backupPath := fmt.Sprintf("%s.bak.%s", dbPath, ts)
+		backupPath := fmt.Sprintf("%s.bak.%s-%s.%s", dbPath, prev, constant.CoreVersion, ts)
 		src, err := os.Open(dbPath)
 		if err != nil {
 			return fmt.Errorf("open db for backup: %w", err)
@@ -46,7 +48,7 @@ func backupDBIfNeeded(dbPath string) error {
 		if _, err := io.Copy(dst, src); err != nil {
 			return fmt.Errorf("copy db to backup: %w", err)
 		}
-		log.Printf("[bootstrap] DB backed up: %s (version %s → %s)", backupPath, string(prevVersion), constant.CoreVersion)
+		log.Printf("[bootstrap] DB backed up: %s (version %s → %s)", backupPath, prev, constant.CoreVersion)
 	} else {
 		log.Printf("[bootstrap] First run, recording core version %s", constant.CoreVersion)
 	}
