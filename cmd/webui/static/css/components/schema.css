@@ -25,6 +25,13 @@
     color: var(--warning);
   }
 
+  /* ── 窄屏：场景 rail 保持可用，拖拽把手让位 ── */
+  @media (max-width: 768px) {
+    .schema-page > .dir-sidebar { width: auto; max-height: none; }
+    .schema-page .config-nav { flex-direction: row; flex-wrap: wrap; }
+    .schema-page .dir-resize { display: none; }
+  }
+
   /* ── 工作台「打标场景」区 ──
    控件改动即存，无整表提交。 */
 
