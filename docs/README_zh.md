@@ -19,7 +19,7 @@ go build -o tagfile.out ./cmd/cli
 ## 快速开始
 
 ```bash
-make setup && cd temp/test_workspace
+make demo && cd temp/demo_workspace
 ```
 
 ## 使用流程
@@ -118,7 +118,7 @@ tagfile config unset mykey
 ```bash
 make build    # 编译
 make test     # 运行全部测试
-make setup    # 创建演示工作区
+make demo     # 创建演示工作区
 make clean    # 清理
 ```
 

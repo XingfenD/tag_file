@@ -31,9 +31,6 @@ install:
 run: build
 	./$(BINARY_NAME)
 
-setup: build
-	bash scripts/setup_test_workspace.sh
-
 demo: build
 	bash scripts/setup_demo_workspace.sh
 

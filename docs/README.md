@@ -21,13 +21,13 @@ go build -o tagfile.out ./cmd/cli
 Initialize a workspace with demo data:
 
 ```bash
-make setup
+make demo
 ```
 
 Then enter the workspace:
 
 ```bash
-cd temp/test_workspace
+cd temp/demo_workspace
 ```
 
 ## Usage
@@ -171,7 +171,7 @@ tagfile search tag Cat
 ```bash
 make build    # build
 make test     # run tests (47 total)
-make setup    # create demo workspace
+make demo     # create demo workspace
 make clean    # clean up
 make install  # install to GOPATH
 ```

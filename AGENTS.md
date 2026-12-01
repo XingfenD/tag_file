@@ -9,7 +9,7 @@
 ## Project & Commands
 - Module `github.com/XingfenD/tag_file` (capital `D`), Go 1.25.0, SQLite via GORM (`.tagfile/tagfile.db`, `AutoMigrate` only — no raw SQL migrations). No linter/CI.
 - Build: `make build` (`tagfile.out`), `make build-webui` (`tagfile-webui.out`), dev server `go run ./cmd/webui --source <dir> --addr :8088`. Never build ad-hoc test binaries.
-- Verify: `go test ./... -count=1`, `make fe-check`, `make fe-test`（`make setup` 单独生成 `temp/test_workspace/`）。
+- Verify: `go test ./... -count=1`, `make fe-check`, `make fe-test`。
 
 ## Code & Comment Discipline
 - **Comments state current invariants, never diff history**: explain *why* a non-obvious constraint exists now (locks, external API quirks, ordering contracts). Put "what changed / why we moved away from X" in commit messages or CHANGELOG.
