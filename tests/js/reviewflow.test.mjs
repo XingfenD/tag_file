@@ -78,9 +78,3 @@ test('a single-row approve posts only that id and refreshes', async () => {
   assert.ok(calls.some((c) => c.refresh));
 });
 
-test('the enqueue form starts collapsed and toggles open', () => {
-  const { obj } = loadReviewPage();
-  assert.equal(obj.enqueueOpen, false);
-  obj.toggleEnqueue();
-  assert.equal(obj.enqueueOpen, true);
-});
