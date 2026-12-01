@@ -3,9 +3,12 @@ package file_test
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
 func mkdir(t *testing.T, rel string) {
@@ -66,6 +69,24 @@ func TestSuggestDirs_RespectsLimit(t *testing.T) {
 		t.Fatalf("SuggestDirs: %v", err)
 	}
 	want := []string{"a", "b"}
+	if !samePaths(got, want) {
+		t.Fatalf("dirs = %v, want %v", got, want)
+	}
+}
+
+func TestSuggestDirs_WalksTheWorkspaceRootNotTheProcessCwd(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(t.TempDir())
+	mkdir(t, filepath.Join(root, "photos", "2026"))
+
+	a := app.New(testdb.New(t), app.WithWorkspace(root, filepath.Join(root, ".tagfile")))
+	a.Boot(filepath.Join(t.TempDir(), "config_migrations"))
+
+	got, err := a.File.SuggestDirs(0)
+	if err != nil {
+		t.Fatalf("SuggestDirs: %v", err)
+	}
+	want := []string{"photos", "photos/2026"}
 	if !samePaths(got, want) {
 		t.Fatalf("dirs = %v, want %v", got, want)
 	}
