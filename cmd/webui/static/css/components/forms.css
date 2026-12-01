@@ -69,10 +69,6 @@
 
   .enqueue-form > .btn { grid-column: 3; grid-row: 2; justify-self: start; }
 
-  /* 目录下拉越出卡片时，后面的卡片会盖住它：玻璃卡的 backdrop-filter 自成
-     层叠上下文，列表的 z-index 只能在这个上下文里生效。打开期间抬高整张卡。 */
-  .card.card-dropdown-open { position: relative; z-index: 3; }
-
   /* 窄屏纵向成列：标签 / 输入 / 选项 / 按钮，网格既不换行也不横向溢出。 */
   @media (max-width: 720px) {
     .enqueue-form { grid-template-columns: minmax(0, 1fr); }
@@ -85,18 +81,24 @@
     .enqueue-form > .btn { grid-row: 4; justify-self: start; }
   }
 
-  .select-menu-trigger {
-    appearance: none;
-    background-image: var(--select-arrow);
-    background-repeat: no-repeat; background-position: right 10px center;
-    padding-right: 28px; cursor: pointer;
-  }
+  .select-menu-trigger { appearance: none; cursor: pointer; }
 
   /* ── Select Menu（自绘 listbox：原生 select 的展开态是系统菜单，CSS 够不着）── */
   .select-menu { position: relative; display: inline-block; }
-  .select-menu-trigger { display: flex; align-items: center; width: 100%; text-align: left; }
+  .select-menu-trigger { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; }
   .select-menu-trigger:disabled { opacity: 0.55; cursor: not-allowed; }
   .select-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 箭头随展开翻转：真值源是触发按钮上的 aria-expanded，不另挂状态类。 */
+  .select-menu-caret {
+    display: inline-flex; flex: none;
+    color: var(--ink-muted);
+    transition: transform var(--transition), color var(--transition);
+  }
+  .select-menu-caret .icon { width: 12px; height: 12px; }
+  .select-menu-trigger[aria-expanded="true"] .select-menu-caret {
+    color: var(--accent);
+    transform: rotate(180deg);
+  }
   .select-menu .select-menu-list { min-width: 100%; width: max-content; max-width: 320px; }
   .select-menu-list .dropdown-item { display: flex; align-items: center; gap: 8px; }
   .select-menu-list .dropdown-item::before {
@@ -114,31 +116,47 @@
   .sort-select .select-menu-trigger {
     background: var(--glass-bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
     color: var(--ink-muted); cursor: pointer; font-size: var(--text-2xs); font-weight: 500;
-    padding: 2px 22px 2px 3px; font-family: inherit; outline: none;
-    background-image: var(--select-arrow);
-    background-repeat: no-repeat; background-position: right 6px center;
+    padding: 2px 6px 2px 3px; gap: 2px; font-family: inherit; outline: none;
     transition: border-color var(--transition), color var(--transition);
     backdrop-filter: blur(var(--glass-blur-sm));
     -webkit-backdrop-filter: blur(var(--glass-blur-sm));
   }
+  .sort-select .select-menu-caret .icon { width: 9px; height: 9px; }
   .sort-select .select-menu-trigger:focus { border-color: var(--accent); color: var(--ink); }
 
   input.tag-selected { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
 
   /* ── Checkbox 全局单源 ──
-     通用 input 样式（padding 7×10、glass 背景、blur）不适用于原生复选框：
-     复选框统一为 16px 方形，去掉内边距与背景模糊，勾色走主题 accent。 */
+     通用 input 样式（padding 7×10、glass 背景、blur）不适用于复选框：
+     统一为 16px 方形，去掉内边距与背景模糊。勾选态自绘（appearance:none +
+     mask 勾），勾的缩放过渡挂在 ::after 上，随 :checked 触发。 */
   input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none;
+    position: relative;
     width: 16px; height: 16px;
     padding: 0;
     background: var(--paper);
     border: 1px solid var(--border);
     border-radius: var(--radius-xs);
     backdrop-filter: none; -webkit-backdrop-filter: none;
-    accent-color: var(--accent);
     cursor: pointer;
     flex-shrink: 0;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
   }
+  input[type="checkbox"]::after {
+    content: '';
+    position: absolute; inset: 2px;
+    background: var(--on-accent);
+    -webkit-mask: var(--icon-check) no-repeat center / contain;
+    mask: var(--icon-check) no-repeat center / contain;
+    transform: scale(0);
+    transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1.5);
+  }
+  input[type="checkbox"]:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  input[type="checkbox"]:checked::after { transform: scale(1); }
   input[type="checkbox"]:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px var(--accent-glow);

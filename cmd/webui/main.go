@@ -42,6 +42,7 @@ var partialTemplates = []string{
 	"templates/partials/icon.html",
 	"templates/partials/empty.html",
 	"templates/partials/config_group.html",
+	"templates/partials/collapse_head.html",
 	"templates/partials/config_field.html",
 	"templates/partials/tag_search.html",
 	"templates/partials/select_menu.html",

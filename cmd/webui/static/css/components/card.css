@@ -62,6 +62,10 @@
     border-color: var(--glass-border-hover);
   }
 
+  /* 下拉列表越出卡片时，后面的卡片会盖住它：玻璃卡的 backdrop-filter 自成
+     层叠上下文，列表的 z-index 只能在这个上下文里生效。列表打开期间抬高整张卡。 */
+  .card:has(.dropdown.active) { position: relative; z-index: 3; }
+
   /* 只放一条操作行的紧凑面板：换的只是内边距，配方仍是 .card */
   .card-slim { padding: 12px 16px; }
 

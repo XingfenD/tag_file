@@ -1,12 +1,7 @@
 {{define "scanImport"}}
 <div class="card config-group" id="home-scan" data-section
      x-data="configGroup({ id: 'home-scan', key: 'tagfile_home_scan_collapsed', startCollapsed: true })">
-    <div class="config-group-head" role="button" tabindex="0"
-         :aria-expanded="!collapsed" aria-controls="home-scan-body"
-         @click="toggle()" @keydown.enter.prevent="toggle()" @keydown.space.prevent="toggle()">
-        <span class="config-group-arrow" x-html="collapsed ? iconHtml('chevron-right') : iconHtml('chevron-down')"></span>
-        <h3 class="card-title">扫描与导入</h3>
-    </div>
+    {{template "collapseHead" (dict "Title" "扫描与导入" "BodyID" "home-scan-body")}}
     <div class="config-group-body" id="home-scan-body" x-cloak :class="{'is-collapsed': collapsed, 'clipping': clipBody}"
          :inert="collapsed"
          @transitionrun="clipBodyRun($event, $el)" @transitionend="clipBodyEnd($event, $el)"

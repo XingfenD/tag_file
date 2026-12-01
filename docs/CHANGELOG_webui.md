@@ -2,6 +2,32 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.8] - 2026-12-01
+
+### Changed / 变更
+
+- Select carets rotate and tint while their menu is open, and checkbox checks pop in with a transition.
+- 下拉箭头在菜单展开时翻转变色，复选框勾选增加弹入过渡。
+
+## [6.4.7] - 2026-12-01
+
+### Fixed / 修复
+
+- Open dropdowns inside a card stay above the following cards instead of being clipped by them.
+- 卡片内打开的下拉列表不再被后面的卡片遮挡。
+
+## [6.4.6] - 2026-12-01
+
+### Changed / 变更
+
+- The review queue's enqueue card uses the shared collapsible frame, so every collapsible card has the same header and keyboard behavior.
+- 待审队列的发起识别改用公共折叠卡片，所有折叠块的标题行与键盘操作保持一致。
+
+### Fixed / 修复
+
+- The file page shows its empty state instead of the success message "ok" when the workspace holds no files.
+- 空工作区下文件页显示空态，不再把成功提示「ok」当成错误文案。
+
 ## [6.4.5] - 2026-12-01
 
 ### Changed / 变更

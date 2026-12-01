@@ -75,8 +75,6 @@ document.addEventListener('alpine:init', function() {
       /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
       sugFilter: 'all',
       lastToggledId: 0,
-      /* 发起识别默认收起，首屏先给任务状态与待审建议。 */
-      enqueueOpen: false,
 
       /* ── Lifecycle ── */
       init: function() {
@@ -482,8 +480,6 @@ document.addEventListener('alpine:init', function() {
         }
         return null;
       },
-
-      toggleEnqueue: function() { this.enqueueOpen = !this.enqueueOpen; },
 
       /* ── 单行审核 ── */
       reviewOne: async function(id, kind) {

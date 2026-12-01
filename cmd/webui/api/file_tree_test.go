@@ -90,6 +90,24 @@ func TestFileTreeAggregatesSubtreeTotals(t *testing.T) {
 	}
 }
 
+// An empty workspace answers tree: [] rather than null: the file page renders
+// its empty state from the array, and a null tree reads as a load failure.
+func TestFileTreeEmptyWorkspaceReturnsEmptyArray(t *testing.T) {
+	r := newTestEngine(t)
+
+	code, out := doRequest(t, r, "GET", "/api/files", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("got %d %v, want 200 ok=true", code, out)
+	}
+	tree, ok := out["tree"].([]any)
+	if !ok {
+		t.Fatalf("tree = %#v, want an empty array", out["tree"])
+	}
+	if len(tree) != 0 {
+		t.Fatalf("tree = %v, want empty", tree)
+	}
+}
+
 // The file tree carries each indexed file's id: the thumbnails in the tree
 // request /api/files/raw/<id>, and a name alone cannot address a duplicate.
 func TestFileTreeLeafCarriesFileID(t *testing.T) {

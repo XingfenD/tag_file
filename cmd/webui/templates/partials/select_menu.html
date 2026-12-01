@@ -22,6 +22,7 @@
             :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
             @click="toggle()" @keydown="onKeydown($event)">
         <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">{{template "icon" (dict "Name" "chevron-down")}}</span>
     </button>
     <div class="dropdown select-menu-list" :class="{active: open}" role="listbox" :id="listId">
         <template x-for="(o, i) in options" :key="{{.KeyExpr}}">

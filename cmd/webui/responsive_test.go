@@ -304,29 +304,95 @@ func TestHomeOwnsScanImport(t *testing.T) {
 			t.Errorf("home: #%s is not inside #home-scan", id)
 		}
 	}
-	if head == nil {
-		t.Fatal("home: #home-scan has no config-group-head")
-	}
-	headAttrs := map[string]string{}
-	for _, a := range head.Attr {
-		headAttrs[a.Key] = a.Val
-	}
-	for key, want := range map[string]string{
-		"role":                   "button",
-		"tabindex":               "0",
-		"aria-controls":          "home-scan-body",
-		":aria-expanded":         "!collapsed",
-		"@keydown.enter.prevent": "toggle()",
-		"@keydown.space.prevent": "toggle()",
-	} {
-		if headAttrs[key] != want {
-			t.Errorf("home: scan head %s = %q, want %q", key, headAttrs[key], want)
-		}
-	}
+	assertCollapseHead(t, "home", head, "home-scan-body")
 
 	if got := strings.Join(targets, ","); got != "home-overview,home-progress,home-scan,home-workflows" {
 		t.Errorf("home: rail order = %s", got)
 	}
+}
+
+// assertCollapseHead 校验折叠卡片的标题行契约：整行可点、可聚焦，键盘与
+// 点击等价，aria-controls 指向卡片体。
+func assertCollapseHead(t *testing.T, page string, head *html.Node, bodyID string) {
+	t.Helper()
+	if head == nil {
+		t.Fatalf("%s: collapse head missing", page)
+	}
+	attrs := map[string]string{}
+	for _, a := range head.Attr {
+		attrs[a.Key] = a.Val
+	}
+	for key, want := range map[string]string{
+		"role":                   "button",
+		"tabindex":               "0",
+		"aria-controls":          bodyID,
+		":aria-expanded":         "!collapsed",
+		"@keydown.enter.prevent": "toggle()",
+		"@keydown.space.prevent": "toggle()",
+	} {
+		if attrs[key] != want {
+			t.Errorf("%s: collapse head %s = %q, want %q", page, key, attrs[key], want)
+		}
+	}
+}
+
+// findElementByID walks a parsed subtree for the element with the given id.
+func findElementByID(root *html.Node, id string) *html.Node {
+	var found *html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if found != nil {
+			return
+		}
+		if n.Type == html.ElementNode {
+			for _, a := range n.Attr {
+				if a.Key == "id" && a.Val == id {
+					found = n
+					return
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return found
+}
+
+func findElementByClass(root *html.Node, class string) *html.Node {
+	var found *html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if found != nil {
+			return
+		}
+		if n.Type == html.ElementNode && hasClass(n, class) {
+			found = n
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return found
+}
+
+// 发起识别与首页扫描导入共用同一张折叠卡片：标题行切换收起/展开，
+// 表单留在卡片体内。
+func TestReviewEnqueueCardIsCollapsible(t *testing.T) {
+	doc := parseHTML(t, "review", renderPageContent(t, "review"))
+	card := findElementByID(doc, "ai-enqueue-card")
+	if card == nil || !hasClass(card, "config-group") {
+		t.Fatal("review: #ai-enqueue-card is missing or not a config-group card")
+	}
+	for _, id := range []string{"ai-enqueue-body", "ai-enqueue-form"} {
+		if findElementByID(card, id) == nil {
+			t.Errorf("review: #%s is not inside #ai-enqueue-card", id)
+		}
+	}
+	assertCollapseHead(t, "review", findElementByClass(card, "config-group-head"), "ai-enqueue-body")
 }
 
 // 文件页只留文件列表：扫描/导入已归首页，单项目的目录也不再保留。

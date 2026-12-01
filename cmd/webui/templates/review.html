@@ -8,40 +8,43 @@
         (dict "ID" "ai-sug-card" "Label" "待审建议")))}}
     <div class="split-main">
 
-<div class="card" id="ai-enqueue-card" data-section :class="{ 'card-dropdown-open': dirOpen }">
-    <div class="card-header">
-        <h3 class="card-title">发起识别</h3>
-        <button type="button" class="btn btn-default btn-sm" id="ai-enqueue-toggle"
-                :aria-expanded="enqueueOpen ? 'true' : 'false'" @click="toggleEnqueue()"
-                x-text="enqueueOpen ? '收起' : '展开'"></button>
+<div class="card config-group" id="ai-enqueue-card" data-section
+     x-data="configGroup({ id: 'ai-enqueue', key: 'tagfile_review_enqueue_collapsed', startCollapsed: true })">
+    {{template "collapseHead" (dict "Title" "发起识别" "BodyID" "ai-enqueue-body")}}
+    <div class="config-group-body" id="ai-enqueue-body" x-cloak
+         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed"
+         @transitionrun="clipBodyRun($event, $el)" @transitionend="clipBodyEnd($event, $el)"
+         @transitioncancel="clipBody = false">
+        <div class="config-group-inner">
+            <form class="enqueue-form" id="ai-enqueue-form" @submit.prevent="submitEnqueue()">
+                <label class="form-label" for="ai-enqueue-dir">目录</label>
+                <div class="dir-field">
+                    <input id="ai-enqueue-dir" name="dir" x-model="dir" placeholder="例如: . 或 photos/2026" required
+                           autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ai-enqueue-dir-list"
+                           :aria-expanded="dirOpen ? 'true' : 'false'"
+                           @focus="openDir" @input="openDir" @keydown="onDirKeydown" @blur="closeDir">
+                    <div class="dropdown dir-dropdown" id="ai-enqueue-dir-list" role="listbox" :class="{active: dirOpen}">
+                        <div class="dropdown-empty" x-show="dirLoading">加载中...</div>
+                        <div class="dropdown-empty" x-show="!dirLoading && dirSuggestions.length === 0">无匹配目录</div>
+                        <template x-for="(d, i) in dirSuggestions" :key="d">
+                            <div class="dropdown-item" role="option" :aria-selected="i === dirHighlight"
+                                 :class="{highlighted: i === dirHighlight}"
+                                 @mouseover="dirHighlight = i" @mousedown.prevent="pickDir(d)" x-text="d"></div>
+                        </template>
+                    </div>
+                </div>
+                <div class="enqueue-checks">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="ai-enqueue-recursive" name="recursive" x-model="recursive"> 递归子目录
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="ai-enqueue-force" name="force" x-model="force"> 强制重跑
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-primary" id="ai-enqueue-submit" :disabled="submitting" x-text="submitting ? '提交中...' : '发起识别'"></button>
+            </form>
+        </div>
     </div>
-    <form class="enqueue-form mt-md" id="ai-enqueue-form" x-show="enqueueOpen" @submit.prevent="submitEnqueue()">
-        <label class="form-label" for="ai-enqueue-dir">目录</label>
-        <div class="dir-field">
-            <input id="ai-enqueue-dir" name="dir" x-model="dir" placeholder="例如: . 或 photos/2026" required
-                   autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ai-enqueue-dir-list"
-                   :aria-expanded="dirOpen ? 'true' : 'false'"
-                   @focus="openDir" @input="openDir" @keydown="onDirKeydown" @blur="closeDir">
-            <div class="dropdown dir-dropdown" id="ai-enqueue-dir-list" role="listbox" :class="{active: dirOpen}">
-                <div class="dropdown-empty" x-show="dirLoading">加载中...</div>
-                <div class="dropdown-empty" x-show="!dirLoading && dirSuggestions.length === 0">无匹配目录</div>
-                <template x-for="(d, i) in dirSuggestions" :key="d">
-                    <div class="dropdown-item" role="option" :aria-selected="i === dirHighlight"
-                         :class="{highlighted: i === dirHighlight}"
-                         @mouseover="dirHighlight = i" @mousedown.prevent="pickDir(d)" x-text="d"></div>
-                </template>
-            </div>
-        </div>
-        <div class="enqueue-checks">
-            <label class="checkbox-label">
-                <input type="checkbox" id="ai-enqueue-recursive" name="recursive" x-model="recursive"> 递归子目录
-            </label>
-            <label class="checkbox-label">
-                <input type="checkbox" id="ai-enqueue-force" name="force" x-model="force"> 强制重跑
-            </label>
-        </div>
-        <button type="submit" class="btn btn-primary" id="ai-enqueue-submit" :disabled="submitting" x-text="submitting ? '提交中...' : '发起识别'"></button>
-    </form>
 </div>
 
 <div class="card" id="ai-task-card" data-section>
