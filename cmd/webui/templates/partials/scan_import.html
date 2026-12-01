@@ -1,6 +1,7 @@
 {{define "scanImport"}}
 <div class="card config-group" id="home-scan" data-section
-     x-data="configGroup({ id: 'home-scan', key: 'tagfile_home_scan_collapsed', startCollapsed: true })">
+     x-data="configGroup({ id: 'home-scan', key: 'tagfile_home_scan_collapsed', startCollapsed: true })"
+     @expand-section.window="if ($event.detail === 'home-scan') expand()">
     {{template "collapseHead" (dict "Title" "扫描与导入" "BodyID" "home-scan-body")}}
     <div class="config-group-body" id="home-scan-body" x-cloak :class="{'is-collapsed': collapsed, 'clipping': clipBody}"
          :inert="collapsed"

@@ -2,6 +2,16 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.11] - 2026-12-01
+
+### Changed / 变更
+
+- The home console orders overview, workflows, scan/import and backup, and the scan shortcut expands the scan card before scrolling to it.
+- 首页改为概览、常用工作流、扫描与导入、数据备份的顺序，「扫描目录」入口先展开扫描卡片再滚动过去。
+
+- Stat cards link to their pages, use a fixed 3×2 grid, and the completion bar carries a percentage readout.
+- 统计卡改为可点击链接并使用固定 3×2 栅格，完成度进度条补上百分比读数。
+
 ## [6.4.10] - 2026-12-01
 
 ### Changed / 变更
