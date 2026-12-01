@@ -159,11 +159,21 @@
   }
 
   /* ── 配置目录侧栏 ──
-     左目录右卡片的两栏布局：侧栏 sticky 悬在滚动视口里（顶偏移让开
-     吸顶标题），点条目滚到卡片，卡片带 scroll-margin-top 不被标题压住。
-     窄屏堆叠时侧栏整体隐去——单列页里目录没有落点可言。 */
+     左目录右卡片的两栏布局：左栏（筛选框 + 目录卡片）sticky 悬在滚动视口里
+     （顶偏移让开吸顶标题），点条目滚到卡片，卡片带 scroll-margin-top 不被
+     标题压住；目录过长时在栏内滚动。窄屏堆叠时目录隐去，筛选框留在内容上方。 */
   .config-layout > .config-content { flex: 1; min-width: 0; }
-  .config-filter { margin-bottom: 14px; }
+  .config-rail {
+    position: sticky;
+    top: var(--rail-sticky-top, 70px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: var(--dir-sidebar-w, var(--rail-default));
+    max-height: calc(100vh - 120px);
+    flex-shrink: 0;
+  }
+  .config-filter { flex: none; }
   .config-filter input {
     width: 100%;
     padding: 8px 12px;
@@ -181,12 +191,10 @@
   }
   .config-load-guard { flex-basis: 100%; }
   .config-layout .dir-sidebar {
-    position: sticky;
-    top: var(--rail-sticky-top, 70px);
-    width: var(--dir-sidebar-w, var(--rail-default));
-    flex-shrink: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: auto;
     padding: 12px 8px;
-    max-height: calc(100vh - 120px);
     overflow-y: auto;
   }
   .config-nav { display: flex; flex-direction: column; gap: 2px; }
@@ -208,6 +216,7 @@
   .config-group, #config-card-export { scroll-margin-top: var(--section-scroll-margin); }
   @media (max-width: 768px) {
     .config-layout { flex-direction: column; align-items: stretch; }
+    .config-layout .config-rail { position: static; width: auto; max-height: none; }
     .config-layout .dir-sidebar { display: none; }
     .config-layout .dir-resize { display: none; }
   }

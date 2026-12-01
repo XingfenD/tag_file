@@ -2,6 +2,18 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.5] - 2026-12-01
+
+### Changed / 变更
+
+- The config page's item filter now sits above the directory rail.
+- 配置页的配置项筛选框移到目录栏上方。
+
+### Fixed / 修复
+
+- Jumping to the first directory entry returns the config page to the top, leaving the header fully expanded.
+- 点击配置目录首项回到页面顶部，标题栏保持完全展开。
+
 ## [6.4.4] - 2026-12-01
 
 ### Changed / 变更
