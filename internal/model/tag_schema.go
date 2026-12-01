@@ -15,7 +15,7 @@ func (TagSchema) TableName() string {
 }
 
 // TagSchemaField 是场景里的一个字段。FieldType ∈ single|bool|multi；
-// Widget 仅对 single 有意义：''|select|stars。BindTagID 全局唯一占用
+// Widget 仅对 single 有意义：”|select|stars。BindTagID 全局唯一占用
 // （服务层校验），multi 绑定父标签、候选取其子标签。
 type TagSchemaField struct {
 	FieldID   uint   `gorm:"primaryKey;column:field_id" json:"field_id"`

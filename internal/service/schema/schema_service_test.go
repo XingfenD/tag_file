@@ -132,7 +132,7 @@ func TestRemoveSchemaLeavesTags(t *testing.T) {
 
 func TestSchemaNameBlankRejected(t *testing.T) {
 	defer setupTestDB(t)()
-	svc := schema.NewService()
+	svc := schema.NewService(storage.GetDB())
 	if _, err := svc.AddSchema("   ", ""); err == nil {
 		t.Error("blank create name must be rejected")
 	}

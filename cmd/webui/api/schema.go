@@ -187,7 +187,7 @@ func (rt *Router) HandleSchemaApply(c *gin.Context) {
 		if err != nil || id == 0 {
 			// A collapsed/typo'd array must never read as "nothing checked" —
 			// for multi that would take over the field and wipe every child row.
-			respond(c, "无效的 tag_ids", msgError)
+			respondErr(c, "无效的 tag_ids")
 			return
 		}
 		checked = append(checked, uint(id))
