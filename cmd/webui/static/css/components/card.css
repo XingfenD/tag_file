@@ -96,19 +96,45 @@
     .card { padding: 16px; }
   }
 
-  /* ── Stat Cards ── */
+  /* ── Stat Cards ──
+     列数固定，不再 auto-fit：六张卡在桌面排 3×2 两行，不会因为内容区
+     宽度差 20px 就掉出 4+2 或 5+1 的孤行。卡片本身是入口，改由 <a> 承载。 */
   .stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
     margin-bottom: 8px;
   }
 
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 600px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat-card { padding: 16px; }
+    .stat-card .num { font-size: 32px; }
+  }
+
+  @media (max-width: 420px) {
+    .stats { grid-template-columns: minmax(0, 1fr); }
+  }
+
   .stat-card {
+    display: block;
     padding: 24px 20px;
     text-align: center;
+    color: inherit;
+    text-decoration: none;
     transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
-    cursor: default;
+    cursor: pointer;
+  }
+
+  .stat-card:hover { color: inherit; }
+
+  .stat-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .stat-card:hover {
@@ -132,6 +158,14 @@
   /* 完成度进度条：0 宽度也保留轨道，数字未加载时不会跳版。 */
   .stat-wide { padding: 16px 20px; margin: 8px 0 18px; }
   .stat-wide .label { font-size: var(--text-sm); color: var(--ink-muted); letter-spacing: 0.3px; }
+  .stat-readout { display: flex; align-items: baseline; gap: 10px; }
+  .stat-pct {
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
   .stats-progress {
     height: 8px; margin: 10px 0 6px;
     border-radius: var(--radius-pill);

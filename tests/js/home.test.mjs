@@ -12,7 +12,10 @@ function loadHomePage(stats, opts = {}) {
   const listeners = {};
   const calls = [];
   const sandbox = loadCore(['utils.js'], {
-    document: { addEventListener: (evt, fn) => { listeners[evt] = fn; } },
+    document: {
+      addEventListener: (evt, fn) => { listeners[evt] = fn; },
+      getElementById: () => null,
+    },
     API: {
       get: async (url) => {
         calls.push(url);
@@ -31,7 +34,7 @@ function loadHomePage(stats, opts = {}) {
     { filename: 'home/main.js' },
   );
   listeners['alpine:init']();
-  return { obj: factory.call(Object.create(null)), calls };
+  return { obj: factory.call(Object.create(null)), calls, sandbox };
 }
 
 // 首页只发一次聚合请求；旧实现拉整棵文件树再在前端递归计数。
@@ -75,4 +78,20 @@ test('completion is 0 on an empty library and never exceeds 100', () => {
   obj.files = 2;
   obj.done = 5;
   assert.equal(obj.completionPct(), 100);
+});
+
+// 「扫描目录」入口：先让折叠卡展开，再滚过去；只有一条折叠条时用户还得再点一次。
+test('the scan shortcut expands the scan card before scrolling to it', () => {
+  const { obj, sandbox } = loadHomePage({});
+  const scrolled = [];
+  const dispatched = [];
+  sandbox.document.getElementById = (id) => (id === 'home-scan'
+    ? { scrollIntoView: (opts) => scrolled.push(opts) }
+    : null);
+  obj.$dispatch = (name, detail) => dispatched.push([name, detail]);
+
+  obj.openScan();
+
+  assert.deepEqual(dispatched, [['expand-section', 'home-scan']]);
+  assert.deepEqual(scrolled, [{ behavior: 'smooth', block: 'start' }]);
 });

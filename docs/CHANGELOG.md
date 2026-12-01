@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.7] - 2026-12-01
+
+### Changed / 变更
+
+- Version-change backups embed the previous and current core version in the file name.
+- 版本变更时的数据库备份在文件名里带上新旧 core 版本号。
+
 ## [0.17.6] - 2026-11-30
 
 ### Added / 新增

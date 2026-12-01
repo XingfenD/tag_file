@@ -213,7 +213,7 @@
     box-shadow: inset 0 0 0 1px var(--accent-glow);
   }
   .config-nav-item .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .config-group, #config-card-export { scroll-margin-top: var(--section-scroll-margin); }
+  .config-group { scroll-margin-top: var(--section-scroll-margin); }
   @media (max-width: 768px) {
     .config-layout { flex-direction: column; align-items: stretch; }
     .config-layout .config-rail { position: static; width: auto; max-height: none; }

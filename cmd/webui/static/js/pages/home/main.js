@@ -56,6 +56,13 @@ document.addEventListener('alpine:init', function() {
         this.running = '?';
       },
 
+      // 「扫描目录」入口：展开折叠区再滚过去，否则用户落到一条折叠条前还要再点一次。
+      openScan: function() {
+        this.$dispatch('expand-section', 'home-scan');
+        var card = document.getElementById('home-scan');
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      },
+
       submitScan: async function() {
         if (this.scanning) return;
         this.scanning = true;

@@ -140,7 +140,7 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         if (this.disconnectNav) this.disconnectNav();
         this.disconnectNav = observeSections(
-          document.querySelectorAll('.config-group, #config-card-export'),
+          document.querySelectorAll('.config-group'),
           '-96px 0px -60% 0px',
           function(id) { self.activeNav = id; }
         );

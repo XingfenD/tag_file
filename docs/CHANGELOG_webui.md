@@ -2,6 +2,30 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.12] - 2026-12-02
+
+### Fixed / 修复
+
+- Collapsed cards expand when the URL points at their element id, so `/review#ai-enqueue-card` no longer lands on a collapsed bar.
+- 折叠卡片在 URL 命中元素 id 时自动展开，`/review#ai-enqueue-card` 不再停在折叠条上。
+
+## [6.4.11] - 2026-12-01
+
+### Changed / 变更
+
+- The home console orders overview, workflows, scan/import and backup, and the scan shortcut expands the scan card before scrolling to it.
+- 首页改为概览、常用工作流、扫描与导入、数据备份的顺序，「扫描目录」入口先展开扫描卡片再滚动过去。
+
+- Stat cards link to their pages, use a fixed 3×2 grid, and the completion bar carries a percentage readout.
+- 统计卡改为可点击链接并使用固定 3×2 栅格，完成度进度条补上百分比读数。
+
+## [6.4.10] - 2026-12-01
+
+### Changed / 变更
+
+- The database export card moves from the system config page to the home console, next to the workflow shortcuts.
+- 数据导出卡片从系统配置页移到首页，和常用工作流放在一起。
+
 ## [6.4.9] - 2026-12-01
 
 ### Fixed / 修复
