@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.8] - 2026-12-02
+
+### Fixed / 修复
+
+- Directory suggestions walk the configured workspace root and return paths relative to it, instead of listing the process working directory.
+- 目录联想改为遍历配置的工作目录并返回相对它的路径，不再列出进程当前目录的内容。
+
 ## [0.17.7] - 2026-12-01
 
 ### Changed / 变更
