@@ -58,7 +58,7 @@ func hasClass(n *html.Node, class string) bool {
 // 卡片内的字段名由 table.css 的 td::before { content: attr(data-label) } 渲染，
 // 漏一格手机上就少一行标签。
 func TestStackedTableDataLabels(t *testing.T) {
-	for _, page := range []string{"category", "tag", "file_groups"} {
+	for _, page := range []string{"category", "tag", "file_groups", "schema"} {
 		out := renderPageContent(t, page)
 		tds := 0
 		var walk func(*html.Node)
@@ -90,7 +90,7 @@ func TestStackedTableDataLabels(t *testing.T) {
 // 窄屏上仍是挤压的桌面表，data-label 全部空转。详情页走工作台布局、
 // 不含表格，因此不列入。
 func TestStackedTablesWrappedInTableWrap(t *testing.T) {
-	for _, page := range []string{"category", "tag", "file_groups"} {
+	for _, page := range []string{"category", "tag", "file_groups", "schema"} {
 		tables := 0
 		var walk func(*html.Node, bool)
 		walk = func(n *html.Node, inWrap bool) {

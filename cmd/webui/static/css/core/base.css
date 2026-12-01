@@ -90,6 +90,7 @@
   .ml-hair { margin-left: 2px; }
   .ml-sm { margin-left: 6px; }
   .w-full { width: 100%; }
+  .flex-1 { flex: 1; min-width: 0; }
   .d-none { display: none; }
   .pos-rel { position: relative; }
   .align-end { align-items: flex-end; }
