@@ -36,9 +36,9 @@
 
 ## Decisions
 
-- `#home-progress` 保留元素与 id 供脚本/测试引用，但去掉 `data-section`，进度条移进概览区块的视觉范围。
+- `#home-progress` 不再保留独立锚点与 id：进度条并进概览区块的视觉范围，目录栏只留 4 项。
 - `configGroup` 新增 `expand()`（展开并持久化）；折叠卡挂 `@expand-section.window="if ($event.detail === '<id>') expand()"`，工作流卡用 `$dispatch('expand-section', 'home-scan')` 触发。
-- `configGroup.init()` 在读到的状态之后，若 `location.hash === '#' + cfg.id` 则强制展开（不写回存储）。
+- `configGroup.init()` 在读到的状态之后，若 `location.hash` 命中卡片自身的 DOM id 则强制展开（不写回存储）。锚点用的是元素 id（`ai-enqueue-card`、`config-card-<id>`），存储键用的是 `cfg.id`，两者不必相同。
 - 统计卡栅格：`repeat(3, minmax(0, 1fr))` ≥ 900px，`repeat(2, ...)` 600–900px 与 < 600px（手机上 2 列比 6 行竖排更省滚动），`repeat(1, ...)` < 420px。
 - 数据备份横条：`.card.card-slim` + `.flex-between`，左侧标题与说明，右侧导出按钮。
 

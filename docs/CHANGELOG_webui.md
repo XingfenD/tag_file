@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.12] - 2026-12-02
+
+### Fixed / 修复
+
+- Collapsed cards expand when the URL points at their element id, so `/review#ai-enqueue-card` no longer lands on a collapsed bar.
+- 折叠卡片在 URL 命中元素 id 时自动展开，`/review#ai-enqueue-card` 不再停在折叠条上。
+
 ## [6.4.11] - 2026-12-01
 
 ### Changed / 变更

@@ -266,8 +266,11 @@ document.addEventListener('alpine:init', function() {
         var stored = this.readMap()[cfg.id];
         this.collapsed = stored === undefined ? !!cfg.startCollapsed : !!stored;
         // 落地到 #<id> 的人（页面内的锚点链接、跨页链接）要的是这张卡片，
-        // 不是一条折叠条。这只影响这一次初始化，不写回存储。
-        if (typeof location !== 'undefined' && location.hash === '#' + cfg.id) this.collapsed = false;
+        // 不是一条折叠条。锚点用的是卡片自身的 DOM id（ai-enqueue-card、
+        // config-card-<id>），存储键却是 cfg.id，两者不一定相同。
+        // 这只影响这一次初始化，不写回存储。
+        var anchorId = (this.$el && this.$el.id) || cfg.id;
+        if (typeof location !== 'undefined' && location.hash === '#' + anchorId) this.collapsed = false;
       },
       toggle: function() {
         this.setCollapsed(!this.collapsed);
