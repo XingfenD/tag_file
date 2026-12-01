@@ -195,3 +195,10 @@ docker run -d -p 8088:8088 -v /path/to/files:/data tagfile-webui
 ```
 
 `/data` is the working directory — the SQLite database is auto-created at `/data/.tagfile/tagfile.db`.
+
+To try the WebUI without any files of your own, build the demo image. It ships the workspace that `make demo` generates, so a fresh container starts with files, tags, AI tasks and pending suggestions:
+
+```bash
+make docker-demo
+docker run -d -p 8090:8088 tagfile-webui-demo
+```

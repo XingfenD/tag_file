@@ -1,0 +1,35 @@
+# 演示镜像：把 scripts/setup_demo_workspace.sh 生成的工作区烘进镜像，
+# 启动后直接是带文件、标签、识别任务和待审建议的状态，不需要挂载任何目录。
+# 容器里的写入只落在镜像的可写层，重启容器即回到初始数据。
+FROM golang:1.25-alpine AS builder
+
+WORKDIR /src
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 go build -o tagfile-webui ./cmd/webui \
+ && CGO_ENABLED=0 go build -o tagfile ./cmd/cli
+
+# 播种阶段复用同一个脚本，镜像数据与本地 `make demo` 完全一致。
+FROM alpine:3.22 AS seed
+
+RUN apk add --no-cache bash sqlite
+
+WORKDIR /opt
+COPY --from=builder /src/tagfile /opt/tagfile.out
+COPY scripts/setup_demo_workspace.sh /opt/scripts/setup_demo_workspace.sh
+
+RUN bash /opt/scripts/setup_demo_workspace.sh
+
+FROM alpine:3.22
+
+RUN apk add --no-cache ffmpeg ca-certificates tzdata
+
+COPY --from=builder /src/tagfile-webui /tagfile-webui
+COPY --from=seed /opt/temp/demo_workspace /demo
+
+EXPOSE 8088
+
+ENTRYPOINT ["/tagfile-webui", "--source", "/demo"]

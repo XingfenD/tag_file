@@ -50,3 +50,6 @@ build-windows:
 
 docker-build:
 	docker build -t tagfile-webui .
+
+docker-demo:
+	docker build -f Dockerfile.demo -t tagfile-webui-demo .
