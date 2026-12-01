@@ -28,7 +28,10 @@ func TestConfigNoLongerHostsDatabaseExport(t *testing.T) {
 	if link := findAnchorByHref(doc, "/api/export"); link != nil {
 		t.Error("配置页仍保留数据导出链接")
 	}
-	if nav := findAnchorByTarget(doc, "config-card-export"); nav != nil {
+	if card := findElementByID(doc, "config-card-export"); card != nil {
+		t.Error("配置页仍保留数据导出卡片")
+	}
+	if nav := findAnchorByAttr(doc, "@click.prevent", "jumpTo('config-card-export')"); nav != nil {
 		t.Error("配置页仍保留数据导出目录项")
 	}
 }
@@ -39,6 +42,10 @@ func findAnchorByHref(root *html.Node, href string) *html.Node {
 
 func findAnchorByTarget(root *html.Node, target string) *html.Node {
 	return findAnchorWith(root, "data-target", target)
+}
+
+func findAnchorByAttr(root *html.Node, key, value string) *html.Node {
+	return findAnchorWith(root, key, value)
 }
 
 func findAnchorWith(root *html.Node, key, value string) *html.Node {

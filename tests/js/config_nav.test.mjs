@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { loadPage } from './helpers.mjs';
 
-const CARD_SELECTOR = '.config-group, #config-card-export';
+const CARD_SELECTOR = '.config-group';
 
 function loadConfig() {
   let initCb;
