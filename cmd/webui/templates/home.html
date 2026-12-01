@@ -6,7 +6,8 @@
         (dict "ID" "home-overview" "Label" "概览")
         (dict "ID" "home-progress" "Label" "打标完成度")
         (dict "ID" "home-scan" "Label" "扫描与导入")
-        (dict "ID" "home-workflows" "Label" "常用工作流")))}}
+        (dict "ID" "home-workflows" "Label" "常用工作流")
+        (dict "ID" "home-backup" "Label" "数据备份")))}}
     <div class="split-main">
     <div class="stats" id="home-overview" data-section>
         <div class="panel stat-card">
@@ -71,6 +72,12 @@
                 <span class="workflow-hint">从待打标文件里随机挑一个</span>
             </a>
         </div>
+    </div>
+
+    <div class="card" id="home-backup" data-section>
+        <h3 class="card-title">数据备份</h3>
+        <p class="text-muted mt-sm mb-md">将数据库导出为 SQL 文件，可用于备份或迁移。</p>
+        <a href="/api/export" class="btn btn-default">{{template "icon" (dict "Name" "download")}} 导出 SQL 文件</a>
     </div>
     </div>
 </div>

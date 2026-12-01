@@ -306,7 +306,7 @@ func TestHomeOwnsScanImport(t *testing.T) {
 	}
 	assertCollapseHead(t, "home", head, "home-scan-body")
 
-	if got := strings.Join(targets, ","); got != "home-overview,home-progress,home-scan,home-workflows" {
+	if got := strings.Join(targets, ","); got != "home-overview,home-progress,home-scan,home-workflows,home-backup" {
 		t.Errorf("home: rail order = %s", got)
 	}
 }

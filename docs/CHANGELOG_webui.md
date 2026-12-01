@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.10] - 2026-12-01
+
+### Changed / 变更
+
+- The database export card moves from the system config page to the home console, next to the workflow shortcuts.
+- 数据导出卡片从系统配置页移到首页，和常用工作流放在一起。
+
 ## [6.4.9] - 2026-12-01
 
 ### Fixed / 修复
