@@ -247,3 +247,43 @@ func collectStringNodes(n parse.Node, out map[string]bool) {
 		}
 	}
 }
+
+// 场景管理页的组件样式必须在基础模板里加载：页面与工作台打标面板都靠
+// schema.css，漏掉 link 时两处都退化成无皮肤的裸块。
+func TestBaseLinksSchemaStyles(t *testing.T) {
+	body, err := templateFS.ReadFile("templates/base.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := html.Parse(strings.NewReader(string(body)))
+	if err != nil {
+		t.Fatalf("parse base.html: %v", err)
+	}
+
+	found := false
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "link" {
+			rel, href := "", ""
+			for _, a := range n.Attr {
+				switch a.Key {
+				case "rel":
+					rel = a.Val
+				case "href":
+					href = a.Val
+				}
+			}
+			if rel == "stylesheet" && href == "/static/css/components/schema.css" {
+				found = true
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+
+	if !found {
+		t.Error("base.html 没有加载 /static/css/components/schema.css")
+	}
+}
