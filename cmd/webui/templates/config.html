@@ -10,30 +10,32 @@
     <button type="button" class="btn btn-default btn-sm" x-show="schemaLoadError" @click="loadSchema()">重新加载</button>
 </div>
 
-<aside class="panel dir-sidebar">
-    <div class="dir-section-title">配置目录</div>
-    <nav class="config-nav">
-        <template x-for="g in blocks" :key="'nav-' + g.id">
-            <a href="#" class="config-nav-item" :class="{active: activeNav === 'config-card-' + g.id}"
-               @click.prevent="jumpTo('config-card-' + g.id)">
-                <span class="nav-name" x-text="g.title"></span>
-                <span class="nav-dirty" x-show="groupDirty(g)" x-cloak title="有未保存的修改"></span>
-                <span class="badge badge-red" x-show="groupInvalidCount(g) > 0" x-cloak x-text="groupInvalidCount(g)"></span>
+<div class="config-rail">
+    <div class="config-filter">
+        <input type="search" x-model="filter" placeholder="筛选配置项（名称、键或说明）" aria-label="筛选配置项">
+    </div>
+    <aside class="panel dir-sidebar">
+        <div class="dir-section-title">配置目录</div>
+        <nav class="config-nav">
+            <template x-for="g in blocks" :key="'nav-' + g.id">
+                <a href="#" class="config-nav-item" :class="{active: activeNav === 'config-card-' + g.id}"
+                   @click.prevent="jumpTo('config-card-' + g.id)">
+                    <span class="nav-name" x-text="g.title"></span>
+                    <span class="nav-dirty" x-show="groupDirty(g)" x-cloak title="有未保存的修改"></span>
+                    <span class="badge badge-red" x-show="groupInvalidCount(g) > 0" x-cloak x-text="groupInvalidCount(g)"></span>
+                </a>
+            </template>
+            <a href="#" class="config-nav-item" :class="{active: activeNav === 'config-card-export'}"
+               @click.prevent="jumpTo('config-card-export')">
+                <span class="nav-name">数据导出</span>
             </a>
-        </template>
-        <a href="#" class="config-nav-item" :class="{active: activeNav === 'config-card-export'}"
-           @click.prevent="jumpTo('config-card-export')">
-            <span class="nav-name">数据导出</span>
-        </a>
-    </nav>
-</aside>
+        </nav>
+    </aside>
+</div>
 <div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
      title="拖动调节配置目录宽度，双击恢复默认"></div>
 
 <div class="config-content split-main">
-    <div class="config-filter">
-        <input type="search" x-model="filter" placeholder="筛选配置项（名称、键或说明）" aria-label="筛选配置项">
-    </div>
     <!-- ── 按 schema 渲染的配置块卡片 ── -->
     <template x-for="g in blocks" :key="g.id">
         {{template "config_group"}}
