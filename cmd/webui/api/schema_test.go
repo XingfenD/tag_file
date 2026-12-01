@@ -147,7 +147,7 @@ func TestSchemaFieldFormArrays(t *testing.T) {
 func TestSchemaApplyMalformedTagIDs(t *testing.T) {
 	r := newTestEngine(t)
 	f := seedFixture(t, "a.jpg")
-	db := storage.GetDB()
+	db := testDB
 	parent := model.Tag{CategoryID: 1, TagName: "视角"}
 	mustCreate(t, db, &parent)
 	kid := model.Tag{CategoryID: 1, TagName: "俯视", ParentID: &parent.TagID}

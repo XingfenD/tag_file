@@ -267,7 +267,7 @@ func TestApplyMultiClearsAll(t *testing.T) {
 
 func TestApplyStaleBinding(t *testing.T) {
 	defer setupTestDB(t)()
-	svc := schema.NewService()
+	svc := schema.NewService(storage.GetDB())
 	star, _, _, _, _ := buildScene(t, svc)
 	fID := seedFile(t, "a.jpg")
 	g := ensureDefaultGroup(t, fID)
@@ -287,7 +287,7 @@ func TestApplyStaleBinding(t *testing.T) {
 
 func TestPanelsWithoutSchemasTouchNoGroups(t *testing.T) {
 	defer setupTestDB(t)()
-	svc := schema.NewService()
+	svc := schema.NewService(storage.GetDB())
 	seedFile(t, "a.jpg")
 	panels, err := svc.PanelsForFile("a.jpg")
 	if err != nil {
