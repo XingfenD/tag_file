@@ -11,7 +11,7 @@ build:
 build-webui:
 	go build -o $(WEBUI_NAME) ./cmd/webui
 
-test: setup
+test:
 	go test ./... -v
 
 fe-check:
