@@ -31,3 +31,29 @@ export function loadCore(files, stubs = {}) {
 export function loadPage(files, stubs = {}) {
   return runScripts(files, path.join(STATIC_JS, 'pages'), stubs);
 }
+
+/* 挂载单个 Alpine.data 组件：自动加载依赖的 core 脚本、拦截 alpine:init 与
+   Alpine.data 注册并返回实例化后的组件对象与沙箱。relPath 相对 static/js/。 */
+export function mountAlpine(relPath, componentName, { core = [], stubs = {}, args = [] } = {}) {
+  const listeners = {};
+  const factories = {};
+  const defaultDoc = {
+    addEventListener: (evt, fn) => { listeners[evt] = fn; },
+    querySelectorAll: () => [],
+  };
+  const doc = stubs.document
+    ? { ...defaultDoc, ...stubs.document, addEventListener: (evt, fn) => { listeners[evt] = fn; } }
+    : defaultDoc;
+  const sandbox = loadCore(core, {
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    ...stubs,
+    document: doc,
+    Alpine: { data: (name, fn) => { factories[name] = fn; }, ...(stubs.Alpine || {}) },
+  });
+  vm.runInContext(readFileSync(path.join(STATIC_JS, relPath), 'utf8'), sandbox, { filename: relPath });
+  if (listeners['alpine:init']) listeners['alpine:init']();
+  const factory = factories[componentName];
+  if (!factory) throw new Error(`Alpine component ${componentName} not registered by ${relPath}`);
+  return { obj: factory.apply(Object.create(null), args), sandbox };
+}

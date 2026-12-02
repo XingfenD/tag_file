@@ -1,27 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import { loadCore, mountAlpine } from './helpers.mjs';
 
 function loadPage(file, name, extra = {}) {
-  const listeners = {};
-  const sandbox = loadCore(['utils.js'], {
-    document: { addEventListener: (e, f) => { listeners[e] = f; }, querySelectorAll: () => [] },
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    window: {},
-    ...extra,
-  });
-  let factory = null;
-  sandbox.Alpine = { data: (n, f) => { if (n === name) factory = f; } };
-  vm.runInContext(readFileSync(path.join(ROOT, file), 'utf8'), sandbox, { filename: file });
-  listeners['alpine:init']();
-  return { obj: factory.call(Object.create(null)), sandbox };
+  const rel = file.replace(/^cmd\/webui\/static\/js\//, '');
+  return mountAlpine(rel, name, { core: ['utils.js'], stubs: { window: {}, ...extra } });
 }
 
 // ── File tree filters ──

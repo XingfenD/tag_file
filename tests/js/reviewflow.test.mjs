@@ -1,26 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import { loadCore, mountAlpine } from './helpers.mjs';
 
 function loadReviewPage(extra = {}) {
-  const listeners = {};
-  const sandbox = loadCore(['utils.js'], {
-    document: { addEventListener: (e, f) => { listeners[e] = f; } },
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    ...extra,
-  });
-  let factory = null;
-  sandbox.Alpine = { data: (n, f) => { if (n === 'reviewPage') factory = f; } };
-  vm.runInContext(readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/review/main.js'), 'utf8'), sandbox, { filename: 'review/main.js' });
-  listeners['alpine:init']();
-  return { obj: factory.call(Object.create(null)), sandbox };
+  return mountAlpine('pages/review/main.js', 'reviewPage', { core: ['utils.js'], stubs: extra });
 }
 
 const sug = (id, reuse) => ({

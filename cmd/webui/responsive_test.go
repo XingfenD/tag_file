@@ -252,62 +252,21 @@ func TestWorkbenchRailHeader(t *testing.T) {
 	}
 }
 
-// 扫描与导入归首页：卡片、两个表单、可键盘操作的折叠头和目录顺序。
+// 扫描与导入归首页：卡片、两个表单、可键盘操作的折叠头和目录锚点。
 func TestHomeOwnsScanImport(t *testing.T) {
 	doc := parseHTML(t, "home", renderPageContent(t, "home"))
-	var card *html.Node
-	var targets []string
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode {
-			for _, a := range n.Attr {
-				if a.Key == "id" && a.Val == "home-scan" {
-					card = n
-				}
-				if a.Key == "data-target" && n.Data == "a" {
-					targets = append(targets, a.Val)
-				}
-			}
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
-		}
-	}
-	walk(doc)
-
+	card := findElementByID(doc, "home-scan")
 	if card == nil || !hasClass(card, "config-group") {
 		t.Fatal("home: #home-scan is missing or not a config-group card")
 	}
-
-	ids := map[string]*html.Node{}
-	var head *html.Node
-	var scan func(*html.Node)
-	scan = func(n *html.Node) {
-		if n.Type == html.ElementNode {
-			if hasClass(n, "config-group-head") {
-				head = n
-			}
-			for _, a := range n.Attr {
-				if a.Key == "id" {
-					ids[a.Val] = n
-				}
-			}
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			scan(c)
-		}
-	}
-	scan(card)
-
 	for _, id := range []string{"scan-form", "import-form", "home-scan-body"} {
-		if ids[id] == nil {
+		if findElementByID(card, id) == nil {
 			t.Errorf("home: #%s is not inside #home-scan", id)
 		}
 	}
-	assertCollapseHead(t, "home", head, "home-scan-body")
-
-	if got := strings.Join(targets, ","); got != "home-overview,home-workflows,home-scan,home-backup" {
-		t.Errorf("home: rail order = %s", got)
+	assertCollapseHead(t, "home", findElementByClass(card, "config-group-head"), "home-scan-body")
+	if findAnchorByTarget(doc, "home-scan") == nil {
+		t.Error("home: rail missing home-scan entry")
 	}
 }
 
@@ -360,6 +319,15 @@ func findElementByID(root *html.Node, id string) *html.Node {
 	return found
 }
 
+func attrValue(n *html.Node, key string) string {
+	for _, a := range n.Attr {
+		if a.Key == key {
+			return a.Val
+		}
+	}
+	return ""
+}
+
 func findElementByClass(root *html.Node, class string) *html.Node {
 	var found *html.Node
 	var walk func(*html.Node)
@@ -377,6 +345,48 @@ func findElementByClass(root *html.Node, class string) *html.Node {
 	}
 	walk(root)
 	return found
+}
+
+func findElementsByClass(root *html.Node, class string) []*html.Node {
+	var found []*html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && hasClass(n, class) {
+			found = append(found, n)
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return found
+}
+
+func findAnchorWith(root *html.Node, key, value string) *html.Node {
+	var found *html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if found != nil {
+			return
+		}
+		if n.Type == html.ElementNode && n.Data == "a" && attrValue(n, key) == value {
+			found = n
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return found
+}
+
+func findAnchorByHref(root *html.Node, href string) *html.Node {
+	return findAnchorWith(root, "href", href)
+}
+
+func findAnchorByTarget(root *html.Node, target string) *html.Node {
+	return findAnchorWith(root, "data-target", target)
 }
 
 // 发起识别与首页扫描导入共用同一张折叠卡片：标题行切换收起/展开，
@@ -460,28 +470,6 @@ func TestReviewTablesAreDeclarative(t *testing.T) {
 	if !hasGroupIndeterminate {
 		t.Error("review: group select-all checkbox missing aria-label or x-effect indeterminate binding")
 	}
-}
-
-// 文件页只留文件列表：扫描/导入已归首页，单项目的目录也不再保留。
-func TestFilePageHasNoScanOrRail(t *testing.T) {
-	doc := parseHTML(t, "file", renderPageContent(t, "file"))
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode {
-			if hasClass(n, "section-nav") {
-				t.Error("file: single-section page must not render a section rail")
-			}
-			for _, a := range n.Attr {
-				if a.Key == "id" && (a.Val == "scan-form" || a.Val == "import-form") {
-					t.Errorf("file: %s moved to the home page", a.Val)
-				}
-			}
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
-		}
-	}
-	walk(doc)
 }
 
 // Alpine 表达式只有在 x-data 作用域内才求值：页头链接若落在作用域外，

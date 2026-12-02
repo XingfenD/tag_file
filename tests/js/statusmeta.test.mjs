@@ -1,29 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import { mountAlpine } from './helpers.mjs';
 
 function loadReviewPage() {
-  const listeners = {};
-  const sandbox = loadCore(['utils.js'], {
-    document: { addEventListener: (evt, fn) => { listeners[evt] = fn; } },
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-  });
-  let factory = null;
-  sandbox.Alpine = { data: (name, fn) => { if (name === 'reviewPage') factory = fn; } };
-  vm.runInContext(
-    readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/review/main.js'), 'utf8'),
-    sandbox,
-    { filename: 'review/main.js' },
-  );
-  listeners['alpine:init']();
-  return { obj: factory.call(Object.create(null)), sandbox };
+  return mountAlpine('pages/review/main.js', 'reviewPage', { core: ['utils.js'] });
 }
 
 // 任务状态与 AI 状态共用一份元数据：徽章配色和文案只能从 STATUS_META 取，
