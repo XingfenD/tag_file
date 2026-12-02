@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-02-review-suggestions-by-file-design.md`
 
+> **2026-12-02 update:** 分页最终改为「每页最多 10 条建议、文件不跨页」，以 Spec 为准；本文件保留为原始实现记录。
+
 ## Global Constraints
 
 - API 兼容：不带 `group_by=file` 的 `GET /api/ai/suggestions` 必须继续返回 `items`，导航角标等现有调用不动。

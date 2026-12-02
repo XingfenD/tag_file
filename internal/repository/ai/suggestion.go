@@ -46,14 +46,13 @@ func (r *Repository) FindSuggestion(id uint) (*model.AISuggestion, error) {
 }
 
 type SuggestionListOperation struct {
-	repo    *Repository
-	status  string
-	fileID  uint
-	fileIDs []uint
-	taskID  uint
-	match   string
-	offset  int
-	limit   int
+	repo   *Repository
+	status string
+	fileID uint
+	taskID uint
+	match  string
+	offset int
+	limit  int
 }
 
 func (r *Repository) ListSuggestions() *SuggestionListOperation {
@@ -67,11 +66,6 @@ func (op *SuggestionListOperation) ByStatus(status string) *SuggestionListOperat
 
 func (op *SuggestionListOperation) ByFileID(fileID uint) *SuggestionListOperation {
 	op.fileID = fileID
-	return op
-}
-
-func (op *SuggestionListOperation) ByFileIDs(ids []uint) *SuggestionListOperation {
-	op.fileIDs = ids
 	return op
 }
 
@@ -101,22 +95,19 @@ func (op *SuggestionListOperation) Limit(n int) *SuggestionListOperation {
 // so a filter can never apply to only one of them.
 func (op *SuggestionListOperation) apply(q *gorm.DB) *gorm.DB {
 	if op.status != "" {
-		q = q.Where("review_status = ?", op.status)
+		q = q.Where("ai_suggestions.review_status = ?", op.status)
 	}
 	if op.fileID > 0 {
-		q = q.Where("file_id = ?", op.fileID)
-	}
-	if len(op.fileIDs) > 0 {
-		q = q.Where("file_id IN ?", op.fileIDs)
+		q = q.Where("ai_suggestions.file_id = ?", op.fileID)
 	}
 	if op.taskID > 0 {
-		q = q.Where("task_id = ?", op.taskID)
+		q = q.Where("ai_suggestions.task_id = ?", op.taskID)
 	}
 	switch op.match {
 	case "reuse":
-		q = q.Where("matched_tag_id IS NOT NULL")
+		q = q.Where("ai_suggestions.matched_tag_id IS NOT NULL")
 	case "new":
-		q = q.Where("matched_tag_id IS NULL")
+		q = q.Where("ai_suggestions.matched_tag_id IS NULL")
 	}
 	return q
 }
@@ -138,38 +129,39 @@ func (op *SuggestionListOperation) Exec() ([]model.AISuggestion, int64, error) {
 	return suggestions, total, err
 }
 
-type suggestionFileRow struct {
-	FileID uint `gorm:"column:file_id"`
+// SuggestionFileSummary is one file's matching suggestion count on the grouped
+// review page.
+type SuggestionFileSummary struct {
+	FileID uint  `gorm:"column:file_id"`
+	Count  int64 `gorm:"column:cnt"`
 }
 
-// ListSuggestionFileIDs returns one page of distinct files holding suggestions
-// that pass the filters, ordered by each file's earliest suggestion id, plus
-// the total number of such files.
-func (r *Repository) ListSuggestionFileIDs(status string, fileID uint, match string, offset, limit int) ([]uint, int64, error) {
+// ListSuggestionFileSummaries returns each matching file's suggestion count in
+// file order (by earliest suggestion id); files with no matches are absent.
+func (r *Repository) ListSuggestionFileSummaries(status string, fileID uint, match string) ([]SuggestionFileSummary, error) {
 	op := &SuggestionListOperation{repo: r, status: status, fileID: fileID, match: match}
+	var rows []SuggestionFileSummary
+	err := op.apply(r.db.Model(&model.AISuggestion{})).
+		Select("ai_suggestions.file_id, COUNT(*) AS cnt").
+		Group("ai_suggestions.file_id").
+		Order("MIN(ai_suggestions.suggestion_id)").
+		Scan(&rows).Error
+	return rows, err
+}
 
-	var total int64
-	if err := op.apply(r.db.Model(&model.AISuggestion{})).
-		Select("COUNT(DISTINCT file_id)").Scan(&total).Error; err != nil {
-		return nil, 0, err
+// ListSuggestionsByFileIDs returns every matching suggestion of the given
+// files ordered by suggestion id; callers re-group them in file order.
+func (r *Repository) ListSuggestionsByFileIDs(status, match string, fileIDs []uint) ([]model.AISuggestion, error) {
+	if len(fileIDs) == 0 {
+		return nil, nil
 	}
-
-	q := op.apply(r.db.Model(&model.AISuggestion{})).
-		Select("file_id, MIN(suggestion_id) AS first_id").
-		Group("file_id").
-		Order("MIN(suggestion_id)")
-	if limit > 0 {
-		q = q.Offset(offset).Limit(limit)
-	}
-	var rows []suggestionFileRow
-	if err := q.Scan(&rows).Error; err != nil {
-		return nil, 0, err
-	}
-	ids := make([]uint, 0, len(rows))
-	for _, row := range rows {
-		ids = append(ids, row.FileID)
-	}
-	return ids, total, nil
+	op := &SuggestionListOperation{repo: r, status: status, match: match}
+	var suggestions []model.AISuggestion
+	err := op.apply(r.db.Model(&model.AISuggestion{})).
+		Where("ai_suggestions.file_id IN ?", fileIDs).
+		Order("ai_suggestions.suggestion_id").
+		Find(&suggestions).Error
+	return suggestions, err
 }
 
 type SuggestionUpdateOperation struct {

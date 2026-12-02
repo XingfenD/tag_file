@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.10] - 2026-12-02
+
+### Changed / 变更
+
+- Grouped review pagination now packs whole files under a suggestion budget instead of paging by file.
+- 分组审核分页改为在建议条数预算内整包装入文件，不再按文件数分页。
+
 ## [0.17.9] - 2026-12-02
 
 ### Added / 新增

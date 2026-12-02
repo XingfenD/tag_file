@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.5.2] - 2026-12-02
+
+### Changed / 变更
+
+- The review queue caps each page at ten suggestions while keeping every file whole; a file that does not fit moves to the next page, and a file over the budget gets its own page.
+- 待审队列每页最多 10 条建议，文件不跨页；放不下的文件整组移到下一页，超过 10 条的单文件独占一页。
+
 ## [6.5.1] - 2026-12-02
 
 ### Changed / 变更

@@ -4,7 +4,12 @@ import (
 	"fmt"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 )
+
+// SuggestionFileSummary is one file's matching suggestion count on the grouped
+// review page.
+type SuggestionFileSummary = repoAI.SuggestionFileSummary
 
 // This file holds the read-only pass-throughs the WebUI API layer needs so
 // that cmd/webui/ never reaches into internal/repository/ai. Each method is
@@ -25,22 +30,16 @@ func (s *Service) ListSuggestions(status string, fileID uint, match string, offs
 	return s.aiRepo.ListSuggestions().ByStatus(status).ByFileID(fileID).ByMatch(match).Offset(offset).Limit(limit).Exec()
 }
 
-// ListSuggestionFileIDs returns one page of files holding suggestions in the
-// given review state, plus the total number of matching files. match narrows
-// to proposals that reuse an existing tag ("reuse") or propose a new term
-// ("new"); "" and "all" keep every proposal.
-func (s *Service) ListSuggestionFileIDs(status string, fileID uint, match string, offset, limit int) ([]uint, int64, error) {
-	return s.aiRepo.ListSuggestionFileIDs(status, fileID, match, offset, limit)
+// ListSuggestionFileSummaries returns each matching file's suggestion count in
+// file order (by earliest suggestion id).
+func (s *Service) ListSuggestionFileSummaries(status string, fileID uint, match string) ([]SuggestionFileSummary, error) {
+	return s.aiRepo.ListSuggestionFileSummaries(status, fileID, match)
 }
 
-// ListSuggestionsByFileIDs returns every suggestion of the given files that
-// passes the review-state and match filters, ordered by suggestion id.
+// ListSuggestionsByFileIDs returns every matching suggestion of the given
+// files ordered by suggestion id.
 func (s *Service) ListSuggestionsByFileIDs(status, match string, fileIDs []uint) ([]model.AISuggestion, error) {
-	if len(fileIDs) == 0 {
-		return nil, nil
-	}
-	items, _, err := s.aiRepo.ListSuggestions().ByStatus(status).ByMatch(match).ByFileIDs(fileIDs).Exec()
-	return items, err
+	return s.aiRepo.ListSuggestionsByFileIDs(status, match, fileIDs)
 }
 
 // PendingCountByFile returns the count of still-pending suggestions per file

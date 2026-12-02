@@ -3,9 +3,11 @@ package api
 import (
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 )
 
 func seedSuggestionFile(t *testing.T, path string) model.File {
@@ -58,8 +60,8 @@ func TestListAISuggestionsGroupsByFile(t *testing.T) {
 		t.Fatalf("ghost file_path = %q, want empty", ghost["file_path"])
 	}
 	pg := out["pagination"].(map[string]any)
-	if pg["total"] != float64(3) || pg["page_size"] != float64(10) {
-		t.Fatalf("pagination = %v, want total 3 page_size 10", pg)
+	if pg["total"] != float64(4) || pg["page_size"] != float64(10) {
+		t.Fatalf("pagination = %v, want total 4 page_size 10", pg)
 	}
 
 	// 平铺模式必须保持兼容：items 仍在，groups 不出现。
@@ -119,7 +121,7 @@ func TestListAISuggestionsFiltersByMatch(t *testing.T) {
 
 	assertGroups("match=reuse", []model.File{c, e}, 2)
 	assertGroups("match=new", []model.File{d, e}, 2)
-	assertGroups("match=all", []model.File{c, d, e}, 3)
+	assertGroups("match=all", []model.File{c, d, e}, 4)
 
 	code, out := doRequest(t, r, "GET", "/api/ai/suggestions?group_by=file&match=bogus", "")
 	if code != 400 || out["ok"] != false {
@@ -132,7 +134,7 @@ func TestListAISuggestionsFiltersByMatch(t *testing.T) {
 	}
 }
 
-func TestListAISuggestionsPagesByFile(t *testing.T) {
+func TestListAISuggestionsPagesBySuggestionBudget(t *testing.T) {
 	r := newTestEngine(t)
 	files := make([]model.File, 0, 11)
 	for i := 1; i <= 11; i++ {
@@ -163,5 +165,103 @@ func TestListAISuggestionsPagesByFile(t *testing.T) {
 	last := groups2[0].(map[string]any)
 	if last["file_id"] != float64(files[10].FileID) {
 		t.Fatalf("page 2 file_id = %v, want %d", last["file_id"], files[10].FileID)
+	}
+}
+
+func TestListAISuggestionsKeepsFilesWhole(t *testing.T) {
+	r := newTestEngine(t)
+	files := make([]model.File, 0, 4)
+	for _, tc := range []struct {
+		path string
+		n    int
+	}{
+		{"dir/a-six.jpg", 6},
+		{"dir/b-six.jpg", 6},
+		{"dir/c-twelve.jpg", 12},
+		{"dir/d-one.jpg", 1},
+	} {
+		f := seedSuggestionFile(t, tc.path)
+		for i := 0; i < tc.n; i++ {
+			seedSuggestion(t, f.FileID, 1, "pending", fmt.Sprintf("s%02d", i))
+		}
+		files = append(files, f)
+	}
+
+	// 6 + 6 不能同页（12 > 10）；12 条的单文件独占一页，D 落到第 4 页。
+	wantPerPage := []struct {
+		file  model.File
+		count int
+	}{
+		{files[0], 6},
+		{files[1], 6},
+		{files[2], 12},
+		{files[3], 1},
+	}
+	for i, want := range wantPerPage {
+		_, out := doRequest(t, r, "GET", fmt.Sprintf("/api/ai/suggestions?group_by=file&page=%d", i+1), "")
+		groups := out["groups"].([]any)
+		pg := out["pagination"].(map[string]any)
+		if pg["total"] != float64(25) || pg["total_pages"] != float64(4) || pg["page_size"] != float64(10) {
+			t.Fatalf("page %d pagination = %v; want total 25, 4 pages, size 10", i+1, pg)
+		}
+		if len(groups) != 1 {
+			t.Fatalf("page %d groups = %d, want 1 whole file", i+1, len(groups))
+		}
+		g := groups[0].(map[string]any)
+		if g["file_id"] != float64(want.file.FileID) || len(g["suggestions"].([]any)) != want.count {
+			t.Fatalf("page %d group = file %v with %d suggestions; want file %d with %d",
+				i+1, g["file_id"], len(g["suggestions"].([]any)), want.file.FileID, want.count)
+		}
+	}
+
+	// 越界页夹回最后一页，不返回空组。
+	_, out := doRequest(t, r, "GET", "/api/ai/suggestions?group_by=file&page=99", "")
+	pg := out["pagination"].(map[string]any)
+	groups := out["groups"].([]any)
+	if pg["page"] != float64(4) || len(groups) != 1 {
+		t.Fatalf("clamped page = %v with %d groups; want page 4 with 1 group", pg["page"], len(groups))
+	}
+}
+
+func TestPackSuggestionFiles(t *testing.T) {
+	file := func(id uint, n int64) aiSvc.SuggestionFileSummary {
+		return aiSvc.SuggestionFileSummary{FileID: id, Count: n}
+	}
+	for _, tc := range []struct {
+		name  string
+		files []aiSvc.SuggestionFileSummary
+		want  [][]uint
+	}{
+		{
+			name:  "files share a page while they fit",
+			files: []aiSvc.SuggestionFileSummary{file(1, 3), file(2, 3), file(3, 3)},
+			want:  [][]uint{{1, 2, 3}},
+		},
+		{
+			name:  "next file moves whole to the next page",
+			files: []aiSvc.SuggestionFileSummary{file(1, 6), file(2, 6), file(3, 5)},
+			want:  [][]uint{{1}, {2}, {3}},
+		},
+		{
+			name:  "oversized file gets its own page",
+			files: []aiSvc.SuggestionFileSummary{file(1, 6), file(2, 12), file(3, 1)},
+			want:  [][]uint{{1}, {2}, {3}},
+		},
+		{name: "empty", files: nil, want: [][]uint{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pages := packSuggestionFiles(tc.files, 10)
+			got := make([][]uint, 0, len(pages))
+			for _, page := range pages {
+				ids := make([]uint, 0, len(page))
+				for _, f := range page {
+					ids = append(ids, f.FileID)
+				}
+				got = append(got, ids)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("pages = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
