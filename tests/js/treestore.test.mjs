@@ -82,3 +82,30 @@ test('fileStatusHtml embeds tag count inside the enlarged status dot with split 
   assert.match(tagsOnly, /<span class="tree-tag-num">2<\/span>/);
   assert.match(tagsOnly, /aria-label="已贴 2 个标签"/);
 });
+
+test('dirStatusHtml renders 15px progress ring, core AI status dot, ratio and tooltip summary', () => {
+  const store = mountTree(async () => ({ ok: true, tree: [] }));
+
+  // 1/3 完成 + 子树含 1 个待审、1 个失败 + 累计 2 个标签：失败优先点亮红心
+  const mixed = store.dirStatusHtml({
+    is_dir: true, file_count: 3, done_count: 1, tag_cnt: 2,
+    children: [
+      { is_dir: false, indexed: true, ai_status: 'pending' },
+      { is_dir: false, indexed: true, ai_status: 'failed' },
+      { is_dir: false, indexed: true, ai_status: '' },
+    ],
+  });
+  assert.match(mixed, /tree-dir-ring" style="--pct:33%"/);
+  assert.match(mixed, /--core-c:var\(--danger\)/);
+  assert.match(mixed, /<span class="tree-dir-ratio">1\/3<\/span>/);
+  assert.match(mixed, /data-tree-tip="done:已完成 1 \/ 3 个文件\|pending:1 个文件有待审 AI 建议\|failed:1 个文件识别失败\|tags:累计 2 个标签"/);
+
+  // 全部完成且无待审/异常：进度 100%、无中心点、比例文字变绿
+  const allDone = store.dirStatusHtml({
+    is_dir: true, file_count: 2, done_count: 2, tag_cnt: 0,
+    children: [{ is_dir: false, indexed: true, ai_status: 'approved' }],
+  });
+  assert.match(allDone, /tree-dir-ring is-done" style="--pct:100%"/);
+  assert.doesNotMatch(allDone, /tree-dir-core/);
+  assert.match(allDone, /<span class="tree-dir-ratio is-done">2\/2<\/span>/);
+});

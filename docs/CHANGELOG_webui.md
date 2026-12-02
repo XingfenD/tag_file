@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.6.1] - 2026-12-03
+
+### Changed / 变更
+
+- Directory rows in the file tree now show a 15px completion ring with an inner AI-status dot and a compact ratio, reusing the hover glass tooltip; file status dots are unified at 15px with dark embedded counts.
+- 文件树目录行改为 15px 完成度进度环（环心聚合子树 AI 状态点）与紧凑完成比例，并复用悬停玻璃气泡；文件状态圆点统一为 15px 并采用黑色内嵌数字。
+
 ## [6.6.0] - 2026-12-03
 
 ### Changed / 变更

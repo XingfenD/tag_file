@@ -104,16 +104,13 @@ document.addEventListener('alpine:init', function() {
         var filter = this.currentFilter();
         function nodeHtml(n, depth) {
           if (!n.is_dir) return treeNodeMatches(n, filter) ? self.fileRowHtml(n) : '';
-          var badge = n.tag_cnt > 0 ? '<span class="badge" style="margin-left:4px">' + n.tag_cnt + '</span>' : '';
-          var counts = (typeof n.file_count === 'number')
-            ? '<span class="tree-count"><span class="tree-count-done">' + iconHtml('check') + (n.done_count || 0) + '</span>/' + n.file_count + '</span>'
-            : '';
           var childHtml = n.children ? n.children.map(function(c) { return nodeHtml(c, depth + 1); }).filter(Boolean) : [];
           if (filter !== 'all' && childHtml.length === 0) return '';
           var children = childHtml.length ? '<div class="tree-children">' + childHtml.join('') + '</div>' : '';
           return '<details class="tree-dir" data-tree-path="' + escHtml(n.path || '') + '" style="--td:' + depth + '">' +
             '<summary class="tree-summary"><span class="tree-caret">' + iconHtml('chevron-right') + '</span>' +
-            '<span class="tree-dir-name">' + escHtml(n.name) + '</span>/ ' + badge + counts + '</summary>' +
+            '<span class="tree-dir-name">' + escHtml(n.name) + '/</span>' +
+            self.dirStatusHtml(n) + '</summary>' +
             children + '</details>';
         }
         this.$nextTick(function() { self.afterRender(); });
@@ -192,6 +189,70 @@ document.addEventListener('alpine:init', function() {
         var labelText = labels.join(' · ');
         return '<span class="tree-ind" tabindex="0" role="img" aria-label="' + escHtml(labelText) +
           '" data-tree-tip="' + escHtml(tipParts.join('|')) + '">' + dotHtml + '</span>';
+      },
+
+      /* ── 目录聚合状态（15px 环形进度点 + 轻等宽比例）──
+         环弧度反映子树已完成比例；环心 5px 色点聚合子树 AI 活跃态（失败 > 识别中 > 待审）；
+         累计标签数与明细收进悬停玻璃气泡，行内只保留进度环与 done/total。 */
+      dirStatusHtml: function(n) {
+        var hasFiles = typeof n.file_count === 'number';
+        var total = hasFiles ? Math.max(0, Number(n.file_count) || 0) : 0;
+        var done = Math.max(0, Number(n.done_count) || 0);
+        var tagCnt = Math.max(0, Number(n.tag_cnt) || 0);
+        var ai = { pending: 0, running: 0, failed: 0 };
+        (function walk(list) {
+          (list || []).forEach(function(c) {
+            if (c.is_dir) { walk(c.children); return; }
+            if (!c.indexed) return;
+            if (c.ai_status === 'pending') ai.pending++;
+            else if (c.ai_status === 'running') ai.running++;
+            else if (c.ai_status === 'failed') ai.failed++;
+          });
+        })(n.children);
+        if (!hasFiles && tagCnt === 0 && !ai.pending && !ai.running && !ai.failed) return '';
+
+        var pct = total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0;
+        var allDone = total > 0 && done >= total;
+        var coreHtml = '';
+        if (ai.failed > 0) {
+          coreHtml = '<span class="tree-dir-core" style="--core-c:var(--danger)"></span>';
+        } else if (ai.running > 0) {
+          coreHtml = '<span class="tree-dir-core tree-dot-pulse" style="--core-c:var(--accent)"></span>';
+        } else if (ai.pending > 0) {
+          coreHtml = '<span class="tree-dir-core" style="--core-c:var(--warning)"></span>';
+        }
+
+        var ringHtml = '<span class="tree-dir-ring' + (allDone ? ' is-done' : '') +
+          '" style="--pct:' + pct + '%">' + coreHtml + '</span>';
+        var ratioHtml = hasFiles
+          ? '<span class="tree-dir-ratio' + (allDone ? ' is-done' : '') + '">' + done + '/' + total + '</span>'
+          : '';
+
+        var tipParts = [];
+        var labels = [];
+        if (hasFiles) {
+          var doneText = '已完成 ' + done + ' / ' + total + ' 个文件';
+          tipParts.push('done:' + doneText);
+          labels.push(doneText);
+        }
+        if (ai.pending > 0) {
+          tipParts.push('pending:' + ai.pending + ' 个文件有待审 AI 建议');
+          labels.push(ai.pending + ' 个待审');
+        }
+        if (ai.running > 0) {
+          tipParts.push('running:' + ai.running + ' 个文件正在 AI 识别');
+          labels.push(ai.running + ' 个识别中');
+        }
+        if (ai.failed > 0) {
+          tipParts.push('failed:' + ai.failed + ' 个文件识别失败');
+          labels.push(ai.failed + ' 个失败');
+        }
+        if (tagCnt > 0) {
+          tipParts.push('tags:累计 ' + tagCnt + ' 个标签');
+          labels.push('累计 ' + tagCnt + ' 个标签');
+        }
+        return '<span class="tree-ind tree-dir-ind" role="img" aria-label="' + escHtml(labels.join(' · ')) +
+          '" data-tree-tip="' + escHtml(tipParts.join('|')) + '">' + ringHtml + ratioHtml + '</span>';
       },
 
       /* 扩展名白名单与 internal/service/ai/media.go 的 IsMediaFile 一致。 */
