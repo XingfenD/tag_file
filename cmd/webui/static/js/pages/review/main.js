@@ -88,7 +88,7 @@ document.addEventListener('alpine:init', function() {
       /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
       sugFilter: 'all',
       lastToggledId: 0,
-      fileCheckSig: '',
+      sugCheckSig: '',
 
       /* ── Lifecycle ── */
       init: function() {
@@ -298,9 +298,10 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         return this.tasks.map(function(t) {
           var fileCell = t.file_path
-            ? fileThumbHtml(t.file_id, t.file_name || t.file_path, 'file-thumb-sm file-thumb-preview') +
-              ' <a href="' + escHtml(fileDetailHref(t.file_path)) + '" title="' + escHtml(t.file_path) + '">' +
-              escHtml(t.file_name || t.file_path) + '</a>'
+            ? '<span class="file-cell">' +
+                fileThumbHtml(t.file_id, t.file_name || t.file_path, 'file-thumb-sm file-thumb-preview') +
+                '<a href="' + escHtml(fileDetailHref(t.file_path)) + '" title="' + escHtml(t.file_path) + '">' +
+                escHtml(t.file_name || t.file_path) + '</a></span>'
             : '<span class="text-muted">文件已不在库里</span>';
           return '<tr>' +
             '<td class="col-id" data-label="任务">' + escHtml(t.task_id) + '</td>' +
@@ -460,9 +461,10 @@ document.addEventListener('alpine:init', function() {
         return picked > 0 && picked < g.suggestions.length;
       },
 
-      /* x-html 生成的文件全选框不会经过 Alpine，indeterminate 只能在渲染后
-         写回 DOM；同步先读状态建立 x-effect 依赖，DOM 写入放到下一 tick。 */
-      syncFileChecks: function() {
+      /* x-html 生成的复选框不会经过 Alpine：勾选态与全选/半选只能写回
+         已有节点的属性，重建 HTML 会让 CSS 过渡整段丢失。同步先同步读状态
+         建立 x-effect 依赖，DOM 写入放到下一 tick。 */
+      syncSugChecks: function() {
         var self = this;
         var groups = this.visibleGroups();
         var sig = (this.sugStamp || '') + '|' + groups.map(function(g) {
@@ -470,8 +472,8 @@ document.addEventListener('alpine:init', function() {
             return self.selected.indexOf(s.suggestion_id) !== -1 ? '1' : '0';
           }).join('');
         }).join(',');
-        if (sig === this.fileCheckSig) return;
-        this.fileCheckSig = sig;
+        if (sig === this.sugCheckSig) return;
+        this.sugCheckSig = sig;
         this.$nextTick(function() {
           if (!self.$el || !self.$el.querySelectorAll) return;
           var boxes = self.$el.querySelectorAll('[data-action="toggle-file"]');
@@ -479,11 +481,16 @@ document.addEventListener('alpine:init', function() {
             var id = parseInt(boxes[i].getAttribute('data-file-id'), 10);
             for (var j = 0; j < groups.length; j++) {
               if (groups[j].file_id === id) {
+                boxes[i].checked = self.fileAllSelected(groups[j]);
                 boxes[i].indeterminate = self.fileSomeSelected(groups[j]);
                 break;
               }
             }
           }
+          self.$el.querySelectorAll('[data-action="toggle"][data-id]').forEach(function(el) {
+            var sid = parseInt(el.getAttribute('data-id'), 10);
+            el.checked = self.selected.indexOf(sid) !== -1;
+          });
         });
       },
 
@@ -504,8 +511,7 @@ document.addEventListener('alpine:init', function() {
           ? '<span class="badge badge-done" title="匹配到已有标签，通过时直接复用">复用</span> ' + escHtml(s.matched_tag_path)
           : '<span class="badge" title="未匹配到已有标签，通过时按最终名称新建或复用">新词</span>';
         return '<tr>' +
-          '<td data-label=""><input type="checkbox" data-action="toggle" data-id="' + escHtml(id) + '"' +
-            (this.selected.indexOf(id) !== -1 ? ' checked' : '') + '></td>' +
+          '<td data-label=""><input type="checkbox" data-action="toggle" data-id="' + escHtml(id) + '"></td>' +
           '<td data-label="分类">' + this.valueCell(s.final_category_name, s.category_name) + '</td>' +
           '<td data-label="标签">' + this.valueCell(s.final_tag_name, s.tag_name) + '</td>' +
           '<td data-label="值">' + this.valueCell(s.final_value, s.tag_value) + '</td>' +
@@ -529,8 +535,7 @@ document.addEventListener('alpine:init', function() {
         return '<section class="sug-file">' +
           '<div class="sug-file-head">' +
             '<input type="checkbox" data-action="toggle-file" data-file-id="' + escHtml(g.file_id) + '"' +
-              ' aria-label="选择该文件的全部建议"' +
-              (this.fileAllSelected(g) ? ' checked' : '') + '>' +
+              ' aria-label="选择该文件的全部建议">' +
             fileCell +
             '<span class="badge">' + g.suggestions.length + ' 条</span>' +
           '</div>' +

@@ -85,23 +85,33 @@ test('setSugFilter clears the previous page before the new response lands', () =
   assert.equal(obj.sugStamp, '');
 });
 
-test('file select-all shows a mixed state for partial selection', () => {
+test('select-all reflects file state and row checkboxes without rebuilding rows', () => {
   const { obj } = loadReviewPage();
   obj.sugGroups = [{ file_id: 1, file_path: 'a.jpg', suggestions: [sug(1), sug(2)] }];
   obj.selected = [1];
 
-  const boxes = [{ getAttribute: () => '1', indeterminate: false }];
-  obj.$el = { querySelectorAll: () => boxes };
+  const fileBoxes = [{ getAttribute: () => '1', checked: false, indeterminate: false }];
+  const rowBoxes = [
+    { getAttribute: (k) => (k === 'data-id' ? '1' : null), checked: false },
+    { getAttribute: (k) => (k === 'data-id' ? '2' : null), checked: false },
+  ];
+  obj.$el = {
+    querySelectorAll: (sel) => (sel.includes('toggle-file') ? fileBoxes : rowBoxes),
+  };
   obj.$nextTick = (fn) => fn();
 
-  obj.syncFileChecks();
+  obj.syncSugChecks();
   assert.equal(obj.fileSomeSelected(obj.visibleGroups()[0]), true);
-  assert.equal(boxes[0].indeterminate, true);
+  assert.equal(fileBoxes[0].indeterminate, true);
+  assert.equal(fileBoxes[0].checked, false);
+  assert.deepEqual(rowBoxes.map((b) => b.checked), [true, false]);
 
   obj.selected = [1, 2];
-  obj.syncFileChecks();
+  obj.syncSugChecks();
   assert.equal(obj.fileSomeSelected(obj.visibleGroups()[0]), false);
-  assert.equal(boxes[0].indeterminate, false);
+  assert.equal(fileBoxes[0].indeterminate, false);
+  assert.equal(fileBoxes[0].checked, true);
+  assert.deepEqual(rowBoxes.map((b) => b.checked), [true, true]);
 });
 
 test('a silent refresh that supersedes a visible load clears the loading flag', async () => {
