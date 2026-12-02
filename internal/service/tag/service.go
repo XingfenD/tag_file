@@ -200,7 +200,7 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription string, n
 		if parent.TagID == tagID {
 			return nil, fmt.Errorf("不能将自己设为父标签")
 		}
-		descIDs, err := s.getDescendantIDsInMem(tagID)
+		descIDs, err := s.tagRepo.GetDescendantIDs(tagID)
 		if err != nil {
 			log.Printf("[tag] UpdateTag: find descendants: %v", err)
 			return nil, fmt.Errorf("查询子孙标签失败: %w", err)
@@ -295,10 +295,6 @@ func (s *Service) GetDescendantIDs(tagName string) ([]uint, error) {
 		tagIDs[i] = t.TagID
 	}
 	return s.tagRepo.GetDescendantIDsMulti(tagIDs)
-}
-
-func (s *Service) getDescendantIDsInMem(tagID uint) ([]uint, error) {
-	return s.tagRepo.GetDescendantIDs(tagID)
 }
 
 func (s *Service) RemoveTagByID(id uint) error {

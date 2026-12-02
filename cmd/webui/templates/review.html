@@ -58,7 +58,55 @@
                 <th class="col-w-60">任务</th><th>文件</th><th>状态</th>
                 <th class="col-w-60">帧数</th><th class="col-w-60">待审</th><th class="col-w-150">更新时间</th><th class="col-w-140">操作</th>
             </tr></thead>
-            <tbody id="ai-task-tbody" x-html="taskRowsHtml()"></tbody>
+            <tbody id="ai-task-tbody">
+                <template x-for="t in tasks" :key="t.task_id">
+                    <tr>
+                        <td class="col-id" data-label="任务" x-text="t.task_id"></td>
+                        <td data-label="文件">
+                            <template x-if="t.file_path">
+                                <span class="file-cell">
+                                    <span class="file-thumb file-thumb-sm file-thumb-preview">
+                                        <svg class="icon" aria-hidden="true"><use :href="'#i-' + thumbIcon(t.file_name || t.file_path)"/></svg>
+                                        <template x-if="isImageThumb(t.file_id, t.file_name || t.file_path)">
+                                            <img class="file-thumb-img" loading="lazy" alt="" :src="'/api/files/raw/' + t.file_id" @error="$el.remove()">
+                                        </template>
+                                    </span>
+                                    <a :href="fileDetailHref(t.file_path)" :title="t.file_path" x-text="t.file_name || t.file_path"></a>
+                                </span>
+                            </template>
+                            <template x-if="!t.file_path">
+                                <span class="text-muted">文件已不在库里</span>
+                            </template>
+                        </td>
+                        <td data-label="状态">
+                            <span :class="t.error ? 'task-error-trigger' : ''" @click="t.error && showTaskError(t)">
+                                <span :class="taskBadgeClass(t.status)" x-text="taskStatusLabel(t.status)"></span>
+                                <template x-if="t.refine_status === 'failed'">
+                                    <span class="badge badge-red">整理失败</span>
+                                </template>
+                                <template x-if="t.error">
+                                    <span class="task-error-hint">详情</span>
+                                </template>
+                            </span>
+                        </td>
+                        <td data-label="帧数" x-text="t.frame_count"></td>
+                        <td data-label="待审" title="该文件尚未审核的建议数" x-text="t.pending_count"></td>
+                        <td class="text-muted fs-sm" data-label="更新时间" x-text="fmtTime(t.updated_at)"></td>
+                        <td class="col-actions" data-label="操作">
+                            <template x-if="t.can_refine && (t.status === 'done' || t.status === 'failed')">
+                                <button type="button" class="decision-btn decision-btn--neutral decision-btn--sm" @click="refineTask(t.task_id)">重新整理</button>
+                            </template>
+                            <template x-if="t.has_raw && (t.status === 'done' || t.status === 'failed')">
+                                <button type="button" class="decision-btn decision-btn--neutral decision-btn--sm" @click="showTaskRaw(t)">原文</button>
+                            </template>
+                            <template x-if="t.status === 'failed' || t.status === 'running'">
+                                <button type="button" class="decision-btn decision-btn--neutral decision-btn--sm" @click="retryTask(t.task_id)">重试</button>
+                            </template>
+                            <button type="button" class="decision-btn decision-btn--danger decision-btn--sm" @click="deleteTask(t)">删除</button>
+                        </td>
+                    </tr>
+                </template>
+            </tbody>
         </table>
     </div>
 
@@ -77,14 +125,106 @@
                 <button type="button" :class="{active: sugFilter === 'reuse'}" @click="setSugFilter('reuse')">仅复用</button>
                 <button type="button" :class="{active: sugFilter === 'new'}" @click="setSugFilter('new')">仅新词</button>
             </div>
-            <label class="checkbox-label"><input type="checkbox" id="ai-select-all" data-action="select-all" :checked="allSelected()"> 全选</label>
+            <label class="checkbox-label"><input type="checkbox" id="ai-select-all" :checked="allSelected()" @change="toggleAll($el.checked)"> 全选</label>
             <span class="text-muted fs-xs" x-text="'本页 ' + visibleGroups().length + ' 个文件、' + suggestions.length + ' 条建议，已选 ' + selected.length + ' 条'"></span>
             <button type="button" class="decision-btn decision-btn--primary decision-btn--sm" id="ai-approve-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('approve')">批量通过</button>
             <button type="button" class="decision-btn decision-btn--danger decision-btn--sm" id="ai-reject-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('reject')">批量拒绝</button>
         </div>
     </div>
 
-    <div id="ai-sug-groups" x-show="visibleGroups().length > 0" x-html="sugGroupsHtml()" x-effect="syncSugChecks()"></div>
+    <div id="ai-sug-groups" x-show="visibleGroups().length > 0">
+        <template x-for="g in visibleGroups()" :key="g.file_id">
+            <section class="sug-file">
+                <div class="sug-file-head">
+                    <input type="checkbox" aria-label="选择该文件的全部建议"
+                           :checked="fileAllSelected(g)"
+                           x-effect="$el.indeterminate = fileSomeSelected(g)"
+                           @change="toggleFile(g.file_id, $el.checked)">
+                    <template x-if="g.file_path">
+                        <span class="file-cell">
+                            <span class="file-thumb file-thumb-sm file-thumb-preview">
+                                <svg class="icon" aria-hidden="true"><use :href="'#i-' + thumbIcon(g.file_path)"/></svg>
+                                <template x-if="isImageThumb(g.file_id, g.file_path)">
+                                    <img class="file-thumb-img" loading="lazy" alt="" :src="'/api/files/raw/' + g.file_id" @error="$el.remove()">
+                                </template>
+                            </span>
+                            <a class="sug-file-path" :href="fileDetailHref(g.file_path)" :title="g.file_path" x-text="g.file_path"></a>
+                        </span>
+                    </template>
+                    <template x-if="!g.file_path">
+                        <span class="text-muted">文件已不在库里</span>
+                    </template>
+                    <span class="badge" x-text="g.suggestions.length + ' 条'"></span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr>
+                            <th class="col-w-32"></th><th>分类</th><th>标签</th><th>值</th><th>识别匹配</th><th class="col-w-190">操作</th>
+                        </tr></thead>
+                        <tbody>
+                            <template x-for="s in g.suggestions" :key="s.suggestion_id">
+                                <tr>
+                                    <td data-label="选择">
+                                        <input type="checkbox"
+                                               :checked="selected.includes(s.suggestion_id)"
+                                               @change="toggleOne(s.suggestion_id, $el.checked, $event.shiftKey)">
+                                    </td>
+                                    <td data-label="分类">
+                                        <template x-if="!s.final_category_name"><span class="text-muted">—</span></template>
+                                        <template x-if="s.final_category_name">
+                                            <span>
+                                                <span x-text="s.final_category_name"></span>
+                                                <template x-if="s.final_category_name !== s.category_name">
+                                                    <span class="text-muted fs-xs" :title="'模型建议: ' + (s.category_name || '')" x-text="'（原 ' + clip(s.category_name || '(空)', 20) + '）'"></span>
+                                                </template>
+                                            </span>
+                                        </template>
+                                    </td>
+                                    <td data-label="标签">
+                                        <template x-if="!s.final_tag_name"><span class="text-muted">—</span></template>
+                                        <template x-if="s.final_tag_name">
+                                            <span>
+                                                <span x-text="s.final_tag_name"></span>
+                                                <template x-if="s.final_tag_name !== s.tag_name">
+                                                    <span class="text-muted fs-xs" :title="'模型建议: ' + (s.tag_name || '')" x-text="'（原 ' + clip(s.tag_name || '(空)', 20) + '）'"></span>
+                                                </template>
+                                            </span>
+                                        </template>
+                                    </td>
+                                    <td data-label="值">
+                                        <template x-if="!s.final_value"><span class="text-muted">—</span></template>
+                                        <template x-if="s.final_value">
+                                            <span>
+                                                <span x-text="s.final_value"></span>
+                                                <template x-if="s.final_value !== s.tag_value">
+                                                    <span class="text-muted fs-xs" :title="'模型建议: ' + (s.tag_value || '')" x-text="'（原 ' + clip(s.tag_value || '(空)', 20) + '）'"></span>
+                                                </template>
+                                            </span>
+                                        </template>
+                                    </td>
+                                    <td data-label="识别匹配">
+                                        <template x-if="s.matched_tag_path">
+                                            <span><span class="badge badge-done" title="匹配到已有标签，通过时直接复用">复用</span> <span x-text="s.matched_tag_path"></span></span>
+                                        </template>
+                                        <template x-if="!s.matched_tag_path">
+                                            <span class="badge" title="未匹配到已有标签，通过时按最终名称新建或复用">新词</span>
+                                        </template>
+                                    </td>
+                                    <td class="col-actions" data-label="操作">
+                                        <span class="decision-group">
+                                            <button type="button" class="decision-btn decision-btn--soft-approve decision-btn--sm" @click="submitReview([s.suggestion_id], 'approve')">通过</button>
+                                            <button type="button" class="decision-btn decision-btn--soft-danger decision-btn--sm" @click="submitReview([s.suggestion_id], 'reject')">拒绝</button>
+                                            <button type="button" class="decision-btn decision-btn--soft decision-btn--sm" @click="editSuggestion(s)">编辑</button>
+                                        </span>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </template>
+    </div>
 
     <div id="ai-sug-loading" class="loading-hint" x-show="sugLoading">加载中...</div>
     <div id="ai-sug-empty" x-show="!sugLoading && visibleGroups().length === 0">

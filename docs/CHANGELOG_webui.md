@@ -2,6 +2,18 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.1] - 2026-12-03
+
+### Changed / 变更
+
+- The review queue task table and grouped suggestions now render declaratively with keyed Alpine `x-for`, preserving checkbox transitions and thumbnail nodes without manual DOM patching; `GET /api/categories` supports `all=1`, `API` mutations fall back cleanly on non-JSON responses, and unused legacy CSS tokens and overfitted test helpers are removed.
+- 待审队列任务表与按文件分组建议改用 Alpine keyed `x-for` 声明式渲染，保留复选框过渡动画与缩略图复用并移除手工 DOM 补丁；`GET /api/categories` 新增 `all=1` 支持，写操作遇到非 JSON 响应时优雅降级，并清理零引用 CSS 变量与过拟合测试样板。
+
+### Fixed / 修复
+
+- `GET /api/files/expand` always returns empty arrays instead of `null`, `GET /api/files` maps tree errors through `respondServiceErr`, file uploads refuse overwriting existing workspace files with HTTP 409, and global keyboard shortcuts guard missing Alpine stores.
+- `GET /api/files/expand` 空列表固定返回 `[]` 而非 `null`，`GET /api/files` 建树失败统一走 `respondServiceErr`，文件上传拒绝静默覆盖工作区同名文件（返回 409），全局快捷键补齐 Alpine store 空判。
+
 ## [6.7.0] - 2026-12-03
 
 ### Changed / 变更

@@ -18,8 +18,10 @@ import (
 
 func newRootCmd(a *app.App) *cobra.Command {
 	rootCmd := &cobra.Command{
-		Use:   "tagfile",
-		Short: "A command-line tool for tagging and searching files",
+		Use:           "tagfile",
+		Short:         "A command-line tool for tagging and searching files",
+		SilenceUsage:  true,
+		SilenceErrors: true,
 		Long: `tagfile is a powerful command-line utility that allows you to tag files
 with custom labels and search for files based on those tags. It helps you
 organize your files more efficiently without changing their physical location.`,

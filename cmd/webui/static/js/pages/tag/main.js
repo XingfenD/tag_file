@@ -159,7 +159,8 @@ document.addEventListener('alpine:init', function() {
         this.loading = true;
         this.error = '';
         try {
-          this.categories = await API.getAllPages('/api/categories');
+          var catResp = await API.get('/api/categories?all=1');
+          this.categories = (catResp && catResp.items) || [];
           await this.refresh();
         } catch (e) {
           console.error('Init error:', e);

@@ -94,3 +94,25 @@ func TestListSuggestionsByFileIDsFiltersAndOrders(t *testing.T) {
 		t.Fatalf("empty file list = %v, want no rows", items)
 	}
 }
+
+func TestCountPendingByFiles(t *testing.T) {
+	repo := repoAI.NewRepository(testdb.New(t))
+	seedGroupedSuggestions(t, repo)
+
+	empty, err := repo.CountPendingByFiles(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(empty) != 0 {
+		t.Fatalf("empty input = %v, want empty map", empty)
+	}
+
+	got, err := repo.CountPendingByFiles([]uint{1, 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[uint]int64{1: 2, 3: 2}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("counts = %v, want %v", got, want)
+	}
+}

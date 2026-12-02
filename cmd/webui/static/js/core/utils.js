@@ -64,7 +64,6 @@ function iconForMime(mimeType) {
   if (mimeType.indexOf('video/') === 0) return 'video';
   if (mimeType.indexOf('image/') === 0) return 'image';
   if (mimeType.indexOf('audio/') === 0) return 'audio';
-  if (mimeType.indexOf('pdf') >= 0) return 'file';
   if (mimeType.indexOf('zip') >= 0 || mimeType.indexOf('tar') >= 0 || mimeType.indexOf('rar') >= 0 || mimeType.indexOf('gzip') >= 0) return 'archive';
   return 'file';
 }
@@ -95,7 +94,6 @@ function iconForName(name) {
   if (['jpg','jpeg','png','gif','webp','bmp','svg'].indexOf(ext) >= 0) return 'image';
   if (['mp4','webm','avi','mov','mkv','flv'].indexOf(ext) >= 0) return 'video';
   if (['mp3','wav','flac','ogg','aac','wma'].indexOf(ext) >= 0) return 'audio';
-  if (ext === 'pdf') return 'file';
   if (['zip','tar','gz','rar','7z'].indexOf(ext) >= 0) return 'archive';
   return 'file';
 }

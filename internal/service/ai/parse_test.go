@@ -50,7 +50,7 @@ func newPromptTagSvc() *tagSvc.Service {
 	return tagSvc.NewService(repoTag.NewRepository(promptTestDB), repoCategory.NewRepository(promptTestDB))
 }
 
-// newPromptSvc wires a full fresh Service, as each no-arg constructor used to.
+// newPromptSvc wires a fresh Service against promptTestDB.
 func newPromptSvc() *Service {
 	db := promptTestDB
 	return NewService(

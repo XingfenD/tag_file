@@ -1449,9 +1449,9 @@ func TestWorker_CutsTheAnswerBeforeMatchingIt(t *testing.T) {
 	if got := countSuggestions(t, picture.FileID, ai.ReviewPending); got != 50 {
 		t.Fatalf("待审建议 %d 条, want 50", got)
 	}
-	// 50 kept rows at two statements each (the list and its count), plus the handful
-	// the prompt builder spends on the tree for itself. Matching all 200 before
-	// cutting, which is what the cap used to do, comes to over 400.
+	// 50 kept rows at two statements each (the list and its count), plus the
+	// handful the prompt builder spends on the tree itself. Matching all 200
+	// before cutting would exceed 400 statements.
 	if got := lookups.count(); got > 110 {
 		t.Errorf("一次识别对 tags 表发了 %d 条语句, want ≤110: 截断发生在匹配之前还是之后", got)
 	}

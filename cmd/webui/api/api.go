@@ -240,13 +240,13 @@ func parseUintValue(raw string, c *gin.Context, errMsg string) (uint, bool) {
 	return uint(n), true
 }
 
-// parsePagination extracts pagination params from a gin context.
-func parsePagination(c *gin.Context, total int64, pageSize int) Pagination {
+// parsePage extracts the requested 1-based page number from a gin context.
+func parsePage(c *gin.Context) int {
 	page, _ := strconv.Atoi(c.Query("page"))
 	if page < 1 {
-		page = 1
+		return 1
 	}
-	return computePagination(total, page, pageSize)
+	return page
 }
 
 // computePagination computes a Pagination struct from raw values.

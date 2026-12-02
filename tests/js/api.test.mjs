@@ -67,3 +67,12 @@ test('loadAllTags fetches the whole list in one request', async () => {
   assert.equal(urls[0], '/api/tags?view=flat&all=1');
   assert.deepEqual(all, [{ name: '标签', path: '类型/标签', cat: '', cid: 2, id: 1 }]);
 });
+
+test('mutation methods fall back to a failure envelope on non-JSON responses', async () => {
+  const s = loadCore(['api.js', 'utils.js'], {
+    fetch: async () => new Response('Bad Gateway', { status: 502, headers: { 'Content-Type': 'text/plain' } }),
+    Response,
+  });
+  const d = await s.API.post('/api/categories', { name: 'x' });
+  assert.deepEqual(d, { ok: false, msg: 'HTTP 502' });
+});

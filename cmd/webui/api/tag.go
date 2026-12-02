@@ -77,28 +77,30 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 
 	// all=1 is the autocomplete contract: one request, no paging loop.
 	unpaged := c.Query("all") == "1"
-	pg := parsePagination(c, 0, 10)
+	page := parsePage(c)
+	const pageSize = 10
 	var tags []model.Tag
 	var total int64
 	var err error
 
 	switch {
 	case q != "":
-		tags, total, err = rt.TagSvc.SearchTags(q, (pg.Page-1)*pg.PageSize, pg.PageSize)
+		tags, total, err = rt.TagSvc.SearchTags(q, (page-1)*pageSize, pageSize)
 	case unpaged:
 		tags, total, err = rt.TagSvc.ListTagsByCategoryID(categoryID, 0, 0)
 	default:
-		tags, total, err = rt.TagSvc.ListTagsByCategoryID(categoryID, (pg.Page-1)*pg.PageSize, pg.PageSize)
+		tags, total, err = rt.TagSvc.ListTagsByCategoryID(categoryID, (page-1)*pageSize, pageSize)
 	}
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
 
+	var pg Pagination
 	if unpaged {
 		pg = computePagination(total, 1, int(total))
 	} else {
-		pg = computePagination(total, pg.Page, pg.PageSize)
+		pg = computePagination(total, page, pageSize)
 	}
 
 	tagIDs := make([]uint, len(tags))
@@ -196,7 +198,7 @@ func (rt *Router) HandleUpdateTag(c *gin.Context) {
 }
 
 // HandleRemoveTag responds to DELETE /api/tags/:id.
-// Looks up the tag name by ID, then removes it by name.
+// Verifies the tag exists, then removes it by ID.
 func (rt *Router) HandleRemoveTag(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的ID")
 	if !ok {

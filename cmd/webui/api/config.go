@@ -24,24 +24,25 @@ type ConfigItem struct {
 // Supports ?q=X&page=N for search and pagination.
 func (rt *Router) HandleListConfig(c *gin.Context) {
 	q := c.Query("q")
-	pg := parsePagination(c, 0, 10)
+	page := parsePage(c)
+	const pageSize = 10
 
 	var configs []model.Config
 	var total int64
 	var err error
 
-	offset := (pg.Page - 1) * pg.PageSize
+	offset := (page - 1) * pageSize
 	if q != "" {
-		configs, total, err = rt.ConfigSvc.SearchConfigs(q, offset, pg.PageSize)
+		configs, total, err = rt.ConfigSvc.SearchConfigs(q, offset, pageSize)
 	} else {
-		configs, total, err = rt.ConfigSvc.List(offset, pg.PageSize)
+		configs, total, err = rt.ConfigSvc.List(offset, pageSize)
 	}
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
 
-	pg = computePagination(total, pg.Page, pg.PageSize)
+	pg := computePagination(total, page, pageSize)
 
 	items := make([]ConfigItem, len(configs))
 	for i, cfg := range configs {

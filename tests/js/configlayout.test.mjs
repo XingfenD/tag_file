@@ -1,25 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-
-/* configPage 是页面脚本里的 Alpine.data 工厂：沙箱 stub document/Alpine
-   捕获工厂后实例化，钉住条件字段分槽布局与 required 透传契约。 */
-const PAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
-  '../../cmd/webui/static/js/pages/config/main.js');
+import { mountAlpine } from './helpers.mjs';
 
 function mount() {
-  const factories = {};
-  const sandbox = {
-    console,
-    document: { addEventListener: (evt, fn) => { if (evt === 'alpine:init') fn(); } },
-    Alpine: { data: (name, factory) => { factories[name] = factory; } },
-  };
-  vm.createContext(sandbox);
-  vm.runInContext(readFileSync(PAGE, 'utf8'), sandbox, { filename: 'config/main.js' });
-  return factories.configPage();
+  return mountAlpine('pages/config/main.js', 'configPage').obj;
 }
 
 /* 镜像 ai 块的声明形态：provider 枚举 + 三组条件字段（地址→模型→密钥，

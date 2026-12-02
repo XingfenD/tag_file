@@ -76,7 +76,6 @@
 
     /* ── Surface ── */
     --paper: var(--bg);
-    --paper-white: var(--glass-bg-strong);
     --surface: rgba(255, 255, 255, 0.4);
 
     /* ── Ink ── */
@@ -115,10 +114,6 @@
     --sidebar-active: #2dd4bf;
     --sidebar-border: rgba(255, 255, 255, 0.06);
 
-    /* ── Shadows (legacy compat) ── */
-    --shadow-sm: var(--glass-shadow);
-    --shadow-md: var(--glass-shadow-hover);
-    --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.12);
   }
 
   [data-theme="dark"] {
@@ -135,7 +130,6 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.14),
       inset 0 -1px 0 rgba(0, 0, 0, 0.20);
 
-    --paper-white: var(--glass-bg-strong);
     --surface: rgba(20, 38, 35, 0.35);
 
     --ink: #e6f0ee;

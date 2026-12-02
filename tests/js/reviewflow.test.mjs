@@ -1,26 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import { loadCore, mountAlpine } from './helpers.mjs';
 
 function loadReviewPage(extra = {}) {
-  const listeners = {};
-  const sandbox = loadCore(['utils.js'], {
-    document: { addEventListener: (e, f) => { listeners[e] = f; } },
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    ...extra,
-  });
-  let factory = null;
-  sandbox.Alpine = { data: (n, f) => { if (n === 'reviewPage') factory = f; } };
-  vm.runInContext(readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/review/main.js'), 'utf8'), sandbox, { filename: 'review/main.js' });
-  listeners['alpine:init']();
-  return { obj: factory.call(Object.create(null)), sandbox };
+  return mountAlpine('pages/review/main.js', 'reviewPage', { core: ['utils.js'], stubs: extra });
 }
 
 const sug = (id, reuse) => ({
@@ -85,33 +68,22 @@ test('setSugFilter clears the previous page before the new response lands', () =
   assert.equal(obj.sugStamp, '');
 });
 
-test('select-all reflects file state and row checkboxes without rebuilding rows', () => {
+test('fileAllSelected and fileSomeSelected track partial and full selection per file', () => {
   const { obj } = loadReviewPage();
   obj.sugGroups = [{ file_id: 1, file_path: 'a.jpg', suggestions: [sug(1), sug(2)] }];
+  const group = obj.visibleGroups()[0];
+
+  obj.selected = [];
+  assert.equal(obj.fileAllSelected(group), false);
+  assert.equal(obj.fileSomeSelected(group), false);
+
   obj.selected = [1];
-
-  const fileBoxes = [{ getAttribute: () => '1', checked: false, indeterminate: false }];
-  const rowBoxes = [
-    { getAttribute: (k) => (k === 'data-id' ? '1' : null), checked: false },
-    { getAttribute: (k) => (k === 'data-id' ? '2' : null), checked: false },
-  ];
-  obj.$el = {
-    querySelectorAll: (sel) => (sel.includes('toggle-file') ? fileBoxes : rowBoxes),
-  };
-  obj.$nextTick = (fn) => fn();
-
-  obj.syncSugChecks();
-  assert.equal(obj.fileSomeSelected(obj.visibleGroups()[0]), true);
-  assert.equal(fileBoxes[0].indeterminate, true);
-  assert.equal(fileBoxes[0].checked, false);
-  assert.deepEqual(rowBoxes.map((b) => b.checked), [true, false]);
+  assert.equal(obj.fileAllSelected(group), false);
+  assert.equal(obj.fileSomeSelected(group), true);
 
   obj.selected = [1, 2];
-  obj.syncSugChecks();
-  assert.equal(obj.fileSomeSelected(obj.visibleGroups()[0]), false);
-  assert.equal(fileBoxes[0].indeterminate, false);
-  assert.equal(fileBoxes[0].checked, true);
-  assert.deepEqual(rowBoxes.map((b) => b.checked), [true, true]);
+  assert.equal(obj.fileAllSelected(group), true);
+  assert.equal(obj.fileSomeSelected(group), false);
 });
 
 test('a silent refresh that supersedes a visible load clears the loading flag', async () => {
@@ -215,20 +187,28 @@ test('grouped suggestion load flattens groups, drops empty groups and prunes sta
   assert.deepEqual(obj.selected, []);
 });
 
-test('a single-row approve posts only that id and refreshes', async () => {
+test('submitReview handles single-row and batch approve/reject', async () => {
   const calls = [];
   const { obj } = loadReviewPage({
     API: {
       post: async (url, body) => {
         calls.push({ url, ids: Array.from(body.getAll('ids')) });
-        return { ok: true, msg: 'ok', approved: 1 };
+        return { ok: true, msg: 'ok', approved: 1, rejected: 2 };
       },
     },
   });
   obj.refresh = () => calls.push({ refresh: true });
-  await obj.reviewOne(7, 'approve');
+
+  await obj.submitReview([7], 'approve');
   assert.equal(calls[0].url, '/api/ai/suggestions/approve');
   assert.deepEqual(calls[0].ids, ['7']);
   assert.ok(calls.some((c) => c.refresh));
+
+  calls.length = 0;
+  obj.selected = [3, 4];
+  await obj.reviewBatch('reject');
+  assert.equal(calls[0].url, '/api/ai/suggestions/reject');
+  assert.deepEqual(calls[0].ids, ['3', '4']);
+  assert.deepEqual(obj.selected, []);
 });
 

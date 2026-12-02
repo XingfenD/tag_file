@@ -128,3 +128,18 @@ func TestFileTreeLeafCarriesFileID(t *testing.T) {
 		t.Errorf("leaf id = %v, want %d", leaf["id"], f.FileID)
 	}
 }
+
+func TestExpandDirEmptyReturnsEmptyArrays(t *testing.T) {
+	r := newTestEngine(t)
+
+	code, out := doRequest(t, r, "GET", "/api/files/expand?dir=.", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("got %d %v, want 200 ok=true", code, out)
+	}
+	if indexed, ok := out["indexed"].([]any); !ok || len(indexed) != 0 {
+		t.Fatalf("indexed = %#v, want []", out["indexed"])
+	}
+	if unindexed, ok := out["unindexed"].([]any); !ok || len(unindexed) != 0 {
+		t.Fatalf("unindexed = %#v, want []", out["unindexed"])
+	}
+}

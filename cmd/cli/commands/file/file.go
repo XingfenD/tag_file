@@ -27,7 +27,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "扫描目录注册文件",
 		Long:  `扫描指定目录，将新文件注册到数据库。默认增量扫描，--full 强制全量。`,
 		Args:  cobra.MaximumNArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := "."
 			if len(args) > 0 {
 				dir = args[0]
@@ -35,8 +35,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			full, _ := cmd.Flags().GetBool("full")
 			result, err := a.File.ScanDirectoryOptions(dir, full)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			fmt.Printf("扫描目录: %s\n", result.Root)
 			fmt.Printf("  遍历目录: %d\n", result.DirsScanned)
@@ -45,6 +44,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			for _, e := range result.Errors {
 				fmt.Fprintln(os.Stderr, "  警告:", e)
 			}
+			return nil
 		},
 	}
 
@@ -53,13 +53,13 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "从外部引入文件",
 		Long:  `将外部文件复制到当前管理的目录中并注册。`,
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			file, err := a.File.ImportFile(args[0])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			fmt.Printf("文件已导入: %s\n", file.FilePath)
+			return nil
 		},
 	}
 
@@ -68,17 +68,16 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "列出已注册文件",
 		Long:  `列出当前数据库中所有已注册的文件。支持 --limit/--offset 分页。`,
 		Args:  cobra.NoArgs,
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			limit, _ := cmd.Flags().GetInt("limit")
 			offset, _ := cmd.Flags().GetInt("offset")
 			list, total, err := a.File.ListFiles(offset, limit)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			if len(list) == 0 {
 				fmt.Println("暂无已注册文件")
-				return
+				return nil
 			}
 			fmt.Printf("%-4s %-40s %-10s %s\n", "ID", "路径", "大小", "类型")
 			for _, f := range list {
@@ -88,6 +87,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			if limit > 0 {
 				fmt.Printf("--- %d/%d ---\n", len(list), total)
 			}
+			return nil
 		},
 	}
 
@@ -96,23 +96,22 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "给文件打标",
 		Long:  `给已注册的文件添加一个标签。--value 可指定标签值。`,
 		Args:  cobra.ExactArgs(2),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			filePath := args[0]
 			tagID, err := a.Tag.ResolveTagID(args[1])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			tagValue, _ := cmd.Flags().GetString("value")
 			if err := a.File.TagFile(filePath, tagID, tagValue); err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			fmt.Printf("已为 '%s' 添加标签 '%s'", filePath, args[1])
 			if tagValue != "" {
 				fmt.Printf(":%s", tagValue)
 			}
 			fmt.Println()
+			return nil
 		},
 	}
 
@@ -121,19 +120,18 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "移除文件标签",
 		Long:  `移除已注册文件上的一个标签。--value 可指定标签值。`,
 		Args:  cobra.ExactArgs(2),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			filePath := args[0]
 			tagID, err := a.Tag.ResolveTagID(args[1])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			tagValue, _ := cmd.Flags().GetString("value")
 			if err := a.File.UntagFile(filePath, tagID, tagValue); err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			fmt.Printf("已从 '%s' 移除标签 '%s'\n", filePath, args[1])
+			return nil
 		},
 	}
 
@@ -142,17 +140,17 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "标记文件打标完成",
 		Long:  `将已注册文件标记为打标完成。--undo 取消标记。`,
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			undo, _ := cmd.Flags().GetBool("undo")
 			if _, err := a.File.SetFileTagDone(args[0], !undo); err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			if undo {
 				fmt.Printf("已取消 '%s' 的打标完成标记\n", args[0])
 			} else {
 				fmt.Printf("已将 '%s' 标记为打标完成\n", args[0])
 			}
+			return nil
 		},
 	}
 
@@ -161,11 +159,10 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "查看文件详情",
 		Long:  `查看已注册文件的详细信息和关联标签。`,
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			file, tags, valMap, err := a.File.GetFileInfo(args[0])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			fmt.Printf("文件ID:   %d\n", file.FileID)
 			fmt.Printf("路径:     %s\n", file.FilePath)
@@ -191,6 +188,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			} else {
 				fmt.Println("标签:     无")
 			}
+			return nil
 		},
 	}
 
@@ -199,17 +197,16 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "列出文件的所有标签",
 		Long:  `列出指定文件的所有标签（含标签值），支持 --limit/--offset 分页。`,
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			limit, _ := cmd.Flags().GetInt("limit")
 			offset, _ := cmd.Flags().GetInt("offset")
 			list, total, err := a.File.ListFileTags(args[0], offset, limit)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			if len(list) == 0 {
 				fmt.Println("暂无标签")
-				return
+				return nil
 			}
 			fmt.Printf("%-4s %-20s %-20s %-20s %s\n", "ID", "标签组", "分类项", "标签", "值")
 			for _, ft := range list {
@@ -222,6 +219,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			if limit > 0 {
 				fmt.Printf("--- %d/%d ---\n", len(list), total)
 			}
+			return nil
 		},
 	}
 
@@ -230,18 +228,18 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "判断文件是否已索引",
 		Long:  `检查指定文件是否已在数据库中注册。`,
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			indexed, err := a.File.IsIndexed(args[0])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			if indexed {
 				fmt.Printf("已索引: %s\n", args[0])
-			} else {
-				fmt.Printf("未索引: %s\n", args[0])
-				os.Exit(1)
+				return nil
 			}
+			fmt.Printf("未索引: %s\n", args[0])
+			os.Exit(1)
+			return nil
 		},
 	}
 
@@ -250,7 +248,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "列出未索引的文件",
 		Long:  `对比目录与数据库，列出存在但尚未注册的文件。默认仅当前目录，-r 递归。`,
 		Args:  cobra.MaximumNArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := "."
 			if len(args) > 0 {
 				dir = args[0]
@@ -258,8 +256,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			recursive, _ := cmd.Flags().GetBool("recursive")
 			result, err := a.File.DiffUnindexed(dir, recursive)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			if recursive {
 				printTree(result)
@@ -277,6 +274,7 @@ func NewCmd(a *app.App) *cobra.Command {
 					}
 				}
 			}
+			return nil
 		},
 	}
 
@@ -293,18 +291,17 @@ func NewCmd(a *app.App) *cobra.Command {
 		Use:   "add <文件路径> <组名>",
 		Short: "新增标签组",
 		Args:  cobra.ExactArgs(2),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			file, err := a.File.FindByPath(args[0])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			group, err := a.TagGroup.AddGroup(file.FileID, args[1])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			fmt.Printf("标签组 '%s' 已创建 (ID: %d)\n", group.GroupName, group.GroupID)
+			return nil
 		},
 	}
 
@@ -312,17 +309,16 @@ func NewCmd(a *app.App) *cobra.Command {
 		Use:   "remove <文件路径> <组名>",
 		Short: "删除标签组",
 		Args:  cobra.ExactArgs(2),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			file, err := a.File.FindByPath(args[0])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			if err := a.TagGroup.RemoveGroup(file.FileID, args[1]); err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			fmt.Printf("标签组 '%s' 已删除\n", args[1])
+			return nil
 		},
 	}
 
@@ -330,20 +326,18 @@ func NewCmd(a *app.App) *cobra.Command {
 		Use:   "list <文件路径>",
 		Short: "列出标签组",
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			file, err := a.File.FindByPath(args[0])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			groups, err := a.TagGroup.ListGroups(file.FileID)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			if len(groups) == 0 {
 				fmt.Println("暂无标签组")
-				return
+				return nil
 			}
 			fmt.Printf("%-4s %-20s %-10s %s\n", "ID", "名称", "默认", "描述")
 			for _, g := range groups {
@@ -353,6 +347,7 @@ func NewCmd(a *app.App) *cobra.Command {
 				}
 				fmt.Printf("%-4d %-20s %-10s %s\n", g.GroupID, g.GroupName, isDef, g.Description)
 			}
+			return nil
 		},
 	}
 
@@ -360,27 +355,25 @@ func NewCmd(a *app.App) *cobra.Command {
 		Use:   "tag <文件路径> <组名> <标签名或ID>",
 		Short: "给标签组打标",
 		Args:  cobra.ExactArgs(3),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			file, err := a.File.FindByPath(args[0])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			tagID, err := a.Tag.ResolveTagID(args[2])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			tagValue, _ := cmd.Flags().GetString("value")
 			if err := a.TagGroup.TagGroup(file.FileID, args[1], tagID, tagValue); err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			fmt.Printf("已为标签组 '%s' 添加标签 '%s'", args[1], args[2])
 			if tagValue != "" {
 				fmt.Printf(":%s", tagValue)
 			}
 			fmt.Println()
+			return nil
 		},
 	}
 
@@ -388,23 +381,21 @@ func NewCmd(a *app.App) *cobra.Command {
 		Use:   "untag <文件路径> <组名> <标签名或ID>",
 		Short: "从标签组移除标签",
 		Args:  cobra.ExactArgs(3),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			file, err := a.File.FindByPath(args[0])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			tagID, err := a.Tag.ResolveTagID(args[2])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			tagValue, _ := cmd.Flags().GetString("value")
 			if err := a.TagGroup.UntagGroup(file.FileID, args[1], tagID, tagValue); err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			fmt.Printf("已从标签组 '%s' 移除标签 '%s'\n", args[1], args[2])
+			return nil
 		},
 	}
 
@@ -413,15 +404,14 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "按文件名搜索",
 		Long:  `在已注册文件中按文件名关键词搜索。`,
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			results, err := a.File.SearchFilesWithTags(args[0])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			if len(results) == 0 {
 				fmt.Println("未找到匹配的文件")
-				return
+				return nil
 			}
 			for _, r := range results {
 				fmt.Printf("%s (%s)\n", r.File.FilePath, util.FormatSize(r.File.FileSize))
@@ -436,6 +426,7 @@ func NewCmd(a *app.App) *cobra.Command {
 					}
 				}
 			}
+			return nil
 		},
 	}
 
