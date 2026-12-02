@@ -59,15 +59,18 @@
   /* 待审角标：贴住导航项右缘，数量变化即时可见。 */
   .nav-badge {
     margin-left: auto;
-    min-width: 18px;
-    padding: 0 5px;
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 18px; height: 18px;
+    padding: 0 3px;
     border-radius: var(--radius-pill);
     background: var(--danger);
     color: #fff;
     font-size: var(--text-2xs);
     font-weight: 600;
-    line-height: 18px;
+    line-height: 1;
     text-align: center;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
   }
 
   .sidebar nav a.active {
@@ -127,6 +130,10 @@
     html.nav-collapsed .theme-toggle-label { max-width: 0; opacity: 0; }
     html.nav-collapsed .sidebar-version { max-width: 0; max-height: 0; opacity: 0; }
     html.nav-collapsed .sidebar-footer { padding-left: 8px; padding-right: 8px; }
+    html.nav-collapsed .theme-toggle { padding-left: 4.5px; }
+    html.nav-collapsed .theme-toggle-btn {
+      width: 34px; height: 34px; padding: 0; gap: 0;
+    }
     html.nav-collapsed #nav-collapse { transform: rotate(180deg); opacity: 0.9; }
   }
 
@@ -154,18 +161,24 @@
     align-items: center;
     gap: 8px;
     padding: 6px 0;
+    transition: padding var(--transition);
   }
 
   .theme-toggle-btn {
     background: rgba(255,255,255,0.08);
     border: 1px solid rgba(255,255,255,0.1);
     border-radius: var(--radius-pill);
+    width: 72px; height: 26px;
     padding: 4px 12px;
     cursor: pointer;
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    transition: all var(--transition);
+    overflow: hidden;
+    transition: width var(--transition), height var(--transition),
+                padding var(--transition), gap var(--transition),
+                background var(--transition), border-color var(--transition);
     color: var(--sidebar-text);
     font-size: var(--text-md);
   }

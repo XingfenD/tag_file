@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.5.5] - 2026-12-02
+
+### Fixed / 修复
+
+- The collapsed sidebar centers the pending-review badge text and the theme toggle icon.
+- 折叠侧边栏中，待审角标数字与明暗切换图标恢复居中。
+
 ## [6.5.4] - 2026-12-02
 
 ### Changed / 变更
