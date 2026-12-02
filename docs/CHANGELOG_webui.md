@@ -9,6 +9,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - The review queue groups pending suggestions by file, one page of ten files, with a per-file header and a select-all for each file; the match filter runs on the server and the pager counts files. Switching filters clears the previous page while the new one loads, and each file's select-all has an accessible name and a mixed state for partial selections.
 - 待审队列按文件分组展示待审建议，每页 10 个文件，文件头带全选；匹配过滤由服务端执行，分页按文件计数。切换过滤时先清空旧页再加载，文件全选带无障碍名称并在部分选中时显示半选态。
 
+- SSE refreshes that overlap an initial or paging load no longer leave the task and suggestion lists stuck on 加载中.
+- SSE 刷新与初始加载或翻页加载重叠时，任务列表和待审列表不再一直停在「加载中」。
+
 ## [6.4.13] - 2026-12-02
 
 ### Fixed / 修复

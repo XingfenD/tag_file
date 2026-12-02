@@ -104,6 +104,25 @@ test('file select-all shows a mixed state for partial selection', () => {
   assert.equal(boxes[0].indeterminate, false);
 });
 
+test('a silent refresh that supersedes a visible load clears the loading flag', async () => {
+  const pending = [];
+  const { obj } = loadReviewPage({
+    API: {
+      get: (url) => new Promise((resolve) => { pending.push({ url, resolve }); }),
+    },
+  });
+  const visible = obj.loadTasks(false);
+  const silent = obj.loadTasks(true);
+
+  // 静默刷新先落地，初始加载随后作为过期响应返回。
+  pending[1].resolve({ ok: true, items: [], pagination: { page: 1, total: 0, total_pages: 0 } });
+  await silent;
+  pending[0].resolve({ ok: true, items: [], pagination: { page: 1, total: 0, total_pages: 0 } });
+  await visible;
+
+  assert.equal(obj.taskLoading, false);
+});
+
 test('a stale suggestion response cannot overwrite the active filter', async () => {
   const pending = [];
   const { obj } = loadReviewPage({

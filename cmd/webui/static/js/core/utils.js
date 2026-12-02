@@ -349,7 +349,9 @@ async function loadPaged(self, spec, silent) {
     if (silent) { console.warn(spec.warnMsg || '[paged] 静默加载失败，下一次继续:', err); return; }
     API.onError(err);
   } finally {
-    if (!silent && !stale()) self[loadingKey] = false;
+    /* 最新一次请求（无论静默与否）落地就结束加载态：静默刷新可能已经抢在
+       可见加载前头，两者都拒绝清除会让「加载中」永久停留。 */
+    if (!stale()) self[loadingKey] = false;
   }
 }
 
