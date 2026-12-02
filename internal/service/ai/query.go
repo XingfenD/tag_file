@@ -19,10 +19,10 @@ func (s *Service) ListTasks(status string, offset, limit int) ([]model.AITask, i
 }
 
 // ListSuggestions returns one page of tag proposals ordered by suggestion id
-// plus the filtered total; status "" lists every review state and fileID 0
-// adds no file filter.
-func (s *Service) ListSuggestions(status string, fileID uint, offset, limit int) ([]model.AISuggestion, int64, error) {
-	return s.aiRepo.ListSuggestions().ByStatus(status).ByFileID(fileID).Offset(offset).Limit(limit).Exec()
+// plus the filtered total; status "" lists every review state, fileID 0 adds no
+// file filter and match ""/"all" keeps every proposal.
+func (s *Service) ListSuggestions(status string, fileID uint, match string, offset, limit int) ([]model.AISuggestion, int64, error) {
+	return s.aiRepo.ListSuggestions().ByStatus(status).ByFileID(fileID).ByMatch(match).Offset(offset).Limit(limit).Exec()
 }
 
 // ListSuggestionFileIDs returns one page of files holding suggestions in the
