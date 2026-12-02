@@ -24,18 +24,30 @@ document.addEventListener('alpine:init', function() {
       }
     },
     suggestions: {
-      url: '/api/ai/suggestions',
-      pageKey: 'sugPage', itemsKey: 'suggestions', pagKey: 'sugPagination', loadingKey: 'sugLoading',
+      fetch: function(s) {
+        var url = '/api/ai/suggestions?group_by=file&page=' + s.sugPage;
+        if (s.sugFilter === 'reuse' || s.sugFilter === 'new') url += '&match=' + s.sugFilter;
+        return API.get(url);
+      },
+      pageKey: 'sugPage', itemsKey: 'sugGroups', dataKey: 'groups', pagKey: 'sugPagination', loadingKey: 'sugLoading',
       errMsg: '建议加载失败', warnMsg: '[review] 建议静默刷新失败，下一次继续:',
       stampKey: 'sugStamp',
-      stampOf: function(items, p) {
-        return (p.page || 1) + '|' + (p.total || 0) + '|' + items.map(function(s) {
-          return [s.suggestion_id, s.review_status, s.final_category_name, s.category_name,
-                  s.final_tag_name, s.tag_name, s.final_value, s.tag_value,
-                  s.matched_tag_path || '', s.file_path || ''].join(':');
+      stampOf: function(groups, p) {
+        return (p.page || 1) + '|' + (p.total || 0) + '|' + (groups || []).map(function(g) {
+          return (g.file_id || 0) + ':' + (g.file_path || '') + ':' + (g.suggestions || []).map(function(s) {
+            return [s.suggestion_id, s.review_status, s.final_category_name, s.category_name,
+                    s.final_tag_name, s.tag_name, s.final_value, s.tag_value,
+                    s.matched_tag_path || '', s.file_path || ''].join(':');
+          }).join(';');
         }).join(',');
       },
-      after: function(p) { p.pruneSelected(); }
+      after: function(p) {
+        p.suggestions = [];
+        (p.sugGroups || []).forEach(function(g) {
+          (g.suggestions || []).forEach(function(s) { p.suggestions.push(s); });
+        });
+        p.pruneSelected();
+      }
     }
   };
 
@@ -65,6 +77,7 @@ document.addEventListener('alpine:init', function() {
 
       /* ── 待审建议 ── */
       suggestions: [],
+      sugGroups: [],
       sugPage: 1,
       sugPagination: {},
       sugLoading: true,
@@ -75,6 +88,7 @@ document.addEventListener('alpine:init', function() {
       /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
       sugFilter: 'all',
       lastToggledId: 0,
+      fileCheckSig: '',
 
       /* ── Lifecycle ── */
       init: function() {
@@ -139,6 +153,9 @@ document.addEventListener('alpine:init', function() {
         });
         delegate(this.$el, 'change', {
           'select-all': function(el) { self.toggleAll(el.checked); },
+          'toggle-file': function(el) {
+            self.toggleFile(parseInt(el.getAttribute('data-file-id'), 10), el.checked);
+          },
           toggle: function(el, e) {
             var id = parseInt(el.getAttribute('data-id'), 10);
             if (!isNaN(id)) self.toggleOne(id, el.checked, !!(e && e.shiftKey));
@@ -402,46 +419,129 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── 建议表 ── */
-      filteredSuggestions: function() {
-        var f = this.sugFilter;
-        if (f !== 'reuse' && f !== 'new') return this.suggestions;
-        return this.suggestions.filter(function(s) {
-          return f === 'reuse' ? !!s.matched_tag_path : !s.matched_tag_path;
+      /* 过滤在服务端：match 参数决定这一页返回哪些文件与建议，
+         所以切换过滤要回到第 1 页并丢弃上一页的勾选。 */
+      setSugFilter: function(f) {
+        if (this.sugFilter === f) return;
+        this.sugFilter = f;
+        this.sugPage = 1;
+        this.lastToggledId = 0;
+        this.selected = [];
+        this.sugStamp = '';
+        /* 新过滤的响应回来前不展示旧过滤的行。 */
+        this.sugGroups = [];
+        this.suggestions = [];
+        this.sugPagination = {};
+        return this.loadSuggestions(false);
+      },
+
+      /* 服务端按文件分组；并发窗口里建议可能已被审掉，空组不渲染。 */
+      visibleGroups: function() {
+        return this.sugGroups.filter(function(g) {
+          return g && g.suggestions && g.suggestions.length > 0;
         });
       },
 
-      setSugFilter: function(f) {
-        this.sugFilter = f;
-        this.lastToggledId = 0;
-        this.pruneSelected();
+      fileAllSelected: function(g) {
+        if (!g.suggestions.length) return false;
+        var self = this;
+        return g.suggestions.every(function(s) {
+          return self.selected.indexOf(s.suggestion_id) !== -1;
+        });
       },
 
-      sugRowsHtml: function() {
+      fileSomeSelected: function(g) {
+        if (!g.suggestions.length) return false;
         var self = this;
-        return this.filteredSuggestions().map(function(s) {
-          var id = s.suggestion_id;
-          var fileCell = s.file_path
-            ? fileThumbHtml(s.file_id, s.file_path, 'file-thumb-sm file-thumb-preview') +
-              ' <a href="' + escHtml(fileDetailHref(s.file_path)) + '" title="' + escHtml(s.file_path) + '">' +
-              escHtml(self.clip(s.file_path, 40)) + '</a>'
-            : '<span class="text-muted">文件已不在库里</span>';
-          var matchCell = s.matched_tag_path
-            ? '<span class="badge badge-done" title="匹配到已有标签，通过时直接复用">复用</span> ' + escHtml(s.matched_tag_path)
-            : '<span class="badge" title="未匹配到已有标签，通过时按最终名称新建或复用">新词</span>';
-          return '<tr>' +
-            '<td data-label=""><input type="checkbox" data-action="toggle" data-id="' + escHtml(id) + '"' +
-              (self.selected.indexOf(id) !== -1 ? ' checked' : '') + '></td>' +
-            '<td data-label="文件">' + fileCell + '</td>' +
-            '<td data-label="分类">' + self.valueCell(s.final_category_name, s.category_name) + '</td>' +
-            '<td data-label="标签">' + self.valueCell(s.final_tag_name, s.tag_name) + '</td>' +
-            '<td data-label="值">' + self.valueCell(s.final_value, s.tag_value) + '</td>' +
-            '<td data-label="识别匹配">' + matchCell + '</td>' +
-            '<td class="col-actions" data-label="操作">' +
-              '<button class="btn btn-ghost btn-sm" title="通过" aria-label="通过" data-action="approve-one" data-id="' + escHtml(id) + '">' + iconHtml('check') + '</button>' +
-              '<button class="btn btn-ghost btn-sm" title="拒绝" aria-label="拒绝" data-action="reject-one" data-id="' + escHtml(id) + '">' + iconHtml('close') + '</button>' +
-              '<button class="btn btn-default btn-sm" data-action="edit" data-id="' + escHtml(id) + '">编辑</button></td>' +
-            '</tr>';
-        }).join('');
+        var picked = 0;
+        g.suggestions.forEach(function(s) {
+          if (self.selected.indexOf(s.suggestion_id) !== -1) picked++;
+        });
+        return picked > 0 && picked < g.suggestions.length;
+      },
+
+      /* x-html 生成的文件全选框不会经过 Alpine，indeterminate 只能在渲染后
+         写回 DOM；同步先读状态建立 x-effect 依赖，DOM 写入放到下一 tick。 */
+      syncFileChecks: function() {
+        var self = this;
+        var groups = this.visibleGroups();
+        var sig = (this.sugStamp || '') + '|' + groups.map(function(g) {
+          return g.file_id + ':' + g.suggestions.map(function(s) {
+            return self.selected.indexOf(s.suggestion_id) !== -1 ? '1' : '0';
+          }).join('');
+        }).join(',');
+        if (sig === this.fileCheckSig) return;
+        this.fileCheckSig = sig;
+        this.$nextTick(function() {
+          if (!self.$el || !self.$el.querySelectorAll) return;
+          var boxes = self.$el.querySelectorAll('[data-action="toggle-file"]');
+          for (var i = 0; i < boxes.length; i++) {
+            var id = parseInt(boxes[i].getAttribute('data-file-id'), 10);
+            for (var j = 0; j < groups.length; j++) {
+              if (groups[j].file_id === id) {
+                boxes[i].indeterminate = self.fileSomeSelected(groups[j]);
+                break;
+              }
+            }
+          }
+        });
+      },
+
+      toggleFile: function(fileID, checked) {
+        var self = this;
+        this.visibleGroups().forEach(function(g) {
+          if (g.file_id !== fileID) return;
+          g.suggestions.forEach(function(s) {
+            sel.toggle.call(self, s.suggestion_id, checked);
+          });
+        });
+        this.lastToggledId = 0;
+      },
+
+      sugRowHtml: function(s) {
+        var id = s.suggestion_id;
+        var matchCell = s.matched_tag_path
+          ? '<span class="badge badge-done" title="匹配到已有标签，通过时直接复用">复用</span> ' + escHtml(s.matched_tag_path)
+          : '<span class="badge" title="未匹配到已有标签，通过时按最终名称新建或复用">新词</span>';
+        return '<tr>' +
+          '<td data-label=""><input type="checkbox" data-action="toggle" data-id="' + escHtml(id) + '"' +
+            (this.selected.indexOf(id) !== -1 ? ' checked' : '') + '></td>' +
+          '<td data-label="分类">' + this.valueCell(s.final_category_name, s.category_name) + '</td>' +
+          '<td data-label="标签">' + this.valueCell(s.final_tag_name, s.tag_name) + '</td>' +
+          '<td data-label="值">' + this.valueCell(s.final_value, s.tag_value) + '</td>' +
+          '<td data-label="识别匹配">' + matchCell + '</td>' +
+          '<td class="col-actions" data-label="操作">' +
+            '<button class="btn btn-ghost btn-sm" title="通过" aria-label="通过" data-action="approve-one" data-id="' + escHtml(id) + '">' + iconHtml('check') + '</button>' +
+            '<button class="btn btn-ghost btn-sm" title="拒绝" aria-label="拒绝" data-action="reject-one" data-id="' + escHtml(id) + '">' + iconHtml('close') + '</button>' +
+            '<button class="btn btn-default btn-sm" data-action="edit" data-id="' + escHtml(id) + '">编辑</button></td>' +
+          '</tr>';
+      },
+
+      sugGroupHtml: function(g) {
+        var self = this;
+        var fileCell = g.file_path
+          ? fileThumbHtml(g.file_id, g.file_path, 'file-thumb-sm file-thumb-preview') +
+            ' <a class="sug-file-path" href="' + escHtml(fileDetailHref(g.file_path)) + '" title="' + escHtml(g.file_path) + '">' +
+            escHtml(g.file_path) + '</a>'
+          : '<span class="text-muted">文件已不在库里</span>';
+        var rows = g.suggestions.map(function(s) { return self.sugRowHtml(s); }).join('');
+        return '<section class="sug-file">' +
+          '<div class="sug-file-head">' +
+            '<input type="checkbox" data-action="toggle-file" data-file-id="' + escHtml(g.file_id) + '"' +
+              ' aria-label="选择该文件的全部建议"' +
+              (this.fileAllSelected(g) ? ' checked' : '') + '>' +
+            fileCell +
+            '<span class="badge">' + g.suggestions.length + ' 条</span>' +
+          '</div>' +
+          '<div class="table-wrap"><table>' +
+            '<thead><tr><th class="col-w-32"></th><th>分类</th><th>标签</th><th>值</th><th>识别匹配</th><th class="col-w-70">操作</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody></table></div>' +
+        '</section>';
+      },
+
+      sugGroupsHtml: function() {
+        var self = this;
+        return this.visibleGroups().map(function(g) { return self.sugGroupHtml(g); }).join('');
       },
 
       // 生效值 + （被改过的）模型原建议；final_* 入库时已 trim，这里直接使用。
@@ -456,7 +556,11 @@ document.addEventListener('alpine:init', function() {
       },
 
       sugIds: function() {
-        return this.filteredSuggestions().map(function(s) { return s.suggestion_id; });
+        var ids = [];
+        this.visibleGroups().forEach(function(g) {
+          g.suggestions.forEach(function(s) { ids.push(s.suggestion_id); });
+        });
+        return ids;
       },
 
       allSelected: function() { return sel.allSelected.call(this, this.sugIds()); },

@@ -94,4 +94,32 @@
       white-space: normal; overflow-wrap: anywhere; max-width: 100%;
     }
   }
+
+  /* ── 待审建议：外层卡片内的文件分组块（分区层级，不叠加玻璃面板） ── */
+  .sug-file {
+    margin-top: 14px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .sug-file:first-child { margin-top: 0; }
+  .sug-file-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .sug-file-path {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .sug-file-head .badge { margin-left: auto; flex: none; }
+
+  @media (max-width: 768px) {
+    .sug-file-path { white-space: normal; overflow-wrap: anywhere; }
+    .sug-file .table-wrap table tbody tr {
+      background: transparent; border: none; box-shadow: none; border-radius: 0;
+      margin-bottom: 0; padding: 0; border-bottom: 1px solid var(--border-light);
+    }
+    .sug-file .table-wrap table tbody tr:last-child { border-bottom: none; }
+  }
 }

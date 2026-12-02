@@ -14,8 +14,9 @@ import (
 // HandleListConfig uses (parsePagination with total 0 → query →
 // computePagination with the real total).
 const (
-	aiTaskPageSize       = 5
-	aiSuggestionPageSize = 20
+	aiTaskPageSize            = 5
+	aiSuggestionPageSize      = 20
+	aiSuggestionGroupPageSize = 10
 )
 
 // AITaskItem is the JSON representation of one recognition task.
@@ -73,6 +74,15 @@ type AISuggestionItem struct {
 	MatchedTagID      *uint  `json:"matched_tag_id"`
 	MatchedTagPath    string `json:"matched_tag_path"`
 	ReviewStatus      string `json:"review_status"`
+}
+
+// AISuggestionGroup is one file's proposals on the grouped review page. Every
+// suggestion in the group belongs to FileID; FilePath is empty when the file
+// row no longer exists. Pages never split a file, so the group is complete.
+type AISuggestionGroup struct {
+	FileID      uint               `json:"file_id"`
+	FilePath    string             `json:"file_path"`
+	Suggestions []AISuggestionItem `json:"suggestions"`
 }
 
 // ---------------------------------------------------------------------------
@@ -301,8 +311,10 @@ func (rt *Router) HandleDeleteAITask(c *gin.Context) {
 // ---------------------------------------------------------------------------
 
 // HandleListAISuggestions responds to GET /api/ai/suggestions.
-// Supports ?status=X&page=N&file_id=M; the status defaults to pending, which is
-// the review queue. file_id, when present, must be a real id.
+// Supports ?status=X&page=N&file_id=M&match=all|reuse|new; the status defaults
+// to pending, which is the review queue. file_id, when present, must be a real
+// id. With group_by=file the page unit is a file and the response carries
+// `groups`; every other request keeps the flat `items` shape.
 func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 	status := c.Query("status")
 	if status == "" {
@@ -315,16 +327,96 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 		return
 	}
 
+	match := c.Query("match")
+	switch match {
+	case "", "all", "reuse", "new":
+	default:
+		respondErr(c, "无效的匹配过滤参数")
+		return
+	}
+
+	if c.Query("group_by") == "file" {
+		pg := parsePagination(c, 0, aiSuggestionGroupPageSize)
+
+		files, err := rt.AISvc.ListSuggestionFileSummaries(status, fileID, match)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+		var total int64
+		for _, f := range files {
+			total += f.Count
+		}
+		pages := packSuggestionFiles(files, pg.PageSize)
+		pg = suggestionPagination(pg.Page, pg.PageSize, total, pages)
+
+		var pageFiles []aiSvc.SuggestionFileSummary
+		if pg.TotalPages > 0 {
+			pageFiles = pages[pg.Page-1]
+		}
+		fileIDs := make([]uint, 0, len(pageFiles))
+		for _, f := range pageFiles {
+			fileIDs = append(fileIDs, f.FileID)
+		}
+
+		suggestions, err := rt.AISvc.ListSuggestionsByFileIDs(status, match, fileIDs)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+		items, err := rt.suggestionItems(suggestions)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+
+		byFile := make(map[uint][]AISuggestionItem, len(fileIDs))
+		for _, item := range items {
+			byFile[item.FileID] = append(byFile[item.FileID], item)
+		}
+		groups := make([]AISuggestionGroup, 0, len(pageFiles))
+		for _, f := range pageFiles {
+			group := AISuggestionGroup{FileID: f.FileID, Suggestions: byFile[f.FileID]}
+			if len(group.Suggestions) == 0 {
+				group.Suggestions = []AISuggestionItem{}
+			} else {
+				group.FilePath = group.Suggestions[0].FilePath
+			}
+			groups = append(groups, group)
+		}
+
+		respondOK(c, "ok", map[string]any{
+			"groups":     groups,
+			"pagination": pg,
+		})
+		return
+	}
+
 	pg := parsePagination(c, 0, aiSuggestionPageSize)
 	offset := (pg.Page - 1) * pg.PageSize
 
-	suggestions, total, err := rt.AISvc.ListSuggestions(status, fileID, offset, pg.PageSize)
+	suggestions, total, err := rt.AISvc.ListSuggestions(status, fileID, match, offset, pg.PageSize)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
 	pg = computePagination(total, pg.Page, pg.PageSize)
 
+	items, err := rt.suggestionItems(suggestions)
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
+
+	respondOK(c, "ok", map[string]any{
+		"items":      items,
+		"pagination": pg,
+	})
+}
+
+// suggestionItems resolves each proposal's file path and matched tag path for
+// the JSON representation; the flat and grouped responses share it.
+func (rt *Router) suggestionItems(suggestions []model.AISuggestion) ([]AISuggestionItem, error) {
 	fileIDs := make([]uint, 0, len(suggestions))
 	tagIDs := make([]uint, 0, len(suggestions))
 	for i := range suggestions {
@@ -335,8 +427,7 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 	}
 	files, err := rt.filesOf(fileIDs)
 	if err != nil {
-		respondServiceErr(c, err)
-		return
+		return nil, err
 	}
 	paths := rt.TagSvc.TagPathsByIDs(tagIDs)
 
@@ -362,11 +453,68 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 			ReviewStatus:      s.ReviewStatus,
 		})
 	}
+	return items, nil
+}
 
-	respondOK(c, "ok", map[string]any{
-		"items":      items,
-		"pagination": pg,
-	})
+// packSuggestionFiles groups complete files into pages without exceeding the
+// suggestion budget. A file larger than the budget gets its own page so it is
+// never split or skipped.
+func packSuggestionFiles(files []aiSvc.SuggestionFileSummary, budget int) [][]aiSvc.SuggestionFileSummary {
+	var pages [][]aiSvc.SuggestionFileSummary
+	var current []aiSvc.SuggestionFileSummary
+	var count int64
+	for _, f := range files {
+		if len(current) > 0 && count+f.Count > int64(budget) {
+			pages = append(pages, current)
+			current = nil
+			count = 0
+		}
+		current = append(current, f)
+		count += f.Count
+	}
+	if len(current) > 0 {
+		pages = append(pages, current)
+	}
+	return pages
+}
+
+// suggestionPagination builds the pager envelope for packed file pages. Page
+// count comes from the packing, not from total/budget, because pages may end
+// early to keep a file whole.
+func suggestionPagination(page, pageSize int, total int64, pages [][]aiSvc.SuggestionFileSummary) Pagination {
+	if page < 1 {
+		page = 1
+	}
+	totalPages := len(pages)
+	if totalPages == 0 {
+		page = 1
+	} else if page > totalPages {
+		page = totalPages
+	}
+	pg := Pagination{
+		Page:       page,
+		PageSize:   pageSize,
+		Total:      total,
+		TotalPages: totalPages,
+		HasPrev:    page > 1,
+		HasNext:    page < totalPages,
+		PrevPage:   page - 1,
+		NextPage:   page + 1,
+	}
+	if totalPages > 0 {
+		start := 0
+		for i := 0; i < page-1; i++ {
+			for _, f := range pages[i] {
+				start += int(f.Count)
+			}
+		}
+		pg.Start = start + 1
+		pg.End = start
+		for _, f := range pages[page-1] {
+			pg.End += int(f.Count)
+		}
+	}
+	return pg
 }
 
 // HandleUpdateAISuggestion responds to PUT /api/ai/suggestions/:id.

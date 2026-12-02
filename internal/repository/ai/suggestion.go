@@ -50,6 +50,7 @@ type SuggestionListOperation struct {
 	status string
 	fileID uint
 	taskID uint
+	match  string
 	offset int
 	limit  int
 }
@@ -68,6 +69,13 @@ func (op *SuggestionListOperation) ByFileID(fileID uint) *SuggestionListOperatio
 	return op
 }
 
+// ByMatch narrows to proposals that reuse an existing tag ("reuse") or that
+// propose a new term ("new"); "" and "all" leave the set untouched.
+func (op *SuggestionListOperation) ByMatch(match string) *SuggestionListOperation {
+	op.match = match
+	return op
+}
+
 func (op *SuggestionListOperation) ByTaskID(taskID uint) *SuggestionListOperation {
 	op.taskID = taskID
 	return op
@@ -83,39 +91,77 @@ func (op *SuggestionListOperation) Limit(n int) *SuggestionListOperation {
 	return op
 }
 
+// apply narrows q with the operation's filters; count and row queries share it
+// so a filter can never apply to only one of them.
+func (op *SuggestionListOperation) apply(q *gorm.DB) *gorm.DB {
+	if op.status != "" {
+		q = q.Where("ai_suggestions.review_status = ?", op.status)
+	}
+	if op.fileID > 0 {
+		q = q.Where("ai_suggestions.file_id = ?", op.fileID)
+	}
+	if op.taskID > 0 {
+		q = q.Where("ai_suggestions.task_id = ?", op.taskID)
+	}
+	switch op.match {
+	case "reuse":
+		q = q.Where("ai_suggestions.matched_tag_id IS NOT NULL")
+	case "new":
+		q = q.Where("ai_suggestions.matched_tag_id IS NULL")
+	}
+	return q
+}
+
 // Exec returns one page of suggestions ordered by suggestion_id plus the
 // filtered total. Limit(0) means unlimited.
 func (op *SuggestionListOperation) Exec() ([]model.AISuggestion, int64, error) {
-	cq := op.repo.db.Model(&model.AISuggestion{})
-	if op.status != "" {
-		cq = cq.Where("review_status = ?", op.status)
-	}
-	if op.fileID > 0 {
-		cq = cq.Where("file_id = ?", op.fileID)
-	}
-	if op.taskID > 0 {
-		cq = cq.Where("task_id = ?", op.taskID)
-	}
 	var total int64
-	cq.Count(&total)
+	if err := op.apply(op.repo.db.Model(&model.AISuggestion{})).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 
-	q := op.repo.db.Model(&model.AISuggestion{})
-	if op.status != "" {
-		q = q.Where("review_status = ?", op.status)
-	}
-	if op.fileID > 0 {
-		q = q.Where("file_id = ?", op.fileID)
-	}
-	if op.taskID > 0 {
-		q = q.Where("task_id = ?", op.taskID)
-	}
-	q = q.Order("suggestion_id")
+	q := op.apply(op.repo.db.Model(&model.AISuggestion{})).Order("suggestion_id")
 	if op.limit > 0 {
 		q = q.Offset(op.offset).Limit(op.limit)
 	}
 	var suggestions []model.AISuggestion
 	err := q.Find(&suggestions).Error
 	return suggestions, total, err
+}
+
+// SuggestionFileSummary is one file's matching suggestion count on the grouped
+// review page.
+type SuggestionFileSummary struct {
+	FileID uint  `gorm:"column:file_id"`
+	Count  int64 `gorm:"column:cnt"`
+}
+
+// ListSuggestionFileSummaries returns each matching file's suggestion count in
+// file order (by earliest suggestion id); files with no matches are absent.
+func (r *Repository) ListSuggestionFileSummaries(status string, fileID uint, match string) ([]SuggestionFileSummary, error) {
+	op := &SuggestionListOperation{repo: r, status: status, fileID: fileID, match: match}
+	var rows []SuggestionFileSummary
+	err := op.apply(r.db.Model(&model.AISuggestion{})).
+		Select("ai_suggestions.file_id, COUNT(*) AS cnt").
+		Group("ai_suggestions.file_id").
+		Order("MIN(ai_suggestions.suggestion_id)").
+		Scan(&rows).Error
+	return rows, err
+}
+
+// ListSuggestionsByFileIDs returns every matching suggestion of the given
+// files ordered by suggestion id; callers re-group them in file order.
+func (r *Repository) ListSuggestionsByFileIDs(status, match string, fileIDs []uint) ([]model.AISuggestion, error) {
+	if len(fileIDs) == 0 {
+		return nil, nil
+	}
+	op := &SuggestionListOperation{repo: r, status: status, match: match}
+	var suggestions []model.AISuggestion
+	err := op.apply(r.db.Model(&model.AISuggestion{})).
+		Where("ai_suggestions.file_id IN ?", fileIDs).
+		Order("ai_suggestions.suggestion_id").
+		Find(&suggestions).Error
+	return suggestions, err
 }
 
 type SuggestionUpdateOperation struct {

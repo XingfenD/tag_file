@@ -4,7 +4,12 @@ import (
 	"fmt"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 )
+
+// SuggestionFileSummary is one file's matching suggestion count on the grouped
+// review page.
+type SuggestionFileSummary = repoAI.SuggestionFileSummary
 
 // This file holds the read-only pass-throughs the WebUI API layer needs so
 // that cmd/webui/ never reaches into internal/repository/ai. Each method is
@@ -19,10 +24,22 @@ func (s *Service) ListTasks(status string, offset, limit int) ([]model.AITask, i
 }
 
 // ListSuggestions returns one page of tag proposals ordered by suggestion id
-// plus the filtered total; status "" lists every review state and fileID 0
-// adds no file filter.
-func (s *Service) ListSuggestions(status string, fileID uint, offset, limit int) ([]model.AISuggestion, int64, error) {
-	return s.aiRepo.ListSuggestions().ByStatus(status).ByFileID(fileID).Offset(offset).Limit(limit).Exec()
+// plus the filtered total; status "" lists every review state, fileID 0 adds no
+// file filter and match ""/"all" keeps every proposal.
+func (s *Service) ListSuggestions(status string, fileID uint, match string, offset, limit int) ([]model.AISuggestion, int64, error) {
+	return s.aiRepo.ListSuggestions().ByStatus(status).ByFileID(fileID).ByMatch(match).Offset(offset).Limit(limit).Exec()
+}
+
+// ListSuggestionFileSummaries returns each matching file's suggestion count in
+// file order (by earliest suggestion id).
+func (s *Service) ListSuggestionFileSummaries(status string, fileID uint, match string) ([]SuggestionFileSummary, error) {
+	return s.aiRepo.ListSuggestionFileSummaries(status, fileID, match)
+}
+
+// ListSuggestionsByFileIDs returns every matching suggestion of the given
+// files ordered by suggestion id.
+func (s *Service) ListSuggestionsByFileIDs(status, match string, fileIDs []uint) ([]model.AISuggestion, error) {
+	return s.aiRepo.ListSuggestionsByFileIDs(status, match, fileIDs)
 }
 
 // PendingCountByFile returns the count of still-pending suggestions per file

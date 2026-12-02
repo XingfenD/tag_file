@@ -295,3 +295,61 @@ func TestTagSearchFieldClosesOnBlur(t *testing.T) {
 	}
 	t.Error("tagSearchField input is not bound to close on blur")
 }
+
+func renderPager(t *testing.T, unit string) string {
+	t.Helper()
+	tmpl, err := template.New("t").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/partials/pager.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := map[string]any{"P": "pagination", "Fn": "goToPage"}
+	if unit != "" {
+		data["Unit"] = unit
+	}
+	var buf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&buf, "pager", data); err != nil {
+		t.Fatal(err)
+	}
+	return buf.String()
+}
+
+func TestPagerUnit(t *testing.T) {
+	for _, tc := range []struct{ unit, wantUnit string }{
+		{"", ""},
+		{"个文件", "个文件"},
+	} {
+		doc, err := html.Parse(strings.NewReader(renderPager(t, tc.unit)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var expr string
+		var walk func(*html.Node)
+		walk = func(n *html.Node) {
+			if n.Type == html.ElementNode && n.Data == "span" {
+				var isPageInfo bool
+				for _, a := range n.Attr {
+					if a.Key == "class" && a.Val == "page-info" {
+						isPageInfo = true
+					}
+				}
+				if isPageInfo {
+					for _, a := range n.Attr {
+						if a.Key == "x-text" {
+							expr = a.Val
+						}
+					}
+				}
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
+			}
+		}
+		walk(doc)
+		if !strings.Contains(expr, "pagination.total") {
+			t.Errorf("page-info x-text = %q, want it to reference pagination.total", expr)
+		}
+		if tc.wantUnit != "" && !strings.Contains(expr, tc.wantUnit) {
+			t.Errorf("page-info x-text = %q, want unit %q", expr, tc.wantUnit)
+		}
+	}
+}
