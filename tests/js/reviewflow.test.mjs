@@ -68,6 +68,34 @@ test('setSugFilter resets page, clears selection and fetches with match param', 
   assert.equal(urls[0], '/api/ai/suggestions?group_by=file&page=1&match=reuse');
 });
 
+test('a stale suggestion response cannot overwrite the active filter', async () => {
+  const pending = [];
+  const { obj } = loadReviewPage({
+    API: {
+      get: (url) => new Promise((resolve) => { pending.push({ url, resolve }); }),
+    },
+  });
+  const first = obj.loadSuggestions(false);
+  const second = obj.setSugFilter('reuse');
+
+  // 新过滤先返回，旧请求最后返回：旧数据不能覆盖当前过滤。
+  pending[1].resolve({
+    ok: true,
+    groups: [{ file_id: 2, file_path: 'b.jpg', suggestions: [{ ...sug(2), file_id: 2, file_path: 'b.jpg' }] }],
+    pagination: { page: 1, total: 1, total_pages: 1 },
+  });
+  await second;
+  pending[0].resolve({
+    ok: true,
+    groups: [{ file_id: 1, file_path: 'a.jpg', suggestions: [sug(1)] }],
+    pagination: { page: 1, total: 1, total_pages: 1 },
+  });
+  await first;
+
+  assert.equal(obj.sugFilter, 'reuse');
+  assert.deepEqual(obj.sugGroups.map((g) => g.file_id), [2]);
+});
+
 test('sugIds follows the grouped render order so shift selection stays contiguous', () => {
   const { obj } = loadReviewPage();
   obj.sugGroups = [

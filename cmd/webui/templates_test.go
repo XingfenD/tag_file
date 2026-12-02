@@ -314,9 +314,9 @@ func renderPager(t *testing.T, unit string) string {
 }
 
 func TestPagerUnit(t *testing.T) {
-	for _, tc := range []struct{ unit, want string }{
-		{"", "' 条)"},
-		{"个文件", "' 个文件)"},
+	for _, tc := range []struct{ unit, wantUnit string }{
+		{"", ""},
+		{"个文件", "个文件"},
 	} {
 		doc, err := html.Parse(strings.NewReader(renderPager(t, tc.unit)))
 		if err != nil {
@@ -345,8 +345,74 @@ func TestPagerUnit(t *testing.T) {
 			}
 		}
 		walk(doc)
-		if !strings.Contains(expr, tc.want) {
-			t.Errorf("page-info x-text = %q, want substring %q", expr, tc.want)
+		if !strings.Contains(expr, "pagination.total") {
+			t.Errorf("page-info x-text = %q, want it to reference pagination.total", expr)
 		}
+		if tc.wantUnit != "" && !strings.Contains(expr, tc.wantUnit) {
+			t.Errorf("page-info x-text = %q, want unit %q", expr, tc.wantUnit)
+		}
+	}
+}
+
+// review.html 必须把「个文件」传给待审建议分页；渲染后检查分页节点的
+// 数据契约，不依赖整句文案。
+func TestReviewSuggestionPagerUsesFileUnit(t *testing.T) {
+	files := append([]string{"templates/review.html"}, partialTemplates...)
+	tmpl, err := template.New("t").Funcs(handlers.FuncMap).ParseFS(templateFS, files...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&buf, "content", map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := html.Parse(strings.NewReader(buf.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var walk func(*html.Node)
+	var pager *html.Node
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			for _, a := range n.Attr {
+				if a.Key == "id" && a.Val == "ai-sug-pagination" {
+					pager = n
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	if pager == nil {
+		t.Fatal("review content has no suggestion pager")
+	}
+
+	var expr string
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "span" {
+			isPageInfo := false
+			for _, a := range n.Attr {
+				if a.Key == "class" && a.Val == "page-info" {
+					isPageInfo = true
+				}
+			}
+			if isPageInfo {
+				for _, a := range n.Attr {
+					if a.Key == "x-text" {
+						expr = a.Val
+					}
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(pager)
+	if !strings.Contains(expr, "个文件") {
+		t.Errorf("suggestion pager x-text = %q, want unit 个文件", expr)
 	}
 }

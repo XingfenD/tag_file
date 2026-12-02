@@ -312,9 +312,15 @@ async function loadPaged(self, spec, silent) {
   var loadingKey = spec.loadingKey || 'loading';
   var errMsg = spec.errMsg || '加载失败';
   var fetch = spec.fetch || function(s) { return API.get(spec.url + '?page=' + s[pageKey]); };
+  /* 同一列表可能有并发请求（翻页、过滤、SSE 静默刷新）。序号挂在 spec 上，
+     只有最后一次发起的请求能写状态；先到但已过期的响应直接丢弃。 */
+  var seq = (spec._seq || 0) + 1;
+  spec._seq = seq;
+  function stale() { return spec._seq !== seq; }
   if (!silent) self[loadingKey] = true;
   try {
     var d = await fetch(self);
+    if (stale()) return;
     if (!d.ok) {
       if (!silent) showToast(d.msg || errMsg, 'error');
       return;
@@ -339,10 +345,11 @@ async function loadPaged(self, spec, silent) {
     self[pagKey] = pagination;
     if (spec.after) spec.after(self);
   } catch (err) {
+    if (stale()) return;
     if (silent) { console.warn(spec.warnMsg || '[paged] 静默加载失败，下一次继续:', err); return; }
     API.onError(err);
   } finally {
-    if (!silent) self[loadingKey] = false;
+    if (!silent && !stale()) self[loadingKey] = false;
   }
 }
 
