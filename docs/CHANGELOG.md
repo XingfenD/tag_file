@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.9] - 2026-12-02
+
+### Added / 新增
+
+- File-paged and match-filtered suggestion queries back the grouped review queue.
+- 按文件分页与匹配过滤的建议查询，为按文件分组的审核队列提供数据。
+
 ## [0.17.8] - 2026-12-02
 
 ### Fixed / 修复
