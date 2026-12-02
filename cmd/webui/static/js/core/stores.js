@@ -134,7 +134,7 @@ document.addEventListener('alpine:init', function() {
     }
   });
 
-  /* ── Form Modal (replaces legacy Modal builder) ── */
+  /* ── Form Modal ── */
   Alpine.store('modal', {
     active: false,
     title: '',
@@ -179,9 +179,8 @@ document.addEventListener('alpine:init', function() {
       if (!this.onSave) { this.close(); return; }
       for (var i = 0; i < this.fields.length; i++) {
         var f = this.fields[i];
-        // 弹窗页脚按钮走 save() 而非 form submit，原生 required 约束够不着——
-        // required 的 trim 非空检查在这里统一做（与当年五份手工守卫逐字等价，
-        // 文案默认 label+不能为空，requiredMsg 可覆盖）。
+        // 弹窗页脚按钮走 save() 而非 form submit，原生 required 约束不生效，
+        // 在这里统一做 trim 非空校验（文案默认 label+不能为空，requiredMsg 可覆盖）。
         if (f.type !== 'checkbox' && f.required && String(f.value == null ? '' : f.value).trim() === '') {
           showToast(f.requiredMsg || ((f.label || '字段') + '不能为空'), 'error');
           return;
@@ -200,7 +199,7 @@ document.addEventListener('alpine:init', function() {
   });
 });
 
-/* ── Compatibility wrappers (legacy pages until migrated) ── */
+/* ── Global Store Shortcuts ── */
 window.showToast = function(msg, type) { Alpine.store('toast').show(msg, type); };
 window.showConfirm = function(msg, onOk, onCancel, name, opts) { Alpine.store('confirm').show(msg, onOk, onCancel, name, opts); };
 window.Modal = {
@@ -216,7 +215,7 @@ document.addEventListener('keydown', function(e) {
     if (palette) palette.show();
   }
   var modal = Alpine.store('modal');
-  if (modal.active) {
+  if (modal && modal.active) {
     if (e.key === 'Escape') { modal.close(); return; }
     if (e.key === 'Enter') {
       var overlay = document.getElementById('form-modal');
@@ -232,7 +231,7 @@ document.addEventListener('keydown', function(e) {
     var palette = Alpine.store('palette');
     if (palette && palette.open) palette.close();
     var confirm = Alpine.store('confirm');
-    if (confirm.active) confirm.cancel();
+    if (confirm && confirm.active) confirm.cancel();
     var activeDropdowns = document.querySelectorAll('.dropdown.active');
     activeDropdowns.forEach(function(d) { d.classList.remove('active'); });
   }

@@ -1,8 +1,7 @@
 package handlers
 
 // PageDef is one WebUI page: the template that renders it, the route that
-// serves it, and how the sidebar shows it. Everything that used to be listed in
-// main.go, RegisterRoutes and base.html lives here.
+// serves it, and how the sidebar shows it.
 type PageDef struct {
 	// Name is the template base name: templates/<Name>.html.
 	Name string

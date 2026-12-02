@@ -196,7 +196,7 @@ func (rt *Router) HandleUpdateTag(c *gin.Context) {
 }
 
 // HandleRemoveTag responds to DELETE /api/tags/:id.
-// Looks up the tag name by ID, then removes it by name.
+// Verifies the tag exists, then removes it by ID.
 func (rt *Router) HandleRemoveTag(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的ID")
 	if !ok {
