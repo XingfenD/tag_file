@@ -30,161 +30,21 @@ type FileWithTags struct {
 	Tags []model.Tag
 }
 
-func (s *Service) resolveTagIDsWithDescendants(tagNames []string) ([]uint, error) {
-	tags, err := s.requireTags(tagNames)
-	if err != nil {
-		return nil, err
-	}
-	tagIDs := make([]uint, len(tags))
-	for i, t := range tags {
-		tagIDs[i] = t.TagID
-	}
-	return s.tagRepo.GetDescendantIDsMulti(tagIDs)
+type tagPair struct {
+	groupID uint
+	tags    []model.Tag
 }
 
-func (s *Service) resolveTagGroupsWithDescendants(tagNames []string) ([][]uint, error) {
-	tags, err := s.requireTags(tagNames)
-	if err != nil {
-		return nil, err
-	}
-
-	nameToIDs := make(map[string][]uint)
-	var allIDs []uint
-	for _, t := range tags {
-		nameToIDs[t.TagName] = append(nameToIDs[t.TagName], t.TagID)
-		allIDs = append(allIDs, t.TagID)
-	}
-
-	descMap, err := s.tagRepo.GetDescendantIDsMultiMap(allIDs)
-	if err != nil {
-		return nil, fmt.Errorf("查询子孙标签失败: %w", err)
-	}
-
-	groups := make([][]uint, 0, len(tagNames))
-	for _, name := range tagNames {
-		var group []uint
-		for _, id := range nameToIDs[name] {
-			group = append(group, descMap[id]...)
-		}
-		groups = append(groups, group)
-	}
-	return groups, nil
-}
-
-// requireTags finds tags by names and validates all names exist.
-func (s *Service) requireTags(tagNames []string) ([]model.Tag, error) {
-	tags, err := s.tagRepo.FindByNames(tagNames)
-	if err != nil {
-		return nil, fmt.Errorf("查询标签失败: %w", err)
-	}
-	found := make(map[string]bool, len(tags))
-	for _, t := range tags {
-		found[t.TagName] = true
-	}
-	for _, name := range tagNames {
-		if !found[name] {
-			return nil, fmt.Errorf("标签 '%s' 不存在", name)
-		}
-	}
-	return tags, nil
-}
-
-func (s *Service) SearchByTags(include []string, exclude []string, logic string) ([]FileWithTags, error) {
-	if len(include) == 0 && len(exclude) == 0 {
-		return nil, fmt.Errorf("请指定搜索条件")
-	}
-
-	var files []model.File
-
-	if len(include) > 0 && len(exclude) == 0 {
-		if logic == "and" {
-			groups, err := s.resolveTagGroupsWithDescendants(include)
-			if err != nil {
-				return nil, err
-			}
-			files, err = s.tagGroupRepo.SearchByTagGroups(groups)
-			if err != nil {
-				log.Printf("[search] SearchByTags: groups: %v", err)
-				return nil, fmt.Errorf("搜索失败: %w", err)
-			}
-		} else {
-			incIDs, err := s.resolveTagIDsWithDescendants(include)
-			if err != nil {
-				return nil, err
-			}
-			files, err = s.tagGroupRepo.SearchByTags(incIDs, logic)
-			if err != nil {
-				log.Printf("[search] SearchByTags: or: %v", err)
-				return nil, fmt.Errorf("搜索失败: %w", err)
-			}
-		}
-	} else if len(include) == 0 && len(exclude) > 0 {
-		excIDs, err := s.resolveTagIDsWithDescendants(exclude)
-		if err != nil {
-			return nil, err
-		}
-		files, err = s.tagGroupRepo.SearchByTags(excIDs, "not")
-		if err != nil {
-			log.Printf("[search] SearchByTags: not: %v", err)
-			return nil, fmt.Errorf("搜索失败: %w", err)
-		}
-	} else {
-		excIDs, err := s.resolveTagIDsWithDescendants(exclude)
-		if err != nil {
-			return nil, err
-		}
-
-		if logic == "and" {
-			groups, err := s.resolveTagGroupsWithDescendants(include)
-			if err != nil {
-				return nil, err
-			}
-			files, err = s.tagGroupRepo.SearchByTagGroups(groups)
-		} else {
-			incIDs, err := s.resolveTagIDsWithDescendants(include)
-			if err != nil {
-				return nil, err
-			}
-			files, err = s.tagGroupRepo.SearchByTags(incIDs, logic)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("搜索失败: %w", err)
-		}
-
-		excFiles, err := s.tagGroupRepo.SearchByTags(excIDs, "or")
-		if err != nil {
-			return nil, fmt.Errorf("搜索失败: %w", err)
-		}
-
-		excMap := make(map[uint]bool)
-		for _, f := range excFiles {
-			excMap[f.FileID] = true
-		}
-
-		var filtered []model.File
-		for _, f := range files {
-			if !excMap[f.FileID] {
-				filtered = append(filtered, f)
-			}
-		}
-		files = filtered
-	}
-
-	// Batch load tags for all files
+func (s *Service) loadTagsOrFallback(files []model.File, op string) []FileWithTags {
 	result, err := s.loadTagsForFiles(files)
 	if err != nil {
-		log.Printf("[search] SearchByTags: load tags: %v", err)
+		log.Printf("[search] %s: load tags: %v", op, err)
 		result = make([]FileWithTags, len(files))
 		for i, f := range files {
 			result[i] = FileWithTags{File: f}
 		}
 	}
-	return result, nil
-}
-
-type tagPair struct {
-	groupID uint
-	tags    []model.Tag
+	return result
 }
 
 // SearchByQuery executes a structured SearchQuery and returns files with tags.
@@ -203,15 +63,7 @@ func (s *Service) SearchByQuery(query SearchQuery) ([]FileWithTags, error) {
 		return nil, fmt.Errorf("搜索失败: %w", err)
 	}
 
-	result, err := s.loadTagsForFiles(files)
-	if err != nil {
-		log.Printf("[search] SearchByQuery: load tags: %v", err)
-		result = make([]FileWithTags, len(files))
-		for i, f := range files {
-			result[i] = FileWithTags{File: f}
-		}
-	}
-	return result, nil
+	return s.loadTagsOrFallback(files, "SearchByQuery"), nil
 }
 
 // SearchByQueryPaged executes a structured SearchQuery with SQL-level pagination.
@@ -238,15 +90,7 @@ func (s *Service) SearchByQueryPaged(query SearchQuery, offset, limit int) ([]Fi
 		return nil, 0, fmt.Errorf("搜索失败: %w", err)
 	}
 
-	result, err := s.loadTagsForFiles(files)
-	if err != nil {
-		log.Printf("[search] SearchByQueryPaged: load tags: %v", err)
-		result = make([]FileWithTags, len(files))
-		for i, f := range files {
-			result[i] = FileWithTags{File: f}
-		}
-	}
-	return result, total, nil
+	return s.loadTagsOrFallback(files, "SearchByQueryPaged"), total, nil
 }
 
 // loadTagsForFiles batch-loads default groups and tags for a list of files.
@@ -374,9 +218,9 @@ func (s *Service) buildLeafCondition(c SearchCondition) (*gorm.DB, error) {
 		val, _ := c.Value.(string)
 		switch c.Op {
 		case "contains":
-			return db.Where("file_name LIKE ?", "%"+val+"%"), nil
+			return db.Where("file_name LIKE ? ESCAPE '\\'", "%"+escapeLike(val)+"%"), nil
 		case "not_contains":
-			return db.Where("file_name NOT LIKE ?", "%"+val+"%"), nil
+			return db.Where("file_name NOT LIKE ? ESCAPE '\\'", "%"+escapeLike(val)+"%"), nil
 		case "equals":
 			return db.Where("file_name = ?", val), nil
 		}
@@ -434,8 +278,8 @@ func (s *Service) buildLeafCondition(c SearchCondition) (*gorm.DB, error) {
 		var args []any
 		for _, ext := range exts {
 			ext = strings.ToLower(strings.TrimPrefix(ext, "."))
-			likes = append(likes, "LOWER(file_name) LIKE ?")
-			args = append(args, "%."+ext)
+			likes = append(likes, "LOWER(file_name) LIKE ? ESCAPE '\\'")
+			args = append(args, "%."+escapeLike(ext))
 		}
 		expr := strings.Join(likes, " OR ")
 		if c.Op == "in" {
@@ -462,4 +306,8 @@ func (s *Service) buildLeafCondition(c SearchCondition) (*gorm.DB, error) {
 	}
 
 	return nil, fmt.Errorf("无法构建搜索条件: type=%s op=%s", c.Type, c.Op)
+}
+
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

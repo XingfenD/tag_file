@@ -223,3 +223,37 @@ func TestSearchByQueryPaged_TotalAndRows(t *testing.T) {
 		t.Fatalf("page = %v, want [b.jpg]", got)
 	}
 }
+
+func TestSearchByQuery_EscapesLikeWildcards(t *testing.T) {
+	db := testdb.New(t)
+	must(t, db, &model.File{FilePath: "a_b.jpg", FileName: "a_b.jpg", FileSize: 10, FileType: "image/jpeg"})
+	must(t, db, &model.File{FilePath: "axb.jpg", FileName: "axb.jpg", FileSize: 10, FileType: "image/jpeg"})
+	must(t, db, &model.File{FilePath: "100%done.txt", FileName: "100%done.txt", FileSize: 10, FileType: "text/plain"})
+	svc := search.NewService(repoTag.NewRepository(db), repoTagGroup.NewRepository(db), db)
+
+	got, err := svc.SearchByQuery(search.SearchQuery{
+		Logic: "and",
+		Conditions: []search.SearchCondition{
+			{Type: "filename", Op: "contains", Value: "a_b"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if paths := resultPaths(t, got); len(paths) != 1 || paths[0] != "a_b.jpg" {
+		t.Fatalf("underscore search = %v, want [a_b.jpg]", paths)
+	}
+
+	got, err = svc.SearchByQuery(search.SearchQuery{
+		Logic: "and",
+		Conditions: []search.SearchCondition{
+			{Type: "filename", Op: "contains", Value: "100%"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if paths := resultPaths(t, got); len(paths) != 1 || paths[0] != "100%done.txt" {
+		t.Fatalf("percent search = %v, want [100%%done.txt]", paths)
+	}
+}
