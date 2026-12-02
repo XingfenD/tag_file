@@ -48,10 +48,6 @@
   }
   .page-num.gap { min-width: 20px; padding: 0 2px; color: var(--ink-muted); font-weight: 400; }
   .page-num.gap:disabled { opacity: .5; }
-  .page-total {
-    margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--border);
-    color: var(--ink-muted); font-size: var(--text-xs); white-space: nowrap;
-  }
   .page-step:focus-visible, .page-num:focus-visible {
     outline: none; box-shadow: 0 0 0 3px var(--accent-glow);
   }
@@ -59,7 +55,6 @@
   @media (max-width: 520px) {
     .pagination { margin-top: 14px; }
     .page-jump { display: none; }
-    .page-total { display: none; }
     .page-step { width: 28px; height: 28px; }
     .page-num { min-width: 28px; height: 28px; padding: 0 6px; }
   }

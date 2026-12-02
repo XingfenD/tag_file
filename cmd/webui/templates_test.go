@@ -338,16 +338,13 @@ func TestPagerStructure(t *testing.T) {
 	}
 
 	var steps int
-	var totalExpr, pageExpr string
+	var pageExpr string
 	walk = func(n *html.Node) {
 		if n.Type == html.ElementNode {
 			class := ""
 			for _, a := range n.Attr {
 				if a.Key == "class" {
 					class = a.Val
-				}
-				if a.Key == "x-text" && strings.Contains(a.Val, "pagination.total") {
-					totalExpr = a.Val
 				}
 				if a.Key == "x-for" && strings.Contains(a.Val, "pagerPages") {
 					pageExpr = a.Val
@@ -376,8 +373,5 @@ func TestPagerStructure(t *testing.T) {
 	}
 	if !strings.Contains(pageExpr, "pagerPages(pagination.page, pagination.total_pages)") {
 		t.Errorf("page-number x-for = %q, want pagerPages(pagination.page, pagination.total_pages)", pageExpr)
-	}
-	if totalExpr == "" {
-		t.Error("pager has no page-total x-text referencing pagination.total")
 	}
 }
