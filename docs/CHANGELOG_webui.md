@@ -2,12 +2,17 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
-## [6.6.0] - 2026-12-02
+## [6.6.0] - 2026-12-03
 
 ### Changed / 变更
 
 - The file tree replaces its text status pills with compact color-split status dots that embed the tag count and show a detail tooltip.
 - 文件树用紧凑的拼色状态圆点替代文字状态胶囊，圆点内嵌标签数并带详情气泡。
+
+### Fixed / 修复
+
+- The file groups page back link resolves to the file detail URL again.
+- 文件标签组页的「返回文件详情」链接恢复跳转。
 
 ## [6.5.5] - 2026-12-02
 
