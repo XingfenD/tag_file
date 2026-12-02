@@ -13,11 +13,23 @@ type CategoryItem struct {
 }
 
 // HandleListCategories responds to GET /api/categories.
-// Supports ?q=<search>&page=N for search and pagination.
+// Supports ?q=<search>&page=N and ?all=1 (unpaged full list).
 func (rt *Router) HandleListCategories(c *gin.Context) {
 	q := c.Query("q")
-	page := parsePage(c)
+	if c.Query("all") == "1" && q == "" {
+		items, pg, err := rt.listCategories("", 1, 0)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+		respondOK(c, "ok", map[string]any{
+			"items":      items,
+			"pagination": pg,
+		})
+		return
+	}
 
+	page := parsePage(c)
 	items, updatedPg, err := rt.listCategories(q, page, 10)
 	if err != nil {
 		respondServiceErr(c, err)
@@ -30,13 +42,16 @@ func (rt *Router) HandleListCategories(c *gin.Context) {
 	})
 }
 
-// listCategories returns categorized items with pagination.
+// listCategories returns categorized items with pagination. pageSize 0 returns all rows.
 func (rt *Router) listCategories(q string, page, pageSize int) ([]CategoryItem, Pagination, error) {
 	var categories []model.TagCategory
 	var total int64
 	var err error
 
-	offset := (page - 1) * pageSize
+	offset := 0
+	if pageSize > 0 {
+		offset = (page - 1) * pageSize
+	}
 	if q != "" {
 		categories, total, err = rt.CategorySvc.SearchCategories(q, offset, pageSize)
 	} else {
@@ -46,7 +61,12 @@ func (rt *Router) listCategories(q string, page, pageSize int) ([]CategoryItem, 
 		return nil, Pagination{}, err
 	}
 
-	updatedPg := computePagination(total, page, pageSize)
+	var updatedPg Pagination
+	if pageSize == 0 {
+		updatedPg = computePagination(total, 1, int(total))
+	} else {
+		updatedPg = computePagination(total, page, pageSize)
+	}
 
 	items := make([]CategoryItem, len(categories))
 	for i, c := range categories {

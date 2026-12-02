@@ -56,6 +56,7 @@ func (op *FindOperation) ByCategory(catID uint) *FindOperation {
 
 func (op *FindOperation) ByParent(parentID *uint) *FindOperation {
 	op.pID = parentID
+	op.filterParent = true
 	return op
 }
 
@@ -214,16 +215,7 @@ func (op *SearchOperation) Exec() ([]model.Tag, int64, error) {
 
 // GetDescendantIDs uses a recursive CTE to find all descendant tag IDs (including the root).
 func (r *Repository) GetDescendantIDs(tagID uint) ([]uint, error) {
-	var ids []uint
-	err := r.db.Raw(`
-		WITH RECURSIVE descendants(id) AS (
-			SELECT tag_id FROM tags WHERE tag_id = ?
-			UNION ALL
-			SELECT t.tag_id FROM tags t INNER JOIN descendants d ON t.parent_id = d.id
-		)
-		SELECT id FROM descendants
-	`, tagID).Scan(&ids).Error
-	return ids, err
+	return r.GetDescendantIDsMulti([]uint{tagID})
 }
 
 // GetDescendantIDsMultiMap returns a map of tagID -> []descendantIDs for each input tag ID.

@@ -5,6 +5,16 @@
    的回调里用到 API，所以本文件的 var API 一定先于任何调用存在。
    ═══════════════════════════════════════════ */
 var API = {
+    /* 解析 JSON 信封；遇到非 JSON 的网关/服务端错误响应时降级为标准失败信封，
+       避免调用方在 r.json() 上直接抛 SyntaxError。 */
+    async _json(r) {
+        try {
+            return await r.json();
+        } catch (e) {
+            return { ok: false, msg: 'HTTP ' + r.status };
+        }
+    },
+
     /* ── 动词：POST/PUT 走 x-www-form-urlencoded，DELETE 无 body、参数在 URL ── */
     async get(url) {
         var r = await fetch(url);
@@ -13,39 +23,15 @@ var API = {
     },
     async post(url, data) {
         var r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: new URLSearchParams(data)});
-        return r.json();
+        return API._json(r);
     },
     async put(url, data) {
         var r = await fetch(url, {method:'PUT', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: new URLSearchParams(data)});
-        return r.json();
+        return API._json(r);
     },
     async del(url) {
         var r = await fetch(url, {method:'DELETE'});
-        return r.json();
-    },
-
-    /* ── 分页抓取：逐页取完返回扁平数组 ── */
-    async getAllPages(url, maxPages) {
-        var all = [];
-        var limit = maxPages || 100;
-        var page = 1;
-        while (page <= limit) {
-            var sep = url.indexOf('?') >= 0 ? '&' : '?';
-            var data = await API.get(url + sep + 'page=' + page);
-            if (data.ok && data.items) {
-                for (var i = 0; i < data.items.length; i++) {
-                    all.push(data.items[i]);
-                }
-                if (data.pagination && data.pagination.has_next) {
-                    page++;
-                } else {
-                    break;
-                }
-            } else {
-                break;
-            }
-        }
-        return all;
+        return API._json(r);
     },
 
     /* ── 全量标签（扁平）的标准映射：all=1 单请求取回，不走分页循环 ── */
@@ -81,7 +67,7 @@ var API = {
     },
 
     /* ── AI 入队失败分支单源 ──
-       API.post 对非 2xx 不抛（400 也照样 r.json()），成败只能看 ok：
+       API.post 对非 2xx 不抛（400 也照样解析信封），成败只能看 ok：
        失败统一播报并回 null；成功侧语义（queued===0→info、乐观更新、刷新）留在各页。 */
     async enqueueAi(params) {
         var d = await API.post('/api/ai/tasks', params);
