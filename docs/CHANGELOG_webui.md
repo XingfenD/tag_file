@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.5.4] - 2026-12-02
+
+### Changed / 变更
+
+- Clicking the current page number no longer refetches the list, and task-table actions use the shared decision button styling.
+- 点击当前页码不再重复请求列表，任务表操作按钮统一为共享决策按钮样式。
+
 ## [6.5.3] - 2026-12-02
 
 ### Changed / 变更

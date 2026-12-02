@@ -131,7 +131,6 @@
     background: var(--glass-bg-strong); border-color: var(--glass-border-hover); color: var(--ink);
   }
   .decision-btn--soft-approve, .decision-btn--soft-danger, .decision-btn--soft {
-    min-width: 48px;
     background: var(--glass-bg);
     border-color: var(--glass-border);
     backdrop-filter: blur(var(--glass-blur-sm));

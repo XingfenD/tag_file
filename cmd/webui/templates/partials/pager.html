@@ -19,7 +19,7 @@
                 :disabled="item.ellipsis === true"
                 :aria-hidden="item.ellipsis ? 'true' : 'false'"
                 :aria-current="item.page === {{.P}}.page ? 'page' : 'false'"
-                @click="{{.Fn}}(item.page)"
+                @click="item.page !== {{.P}}.page && {{.Fn}}(item.page)"
                 x-text="item.ellipsis ? '…' : item.page"></button>
     </template>
     <button type="button" class="page-step" :disabled="!{{.P}}.has_next"
