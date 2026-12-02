@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.5.1] - 2026-12-02
+
+### Changed / 变更
+
+- The review page's "发起识别" group keys its stored collapsed state by the element id, so the anchor and the saved toggle name the same group.
+- 待审页「发起识别」折叠组用元素 id 作为存储键，锚点与已存的开关状态指向同一个组。
+
 ## [6.5.0] - 2026-12-02
 
 ### Changed / 变更

@@ -9,7 +9,7 @@
     <div class="split-main">
 
 <div class="card config-group" id="ai-enqueue-card" data-section
-     x-data="configGroup({ id: 'ai-enqueue', key: 'tagfile_review_enqueue_collapsed', startCollapsed: true })">
+     x-data="configGroup({ id: 'ai-enqueue-card', key: 'tagfile_review_enqueue_collapsed', startCollapsed: true })">
     {{template "collapseHead" (dict "Title" "发起识别" "BodyID" "ai-enqueue-body")}}
     <div class="config-group-body" id="ai-enqueue-body" x-cloak
          :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed"
