@@ -12,7 +12,6 @@
 
 ## Global Constraints
 
-- **Preflight:** 当前在 `master`，且工作区有未提交的 6.4.13 标签联想失焦/Esc 修复。先按 AGENTS.md 向用户确认分支名并创建分支；把 6.4.13 修复单独提交，再开始本计划，避免两次改动混在一个 commit。
 - API 兼容：不带 `group_by=file` 的 `GET /api/ai/suggestions` 必须继续返回 `items`，导航角标等现有调用不动。
 - 分页单位：分组模式每页 10 个文件，`pagination.total` 与 `pagination.page_size` 都表示文件；平铺模式仍是 20 条建议/页。
 - 页面层级：文件组用 `.sug-file` 分区放在「待审建议」卡片内部，不嵌套第二层玻璃面板。
@@ -697,13 +696,14 @@ git commit -m "chore(webui): release 6.5.0 with file-grouped review suggestions"
 
 ## 手工验收（可选，建议做）
 
-如果 `tagfile-demo` 容器正在运行：
+用 `Dockerfile.demo` 构建演示镜像并运行，镜像自带演示工作区与待审建议，服务监听 8088。
 
 ```bash
-podman build -f Dockerfile.demo -t tagfile-webui:demo .
-podman rm -f tagfile-demo
-podman run -d --name tagfile-demo -p 8088:8088 tagfile-webui:demo
 curl -s 'http://localhost:8088/api/ai/suggestions?group_by=file' | head -c 400
 ```
 
-打开 `http://localhost:8088/review`：确认每个文件只有一个组头、组内建议不再重复文件列；切到第 2 页时文件组完整、分页写「共 N 个文件」；「仅复用/仅新词」过滤后没有可见建议的文件组消失。
+打开 `http://localhost:8088/review`，确认：
+
+- 每个文件只有一个组头，组内建议不再重复文件列；
+- 切到第 2 页时文件组完整，分页写「共 N 个文件」；
+- 「仅复用 / 仅新词」过滤后，没有可见建议的文件组消失。
