@@ -60,6 +60,7 @@ document.addEventListener('alpine:init', function() {
         items: function() { return self.filtered(); },
         isOpen: function() { return self.open; },
         open: function() { self.show(); },
+        close: function() { self.close(); },
         getHighlight: function() { return self.highlight; },
         setHighlight: function(i) { self.highlight = i; },
         pick: function(i) {

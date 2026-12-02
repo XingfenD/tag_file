@@ -14,7 +14,7 @@
     <input{{with .InputId}} id="{{.}}"{{end}}{{with .InputName}} name="{{.}}"{{end}}{{if .Required}} required{{end}}{{with .InputClass}} class="{{.}}"{{end}} x-model="value"
            {{with .PlaceholderBind}}:placeholder="{{.}}"{{else}}placeholder="{{.Placeholder}}"{{end}} autocomplete="off"{{with .DataPath}} data-path="{{.}}"{{end}}{{with .DataField}} data-field="{{.}}"{{end}}{{with .Width}} style="width:{{.}}"{{end}}
            :class="{'tag-selected': selectedId}"
-           @input="{{.OnInput}}" @focus="render" @keydown="onKeydown">
+           @input="{{.OnInput}}" @focus="render" @blur="close" @keydown="onKeydown">
     <div{{with .DropdownId}} id="{{.}}"{{end}} class="dropdown" :class="{active: open}">
         <template x-for="(t, i) in filtered" :key="'{{.KeyPrefix}}' + t.id">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"

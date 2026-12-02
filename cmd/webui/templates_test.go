@@ -247,3 +247,51 @@ func collectStringNodes(n parse.Node, out map[string]bool) {
 		}
 	}
 }
+
+// tagSearchField 的输入框失焦即收起联想列表：模板必须把 blur 绑定到
+// tagSearch 组件的 close（清理 open/highlight），否则点走焦点后列表常驻。
+func TestTagSearchFieldClosesOnBlur(t *testing.T) {
+	tmpl, err := template.New("t").Funcs(handlers.FuncMap).
+		ParseFS(templateFS, "templates/partials/tag_search.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	err = tmpl.ExecuteTemplate(&buf, "tagSearchField", map[string]any{
+		"DataExpr":    "tags: () => allTags",
+		"OnPicked":    "onPicked($event.detail)",
+		"Placeholder": "搜索标签...",
+		"OnInput":     "render",
+		"KeyPrefix":   "dt",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := html.Parse(strings.NewReader(buf.String()))
+	if err != nil {
+		t.Fatalf("parse rendered partial: %v", err)
+	}
+	var input *html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if input == nil && n.Type == html.ElementNode && n.Data == "input" {
+			input = n
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	if input == nil {
+		t.Fatal("tagSearchField rendered no input")
+	}
+	for _, a := range input.Attr {
+		if a.Key == "@blur" {
+			if a.Val != "close" {
+				t.Errorf("@blur bound to %q, want close", a.Val)
+			}
+			return
+		}
+	}
+	t.Error("tagSearchField input is not bound to close on blur")
+}

@@ -2,6 +2,16 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.4.13] - 2026-12-02
+
+### Fixed / 修复
+
+- Tag suggestion dropdowns close when their input loses focus instead of staying open until a selection or Escape.
+- 标签联想下拉在输入框失焦时收起，不再等到选中或按 Esc 才关闭。
+
+- An open tag suggestion list consumes Escape, so the first press only closes the list and the surrounding modal closes on the next press.
+- 标签联想列表打开时消费 Esc，第一次只收起列表，弹窗留到下一次按键再关闭。
+
 ## [6.4.12] - 2026-12-02
 
 ### Fixed / 修复

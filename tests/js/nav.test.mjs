@@ -79,3 +79,15 @@ test('the command palette moves the highlight with the arrow keys and enters the
   assert.equal(sandbox.window.location.href, palette.items[1].href);
   assert.equal(store.pending, 0);
 });
+
+test('the command palette consumes Escape while open and bubbles it when closed', () => {
+  const { sandbox } = loadNav();
+  const palette = sandbox.Alpine.store('palette');
+  palette.show();
+  let stopped = 0;
+  palette.onKeydown({ key: 'Escape', preventDefault: () => {}, stopPropagation: () => { stopped++; } });
+  assert.equal(palette.open, false);
+  assert.equal(stopped, 1);
+  palette.onKeydown({ key: 'Escape', preventDefault: () => {}, stopPropagation: () => { stopped++; } });
+  assert.equal(stopped, 1);
+});
