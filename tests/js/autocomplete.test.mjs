@@ -38,7 +38,7 @@ function mountTagSearch(n) {
   return m;
 }
 
-const key = (m, k, obj) => m.onKeydown(Object.assign({ key: k, preventDefault: () => { obj.prevented = true; } }, obj || {}));
+const key = (m, k, obj) => m.onKeydown(Object.assign({ key: k, preventDefault: () => { obj.prevented = true; }, stopPropagation: () => {} }, obj || {}));
 
 test('tagSearch arrow keys open the list and wrap the highlight', () => {
   const m = mountTagSearch(2);
@@ -76,6 +76,19 @@ test('tagSearch Escape closes and resets', () => {
   assert.equal(m.highlight, -1);
 });
 
+test('tagSearch Escape is consumed by the open list and bubbles when closed', () => {
+  const m = mountTagSearch(2);
+  m.value = 'tag';
+  m.render();
+  let stopped = 0;
+  key(m, 'Escape', { stopPropagation: () => { stopped++; } });
+  assert.equal(m.open, false);
+  assert.equal(stopped, 1);
+  // 列表已关：事件必须继续冒泡，外层弹窗才能接住第二次 Esc。
+  key(m, 'Escape', { stopPropagation: () => { stopped++; } });
+  assert.equal(stopped, 1);
+});
+
 /* ── review 页目录联想宿主（selectFirstOnEnter: false）── */
 function loadReviewPage() {
   const regs = {};
@@ -110,7 +123,7 @@ test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', () => {
   assert.equal(ev.prevented, true);
   assert.equal(p.dir, 'a');
   // 聚焦/输入会重开列表并把高亮清零；此时 Enter 必须放行给表单提交。
-  p.onDirKeydown({ key: 'Escape', preventDefault: () => {} });
+  p.onDirKeydown({ key: 'Escape', preventDefault: () => {}, stopPropagation: () => {} });
   assert.equal(p.dirOpen, false);
   assert.equal(p.dirHighlight, -1);
   p.openDir();

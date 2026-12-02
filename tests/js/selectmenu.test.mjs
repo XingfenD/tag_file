@@ -25,7 +25,7 @@ function mount(cfg) {
     events,
     effects,
     focusCount: () => focusCount,
-    key: (k, extra = {}) => m.onKeydown({ key: k, preventDefault: () => {}, ...extra }),
+    key: (k, extra = {}) => m.onKeydown({ key: k, preventDefault: () => {}, stopPropagation: () => {}, ...extra }),
     rerunEffects: () => effects.forEach((fn) => fn()),
   };
 }
@@ -103,6 +103,18 @@ test('Home/End jump, Escape and Tab close, Space opens', () => {
   t.m.openMenu();
   t.key('Tab');
   assert.equal(t.m.open, false);
+});
+
+test('Escape is consumed by the open menu and bubbles when closed', () => {
+  const t = mount({ options: OPS, value: 'contains' });
+  t.m.openMenu();
+  let stopped = 0;
+  t.key('Escape', { stopPropagation: () => { stopped++; } });
+  assert.equal(t.m.open, false);
+  assert.equal(stopped, 1);
+  // 菜单已关：Esc 继续冒泡，交给外层弹窗。
+  t.key('Escape', { stopPropagation: () => { stopped++; } });
+  assert.equal(stopped, 1);
 });
 
 test('type-ahead jumps to the next label starting with the char', () => {

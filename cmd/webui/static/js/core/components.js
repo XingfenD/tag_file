@@ -10,8 +10,9 @@
    tagSearch（标签联想）与审核页目录联想共用同一条回绕步进 + 按键分发；
    Enter 语义差异由 api.selectFirstOnEnter 注入：true 时打开列表且有候选就
    吃掉 Enter 选高亮项（无高亮选首个），false 时仅真正高亮才吃，否则放行
-   给宿主表单提交。api 字段：items/isOpen/open/close/getHighlight/
-   setHighlight/pick(i)/selectFirstOnEnter。 */
+   给宿主表单提交。Esc 只在列表打开时消费事件（stopPropagation），关闭态
+   放行，让外层弹窗/面板接住下一次 Esc。api 字段：items/isOpen/open/close/
+   getHighlight/setHighlight/pick(i)/selectFirstOnEnter。 */
 function suggestStep(cur, len, delta) {
   if (!len) return cur;
   return ((cur + delta) % len + len) % len;
@@ -30,6 +31,8 @@ function suggestKeydown(e, api) {
       api.pick(api.selectFirstOnEnter ? (h >= 0 ? h : 0) : h);
     }
   } else if (e.key === 'Escape') {
+    if (!api.isOpen()) return;
+    e.stopPropagation();
     api.close();
   }
 }
@@ -97,9 +100,12 @@ document.addEventListener('alpine:init', function() {
       select: function(t) {
         this.value = t.name;
         this.selectedId = t.id || '';
+        this.close();
+        this.$dispatch('tag-selected', { id: this.selectedId, name: this.value, tag: t });
+      },
+      close: function() {
         this.open = false;
         this.highlight = -1;
-        this.$dispatch('tag-selected', { id: this.selectedId, name: this.value, tag: t });
       },
       onKeydown: function(e) {
         var self = this;
@@ -107,7 +113,7 @@ document.addEventListener('alpine:init', function() {
           items: function() { return self.filtered; },
           isOpen: function() { return self.open; },
           open: function() { self.render(); },
-          close: function() { self.open = false; self.highlight = -1; },
+          close: function() { self.close(); },
           getHighlight: function() { return self.highlight; },
           setHighlight: function(n) { self.highlight = n; },
           pick: function(i) { self.select(self.filtered[i]); },
@@ -409,6 +415,8 @@ document.addEventListener('alpine:init', function() {
           e.preventDefault();
           if (this.open) this.pick(this.highlight); else this.openMenu();
         } else if (k === 'Escape' || k === 'Tab') {
+          // 菜单开着时 Esc 归本组件，关掉即可；关着时放行给外层弹窗。
+          if (k === 'Escape' && this.open) e.stopPropagation();
           this.close();
         } else if (k.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
           this.typeAhead(k.toLowerCase());
