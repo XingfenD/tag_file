@@ -16,6 +16,7 @@ function mountTree(getFiles) {
     Alpine: { data: (name, fn) => { if (name === 'directoryTree') sandbox.factory = fn; } },
     console,
     API: { get: getFiles },
+    escHtml: (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
     sessionStorage: { getItem: () => null, setItem: () => {} },
     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
   };
@@ -48,4 +49,36 @@ test('an ok response with a null tree renders the empty state, not an error', as
   assert.equal(store.error, '', 'msg carries the success notice, not an error');
   assert.equal(store.isEmpty, true);
   assert.equal(store.loading, false);
+});
+
+test('fileStatusHtml embeds tag count inside the enlarged status dot with split colors and tooltip metadata', () => {
+  const store = mountTree(async () => ({ ok: true, tree: [] }));
+
+  // 无状态且 0 标签：不渲染指示器
+  assert.equal(store.fileStatusHtml({ indexed: true, tag_done: false, ai_status: '', tag_cnt: 0 }), '');
+
+  // 已完成 + 待审 + 3 个标签：绿黄双拼圆点内嵌数字 3 + 完整提示
+  const split = store.fileStatusHtml({ indexed: true, tag_done: true, ai_status: 'pending', tag_cnt: 3 });
+  assert.match(split, /tree-dot tree-dot-split/);
+  assert.match(split, /--dot-c1:var\(--success\);--dot-c2:var\(--warning\)/);
+  assert.match(split, /<span class="tree-dot [^"]*"[^>]*><span class="tree-tag-num">3<\/span><\/span>/);
+  assert.match(split, /aria-label="已完成打标 · 有待审 AI 建议 · 已贴 3 个标签"/);
+
+  // 仅识别中：青色脉冲单点，无数字
+  const running = store.fileStatusHtml({ indexed: true, tag_done: false, ai_status: 'running', tag_cnt: 0 });
+  assert.match(running, /tree-dot-pulse/);
+  assert.match(running, /--dot-c1:var\(--accent\)/);
+  assert.doesNotMatch(running, /tree-tag-num/);
+
+  // 未索引：空心环，不显示标签数
+  const unindexed = store.fileStatusHtml({ indexed: false, tag_done: true, ai_status: 'pending', tag_cnt: 5 });
+  assert.match(unindexed, /tree-dot-hollow/);
+  assert.match(unindexed, /aria-label="未索引"/);
+  assert.doesNotMatch(unindexed, /tree-tag-num/);
+
+  // 仅有标签数（无状态点）：浅底数字圆点
+  const tagsOnly = store.fileStatusHtml({ indexed: true, tag_done: false, ai_status: 'approved', tag_cnt: 2 });
+  assert.match(tagsOnly, /tree-dot tree-dot-plain/);
+  assert.match(tagsOnly, /<span class="tree-tag-num">2<\/span>/);
+  assert.match(tagsOnly, /aria-label="已贴 2 个标签"/);
 });

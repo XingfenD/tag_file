@@ -107,8 +107,8 @@ function encodePath(path) {
 
 /* ── 状态徽章（跨页共享的唯一一份映射） ──
    任务状态与文件 AI 状态共用同一 badgeClass + label：配色唯一来源是 tags.css 的
-   badge-ai-*（.tree-status 只出尺寸），每个状态只写一次，详情页/侧栏/文件树同时
-   生效。queued/done 属于任务维度，AI 维度只认后四个。
+   badge-ai-*，每个状态只写一次，详情页/侧栏/待审队列同时生效。queued/done 属于
+   任务维度，AI 维度只认后四个；文件树另用紧凑圆点，不读这里的 badgeClass。
    状态缺失（ai_status 是 omitempty，即从未识别过）或表里没有的值一律返回 null/''，
    调用方据此「不渲染徽章」——不发明第五种状态。 */
 var STATUS_META = {
