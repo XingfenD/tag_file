@@ -36,9 +36,8 @@ test('task badges read the shared status metadata', () => {
     const meta = sandbox.statusMeta(status);
     assert.ok(meta, `no metadata for ${status}`);
     assert.equal(meta.badgeClass, badgeClass);
-    const html = obj.taskBadgeHtml({ status, task_id: 1 });
-    assert.ok(html.includes('badge ' + badgeClass), `${status} badge = ${html}`);
-    assert.ok(html.includes(meta.label), `${status} label missing from ${html}`);
+    assert.equal(obj.taskBadgeClass(status), 'badge ' + badgeClass);
+    assert.equal(obj.taskStatusLabel(status), meta.label);
   }
 });
 

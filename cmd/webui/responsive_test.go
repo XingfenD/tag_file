@@ -58,7 +58,7 @@ func hasClass(n *html.Node, class string) bool {
 // 卡片内的字段名由 table.css 的 td::before { content: attr(data-label) } 渲染，
 // 漏一格手机上就少一行标签。
 func TestStackedTableDataLabels(t *testing.T) {
-	for _, page := range []string{"category", "tag", "file_groups"} {
+	for _, page := range []string{"category", "tag", "file_groups", "review"} {
 		out := renderPageContent(t, page)
 		tds := 0
 		var walk func(*html.Node)
@@ -90,7 +90,7 @@ func TestStackedTableDataLabels(t *testing.T) {
 // 窄屏上仍是挤压的桌面表，data-label 全部空转。详情页走工作台布局、
 // 不含表格，因此不列入。
 func TestStackedTablesWrappedInTableWrap(t *testing.T) {
-	for _, page := range []string{"category", "tag", "file_groups"} {
+	for _, page := range []string{"category", "tag", "file_groups", "review"} {
 		tables := 0
 		var walk func(*html.Node, bool)
 		walk = func(n *html.Node, inWrap bool) {
@@ -393,6 +393,73 @@ func TestReviewEnqueueCardIsCollapsible(t *testing.T) {
 		}
 	}
 	assertCollapseHead(t, "review", findElementByClass(card, "config-group-head"), "ai-enqueue-body")
+}
+
+// 待审页的任务表与建议分组使用 Alpine keyed x-for 声明式渲染，保证勾选过渡动画
+// 与缩略图节点复用，且文件级全选框绑定半选态与无障碍名称。
+func TestReviewTablesAreDeclarative(t *testing.T) {
+	doc := parseHTML(t, "review", renderPageContent(t, "review"))
+
+	for _, id := range []string{"ai-task-tbody", "ai-sug-groups"} {
+		el := findElementByID(doc, id)
+		if el == nil {
+			t.Fatalf("review: #%s missing", id)
+		}
+		for _, a := range el.Attr {
+			if a.Key == "x-html" {
+				t.Errorf("review: #%s must not use x-html (use keyed x-for to preserve DOM nodes and check animations)", id)
+			}
+		}
+	}
+
+	keys := map[string]bool{}
+	hasGroupIndeterminate := false
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			if n.Data == "template" {
+				var xfor, key string
+				for _, a := range n.Attr {
+					if a.Key == "x-for" {
+						xfor = a.Val
+					}
+					if a.Key == ":key" {
+						key = a.Val
+					}
+				}
+				if xfor != "" && key != "" {
+					keys[key] = true
+				}
+			}
+			if n.Data == "input" {
+				var effect, aria string
+				for _, a := range n.Attr {
+					if a.Key == "x-effect" {
+						effect = a.Val
+					}
+					if a.Key == "aria-label" {
+						aria = a.Val
+					}
+				}
+				if strings.Contains(effect, "indeterminate") && aria != "" {
+					hasGroupIndeterminate = true
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+
+	for _, want := range []string{"t.task_id", "g.file_id", "s.suggestion_id"} {
+		if !keys[want] {
+			t.Errorf("review: missing keyed x-for with :key=%q", want)
+		}
+	}
+	if !hasGroupIndeterminate {
+		t.Error("review: group select-all checkbox missing aria-label or x-effect indeterminate binding")
+	}
 }
 
 // 文件页只留文件列表：扫描/导入已归首页，单项目的目录也不再保留。

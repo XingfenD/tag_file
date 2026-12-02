@@ -5,23 +5,13 @@
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('reviewPage', function() {
-  /* 任务表与建议表共用同一条加载骨架：端点、状态键、推送文案都记在这张表里，
-     loadList 只写一份。silent（推送触发的静默刷新）不翻 loading 标志也不弹 toast；
-     越界 clamp 以 JS 状态为准退到最后一页重取。stampOf 是指纹闸（见 loadPaged）：
-     必须覆盖行渲染读到的每个字段和分页位置，漏一个字段就是「变了却不重画」。 */
   var LISTS = {
     tasks: {
       url: '/api/ai/tasks',
       pageKey: 'taskPage', itemsKey: 'tasks', pagKey: 'taskPagination', loadingKey: 'taskLoading',
       errMsg: '任务加载失败', warnMsg: '[review] 任务静默刷新失败，下一次继续:',
       stampKey: 'taskStamp',
-      stampOf: function(items, p) {
-        return (p.page || 1) + '|' + (p.total || 0) + '|' + items.map(function(t) {
-          return [t.task_id, t.status, t.error || '', t.frame_count, t.pending_count,
-                  t.updated_at, t.file_path || '', t.file_name || '', t.source_task_id,
-                  t.refine_status || '', t.has_raw ? 1 : 0, t.can_refine ? 1 : 0].join(':');
-        }).join(',');
-      }
+      stampOf: function(items, p) { return JSON.stringify([items, p]); }
     },
     suggestions: {
       fetch: function(s) {
@@ -32,15 +22,7 @@ document.addEventListener('alpine:init', function() {
       pageKey: 'sugPage', itemsKey: 'sugGroups', dataKey: 'groups', pagKey: 'sugPagination', loadingKey: 'sugLoading',
       errMsg: '建议加载失败', warnMsg: '[review] 建议静默刷新失败，下一次继续:',
       stampKey: 'sugStamp',
-      stampOf: function(groups, p) {
-        return (p.page || 1) + '|' + (p.total || 0) + '|' + (groups || []).map(function(g) {
-          return (g.file_id || 0) + ':' + (g.file_path || '') + ':' + (g.suggestions || []).map(function(s) {
-            return [s.suggestion_id, s.review_status, s.final_category_name, s.category_name,
-                    s.final_tag_name, s.tag_name, s.final_value, s.tag_value,
-                    s.matched_tag_path || '', s.file_path || ''].join(':');
-          }).join(';');
-        }).join(',');
-      },
+      stampOf: function(groups, p) { return JSON.stringify([groups, p]); },
       after: function(p) {
         p.suggestions = [];
         (p.sugGroups || []).forEach(function(g) {
@@ -88,84 +70,21 @@ document.addEventListener('alpine:init', function() {
       /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
       sugFilter: 'all',
       lastToggledId: 0,
-      sugCheckSig: '',
 
       /* ── Lifecycle ── */
       init: function() {
         var self = this;
         this.refresh();
-        /* SSE 长连接：服务端在任务/建议状态真正变动时推 change 事件（外加低频保活），
-           空闲页面零请求零重画。断线由 EventSource 按服务端 retry 自动重连，
-           重连即收到初始事件补齐错过的变更。订阅/兜底机制单源在 core/events.js。 */
+        /* SSE 长连接：服务端在任务/建议状态变动时推 change 事件，断线自动重连；
+           无 EventSource 环境回退轮询（单源在 core/events.js）。 */
         this.aiSub = subscribeEvents('/api/ai/events', {
           onEvent: function() { self.onPush(); },
           onFallback: function() { self.tick(); },
           interval: 3000
         });
-        /* 事件委托（x-html 生成的行没有 Alpine 作用域） */
-        delegate(this.$el, 'click', {
-          retry: function(el, e) {
-            e.preventDefault();
-            var id = parseInt(el.getAttribute('data-id'), 10);
-            if (!isNaN(id)) self.retryTask(id);
-          },
-          refine: function(el, e) {
-            e.preventDefault();
-            var id = parseInt(el.getAttribute('data-id'), 10);
-            if (!isNaN(id)) self.refineTask(id);
-          },
-          edit: function(el, e) {
-            e.preventDefault();
-            var item = self.suggestionById(parseInt(el.getAttribute('data-id'), 10));
-            if (item) self.editSuggestion(item);
-          },
-          'task-error': function(el, e) {
-            e.preventDefault();
-            var id = parseInt(el.getAttribute('data-id'), 10);
-            for (var i = 0; i < self.tasks.length; i++) {
-              if (self.tasks[i].task_id === id) { self.showTaskError(self.tasks[i]); return; }
-            }
-          },
-          'task-raw': function(el, e) {
-            e.preventDefault();
-            var id = parseInt(el.getAttribute('data-id'), 10);
-            for (var i = 0; i < self.tasks.length; i++) {
-              if (self.tasks[i].task_id === id) { self.showTaskRaw(self.tasks[i]); return; }
-            }
-          },
-          'delete-task': function(el, e) {
-            e.preventDefault();
-            var id = parseInt(el.getAttribute('data-id'), 10);
-            for (var i = 0; i < self.tasks.length; i++) {
-              if (self.tasks[i].task_id === id) { self.deleteTask(self.tasks[i]); return; }
-            }
-          },
-          'approve-one': function(el, e) {
-            e.preventDefault();
-            var id = parseInt(el.getAttribute('data-id'), 10);
-            if (!isNaN(id)) self.reviewOne(id, 'approve');
-          },
-          'reject-one': function(el, e) {
-            e.preventDefault();
-            var id = parseInt(el.getAttribute('data-id'), 10);
-            if (!isNaN(id)) self.reviewOne(id, 'reject');
-          }
-        });
-        delegate(this.$el, 'change', {
-          'select-all': function(el) { self.toggleAll(el.checked); },
-          'toggle-file': function(el) {
-            self.toggleFile(parseInt(el.getAttribute('data-file-id'), 10), el.checked);
-          },
-          toggle: function(el, e) {
-            var id = parseInt(el.getAttribute('data-id'), 10);
-            if (!isNaN(id)) self.toggleOne(id, el.checked, !!(e && e.shiftKey));
-          }
-        });
-        // 标签名自动补全的数据源；拉不到就只是没有候选，不影响审核本身。
         API.loadAllTagsSafe().then(function(tags) { self.allTags = tags; });
       },
 
-      // 离开组件时关掉长连接/定时器，别让它们对着已卸载的组件继续刷新。
       destroy: function() {
         if (this.aiSub) { this.aiSub(); this.aiSub = null; }
       },
@@ -177,20 +96,14 @@ document.addEventListener('alpine:init', function() {
       },
 
       loadTasks: async function(silent) {
-        return this.loadList('tasks', silent);
+        return loadPaged(this, LISTS.tasks, silent);
       },
 
       loadSuggestions: async function(silent) {
-        return this.loadList('suggestions', silent);
+        return loadPaged(this, LISTS.suggestions, silent);
       },
 
-      loadList: async function(which, silent) {
-        return loadPaged(this, LISTS[which], silent);
-      },
-
-      /* 推送到达：两张表都静默重取。事件不带载荷（列表端点仍是唯一事实源），
-         审核动作只动建议不动任务指纹，所以不能只看任务表；stampOf 保证数据
-         没变的那张表一个 DOM 节点都不重建。 */
+      /* 推送到达：两张表都静默重取，stampOf 保证未变更的表零重赋。 */
       onPush: async function() {
         await this.loadTasks(true);
         await this.loadSuggestions(true);
@@ -217,7 +130,6 @@ document.addEventListener('alpine:init', function() {
       get dirSuggestions() {
         var q = (this.dir || '').trim().toLowerCase();
         var list = this.dirOptions;
-        // 默认值 "." 不是一个筛选词：聚焦时给出全部候选，输入才收窄。
         if (q && q !== '.') {
           list = list.filter(function(p) { return p.toLowerCase().indexOf(q) !== -1; });
         }
@@ -238,7 +150,7 @@ document.addEventListener('alpine:init', function() {
           if (d && d.ok) this.dirOptions = d.dirs || [];
           this.dirLoaded = true;
         } catch (err) {
-          // 联想候选是锦上添花：请求失败不打扰用户，下次聚焦再试。
+          // 联想候选拉取失败不打扰用户，下次聚焦再试。
         } finally {
           this.dirLoading = false;
         }
@@ -254,8 +166,6 @@ document.addEventListener('alpine:init', function() {
         this.closeDir();
       },
 
-      /* 键位语义单源在 core/components.js 的 suggestKeydown；目录联想的差异是
-         Enter 只在真正高亮时吃键，否则照常提交发起识别表单。 */
       onDirKeydown: function(e) {
         var self = this;
         suggestKeydown(e, {
@@ -294,63 +204,24 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── 任务表 ── */
-      taskRowsHtml: function() {
-        var self = this;
-        return this.tasks.map(function(t) {
-          var fileCell = t.file_path
-            ? '<span class="file-cell">' +
-                fileThumbHtml(t.file_id, t.file_name || t.file_path, 'file-thumb-sm file-thumb-preview') +
-                '<a href="' + escHtml(fileDetailHref(t.file_path)) + '" title="' + escHtml(t.file_path) + '">' +
-                escHtml(t.file_name || t.file_path) + '</a></span>'
-            : '<span class="text-muted">文件已不在库里</span>';
-          return '<tr>' +
-            '<td class="col-id" data-label="任务">' + escHtml(t.task_id) + '</td>' +
-            '<td data-label="文件">' + fileCell + '</td>' +
-            '<td data-label="状态">' + self.taskBadgeHtml(t) + '</td>' +
-            '<td data-label="帧数">' + escHtml(t.frame_count) + '</td>' +
-            '<td data-label="待审" title="该文件尚未审核的建议数">' + escHtml(t.pending_count) + '</td>' +
-            '<td class="text-muted fs-sm" data-label="更新时间">' + escHtml(self.fmtTime(t.updated_at)) + '</td>' +
-            '<td class="col-actions" data-label="操作">' +
-              /* 「重新整理」只认服务端算好的 can_refine（= has_raw 且整理端点开启，
-                 前端不读配置），「原文」只认 has_raw——看原文不受端点开关限制；
-                 两者都只对跑完/失败的行出现——queued 还没有原文，running 即便已
-                 存下部分帧也不该对半跑的产物下手。 */
-              (t.can_refine && (t.status === 'done' || t.status === 'failed')
-                ? decisionButtonHtml('neutral', '重新整理', 'data-action="refine" data-id="' + escHtml(t.task_id) + '"')
-                : '') +
-              (t.has_raw && (t.status === 'done' || t.status === 'failed')
-                ? decisionButtonHtml('neutral', '原文', 'data-action="task-raw" data-id="' + escHtml(t.task_id) + '"')
-                : '') +
-              /* running gets the button too: a row left running by a dead process is
-                 never claimed again, so without it that file has no way out. The
-                 server decides which running rows are actually stalled — retrying a
-                 live one comes back refused. */
-              (t.status === 'failed' || t.status === 'running'
-                ? decisionButtonHtml('neutral', '重试', 'data-action="retry" data-id="' + escHtml(t.task_id) + '"')
-                : '') +
-              decisionButtonHtml('danger', '删除', 'data-action="delete-task" data-id="' + escHtml(t.task_id) + '"') +
-            '</td></tr>';
-        }).join('');
+      taskBadgeClass: function(status) {
+        var meta = statusMeta(status);
+        return 'badge' + (meta ? ' ' + meta.badgeClass : '');
       },
 
-      taskBadgeHtml: function(t) {
-        var meta = statusMeta(t.status);
-        var cls = 'badge' + (meta ? ' ' + meta.badgeClass : '');
-        var badge = '<span class="' + cls + '">' + escHtml(this.taskStatusLabel(t.status)) + '</span>';
-        /* 整理失败是第二段（refine）的终局徽章；pending 不渲染——它可能是
-           写入失败或中途退出的残留，不是活跃状态，只有 failed 说明一切。 */
-        if (t.refine_status === 'failed') badge += ' <span class="badge badge-red">整理失败</span>';
-        // Error 不是失败标记：done 的任务也可能带着「超出上限被丢弃」的说明。
-        // 原因不内联摆在状态列，点徽章旁的「详情」开模态看全文。
-        if (t.error) {
-          return '<span class="task-error-trigger" data-action="task-error" data-id="' + escHtml(t.task_id) + '">' +
-            badge + ' <span class="task-error-hint">详情</span></span>';
-        }
-        return badge;
+      taskStatusLabel: function(status) {
+        var meta = statusMeta(status);
+        return meta ? meta.label : (status || '—');
       },
 
-      /* 完整原因进只读模态：static 字段渲染成纯文本块（保留换行、可选中、
-         长了滚动），不是输入框——没有焦点环、没有拖拽角、没有文本光标。 */
+      thumbIcon: function(name) {
+        return iconForName(name);
+      },
+
+      isImageThumb: function(id, name) {
+        return !!id && iconForName(name) === 'image';
+      },
+
       showTaskError: function(t) {
         Modal.show({
           title: '任务 #' + t.task_id + ' · ' + this.taskStatusLabel(t.status),
@@ -363,9 +234,6 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      /* 识图原文：一帧一个只读 static 字段，帧序由服务端排好；重整理任务
-         自己不存原文，端点已按源任务解析。items 为空（服务端保证非 nil）
-         时给单个「(无原文)」占位字段。 */
       showTaskRaw: async function(t) {
         try {
           var d = await API.get('/api/ai/tasks/' + t.task_id + '/raw');
@@ -385,11 +253,6 @@ document.addEventListener('alpine:init', function() {
         } catch (err) {
           API.onError(err);
         }
-      },
-
-      taskStatusLabel: function(status) {
-        var meta = statusMeta(status);
-        return meta ? meta.label : (status || '—');
       },
 
       retryTask: async function(taskID) {
@@ -420,8 +283,6 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── 建议表 ── */
-      /* 过滤在服务端：match 参数决定这一页返回哪些文件与建议，
-         所以切换过滤要回到第 1 页并丢弃上一页的勾选。 */
       setSugFilter: function(f) {
         if (this.sugFilter === f) return;
         this.sugFilter = f;
@@ -429,14 +290,12 @@ document.addEventListener('alpine:init', function() {
         this.lastToggledId = 0;
         this.selected = [];
         this.sugStamp = '';
-        /* 新过滤的响应回来前不展示旧过滤的行。 */
         this.sugGroups = [];
         this.suggestions = [];
         this.sugPagination = {};
         return this.loadSuggestions(false);
       },
 
-      /* 服务端按文件分组；并发窗口里建议可能已被审掉，空组不渲染。 */
       visibleGroups: function() {
         return this.sugGroups.filter(function(g) {
           return g && g.suggestions && g.suggestions.length > 0;
@@ -461,39 +320,6 @@ document.addEventListener('alpine:init', function() {
         return picked > 0 && picked < g.suggestions.length;
       },
 
-      /* x-html 生成的复选框不会经过 Alpine：勾选态与全选/半选只能写回
-         已有节点的属性，重建 HTML 会让 CSS 过渡整段丢失。同步先同步读状态
-         建立 x-effect 依赖，DOM 写入放到下一 tick。 */
-      syncSugChecks: function() {
-        var self = this;
-        var groups = this.visibleGroups();
-        var sig = (this.sugStamp || '') + '|' + groups.map(function(g) {
-          return g.file_id + ':' + g.suggestions.map(function(s) {
-            return self.selected.indexOf(s.suggestion_id) !== -1 ? '1' : '0';
-          }).join('');
-        }).join(',');
-        if (sig === this.sugCheckSig) return;
-        this.sugCheckSig = sig;
-        this.$nextTick(function() {
-          if (!self.$el || !self.$el.querySelectorAll) return;
-          var boxes = self.$el.querySelectorAll('[data-action="toggle-file"]');
-          for (var i = 0; i < boxes.length; i++) {
-            var id = parseInt(boxes[i].getAttribute('data-file-id'), 10);
-            for (var j = 0; j < groups.length; j++) {
-              if (groups[j].file_id === id) {
-                boxes[i].checked = self.fileAllSelected(groups[j]);
-                boxes[i].indeterminate = self.fileSomeSelected(groups[j]);
-                break;
-              }
-            }
-          }
-          self.$el.querySelectorAll('[data-action="toggle"][data-id]').forEach(function(el) {
-            var sid = parseInt(el.getAttribute('data-id'), 10);
-            el.checked = self.selected.indexOf(sid) !== -1;
-          });
-        });
-      },
-
       toggleFile: function(fileID, checked) {
         var self = this;
         this.visibleGroups().forEach(function(g) {
@@ -503,62 +329,6 @@ document.addEventListener('alpine:init', function() {
           });
         });
         this.lastToggledId = 0;
-      },
-
-      sugRowHtml: function(s) {
-        var id = s.suggestion_id;
-        var matchCell = s.matched_tag_path
-          ? '<span class="badge badge-done" title="匹配到已有标签，通过时直接复用">复用</span> ' + escHtml(s.matched_tag_path)
-          : '<span class="badge" title="未匹配到已有标签，通过时按最终名称新建或复用">新词</span>';
-        return '<tr>' +
-          '<td data-label=""><input type="checkbox" data-action="toggle" data-id="' + escHtml(id) + '"></td>' +
-          '<td data-label="分类">' + this.valueCell(s.final_category_name, s.category_name) + '</td>' +
-          '<td data-label="标签">' + this.valueCell(s.final_tag_name, s.tag_name) + '</td>' +
-          '<td data-label="值">' + this.valueCell(s.final_value, s.tag_value) + '</td>' +
-          '<td data-label="识别匹配">' + matchCell + '</td>' +
-          '<td class="col-actions" data-label="操作"><span class="decision-group">' +
-            decisionButtonHtml('soft-approve', '通过', 'data-action="approve-one" data-id="' + escHtml(id) + '"') +
-            decisionButtonHtml('soft-danger', '拒绝', 'data-action="reject-one" data-id="' + escHtml(id) + '"') +
-            decisionButtonHtml('soft', '编辑', 'data-action="edit" data-id="' + escHtml(id) + '"') +
-          '</span></td>' +
-          '</tr>';
-      },
-
-      sugGroupHtml: function(g) {
-        var self = this;
-        var fileCell = g.file_path
-          ? fileThumbHtml(g.file_id, g.file_path, 'file-thumb-sm file-thumb-preview') +
-            ' <a class="sug-file-path" href="' + escHtml(fileDetailHref(g.file_path)) + '" title="' + escHtml(g.file_path) + '">' +
-            escHtml(g.file_path) + '</a>'
-          : '<span class="text-muted">文件已不在库里</span>';
-        var rows = g.suggestions.map(function(s) { return self.sugRowHtml(s); }).join('');
-        return '<section class="sug-file">' +
-          '<div class="sug-file-head">' +
-            '<input type="checkbox" data-action="toggle-file" data-file-id="' + escHtml(g.file_id) + '"' +
-              ' aria-label="选择该文件的全部建议">' +
-            fileCell +
-            '<span class="badge">' + g.suggestions.length + ' 条</span>' +
-          '</div>' +
-          '<div class="table-wrap"><table>' +
-            '<thead><tr><th class="col-w-32"></th><th>分类</th><th>标签</th><th>值</th><th>识别匹配</th><th class="col-w-190">操作</th></tr></thead>' +
-            '<tbody>' + rows + '</tbody></table></div>' +
-        '</section>';
-      },
-
-      sugGroupsHtml: function() {
-        var self = this;
-        return this.visibleGroups().map(function(g) { return self.sugGroupHtml(g); }).join('');
-      },
-
-      // 生效值 + （被改过的）模型原建议；final_* 入库时已 trim，这里直接使用。
-      valueCell: function(cur, raw) {
-        if (!cur) return '<span class="text-muted">—</span>';
-        var html = escHtml(cur);
-        if (cur !== raw) {
-          html += ' <span class="text-muted" style="font-size:11px;cursor:default" title="模型建议: ' +
-            escHtml(raw) + '">（原 ' + escHtml(this.clip(raw || '(空)', 20)) + '）</span>';
-        }
-        return html;
       },
 
       sugIds: function() {
@@ -584,24 +354,25 @@ document.addEventListener('alpine:init', function() {
 
       toggleAll: function(checked) { sel.toggleAll.call(this, this.sugIds(), checked); },
 
-      suggestionById: function(id) {
-        for (var i = 0; i < this.suggestions.length; i++) {
-          if (this.suggestions[i].suggestion_id === id) return this.suggestions[i];
-        }
-        return null;
-      },
-
-      /* ── 单行审核 ── */
-      reviewOne: async function(id, kind) {
+      /* ── 单行与批量审核 ── */
+      submitReview: async function(ids, kind, opts) {
+        opts = opts || {};
+        if (!ids || ids.length === 0) return;
         var approve = kind === 'approve';
         var params = new URLSearchParams();
-        params.append('ids', id);
+        ids.forEach(function(id) { params.append('ids', id); });
         this.busy = true;
         try {
           var d = await API.post('/api/ai/suggestions/' + (approve ? 'approve' : 'reject'), params);
-          if (!reportResult(d, approve ? '已通过 1 条建议' : '已拒绝 1 条建议',
-              approve ? '通过失败' : '拒绝失败')) return;
-          this.reportFailures(d.failures || []);
+          var okFallback = approve
+            ? '已通过 ' + (d.approved || ids.length) + ' 条建议'
+            : '已拒绝 ' + (d.rejected || ids.length) + ' 条建议';
+          var failFallback = opts.batch
+            ? (approve ? '批量通过失败' : '批量拒绝失败')
+            : (approve ? '通过失败' : '拒绝失败');
+          if (!reportResult(d, okFallback, failFallback)) return;
+          reportAiFailures(d.failures || []);
+          if (opts.clearSelection) this.selected = [];
           this.refresh();
         } catch (err) {
           API.onError(err);
@@ -610,34 +381,11 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      /* ── 批量审核 ── */
-      reviewBatch: async function(kind) {
+      reviewBatch: function(kind) {
         if (this.selected.length === 0) { showToast('请先勾选建议', 'error'); return; }
-        var approve = kind === 'approve';
-        var params = new URLSearchParams();
-        this.selected.forEach(function(id) { params.append('ids', id); });
-        this.busy = true;
-        try {
-          var d = await API.post('/api/ai/suggestions/' + (approve ? 'approve' : 'reject'), params);
-          if (!reportResult(d,
-              approve ? '已通过 ' + (d.approved || 0) + ' 条建议' : '已拒绝 ' + (d.rejected || 0) + ' 条建议',
-              approve ? '批量通过失败' : '批量拒绝失败')) return;
-          this.reportFailures(d.failures || []);
-          this.selected = [];
-          this.refresh();
-        } catch (err) {
-          API.onError(err);
-        } finally {
-          this.busy = false;
-        }
+        return this.submitReview(this.selected.slice(), kind, { batch: true, clearSelection: true });
       },
 
-      reportFailures: function(failures) {
-        reportAiFailures(failures);
-      },
-
-      /* ── 逐条编辑 ──
-         弹窗与保存单源在 core/utils.js 的 openSuggestionEditModal。 */
       editSuggestion: function(item) {
         var self = this;
         openSuggestionEditModal(item, this.allTags, function() { self.refresh(); });
