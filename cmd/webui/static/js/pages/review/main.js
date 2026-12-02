@@ -315,19 +315,19 @@ document.addEventListener('alpine:init', function() {
                  两者都只对跑完/失败的行出现——queued 还没有原文，running 即便已
                  存下部分帧也不该对半跑的产物下手。 */
               (t.can_refine && (t.status === 'done' || t.status === 'failed')
-                ? '<button class="btn btn-default btn-sm" data-action="refine" data-id="' + escHtml(t.task_id) + '">重新整理</button>'
+                ? decisionButtonHtml('neutral', '重新整理', 'data-action="refine" data-id="' + escHtml(t.task_id) + '"')
                 : '') +
               (t.has_raw && (t.status === 'done' || t.status === 'failed')
-                ? '<button class="btn btn-default btn-sm" data-action="task-raw" data-id="' + escHtml(t.task_id) + '">原文</button>'
+                ? decisionButtonHtml('neutral', '原文', 'data-action="task-raw" data-id="' + escHtml(t.task_id) + '"')
                 : '') +
               /* running gets the button too: a row left running by a dead process is
                  never claimed again, so without it that file has no way out. The
                  server decides which running rows are actually stalled — retrying a
                  live one comes back refused. */
               (t.status === 'failed' || t.status === 'running'
-                ? '<button class="btn btn-default btn-sm" data-action="retry" data-id="' + escHtml(t.task_id) + '">重试</button>'
+                ? decisionButtonHtml('neutral', '重试', 'data-action="retry" data-id="' + escHtml(t.task_id) + '"')
                 : '') +
-              '<button class="decision-btn decision-btn--danger decision-btn--sm" data-action="delete-task" data-id="' + escHtml(t.task_id) + '">删除</button>' +
+              decisionButtonHtml('danger', '删除', 'data-action="delete-task" data-id="' + escHtml(t.task_id) + '"') +
             '</td></tr>';
         }).join('');
       },
