@@ -150,13 +150,13 @@
   .tree-pick { display: inline-flex; align-items: center; flex-shrink: 0; min-width: 14px; }
   .tree-pick input { width: 14px; height: 14px; padding: 0; margin: 0; cursor: pointer; }
 
-  /* 目录聚合状态：15px 环形进度点（与文件行圆点同直径）+ 轻量等宽比例文字。
+  /* 目录聚合状态：20px 环形进度点 + 10px 拼色环心（聚合子树 AI 活跃态）+ 轻量等宽比例文字。
      环体由 ::before 配合 radial mask 镂空，在吸顶底和 hover 底上均透出背景无接缝。 */
-  .tree-dir-ind { gap: 5px; }
+  .tree-dir-ind { gap: 6px; }
   .tree-dir-ring {
     position: relative;
     display: inline-flex; align-items: center; justify-content: center;
-    width: 15px; height: 15px; flex-shrink: 0;
+    width: 20px; height: 20px; flex-shrink: 0;
   }
   .tree-dir-ring::before {
     content: ''; position: absolute; inset: 0; border-radius: 50%;
@@ -166,8 +166,14 @@
   }
   .tree-dir-core {
     position: relative; z-index: 1;
-    width: 5px; height: 5px; border-radius: 50%;
-    background: var(--core-c, var(--warning));
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--core-c1, var(--warning));
+  }
+  .tree-dir-core-split {
+    background: linear-gradient(135deg, var(--core-c1) 0 50%, var(--core-c2) 50% 100%);
+  }
+  .tree-dir-core-tri {
+    background: conic-gradient(var(--core-c1) 0 120deg, var(--core-c2) 120deg 240deg, var(--core-c3) 240deg 360deg);
   }
   .tree-dir-ratio {
     font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1;

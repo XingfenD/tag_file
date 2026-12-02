@@ -83,10 +83,10 @@ test('fileStatusHtml embeds tag count inside the enlarged status dot with split 
   assert.match(tagsOnly, /aria-label="已贴 2 个标签"/);
 });
 
-test('dirStatusHtml renders 15px progress ring, core AI status dot, ratio and tooltip summary', () => {
+test('dirStatusHtml renders progress ring, color-split core AI dot, ratio and tooltip summary', () => {
   const store = mountTree(async () => ({ ok: true, tree: [] }));
 
-  // 1/3 完成 + 子树含 1 个待审、1 个失败 + 累计 2 个标签：失败优先点亮红心
+  // 1/3 完成 + 子树含 1 个待审、1 个失败 + 累计 2 个标签：环心渲染红黄双拼色
   const mixed = store.dirStatusHtml({
     is_dir: true, file_count: 3, done_count: 1, tag_cnt: 2,
     children: [
@@ -96,9 +96,22 @@ test('dirStatusHtml renders 15px progress ring, core AI status dot, ratio and to
     ],
   });
   assert.match(mixed, /tree-dir-ring" style="--pct:33%"/);
-  assert.match(mixed, /--core-c:var\(--danger\)/);
+  assert.match(mixed, /tree-dir-core tree-dir-core-split/);
+  assert.match(mixed, /--core-c1:var\(--danger\);--core-c2:var\(--warning\)/);
   assert.match(mixed, /<span class="tree-dir-ratio">1\/3<\/span>/);
   assert.match(mixed, /data-tree-tip="done:已完成 1 \/ 3 个文件\|pending:1 个文件有待审 AI 建议\|failed:1 个文件识别失败\|tags:累计 2 个标签"/);
+
+  // 三种 AI 活跃态共存：环心渲染三色拼色并带脉冲
+  const tri = store.dirStatusHtml({
+    is_dir: true, file_count: 3, done_count: 0, tag_cnt: 0,
+    children: [
+      { is_dir: false, indexed: true, ai_status: 'failed' },
+      { is_dir: false, indexed: true, ai_status: 'running' },
+      { is_dir: false, indexed: true, ai_status: 'pending' },
+    ],
+  });
+  assert.match(tri, /tree-dir-core tree-dir-core-tri tree-dot-pulse/);
+  assert.match(tri, /--core-c1:var\(--danger\);--core-c2:var\(--accent\);--core-c3:var\(--warning\)/);
 
   // 全部完成且无待审/异常：进度 100%、无中心点、比例文字变绿
   const allDone = store.dirStatusHtml({

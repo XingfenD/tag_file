@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.6.2] - 2026-12-03
+
+### Changed / 变更
+
+- Enlarged directory progress rings to 20px with a 10px core dot that supports two- and three-way color splits when multiple AI states coexist in a subtree.
+- 目录完成度进度环放大至 20px、环心放大至 10px，并在子树同时存在多种 AI 状态时支持双色/三色拼色。
+
 ## [6.6.1] - 2026-12-03
 
 ### Changed / 变更

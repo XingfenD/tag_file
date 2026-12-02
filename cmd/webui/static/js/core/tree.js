@@ -213,13 +213,24 @@ document.addEventListener('alpine:init', function() {
 
         var pct = total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0;
         var allDone = total > 0 && done >= total;
+        var coreStates = [];
+        if (ai.failed > 0) coreStates.push({ color: 'var(--danger)' });
+        if (ai.running > 0) coreStates.push({ color: 'var(--accent)', pulse: true });
+        if (ai.pending > 0) coreStates.push({ color: 'var(--warning)' });
+
         var coreHtml = '';
-        if (ai.failed > 0) {
-          coreHtml = '<span class="tree-dir-core" style="--core-c:var(--danger)"></span>';
-        } else if (ai.running > 0) {
-          coreHtml = '<span class="tree-dir-core tree-dot-pulse" style="--core-c:var(--accent)"></span>';
-        } else if (ai.pending > 0) {
-          coreHtml = '<span class="tree-dir-core" style="--core-c:var(--warning)"></span>';
+        if (coreStates.length === 1) {
+          coreHtml = '<span class="tree-dir-core' + (coreStates[0].pulse ? ' tree-dot-pulse' : '') +
+            '" style="--core-c1:' + coreStates[0].color + '"></span>';
+        } else if (coreStates.length === 2) {
+          var p2 = coreStates[0].pulse || coreStates[1].pulse;
+          coreHtml = '<span class="tree-dir-core tree-dir-core-split' + (p2 ? ' tree-dot-pulse' : '') +
+            '" style="--core-c1:' + coreStates[0].color + ';--core-c2:' + coreStates[1].color + '"></span>';
+        } else if (coreStates.length >= 3) {
+          var p3 = coreStates[0].pulse || coreStates[1].pulse || coreStates[2].pulse;
+          coreHtml = '<span class="tree-dir-core tree-dir-core-tri' + (p3 ? ' tree-dot-pulse' : '') +
+            '" style="--core-c1:' + coreStates[0].color + ';--core-c2:' + coreStates[1].color +
+            ';--core-c3:' + coreStates[2].color + '"></span>';
         }
 
         var ringHtml = '<span class="tree-dir-ring' + (allDone ? ' is-done' : '') +
