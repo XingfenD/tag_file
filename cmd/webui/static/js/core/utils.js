@@ -187,6 +187,45 @@ function reportResultOrThrow(d, okFallback, failFallback, okType) {
   if (!reportResult(d, okFallback, failFallback, okType)) throw new Error((d && d.msg) || failFallback);
 }
 
+/* ── AI 建议失败播报 ──
+   approve/reject 信封里的 failures（[{id, msg}]）在待审队列与详情页共用：
+   最多逐条播 3 条，其余汇总成一条，避免刷屏。 */
+function reportAiFailures(failures) {
+  var shown = Math.min(failures.length, 3);
+  for (var i = 0; i < shown; i++) {
+    showToast('建议 #' + failures[i].id + ' 未处理: ' + (failures[i].msg || '未知原因'), 'error');
+  }
+  if (failures.length > shown) showToast('另有 ' + (failures.length - shown) + ' 条未处理', 'error');
+}
+
+/* ── 建议编辑弹窗（待审队列与详情页共用）──
+   标签名带自动补全：选中已有标签就是把建议合并到该标签，因为 Approve
+   会按名复用已有标签而不是新建。保存成功后回调 onSaved。 */
+function openSuggestionEditModal(item, allTags, onSaved) {
+  Modal.show({
+    title: '编辑建议 #' + item.suggestion_id,
+    size: 'lg',
+    fields: [
+      { label: '分类', name: 'category_name', value: item.final_category_name,
+        placeholder: '已有分类名', help: '必须是已有分类：通过时不会自动新建分类。' },
+      { label: '标签名', name: 'tag_name', value: item.final_tag_name, required: true,
+        placeholder: '输入以搜索已有标签...', autocomplete: { tags: allTags || [] },
+        help: '输入新名称将在通过时新建；选择已有标签则直接复用。' },
+      { label: '值', name: 'tag_value', value: item.final_value, placeholder: '可选' }
+    ],
+    onSave: async function(values) {
+      var tagName = (values.tag_name || '').trim();
+      var d = await API.put('/api/ai/suggestions/' + item.suggestion_id, {
+        category_name: (values.category_name || '').trim(),
+        tag_name: tagName,
+        tag_value: (values.tag_value || '').trim()
+      });
+      if (!reportResult(d, '建议已更新', '更新失败')) return false;
+      if (onSaved) onSaved(d);
+    }
+  });
+}
+
 /* ── 路径/存储/排序键工具 ── */
 /* decodePath 是 encodePath 的逆：encodeURIComponent 会把 # , ? 等保留字符写成
    %23 %2C %3F，decodeURI 解不动它们，必须用 decodeURIComponent。 */

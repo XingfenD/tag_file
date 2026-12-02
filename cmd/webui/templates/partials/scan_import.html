@@ -17,7 +17,7 @@
             <form id="import-form" enctype="multipart/form-data" class="form-row mt-md" @submit.prevent="submitImport($el)">
                 <div class="form-group">
                     <div class="toolbar">
-                        <input type="text" name="path" id="import-path" x-model="importPath" placeholder="E:\path\to\file.pdf" class="input-w-xl">
+                        <input type="text" name="path" id="import-path" x-model="importPath" placeholder="E:\path\to\file.pdf" class="input-w-xl toolbar-fill">
                         <label class="btn btn-default cursor-pointer">
                             <input type="file" name="file" id="import-file" class="d-none" @change="onFilePicked">
                             浏览

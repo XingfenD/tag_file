@@ -628,40 +628,14 @@ document.addEventListener('alpine:init', function() {
       },
 
       reportFailures: function(failures) {
-        var shown = Math.min(failures.length, 3);
-        for (var i = 0; i < shown; i++) {
-          showToast('建议 #' + failures[i].id + ' 未处理: ' + (failures[i].msg || '未知原因'), 'error');
-        }
-        if (failures.length > shown) showToast('另有 ' + (failures.length - shown) + ' 条未处理', 'error');
+        reportAiFailures(failures);
       },
 
       /* ── 逐条编辑 ──
-         标签名字段带自动补全：选中已有标签就是把建议合并到该标签，
-         因为 Approve 会按名复用已有标签而不是新建。 */
+         弹窗与保存单源在 core/utils.js 的 openSuggestionEditModal。 */
       editSuggestion: function(item) {
         var self = this;
-        Modal.show({
-          title: '编辑建议 #' + item.suggestion_id,
-          size: 'lg',
-          fields: [
-            { label: '分类', name: 'category_name', value: item.final_category_name,
-              placeholder: '已有分类名', help: '必须是已有分类：通过时不会自动新建分类。' },
-            { label: '标签名', name: 'tag_name', value: item.final_tag_name, required: true,
-              placeholder: '输入以搜索已有标签...', autocomplete: { tags: this.allTags },
-              help: '输入新名称将在通过时新建；选择已有标签则直接复用。' },
-            { label: '值', name: 'tag_value', value: item.final_value, placeholder: '可选' }
-          ],
-          onSave: async function(values) {
-            var tagName = (values.tag_name || '').trim();
-            var d = await API.put('/api/ai/suggestions/' + item.suggestion_id, {
-              category_name: (values.category_name || '').trim(),
-              tag_name: tagName,
-              tag_value: (values.tag_value || '').trim()
-            });
-            if (!reportResult(d, '建议已更新', '更新失败')) return false;
-            self.refresh();
-          }
-        });
+        openSuggestionEditModal(item, this.allTags, function() { self.refresh(); });
       },
 
       /* ── Formatting ── */

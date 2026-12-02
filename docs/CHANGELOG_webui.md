@@ -2,6 +2,16 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.0] - 2026-12-03
+
+### Changed / 变更
+
+- The file detail workbench (including random-tagging mode) now shows and reviews the file's pending AI suggestions inline above its existing tags, with per-row edit plus approve/reject-all actions.
+- 文件详情工作台（含随机打标模式）在已有标签上方就地展示并审核该文件的 AI 待审建议，支持单条编辑与全部通过/拒绝。
+
+- AI review rows, page toolbars, stacked table action columns, tag-tree rows and dialog button bars now wrap instead of clipping on narrow or medium screens, and concurrent AI review triggers are ignored while a request is in flight.
+- 详情页 AI 待审行、页面工具栏、窄屏堆叠表格操作列、标签树行与弹窗按钮栏在窄屏/中等宽度下自动换行不再被裁切，并发触发的 AI 审核请求在提交期间被忽略。
+
 ## [6.6.2] - 2026-12-03
 
 ### Changed / 变更

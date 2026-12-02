@@ -155,6 +155,46 @@
                                 </div>
 
                                 <div class="tag-list scroll">
+                                    <!-- AI 待审：标签列表顶部的内嵌分区，无待审时整块不渲染 -->
+                                    <template x-if="pendingSuggestions().length > 0">
+                                        <section class="ai-sug-section">
+                                            <div class="ai-sug-head">
+                                                <strong class="ai-sug-title">AI 待审 <span class="badge badge-ai-pending" x-text="pendingSuggestions().length"></span></strong>
+                                                <span class="decision-group">
+                                                    <button type="button" class="decision-btn decision-btn--soft-approve decision-btn--sm"
+                                                            :disabled="aiReviewBusy" @click="reviewAllSuggestions('approve')">全部通过</button>
+                                                    <button type="button" class="decision-btn decision-btn--soft-danger decision-btn--sm"
+                                                            :disabled="aiReviewBusy" @click="reviewAllSuggestions('reject')">全部拒绝</button>
+                                                </span>
+                                            </div>
+                                            <p class="ai-sug-hint" x-show="!isDefaultGroupActive()">通过后将写入默认标签组</p>
+                                            <template x-for="s in pendingSuggestions()" :key="s.suggestion_id">
+                                                <div class="ft-row ai-sug-row">
+                                                    <div class="ft-row-main">
+                                                        <span class="ai-sug-tag">
+                                                            <span class="badge" :class="s.matched_tag_path ? 'badge-done' : ''"
+                                                                  :title="s.matched_tag_path || '未匹配到已有标签，通过时按最终名称新建或复用'"
+                                                                  x-text="s.matched_tag_path ? '复用' : '新词'"></span>
+                                                            <span class="ai-sug-name" x-text="s.final_tag_name"></span>
+                                                        </span>
+                                                    </div>
+                                                    <div class="ft-row-sub">
+                                                        <span class="ft-cat" x-text="s.final_category_name || '—'"></span>
+                                                        <span class="ai-sug-value" x-show="s.final_value" x-text="s.final_value"
+                                                              :title="s.final_value !== s.tag_value ? '模型建议: ' + (s.tag_value || '(空)') : ''"></span>
+                                                        <span class="decision-group">
+                                                            <button type="button" class="decision-btn decision-btn--soft-approve decision-btn--sm"
+                                                                    :disabled="aiReviewBusy" @click="reviewSuggestion(s.suggestion_id, 'approve')">通过</button>
+                                                            <button type="button" class="decision-btn decision-btn--soft-danger decision-btn--sm"
+                                                                    :disabled="aiReviewBusy" @click="reviewSuggestion(s.suggestion_id, 'reject')">拒绝</button>
+                                                            <button type="button" class="decision-btn decision-btn--soft decision-btn--sm"
+                                                                    :disabled="aiReviewBusy" @click="editPendingSuggestion(s)">编辑</button>
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </section>
+                                    </template>
                                     {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Hint" "在上方搜索并添加标签" "Show" "(!detail.tags || detail.tags.length === 0)")}}
                                     <template x-for="t in detail.tags" :key="t.id">
                                         <div class="ft-row" :id="'ft-' + t.id">

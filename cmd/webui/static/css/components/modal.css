@@ -43,7 +43,7 @@
   }
 
   .modal-body { font-size: var(--text-md); color: var(--ink-light); margin-bottom: 20px; line-height: 1.7; }
-  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  .modal-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 
   /* Form Modal (wider, for editing) */
   .modal-form { max-width: 520px; }
@@ -51,7 +51,7 @@
   .modal-form .modal-body { color: var(--ink); }
   .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
   .modal-footer {
-    display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 20px;
     padding-top: 16px; border-top: 1px solid var(--border);
   }
   .modal-loader { text-align: center; padding: 40px 0; font-size: var(--text-lg); color: var(--ink-muted); }

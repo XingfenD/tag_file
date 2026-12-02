@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
 	"github.com/gin-gonic/gin"
 )
@@ -39,13 +40,16 @@ type FileTagItem struct {
 }
 
 // FileDetailData is the full detail response for a single file.
+// PendingSuggestions is always an array (empty when the file has none), so
+// the workbench can branch on length alone.
 type FileDetailData struct {
-	File          FileItem      `json:"file"`
-	MediaType     string        `json:"media_type"`
-	VideoPlayable bool          `json:"video_playable"`
-	Groups        []GroupItem   `json:"groups"`
-	Tags          []FileTagItem `json:"tags"`
-	Pagination    Pagination    `json:"pagination,omitempty"`
+	File               FileItem           `json:"file"`
+	MediaType          string             `json:"media_type"`
+	VideoPlayable      bool               `json:"video_playable"`
+	Groups             []GroupItem        `json:"groups"`
+	Tags               []FileTagItem      `json:"tags"`
+	PendingSuggestions []AISuggestionItem `json:"pending_suggestions"`
+	Pagination         Pagination         `json:"pagination,omitempty"`
 }
 
 var playableVideoTypes = map[string]bool{
@@ -213,6 +217,18 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		return
 	}
 
+	// Pending proposals of this file only; other review states are done.
+	pendingModels, err := rt.AISvc.ListSuggestionsByFileIDs(aiSvc.ReviewPending, "", []uint{file.FileID})
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
+	pendingItems, err := rt.suggestionItems(pendingModels)
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
+
 	detail := FileDetailData{
 		File: FileItem{
 			ID:       file.FileID,
@@ -224,11 +240,12 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 			TagDone:  file.TagDone,
 			AIStatus: aiStatus[file.FileID],
 		},
-		MediaType:     mediaType,
-		VideoPlayable: videoPlayable,
-		Groups:        groupItems,
-		Tags:          tagItems,
-		Pagination:    pg,
+		MediaType:          mediaType,
+		VideoPlayable:      videoPlayable,
+		Groups:             groupItems,
+		Tags:               tagItems,
+		PendingSuggestions: pendingItems,
+		Pagination:         pg,
 	}
 
 	respondOK(c, "ok", map[string]any{"detail": detail})

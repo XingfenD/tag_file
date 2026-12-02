@@ -126,3 +126,183 @@ test('clicking a recent chip tags the file directly', async () => {
   });
   assert.ok(calls.some((c) => c.reload));
 });
+
+// ── AI pending suggestions ──
+
+const pendingSug = (id, extra = {}) => ({
+  suggestion_id: id, file_id: 1, file_path: 'a.jpg',
+  category_name: '类型', tag_name: '人像', tag_value: '',
+  final_category_name: '类型', final_tag_name: '人像', final_value: '',
+  matched_tag_id: null, matched_tag_path: '', review_status: 'pending',
+  ...extra,
+});
+
+const detailData = (suggestions, extra = {}) => ({
+  file: { id: 1, path: 'a.jpg', name: 'a.jpg', size: 10, type: 'image/jpeg',
+    tag_cnt: 0, tag_done: false, ai_status: 'pending' },
+  media_type: 'image', video_playable: false,
+  groups: [{ id: 1, name: 'default', is_default: true, tag_count: 0 }],
+  tags: [], pagination: { page: 1, total: 0, total_pages: 0 },
+  pending_suggestions: suggestions,
+  ...extra,
+});
+
+test('pendingSuggestions is an empty list without a loaded detail', () => {
+  const { obj } = loadDetailPage();
+  assert.deepEqual(obj.pendingSuggestions(), []);
+  obj.detail = { pending_suggestions: [pendingSug(1)] };
+  assert.equal(obj.pendingSuggestions().length, 1);
+});
+
+test('isDefaultGroupActive follows the selected group', () => {
+  const { obj } = loadDetailPage();
+  obj.detail = { groups: [{ id: 1, is_default: true }, { id: 2, is_default: false }] };
+
+  obj.currentGroupID = 1;
+  assert.equal(obj.isDefaultGroupActive(), true);
+  obj.currentGroupID = 2;
+  assert.equal(obj.isDefaultGroupActive(), false);
+  obj.currentGroupID = 99;
+  assert.equal(obj.isDefaultGroupActive(), false);
+});
+
+test('reviewing one suggestion posts only its id and reloads the detail', async () => {
+  const calls = [];
+  const { obj } = loadDetailPage({
+    API: {
+      post: async (url, body) => {
+        calls.push({ url, ids: Array.from(body.getAll('ids')) });
+        return { ok: true, msg: '已通过 1 条建议', approved: 1, failures: [] };
+      },
+    },
+  });
+  obj.reloadGroupsAndTags = () => calls.push({ reload: true });
+
+  await obj.reviewSuggestion(7, 'approve');
+
+  assert.equal(calls[0].url, '/api/ai/suggestions/approve');
+  assert.deepEqual(calls[0].ids, ['7']);
+  assert.ok(calls.some((c) => c.reload));
+  assert.equal(obj.aiReviewBusy, false);
+});
+
+test('a review trigger is ignored while a request is already in flight', async () => {
+  let posts = 0;
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const { obj } = loadDetailPage({
+    API: {
+      post: async () => {
+        posts++;
+        await gate;
+        return { ok: true, msg: 'ok', failures: [] };
+      },
+    },
+  });
+  obj.reloadGroupsAndTags = () => {};
+
+  const first = obj.reviewSuggestion(1, 'approve');
+  assert.equal(obj.aiReviewBusy, true);
+  await obj.reviewSuggestion(2, 'approve');
+  release();
+  await first;
+
+  assert.equal(posts, 1, 'the concurrent trigger must not post a second request');
+  assert.equal(obj.aiReviewBusy, false);
+});
+
+test('全部通过 posts every pending id without confirmation', async () => {
+  const calls = [];
+  let confirms = 0;
+  const { obj } = loadDetailPage({
+    showConfirm: () => { confirms++; },
+    API: {
+      post: async (url, body) => {
+        calls.push({ url, ids: Array.from(body.getAll('ids')) });
+        return { ok: true, msg: '已通过 2 条建议', approved: 2, failures: [] };
+      },
+    },
+  });
+  obj.detail = { pending_suggestions: [pendingSug(3), pendingSug(9)] };
+  obj.reloadGroupsAndTags = () => {};
+
+  obj.reviewAllSuggestions('approve');
+  await new Promise((r) => setTimeout(r, 0));
+
+  assert.equal(confirms, 0);
+  assert.equal(calls[0].url, '/api/ai/suggestions/approve');
+  assert.deepEqual(calls[0].ids, ['3', '9']);
+});
+
+test('全部拒绝 goes through the confirm dialog before rejecting', async () => {
+  const posts = [];
+  let confirmMsg = '', onOk = null;
+  const { obj } = loadDetailPage({
+    showConfirm: (msg, cb) => { confirmMsg = msg; onOk = cb; },
+    API: {
+      post: async (url, body) => {
+        posts.push({ url, ids: Array.from(body.getAll('ids')) });
+        return { ok: true, msg: '已拒绝 2 条建议', rejected: 2, failures: [] };
+      },
+    },
+  });
+  obj.detail = { pending_suggestions: [pendingSug(1), pendingSug(2)] };
+  obj.reloadGroupsAndTags = () => {};
+
+  obj.reviewAllSuggestions('reject');
+  assert.ok(confirmMsg.includes('2'), 'confirmation names the suggestion count');
+  assert.equal(posts.length, 0, 'nothing is rejected before confirming');
+
+  onOk();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(posts[0].url, '/api/ai/suggestions/reject');
+  assert.deepEqual(posts[0].ids, ['1', '2']);
+});
+
+test('silent refresh applies pending-suggestion changes and skips identical payloads', async () => {
+  let response = null;
+  const { obj } = loadDetailPage({
+    API: { fileDetail: async () => response },
+  });
+  obj.$nextTick = (fn) => fn();
+  obj.filePath = 'a.jpg';
+  obj.loading = false;
+
+  const base = detailData([pendingSug(5)]);
+  response = { ok: true, detail: base };
+  obj.applyDetail(base);
+
+  // 指纹不变：SSE 保活不应重建 detail 对象。
+  const kept = obj.detail;
+  await obj.silentRefresh();
+  assert.equal(obj.detail, kept);
+
+  // 别处编辑了一条建议：final 字段变化必须落位。
+  const edited = detailData([pendingSug(5, { final_tag_name: '风景' })]);
+  response = { ok: true, detail: edited };
+  await obj.silentRefresh();
+  assert.notEqual(obj.detail, kept);
+  assert.equal(obj.detail.pending_suggestions[0].final_tag_name, '风景');
+
+  // 别处审完了：建议清空、AI 状态更新都要同步。
+  const cleared = detailData([], { file: { ...base.file, ai_status: 'approved' } });
+  response = { ok: true, detail: cleared };
+  await obj.silentRefresh();
+  assert.equal(obj.detail.pending_suggestions.length, 0);
+  assert.equal(obj.detail.file.ai_status, 'approved');
+});
+
+test('re-recognition clears the pending section optimistically', async () => {
+  const { obj } = loadDetailPage({
+    API: { enqueueAi: async () => ({ ok: true, msg: '已加入队列', queued: 1, skipped: [] }) },
+  });
+  obj.detail = {
+    file: { id: 1, path: 'a.jpg', ai_status: 'pending' },
+    pending_suggestions: [pendingSug(1)],
+  };
+
+  await obj.submitAiTask(true);
+
+  assert.equal(obj.detail.pending_suggestions.length, 0);
+  assert.equal(obj.detail.file.ai_status, 'running');
+});
