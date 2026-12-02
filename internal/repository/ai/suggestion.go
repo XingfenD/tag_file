@@ -46,12 +46,14 @@ func (r *Repository) FindSuggestion(id uint) (*model.AISuggestion, error) {
 }
 
 type SuggestionListOperation struct {
-	repo   *Repository
-	status string
-	fileID uint
-	taskID uint
-	offset int
-	limit  int
+	repo    *Repository
+	status  string
+	fileID  uint
+	fileIDs []uint
+	taskID  uint
+	match   string
+	offset  int
+	limit   int
 }
 
 func (r *Repository) ListSuggestions() *SuggestionListOperation {
@@ -65,6 +67,18 @@ func (op *SuggestionListOperation) ByStatus(status string) *SuggestionListOperat
 
 func (op *SuggestionListOperation) ByFileID(fileID uint) *SuggestionListOperation {
 	op.fileID = fileID
+	return op
+}
+
+func (op *SuggestionListOperation) ByFileIDs(ids []uint) *SuggestionListOperation {
+	op.fileIDs = ids
+	return op
+}
+
+// ByMatch narrows to proposals that reuse an existing tag ("reuse") or that
+// propose a new term ("new"); "" and "all" leave the set untouched.
+func (op *SuggestionListOperation) ByMatch(match string) *SuggestionListOperation {
+	op.match = match
 	return op
 }
 
@@ -83,39 +97,79 @@ func (op *SuggestionListOperation) Limit(n int) *SuggestionListOperation {
 	return op
 }
 
-// Exec returns one page of suggestions ordered by suggestion_id plus the
-// filtered total. Limit(0) means unlimited.
-func (op *SuggestionListOperation) Exec() ([]model.AISuggestion, int64, error) {
-	cq := op.repo.db.Model(&model.AISuggestion{})
-	if op.status != "" {
-		cq = cq.Where("review_status = ?", op.status)
-	}
-	if op.fileID > 0 {
-		cq = cq.Where("file_id = ?", op.fileID)
-	}
-	if op.taskID > 0 {
-		cq = cq.Where("task_id = ?", op.taskID)
-	}
-	var total int64
-	cq.Count(&total)
-
-	q := op.repo.db.Model(&model.AISuggestion{})
+// apply narrows q with the operation's filters; count and row queries share it
+// so a filter can never apply to only one of them.
+func (op *SuggestionListOperation) apply(q *gorm.DB) *gorm.DB {
 	if op.status != "" {
 		q = q.Where("review_status = ?", op.status)
 	}
 	if op.fileID > 0 {
 		q = q.Where("file_id = ?", op.fileID)
 	}
+	if len(op.fileIDs) > 0 {
+		q = q.Where("file_id IN ?", op.fileIDs)
+	}
 	if op.taskID > 0 {
 		q = q.Where("task_id = ?", op.taskID)
 	}
-	q = q.Order("suggestion_id")
+	switch op.match {
+	case "reuse":
+		q = q.Where("matched_tag_id IS NOT NULL")
+	case "new":
+		q = q.Where("matched_tag_id IS NULL")
+	}
+	return q
+}
+
+// Exec returns one page of suggestions ordered by suggestion_id plus the
+// filtered total. Limit(0) means unlimited.
+func (op *SuggestionListOperation) Exec() ([]model.AISuggestion, int64, error) {
+	var total int64
+	if err := op.apply(op.repo.db.Model(&model.AISuggestion{})).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	q := op.apply(op.repo.db.Model(&model.AISuggestion{})).Order("suggestion_id")
 	if op.limit > 0 {
 		q = q.Offset(op.offset).Limit(op.limit)
 	}
 	var suggestions []model.AISuggestion
 	err := q.Find(&suggestions).Error
 	return suggestions, total, err
+}
+
+type suggestionFileRow struct {
+	FileID uint `gorm:"column:file_id"`
+}
+
+// ListSuggestionFileIDs returns one page of distinct files holding suggestions
+// that pass the filters, ordered by each file's earliest suggestion id, plus
+// the total number of such files.
+func (r *Repository) ListSuggestionFileIDs(status string, fileID uint, match string, offset, limit int) ([]uint, int64, error) {
+	op := &SuggestionListOperation{repo: r, status: status, fileID: fileID, match: match}
+
+	var total int64
+	if err := op.apply(r.db.Model(&model.AISuggestion{})).
+		Select("COUNT(DISTINCT file_id)").Scan(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	q := op.apply(r.db.Model(&model.AISuggestion{})).
+		Select("file_id, MIN(suggestion_id) AS first_id").
+		Group("file_id").
+		Order("MIN(suggestion_id)")
+	if limit > 0 {
+		q = q.Offset(offset).Limit(limit)
+	}
+	var rows []suggestionFileRow
+	if err := q.Scan(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	ids := make([]uint, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.FileID)
+	}
+	return ids, total, nil
 }
 
 type SuggestionUpdateOperation struct {
