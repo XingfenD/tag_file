@@ -85,6 +85,25 @@ test('setSugFilter clears the previous page before the new response lands', () =
   assert.equal(obj.sugStamp, '');
 });
 
+test('file select-all shows a mixed state for partial selection', () => {
+  const { obj } = loadReviewPage();
+  obj.sugGroups = [{ file_id: 1, file_path: 'a.jpg', suggestions: [sug(1), sug(2)] }];
+  obj.selected = [1];
+
+  const boxes = [{ getAttribute: () => '1', indeterminate: false }];
+  obj.$el = { querySelectorAll: () => boxes };
+  obj.$nextTick = (fn) => fn();
+
+  obj.syncFileChecks();
+  assert.equal(obj.fileSomeSelected(obj.visibleGroups()[0]), true);
+  assert.equal(boxes[0].indeterminate, true);
+
+  obj.selected = [1, 2];
+  obj.syncFileChecks();
+  assert.equal(obj.fileSomeSelected(obj.visibleGroups()[0]), false);
+  assert.equal(boxes[0].indeterminate, false);
+});
+
 test('a stale suggestion response cannot overwrite the active filter', async () => {
   const pending = [];
   const { obj } = loadReviewPage({

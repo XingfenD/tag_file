@@ -88,6 +88,7 @@ document.addEventListener('alpine:init', function() {
       /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
       sugFilter: 'all',
       lastToggledId: 0,
+      fileCheckSig: '',
 
       /* ── Lifecycle ── */
       init: function() {
@@ -446,6 +447,43 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         return g.suggestions.every(function(s) {
           return self.selected.indexOf(s.suggestion_id) !== -1;
+        });
+      },
+
+      fileSomeSelected: function(g) {
+        if (!g.suggestions.length) return false;
+        var self = this;
+        var picked = 0;
+        g.suggestions.forEach(function(s) {
+          if (self.selected.indexOf(s.suggestion_id) !== -1) picked++;
+        });
+        return picked > 0 && picked < g.suggestions.length;
+      },
+
+      /* x-html 生成的文件全选框不会经过 Alpine，indeterminate 只能在渲染后
+         写回 DOM；同步先读状态建立 x-effect 依赖，DOM 写入放到下一 tick。 */
+      syncFileChecks: function() {
+        var self = this;
+        var groups = this.visibleGroups();
+        var sig = (this.sugStamp || '') + '|' + groups.map(function(g) {
+          return g.file_id + ':' + g.suggestions.map(function(s) {
+            return self.selected.indexOf(s.suggestion_id) !== -1 ? '1' : '0';
+          }).join('');
+        }).join(',');
+        if (sig === this.fileCheckSig) return;
+        this.fileCheckSig = sig;
+        this.$nextTick(function() {
+          if (!self.$el || !self.$el.querySelectorAll) return;
+          var boxes = self.$el.querySelectorAll('[data-action="toggle-file"]');
+          for (var i = 0; i < boxes.length; i++) {
+            var id = parseInt(boxes[i].getAttribute('data-file-id'), 10);
+            for (var j = 0; j < groups.length; j++) {
+              if (groups[j].file_id === id) {
+                boxes[i].indeterminate = self.fileSomeSelected(groups[j]);
+                break;
+              }
+            }
+          }
         });
       },
 

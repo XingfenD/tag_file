@@ -84,7 +84,7 @@
         </div>
     </div>
 
-    <div id="ai-sug-groups" x-show="visibleGroups().length > 0" x-html="sugGroupsHtml()"></div>
+    <div id="ai-sug-groups" x-show="visibleGroups().length > 0" x-html="sugGroupsHtml()" x-effect="syncFileChecks()"></div>
 
     <div id="ai-sug-loading" class="loading-hint" x-show="sugLoading">加载中...</div>
     <div id="ai-sug-empty" x-show="!sugLoading && visibleGroups().length === 0">
