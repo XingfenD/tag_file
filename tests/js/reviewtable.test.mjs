@@ -51,6 +51,11 @@ test('review task and suggestion rows all carry data-label', () => {
 
   const html = obj.taskRowsHtml() + obj.sugGroupsHtml();
   assert.equal((html.match(/class="sug-file-head"/g) || []).length, 2, 'one header per file expected');
+  const fileChecks = html.match(/<input\b[^>]*data-action="toggle-file"[^>]*>/g) || [];
+  assert.equal(fileChecks.length, 2, 'one file select-all per group expected');
+  for (const box of fileChecks) {
+    assert.match(box, /\baria-label="[^"]+"/, 'file select-all lacks an accessible name: ' + box);
+  }
   const tds = html.match(/<td\b[^>]*>/g) || [];
   assert.ok(tds.length > 0, 'row builders produced no <td> at all');
   for (const td of tds) {

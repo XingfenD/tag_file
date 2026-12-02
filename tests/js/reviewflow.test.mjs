@@ -68,6 +68,23 @@ test('setSugFilter resets page, clears selection and fetches with match param', 
   assert.equal(urls[0], '/api/ai/suggestions?group_by=file&page=1&match=reuse');
 });
 
+test('setSugFilter clears the previous page before the new response lands', () => {
+  const { obj } = loadReviewPage({
+    API: { get: () => new Promise(() => {}) },
+  });
+  obj.sugGroups = [{ file_id: 1, file_path: 'a.jpg', suggestions: [sug(1)] }];
+  obj.suggestions = [sug(1)];
+  obj.sugPagination = { page: 2, total: 3 };
+  obj.sugStamp = 'old';
+
+  obj.setSugFilter('reuse');
+
+  assert.deepEqual(obj.sugGroups, []);
+  assert.deepEqual(obj.suggestions, []);
+  assert.deepEqual(obj.sugPagination, {});
+  assert.equal(obj.sugStamp, '');
+});
+
 test('a stale suggestion response cannot overwrite the active filter', async () => {
   const pending = [];
   const { obj } = loadReviewPage({

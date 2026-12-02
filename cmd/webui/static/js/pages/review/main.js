@@ -427,6 +427,10 @@ document.addEventListener('alpine:init', function() {
         this.lastToggledId = 0;
         this.selected = [];
         this.sugStamp = '';
+        /* 新过滤的响应回来前不展示旧过滤的行。 */
+        this.sugGroups = [];
+        this.suggestions = [];
+        this.sugPagination = {};
         return this.loadSuggestions(false);
       },
 
@@ -486,6 +490,7 @@ document.addEventListener('alpine:init', function() {
         return '<section class="sug-file">' +
           '<div class="sug-file-head">' +
             '<input type="checkbox" data-action="toggle-file" data-file-id="' + escHtml(g.file_id) + '"' +
+              ' aria-label="选择该文件的全部建议"' +
               (this.fileAllSelected(g) ? ' checked' : '') + '>' +
             fileCell +
             '<span class="badge">' + g.suggestions.length + ' 条</span>' +
