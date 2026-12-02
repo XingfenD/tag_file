@@ -25,10 +25,10 @@
 
 - **空页：** 没有待审建议时分组响应必须是 `groups: []`（不是 `null`），分页隐藏、空态显示；API 测试钉在 Task 2。
 - **分页边界：** 第 11 个文件必须整组落到第 2 页，文件组不被拆分；11 文件测试钉在 Task 2。
-- **文件记录缺失：** `ai_suggestions.file_id` 指向的 `files` 行不存在时，组头显示「文件已不在库里」且建议仍可操作；API 断言空 `file_path`（Task 2），渲染断言降级文案（Task 3）。
-- **过滤清空整组：** 「仅复用/仅新词」让某文件没有可见建议时，该组不渲染；全选只覆盖可见建议；JS 测试钉在 Task 3。
-- **并发/SSE 空组：** 两次查询之间建议被审核掉时可能出现空组；前端 `filteredGroups` 丢弃空组，静默刷新指纹不变时不重画；JS 测试钉在 Task 3。
-- **分组后的连选顺序：** 视觉顺序是「按组、组内按建议」，`sugIds()` 必须返回同一顺序，否则 shift 连选会跨错范围；JS 测试钉在 Task 3。
+- **文件记录缺失：** `ai_suggestions.file_id` 指向的 `files` 行不存在时，组头不渲染缩略图与详情链接、显示「文件已不在库里」，且建议仍可操作；API 断言空 `file_path`（Task 2），渲染断言降级文案（Task 3）。
+- **服务端过滤：** 切换「全部/仅复用/仅新词」时重置到第 1 页、清空勾选并用 `match=all|reuse|new` 重新拉取（Task 1–3 覆盖）。
+- **并发/SSE 空组：** 两次查询之间建议被审核掉时可能出现空组；前端 `visibleGroups()` 丢弃空组，静默刷新指纹不变时不重画；JS 测试钉在 Task 3。
+- **分组后的连选顺序与单源全选：** 视觉顺序是「按组、组内按建议」，`sugIds()` 必须返回同一顺序；顶部全选与组头全选均由 `selected` 实时计算；JS 测试钉在 Task 3。
 - **分页单位文案：** 分组模式分页必须写「共 N 个文件」，不能沿用「条」；模板测试钉在 Task 4。
 
 ---
@@ -44,9 +44,10 @@
 - Consumes: 现有 `model.AISuggestion`、`Repository.CreateSuggestions`、`SuggestionListOperation`。
 - Produces:
   - `func (op *SuggestionListOperation) ByFileIDs(ids []uint) *SuggestionListOperation`
-  - `func (r *Repository) ListSuggestionFileIDs(status string, fileID uint, offset, limit int) ([]uint, int64, error)`
-  - `func (s *Service) ListSuggestionFileIDs(status string, fileID uint, offset, limit int) ([]uint, int64, error)`
-  - `func (s *Service) ListSuggestionsByFileIDs(status string, fileIDs []uint) ([]model.AISuggestion, error)`
+  - `func (op *SuggestionListOperation) ByMatch(match string) *SuggestionListOperation`（`"reuse"` → `matched_tag_id IS NOT NULL`，`"new"` → `matched_tag_id IS NULL`，空/`"all"` 不过滤）
+  - `func (r *Repository) ListSuggestionFileIDs(status string, fileID uint, match string, offset, limit int) ([]uint, int64, error)`
+  - `func (s *Service) ListSuggestionFileIDs(status string, fileID uint, match string, offset, limit int) ([]uint, int64, error)`
+  - `func (s *Service) ListSuggestionsByFileIDs(status, match string, fileIDs []uint) ([]model.AISuggestion, error)`
 
 - [ ] **Step 1: 写失败测试**
 
@@ -84,7 +85,7 @@ func TestListSuggestionFileIDsPagesByFile(t *testing.T) {
 	seedGroupedSuggestions(t, repo)
 
 	// pending 文件按各自最早建议排序：文件 1（建议 1）、文件 2（建议 2）、文件 3（建议 5）。
-	ids, total, err := repo.ListSuggestionFileIDs("pending", 0, 0, 2)
+	ids, total, err := repo.ListSuggestionFileIDs("pending", 0, "", 0, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +93,7 @@ func TestListSuggestionFileIDsPagesByFile(t *testing.T) {
 		t.Fatalf("page 1 = %v total %d, want [1 2] total 3", ids, total)
 	}
 
-	ids, _, err = repo.ListSuggestionFileIDs("pending", 0, 2, 2)
+	ids, _, err = repo.ListSuggestionFileIDs("pending", 0, "", 2, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +101,7 @@ func TestListSuggestionFileIDsPagesByFile(t *testing.T) {
 		t.Fatalf("page 2 ids = %v, want [3]", ids)
 	}
 
-	ids, total, err = repo.ListSuggestionFileIDs("pending", 2, 0, 10)
+	ids, total, err = repo.ListSuggestionFileIDs("pending", 2, "", 0, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +109,7 @@ func TestListSuggestionFileIDsPagesByFile(t *testing.T) {
 		t.Fatalf("file filter = %v total %d, want [2] total 1", ids, total)
 	}
 
-	ids, total, err = repo.ListSuggestionFileIDs("approved", 0, 0, 10)
+	ids, total, err = repo.ListSuggestionFileIDs("approved", 0, "", 0, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,25 +146,26 @@ Expected: 编译失败，提示 `ByFileIDs` / `ListSuggestionFileIDs` 未定义�
 
 In `internal/repository/ai/suggestion.go`:
 
-- `SuggestionListOperation` 增加 `fileIDs []uint`。
-- `ByFileIDs(ids []uint) *SuggestionListOperation` 保存 `ids` 并返回自身。
+- `SuggestionListOperation` 增加 `fileIDs []uint` 与 `match string`。
+- `ByFileIDs(ids []uint)` 保存 `ids`；`ByMatch(match string)` 保存 `match`（`"reuse"` / `"new"`），在 `Exec()` 的 count 与列表查询中分别追加 `matched_tag_id IS NOT NULL` / `matched_tag_id IS NULL`。
 - `Exec()` 的 count 查询和列表查询都在 `taskID` 过滤后追加 `file_id IN ?` 条件（`len(op.fileIDs) > 0` 时）。
-- 新增 `ListSuggestionFileIDs(status string, fileID uint, offset, limit int) ([]uint, int64, error)`：
-  - 总数：同一组 `review_status` / `file_id` 过滤下 `COUNT(DISTINCT file_id)`；若 GORM 的 `Distinct+Count` 不生成 DISTINCT，改用 `Select("COUNT(DISTINCT file_id)").Scan(&total)`。
+- 新增 `ListSuggestionFileIDs(status string, fileID uint, match string, offset, limit int) ([]uint, int64, error)`：
+  - 总数：同一组 `review_status` / `file_id` / `match` 过滤下 `Select("COUNT(DISTINCT file_id)").Scan(&total)`。
   - 本页：`SELECT file_id, MIN(suggestion_id) AS first_id ... GROUP BY file_id ORDER BY MIN(suggestion_id)`，`limit > 0` 时加 `OFFSET/LIMIT`，扫描成 `[]struct{ FileID uint }` 后按顺序返回 id。
+  - 在同测试文件补充 `match="reuse"` / `match="new"` 的文件分页与过滤断言。
 
 In `internal/service/ai/query.go` add:
 
 ```go
-func (s *Service) ListSuggestionFileIDs(status string, fileID uint, offset, limit int) ([]uint, int64, error) {
-	return s.aiRepo.ListSuggestionFileIDs(status, fileID, offset, limit)
+func (s *Service) ListSuggestionFileIDs(status string, fileID uint, match string, offset, limit int) ([]uint, int64, error) {
+	return s.aiRepo.ListSuggestionFileIDs(status, fileID, match, offset, limit)
 }
 
-func (s *Service) ListSuggestionsByFileIDs(status string, fileIDs []uint) ([]model.AISuggestion, error) {
+func (s *Service) ListSuggestionsByFileIDs(status, match string, fileIDs []uint) ([]model.AISuggestion, error) {
 	if len(fileIDs) == 0 {
 		return nil, nil
 	}
-	items, _, err := s.aiRepo.ListSuggestions().ByStatus(status).ByFileIDs(fileIDs).Exec()
+	items, _, err := s.aiRepo.ListSuggestions().ByStatus(status).ByMatch(match).ByFileIDs(fileIDs).Exec()
 	return items, err
 }
 ```
@@ -324,11 +326,13 @@ In `cmd/webui/api/ai.go`:
 - 常量区增加 `aiSuggestionFilePageSize = 10`。
 - 增加 `AISuggestionGroup`：`FileID uint json:"file_id"`、`FilePath string json:"file_path"`、`Suggestions []AISuggestionItem json:"suggestions"`。
 - 把现有 `HandleListAISuggestions` 中「收集 fileIDs/tagIDs → filesOf → TagPathsByIDs → 构造 items」抽成 `suggestionItems(suggestions []model.AISuggestion) ([]AISuggestionItem, error)`；平铺分支改调它，行为不变。
-- 在解析 `status` / `fileID` 后加 `group_by=file` 分支：
+- 解析可选 `match := c.Query("match")`（允许 `""`、`"all"`、`"reuse"`、`"new"`，其余返回 400 `"无效的匹配过滤参数"`）。
+- 在解析 `status` / `fileID` / `match` 后加 `group_by=file` 分支：
   - `parsePagination(c, 0, aiSuggestionFilePageSize)`，offset 用文件页计算。
-  - `ListSuggestionFileIDs` → `computePagination(total, page, 10)` → `ListSuggestionsByFileIDs` → `suggestionItems`。
+  - `ListSuggestionFileIDs(status, fileID, match, offset, pg.PageSize)` → `computePagination(total, page, 10)` → `ListSuggestionsByFileIDs(status, match, ids)` → `suggestionItems`。
   - 按 `ids` 顺序建组；`FilePath` 取组内第一条建议的 `FilePath`；组内无建议时 `Suggestions` 用 `[]AISuggestionItem{}`，保证 JSON 是 `[]` 不是 `null`。
   - 返回 `{"groups": groups, "pagination": pg}`，然后 `return`，不进入平铺查询。
+- 平铺分支也透传 `.ByMatch(match)`，保持两侧过滤语义一致；在 `ai_suggestions_test.go` 补充 `match=reuse` / `match=new` 与非法 `match` 返回 400 的测试。
 
 - [ ] **Step 4: 跑测试确认通过**
 
@@ -358,9 +362,9 @@ git commit -m "feat(webui): return suggestions grouped by file"
 - Consumes: Task 2 的 `groups` 响应；现有 `loadPaged`、`createSelection`、`fileThumbHtml`、`fileDetailHref`、`escHtml`、`iconHtml`。
 - Produces:
   - state `sugGroups: []`
-  - `filteredGroups(): Array<{file_id, file_path, suggestions}>`
-  - `sugIds(): uint[]`（按 `filteredGroups` 的视觉顺序展开）
-  - `fileAllSelected(group): boolean`
+  - `visibleGroups(): Array<{file_id, file_path, suggestions}>`（过滤掉并发窗口期产生的空组）
+  - `sugIds(): uint[]`（按 `visibleGroups()` 的视觉顺序展开）
+  - `fileAllSelected(group): boolean`（由 `selected` 单源实时计算）
   - `toggleFile(fileID, checked): void`
   - `sugGroupsHtml(): string`
   - DOM `data-action="toggle-file" data-file-id="…"`
@@ -370,59 +374,52 @@ git commit -m "feat(webui): return suggestions grouped by file"
 In `tests/js/reviewflow.test.mjs` add:
 
 ```js
-test('filteredGroups groups by file and drops files with no visible suggestions', () => {
-  const { obj } = loadReviewPage();
-  obj.suggestions = [
-    sug(1, true),
-    { ...sug(2, true), file_id: 2, file_path: 'b.jpg' },
-    { ...sug(3, false), file_id: 1 },
-  ];
+test('setSugFilter resets page, clears selection and fetches with match param', async () => {
+  const urls = [];
+  const { obj } = loadReviewPage({
+    API: {
+      get: async (url) => {
+        urls.push(url);
+        return { ok: true, groups: [], pagination: { page: 1, total: 0, total_pages: 0 } };
+      },
+    },
+  });
+  obj.sugPage = 3;
+  obj.selected = [1, 2];
 
-  obj.sugFilter = 'reuse';
-  const reuse = obj.filteredGroups();
-  assert.deepEqual(reuse.map((g) => g.file_id), [1, 2]);
-  assert.deepEqual(reuse[0].suggestions.map((s) => s.suggestion_id), [1]);
-  assert.deepEqual(reuse[1].suggestions.map((s) => s.suggestion_id), [2]);
+  await obj.setSugFilter('reuse');
 
-  obj.sugFilter = 'new';
-  const news = obj.filteredGroups();
-  assert.deepEqual(news.map((g) => g.file_id), [1]);
-  assert.deepEqual(news[0].suggestions.map((s) => s.suggestion_id), [3]);
+  assert.equal(obj.sugPage, 1);
+  assert.deepEqual(obj.selected, []);
+  assert.equal(urls[0], '/api/ai/suggestions?group_by=file&page=1&match=reuse');
 });
 
 test('sugIds follows the grouped render order so shift selection stays contiguous', () => {
   const { obj } = loadReviewPage();
-  // 平铺 id 顺序是 1,2,3,10；渲染顺序是文件 1 的 1、10，再文件 2 的 2、3。
-  obj.suggestions = [
-    sug(1),
-    { ...sug(2), file_id: 2, file_path: 'b.jpg' },
-    { ...sug(3), file_id: 2, file_path: 'b.jpg' },
-    sug(10),
+  obj.sugGroups = [
+    { file_id: 1, file_path: 'a.jpg', suggestions: [sug(1), sug(10)] },
+    { file_id: 2, file_path: 'b.jpg', suggestions: [{ ...sug(2), file_id: 2 }, { ...sug(3), file_id: 2 }] },
   ];
-  assert.deepEqual(obj.filteredGroups().map((g) => g.file_id), [1, 2]);
   assert.deepEqual(obj.sugIds(), [1, 10, 2, 3]);
 });
 
-test('toggleFile selects and clears every visible suggestion in one file', () => {
+test('toggleFile selects and clears every suggestion in one file', () => {
   const { obj } = loadReviewPage();
-  obj.suggestions = [sug(1, true), sug(2, false), { ...sug(3), file_id: 2, file_path: 'b.jpg' }];
+  obj.sugGroups = [
+    { file_id: 1, file_path: 'a.jpg', suggestions: [sug(1), sug(2)] },
+    { file_id: 2, file_path: 'b.jpg', suggestions: [{ ...sug(3), file_id: 2, file_path: 'b.jpg' }] },
+  ];
   obj.selected = [];
 
-  // 过滤只看得到复用建议时，文件全选不能把被过滤掉的 2 也选上。
-  obj.sugFilter = 'reuse';
-  obj.toggleFile(1, true);
-  assert.deepEqual(obj.selected, [1]);
-
-  obj.sugFilter = 'all';
   obj.toggleFile(1, true);
   assert.deepEqual(obj.selected.slice().sort(), [1, 2]);
-  assert.equal(obj.fileAllSelected(obj.filteredGroups()[0]), true);
+  assert.equal(obj.fileAllSelected(obj.visibleGroups()[0]), true);
 
   obj.toggleFile(1, false);
   assert.deepEqual(obj.selected, []);
 });
 
-test('grouped suggestion load flattens groups and prunes stale selection', async () => {
+test('grouped suggestion load flattens groups, drops empty groups and prunes stale selection', async () => {
   const urls = [];
   const { obj } = loadReviewPage({
     API: {
@@ -447,12 +444,12 @@ test('grouped suggestion load flattens groups and prunes stale selection', async
   assert.equal(urls[0], '/api/ai/suggestions?group_by=file&page=1');
   assert.deepEqual(obj.sugGroups.map((g) => g.file_id), [1, 2, 3]);
   assert.deepEqual(obj.suggestions.map((s) => s.suggestion_id), [1, 2]);
-  assert.deepEqual(obj.filteredGroups().map((g) => g.file_id), [1, 2]); // 空组不渲染
+  assert.deepEqual(obj.visibleGroups().map((g) => g.file_id), [1, 2]); // 空组不渲染
   assert.deepEqual(obj.selected, []);
 });
 ```
 
-In `tests/js/reviewtable.test.mjs`, add `file_id` / missing-file coverage and render groups:
+In `tests/js/reviewtable.test.mjs`, add missing-file coverage and render groups:
 
 ```js
 const suggestion = {
@@ -460,9 +457,9 @@ const suggestion = {
   final_category_name: 'c', category_name: 'c', final_tag_name: 't', tag_name: 't',
   final_value: 'v', tag_value: 'v',
 };
-obj.suggestions = [
-  suggestion,
-  { ...suggestion, suggestion_id: 10, file_id: 2, file_path: '' }, // 文件记录已缺失
+obj.sugGroups = [
+  { file_id: 1, file_path: 'dir/a.mp4', suggestions: [suggestion] },
+  { file_id: 2, file_path: '', suggestions: [{ ...suggestion, suggestion_id: 10, file_id: 2, file_path: '' }] },
 ];
 // ...
 const html = obj.taskRowsHtml() + obj.sugGroupsHtml();
@@ -474,37 +471,38 @@ assert.ok(html.includes('文件已不在库里'), 'missing-file fallback is not 
 
 Run: `make fe-test`
 
-Expected: FAIL，提示 `filteredGroups` / `toggleFile` / `sugGroupsHtml` 未定义。
+Expected: FAIL，提示 `visibleGroups` / `toggleFile` / `sugGroupsHtml` 未定义。
 
 - [ ] **Step 3: 实现数据与渲染**
 
 In `cmd/webui/static/js/pages/review/main.js`:
 
 1. 建议列表 spec 改为分组加载：
-   - `fetch: function(s) { return API.get('/api/ai/suggestions?group_by=file&page=' + s.sugPage); }`
+   - `fetch: function(s) { var u = '/api/ai/suggestions?group_by=file&page=' + s.sugPage; if (s.sugFilter === 'reuse' || s.sugFilter === 'new') u += '&match=' + s.sugFilter; return API.get(u); }`
    - `itemsKey: 'sugGroups'`、`dataKey: 'groups'`、`pageKey/pagKey/loadingKey/errMsg/warnMsg` 保持现值。
    - `stampOf(groups, p)` 指纹包含 `page`、`total`、每组 `file_id`/`file_path`，以及每条建议的 `suggestion_id, review_status, final_category_name, category_name, final_tag_name, tag_name, final_value, tag_value, matched_tag_path, file_path`。
-   - `after(p)`：把 `sugGroups[].suggestions` 依次 push 进 `p.suggestions`，再 `p.pruneSelected()`。
+   - `after(p)`：把 `sugGroups[].suggestions` 依次推入 `p.suggestions`，再 `p.pruneSelected()`。
 2. 状态区增加 `sugGroups: []`；保留 `suggestions: []` 作为摊平后的数据。
-3. 新增 `filteredGroups()`：遍历 `filteredSuggestions()`，按 `s.file_id || 0` 分组；组对象 `{file_id, file_path, suggestions}`；保持建议顺序；没有可见建议的文件不会产生组。
-4. 新增 `fileAllSelected(g)`：组内每条建议 id 都在 `this.selected` 中才为 true。
-5. 新增 `toggleFile(fileID, checked)`：遍历 `filteredGroups()` 中目标文件，逐条 `sel.toggle.call(this, id, checked)`；随后把 `lastToggledId` 归零。
-6. 把 `sugIds()` 改为按 `filteredGroups()` 顺序展开（先组、组内按建议），不要再用平铺 `suggestions` 的顺序；`toggleOne` 的 shift 连选依赖它。
-7. 用 `sugRowHtml(s)` / `sugGroupHtml(g)` / `sugGroupsHtml()` 替代 `sugRowsHtml`：
+3. `setSugFilter(f)`：若 `this.sugFilter === f` 直接返回；否则更新 `sugFilter = f`，重置 `sugPage = 1`、`lastToggledId = 0`、`selected = []`、`sugStamp = ''`，并调用 `this.loadSuggestions(false)` 重新拉取。
+4. 新增 `visibleGroups()`：返回 `this.sugGroups` 中 `suggestions && suggestions.length > 0` 的组（兜底过滤并发窗口期空组）。
+5. 新增 `fileAllSelected(g)`：由 `this.selected` 实时计算，组内非空且每条建议 id 都在 `this.selected` 中才为 true。
+6. 新增 `toggleFile(fileID, checked)`：遍历 `visibleGroups()` 中目标文件，逐条 `sel.toggle.call(this, id, checked)`；随后把 `lastToggledId` 归零。
+7. 把 `sugIds()` 改为按 `visibleGroups()` 顺序展开（先组、组内按建议），`toggleOne` 的 shift 连选依赖它。
+8. 用 `sugRowHtml(s)` / `sugGroupHtml(g)` / `sugGroupsHtml()` 替代 `sugRowsHtml`：
    - 行内列：选择、分类、标签、值、识别匹配、操作；沿用现有 `valueCell`、按钮 HTML、`data-label`。
-   - 组头：`<section class="sug-file">` + `<div class="sug-file-head">`，内含 `data-action="toggle-file" data-file-id` 复选框、`fileThumbHtml(file_id, file_path, 'file-thumb-sm file-thumb-preview')`、`<a class="sug-file-path" href=fileDetailHref>` 全路径、`<span class="badge">N 条</span>`；`file_path` 为空时显示 `<span class="text-muted">文件已不在库里</span>`。
+   - 组头：`<section class="sug-file">` + `<div class="sug-file-head">`，内含 `data-action="toggle-file" data-file-id` 复选框（`checked` 由 `fileAllSelected(g)` 决定）、`fileThumbHtml(file_id, file_path, 'file-thumb-sm file-thumb-preview')`、`<a class="sug-file-path" href=fileDetailHref>` 全路径、`<span class="badge">N 条</span>`；`file_path` 为空时不渲染缩略图与链接，显示 `<span class="text-muted">文件已不在库里</span>`。
    - 组内表格：`<thead>` 列为选择、分类、标签、值、识别匹配、操作（无文件列）；`<tbody>` 为 `sugRowHtml` 拼接。
-   - `sugGroupsHtml()` 对 `filteredGroups()` 逐组调用 `sugGroupHtml` 后 join。
-7. `change` 委托增加 `'toggle-file'`：读 `data-file-id` 与 `el.checked`，调用 `toggleFile`。
+   - `sugGroupsHtml()` 对 `visibleGroups()` 逐组调用 `sugGroupHtml` 后 join。
+9. `change` 委托增加 `'toggle-file'`：读 `data-file-id` 与 `el.checked`，调用 `toggleFile`。
 
 - [ ] **Step 4: 更新模板**
 
 In `cmd/webui/templates/review.html`「待审建议」卡片：
 
 - 工具栏增加 `<label class="checkbox-label"><input type="checkbox" id="ai-select-all" data-action="select-all" :checked="allSelected()"> 全选</label>`。
-- 统计文案改为 `'本页 ' + filteredGroups().length + ' 个文件、' + filteredSuggestions().length + ' 条建议，已选 ' + selected.length + ' 条'`。
-- 删除原来的 `ai-sug-table`（表头 + `x-html="sugRowsHtml()"`），换成 `<div id="ai-sug-groups" x-show="filteredGroups().length > 0" x-html="sugGroupsHtml()"></div>`。
-- 空态条件改为 `!sugLoading && filteredGroups().length === 0`。
+- 统计文案改为 `'本页 ' + visibleGroups().length + ' 个文件、' + suggestions.length + ' 条建议，已选 ' + selected.length + ' 条'`。
+- 删除原来的 `ai-sug-table`（表头 + `x-html="sugRowsHtml()"`），换成 `<div id="ai-sug-groups" x-show="visibleGroups().length > 0" x-html="sugGroupsHtml()"></div>`。
+- 空态条件改为 `!sugLoading && visibleGroups().length === 0`。
 - 分页调用保留 `sugPagination` / `goToSugPage`，Task 4 再加 `Unit`。
 
 - [ ] **Step 5: 加分组块样式**
