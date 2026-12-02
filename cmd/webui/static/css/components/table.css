@@ -31,6 +31,7 @@
   tbody tr:last-child td { border-bottom: none; }
 
   td.col-id { font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--ink-muted); width: 50px; }
+  .col-actions .decision-group { flex-wrap: nowrap; }
   td.col-actions { white-space: nowrap; font-size: var(--text-sm); }
   td.col-actions a, td.col-actions button { margin-right: 2px; }
 
@@ -57,6 +58,7 @@
   .col-w-100 { width: 100px; }
   .col-w-140 { width: 140px; }
   .col-w-150 { width: 150px; }
+  .col-w-190 { width: 190px; }
 
   /* ── 窄屏卡片堆叠：每行一张玻璃卡，字段名由 data-label 供给 ── */
   @media (max-width: 768px) {

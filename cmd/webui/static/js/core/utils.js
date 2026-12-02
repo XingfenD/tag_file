@@ -51,6 +51,12 @@ function iconHtml(name, cls) {
   return '<svg class="icon' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
 }
 
+/* 决策按钮单源：Go 模板手写同一组 class，JS 生成的表格行用它拼 HTML。 */
+function decisionButtonHtml(tone, label, attrs) {
+  return '<button type="button" class="decision-btn decision-btn--' + escHtml(tone) +
+    ' decision-btn--sm"' + (attrs ? ' ' + attrs : '') + '>' + escHtml(label) + '</button>';
+}
+
 /* ── File Type Icons ──
    返回图标名，渲染交给 iconHtml()；未知类型一律 file。 */
 function iconForMime(mimeType) {
@@ -292,6 +298,33 @@ function createSelection(key) {
 }
 
 /* ── 分页加载单源 ── */
+/* 页码序列：短页数全列；长页数保留首尾与当前页邻域，断档用 {ellipsis} 占位。
+   返回项的 key 供 Alpine x-for 使用，同一页不会重复。 */
+function pagerPages(page, totalPages) {
+  var total = Math.max(0, Number(totalPages) || 0);
+  var current = Math.min(Math.max(1, Number(page) || 1), total || 1);
+  if (total === 0) return [];
+  var items = [];
+  var add = function(p) {
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].page === p) return;
+    }
+    items.push({ page: p, key: 'p' + p });
+  };
+  if (total <= 7) {
+    for (var p = 1; p <= total; p++) add(p);
+    return items;
+  }
+  add(1);
+  var start = Math.max(2, current - 1);
+  var end = Math.min(total - 1, current + 1);
+  if (start > 2) items.push({ ellipsis: true, key: 'gap-left' });
+  for (var n = start; n <= end; n++) add(n);
+  if (end < total - 1) items.push({ ellipsis: true, key: 'gap-right' });
+  add(total);
+  return items;
+}
+
 /* 越界判据：page>1 且服务端算出的总页数非零且小于当前页。回退值即最后一页。 */
 function clampToLastPage(pagination, page) {
   var pages = (pagination && pagination.total_pages) || 0;

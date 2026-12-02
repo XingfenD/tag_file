@@ -139,7 +139,7 @@ document.addEventListener('alpine:init', function() {
     active: false,
     title: '',
     saveLabel: '保存',
-    saveClass: 'btn btn-primary',
+    saveClass: '',
     sizeLg: false,
     fields: [],
     loading: false,
@@ -155,7 +155,7 @@ document.addEventListener('alpine:init', function() {
         return nf;
       });
       this.saveLabel = opts.saveLabel || '保存';
-      this.saveClass = opts.saveClass || 'btn btn-primary';
+      this.saveClass = opts.saveClass || '';
       this.sizeLg = opts.size === 'lg';
       this.onSave = opts.onSave || null;
       this.loading = false;

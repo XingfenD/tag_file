@@ -122,3 +122,34 @@ test('reportResultOrThrow success toast prefers server msg over fallback', () =>
   s.reportResultOrThrow({ ok: true }, '值已更新', '更新失败');
   assert.deepEqual(toasts, [['标签值已更新', 'success'], ['值已更新', 'success']]);
 });
+
+function pagerLabels(items) {
+  return Array.from(items, (it) => (it.ellipsis ? '…' : it.page));
+}
+
+test('pagerPages lists every page when the range is short', () => {
+  const s = loadCore(['utils.js']);
+  assert.deepEqual(pagerLabels(s.pagerPages(3, 5)), [1, 2, 3, 4, 5]);
+  assert.deepEqual(pagerLabels(s.pagerPages(1, 7)), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(s.pagerPages(1, 0).length, 0);
+});
+
+test('pagerPages keeps first, last and the current neighbourhood', () => {
+  const s = loadCore(['utils.js']);
+  assert.deepEqual(pagerLabels(s.pagerPages(5, 10)), [1, '…', 4, 5, 6, '…', 10]);
+  assert.deepEqual(pagerLabels(s.pagerPages(1, 10)), [1, 2, '…', 10]);
+  assert.deepEqual(pagerLabels(s.pagerPages(10, 10)), [1, '…', 9, 10]);
+  assert.deepEqual(pagerLabels(s.pagerPages(4, 8)), [1, '…', 3, 4, 5, '…', 8]);
+
+  const keys = Array.from(s.pagerPages(5, 10), (it) => it.key);
+  assert.equal(new Set(keys).size, keys.length, 'pager keys must be unique');
+});
+
+test('decisionButtonHtml emits the shared decision classes and attrs', () => {
+  const s = loadCore(['utils.js']);
+  const html = s.decisionButtonHtml('ghost-danger', '拒绝', 'data-action="reject" data-id="7"');
+  assert.match(html, /^<button type="button" class="decision-btn decision-btn--ghost-danger decision-btn--sm"/);
+  assert.match(html, /data-action="reject"/);
+  assert.match(html, /data-id="7"/);
+  assert.match(html, />拒绝<\/button>$/);
+});

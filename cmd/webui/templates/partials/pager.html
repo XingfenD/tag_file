@@ -2,14 +2,35 @@
 {{/* 用法：{{template "pager" (dict "P" "pagination" "Fn" "goToPage")}}
     参数：P=分页信封的点路径（pagination / detail.pagination / taskPagination…，
          字段恒为服务端 api.Pagination 产出：page/total_pages/total/has_prev/has_next/prev_page/next_page）；
-    Fn=接收目标页号的跳转方法名；Id=可选（供测试与样式钩子）；
-    Unit=可选计量单位，缺省「条」。
-    全站 6 处列表分页共用这一种方言与这一套信封字段。 */}}
-<div class="pagination"{{with .Id}} id="{{.}}"{{end}} x-show="{{.P}} && {{.P}}.total_pages > 1">
-    <a href="#" x-show="{{.P}}.has_prev" @click.prevent="{{.Fn}}({{.P}}.prev_page)">&laquo; 上一页</a>
-    <span class="disabled" x-show="!{{.P}}.has_prev">&laquo; 上一页</span>
-    <span class="page-info" x-text="'第 ' + {{.P}}.page + '/' + {{.P}}.total_pages + ' 页 (共 ' + {{.P}}.total + ' {{with .Unit}}{{.}}{{else}}条{{end}})'"></span>
-    <a href="#" x-show="{{.P}}.has_next" @click.prevent="{{.Fn}}({{.P}}.next_page)">下一页 &raquo;</a>
-    <span class="disabled" x-show="!{{.P}}.has_next">下一页 &raquo;</span>
-</div>
+    Fn=接收目标页号的跳转方法名；Id=可选（供测试与样式钩子）。
+    全站 6 处列表分页共用这一种方言与这一套信封字段；页码序列由 pagerPages() 生成。 */}}
+<nav class="pagination"{{with .Id}} id="{{.}}"{{end}} x-show="{{.P}} && {{.P}}.total_pages > 1" aria-label="分页">
+    <button type="button" class="page-step page-jump" x-show="{{.P}}.total_pages > 7"
+            :disabled="{{.P}}.page <= 1" @click="{{.Fn}}(1)" aria-label="第一页" title="第一页">
+        {{template "icon" (dict "Name" "chevrons-left")}}
+    </button>
+    <button type="button" class="page-step" :disabled="!{{.P}}.has_prev"
+            @click="{{.Fn}}({{.P}}.prev_page)" aria-label="上一页" title="上一页">
+        {{template "icon" (dict "Name" "chevron-left")}}
+    </button>
+    <template x-for="item in pagerPages({{.P}}.page, {{.P}}.total_pages)" :key="item.key">
+        <button type="button" class="page-num"
+                :class="{active: item.page === {{.P}}.page, gap: item.ellipsis}"
+                :disabled="item.ellipsis === true"
+                :aria-hidden="item.ellipsis ? 'true' : 'false'"
+                :aria-current="item.page === {{.P}}.page ? 'page' : 'false'"
+                @click="{{.Fn}}(item.page)"
+                x-text="item.ellipsis ? '…' : item.page"></button>
+    </template>
+    <button type="button" class="page-step" :disabled="!{{.P}}.has_next"
+            @click="{{.Fn}}({{.P}}.next_page)" aria-label="下一页" title="下一页">
+        {{template "icon" (dict "Name" "chevron-right")}}
+    </button>
+    <button type="button" class="page-step page-jump" x-show="{{.P}}.total_pages > 7"
+            :disabled="{{.P}}.page >= {{.P}}.total_pages" @click="{{.Fn}}({{.P}}.total_pages)"
+            aria-label="最后一页" title="最后一页">
+        {{template "icon" (dict "Name" "chevrons-right")}}
+    </button>
+    <span class="page-total" x-text="'共 ' + {{.P}}.total + ' 条'"></span>
+</nav>
 {{end}}
