@@ -3,25 +3,64 @@
    ═══════════════════════════════════════════ */
 
 @layer components {
-  /* ── Pagination ── */
-  .pagination { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 16px; font-size: var(--text-sm); }
+  /* ── Pagination ──
+     玻璃胶囊里的页码组：首/末页与上下页用图标，页码直接可点；
+     短页数全列，长页数由 pagerPages() 保留首尾与当前页邻域。 */
+  .pagination {
+    display: flex; align-items: center; justify-content: center; gap: 2px;
+    width: fit-content; max-width: 100%;
+    margin: 18px auto 0; padding: 4px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--glass-blur-sm));
+    -webkit-backdrop-filter: blur(var(--glass-blur-sm));
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--glass-shadow);
+  }
 
-  .pagination a, .pagination span {
+  .page-step, .page-num {
+    appearance: none; -webkit-appearance: none;
     display: inline-flex; align-items: center; justify-content: center;
-    min-width: 28px; height: 28px; padding: 0 6px;
-    border-radius: var(--radius-sm);
-    color: var(--ink-light); text-decoration: none;
-    transition: all var(--transition);
+    border: 1px solid transparent; background: transparent;
+    color: var(--ink-light); font-family: var(--font-sans); font-size: var(--text-sm);
+    line-height: 1; cursor: pointer;
+    transition: background var(--transition-fast), color var(--transition-fast),
+                border-color var(--transition-fast), box-shadow var(--transition-fast),
+                opacity var(--transition-fast), transform var(--transition-fast);
   }
 
-  .pagination a:hover { background: var(--accent-bg); color: var(--accent); }
-  .pagination span.current {
-    background: var(--accent); color: var(--on-accent); font-weight: 500;
-    box-shadow: var(--glow-sm);
+  .page-step { width: 30px; height: 30px; border-radius: var(--radius-pill); }
+  .page-step .icon { width: 15px; height: 15px; }
+
+  .page-num {
+    min-width: 30px; height: 30px; padding: 0 8px;
+    border-radius: var(--radius-pill); font-variant-numeric: tabular-nums;
   }
-  .pagination span.disabled { color: var(--border); pointer-events: none; }
-  /* 页码计数文字统一用 --ink-muted，各页分页同色。 */
-  .pagination .page-info { color: var(--ink-muted); }
+
+  .page-step:hover:not(:disabled), .page-num:hover:not(:disabled) {
+    background: var(--accent-bg); color: var(--accent);
+  }
+  .page-step:active:not(:disabled), .page-num:active:not(:disabled) { transform: scale(.94); }
+  .page-step:disabled, .page-num:disabled { opacity: .35; cursor: default; }
+  .page-num.active {
+    background: var(--accent); border-color: var(--accent); color: var(--on-accent);
+    font-weight: 600; box-shadow: var(--glow-sm);
+  }
+  .page-num.gap { min-width: 20px; padding: 0 2px; color: var(--ink-muted); font-weight: 400; }
+  .page-num.gap:disabled { opacity: .5; }
+  .page-step:focus-visible, .page-num:focus-visible {
+    outline: none; box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  @media (max-width: 520px) {
+    .pagination { margin-top: 14px; }
+    .page-jump { display: none; }
+    .page-step { width: 28px; height: 28px; }
+    .page-num { min-width: 28px; height: 28px; padding: 0 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .page-step, .page-num { transition: none; }
+  }
 
   /* ── Dropdown ── */
   /* 显隐走 opacity/visibility：切换时不重建布局，也不会在打开瞬间整块闪现。 */

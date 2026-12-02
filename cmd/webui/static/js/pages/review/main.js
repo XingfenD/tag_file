@@ -327,7 +327,7 @@ document.addEventListener('alpine:init', function() {
               (t.status === 'failed' || t.status === 'running'
                 ? '<button class="btn btn-default btn-sm" data-action="retry" data-id="' + escHtml(t.task_id) + '">重试</button>'
                 : '') +
-              '<button class="btn btn-danger btn-sm" data-action="delete-task" data-id="' + escHtml(t.task_id) + '">删除</button>' +
+              '<button class="decision-btn decision-btn--danger decision-btn--sm" data-action="delete-task" data-id="' + escHtml(t.task_id) + '">删除</button>' +
             '</td></tr>';
         }).join('');
       },
@@ -510,10 +510,11 @@ document.addEventListener('alpine:init', function() {
           '<td data-label="标签">' + this.valueCell(s.final_tag_name, s.tag_name) + '</td>' +
           '<td data-label="值">' + this.valueCell(s.final_value, s.tag_value) + '</td>' +
           '<td data-label="识别匹配">' + matchCell + '</td>' +
-          '<td class="col-actions" data-label="操作">' +
-            '<button class="btn btn-ghost btn-sm" title="通过" aria-label="通过" data-action="approve-one" data-id="' + escHtml(id) + '">' + iconHtml('check') + '</button>' +
-            '<button class="btn btn-ghost btn-sm" title="拒绝" aria-label="拒绝" data-action="reject-one" data-id="' + escHtml(id) + '">' + iconHtml('close') + '</button>' +
-            '<button class="btn btn-default btn-sm" data-action="edit" data-id="' + escHtml(id) + '">编辑</button></td>' +
+          '<td class="col-actions" data-label="操作"><span class="decision-group">' +
+            decisionButtonHtml('soft-approve', '通过', 'data-action="approve-one" data-id="' + escHtml(id) + '"') +
+            decisionButtonHtml('soft-danger', '拒绝', 'data-action="reject-one" data-id="' + escHtml(id) + '"') +
+            decisionButtonHtml('soft', '编辑', 'data-action="edit" data-id="' + escHtml(id) + '"') +
+          '</span></td>' +
           '</tr>';
       },
 
@@ -534,7 +535,7 @@ document.addEventListener('alpine:init', function() {
             '<span class="badge">' + g.suggestions.length + ' 条</span>' +
           '</div>' +
           '<div class="table-wrap"><table>' +
-            '<thead><tr><th class="col-w-32"></th><th>分类</th><th>标签</th><th>值</th><th>识别匹配</th><th class="col-w-70">操作</th></tr></thead>' +
+            '<thead><tr><th class="col-w-32"></th><th>分类</th><th>标签</th><th>值</th><th>识别匹配</th><th class="col-w-190">操作</th></tr></thead>' +
             '<tbody>' + rows + '</tbody></table></div>' +
         '</section>';
       },

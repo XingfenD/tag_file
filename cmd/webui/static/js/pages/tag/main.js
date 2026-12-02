@@ -474,7 +474,6 @@ document.addEventListener('alpine:init', function() {
             { label: '子标签名', name: 'tag_name', placeholder: '子标签名', required: true }
           ],
           saveLabel: '添加',
-          saveClass: 'btn btn-primary',
           onSave: async function(values) {
             var childName = values.tag_name.trim();
             var resp = await API.post('/api/tags', {
@@ -529,7 +528,6 @@ document.addEventListener('alpine:init', function() {
             { label: '新预设值', name: 'value', placeholder: '输入新值', required: true, requiredMsg: '值不能为空' }
           ],
           saveLabel: '添加',
-          saveClass: 'btn btn-primary',
           onSave: async function(values) {
             var val = values.value.trim();
             var resp = await API.post('/api/tags/values', { tag_name: tagName, value: val });

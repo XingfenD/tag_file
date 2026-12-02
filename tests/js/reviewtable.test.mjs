@@ -56,6 +56,7 @@ test('review task and suggestion rows all carry data-label', () => {
   for (const box of fileChecks) {
     assert.match(box, /\baria-label="[^"]+"/, 'file select-all lacks an accessible name: ' + box);
   }
+  assert.equal((html.match(/class="decision-group"/g) || []).length, 2, 'review rows do not use the shared decision group');
   const tds = html.match(/<td\b[^>]*>/g) || [];
   assert.ok(tds.length > 0, 'row builders produced no <td> at all');
   for (const td of tds) {

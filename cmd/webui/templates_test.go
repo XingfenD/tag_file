@@ -296,16 +296,16 @@ func TestTagSearchFieldClosesOnBlur(t *testing.T) {
 	t.Error("tagSearchField input is not bound to close on blur")
 }
 
-func renderPager(t *testing.T, unit string) string {
+func renderPager(t *testing.T) string {
 	t.Helper()
-	tmpl, err := template.New("t").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/partials/pager.html")
+	tmpl, err := template.New("t").Funcs(handlers.FuncMap).ParseFS(templateFS,
+		"templates/partials/icons.html",
+		"templates/partials/icon.html",
+		"templates/partials/pager.html")
 	if err != nil {
 		t.Fatal(err)
 	}
-	data := map[string]any{"P": "pagination", "Fn": "goToPage"}
-	if unit != "" {
-		data["Unit"] = unit
-	}
+	data := map[string]any{"P": "pagination", "Fn": "goToPage", "Id": "pager-test"}
 	var buf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buf, "pager", data); err != nil {
 		t.Fatal(err)
@@ -313,43 +313,65 @@ func renderPager(t *testing.T, unit string) string {
 	return buf.String()
 }
 
-func TestPagerUnit(t *testing.T) {
-	for _, tc := range []struct{ unit, wantUnit string }{
-		{"", ""},
-		{"个文件", "个文件"},
-	} {
-		doc, err := html.Parse(strings.NewReader(renderPager(t, tc.unit)))
-		if err != nil {
-			t.Fatal(err)
+func TestPagerStructure(t *testing.T) {
+	doc, err := html.Parse(strings.NewReader(renderPager(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nav *html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "nav" {
+			for _, a := range n.Attr {
+				if a.Key == "class" && a.Val == "pagination" {
+					nav = n
+				}
+			}
 		}
-		var expr string
-		var walk func(*html.Node)
-		walk = func(n *html.Node) {
-			if n.Type == html.ElementNode && n.Data == "span" {
-				var isPageInfo bool
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	if nav == nil {
+		t.Fatal("pager rendered no nav.pagination")
+	}
+
+	var steps int
+	var pageExpr string
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			class := ""
+			for _, a := range n.Attr {
+				if a.Key == "class" {
+					class = a.Val
+				}
+				if a.Key == "x-for" && strings.Contains(a.Val, "pagerPages") {
+					pageExpr = a.Val
+				}
+			}
+			if n.Data == "button" && strings.Contains(class, "page-step") {
+				steps++
+				label := ""
 				for _, a := range n.Attr {
-					if a.Key == "class" && a.Val == "page-info" {
-						isPageInfo = true
+					if a.Key == "aria-label" {
+						label = a.Val
 					}
 				}
-				if isPageInfo {
-					for _, a := range n.Attr {
-						if a.Key == "x-text" {
-							expr = a.Val
-						}
-					}
+				if label == "" {
+					t.Errorf("page-step button has no aria-label: %v", n.Attr)
 				}
 			}
-			for c := n.FirstChild; c != nil; c = c.NextSibling {
-				walk(c)
-			}
 		}
-		walk(doc)
-		if !strings.Contains(expr, "pagination.total") {
-			t.Errorf("page-info x-text = %q, want it to reference pagination.total", expr)
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
 		}
-		if tc.wantUnit != "" && !strings.Contains(expr, tc.wantUnit) {
-			t.Errorf("page-info x-text = %q, want unit %q", expr, tc.wantUnit)
-		}
+	}
+	walk(nav)
+	if steps != 4 {
+		t.Fatalf("page-step buttons = %d, want first/prev/next/last", steps)
+	}
+	if !strings.Contains(pageExpr, "pagerPages(pagination.page, pagination.total_pages)") {
+		t.Errorf("page-number x-for = %q, want pagerPages(pagination.page, pagination.total_pages)", pageExpr)
 	}
 }

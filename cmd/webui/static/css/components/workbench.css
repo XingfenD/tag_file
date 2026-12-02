@@ -263,7 +263,7 @@
   }
   .ft-value .inline-edit-input.editing:focus { box-shadow: 0 0 0 2px var(--accent-glow); }
 
-  .tag-panel .pagination { margin: 12px 0 4px; }
+  .tag-panel .pagination { margin: 12px auto 4px; }
   .tag-panel > .empty { padding: 32px 16px; }
 
   /* ── 响应式 ──

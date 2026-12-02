@@ -79,8 +79,8 @@
             </div>
             <label class="checkbox-label"><input type="checkbox" id="ai-select-all" data-action="select-all" :checked="allSelected()"> 全选</label>
             <span class="text-muted fs-xs" x-text="'本页 ' + visibleGroups().length + ' 个文件、' + suggestions.length + ' 条建议，已选 ' + selected.length + ' 条'"></span>
-            <button type="button" class="btn btn-primary btn-sm" id="ai-approve-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('approve')">批量通过</button>
-            <button type="button" class="btn btn-danger btn-sm" id="ai-reject-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('reject')">批量拒绝</button>
+            <button type="button" class="decision-btn decision-btn--primary decision-btn--sm" id="ai-approve-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('approve')">批量通过</button>
+            <button type="button" class="decision-btn decision-btn--danger decision-btn--sm" id="ai-reject-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('reject')">批量拒绝</button>
         </div>
     </div>
 

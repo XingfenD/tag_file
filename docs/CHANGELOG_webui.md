@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.5.3] - 2026-12-02
+
+### Changed / 变更
+
+- The shared pager now exposes clickable page numbers with first/previous/next/last icon controls, and confirmation actions share a text-first decision button component.
+- 全站分页改为可点击页码，并带首页/上一页/下一页/末页图标按钮；确认、取消、拒绝、删除统一为文字优先的决策按钮组件。
+
 ## [6.5.2] - 2026-12-02
 
 ### Changed / 变更
