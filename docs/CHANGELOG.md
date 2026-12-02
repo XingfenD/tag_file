@@ -2,6 +2,18 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.11] - 2026-12-03
+
+### Changed / 变更
+
+- Pending suggestion counts can be scoped to a page of file IDs (`CountPendingByFiles`), CLI tag search now builds a `SearchQuery` instead of maintaining a separate `SearchByTags` path, and CLI file/search subcommands return errors through Cobra `RunE`.
+- 待审建议计数支持按文件 ID 列表聚合（`CountPendingByFiles`），CLI 标签搜索统一经 `SearchQuery` 执行并移除重复的 `SearchByTags` 路径，CLI 文件与搜索子命令改用 Cobra `RunE` 统一错误处理。
+
+### Fixed / 修复
+
+- Filename and extension `LIKE` filters escape `%`, `_`, and `\`, and `tag.FindOperation.ByParent` now activates the parent filter as intended.
+- 文件名与扩展名 `LIKE` 过滤转义 `%`、`_` 与 `\`，修复 `tag.FindOperation.ByParent` 未激活父级过滤条件的问题。
+
 ## [0.17.10] - 2026-12-02
 
 ### Changed / 变更
