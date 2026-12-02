@@ -63,6 +63,11 @@ test('review task and suggestion rows all carry data-label', () => {
     assert.ok(/\bdata-label=/.test(td), 'rendered cell lacks data-label: ' + td);
   }
 
+  // 任务行的缩略图与文件名必须同组：堆叠模式下 td 用 space-between 分配
+  // 标签与值，散落的三个子节点会把缩略图甩到单元格中间。
+  const grouped = html.match(/<span class="file-cell"><span class="file-thumb[^"]*"[\s\S]*?<\/span><a href="/g) || [];
+  assert.equal(grouped.length, 1, 'task file cell must group the thumbnail with its name');
+
   // 文件记录已缺失时组头不请求缩略图、不给详情链接，但建议仍可审核。
   const missing = obj.sugGroupHtml(obj.sugGroups[1]);
   const head = (missing.match(/<div class="sug-file-head">([\s\S]*?)<\/div>/) || [])[1] || '';

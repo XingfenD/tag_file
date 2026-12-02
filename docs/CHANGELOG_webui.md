@@ -12,6 +12,14 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - AI review rows, page toolbars, stacked table action columns, tag-tree rows and dialog button bars now wrap instead of clipping on narrow or medium screens, and concurrent AI review triggers are ignored while a request is in flight.
 - 详情页 AI 待审行、页面工具栏、窄屏堆叠表格操作列、标签树行与弹窗按钮栏在窄屏/中等宽度下自动换行不再被裁切，并发触发的 AI 审核请求在提交期间被忽略。
 
+### Fixed / 修复
+
+- Narrow review task rows keep each file thumbnail grouped with its filename instead of spreading it into the middle of the cell.
+- 窄屏待审任务行把文件缩略图与文件名保持成组，不再被拆到单元格中间。
+
+- Review suggestion checkboxes keep their DOM nodes when the selection changes, so the check animates like the file tree instead of snapping on a re-render.
+- 待审建议的复选框在选中状态变化时不再重建节点，勾选动效与文件树一致。
+
 ## [6.6.2] - 2026-12-03
 
 ### Changed / 变更
