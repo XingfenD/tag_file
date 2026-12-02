@@ -16,9 +16,9 @@ type CategoryItem struct {
 // Supports ?q=<search>&page=N for search and pagination.
 func (rt *Router) HandleListCategories(c *gin.Context) {
 	q := c.Query("q")
-	pg := parsePagination(c, 0, 10)
+	page := parsePage(c)
 
-	items, updatedPg, err := rt.listCategories(q, pg)
+	items, updatedPg, err := rt.listCategories(q, page, 10)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
@@ -31,22 +31,22 @@ func (rt *Router) HandleListCategories(c *gin.Context) {
 }
 
 // listCategories returns categorized items with pagination.
-func (rt *Router) listCategories(q string, pg Pagination) ([]CategoryItem, Pagination, error) {
+func (rt *Router) listCategories(q string, page, pageSize int) ([]CategoryItem, Pagination, error) {
 	var categories []model.TagCategory
 	var total int64
 	var err error
 
-	offset := (pg.Page - 1) * pg.PageSize
+	offset := (page - 1) * pageSize
 	if q != "" {
-		categories, total, err = rt.CategorySvc.SearchCategories(q, offset, pg.PageSize)
+		categories, total, err = rt.CategorySvc.SearchCategories(q, offset, pageSize)
 	} else {
-		categories, total, err = rt.CategorySvc.ListCategories(offset, pg.PageSize)
+		categories, total, err = rt.CategorySvc.ListCategories(offset, pageSize)
 	}
 	if err != nil {
-		return nil, pg, err
+		return nil, Pagination{}, err
 	}
 
-	updatedPg := computePagination(total, pg.Page, pg.PageSize)
+	updatedPg := computePagination(total, page, pageSize)
 
 	items := make([]CategoryItem, len(categories))
 	for i, c := range categories {

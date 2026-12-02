@@ -10,9 +10,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Page sizes of the two AI list endpoints; the two-stage pattern is the one
-// HandleListConfig uses (parsePagination with total 0 → query →
-// computePagination with the real total).
 const (
 	aiTaskPageSize            = 5
 	aiSuggestionPageSize      = 20
@@ -132,25 +129,24 @@ func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 // Supports ?status=X&page=N; an empty status lists every task. Ordered by
 // task id, i.e. submission order.
 func (rt *Router) HandleListAITasks(c *gin.Context) {
-	pg := parsePagination(c, 0, aiTaskPageSize)
-	offset := (pg.Page - 1) * pg.PageSize
+	page := parsePage(c)
+	offset := (page - 1) * aiTaskPageSize
 
-	tasks, total, err := rt.AISvc.ListTasks(c.Query("status"), offset, pg.PageSize)
+	tasks, total, err := rt.AISvc.ListTasks(c.Query("status"), offset, aiTaskPageSize)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-	pg = computePagination(total, pg.Page, pg.PageSize)
-
-	pending, err := rt.AISvc.PendingCountByFile()
-	if err != nil {
-		respondServiceErr(c, err)
-		return
-	}
+	pg := computePagination(total, page, aiTaskPageSize)
 
 	fileIDs := make([]uint, 0, len(tasks))
 	for i := range tasks {
 		fileIDs = append(fileIDs, tasks[i].FileID)
+	}
+	pending, err := rt.AISvc.PendingCountByFiles(fileIDs)
+	if err != nil {
+		respondServiceErr(c, err)
+		return
 	}
 	files, err := rt.filesOf(fileIDs)
 	if err != nil {
@@ -336,7 +332,7 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 	}
 
 	if c.Query("group_by") == "file" {
-		pg := parsePagination(c, 0, aiSuggestionGroupPageSize)
+		page := parsePage(c)
 
 		files, err := rt.AISvc.ListSuggestionFileSummaries(status, fileID, match)
 		if err != nil {
@@ -347,8 +343,8 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 		for _, f := range files {
 			total += f.Count
 		}
-		pages := packSuggestionFiles(files, pg.PageSize)
-		pg = suggestionPagination(pg.Page, pg.PageSize, total, pages)
+		pages := packSuggestionFiles(files, aiSuggestionGroupPageSize)
+		pg := suggestionPagination(page, aiSuggestionGroupPageSize, total, pages)
 
 		var pageFiles []aiSvc.SuggestionFileSummary
 		if pg.TotalPages > 0 {
@@ -392,15 +388,15 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 		return
 	}
 
-	pg := parsePagination(c, 0, aiSuggestionPageSize)
-	offset := (pg.Page - 1) * pg.PageSize
+	page := parsePage(c)
+	offset := (page - 1) * aiSuggestionPageSize
 
-	suggestions, total, err := rt.AISvc.ListSuggestions(status, fileID, match, offset, pg.PageSize)
+	suggestions, total, err := rt.AISvc.ListSuggestions(status, fileID, match, offset, aiSuggestionPageSize)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-	pg = computePagination(total, pg.Page, pg.PageSize)
+	pg := computePagination(total, page, aiSuggestionPageSize)
 
 	items, err := rt.suggestionItems(suggestions)
 	if err != nil {

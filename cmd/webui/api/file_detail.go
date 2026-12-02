@@ -296,15 +296,19 @@ func (rt *Router) HandleImportFile(c *gin.Context) {
 		// The upload is staged in the workspace, never in the process directory:
 		// everything downstream (index, preview, export) resolves against it.
 		dest := filepath.Join(rt.FileSvc.WorkspaceRoot(), filepath.Base(header.Filename))
-		dst, err := os.Create(dest)
+		dst, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err != nil {
-			respondErr(c, "创建文件失败: "+err.Error())
+			if os.IsExist(err) {
+				respondConflict(c, "目标文件已存在: "+filepath.Base(header.Filename))
+				return
+			}
+			respondInternalErr(c, "创建文件失败: "+err.Error())
 			return
 		}
 		defer dst.Close()
 		if _, err := io.Copy(dst, upload); err != nil {
 			os.Remove(dest)
-			respondErr(c, "写入文件失败: "+err.Error())
+			respondInternalErr(c, "写入文件失败: "+err.Error())
 			return
 		}
 		file, err := rt.FileSvc.ImportFile(dest)

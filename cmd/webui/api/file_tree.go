@@ -59,7 +59,7 @@ func computeDirStats(node *FileTreeNode) (files, done int) {
 func (rt *Router) HandleFileTree(c *gin.Context) {
 	treeNodes, err := rt.FileSvc.BuildTreeFromDB()
 	if err != nil {
-		respondErr(c, "构建文件树失败: "+err.Error())
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -155,7 +155,7 @@ func (rt *Router) HandleExpandDir(c *gin.Context) {
 		return
 	}
 
-	var indexed []FileItem
+	indexed := make([]FileItem, 0, len(contents.Indexed))
 	for _, f := range contents.Indexed {
 		indexed = append(indexed, FileItem{
 			ID:       f.FileID,
@@ -169,7 +169,7 @@ func (rt *Router) HandleExpandDir(c *gin.Context) {
 		})
 	}
 
-	var unindexed []DirEntry
+	unindexed := make([]DirEntry, 0, len(contents.Unindexed))
 	for _, u := range contents.Unindexed {
 		unindexed = append(unindexed, DirEntry{
 			Name: u.Name,

@@ -25,7 +25,6 @@ func (r *Repository) CreateSuggestions(items []model.AISuggestion) error {
 	return nil
 }
 
-// FindSuggestion loads a suggestion by primary key; returns (nil, nil) when absent.
 // CountSuggestionsByStatus counts review rows in one state.
 func (r *Repository) CountSuggestionsByStatus(status string) (int64, error) {
 	var n int64
@@ -33,6 +32,7 @@ func (r *Repository) CountSuggestionsByStatus(status string) (int64, error) {
 	return n, err
 }
 
+// FindSuggestion loads a suggestion by primary key; returns (nil, nil) when absent.
 func (r *Repository) FindSuggestion(id uint) (*model.AISuggestion, error) {
 	var suggestion model.AISuggestion
 	err := r.db.First(&suggestion, id).Error
@@ -221,13 +221,27 @@ type pendingCountRow struct {
 // CountPendingByFile aggregates pending suggestions per file in one query.
 // Files without pending suggestions are absent from the result.
 func (r *Repository) CountPendingByFile() (map[uint]int64, error) {
+	return r.countPending(nil)
+}
+
+// CountPendingByFiles aggregates pending suggestions for the given file IDs.
+// An empty slice returns an empty map without querying the database.
+func (r *Repository) CountPendingByFiles(fileIDs []uint) (map[uint]int64, error) {
+	if len(fileIDs) == 0 {
+		return map[uint]int64{}, nil
+	}
+	return r.countPending(fileIDs)
+}
+
+func (r *Repository) countPending(fileIDs []uint) (map[uint]int64, error) {
 	var rows []pendingCountRow
-	err := r.db.Model(&model.AISuggestion{}).
+	q := r.db.Model(&model.AISuggestion{}).
 		Select("file_id, COUNT(*) as cnt").
-		Where("review_status = ?", "pending").
-		Group("file_id").
-		Scan(&rows).Error
-	if err != nil {
+		Where("review_status = ?", "pending")
+	if len(fileIDs) > 0 {
+		q = q.Where("file_id IN ?", fileIDs)
+	}
+	if err := q.Group("file_id").Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 

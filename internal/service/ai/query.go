@@ -63,6 +63,11 @@ func (s *Service) PendingCountByFile() (map[uint]int64, error) {
 	return s.aiRepo.CountPendingByFile()
 }
 
+// PendingCountByFiles returns the pending suggestion count for the given files.
+func (s *Service) PendingCountByFiles(fileIDs []uint) (map[uint]int64, error) {
+	return s.aiRepo.CountPendingByFiles(fileIDs)
+}
+
 // FindTask loads one task by primary key and answers (nil, nil) when absent.
 func (s *Service) FindTask(taskID uint) (*model.AITask, error) {
 	return s.aiRepo.FindTask(taskID)
