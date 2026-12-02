@@ -153,3 +153,71 @@ test('decisionButtonHtml emits the shared decision classes and attrs', () => {
   assert.match(html, /data-id="7"/);
   assert.match(html, />拒绝<\/button>$/);
 });
+
+test('reportAiFailures caps per-row toasts and summarizes the rest', () => {
+  const toasts = [];
+  const s = loadCore(['utils.js'], { showToast: (m, t) => toasts.push([m, t]) });
+
+  s.reportAiFailures([{ id: 1, msg: '重名' }, { id: 2, msg: '' }, { id: 3, msg: '已删除' }]);
+  assert.deepEqual(toasts, [
+    ['建议 #1 未处理: 重名', 'error'],
+    ['建议 #2 未处理: 未知原因', 'error'],
+    ['建议 #3 未处理: 已删除', 'error'],
+  ]);
+
+  toasts.length = 0;
+  s.reportAiFailures([{ id: 4, msg: 'a' }, { id: 5, msg: 'b' }, { id: 6, msg: 'c' }, { id: 7, msg: 'd' }]);
+  assert.equal(toasts.length, 4);
+  assert.deepEqual(toasts[3], ['另有 1 条未处理', 'error']);
+});
+
+test('openSuggestionEditModal shares the three-field form and saves via PUT', async () => {
+  let shown = null;
+  const puts = [], toasts = [];
+  const s = loadCore(['utils.js'], {
+    Modal: { show: (opts) => { shown = opts; } },
+    API: { put: async (url, body) => { puts.push({ url, body }); return { ok: true, msg: '建议已更新' }; } },
+    showToast: (m, t) => toasts.push([m, t]),
+  });
+
+  let saved = 0;
+  s.openSuggestionEditModal(
+    { suggestion_id: 9, final_category_name: '类型', final_tag_name: '人像', final_value: '半身' },
+    [{ name: '已有标签' }],
+    () => saved++,
+  );
+
+  assert.deepEqual(Array.from(shown.fields, (f) => f.name), ['category_name', 'tag_name', 'tag_value']);
+  assert.equal(shown.fields[0].value, '类型');
+  assert.equal(shown.fields[1].value, '人像');
+  assert.equal(shown.fields[1].required, true);
+  assert.equal(shown.fields[1].autocomplete.tags.length, 1);
+  assert.equal(shown.fields[1].autocomplete.tags[0].name, '已有标签');
+  assert.equal(shown.fields[2].value, '半身');
+
+  const result = await shown.onSave({ category_name: ' 类型 ', tag_name: ' 人像 ', tag_value: '' });
+  assert.equal(result, undefined);
+  assert.equal(puts[0].url, '/api/ai/suggestions/9');
+  assert.deepEqual(JSON.parse(JSON.stringify(puts[0].body)), { category_name: '类型', tag_name: '人像', tag_value: '' });
+  assert.equal(saved, 1);
+  assert.deepEqual(toasts, [['建议已更新', 'success']]);
+});
+
+test('openSuggestionEditModal keeps the modal open on a failure envelope', async () => {
+  let shown = null;
+  const s = loadCore(['utils.js'], {
+    Modal: { show: (opts) => { shown = opts; } },
+    API: { put: async () => ({ ok: false, msg: '只能编辑待审建议' }) },
+    showToast: () => {},
+  });
+
+  let saved = 0;
+  s.openSuggestionEditModal(
+    { suggestion_id: 3, final_category_name: '', final_tag_name: 't', final_value: '' },
+    [],
+    () => saved++,
+  );
+  const result = await shown.onSave({ category_name: '', tag_name: 't', tag_value: '' });
+  assert.equal(result, false);
+  assert.equal(saved, 0);
+});

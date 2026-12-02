@@ -8,7 +8,7 @@
 document.addEventListener('alpine:init', function() {
 
   /* 推送刷新的防闪烁闸（loadPaged stampOf 的详情版）：指纹覆盖工作台渲染读到的
-     全部字段——文件身份/状态、媒体能力、组、当前页标签、分页位置。
+     全部字段——文件身份/状态、媒体能力、组、待审建议、当前页标签、分页位置。
      SSE 保活落到空闲页面上时指纹不变，一个 DOM 节点都不动。 */
   function detailStamp(d) {
     var f = d.file || {};
@@ -23,6 +23,12 @@ document.addEventListener('alpine:init', function() {
     parts.push('p' + (p.page || 1) + ':' + (p.total || 0) + ':' + (p.total_pages || 0));
     (d.tags || []).forEach(function(t) {
       parts.push('t' + t.id + ':' + t.tag_id + ':' + t.tag_path + ':' + (t.value || '') + ':' + t.category);
+    });
+    (d.pending_suggestions || []).forEach(function(s) {
+      parts.push('s' + s.suggestion_id + ':' + (s.review_status || '') + ':' +
+        s.final_category_name + ':' + s.category_name + ':' + s.final_tag_name + ':' + s.tag_name + ':' +
+        (s.final_value || '') + ':' + (s.tag_value || '') + ':' +
+        (s.matched_tag_path || '') + ':' + (s.matched_tag_id || 0));
     });
     return parts.join('|');
   }
@@ -48,6 +54,7 @@ document.addEventListener('alpine:init', function() {
       stageMeta: '',
       recommend: !!isRecommend,
       aiWorking: false,
+      aiReviewBusy: false,
       aiSub: null,
       /* 舞台媒体的解码完成标记：模板用 @load 置 true，换文件时清零重播淡入。 */
       stageLoaded: false,
@@ -366,13 +373,71 @@ document.addEventListener('alpine:init', function() {
           var mine = (d.skipped || []).filter(function(s) { return s.path === f.path; });
           if (mine.length > 0) { showToast('已跳过: ' + (mine[0].reason || '未知原因'), 'error'); return; }
           showToast(d.msg || '已加入队列', 'success');
-          // 乐观更新，照 toggleTagDone 的写法；详情页是 pushState 导航，不能整页刷新
+          // 乐观更新，照 toggleTagDone 的写法；详情页是 pushState 导航，不能整页刷新。
+          // 重跑会丢弃旧建议：待审区先清空，SSE 到达后以服务端为准。
+          if (this.detail) this.detail.pending_suggestions = [];
           this.mirrorFileField(f, 'ai_status', 'running');
         } catch (e) {
           API.onError(e);
         } finally {
           this.aiWorking = false;
         }
+      },
+
+      /* ── AI 待审建议 ──
+         审核写操作复用 /api/ai/suggestions/{approve,reject}；成功后
+         reloadGroupsAndTags() 一次重取同时刷新待审区、已有标签、头部徽章
+         与左侧目录树行。 */
+      pendingSuggestions: function() {
+        return (this.detail && this.detail.pending_suggestions) || [];
+      },
+
+      isDefaultGroupActive: function() {
+        var groups = (this.detail && this.detail.groups) || [];
+        for (var i = 0; i < groups.length; i++) {
+          if (groups[i].id === this.currentGroupID) return !!groups[i].is_default;
+        }
+        return false;
+      },
+
+      postSuggestionReview: async function(ids, kind) {
+        if (this.aiReviewBusy || !ids.length) return;
+        var approve = kind === 'approve';
+        var params = new URLSearchParams();
+        ids.forEach(function(id) { params.append('ids', id); });
+        this.aiReviewBusy = true;
+        try {
+          var d = await API.post('/api/ai/suggestions/' + (approve ? 'approve' : 'reject'), params);
+          if (!reportResult(d,
+              approve ? '已通过 ' + ids.length + ' 条建议' : '已拒绝 ' + ids.length + ' 条建议',
+              approve ? '通过失败' : '拒绝失败')) return;
+          reportAiFailures(d.failures || []);
+          this.reloadGroupsAndTags();
+        } catch (e) {
+          API.onError(e);
+        } finally {
+          this.aiReviewBusy = false;
+        }
+      },
+
+      reviewSuggestion: function(id, kind) {
+        return this.postSuggestionReview([id], kind);
+      },
+
+      /* 全部通过直接提交；全部拒绝不可逆，先弹确认防误清。 */
+      reviewAllSuggestions: function(kind) {
+        var ids = this.pendingSuggestions().map(function(s) { return s.suggestion_id; });
+        if (!ids.length) return;
+        if (kind !== 'reject') { this.postSuggestionReview(ids, kind); return; }
+        var self = this;
+        showConfirm('拒绝该文件的 ' + ids.length + ' 条待审建议？', function() {
+          self.postSuggestionReview(ids, 'reject');
+        }, null, '', { title: '全部拒绝', confirmText: '全部拒绝' });
+      },
+
+      editPendingSuggestion: function(item) {
+        var self = this;
+        openSuggestionEditModal(item, this.allTags, function() { self.reloadGroupsAndTags(); });
       },
 
       /* ── Tag adding ── */

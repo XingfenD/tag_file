@@ -95,6 +95,12 @@
     .table-wrap table tbody td .tag {
       white-space: normal; overflow-wrap: anywhere; max-width: 100%;
     }
+
+    /* 操作列同步放开 nowrap：按钮组右对齐、放不下时换行 */
+    .table-wrap table tbody td.col-actions { white-space: normal; }
+    .table-wrap table tbody td.col-actions .decision-group {
+      flex-wrap: wrap; justify-content: flex-end;
+    }
   }
 
   /* ── 待审建议：外层卡片内的文件分组块（分区层级，不叠加玻璃面板） ── */

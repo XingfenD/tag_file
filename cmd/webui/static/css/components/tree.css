@@ -198,7 +198,7 @@
   }
 
   .tag-tree-row-main {
-    display: flex; align-items: center; gap: 8px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
     padding: 4px 6px; font-size: var(--text-md);
     border-radius: var(--radius-sm);
     transition: background var(--transition);
@@ -208,6 +208,7 @@
   .tag-tree-row-main .tree-actions {
     opacity: 0; transition: opacity var(--transition-fast);
     display: inline-flex; gap: 2px; align-items: center; flex-shrink: 0;
+    margin-left: auto;
   }
   .tag-tree-row-main:hover .tree-actions { opacity: 1; }
   /* 抓手平时淡淡地在，悬停才完全显形——拖拽是可发现的动作，不是隐藏动作。 */

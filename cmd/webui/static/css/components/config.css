@@ -75,7 +75,7 @@
     /* overflow 只在过渡进行中被打开（.clipping，由 transitionrun/end 事件驱动）：
        常驻 hidden 会把条件字段的下拉列表（.dropdown 绝对定位 top:100%）剪断在
        行界处。静止展开态必须 visible，折叠动画的 220ms 里才需要裁剪。 */
-    overflow: visible; min-height: 0;
+    overflow: visible; min-height: 0; min-width: 0;
     padding-top: 14px;
     transition: padding-top var(--transition);
   }
@@ -143,7 +143,7 @@
 
   /* ── Group footer (save) ── */
   .config-group-footer {
-    display: flex; align-items: center; gap: 12px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
     margin-top: 14px;
   }
   .config-group-block-hint { font-size: var(--text-sm); color: var(--danger); }

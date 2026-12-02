@@ -263,6 +263,52 @@
   }
   .ft-value .inline-edit-input.editing:focus { box-shadow: 0 0 0 2px var(--accent-glow); }
 
+  /* ── AI 待审分区 ──
+     内嵌在 .tag-list 顶部、与已有标签共用滚动区；行沿用 .ft-row 双行紧凑
+     排版，细分隔线把两段分开。无待审建议时模板整块不渲染。 */
+  .ai-sug-section {
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ai-sug-head {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 2px 0 6px;
+  }
+
+  .ai-sug-title {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--font-serif); font-size: var(--text-sm); font-weight: 500; color: var(--ink);
+  }
+
+  .ai-sug-hint {
+    margin: 0 0 4px;
+    font-size: var(--text-2xs);
+    color: var(--warning);
+  }
+
+  .ai-sug-tag { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .ai-sug-name {
+    font-size: var(--text-sm); font-weight: 500; color: var(--ink);
+    overflow-wrap: anywhere; min-width: 0;
+  }
+
+  /* 面板宽度固定，副行允许换行、分类名可收缩省略，决策按钮不会被裁出面板 */
+  .ai-sug-row .ft-row-sub { flex-wrap: wrap; }
+  .ai-sug-row .ft-cat {
+    min-width: 0; flex-shrink: 1;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .ai-sug-row .decision-group { margin-left: auto; flex-shrink: 0; }
+  .ai-sug-value {
+    font-size: var(--text-xs); color: var(--accent);
+    max-width: 32%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
   .tag-panel .pagination { margin: 12px auto 4px; }
   .tag-panel > .empty { padding: 32px 16px; }
 
