@@ -2,6 +2,32 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.6.2] - 2026-12-03
+
+### Changed / 变更
+
+- Enlarged directory progress rings to 20px with a 10px core dot that supports two- and three-way color splits when multiple AI states coexist in a subtree.
+- 目录完成度进度环放大至 20px、环心放大至 10px，并在子树同时存在多种 AI 状态时支持双色/三色拼色。
+
+## [6.6.1] - 2026-12-03
+
+### Changed / 变更
+
+- Directory rows in the file tree now show a 15px completion ring with an inner AI-status dot and a compact ratio, reusing the hover glass tooltip; file status dots are unified at 15px with dark embedded counts.
+- 文件树目录行改为 15px 完成度进度环（环心聚合子树 AI 状态点）与紧凑完成比例，并复用悬停玻璃气泡；文件状态圆点统一为 15px 并采用黑色内嵌数字。
+
+## [6.6.0] - 2026-12-03
+
+### Changed / 变更
+
+- The file tree replaces its text status pills with compact color-split status dots that embed the tag count and show a detail tooltip.
+- 文件树用紧凑的拼色状态圆点替代文字状态胶囊，圆点内嵌标签数并带详情气泡。
+
+### Fixed / 修复
+
+- The file groups page back link resolves to the file detail URL again.
+- 文件标签组页的「返回文件详情」链接恢复跳转。
+
 ## [6.5.5] - 2026-12-02
 
 ### Fixed / 修复

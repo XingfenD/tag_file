@@ -416,3 +416,37 @@ func TestFilePageHasNoScanOrRail(t *testing.T) {
 	}
 	walk(doc)
 }
+
+// Alpine 表达式只有在 x-data 作用域内才求值：页头链接若落在作用域外，
+// detailLink() 得到 undefined，链接静默失效。
+func TestFileGroupsBackLinkInsideAlpineScope(t *testing.T) {
+	doc := parseHTML(t, "file_groups", renderPageContent(t, "file_groups"))
+
+	var link *html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "a" {
+			for _, a := range n.Attr {
+				if a.Key == ":href" && strings.Contains(a.Val, "detailLink()") {
+					link = n
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	if link == nil {
+		t.Fatal("file_groups: no back link bound to detailLink()")
+	}
+
+	for p := link.Parent; p != nil; p = p.Parent {
+		for _, a := range p.Attr {
+			if a.Key == "x-data" && strings.Contains(a.Val, "fileGroupsPage") {
+				return
+			}
+		}
+	}
+	t.Fatal("file_groups: detailLink() back link is outside the fileGroupsPage scope")
+}

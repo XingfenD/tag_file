@@ -104,16 +104,13 @@ document.addEventListener('alpine:init', function() {
         var filter = this.currentFilter();
         function nodeHtml(n, depth) {
           if (!n.is_dir) return treeNodeMatches(n, filter) ? self.fileRowHtml(n) : '';
-          var badge = n.tag_cnt > 0 ? '<span class="badge" style="margin-left:4px">' + n.tag_cnt + '</span>' : '';
-          var counts = (typeof n.file_count === 'number')
-            ? '<span class="tree-count"><span class="tree-count-done">' + iconHtml('check') + (n.done_count || 0) + '</span>/' + n.file_count + '</span>'
-            : '';
           var childHtml = n.children ? n.children.map(function(c) { return nodeHtml(c, depth + 1); }).filter(Boolean) : [];
           if (filter !== 'all' && childHtml.length === 0) return '';
           var children = childHtml.length ? '<div class="tree-children">' + childHtml.join('') + '</div>' : '';
           return '<details class="tree-dir" data-tree-path="' + escHtml(n.path || '') + '" style="--td:' + depth + '">' +
             '<summary class="tree-summary"><span class="tree-caret">' + iconHtml('chevron-right') + '</span>' +
-            '<span class="tree-dir-name">' + escHtml(n.name) + '</span>/ ' + badge + counts + '</summary>' +
+            '<span class="tree-dir-name">' + escHtml(n.name) + '/</span>' +
+            self.dirStatusHtml(n) + '</summary>' +
             children + '</details>';
         }
         this.$nextTick(function() { self.afterRender(); });
@@ -139,24 +136,134 @@ document.addEventListener('alpine:init', function() {
           ((n.indexed && this.isAiMedia(n.name))
             ? '<input type="checkbox" data-ai-pick="1" data-path="' + escHtml(n.path || '') + '" title="选中后可批量识别">'
             : '') + '</span>' : '';
-        var done = (n.indexed && n.tag_done) ? '<span class="tree-status tree-status-yes">已完成</span>' : '';
-        var ai = this.aiBadgeHtml(n.ai_status);
-        var cnt = (n.indexed && n.tag_cnt > 0) ? '<span class="badge">' + n.tag_cnt + '</span>' : '';
-        var unindexed = n.indexed ? '' : '<span class="tree-status tree-status-no">未索引</span>';
+        var ind = this.fileStatusHtml(n);
         return '<div class="' + cls + '" data-file-path="' + escHtml(n.path || '') + '">' +
           pick +
           '<span class="tree-icon">' + icon + '</span>' +
           '<span class="tree-name">' + nameHtml + '</span>' +
-          done + ai + cnt +
+          ind +
           '<span class="tree-size">' + formatSize(n.file_size || 0) + '</span>' +
-          unindexed + '</div>';
+          '</div>';
       },
 
-      /* ── AI 徽章 ── 映射只在 core/utils.js 的 AI_STATUS_META 里有一份。 */
-      aiBadgeHtml: function(status) {
-        var meta = aiStatusMeta(status);
-        if (!meta) return '';
-        return '<span class="tree-status ' + meta.badgeClass + '">' + escHtml(meta.label) + '</span>';
+      /* ── 文件状态指示器（拼色圆点内嵌标签数）──
+         未索引：灰空心环；已完成：绿；待审：黄；识别中：青脉冲；识别失败：红。
+         两项状态共存时 135° 双拼色；tag_cnt > 0 时放大圆点并将等宽数字嵌入其中。 */
+      fileStatusHtml: function(n) {
+        var states = [];
+        if (!n.indexed) {
+          states.push({ kind: 'unindexed', color: 'var(--ink-muted)', label: '未索引', hollow: true });
+        } else {
+          if (n.tag_done) states.push({ kind: 'done', color: 'var(--success)', label: '已完成打标' });
+          if (n.ai_status === 'pending') states.push({ kind: 'pending', color: 'var(--warning)', label: '有待审 AI 建议' });
+          else if (n.ai_status === 'running') states.push({ kind: 'running', color: 'var(--accent)', label: 'AI 识别中', pulse: true });
+          else if (n.ai_status === 'failed') states.push({ kind: 'failed', color: 'var(--danger)', label: 'AI 识别失败' });
+        }
+        var tagCnt = n.indexed ? (Number(n.tag_cnt) || 0) : 0;
+        if (states.length === 0 && tagCnt === 0) return '';
+
+        var dCls = 'tree-dot';
+        var dStyle = '';
+        if (states.length === 0) {
+          dCls += ' tree-dot-plain';
+        } else if (states.length === 1) {
+          var s = states[0];
+          if (s.hollow) dCls += ' tree-dot-hollow';
+          else dStyle = ' style="--dot-c1:' + s.color + '"';
+          if (s.pulse) dCls += ' tree-dot-pulse';
+        } else {
+          dCls += ' tree-dot-split';
+          if (states[0].pulse || states[1].pulse) dCls += ' tree-dot-pulse';
+          dStyle = ' style="--dot-c1:' + states[0].color + ';--dot-c2:' + states[1].color + '"';
+        }
+
+        var inner = tagCnt > 0 ? '<span class="tree-tag-num">' + tagCnt + '</span>' : '';
+        var dotHtml = '<span class="' + dCls + '"' + dStyle + '>' + inner + '</span>';
+
+        var tipParts = states.map(function(it) { return it.kind + ':' + it.label; });
+        var labels = states.map(function(it) { return it.label; });
+        if (tagCnt > 0) {
+          tipParts.push('tags:已贴 ' + tagCnt + ' 个标签');
+          labels.push('已贴 ' + tagCnt + ' 个标签');
+        }
+        var labelText = labels.join(' · ');
+        return '<span class="tree-ind" tabindex="0" role="img" aria-label="' + escHtml(labelText) +
+          '" data-tree-tip="' + escHtml(tipParts.join('|')) + '">' + dotHtml + '</span>';
+      },
+
+      /* ── 目录聚合状态（15px 环形进度点 + 轻等宽比例）──
+         环弧度反映子树已完成比例；环心 5px 色点聚合子树 AI 活跃态（失败 > 识别中 > 待审）；
+         累计标签数与明细收进悬停玻璃气泡，行内只保留进度环与 done/total。 */
+      dirStatusHtml: function(n) {
+        var hasFiles = typeof n.file_count === 'number';
+        var total = hasFiles ? Math.max(0, Number(n.file_count) || 0) : 0;
+        var done = Math.max(0, Number(n.done_count) || 0);
+        var tagCnt = Math.max(0, Number(n.tag_cnt) || 0);
+        var ai = { pending: 0, running: 0, failed: 0 };
+        (function walk(list) {
+          (list || []).forEach(function(c) {
+            if (c.is_dir) { walk(c.children); return; }
+            if (!c.indexed) return;
+            if (c.ai_status === 'pending') ai.pending++;
+            else if (c.ai_status === 'running') ai.running++;
+            else if (c.ai_status === 'failed') ai.failed++;
+          });
+        })(n.children);
+        if (!hasFiles && tagCnt === 0 && !ai.pending && !ai.running && !ai.failed) return '';
+
+        var pct = total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0;
+        var allDone = total > 0 && done >= total;
+        var coreStates = [];
+        if (ai.failed > 0) coreStates.push({ color: 'var(--danger)' });
+        if (ai.running > 0) coreStates.push({ color: 'var(--accent)', pulse: true });
+        if (ai.pending > 0) coreStates.push({ color: 'var(--warning)' });
+
+        var coreHtml = '';
+        if (coreStates.length === 1) {
+          coreHtml = '<span class="tree-dir-core' + (coreStates[0].pulse ? ' tree-dot-pulse' : '') +
+            '" style="--core-c1:' + coreStates[0].color + '"></span>';
+        } else if (coreStates.length === 2) {
+          var p2 = coreStates[0].pulse || coreStates[1].pulse;
+          coreHtml = '<span class="tree-dir-core tree-dir-core-split' + (p2 ? ' tree-dot-pulse' : '') +
+            '" style="--core-c1:' + coreStates[0].color + ';--core-c2:' + coreStates[1].color + '"></span>';
+        } else if (coreStates.length >= 3) {
+          var p3 = coreStates[0].pulse || coreStates[1].pulse || coreStates[2].pulse;
+          coreHtml = '<span class="tree-dir-core tree-dir-core-tri' + (p3 ? ' tree-dot-pulse' : '') +
+            '" style="--core-c1:' + coreStates[0].color + ';--core-c2:' + coreStates[1].color +
+            ';--core-c3:' + coreStates[2].color + '"></span>';
+        }
+
+        var ringHtml = '<span class="tree-dir-ring' + (allDone ? ' is-done' : '') +
+          '" style="--pct:' + pct + '%">' + coreHtml + '</span>';
+        var ratioHtml = hasFiles
+          ? '<span class="tree-dir-ratio' + (allDone ? ' is-done' : '') + '">' + done + '/' + total + '</span>'
+          : '';
+
+        var tipParts = [];
+        var labels = [];
+        if (hasFiles) {
+          var doneText = '已完成 ' + done + ' / ' + total + ' 个文件';
+          tipParts.push('done:' + doneText);
+          labels.push(doneText);
+        }
+        if (ai.pending > 0) {
+          tipParts.push('pending:' + ai.pending + ' 个文件有待审 AI 建议');
+          labels.push(ai.pending + ' 个待审');
+        }
+        if (ai.running > 0) {
+          tipParts.push('running:' + ai.running + ' 个文件正在 AI 识别');
+          labels.push(ai.running + ' 个识别中');
+        }
+        if (ai.failed > 0) {
+          tipParts.push('failed:' + ai.failed + ' 个文件识别失败');
+          labels.push(ai.failed + ' 个失败');
+        }
+        if (tagCnt > 0) {
+          tipParts.push('tags:累计 ' + tagCnt + ' 个标签');
+          labels.push('累计 ' + tagCnt + ' 个标签');
+        }
+        return '<span class="tree-ind tree-dir-ind" role="img" aria-label="' + escHtml(labels.join(' · ')) +
+          '" data-tree-tip="' + escHtml(tipParts.join('|')) + '">' + ringHtml + ratioHtml + '</span>';
       },
 
       /* 扩展名白名单与 internal/service/ai/media.go 的 IsMediaFile 一致。 */
@@ -177,6 +284,7 @@ document.addEventListener('alpine:init', function() {
           this.syncPicks(container);
         }
         this.bindNavEvents(container);
+        this.bindTipEvents(container);
         var self = this;
         container.querySelectorAll('.tree-dir[data-tree-path]').forEach(function(el) {
           var dirPath = el.getAttribute('data-tree-path');
@@ -231,6 +339,43 @@ document.addEventListener('alpine:init', function() {
           var row = a.closest('.tree-file');
           cfg.onFileClick({ path: row ? row.getAttribute('data-file-path') : '', name: a.textContent });
         });
+      },
+
+      /* 单实例 fixed 玻璃气泡：挂在 body 上，不被侧栏/文件树 overflow 裁切。 */
+      bindTipEvents: function(container) {
+        if (container.dataset.tipBound === '1') return;
+        container.dataset.tipBound = '1';
+        var activeTarget = null;
+        container.addEventListener('mouseover', function(e) {
+          var ind = e.target.closest('.tree-ind[data-tree-tip]');
+          if (!ind || ind === activeTarget) return;
+          activeTarget = ind;
+          showTreeTip(ind);
+        });
+        container.addEventListener('mouseout', function(e) {
+          if (!activeTarget) return;
+          var next = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('.tree-ind[data-tree-tip]') : null;
+          if (next === activeTarget) return;
+          activeTarget = null;
+          hideTreeTip();
+        });
+        container.addEventListener('focusin', function(e) {
+          var ind = e.target.closest('.tree-ind[data-tree-tip]');
+          if (!ind) return;
+          activeTarget = ind;
+          showTreeTip(ind);
+        });
+        container.addEventListener('focusout', function() {
+          activeTarget = null;
+          hideTreeTip();
+        });
+        var scrollHost = container.closest('.dir-section, #file-tree');
+        if (scrollHost && scrollHost.dataset.tipScrollBound !== '1') {
+          scrollHost.dataset.tipScrollBound = '1';
+          scrollHost.addEventListener('scroll', function() {
+            if (activeTarget) { activeTarget = null; hideTreeTip(); }
+          }, { passive: true });
+        }
       },
 
       /* ── 工作台侧：定位当前文件 ──
@@ -432,5 +577,64 @@ document.addEventListener('alpine:init', function() {
   function hasLazy(detailsEl) {
     var c = detailsEl.querySelector('.tree-children');
     return !!(c && c.dataset.lazyHtml === '1');
+  }
+
+  var TREE_TIP_COLORS = {
+    done: 'var(--success)',
+    pending: 'var(--warning)',
+    running: 'var(--accent)',
+    failed: 'var(--danger)',
+    unindexed: 'var(--ink-muted)'
+  };
+
+  var tipEl = null;
+  function ensureTreeTip() {
+    if (tipEl) return tipEl;
+    tipEl = document.createElement('div');
+    tipEl.className = 'tree-tip';
+    tipEl.setAttribute('role', 'tooltip');
+    tipEl.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(tipEl);
+    return tipEl;
+  }
+
+  function showTreeTip(target) {
+    var raw = target.getAttribute('data-tree-tip');
+    if (!raw) return;
+    var el = ensureTreeTip();
+    var rows = raw.split('|').map(function(part) {
+      var idx = part.indexOf(':');
+      var kind = idx >= 0 ? part.slice(0, idx) : '';
+      var text = idx >= 0 ? part.slice(idx + 1) : part;
+      var dot = '';
+      if (kind === 'unindexed') {
+        dot = '<span class="tree-tip-dot tree-tip-dot-hollow"></span>';
+      } else if (TREE_TIP_COLORS[kind]) {
+        dot = '<span class="tree-tip-dot" style="background:' + TREE_TIP_COLORS[kind] + '"></span>';
+      } else if (kind === 'tags') {
+        dot = '<span class="tree-tip-hash">#</span>';
+      }
+      return '<div class="tree-tip-row">' + dot + '<span>' + escHtml(text) + '</span></div>';
+    }).join('');
+    el.innerHTML = rows;
+    el.classList.add('is-open');
+    el.setAttribute('aria-hidden', 'false');
+
+    var rect = target.getBoundingClientRect();
+    var tipRect = el.getBoundingClientRect();
+    var top = rect.top - tipRect.height - 8;
+    if (top < 8) top = rect.bottom + 8;
+    var left = rect.left + rect.width / 2 - tipRect.width / 2;
+    var maxLeft = (window.innerWidth || 0) - tipRect.width - 8;
+    if (maxLeft > 8) left = Math.min(Math.max(8, left), maxLeft);
+    else left = 8;
+    el.style.top = Math.round(top) + 'px';
+    el.style.left = Math.round(left) + 'px';
+  }
+
+  function hideTreeTip() {
+    if (!tipEl) return;
+    tipEl.classList.remove('is-open');
+    tipEl.setAttribute('aria-hidden', 'true');
   }
 });
