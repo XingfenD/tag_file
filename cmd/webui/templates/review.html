@@ -77,24 +77,17 @@
                 <button type="button" :class="{active: sugFilter === 'reuse'}" @click="setSugFilter('reuse')">仅复用</button>
                 <button type="button" :class="{active: sugFilter === 'new'}" @click="setSugFilter('new')">仅新词</button>
             </div>
-            <span class="text-muted fs-xs" x-text="'本页 ' + filteredSuggestions().length + ' 条，已选 ' + selected.length + ' 条'"></span>
+            <label class="checkbox-label"><input type="checkbox" id="ai-select-all" data-action="select-all" :checked="allSelected()"> 全选</label>
+            <span class="text-muted fs-xs" x-text="'本页 ' + visibleGroups().length + ' 个文件、' + suggestions.length + ' 条建议，已选 ' + selected.length + ' 条'"></span>
             <button type="button" class="btn btn-primary btn-sm" id="ai-approve-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('approve')">批量通过</button>
             <button type="button" class="btn btn-danger btn-sm" id="ai-reject-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('reject')">批量拒绝</button>
         </div>
     </div>
 
-    <div class="table-wrap" id="ai-sug-table" x-show="filteredSuggestions().length > 0">
-        <table>
-            <thead><tr>
-                <th class="col-w-32"><input type="checkbox" id="ai-select-all" data-action="select-all" :checked="allSelected()"></th>
-                <th>文件</th><th>分类</th><th>标签</th><th>值</th><th>识别匹配</th><th class="col-w-70">操作</th>
-            </tr></thead>
-            <tbody id="ai-sug-tbody" x-html="sugRowsHtml()"></tbody>
-        </table>
-    </div>
+    <div id="ai-sug-groups" x-show="visibleGroups().length > 0" x-html="sugGroupsHtml()"></div>
 
     <div id="ai-sug-loading" class="loading-hint" x-show="sugLoading">加载中...</div>
-    <div id="ai-sug-empty" x-show="!sugLoading && filteredSuggestions().length === 0">
+    <div id="ai-sug-empty" x-show="!sugLoading && visibleGroups().length === 0">
         {{template "empty" (dict "Text" "暂无待审建议" "Icon" "tag" "Hint" "换个过滤条件，或先在「发起识别」里提交任务")}}
     </div>
 

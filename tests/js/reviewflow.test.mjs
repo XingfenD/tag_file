@@ -38,7 +38,7 @@ test('range selection covers both ends and survives direction', () => {
 
 test('shift-click extends the selection from the last toggled row', () => {
   const { obj } = loadReviewPage();
-  obj.suggestions = [sug(1), sug(2), sug(3), sug(4)];
+  obj.sugGroups = [{ file_id: 1, file_path: 'a.jpg', suggestions: [sug(1), sug(2), sug(3), sug(4)] }];
   obj.selected = [];
   obj.lastToggledId = 0;
 
@@ -48,17 +48,78 @@ test('shift-click extends the selection from the last toggled row', () => {
   assert.deepEqual(obj.selected.slice().sort(), [2, 3, 4]);
 });
 
-test('the reuse/new filter narrows rows and the selectable ids', () => {
-  const { obj } = loadReviewPage();
-  obj.suggestions = [sug(1, true), sug(2, false), sug(3, true)];
+test('setSugFilter resets page, clears selection and fetches with match param', async () => {
+  const urls = [];
+  const { obj } = loadReviewPage({
+    API: {
+      get: async (url) => {
+        urls.push(url);
+        return { ok: true, groups: [], pagination: { page: 1, total: 0, total_pages: 0 } };
+      },
+    },
+  });
+  obj.sugPage = 3;
+  obj.selected = [1, 2];
 
-  obj.sugFilter = 'reuse';
-  assert.deepEqual(obj.filteredSuggestions().map((s) => s.suggestion_id), [1, 3]);
-  obj.sugFilter = 'new';
-  assert.deepEqual(obj.filteredSuggestions().map((s) => s.suggestion_id), [2]);
-  obj.sugFilter = 'all';
-  assert.equal(obj.filteredSuggestions().length, 3);
-  assert.deepEqual(obj.sugIds(), [1, 2, 3]);
+  await obj.setSugFilter('reuse');
+
+  assert.equal(obj.sugPage, 1);
+  assert.deepEqual(obj.selected, []);
+  assert.equal(urls[0], '/api/ai/suggestions?group_by=file&page=1&match=reuse');
+});
+
+test('sugIds follows the grouped render order so shift selection stays contiguous', () => {
+  const { obj } = loadReviewPage();
+  obj.sugGroups = [
+    { file_id: 1, file_path: 'a.jpg', suggestions: [sug(1), sug(10)] },
+    { file_id: 2, file_path: 'b.jpg', suggestions: [{ ...sug(2), file_id: 2 }, { ...sug(3), file_id: 2 }] },
+  ];
+  assert.deepEqual(obj.sugIds(), [1, 10, 2, 3]);
+});
+
+test('toggleFile selects and clears every suggestion in one file', () => {
+  const { obj } = loadReviewPage();
+  obj.sugGroups = [
+    { file_id: 1, file_path: 'a.jpg', suggestions: [sug(1), sug(2)] },
+    { file_id: 2, file_path: 'b.jpg', suggestions: [{ ...sug(3), file_id: 2, file_path: 'b.jpg' }] },
+  ];
+  obj.selected = [];
+
+  obj.toggleFile(1, true);
+  assert.deepEqual(obj.selected.slice().sort(), [1, 2]);
+  assert.equal(obj.fileAllSelected(obj.visibleGroups()[0]), true);
+
+  obj.toggleFile(1, false);
+  assert.deepEqual(obj.selected, []);
+});
+
+test('grouped suggestion load flattens groups, drops empty groups and prunes stale selection', async () => {
+  const urls = [];
+  const { obj } = loadReviewPage({
+    API: {
+      get: async (url) => {
+        urls.push(url);
+        return {
+          ok: true,
+          groups: [
+            { file_id: 1, file_path: 'a.jpg', suggestions: [sug(1)] },
+            { file_id: 2, file_path: 'b.jpg', suggestions: [{ ...sug(2), file_id: 2, file_path: 'b.jpg' }] },
+            { file_id: 3, file_path: 'c.jpg', suggestions: [] },
+          ],
+          pagination: { page: 1, total: 3, total_pages: 1 },
+        };
+      },
+    },
+  });
+  obj.selected = [99];
+
+  await obj.loadSuggestions(false);
+
+  assert.equal(urls[0], '/api/ai/suggestions?group_by=file&page=1');
+  assert.deepEqual(obj.sugGroups.map((g) => g.file_id), [1, 2, 3]);
+  assert.deepEqual(obj.suggestions.map((s) => s.suggestion_id), [1, 2]);
+  assert.deepEqual(obj.visibleGroups().map((g) => g.file_id), [1, 2]); // 空组不渲染
+  assert.deepEqual(obj.selected, []);
 });
 
 test('a single-row approve posts only that id and refreshes', async () => {
