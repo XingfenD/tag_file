@@ -130,15 +130,27 @@
   .decision-btn--neutral:hover:not(:disabled) {
     background: var(--glass-bg-strong); border-color: var(--glass-border-hover); color: var(--ink);
   }
-  .decision-btn--ghost-approve, .decision-btn--ghost-danger, .decision-btn--ghost {
-    background: transparent; border-color: transparent; min-width: 48px;
+  .decision-btn--soft-approve, .decision-btn--soft-danger, .decision-btn--soft {
+    min-width: 48px;
+    background: var(--glass-bg);
+    border-color: var(--glass-border);
+    backdrop-filter: blur(var(--glass-blur-sm));
+    -webkit-backdrop-filter: blur(var(--glass-blur-sm));
   }
-  .decision-btn--ghost-approve { color: var(--accent); }
-  .decision-btn--ghost-approve:hover:not(:disabled) { background: var(--accent-bg); }
-  .decision-btn--ghost-danger { color: var(--danger); }
-  .decision-btn--ghost-danger:hover:not(:disabled) { background: var(--danger-bg); }
-  .decision-btn--ghost { color: var(--ink-muted); }
-  .decision-btn--ghost:hover:not(:disabled) { background: var(--glass-bg); color: var(--ink); }
+  .decision-btn--soft-approve { color: var(--accent); }
+  .decision-btn--soft-approve:hover:not(:disabled) {
+    background: var(--accent-bg);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--glass-border));
+  }
+  .decision-btn--soft-danger { color: var(--danger); }
+  .decision-btn--soft-danger:hover:not(:disabled) {
+    background: var(--danger-bg);
+    border-color: color-mix(in srgb, var(--danger) 35%, var(--glass-border));
+  }
+  .decision-btn--soft { color: var(--ink-light); }
+  .decision-btn--soft:hover:not(:disabled) {
+    background: var(--glass-bg-strong); border-color: var(--glass-border-hover); color: var(--ink);
+  }
 
   .decision-btn--sm {
     min-width: 48px; height: 28px; padding: 0 10px;

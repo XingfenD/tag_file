@@ -147,8 +147,8 @@ test('pagerPages keeps first, last and the current neighbourhood', () => {
 
 test('decisionButtonHtml emits the shared decision classes and attrs', () => {
   const s = loadCore(['utils.js']);
-  const html = s.decisionButtonHtml('ghost-danger', '拒绝', 'data-action="reject" data-id="7"');
-  assert.match(html, /^<button type="button" class="decision-btn decision-btn--ghost-danger decision-btn--sm"/);
+  const html = s.decisionButtonHtml('soft-danger', '拒绝', 'data-action="reject" data-id="7"');
+  assert.match(html, /^<button type="button" class="decision-btn decision-btn--soft-danger decision-btn--sm"/);
   assert.match(html, /data-action="reject"/);
   assert.match(html, /data-id="7"/);
   assert.match(html, />拒绝<\/button>$/);

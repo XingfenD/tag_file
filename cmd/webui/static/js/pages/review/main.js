@@ -511,9 +511,9 @@ document.addEventListener('alpine:init', function() {
           '<td data-label="值">' + this.valueCell(s.final_value, s.tag_value) + '</td>' +
           '<td data-label="识别匹配">' + matchCell + '</td>' +
           '<td class="col-actions" data-label="操作"><span class="decision-group">' +
-            decisionButtonHtml('ghost-approve', '通过', 'data-action="approve-one" data-id="' + escHtml(id) + '"') +
-            decisionButtonHtml('ghost-danger', '拒绝', 'data-action="reject-one" data-id="' + escHtml(id) + '"') +
-            decisionButtonHtml('ghost', '编辑', 'data-action="edit" data-id="' + escHtml(id) + '"') +
+            decisionButtonHtml('soft-approve', '通过', 'data-action="approve-one" data-id="' + escHtml(id) + '"') +
+            decisionButtonHtml('soft-danger', '拒绝', 'data-action="reject-one" data-id="' + escHtml(id) + '"') +
+            decisionButtonHtml('soft', '编辑', 'data-action="edit" data-id="' + escHtml(id) + '"') +
           '</span></td>' +
           '</tr>';
       },
