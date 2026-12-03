@@ -35,14 +35,9 @@ func TestResolveTagID(t *testing.T) {
 	if _, err := a.Tag.AddTag("动物", "暖色", "", "猫科"); err != nil {
 		t.Fatalf("add nested 1: %v", err)
 	}
-	c2, err := a.Tag.AddTag("动物", "长颈鹿", "", "")
-	if err != nil {
-		t.Fatalf("add root 2: %v", err)
-	}
 	if _, err := a.Tag.AddTag("颜色", "暖色", "", ""); err != nil {
 		t.Fatalf("add root-ish 暖色(颜色): %v", err)
 	}
-	_ = c2
 
 	// 「暖色」在动物(嵌套)与颜色(根)各一 → 多匹配。
 	_, err = a.Tag.ResolveTagID("暖色")

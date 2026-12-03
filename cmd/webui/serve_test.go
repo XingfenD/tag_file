@@ -77,12 +77,8 @@ func TestServeReportsListenFailureAndStopsWorker(t *testing.T) {
 	}
 }
 
-// A live long-poll (SSE) connection must not delay shutdown: the server's
-// BaseContext ties request contexts to the signal context, so cancelling it
-
 // A long-lived SSE handler blocks Shutdown until its request context ends.
-// Binding the server's BaseContext to ctx makes cancellation unblock it at once
-// instead of waiting out shutdownTimeout.
+// Binding the server's BaseContext to ctx makes cancellation unblock it at once.
 func TestServe_CancelsActiveSSEOnShutdown(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -124,6 +120,3 @@ func TestServe_CancelsActiveSSEOnShutdown(t *testing.T) {
 		t.Fatal("serve did not return within 1s; an active SSE request kept Shutdown waiting")
 	}
 }
-
-// A long-lived SSE handler blocks Shutdown until its request context ends.
-// Binding the server's BaseContext to ctx makes cancellation unblock it at once

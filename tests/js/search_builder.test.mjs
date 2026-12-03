@@ -1,12 +1,6 @@
 import test from 'node:test';
-import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import assert from 'node:assert/strict';
+import { mountAlpine } from './helpers.mjs';
 
 // The query-builder skeletons come from the two <template> prototypes rendered
 // by search.html; these fixtures stand in for them in the sandbox.
@@ -18,25 +12,18 @@ const PROTOS = {
     '<div class="select-menu __WIDTH_CLASS__" data-path="__PATH__" data-field="__FIELD__" x-data="selectMenu({ __CFG_EXPR__ })"></div>',
 };
 
-function loadSearchPage() {
-  const listeners = {};
-  const sandbox = loadCore(['utils.js'], {
-    document: {
-      addEventListener: (evt, fn) => { listeners[evt] = fn; },
-      getElementById: (id) => (PROTOS[id] ? { innerHTML: PROTOS[id] } : null),
+function loadSearchPage(extra = {}) {
+  const { obj, sandbox } = mountAlpine('pages/search/main.js', 'searchPage', {
+    core: ['utils.js'],
+    stubs: {
+      document: {
+        getElementById: (id) => (PROTOS[id] ? { innerHTML: PROTOS[id] } : null),
+      },
+      ...extra,
     },
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
   });
-  let factory = null;
-  sandbox.Alpine = { data: (name, fn) => { if (name === 'searchPage') factory = fn; } };
-  vm.runInContext(
-    readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/search/main.js'), 'utf8'),
-    sandbox,
-    { filename: 'search/main.js' },
-  );
-  listeners['alpine:init']();
-  return factory.call(Object.create(null));
+  obj._sandbox = sandbox;
+  return obj;
 }
 
 test('builderHtml gives every row its own path', () => {
@@ -141,4 +128,27 @@ test('builder rows clone the prototype and leave no placeholder behind', () => {
   assert.ok(html.includes('data-path="0"') && html.includes('data-field="value"'));
   assert.ok(html.includes('class="qb-val-input qb-val-name"'));
   assert.ok(html.includes("selectMenu({ options: () => unitOptions()"));
+});
+
+test('restoreFromUrl triggers one search request and queryToSummary renders OR and tag_value', () => {
+  const query = {
+    logic: 'or',
+    conditions: [
+      { type: 'filename', op: 'contains', value: 'cat' },
+      { type: 'tag_value', op: 'has', tag: '画师', value: 'A' },
+    ],
+  };
+  const win = { location: { search: '' } };
+  const obj = loadSearchPage({ window: win, URLSearchParams });
+  win.location.search = '?q=' + obj._sandbox.encodeSearchState({ query, view: 'grid' });
+
+  let searchCalls = 0;
+  obj.doSearch = () => { searchCalls++; };
+  obj.restoreFromUrl();
+  assert.equal(searchCalls, 1, 'restoreFromUrl must issue exactly one search');
+  assert.equal(obj.resultView, 'grid');
+
+  const summary = obj._sandbox.queryToSummary(query);
+  assert.ok(summary.includes(' OR '), 'OR group must join with OR: ' + summary);
+  assert.ok(summary.includes('画师') && summary.includes('A'), 'tag_value summary must include tag and value: ' + summary);
 });

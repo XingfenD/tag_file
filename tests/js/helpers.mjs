@@ -4,8 +4,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 /* 按序把指定脚本跑进一个 vm 沙箱并返回沙箱。顶层 function/var 声明自动
-   成为沙箱属性；缺省 stub 只提供脚本运行时才引用的浏览器全局
-   （API/showToast 由各测试注入）。 */
+   成为沙箱属性；缺省 stub 只提供脚本运行时才引用的浏览器全局。 */
 const STATIC_JS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../cmd/webui/static/js');
 
 function runScripts(files, base, stubs) {
@@ -32,28 +31,49 @@ export function loadPage(files, stubs = {}) {
   return runScripts(files, path.join(STATIC_JS, 'pages'), stubs);
 }
 
-/* 挂载单个 Alpine.data 组件：自动加载依赖的 core 脚本、拦截 alpine:init 与
-   Alpine.data 注册并返回实例化后的组件对象与沙箱。relPath 相对 static/js/。 */
-export function mountAlpine(relPath, componentName, { core = [], stubs = {}, args = [] } = {}) {
-  const listeners = {};
+/* 挂载一个或多个脚本并实例化指定 Alpine.data 组件（relPaths 支持单文件或数组）。
+   支持 Alpine.data / Alpine.store / Alpine.effect，返回 { obj, sandbox, stores, factories }。 */
+export function mountAlpine(relPaths, componentName, { core = [], stubs = {}, args = [] } = {}) {
+  const paths = Array.isArray(relPaths) ? relPaths : [relPaths];
+  const initListeners = [];
   const factories = {};
+  const stores = {};
+  const addListener = (evt, fn) => {
+    if (evt === 'alpine:init') initListeners.push(fn);
+  };
   const defaultDoc = {
-    addEventListener: (evt, fn) => { listeners[evt] = fn; },
+    addEventListener: addListener,
+    getElementById: () => null,
+    querySelector: () => null,
     querySelectorAll: () => [],
   };
   const doc = stubs.document
-    ? { ...defaultDoc, ...stubs.document, addEventListener: (evt, fn) => { listeners[evt] = fn; } }
+    ? { ...defaultDoc, ...stubs.document, addEventListener: addListener }
     : defaultDoc;
+  const alpine = {
+    data: (name, fn) => { factories[name] = fn; },
+    store: (name, val) => {
+      if (val !== undefined) stores[name] = val;
+      return stores[name];
+    },
+    effect: (fn) => { fn(); },
+    ...(stubs.Alpine || {}),
+  };
   const sandbox = loadCore(core, {
     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     ...stubs,
     document: doc,
-    Alpine: { data: (name, fn) => { factories[name] = fn; }, ...(stubs.Alpine || {}) },
+    Alpine: alpine,
   });
-  vm.runInContext(readFileSync(path.join(STATIC_JS, relPath), 'utf8'), sandbox, { filename: relPath });
-  if (listeners['alpine:init']) listeners['alpine:init']();
-  const factory = factories[componentName];
-  if (!factory) throw new Error(`Alpine component ${componentName} not registered by ${relPath}`);
-  return { obj: factory.apply(Object.create(null), args), sandbox };
+  for (const relPath of paths) {
+    vm.runInContext(readFileSync(path.join(STATIC_JS, relPath), 'utf8'), sandbox, { filename: relPath });
+  }
+  for (const fn of initListeners) fn();
+  const factory = componentName ? factories[componentName] : null;
+  if (componentName && !factory) {
+    throw new Error(`Alpine component ${componentName} not registered by ${paths.join(', ')}`);
+  }
+  const obj = factory ? factory.apply(Object.create(null), args) : null;
+  return { obj, sandbox, stores, factories };
 }

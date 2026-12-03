@@ -12,7 +12,7 @@ build-webui:
 	go build -o $(WEBUI_NAME) ./cmd/webui
 
 test:
-	go test ./... -v
+	go test ./... -count=1
 
 fe-check:
 	bash scripts/check_frontend.sh

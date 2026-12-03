@@ -1,5 +1,5 @@
 import test from 'node:test';
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import { loadCore } from './helpers.mjs';
 
 // ── Command palette filtering ──
@@ -13,9 +13,9 @@ test('an empty query lists every entry', () => {
 
 test('the query narrows by label and hint, case-insensitively', () => {
   const s = loadCore(['nav.js'], { document: { addEventListener: () => {} }, Alpine: { store: () => null } });
-  assert.deepEqual(s.commandMatches(s.COMMAND_ITEMS, '审').map((i) => i.href), ['/review']);
-  assert.deepEqual(s.commandMatches(s.COMMAND_ITEMS, '搜索').map((i) => i.href), ['/search']);
-  assert.deepEqual(s.commandMatches(s.COMMAND_ITEMS, '无此入口'), []);
+  assert.deepEqual(Array.from(s.commandMatches(s.COMMAND_ITEMS, '审'), (i) => i.href), ['/review']);
+  assert.deepEqual(Array.from(s.commandMatches(s.COMMAND_ITEMS, '搜索'), (i) => i.href), ['/search']);
+  assert.deepEqual(Array.from(s.commandMatches(s.COMMAND_ITEMS, '无此入口')), []);
 });
 
 // ── Sidebar badge store ──

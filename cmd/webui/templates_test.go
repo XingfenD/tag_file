@@ -12,10 +12,10 @@ import (
 	"golang.org/x/net/html"
 )
 
-// empty partial 的 dict 方言渲染门：x-show/x-text 表达式经 html/template
-// 属性转义后必须仍可被浏览器/Alpine 还原。
+// TestEmptyPartial verifies rendered DOM attributes and icon hrefs of the empty partial.
 func TestEmptyPartial(t *testing.T) {
-	render := func(data map[string]any) string {
+	renderDoc := func(data map[string]any) *html.Node {
+		t.Helper()
 		tmpl, err := template.New("t").Funcs(handlers.FuncMap).
 			ParseFS(templateFS, "templates/partials/icon.html", "templates/partials/empty.html")
 		if err != nil {
@@ -25,38 +25,70 @@ func TestEmptyPartial(t *testing.T) {
 		if err := tmpl.ExecuteTemplate(&buf, "empty", data); err != nil {
 			t.Fatal(err)
 		}
-		return buf.String()
+		doc, err := html.Parse(&buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc
 	}
 
-	out := render(map[string]any{
+	findAttr := func(doc *html.Node, tag, key string) (string, bool) {
+		var val string
+		var found bool
+		var walk func(*html.Node)
+		walk = func(n *html.Node) {
+			if found {
+				return
+			}
+			if n.Type == html.ElementNode && (tag == "" || n.Data == tag) {
+				for _, a := range n.Attr {
+					if a.Key == key {
+						val, found = a.Val, true
+						return
+					}
+				}
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
+			}
+		}
+		walk(doc)
+		return val, found
+	}
+
+	doc := renderDoc(map[string]any{
 		"Text": "暂无分类", "Icon": "layers",
 		"Hint": "在上方添加第一个分类",
 		"Show": "!loading && items.length === 0",
 	})
-	for _, want := range []string{`x-show="!loading &amp;&amp; items.length === 0"`, `href="#i-layers"`, "empty-hint", "暂无分类"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("dict render missing %q in %s", want, out)
-		}
+	if v, ok := findAttr(doc, "div", "x-show"); !ok || v != "!loading && items.length === 0" {
+		t.Errorf("x-show = (%q, %v), want !loading && items.length === 0", v, ok)
+	}
+	if v, ok := findAttr(doc, "use", "href"); !ok || v != "#i-layers" {
+		t.Errorf("icon href = (%q, %v), want #i-layers", v, ok)
+	}
+	if findElementByClass(doc, "empty-hint") == nil {
+		t.Error("expected .empty-hint element")
 	}
 
-	out = render(map[string]any{"TextExpr": "error", "Show": "error"})
-	if !strings.Contains(out, `x-text="error"`) {
-		t.Errorf("TextExpr render missing x-text in %s", out)
+	doc = renderDoc(map[string]any{"TextExpr": "error", "Show": "error"})
+	if v, ok := findAttr(doc, "", "x-text"); !ok || v != "error" {
+		t.Errorf("x-text = (%q, %v), want error", v, ok)
 	}
 
-	out = render(map[string]any{"Text": "空"})
-	if !strings.Contains(out, `href="#i-warning"`) {
-		t.Errorf("default icon missing in %s", out)
+	doc = renderDoc(map[string]any{"Text": "空"})
+	if v, ok := findAttr(doc, "use", "href"); !ok || v != "#i-warning" {
+		t.Errorf("default icon href = (%q, %v), want #i-warning", v, ok)
 	}
-	for _, absent := range []string{"x-show", "empty-hint"} {
-		if strings.Contains(out, absent) {
-			t.Errorf("plain render should not contain %q: %s", absent, out)
-		}
+	if _, ok := findAttr(doc, "div", "x-show"); ok {
+		t.Error("plain render should not carry x-show")
+	}
+	if findElementByClass(doc, "empty-hint") != nil {
+		t.Error("plain render should not render .empty-hint")
 	}
 }
 
-// inlineEditCell partial：Alpine 表达式经 html/template 属性转义后，浏览器实体还原
-// 必须原样交回 Alpine。
+// TestInlineEditCellPartial verifies the rendered Alpine bindings via parsed DOM.
 func TestInlineEditCellPartial(t *testing.T) {
 	tmpl, err := template.New("t").Funcs(handlers.FuncMap).
 		ParseFS(templateFS, "templates/partials/inline_edit.html")
@@ -71,16 +103,38 @@ func TestInlineEditCellPartial(t *testing.T) {
 	if err := tmpl.ExecuteTemplate(&buf, "inlineEditCell", data); err != nil {
 		t.Fatal(err)
 	}
-	out := buf.String()
-	t.Logf("rendered:\n%s", out)
-	for _, want := range []string{
-		`inlineEdit({ value: item.name, onSave: (v) =&gt; updateCategory(item, { name: v }) })`,
-		`@blur="editing && save()"`,
-		`x-ref="input"`,
-	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("render missing %q", want)
+	doc, err := html.Parse(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var xdata, blur, xref string
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			for _, a := range n.Attr {
+				switch a.Key {
+				case "x-data":
+					xdata = a.Val
+				case "@blur":
+					blur = a.Val
+				case "x-ref":
+					xref = a.Val
+				}
+			}
 		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	if xdata != "inlineEdit({ value: item.name, onSave: (v) => updateCategory(item, { name: v }) })" {
+		t.Errorf("x-data = %q", xdata)
+	}
+	if blur != "editing && save()" {
+		t.Errorf("@blur = %q, want editing && save()", blur)
+	}
+	if xref != "input" {
+		t.Errorf("x-ref = %q, want input", xref)
 	}
 }
 
@@ -373,5 +427,66 @@ func TestPagerStructure(t *testing.T) {
 	}
 	if !strings.Contains(pageExpr, "pagerPages(pagination.page, pagination.total_pages)") {
 		t.Errorf("page-number x-for = %q, want pagerPages(pagination.page, pagination.total_pages)", pageExpr)
+	}
+}
+
+// Modal autocomplete fields must not also render the default plain text input,
+// and tag suggestion rows only show a category suffix when t.cat is non-empty.
+func TestBaseModalAutocompleteExcludesDefaultInput(t *testing.T) {
+	baseRaw, err := templateFS.ReadFile("templates/base.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseDoc, err := html.Parse(strings.NewReader(string(baseRaw)))
+	if err != nil {
+		t.Fatalf("parse base.html: %v", err)
+	}
+	foundDefaultInputGuard := false
+	var walkBase func(*html.Node)
+	walkBase = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "template" {
+			for _, a := range n.Attr {
+				if a.Key == "x-if" && strings.Contains(a.Val, "f.type === 'text'") {
+					if !strings.Contains(a.Val, "!f.autocomplete") {
+						t.Errorf("default modal input x-if = %q, want !f.autocomplete guard", a.Val)
+					}
+					foundDefaultInputGuard = true
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walkBase(c)
+		}
+	}
+	walkBase(baseDoc)
+	if !foundDefaultInputGuard {
+		t.Fatal("base.html has no default modal text input template guard")
+	}
+
+	tagSearchRaw, err := templateFS.ReadFile("templates/partials/tag_search.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tsDoc, err := html.Parse(strings.NewReader(string(tagSearchRaw)))
+	if err != nil {
+		t.Fatalf("parse tag_search.html: %v", err)
+	}
+	foundCatShow := false
+	var walkTS func(*html.Node)
+	walkTS = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "small" {
+			for _, a := range n.Attr {
+				if a.Key == "x-show" && a.Val == "t.cat" {
+					foundCatShow = true
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walkTS(c)
+		}
+	}
+	walkTS(tsDoc)
+	if !foundCatShow {
+		t.Error("tag_search.html category <small> missing x-show=\"t.cat\"")
 	}
 }

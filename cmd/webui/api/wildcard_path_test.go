@@ -61,7 +61,7 @@ func TestFileDetail_Unindexed(t *testing.T) {
 	r := newTestEngine(t)
 	code, out := doRequest(t, r, "GET", "/api/files/detail/nope.txt", "")
 	if code != 404 || out["ok"] != false {
-		t.Fatalf("got %d %v, want 400 ok=false", code, out)
+		t.Fatalf("got %d %v, want 404 ok=false", code, out)
 	}
 	msg, _ := out["msg"].(string)
 	if !strings.Contains(msg, "未注册") {

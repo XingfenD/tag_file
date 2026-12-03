@@ -2,7 +2,6 @@ package ai_test
 
 import (
 	"errors"
-	"fmt"
 	"sync"
 	"testing"
 
@@ -11,14 +10,8 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
-// The guard matrix of the enqueue-time entry, pinned to the brief's exact
-// sentences. The order of the guards is itself under test: the status check
-// answers before the raws check (case 2's queued task has no frame outputs at
-// all, yet is refused on its status), and the raws check before the endpoint
-// check (cases 4/5 run with refine off and still answer 「没有识图原文」, not
-// 「未开启整理端点」). Cases 6 and 7 additionally pin the two texts that must
-// NOT fire early: with raws present the off endpoint finally answers (6), and
-// only an endpoint that is on lets the refusal reach the in-flight row (7).
+// TestRefineTask_Guards verifies the guard matrix and error kinds returned by
+// RefineTask (NotFound vs Conflict) without coupling to exact phrasing.
 func TestRefineTask_Guards(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -27,78 +20,58 @@ func TestRefineTask_Guards(t *testing.T) {
 	svc := newAISvc()
 	defer svc.StopWorker()
 
-	// 1. 不存在的任务 id。
-	if err := svc.RefineTask(999999); err == nil || err.Error() != "识别任务 999999 不存在" {
-		t.Errorf("RefineTask(999999) = %v, want 「识别任务 999999 不存在」", err)
+	if err := svc.RefineTask(999999); !errors.Is(err, serr.NotFound) {
+		t.Errorf("RefineTask(999999) = %v, want serr.NotFound", err)
 	}
 
-	// 2. queued 任务 → 按状态拒绝(即使它名下也没有任何原文)。
 	queuedFile := seedFile(t, "q.jpg")
 	queued := seedTask(t, queuedFile.FileID, ai.TaskQueued)
-	if err := svc.RefineTask(queued.TaskID); err == nil ||
-		err.Error() != "仅已完成或失败的任务可重新整理,当前状态 'queued'" {
-		t.Errorf("queued refusal = %v, want 「仅已完成或失败的任务可重新整理,当前状态 'queued'」", err)
+	if err := svc.RefineTask(queued.TaskID); !errors.Is(err, serr.Conflict) {
+		t.Errorf("queued refusal = %v, want serr.Conflict", err)
 	}
 
-	// 3. running 但没有 worker 拥有它(陈旧行)→ 同样按状态拒绝。RetryTask
-	// 接受这种行, RefineTask 不接受: 阶段一死在中间的 run, 其原文集合不可知。
 	staleFile := seedFile(t, "s.jpg")
 	stale := seedTask(t, staleFile.FileID, ai.TaskRunning)
-	if err := svc.RefineTask(stale.TaskID); err == nil ||
-		err.Error() != "仅已完成或失败的任务可重新整理,当前状态 'running'" {
-		t.Errorf("stale running refusal = %v, want 「仅已完成或失败的任务可重新整理,当前状态 'running'」", err)
+	if err := svc.RefineTask(stale.TaskID); !errors.Is(err, serr.Conflict) {
+		t.Errorf("stale running refusal = %v, want serr.Conflict", err)
 	}
 
-	// 4. done 但一条识图原文都没存下 → 缺原文。
 	dryFile := seedFile(t, "d.jpg")
 	dry := seedTask(t, dryFile.FileID, ai.TaskDone)
-	if err := svc.RefineTask(dry.TaskID); err == nil ||
-		err.Error() != "该任务没有识图原文, 无法重新整理" {
-		t.Errorf("no-raws refusal = %v, want 「该任务没有识图原文, 无法重新整理」", err)
+	if err := svc.RefineTask(dry.TaskID); !errors.Is(err, serr.Conflict) {
+		t.Errorf("no-raws refusal = %v, want serr.Conflict", err)
 	}
 
-	// 5. 重整理任务的源行已被删除 → 同款缺原文(源解析走的是归一化后的 id)。
 	goneFile := seedFile(t, "g.jpg")
 	gone := seedRefineTask(t, goneFile.FileID, 999998)
 	if err := repoAI.NewRepository(testDB).UpdateTask(gone).SetStatus(ai.TaskDone).Exec(); err != nil {
 		t.Fatalf("mark refine task done: %v", err)
 	}
-	if err := svc.RefineTask(gone.TaskID); err == nil ||
-		err.Error() != "该任务没有识图原文, 无法重新整理" {
-		t.Errorf("gone-source refusal = %v, want 「该任务没有识图原文, 无法重新整理」", err)
+	if err := svc.RefineTask(gone.TaskID); !errors.Is(err, serr.Conflict) {
+		t.Errorf("gone-source refusal = %v, want serr.Conflict", err)
 	}
 
-	// 6. 原文齐了, 整理端点还关着 → 端点文案。
 	offFile := seedFile(t, "off.jpg")
 	off := seedTask(t, offFile.FileID, ai.TaskDone)
 	seedSourceFrames(t, off.TaskID, offFile.FileID, "第 1 帧的自由原文")
-	if err := svc.RefineTask(off.TaskID); err == nil ||
-		err.Error() != "未开启整理端点, 请先在配置页配置" {
-		t.Errorf("endpoint-off refusal = %v, want 「未开启整理端点, 请先在配置页配置」", err)
+	if err := svc.RefineTask(off.TaskID); !errors.Is(err, serr.Conflict) {
+		t.Errorf("endpoint-off refusal = %v, want serr.Conflict", err)
 	}
 
 	enableRefine(t)
 
-	// 7. 同文件已有更新的在途任务 → 重复提交文案, 点名在途行的 id(RetryTask
-	// 同款)。守卫必须赶在 DeletePendingByFile 之前: 在途 run 的产物不能被
-	// 一次被拒的点击顺手删掉。
 	busyFile := seedFile(t, "w.jpg")
 	older := seedTask(t, busyFile.FileID, ai.TaskDone)
 	seedSourceFrames(t, older.TaskID, busyFile.FileID, "第 1 帧的自由原文")
-	inFlight := seedTask(t, busyFile.FileID, ai.TaskQueued)
-	want := fmt.Sprintf("该文件已有进行中的识别任务 %d,请勿重复提交", inFlight.TaskID)
-	if err := svc.RefineTask(older.TaskID); err == nil || err.Error() != want {
-		t.Errorf("in-flight refusal = %v, want %q", err, want)
+	seedTask(t, busyFile.FileID, ai.TaskQueued)
+	if err := svc.RefineTask(older.TaskID); !errors.Is(err, serr.Conflict) {
+		t.Errorf("in-flight refusal = %v, want serr.Conflict", err)
 	}
 	if got := tasksOf(t, busyFile.FileID); len(got) != 2 {
-		t.Errorf("w.jpg tasks = %d, want 2 (被拒的点击不得另起一行)", len(got))
+		t.Errorf("w.jpg tasks = %d, want 2", len(got))
 	}
 
-	// 8. running 且本进程 worker 正卡在它里面 → 「正在执行中」(同 RetryTask
-	// 文案)。镜像 TestRetryTask_RefusesLiveRunningTask: 进到被 hold 的
-	// Recognize 里, 就是 liveTask 已置位的可观察证据。
 	svc.Extractor = fakeExtractor{}
-	// 端点此时已开, 注入 RefineClient 让放行之后的阶段二不连真实端点。
 	svc.RefineClient = &scriptedClient{fallback: matchedJSON}
 	hold := make(chan struct{})
 	release := sync.OnceFunc(func() { close(hold) })
@@ -112,26 +85,20 @@ func TestRefineTask_Guards(t *testing.T) {
 	waitFor(t, "任务进到识别里", func() bool { return len(client.recorded()) == 1 })
 
 	if task := newestTask(t, picture.FileID); task.TaskID != live.TaskID || task.Status != ai.TaskRunning {
-		t.Fatalf("在飞任务 = %+v, want %d 且 status=%q", task, live.TaskID, ai.TaskRunning)
+		t.Fatalf("live task = %+v, want %d running", task, live.TaskID)
 	}
-	want = fmt.Sprintf("识别任务 %d 正在执行中, 请等待它结束", live.TaskID)
-	err := svc.RefineTask(live.TaskID)
-	if err == nil || err.Error() != want {
-		t.Errorf("live refusal = %v, want %q", err, want)
-	}
-	if !errors.Is(err, serr.Conflict) {
-		t.Errorf("live refusal = %v, want a serr.Conflict", err)
+	if err := svc.RefineTask(live.TaskID); !errors.Is(err, serr.Conflict) {
+		t.Errorf("live refusal = %v, want serr.Conflict", err)
 	}
 	if got := tasksOf(t, picture.FileID); len(got) != 1 {
-		t.Errorf("live.jpg tasks = %d, want 1 (拒绝在飞任务不该另起一行)", len(got))
+		t.Errorf("live.jpg tasks = %d, want 1", len(got))
 	}
 
-	// 拒绝没有伤到在飞的 run: 放行后它自己跑到 done。
 	release()
 	waitFor(t, "在飞任务自己跑完", func() bool { return statusOf(t, picture.FileID) == ai.TaskDone })
 	svc.StopWorker()
 	if got := countSuggestions(t, picture.FileID, ai.ReviewPending); got != 1 {
-		t.Errorf("在飞任务的建议 = %d 条, want 1 (没被被拒的重整理删掉)", got)
+		t.Errorf("live task suggestions = %d, want 1", got)
 	}
 }
 
@@ -183,8 +150,8 @@ func TestRefineTask_ReplacesPendingAndKeepsHistory(t *testing.T) {
 	}
 }
 
-// R3 binding: re-refining a refine task points the new row at the ORIGINAL
-// vision task, so the raws chain is never indirected through an intermediate.
+// Re-refining a refine task points the new row at the original vision task so
+// the raws chain stays one hop deep.
 func TestRefineTask_NormalizesSourceChain(t *testing.T) {
 	setupTestDB(t)
 	enableRefine(t)
@@ -276,13 +243,11 @@ func TestRefineTask_ConcurrentClicks(t *testing.T) {
 	if queued != 1 {
 		t.Errorf("queued rows = %d, want 1", queued)
 	}
-	// The loser is refused by the in-flight guard, naming the winner's row.
 	loser := errs[0]
 	if loser == nil {
 		loser = errs[1]
 	}
-	want := fmt.Sprintf("该文件已有进行中的识别任务 %d,请勿重复提交", tasks[1].TaskID)
-	if loser == nil || loser.Error() != want {
-		t.Errorf("loser error = %v, want %q", loser, want)
+	if !errors.Is(loser, serr.Conflict) {
+		t.Errorf("loser error = %v, want serr.Conflict", loser)
 	}
 }

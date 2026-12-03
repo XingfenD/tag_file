@@ -1,5 +1,5 @@
 import test from 'node:test';
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import { loadCore, mountAlpine } from './helpers.mjs';
 
 function loadReviewPage(extra = {}) {
@@ -47,7 +47,7 @@ test('setSugFilter resets page, clears selection and fetches with match param', 
   await obj.setSugFilter('reuse');
 
   assert.equal(obj.sugPage, 1);
-  assert.deepEqual(obj.selected, []);
+  assert.deepEqual(Array.from(obj.selected), []);
   assert.equal(urls[0], '/api/ai/suggestions?group_by=file&page=1&match=reuse');
 });
 
@@ -62,9 +62,9 @@ test('setSugFilter clears the previous page before the new response lands', () =
 
   obj.setSugFilter('reuse');
 
-  assert.deepEqual(obj.sugGroups, []);
-  assert.deepEqual(obj.suggestions, []);
-  assert.deepEqual(obj.sugPagination, {});
+  assert.deepEqual(Array.from(obj.sugGroups), []);
+  assert.deepEqual(Array.from(obj.suggestions), []);
+  assert.deepEqual(structuredClone(obj.sugPagination), {});
   assert.equal(obj.sugStamp, '');
 });
 
@@ -139,7 +139,7 @@ test('sugIds follows the grouped render order so shift selection stays contiguou
     { file_id: 1, file_path: 'a.jpg', suggestions: [sug(1), sug(10)] },
     { file_id: 2, file_path: 'b.jpg', suggestions: [{ ...sug(2), file_id: 2 }, { ...sug(3), file_id: 2 }] },
   ];
-  assert.deepEqual(obj.sugIds(), [1, 10, 2, 3]);
+  assert.deepEqual(Array.from(obj.sugIds()), [1, 10, 2, 3]);
 });
 
 test('toggleFile selects and clears every suggestion in one file', () => {
@@ -181,10 +181,10 @@ test('grouped suggestion load flattens groups, drops empty groups and prunes sta
   await obj.loadSuggestions(false);
 
   assert.equal(urls[0], '/api/ai/suggestions?group_by=file&page=1');
-  assert.deepEqual(obj.sugGroups.map((g) => g.file_id), [1, 2, 3]);
-  assert.deepEqual(obj.suggestions.map((s) => s.suggestion_id), [1, 2]);
-  assert.deepEqual(obj.visibleGroups().map((g) => g.file_id), [1, 2]); // 空组不渲染
-  assert.deepEqual(obj.selected, []);
+  assert.deepEqual(Array.from(obj.sugGroups, (g) => g.file_id), [1, 2, 3]);
+  assert.deepEqual(Array.from(obj.suggestions, (s) => s.suggestion_id), [1, 2]);
+  assert.deepEqual(Array.from(obj.visibleGroups(), (g) => g.file_id), [1, 2]); // 空组不渲染
+  assert.deepEqual(Array.from(obj.selected), []);
 });
 
 test('submitReview handles single-row and batch approve/reject', async () => {
@@ -209,6 +209,6 @@ test('submitReview handles single-row and batch approve/reject', async () => {
   await obj.reviewBatch('reject');
   assert.equal(calls[0].url, '/api/ai/suggestions/reject');
   assert.deepEqual(calls[0].ids, ['3', '4']);
-  assert.deepEqual(obj.selected, []);
+  assert.deepEqual(Array.from(obj.selected), []);
 });
 

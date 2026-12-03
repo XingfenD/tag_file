@@ -1,12 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import { mountAlpine } from './helpers.mjs';
 
 function loadFilePage() {
   const sessionStorage = {
@@ -15,21 +9,13 @@ function loadFilePage() {
     setItem(k, v) { this.store[k] = String(v); },
     removeItem(k) { delete this.store[k]; },
   };
-  const factories = {};
-  const sandbox = loadCore(['utils.js', 'stores.js', 'api.js'], {
-    document: {
-      addEventListener: (evt, fn) => { if (evt === 'alpine:init') fn(); },
-      getElementById: () => null,
-      querySelector: () => null,
+  const { factories, sandbox } = mountAlpine(['pages/file/recommend.js', 'pages/file/detail.js'], null, {
+    core: ['utils.js', 'stores.js', 'api.js'],
+    stubs: {
+      sessionStorage,
+      window: { location: { pathname: '/files/detail/x' }, addEventListener: () => {} },
     },
-    sessionStorage,
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    window: { location: { pathname: '/files/detail/x' }, addEventListener: () => {} },
-    Alpine: { data: (name, fn) => { factories[name] = fn; }, store: () => ({}), effect: () => {} },
   });
-  for (const f of ['pages/file/recommend.js', 'pages/file/detail.js']) {
-    vm.runInContext(readFileSync(path.join(ROOT, 'cmd/webui/static/js', f), 'utf8'), sandbox, { filename: f });
-  }
   return { factories, sessionStorage, sandbox };
 }
 

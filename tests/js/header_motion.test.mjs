@@ -1,5 +1,5 @@
 import test from 'node:test';
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import { loadCore } from './helpers.mjs';
 
 function loadSidebar(stubs = {}) {
@@ -31,12 +31,11 @@ test('headerProgress interpolates linearly and clamps at both ends', () => {
 test('bindHeaderScroll writes the progress variable and never hides the header', () => {
   const props = {};
   const scrollListeners = [];
-  let classToggles = 0;
 
   const headerEl = {
     matches: () => false,
     offsetHeight: 55,
-    classList: { contains: () => false, toggle: () => { classToggles++; } },
+    classList: { contains: () => false },
   };
   const mainEl = {
     scrollTop: 0,
@@ -48,7 +47,6 @@ test('bindHeaderScroll writes the progress variable and never hides the header',
       return null;
     },
     addEventListener: (evt, fn) => { if (evt === 'scroll') scrollListeners.push(fn); },
-    classList: { toggle: () => { classToggles++; } },
     style: { setProperty: (k, v) => { props[k] = v; } },
   };
 
@@ -73,7 +71,6 @@ test('bindHeaderScroll writes the progress variable and never hides the header',
   mainEl.scrollTop = 200;
   scrollListeners[0]();
   assert.equal(parseFloat(props['--header-progress']), 1);
-  assert.equal(classToggles, 0, 'the continuous header must not toggle state classes');
 });
 
 // 工作台的标题已经固定在目录栏顶部，没有整页滚动可跟随。

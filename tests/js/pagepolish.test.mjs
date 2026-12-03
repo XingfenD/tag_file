@@ -1,5 +1,5 @@
 import test from 'node:test';
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import { loadCore, mountAlpine } from './helpers.mjs';
 
 function loadPage(file, name, extra = {}) {

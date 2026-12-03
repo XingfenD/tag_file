@@ -1,5 +1,5 @@
 import test from 'node:test';
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import { loadCore } from './helpers.mjs';
 
 /* components.js 的 alpine:init 回调只做注册；这里把注册到的工厂取出来，
@@ -32,7 +32,7 @@ test('sectionNav.jump activates the link and scrolls its target into view', () =
   const nav = components.sectionNav();
   nav.jump('home-overview');
   assert.equal(nav.active, 'home-overview');
-  assert.deepEqual(calls, [{ behavior: 'smooth', block: 'start' }]);
+  assert.deepEqual(structuredClone(calls), [{ behavior: 'smooth', block: 'start' }]);
 
   // 目标不存在时不能假激活：高亮必须和真实滚动一致。
   nav.active = '';

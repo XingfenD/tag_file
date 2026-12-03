@@ -38,8 +38,8 @@ func TestListTagsByCategoryIDLooksUpCategoryOnce(t *testing.T) {
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
-	if len(*sqls) != 2 {
-		t.Errorf("tag_categories read %d times, want 2 (lookup + preload): %v", len(*sqls), *sqls)
+	if len(*sqls) != 1 {
+		t.Errorf("tag_categories read %d times, want 1: %v", len(*sqls), *sqls)
 	}
 }
 
@@ -107,7 +107,31 @@ func pagedItems(out map[string]any) ([]any, bool) {
 	return items, ok
 }
 
-// The flat tag list carries the description so the table can show and inline
+// The flat tag list carries description and category so table inline editing
+// and autocomplete do not need per-row lookups.
+func TestListTagsFlatIncludesDescription(t *testing.T) {
+	r := newTestEngine(t)
+	seedFixture(t, "a.txt")
+	if code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=described&description=%E8%AF%B4%E6%98%8E"); code != 200 || out["ok"] != true {
+		t.Fatalf("add tag: %d %v", code, out)
+	}
+
+	_, out := doRequest(t, r, "GET", "/api/tags?view=flat&all=1", "")
+	items, _ := out["items"].([]any)
+	for _, raw := range items {
+		item, _ := raw.(map[string]any)
+		if item["name"] == "described" {
+			if item["desc"] != "说明" {
+				t.Fatalf("desc = %v, want 说明", item["desc"])
+			}
+			if item["category"] == "" || item["category"] == nil {
+				t.Fatalf("category = %v, want non-empty category name", item["category"])
+			}
+			return
+		}
+	}
+	t.Fatal("described tag missing from the list")
+}
 
 // An omitted parent_tag_name keeps the current parent; an explicitly empty one
 // promotes the tag to a root. The tree response carries the description too.
@@ -174,4 +198,29 @@ func treeHasDescription(nodes []any, want string) bool {
 	return false
 }
 
-// An omitted parent_tag_name keeps the current parent; an explicitly empty one
+// Tree rendering must stay O(1) in tag-table queries regardless of tag count.
+func TestTagTreeView_BoundedQueries(t *testing.T) {
+	r := newTestEngine(t)
+	seedFixture(t, "a.txt")
+
+	var cat model.TagCategory
+	if err := testDB.First(&cat).Error; err != nil {
+		t.Fatalf("load category: %v", err)
+	}
+	for i := 0; i < 20; i++ {
+		mustCreate(t, testDB, &model.Tag{CategoryID: cat.CategoryID, TagName: fmt.Sprintf("tag_%02d", i)})
+	}
+
+	sqls := countSelects(t, "tags")
+	code, out := doRequest(t, r, "GET", "/api/tags?view=tree", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("got %d %v, want 200 ok=true", code, out)
+	}
+	if len(*sqls) > 4 {
+		t.Errorf("tags table read %d times for 21 tags, want <= 4 (no N+1)", len(*sqls))
+	}
+	tree, _ := out["tree"].([]any)
+	if len(tree) == 0 {
+		t.Fatal("tree view returned no nodes")
+	}
+}

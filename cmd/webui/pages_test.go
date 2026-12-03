@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/cmd/webui/handlers"
+	"golang.org/x/net/html"
 )
 
 // renderBase renders the whole document (sidebar included) for one page.
@@ -60,21 +61,68 @@ func TestPageRegistryCoversEveryPageTemplate(t *testing.T) {
 
 // The sidebar is rendered from the registry, not hand-written.
 func TestNavRendersFromRegistry(t *testing.T) {
-	out := renderBase(t)
-	for _, p := range handlers.Nav() {
-		if !strings.Contains(out, `href="`+p.Route+`"`) {
-			t.Errorf("nav for %q missing from the rendered sidebar", p.Name)
+	doc, err := html.Parse(strings.NewReader(renderBase(t)))
+	if err != nil {
+		t.Fatalf("parse rendered base: %v", err)
+	}
+	sidebar := findElementByClass(doc, "sidebar")
+	if sidebar == nil {
+		t.Fatal("rendered base has no .sidebar element")
+	}
+	navHrefs := map[string]string{}
+	navTitles := map[string]bool{}
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "a" {
+			var href, title string
+			for _, a := range n.Attr {
+				switch a.Key {
+				case "href":
+					href = a.Val
+				case "title":
+					title = a.Val
+				}
+			}
+			if href != "" {
+				var text strings.Builder
+				var collect func(*html.Node)
+				collect = func(c *html.Node) {
+					if c.Type == html.TextNode {
+						text.WriteString(c.Data)
+					}
+					for ch := c.FirstChild; ch != nil; ch = ch.NextSibling {
+						collect(ch)
+					}
+				}
+				collect(n)
+				navHrefs[href] = strings.TrimSpace(text.String())
+			}
+			if title != "" {
+				navTitles[title] = true
+			}
 		}
-		if !strings.Contains(out, p.NavLabel) {
-			t.Errorf("nav label %q missing from the rendered sidebar", p.NavLabel)
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(sidebar)
+
+	for _, p := range handlers.Nav() {
+		label, ok := navHrefs[p.Route]
+		if !ok {
+			t.Errorf("nav link for %q (%s) missing from rendered sidebar", p.Name, p.Route)
+			continue
+		}
+		if !strings.Contains(label, p.NavLabel) {
+			t.Errorf("nav link %q text = %q, want %q", p.Route, label, p.NavLabel)
 		}
 	}
 	for _, p := range handlers.Pages {
-		if p.ShowInNav {
+		if p.ShowInNav || p.NavLabel == "" {
 			continue
 		}
-		if strings.Contains(out, `title="`+p.NavLabel+`"`) && p.NavLabel != "" {
-			t.Errorf("page %q is not a nav entry but renders one", p.Name)
+		if navTitles[p.NavLabel] {
+			t.Errorf("page %q is not a nav entry but rendered title %q", p.Name, p.NavLabel)
 		}
 	}
 }

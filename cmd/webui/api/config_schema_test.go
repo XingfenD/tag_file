@@ -142,23 +142,21 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 		seen[key] = true
 	}
 
-	// required = 空值非法：必填 URL/Int/枚举为 true，模型名与 secret 为 false。
-	wantRequired := map[string]bool{
-		"ai_provider": true, "ollama_url": true, "ollama_model": false,
-		"ai_openai_url": true, "ai_openai_model": false, "ai_openai_api_key": false,
-		"ai_anthropic_url": true, "ai_anthropic_model": false, "ai_anthropic_api_key": false,
-		"ai_refine_provider": true, "ai_refine_ollama_url": true, "ai_refine_ollama_model": false,
-		"ai_refine_openai_url": true, "ai_refine_openai_model": false, "ai_refine_openai_api_key": false,
-		"ai_refine_anthropic_url": true, "ai_refine_anthropic_model": false, "ai_refine_anthropic_api_key": false,
-		"ai_frame_interval": true, "ai_frame_diff_threshold": true, "ai_max_frames": true,
-	}
-	for key, req := range wantRequired {
+	// required reflects whether empty fails validation (spot-check each shape;
+	// the full key list lives in internal/service/ai/config_schema_test.go).
+	for key, wantReq := range map[string]bool{
+		"ai_provider":        true,
+		"ollama_url":         true,
+		"ai_frame_interval":  true,
+		"ollama_model":       false,
+		"ai_openai_api_key":  false,
+	} {
 		f, ok := findInputBox(boxes, key)
 		if !ok {
 			t.Fatalf("ai block missing input box %s", key)
 		}
-		if f["required"] != req {
-			t.Fatalf("%s required = %v, want %v", key, f["required"], req)
+		if f["required"] != wantReq {
+			t.Fatalf("%s required = %v, want %v", key, f["required"], wantReq)
 		}
 	}
 

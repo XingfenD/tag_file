@@ -1,39 +1,22 @@
 import test from 'node:test';
-import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import assert from 'node:assert/strict';
+import { loadCore, mountAlpine } from './helpers.mjs';
 
 function loadDetailPage(extra = {}) {
-  const listeners = {};
   const storage = {};
-  const doc = { addEventListener: (evt, fn) => { listeners[evt] = fn; }, getElementById: () => null };
-  Object.assign(doc, extra.document || {});
-  doc.addEventListener = (evt, fn) => { listeners[evt] = fn; };
-  delete extra.document;
-  const sandbox = loadCore(['utils.js'], {
-    document: doc,
-    localStorage: {
-      getItem: (k) => (k in storage ? storage[k] : null),
-      setItem: (k, v) => { storage[k] = String(v); },
-      removeItem: (k) => { delete storage[k]; },
+  const { obj, sandbox } = mountAlpine('pages/file/detail.js', 'fileDetailPage', {
+    core: ['utils.js'],
+    args: [false],
+    stubs: {
+      localStorage: {
+        getItem: (k) => (k in storage ? storage[k] : null),
+        setItem: (k, v) => { storage[k] = String(v); },
+        removeItem: (k) => { delete storage[k]; },
+      },
+      ...extra,
     },
-    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    ...extra,
   });
-  let factory = null;
-  sandbox.Alpine = { data: (name, fn) => { if (name === 'fileDetailPage') factory = fn; } };
-  vm.runInContext(
-    readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/file/detail.js'), 'utf8'),
-    sandbox,
-    { filename: 'file/detail.js' },
-  );
-  listeners['alpine:init']();
-  return { obj: factory.call(Object.create(null), false), sandbox, storage };
+  return { obj, sandbox, storage };
 }
 
 // ── Pure helpers ──
@@ -149,7 +132,7 @@ const detailData = (suggestions, extra = {}) => ({
 
 test('pendingSuggestions is an empty list without a loaded detail', () => {
   const { obj } = loadDetailPage();
-  assert.deepEqual(obj.pendingSuggestions(), []);
+  assert.deepEqual(Array.from(obj.pendingSuggestions()), []);
   obj.detail = { pending_suggestions: [pendingSug(1)] };
   assert.equal(obj.pendingSuggestions().length, 1);
 });
@@ -305,4 +288,31 @@ test('re-recognition clears the pending section optimistically', async () => {
 
   assert.equal(obj.detail.pending_suggestions.length, 0);
   assert.equal(obj.detail.file.ai_status, 'running');
+});
+
+test('stepFile skips unindexed tree rows', () => {
+  let seenSelector = '';
+  const navigated = [];
+  const { obj } = loadDetailPage({
+    document: {
+      querySelectorAll: (sel) => {
+        seenSelector = sel;
+        const rows = [
+          { path: 'a.jpg', unindexed: false },
+          { path: 'b.jpg', unindexed: true },
+          { path: 'c.jpg', unindexed: false },
+        ];
+        return rows
+          .filter((r) => !(sel.includes(':not(.tree-unindexed)') && r.unindexed))
+          .map((r) => ({ getAttribute: () => r.path }));
+      },
+    },
+  });
+  obj.filePath = 'a.jpg';
+  obj.navigateToFile = (p) => navigated.push(p);
+
+  obj.stepFile(1);
+
+  assert.ok(seenSelector.includes(':not(.tree-unindexed)'), 'selector must exclude unindexed rows: ' + seenSelector);
+  assert.deepEqual(navigated, ['c.jpg']);
 });

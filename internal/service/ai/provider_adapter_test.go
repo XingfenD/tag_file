@@ -144,9 +144,6 @@ func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {
 	if !strings.Contains(err.Error(), "解析 OpenAI 响应失败") || !strings.Contains(err.Error(), "not json at all") {
 		t.Errorf("error %q, want 解析 OpenAI 响应失败 and the offending body", err)
 	}
-	if !strings.Contains(err.Error(), "not json at all") {
-		t.Errorf("error %q, want the offending response body quoted in it", err)
-	}
 
 	emptySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"choices":[]}`)

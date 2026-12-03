@@ -137,3 +137,28 @@ test('different event names on one url stay independent streams', () => {
   s.subscribeEvents('/x', { onEvent: () => {}, onFallback: () => {}, interval: 1000 });
   assert.equal(instances.length, 2);
 });
+
+test('fallback polling tracks the shortest active interval across subscribe and unsubscribe', () => {
+  const t = timerStubs();
+  const s = loadCore(['events.js'], { window: {}, setInterval: t.setInterval, clearInterval: t.clearInterval });
+  const unsubSlow = s.subscribeEvents('/api/ai/events', { onEvent: () => {}, onFallback: () => {}, interval: 15000 });
+  assert.equal(t.state.registered.length, 1);
+  assert.equal(t.state.registered[0].ms, 15000);
+
+  const unsubFast = s.subscribeEvents('/api/ai/events', { onEvent: () => {}, onFallback: () => {}, interval: 3000 });
+  assert.equal(t.state.registered.length, 2);
+  assert.equal(t.state.registered[1].ms, 3000);
+  assert.deepEqual(t.state.cleared, [t.state.registered[0].id]);
+
+  unsubFast();
+  assert.equal(t.state.registered.length, 3);
+  assert.equal(t.state.registered[2].ms, 15000);
+  assert.deepEqual(t.state.cleared, [t.state.registered[0].id, t.state.registered[1].id]);
+
+  unsubSlow();
+  assert.deepEqual(t.state.cleared, [
+    t.state.registered[0].id,
+    t.state.registered[1].id,
+    t.state.registered[2].id,
+  ]);
+});

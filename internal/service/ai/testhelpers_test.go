@@ -67,13 +67,3 @@ var (
 	tintGreen = color.RGBA{G: 255, A: 255}
 	tintGray  = color.RGBA{R: 255, G: 255, B: 255, A: 255}
 )
-
-// frameLens summarises a result for a failure message without dumping image
-// bytes into the test log.
-func frameLens(frames [][]byte) []int {
-	lens := make([]int, 0, len(frames))
-	for _, frame := range frames {
-		lens = append(lens, len(frame))
-	}
-	return lens
-}

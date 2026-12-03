@@ -1,5 +1,5 @@
 import test from 'node:test';
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import { loadPage } from './helpers.mjs';
 
 const CARD_SELECTOR = '.config-group';
@@ -57,12 +57,12 @@ test('jumpTo scrolls the first block to the page top and the rest to their card'
   page.blocks = [{ id: 'a' }, { id: 'b' }];
 
   page.jumpTo('config-card-a');
-  assert.deepEqual(calls, [{ top: 0, behavior: 'smooth' }]);
+  assert.deepEqual(structuredClone(calls), [{ top: 0, behavior: 'smooth' }]);
   assert.equal(page.activeNav, 'config-card-a');
 
   page.jumpTo('config-card-b');
   assert.equal(page.activeNav, 'config-card-b');
-  assert.deepEqual(calls[1], { behavior: 'smooth', block: 'start' });
+  assert.deepEqual(structuredClone(calls[1]), { behavior: 'smooth', block: 'start' });
 
   page.jumpTo('missing');
   assert.equal(calls.length, 2);

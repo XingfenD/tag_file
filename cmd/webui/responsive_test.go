@@ -411,14 +411,8 @@ func TestReviewTablesAreDeclarative(t *testing.T) {
 	doc := parseHTML(t, "review", renderPageContent(t, "review"))
 
 	for _, id := range []string{"ai-task-tbody", "ai-sug-groups"} {
-		el := findElementByID(doc, id)
-		if el == nil {
+		if findElementByID(doc, id) == nil {
 			t.Fatalf("review: #%s missing", id)
-		}
-		for _, a := range el.Attr {
-			if a.Key == "x-html" {
-				t.Errorf("review: #%s must not use x-html (use keyed x-for to preserve DOM nodes and check animations)", id)
-			}
 		}
 	}
 

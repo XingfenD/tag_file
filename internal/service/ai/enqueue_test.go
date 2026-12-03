@@ -302,9 +302,8 @@ func TestEnqueuePaths_ForceLeavesInFlightUntouched(t *testing.T) {
 	}
 }
 
-// The six brief-named tests never reach three rows of the rule table: a newest
-// task that failed, a newest task that is running, and the same path listed
-// twice in one batch. This pins all three.
+// Covers non-force enqueue rules for a failed latest task, a running latest
+// task, and duplicate paths within one batch.
 func TestEnqueuePaths_NonForceFailedRunningAndDuplicatePath(t *testing.T) {
 	setupTestDB(t)
 
@@ -349,14 +348,8 @@ func TestEnqueuePaths_NonForceFailedRunningAndDuplicatePath(t *testing.T) {
 	}
 }
 
-// The two filter modes cannot share one database: every accepted EnqueueDir
-// call leaves a live queued row behind, so a second call on the same files is
-// answered by the in-flight rule instead of the path filter, and stops saying
-// anything about recursion at all. setupTestDB swaps a package-global sqlite
-// handle and never closes the one it replaces, so each mode gets its own test
-// function with its own fresh DB rather than two setups inside one. Both calls
-// use force=false, as the brief has them; the expected outcome is queueing,
-// never a skip.
+// Each filter mode uses its own fresh DB because the first enqueue leaves live
+// queued rows that would trigger the in-flight guard on a second call.
 func TestEnqueueDir_NonRecursiveFilter(t *testing.T) {
 	setupTestDB(t)
 

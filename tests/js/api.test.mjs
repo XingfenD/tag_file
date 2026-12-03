@@ -1,5 +1,5 @@
 import test from 'node:test';
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import { loadCore } from './helpers.mjs';
 
 function withFetch(status, envelope) {
@@ -65,7 +65,7 @@ test('loadAllTags fetches the whole list in one request', async () => {
   const all = await s.API.loadAllTags();
   assert.equal(urls.length, 1);
   assert.equal(urls[0], '/api/tags?view=flat&all=1');
-  assert.deepEqual(all, [{ name: '标签', path: '类型/标签', cat: '', cid: 2, id: 1 }]);
+  assert.deepEqual(structuredClone(all), [{ name: '标签', path: '类型/标签', cat: '', cid: 2, id: 1 }]);
 });
 
 test('mutation methods fall back to a failure envelope on non-JSON responses', async () => {
@@ -74,5 +74,5 @@ test('mutation methods fall back to a failure envelope on non-JSON responses', a
     Response,
   });
   const d = await s.API.post('/api/categories', { name: 'x' });
-  assert.deepEqual(d, { ok: false, msg: 'HTTP 502' });
+  assert.deepEqual(structuredClone(d), { ok: false, msg: 'HTTP 502' });
 });

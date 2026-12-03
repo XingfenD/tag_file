@@ -1,5 +1,5 @@
 import test from 'node:test';
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import { mountAlpine } from './helpers.mjs';
 
 /* directoryTree 的节点数组住在工厂闭包里：挂载后把 load 需要的浏览器钩子

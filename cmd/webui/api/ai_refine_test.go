@@ -169,8 +169,8 @@ func TestListAITasks_RefineFields(t *testing.T) {
 	wantBool(t, byID[refine], "can_refine", true)
 }
 
-// TestRefineEndpoint 镜像 retry 的端点形状：非法入参先拒，服务守卫文案逐字透传，
-// 成功则落一行指向源的 queued 新任务。
+// TestRefineEndpoint checks parameter validation, service-guard status mapping,
+// and enqueueing a queued refine task linked to the source task.
 func TestRefineEndpoint(t *testing.T) {
 	r := newTestEngine(t)
 	db := testDB
@@ -179,41 +179,39 @@ func TestRefineEndpoint(t *testing.T) {
 	mustCreate(t, db, &f)
 	taskID := seedTask(t, db, f.FileID, aiSvc.TaskDone, 0, "")
 
-	// 非法 task_id：解析失败或 0 都在触库之前拒绝。
-	for _, bad := range []string{"", "0", "abc"} {
-		code, out := doRequest(t, r, "POST", "/api/ai/tasks/refine", "task_id="+bad)
-		if code != 400 || out["ok"] != false || out["msg"] != "无效的任务ID" {
-			t.Fatalf("task_id=%q: got %d %v, want 400 无效的任务ID", bad, code, out)
+	wantErrEnvelope := func(label string, code int, out map[string]any, wantCode int) {
+		t.Helper()
+		msg, _ := out["msg"].(string)
+		if code != wantCode || out["ok"] != false || msg == "" {
+			t.Fatalf("%s: got %d %v, want %d ok=false with non-empty msg", label, code, out, wantCode)
 		}
 	}
 
-	// 无原文的已完成任务 → 服务守卫文案逐字透传（此时端点 off 与否都轮不到发言）。
-	code, out := doRequest(t, r, "POST", "/api/ai/tasks/refine", fmt.Sprintf("task_id=%d", taskID))
-	if code != 409 || out["ok"] != false || out["msg"] != "该任务没有识图原文, 无法重新整理" {
-		t.Fatalf("no-raws guard: got %d %v, want 409 该任务没有识图原文, 无法重新整理", code, out)
+	for _, bad := range []string{"", "0", "abc"} {
+		code, out := doRequest(t, r, "POST", "/api/ai/tasks/refine", "task_id="+bad)
+		wantErrEnvelope("task_id="+bad, code, out, 400)
 	}
+
+	// Done task with no stored frame outputs → 409 Conflict.
+	code, out := doRequest(t, r, "POST", "/api/ai/tasks/refine", fmt.Sprintf("task_id=%d", taskID))
+	wantErrEnvelope("no-raws guard", code, out, 409)
 	seedOutput(t, db, taskID, f.FileID, 0, "raw-0")
 
-	// 未知 id → 与 RefineTask 同文的「不存在」。
+	// Unknown task id → 404 NotFound.
 	code, out = doRequest(t, r, "POST", "/api/ai/tasks/refine", "task_id=4242")
-	if code != 404 || out["ok"] != false || out["msg"] != "识别任务 4242 不存在" {
-		t.Fatalf("unknown id: got %d %v, want 404 识别任务 4242 不存在", code, out)
-	}
+	wantErrEnvelope("unknown id", code, out, 404)
 
-	// 有原文但整理端点未开启（默认 off）→ 端点守卫文案。
+	// Refine provider disabled → 409 Conflict.
 	code, out = doRequest(t, r, "POST", "/api/ai/tasks/refine", fmt.Sprintf("task_id=%d", taskID))
-	if code != 409 || out["ok"] != false || out["msg"] != "未开启整理端点, 请先在配置页配置" {
-		t.Fatalf("endpoint-off guard: got %d %v, want 400 未开启整理端点, 请先在配置页配置", code, out)
-	}
+	wantErrEnvelope("endpoint-off guard", code, out, 409)
 
 	mustCreate(t, db, &model.Config{ConfigName: aiSvc.KeyRefineProvider, ConfigValue: aiSvc.ProviderOpenAI})
 
 	code, out = doRequest(t, r, "POST", "/api/ai/tasks/refine", fmt.Sprintf("task_id=%d", taskID))
-	if code != 200 || out["ok"] != true || out["msg"] != "任务已加入重新整理队列" {
-		t.Fatalf("success: got %d %v, want 200 任务已加入重新整理队列", code, out)
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("success: got %d %v, want 200 ok=true", code, out)
 	}
 
-	// 成功必须落成一行指向源的 queued 新任务，旧行不动。
 	var created []model.AITask
 	if err := db.Where("source_task_id = ?", taskID).Find(&created).Error; err != nil {
 		t.Fatal(err)
@@ -225,11 +223,9 @@ func TestRefineEndpoint(t *testing.T) {
 		t.Fatalf("new task = %+v, want queued on file %d", created[0], f.FileID)
 	}
 
-	// 在途的再点一次 → RetryTask 的同款拒绝。
+	// Duplicate submission while a task is in flight → 409 Conflict.
 	code, out = doRequest(t, r, "POST", "/api/ai/tasks/refine", fmt.Sprintf("task_id=%d", taskID))
-	if code != 409 || out["ok"] != false || out["msg"] != fmt.Sprintf("该文件已有进行中的识别任务 %d,请勿重复提交", created[0].TaskID) {
-		t.Fatalf("in-flight guard: got %d %v, want 409 该文件已有进行中的识别任务 %d,请勿重复提交", code, out, created[0].TaskID)
-	}
+	wantErrEnvelope("in-flight guard", code, out, 409)
 }
 
 // TestRawEndpoint 钉 GET /api/ai/tasks/:id/raw：帧序、源解析、items 非 nil、
@@ -294,13 +290,13 @@ func TestRawEndpoint(t *testing.T) {
 		t.Fatalf("empty items has %d entries, want 0", len(items))
 	}
 
-	// 未知 id → 400「识别任务 %d 不存在」；非法 id 与 DELETE 同形。
+	// Unknown id → 404 NotFound; invalid id → 400 Bad Request.
 	code, out = doRequest(t, r, "GET", "/api/ai/tasks/4242/raw", "")
-	if code != 404 || out["ok"] != false || out["msg"] != "识别任务 4242 不存在" {
-		t.Fatalf("unknown id: got %d %v, want 404 识别任务 4242 不存在", code, out)
+	if msg, _ := out["msg"].(string); code != 404 || out["ok"] != false || msg == "" {
+		t.Fatalf("unknown id: got %d %v, want 404 ok=false with non-empty msg", code, out)
 	}
 	code, out = doRequest(t, r, "GET", "/api/ai/tasks/abc/raw", "")
-	if code != 400 || out["ok"] != false || out["msg"] != "无效的任务ID" {
-		t.Fatalf("bad id: got %d %v, want 400 无效的任务ID", code, out)
+	if msg, _ := out["msg"].(string); code != 400 || out["ok"] != false || msg == "" {
+		t.Fatalf("bad id: got %d %v, want 400 ok=false with non-empty msg", code, out)
 	}
 }

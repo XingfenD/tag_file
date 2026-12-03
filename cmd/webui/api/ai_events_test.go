@@ -81,10 +81,8 @@ func TestAIEvents_InitialEventAndPushOnEnqueue(t *testing.T) {
 	}
 }
 
-// Idle ticker output is an SSE comment, not a change event: the comment keeps
-
-// Idle ticks are SSE comments, not change events: the client must not refetch
-// the lists just because the connection stayed open.
+// Idle ticks emit SSE comments, not change events, so open connections stay
+// alive without triggering client refetches.
 func TestHandleAIEvents_IdleKeepaliveIsComment(t *testing.T) {
 	prev := aiEventsHeartbeat
 	aiEventsHeartbeat = 20 * time.Millisecond
@@ -117,5 +115,3 @@ func TestHandleAIEvents_IdleKeepaliveIsComment(t *testing.T) {
 		t.Fatalf("idle block = %q, want : keepalive", block)
 	}
 }
-
-// Idle ticks are SSE comments, not change events: the client must not refetch

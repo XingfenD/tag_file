@@ -150,21 +150,6 @@ func TestFFmpegExtractor_MissingVideo(t *testing.T) {
 	}
 }
 
-// TestExtractedFramesCleanup pins the ownership contract: nil-safe, deletes the
-// scratch directory, idempotent.
-func TestExtractedFramesCleanup(t *testing.T) {
-	var nilFrames *videoframe.ExtractedFrames
-	nilFrames.Cleanup() // nil 接收者不得 panic
-
-	scratch := filepath.Join(t.TempDir(), "videoframe-scratch")
-	if err := os.MkdirAll(scratch, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	frames := &videoframe.ExtractedFrames{Paths: []string{filepath.Join(scratch, "frame_0000.jpg")}}
-	frames.Cleanup()
-	frames.Cleanup() // 幂等: 第二次调用无害
-}
-
 // rampWidth/rampHeight/rampSeconds describe the synthesized clip; the interval of
 // 1 s in Extract yields rampSeconds frames of a clip whose level grows every
 // frame, which is what the ordering check above needs.

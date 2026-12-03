@@ -1,28 +1,18 @@
 import test from 'node:test';
-import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import assert from 'node:assert/strict';
+import { mountAlpine } from './helpers.mjs';
 
 function loadTagPage(extra = {}) {
-  const listeners = {};
   const timers = [];
-  const sandbox = loadCore(['utils.js'], {
-    document: { addEventListener: (e, f) => { listeners[e] = f; } },
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
-    clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
-    ...extra,
+  const { obj, sandbox } = mountAlpine('pages/tag/main.js', 'tagPage', {
+    core: ['utils.js'],
+    stubs: {
+      setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+      clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
+      ...extra,
+    },
   });
-  let factory = null;
-  sandbox.Alpine = { data: (n, f) => { if (n === 'tagPage') factory = f; } };
-  vm.runInContext(readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/tag/main.js'), 'utf8'), sandbox, { filename: 'tag/main.js' });
-  listeners['alpine:init']();
-  return { obj: factory.call(Object.create(null)), timers, sandbox };
+  return { obj, timers, sandbox };
 }
 
 const node = (id, cid, children) => ({ tag: { id, name: 't' + id, cid, path: 't' + id }, children: children || [] });

@@ -1,43 +1,27 @@
 import test from 'node:test';
-import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import assert from 'node:assert/strict';
+import { mountAlpine } from './helpers.mjs';
 
 function loadHomePage(stats, opts = {}) {
-  const listeners = {};
   const calls = [];
-  const sandbox = loadCore(['utils.js'], {
-    document: {
-      addEventListener: (evt, fn) => { listeners[evt] = fn; },
-      getElementById: () => null,
-    },
-    API: {
-      get: async (url) => {
-        calls.push(url);
-        if (url === '/api/stats') return { ok: true, stats };
-        return { ok: false };
+  const { obj, sandbox } = mountAlpine('pages/home/main.js', 'homePage', {
+    core: ['utils.js'],
+    stubs: {
+      API: {
+        get: async (url) => {
+          calls.push(url);
+          if (url === '/api/stats') return { ok: true, stats };
+          return { ok: false };
+        },
+        post: opts.post || (async () => ({ ok: true })),
+        onError: () => {},
       },
-      post: opts.post || (async () => ({ ok: true })),
-      onError: () => {},
     },
   });
-  let factory = null;
-  sandbox.Alpine = { data: (name, fn) => { if (name === 'homePage') factory = fn; } };
-  vm.runInContext(
-    readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/home/main.js'), 'utf8'),
-    sandbox,
-    { filename: 'home/main.js' },
-  );
-  listeners['alpine:init']();
-  return { obj: factory.call(Object.create(null)), calls, sandbox };
+  return { obj, calls, sandbox };
 }
 
-// 首页只发一次聚合请求；旧实现拉整棵文件树再在前端递归计数。
+// 首页只发一次聚合请求即可填充全部控制台统计数。
 test('home reads one stats request and renders every console number', async () => {
   const { obj, calls } = loadHomePage({
     files: 8, done_files: 2, categories: 3, tags: 12, configs: 5,
@@ -93,5 +77,5 @@ test('the scan shortcut expands the scan card before scrolling to it', () => {
   obj.openScan();
 
   assert.deepEqual(dispatched, [['expand-section', 'home-scan']]);
-  assert.deepEqual(scrolled, [{ behavior: 'smooth', block: 'start' }]);
+  assert.deepEqual(structuredClone(scrolled), [{ behavior: 'smooth', block: 'start' }]);
 });
