@@ -220,18 +220,18 @@
   - `events.js` 降级轮询 `reconcileFallbackTimer(hub)` 始终取所有活跃订阅者的最小 `interval`。
   - 删除 `utils.js` 零调用 `decisionButtonHtml`、`API.fileDetail` 未用 `sort`/`order`、`inlineEdit` 死 `validate`/`error`、`tag/main.js` 死 `_dragPos`。
 
-- [ ] **Step 1: 编写前端失败测试**
+- [x] **Step 1: 编写前端失败测试**
   - `cmd/webui/templates_test.go`：新增 `TestBaseModalAutocompleteExcludesDefaultInput`，解析 `base.html` DOM 断言默认 `<input>` 的 `x-if` 包含 `!f.autocomplete`，且 `tag_search.html` 分类 `<small>` 带 `x-show="t.cat"`。
   - `tests/js/nav.test.mjs`：更新/新增用例断言 `nav.refresh()` 只发 **1 次** `GET /api/stats` 并正确更新 `pending`/`running`。
   - `tests/js/events.test.mjs`：新增用例验证无 `EventSource` 时，先订阅 `interval: 15000` 再订阅 `interval: 3000` 会切到 `3000ms`，后者退订后恢复 `15000ms`。
   - `tests/js/search_builder.test.mjs`：新增用例断言 `restoreFromUrl()` 只触发 **1 次** `POST /api/search`，且 `queryToSummary` 对 `logic: 'or'` 用 `' OR '` 连接、对 `tag_value` 包含 `c.tag`。
   - `tests/js/detailflow.test.mjs`：新增用例断言 `stepFile` 跳过 `.tree-unindexed` 节点。
 
-- [ ] **Step 2: 运行前端测试确认失败**
+- [x] **Step 2: 运行前端测试确认失败**
   - Run: `go test -count=1 ./cmd/webui -run TestBaseModalAutocompleteExcludesDefaultInput && make fe-test`
   - Expected: 新增用例 FAIL。
 
-- [ ] **Step 3: 实现前端与模板修复**
+- [x] **Step 3: 实现前端与模板修复**
   - `cmd/webui/templates/base.html:139-145`：将默认输入框条件改为 `!f.autocomplete && (!f.type || f.type === 'text' || f.type === 'password')`；`tagSearchField` 的 `OnInput` 改为 `f.value = $event.target.value; render()`。
   - `cmd/webui/templates/partials/tag_search.html:22`：`<small x-show="t.cat" x-text="' (' + t.cat + ')'"></small>`；`core/api.js:44` 填充 `cat: t.category || ''` 并删掉 `API.fileDetail` 未用 `sort`/`order`。
   - `cmd/webui/templates/partials/search_form.html`：删死属性 `data-global-search`，给清除链接补 `@click.prevent="clearSearch()"`；`select_menu.html` 删未用 `Width`/`InputClass`；`file_detail.html:91` 氛围 `<video class="stage-ambient">` 改为 `preload="metadata"` 避免下两份完整视频。
@@ -242,7 +242,7 @@
   - `core/tree.js`：`sortedNodes` 深拷贝子节点避免原地修改 `nodes`；`dirStatusHtml` 改为自底向上一次汇总（先算子目录再聚父目录）；`settleBand` 用单个可取消 timer 句柄（在重新触发及销毁时 `clearTimeout`）替代 4 连不取消 `setTimeout`；移除 `load()` 与 `treeHtml()` 的重复 `afterRender()`；`detail.js:306` 的 `stepFile` 选择器改为 `#wb-dir-tree .tree-file[data-file-path]:not(.tree-unindexed)`；`detail.js` 与 `config/main.js` 在 `destroy()` 移除各自的 `window` 监听。
   - `core/utils.js`、`detail.js`、`review/main.js`、`components.js`、`tag/main.js`：抽 `submitAiReview(ids, kind)` 消除重复；统一 `iconForName` 与 `isAiMedia` 扩展名表（含 `.m4v`）；删 `decisionButtonHtml`（同步删 `utils.test.mjs` 对它的测试）、`inlineEdit` 死 `validate`/`error`、`tag/main.js` 死 `_dragPos`。
 
-- [ ] **Step 4: 运行前端验证并提交**
+- [x] **Step 4: 运行前端验证并提交**
   - Run: `go test -count=1 ./cmd/webui && make fe-test && make fe-check`
   - Expected: 全部 PASS。
   - Commit: `git commit -m "fix(webui): fix modal autocomplete, search double-fetch/OR summary, nav stats polling, events interval, and tree timers"`
