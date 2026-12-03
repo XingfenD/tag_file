@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.4] - 2026-12-03
+
+### Changed / 变更
+
+- The AI tagging nav icon now uses larger, heavier sparkles that match the optical weight of the outline icon set.
+- AI打标的导航图标改用更大更重的 sparkles，与描边图标的视觉重量保持一致。
+
 ## [6.7.3] - 2026-12-03
 
 ### Changed / 变更
