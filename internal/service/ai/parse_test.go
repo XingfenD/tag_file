@@ -18,6 +18,7 @@ import (
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
 
@@ -58,7 +59,7 @@ func newPromptSvc() *Service {
 		fileSvc.NewService(repoFile.NewRepository(db), repoTag.NewRepository(db), repoConfig.NewRepository(db), repoTagGroup.NewRepository(db), "", ""),
 		newPromptTagSvc(),
 		newPromptCategorySvc(),
-		configSvc.NewService(repoConfig.NewRepository(db)),
+		configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry(ConfigBlock())),
 	)
 }
 

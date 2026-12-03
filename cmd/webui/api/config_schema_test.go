@@ -8,10 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	// 空导入只为让 scan 组在本测试进程注册：scan_exclude 的块声明由 file 服务
-	// 包携带，不引入这条 import 链，TestConfigSchemaShapeAndValues 就看不到它。
 	"github.com/XingfenD/tag_file/internal/model"
-	_ "github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
@@ -145,11 +142,11 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 	// required reflects whether empty fails validation (spot-check each shape;
 	// the full key list lives in internal/service/ai/config_schema_test.go).
 	for key, wantReq := range map[string]bool{
-		"ai_provider":        true,
-		"ollama_url":         true,
-		"ai_frame_interval":  true,
-		"ollama_model":       false,
-		"ai_openai_api_key":  false,
+		"ai_provider":       true,
+		"ollama_url":        true,
+		"ai_frame_interval": true,
+		"ollama_model":      false,
+		"ai_openai_api_key": false,
 	} {
 		f, ok := findInputBox(boxes, key)
 		if !ok {

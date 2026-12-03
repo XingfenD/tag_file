@@ -7,17 +7,28 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
-	_ "github.com/XingfenD/tag_file/internal/service/ai"
+	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
+	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
 
+func testRegistry(extra ...configschema.ConfigBlockDescriptor) *configschema.Registry {
+	blocks := []configschema.ConfigBlockDescriptor{fileSvc.ConfigBlock(), aiSvc.ConfigBlock()}
+	return configschema.NewRegistry(append(blocks, extra...)...)
+}
+
 func newTestService(t *testing.T) (*configSvc.Service, *gorm.DB) {
 	t.Helper()
+	return newTestServiceWith(t)
+}
+
+func newTestServiceWith(t *testing.T, extra ...configschema.ConfigBlockDescriptor) (*configSvc.Service, *gorm.DB) {
+	t.Helper()
 	db := testdb.New(t)
-	return configSvc.NewService(repoConfig.NewRepository(db)), db
+	return configSvc.NewService(repoConfig.NewRepository(db), testRegistry(extra...)), db
 }
 
 func rowExists(t *testing.T, db *gorm.DB, key string) bool {
@@ -222,9 +233,8 @@ func TestSetGroupMissingAndForeignKeys(t *testing.T) {
 	}
 }
 
-func registerSecretFixture(t *testing.T) {
-	t.Helper()
-	configschema.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+func secretFixture() configschema.ConfigBlockDescriptor {
+	return configschema.ConfigBlockDescriptor{
 		ID:    "testsecret_group",
 		Title: "测试密钥",
 		Order: 99,
@@ -249,12 +259,11 @@ func registerSecretFixture(t *testing.T) {
 				Default:     "",
 			},
 		},
-	})
+	}
 }
 
 func TestSetGroupSkipsUntouchedSecret(t *testing.T) {
-	svc, db := newTestService(t)
-	registerSecretFixture(t)
+	svc, db := newTestServiceWith(t, secretFixture())
 
 	// 直接写库、绕过 service，避免校验路径干扰种子数据。
 	if err := db.Create(&model.Config{ConfigName: "testsecret_key", ConfigValue: "sk-1"}).Error; err != nil {
@@ -306,8 +315,7 @@ func TestSetGroupAcceptsEmptyModel(t *testing.T) {
 }
 
 func TestSchemaView_MasksSecretsAndReportsRequired(t *testing.T) {
-	svc, db := newTestService(t)
-	registerSecretFixture(t)
+	svc, db := newTestServiceWith(t, secretFixture())
 	if err := db.Create(&model.Config{ConfigName: "testsecret_key", ConfigValue: "sk-1"}).Error; err != nil {
 		t.Fatalf("seed secret: %v", err)
 	}

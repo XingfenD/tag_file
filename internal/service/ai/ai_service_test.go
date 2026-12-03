@@ -18,6 +18,7 @@ import (
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
 
@@ -32,7 +33,7 @@ func setupTestDB(t *testing.T) {
 }
 
 func newConfigSvc() *configSvc.Service {
-	return configSvc.NewService(repoConfig.NewRepository(testDB))
+	return configSvc.NewService(repoConfig.NewRepository(testDB), configschema.NewRegistry(ai.ConfigBlock()))
 }
 
 func newCategorySvc() *categorySvc.Service {

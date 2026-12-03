@@ -13,6 +13,7 @@ import (
 
 type Service struct {
 	configRepo *repoConfig.Repository
+	reg        *configschema.Registry
 }
 
 // ValidationErrors 收集整组保存时每个键的校验失败原因，键为配置键，值为原因。
@@ -31,15 +32,19 @@ func (v ValidationErrors) Error() string {
 	return strings.Join(parts, "; ")
 }
 
-func NewService(configRepo *repoConfig.Repository) *Service {
+func NewService(configRepo *repoConfig.Repository, reg *configschema.Registry) *Service {
+	if reg == nil {
+		reg = configschema.DefaultRegistry()
+	}
 	return &Service{
 		configRepo: configRepo,
+		reg:        reg,
 	}
 }
 
 // GroupTitle returns a block's display title, falling back to its id.
 func (s *Service) GroupTitle(group string) string {
-	if block := configschema.BlockOf(group); block != nil {
+	if block := s.reg.BlockOf(group); block != nil {
 		return block.Title
 	}
 	return group
@@ -49,7 +54,7 @@ func (s *Service) Set(key string, value string) error {
 	if key == "" {
 		return fmt.Errorf("配置键不能为空")
 	}
-	if err := validateKnown(key, value); err != nil {
+	if err := s.validateKnown(key, value); err != nil {
 		return err
 	}
 	return s.configRepo.Set(key, value)
@@ -61,7 +66,7 @@ func (s *Service) Set(key string, value string) error {
 // 已存密钥、也就无法把它原样回传，因此缺失或显式空串都视为「保持不变」而非
 // 「缺少字段」/「写空」——跳过校验并在写库前把该键从 values 里删掉。
 func (s *Service) SetGroup(group string, values map[string]string) error {
-	block := configschema.BlockOf(group)
+	block := s.reg.BlockOf(group)
 	if block == nil {
 		return fmt.Errorf("未知配置分组 '%s'", group)
 	}
@@ -117,7 +122,7 @@ func (s *Service) List(offset, limit int) ([]model.Config, int64, error) {
 }
 
 func (s *Service) Delete(key string) error {
-	if _, ok := configschema.Lookup(key); ok {
+	if _, ok := s.reg.Lookup(key); ok {
 		return fmt.Errorf("配置 '%s' 是系统配置，不能删除；如需还原请使用恢复默认", key)
 	}
 	cfg, err := s.configRepo.Get(key)
@@ -140,16 +145,16 @@ func (s *Service) Update(key string, value string) error {
 	if cfg == nil {
 		return fmt.Errorf("配置 '%s' 不存在", key)
 	}
-	if err := validateKnown(key, value); err != nil {
+	if err := s.validateKnown(key, value); err != nil {
 		return err
 	}
 	cfg.ConfigValue = value
 	return s.configRepo.Update(cfg).SetValue(value).Exec()
 }
 
-// validateKnown 对块注册表中的键按描述符校验取值；未注册的键不做限制。
-func validateKnown(key string, value string) error {
-	d, ok := configschema.Lookup(key)
+// validateKnown checks a registered key's descriptor; unknown keys are unrestricted.
+func (s *Service) validateKnown(key string, value string) error {
+	d, ok := s.reg.Lookup(key)
 	if !ok {
 		return nil
 	}
@@ -229,7 +234,7 @@ func (s *Service) SchemaView() ([]SchemaBlockView, error) {
 		stored[cfg.ConfigName] = cfg.ConfigValue
 	}
 
-	blocks := configschema.Blocks()
+	blocks := s.reg.Blocks()
 	out := make([]SchemaBlockView, 0, len(blocks))
 	for _, b := range blocks {
 		boxes := make([]SchemaInputBoxView, 0, len(b.InputBoxDescriptorList))

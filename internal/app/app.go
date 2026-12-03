@@ -14,6 +14,7 @@ import (
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	searchSvc "github.com/XingfenD/tag_file/internal/service/search"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
@@ -34,6 +35,7 @@ type App struct {
 	Search   *searchSvc.Service
 	Export   *exportSvc.Service
 	AI       *ai.Service
+	Registry *configschema.Registry
 }
 
 // Option overrides one composition-root default.
@@ -68,7 +70,10 @@ func New(db *gorm.DB, opts ...Option) *App {
 	tagGroupRepo := repoTagGroup.NewRepository(db)
 	aiRepo := repoAI.NewRepository(db)
 
-	configS := configSvc.NewService(configRepo)
+	reg := configschema.DefaultRegistry()
+	reg.EnsureBlocks(fileSvc.ConfigBlock(), ai.ConfigBlock())
+
+	configS := configSvc.NewService(configRepo, reg)
 	categoryS := categorySvc.NewService(categoryRepo)
 	tagS := tagSvc.NewService(tagRepo, categoryRepo)
 	fileS := fileSvc.NewService(fileRepo, tagRepo, configRepo, tagGroupRepo, o.workspaceRoot, o.metaDir)
@@ -85,6 +90,7 @@ func New(db *gorm.DB, opts ...Option) *App {
 		Search:   searchS,
 		Export:   exportS,
 		AI:       aiS,
+		Registry: reg,
 	}
 }
 

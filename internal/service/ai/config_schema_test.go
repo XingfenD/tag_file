@@ -7,11 +7,13 @@ import (
 	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
+var aiSchema = configschema.NewRegistry(ai.ConfigBlock())
+
 // lookupInputBox 取出输入框描述符并断言注册成功，失败信息带上键名便于定位。
 func lookupInputBox(t *testing.T, key string) *configschema.InputBoxDescriptor {
 	t.Helper()
 
-	d, ok := configschema.Lookup(key)
+	d, ok := aiSchema.Lookup(key)
 	if !ok {
 		t.Fatalf("configschema.Lookup(%q) 未找到输入框，ok=false", key)
 	}
@@ -76,9 +78,9 @@ func TestRegisterAIFields(t *testing.T) {
 
 // TestRegisterAIBlock 钉住块级声明：ID/标题/顺序与 21 个键的完整集合。
 func TestRegisterAIBlock(t *testing.T) {
-	b := configschema.BlockOf("ai")
+	b := aiSchema.BlockOf("ai")
 	if b == nil {
-		t.Fatal(`configschema.BlockOf("ai") 未找到块`)
+		t.Fatal(`aiSchema.BlockOf("ai") 未找到块`)
 	}
 	if b.Title != "AI 识别" {
 		t.Errorf("Title = %q, want %q", b.Title, "AI 识别")
@@ -305,9 +307,9 @@ func TestRegisterAIFieldBounds(t *testing.T) {
 // 抽帧字段之前，组内按「枚举 → ollama 地址/模型 → openai 地址/模型/密钥 →
 // anthropic 地址/模型/密钥」——声明顺序即设置页布局顺序。
 func TestRegisterAIRefineOrder(t *testing.T) {
-	b := configschema.BlockOf("ai")
+	b := aiSchema.BlockOf("ai")
 	if b == nil {
-		t.Fatal(`configschema.BlockOf("ai") 未找到块`)
+		t.Fatal(`aiSchema.BlockOf("ai") 未找到块`)
 	}
 	keys := make([]string, 0, len(b.InputBoxDescriptorList))
 	for _, d := range b.InputBoxDescriptorList {

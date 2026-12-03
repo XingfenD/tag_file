@@ -12,12 +12,12 @@ var defaultExcludePatterns = []string{
 	`^\.`,
 }
 
-// 扫描相关配置键的块注册。Default 由 defaultExcludePatterns 序列化而来，
-// 种子播种与设置页读取都取这里的声明，避免两处各写一份排除规则。
-func init() {
+// ConfigBlock declares the scan settings. Default comes from
+// defaultExcludePatterns, so seeding and the settings page share one source.
+func ConfigBlock() configschema.ConfigBlockDescriptor {
 	excludeDefault, _ := json.Marshal(defaultExcludePatterns)
 
-	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
+	return configschema.ConfigBlockDescriptor{
 		ID:    "scan",
 		Title: "扫描设置",
 		Order: 1,
@@ -34,5 +34,5 @@ func init() {
 				},
 			},
 		},
-	})
+	}
 }

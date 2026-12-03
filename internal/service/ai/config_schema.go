@@ -12,8 +12,8 @@ import "github.com/XingfenD/tag_file/pkg/configschema"
 // 序位分槽渲染，切换端点类型时其余配置项位置不动。
 // ai_frame_interval 是定点数：wire 整数 10 = 显示 1.0 秒（Shift=1），
 // 最小值 0 开区间（0 会让抽帧失去意义），故 Max 留空。
-func init() {
-	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
+func ConfigBlock() configschema.ConfigBlockDescriptor {
+	return configschema.ConfigBlockDescriptor{
 		ID:    "ai",
 		Title: "AI 识别",
 		Order: 2,
@@ -263,5 +263,5 @@ func init() {
 				},
 			},
 		},
-	})
+	}
 }

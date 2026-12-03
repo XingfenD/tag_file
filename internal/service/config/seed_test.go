@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	_ "github.com/XingfenD/tag_file/internal/service/ai"
 	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
@@ -37,7 +36,7 @@ func TestSeedCoversRegistry(t *testing.T) {
 		}
 	}
 
-	boxes := configschema.All()
+	boxes := testRegistry().All()
 	if len(boxes) == 0 {
 		t.Fatal("schema block registry is empty")
 	}
@@ -77,7 +76,7 @@ func TestSeedFillsMissingKeyOnExistingDB(t *testing.T) {
 		t.Fatalf("SeedDefaults after dropping %s: %v", missingKey, err)
 	}
 
-	field, ok := configschema.Lookup(missingKey)
+	field, ok := testRegistry().Lookup(missingKey)
 	if !ok {
 		t.Fatalf("config %s is not registered in the schema", missingKey)
 	}
@@ -108,12 +107,9 @@ func TestSeedFillsMissingKeyOnExistingDB(t *testing.T) {
 	}
 }
 
-// Any block registered into configschema is picked up by SeedDefaults without
-// touching the config service.
+// An explicitly injected block reaches SeedDefaults without any package init.
 func TestSeedCoversNewlyRegisteredField(t *testing.T) {
-	svc, db := newTestService(t)
-
-	configschema.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+	svc, db := newTestServiceWith(t, configschema.ConfigBlockDescriptor{
 		ID:    "testseed_blk",
 		Title: "种子覆盖测试块",
 		Order: 999,
