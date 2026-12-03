@@ -126,34 +126,6 @@ type clientConfig struct {
 // Option customises one client at construction.
 type Option func(*clientConfig)
 
-// WithTimeout sets the per-call deadline. Zero or negative keeps the default.
-func WithTimeout(d time.Duration) Option {
-	return func(c *clientConfig) {
-		if d > 0 {
-			c.timeout = d
-		}
-	}
-}
-
-// WithMaxTokens sets the answer length ceiling. Zero or negative keeps the
-// default.
-func WithMaxTokens(n int) Option {
-	return func(c *clientConfig) {
-		if n > 0 {
-			c.maxTokens = n
-		}
-	}
-}
-
-// WithHTTPClient replaces the HTTP client, for tests or for a tuned transport.
-func WithHTTPClient(client *http.Client) Option {
-	return func(c *clientConfig) {
-		if client != nil {
-			c.httpClient = client
-		}
-	}
-}
-
 // WithJSONMode selects when JSON output is requested. The default is
 // JSONModeAlways.
 func WithJSONMode(mode JSONMode) Option {

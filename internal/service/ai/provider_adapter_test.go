@@ -1,4 +1,4 @@
-package ai_test
+package ai
 
 // The wire protocol, auth, timeout and JSON-mode behaviour now lives in
 // pkg/vlm. What these tests pin is the service layer's adapter: the Chinese
@@ -17,18 +17,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/XingfenD/tag_file/internal/service/ai"
 	"github.com/XingfenD/tag_file/pkg/vlm"
 )
 
 func TestProviderClients_MissingConfigWording(t *testing.T) {
 	cases := []struct {
 		label string
-		new   func(baseURL, model string) ai.VisionClient
+		new   func(baseURL, model string) VisionClient
 	}{
-		{"Ollama", func(u, m string) ai.VisionClient { return ai.NewOllamaClient(u, m) }},
-		{"OpenAI", func(u, m string) ai.VisionClient { return ai.NewOpenAIClient(u, m, "k", vlm.JSONModeAlways) }},
-		{"Anthropic", func(u, m string) ai.VisionClient { return ai.NewAnthropicClient(u, m, "k") }},
+		{"Ollama", func(u, m string) VisionClient {
+			return buildClient(EndpointConfig{Provider: ProviderOllama, URL: u, Model: m}, vlm.JSONModeAlways)
+		}},
+		{"OpenAI", func(u, m string) VisionClient {
+			return buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: u, Model: m, APIKey: "k"}, vlm.JSONModeAlways)
+		}},
+		{"Anthropic", func(u, m string) VisionClient {
+			return buildClient(EndpointConfig{Provider: ProviderAnthropic, URL: u, Model: m, APIKey: "k"}, vlm.JSONModeAlways)
+		}},
 	}
 
 	var hits atomic.Int32
@@ -59,13 +64,13 @@ func TestProviderClients_MissingConfigWording(t *testing.T) {
 // not cut callers off from the technical cause: every adapted sentinel and
 // typed error must still answer errors.Is / errors.As.
 func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
-	client := ai.NewOllamaClient("http://example.invalid", "")
+	client := buildClient(EndpointConfig{Provider: ProviderOllama, URL: "http://example.invalid", Model: ""}, vlm.JSONModeAlways)
 
 	if _, err := client.Recognize(context.Background(), "p", nil); !errors.Is(err, vlm.ErrMissingModel) {
 		t.Errorf("missing model error = %v, want errors.Is(err, vlm.ErrMissingModel)", err)
 	}
 
-	client = ai.NewOllamaClient("", "m")
+	client = buildClient(EndpointConfig{Provider: ProviderOllama, URL: "", Model: "m"}, vlm.JSONModeAlways)
 	if _, err := client.Recognize(context.Background(), "p", nil); !errors.Is(err, vlm.ErrMissingBaseURL) {
 		t.Errorf("missing base URL error = %v, want errors.Is(err, vlm.ErrMissingBaseURL)", err)
 	}
@@ -76,7 +81,7 @@ func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
 	}))
 	defer failSrv.Close()
 
-	_, err := ai.NewOpenAIClient(failSrv.URL, "m", "k", vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
+	_, err := buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: failSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
 	var statusErr *vlm.HTTPStatusError
 	if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusBadGateway {
 		t.Errorf("status error = %v, want errors.As to reach *vlm.HTTPStatusError with status %d", err, http.StatusBadGateway)
@@ -87,7 +92,7 @@ func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
 	}))
 	defer emptySrv.Close()
 
-	_, err = ai.NewOpenAIClient(emptySrv.URL, "m", "k", vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
+	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: emptySrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
 	if !errors.Is(err, vlm.ErrEmptyResponse) {
 		t.Errorf("empty answer error = %v, want errors.Is(err, vlm.ErrEmptyResponse)", err)
 	}
@@ -97,7 +102,7 @@ func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
 	}))
 	defer htmlSrv.Close()
 
-	_, err = ai.NewOpenAIClient(htmlSrv.URL, "m", "k", vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
+	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: htmlSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
 	var decodeErr *vlm.DecodeError
 	if !errors.As(err, &decodeErr) {
 		t.Errorf("decode error = %v, want errors.As to reach *vlm.DecodeError", err)
@@ -107,7 +112,7 @@ func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
 	closedURL := closedSrv.URL
 	closedSrv.Close()
 
-	_, err = ai.NewOllamaClient(closedURL, "m").Recognize(context.Background(), "p", nil)
+	_, err = buildClient(EndpointConfig{Provider: ProviderOllama, URL: closedURL, Model: "m"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
 	var opErr *vlm.OpError
 	if !errors.As(err, &opErr) || opErr.Op != vlm.OpSend {
 		t.Errorf("transport error = %v, want errors.As to reach *vlm.OpError with op %q", err, vlm.OpSend)
@@ -121,7 +126,7 @@ func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {
 	}))
 	defer failSrv.Close()
 
-	client := ai.NewOpenAIClient(failSrv.URL, "m", "k", vlm.JSONModeAlways)
+	client := buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: failSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways)
 	content, err := client.Recognize(context.Background(), "p", [][]byte{{1}})
 	if err == nil {
 		t.Fatalf("Recognize on a 500 answered %q, want an error", content)
@@ -137,7 +142,7 @@ func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {
 	}))
 	defer htmlSrv.Close()
 
-	_, err = ai.NewOpenAIClient(htmlSrv.URL, "m", "k", vlm.JSONModeAlways).Recognize(context.Background(), "p", [][]byte{{1}})
+	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: htmlSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", [][]byte{{1}})
 	if err == nil {
 		t.Fatal("Recognize on a non-JSON 200 returned no error")
 	}
@@ -150,7 +155,7 @@ func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {
 	}))
 	defer emptySrv.Close()
 
-	_, err = ai.NewOpenAIClient(emptySrv.URL, "m", "k", vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
+	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: emptySrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
 	if err == nil || !strings.Contains(err.Error(), "模型返回空内容") {
 		t.Errorf("empty answer error = %v, want 模型返回空内容", err)
 	}
@@ -171,7 +176,7 @@ func TestProviderClient_DeadlineStaysAttributable(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 
-	_, err := ai.NewAnthropicClient(srv.URL, "m", "k").Recognize(ctx, "p", [][]byte{{1}})
+	_, err := buildClient(EndpointConfig{Provider: ProviderAnthropic, URL: srv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(ctx, "p", [][]byte{{1}})
 	if err == nil {
 		t.Fatal("Recognize against a silent server returned no error")
 	}
@@ -204,7 +209,7 @@ func TestOpenAIClient_JSONModeReachesTransport(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			client := ai.NewOpenAIClient(srv.URL, "m", "k", c.jsonMode)
+			client := buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: srv.URL, Model: "m", APIKey: "k"}, c.jsonMode)
 			if _, err := client.Recognize(context.Background(), "p", c.images); err != nil {
 				t.Fatalf("Recognize: %v", err)
 			}

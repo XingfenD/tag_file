@@ -187,14 +187,6 @@ func (s *Service) validateKnown(key string, value string) error {
 	return nil
 }
 
-func (s *Service) SearchConfigs(keyword string, offset, limit int) ([]model.Config, int64, error) {
-	if keyword == "" {
-		return nil, 0, fmt.Errorf("搜索关键词不能为空")
-	}
-	return s.configRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
-}
-
-// Count returns the number of config rows.
 func (s *Service) Count() (int64, error) {
 	n, err := s.configRepo.Count()
 	if err != nil {

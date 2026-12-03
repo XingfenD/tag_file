@@ -281,25 +281,6 @@ func (s *Service) buildTreeNodeFromMap(tag model.Tag, childrenMap map[uint][]mod
 	return node
 }
 
-func (s *Service) GetDescendantIDs(tagName string) ([]uint, error) {
-	tags, err := s.tagRepo.Find().ByName(tagName).All()
-	if err != nil {
-		return nil, fmt.Errorf("查询标签失败: %w", err)
-	}
-	if len(tags) == 0 {
-		return nil, serr.NotFoundf("标签 '%s' 不存在", tagName)
-	}
-
-	tagIDs := make([]uint, len(tags))
-	for i, t := range tags {
-		tagIDs[i] = t.TagID
-	}
-	return s.tagRepo.GetDescendantIDsMulti(tagIDs)
-}
-
-// ResolveNameWithDescendants returns the ids of every tag named name plus its
-// descendants. An unknown name returns nil without error so search can map it
-// to a constant clause.
 func (s *Service) ResolveNameWithDescendants(name string) ([]uint, error) {
 	tags, err := s.tagRepo.FindByNames([]string{name})
 	if err != nil {
@@ -318,10 +299,6 @@ func (s *Service) ResolveNameWithDescendants(name string) ([]uint, error) {
 
 func (s *Service) RemoveTagByID(id uint) error {
 	return s.tagRepo.Delete().ByID(id).Exec()
-}
-
-func (s *Service) FindByIDs(ids []uint) ([]model.Tag, error) {
-	return s.tagRepo.FindByIDs(ids)
 }
 
 func (s *Service) FindByID(id uint) (*model.Tag, error) {

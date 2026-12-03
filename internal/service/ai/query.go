@@ -57,12 +57,6 @@ func (s *Service) RunningTaskCount() (int64, error) {
 	return n, nil
 }
 
-// PendingCountByFile returns the count of still-pending suggestions per file
-// (a file with none is absent from the map).
-func (s *Service) PendingCountByFile() (map[uint]int64, error) {
-	return s.aiRepo.CountPendingByFile()
-}
-
 // PendingCountByFiles returns the pending suggestion count for the given files.
 func (s *Service) PendingCountByFiles(fileIDs []uint) (map[uint]int64, error) {
 	return s.aiRepo.CountPendingByFiles(fileIDs)
