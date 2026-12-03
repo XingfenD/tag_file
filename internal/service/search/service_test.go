@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	repoSearch "github.com/XingfenD/tag_file/internal/repository/search"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 	"github.com/XingfenD/tag_file/internal/service/search"
@@ -31,7 +32,7 @@ func setupSearchDB(t *testing.T) *search.Service {
 	must(t, db, &group)
 	must(t, db, &model.TagGroupTag{GroupID: group.GroupID, FileID: tagged.FileID, TagID: tag.TagID})
 
-	return search.NewService(repoTag.NewRepository(db), repoTagGroup.NewRepository(db), db)
+	return search.NewService(repoSearch.NewRepository(db), repoTag.NewRepository(db), repoTagGroup.NewRepository(db))
 }
 
 func must(t *testing.T, db *gorm.DB, v any) {
@@ -269,7 +270,7 @@ func TestSearchByQuery_EscapesLikeWildcards(t *testing.T) {
 	must(t, db, &model.File{FilePath: "a_b.jpg", FileName: "a_b.jpg", FileSize: 10, FileType: "image/jpeg"})
 	must(t, db, &model.File{FilePath: "axb.jpg", FileName: "axb.jpg", FileSize: 10, FileType: "image/jpeg"})
 	must(t, db, &model.File{FilePath: "100%done.txt", FileName: "100%done.txt", FileSize: 10, FileType: "text/plain"})
-	svc := search.NewService(repoTag.NewRepository(db), repoTagGroup.NewRepository(db), db)
+	svc := search.NewService(repoSearch.NewRepository(db), repoTag.NewRepository(db), repoTagGroup.NewRepository(db))
 
 	got, err := svc.SearchByQuery(search.SearchQuery{
 		Logic: "and",

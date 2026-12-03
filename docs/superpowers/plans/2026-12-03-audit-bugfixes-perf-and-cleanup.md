@@ -4,7 +4,7 @@
 
 **Goal:** 修复全仓代码审计中确认的 8 类真实 Bug（中文目录入队、Ollama 两阶段 `jsonMode`、标签父级清空、模态框双输入框、SSE 阻塞停机、CLI 空指针与分类列、搜索双请求与 OR 摘要、分页/上传/越界校验），消除后端与前端热路径 N+1/全表扫描，下线 `taggroup.Service` 与死代码/死 CSS/死配置路由，落地 CSS `@layer utilities`，并治理过拟合与顺序依赖的测试和违背 `AGENTS.md` 的注释。
 
-**Architecture:** 按依赖顺序拆为 8 个可独立验证、逐任务提交的单元：Task 1 修复底层正确性 Bug 并开启 SQLite WAL；Task 2 消除 `ai.Service`、`HandleStats`、`HandleFileDetail` 热路径 N+1/全表扫；Task 3 修复 WebUI 后端（父级清空、停机打断 SSE、SSE 注释心跳、导入清理、分页与错误码）并下线 4 个死配置路由；Task 4 修复前端 JS/模板 Bug 并收敛 `nav.js` 轮询、`events.js` 周期与树渲染；Task 5 落地 `@layer utilities` 并删除死 CSS 与补齐 `--tree-row-h`；Task 6 解耦冗余后端抽象（CLI 迁移至 `file.Service` 并删除 `taggroup.Service`，清理零用依赖与 `pkg/configschema` 零用 DSL）；Task 7 解除测试全局注册表顺序依赖、删除假通过/重复测试、收敛 `pkg/vlm` 与 JS 测试脚手架；Task 8 清理错误/历史/散文注释并落版本与变更日志。
+**Architecture:** 按依赖顺序拆为 8 个可独立验证、逐任务提交的单元：Task 1 修复底层正确性 Bug 并开启 SQLite WAL；Task 2 消除 `ai.Service`、`HandleStats`、`HandleFileDetail` 热路径 N+1/全表扫；Task 3 修复 WebUI 后端（父级清空、停机打断 SSE、SSE 注释心跳、导入清理、分页与错误码）并下线 4 个死配置路由；Task 4 修复前端 JS/模板 Bug 并收敛 `nav.js` 轮询、`events.js` 周期与树渲染；Task 5 落地 `@layer utilities` 并删除死 CSS 与补齐 `--tree-row-h`；Task 6 解耦后端冗余抽象（将 `search` SQL 拼装下沉至 `internal/repository/search`、CLI 迁移至 `file.Service` 并删除 `taggroup.Service`，清理零用依赖与 `pkg/configschema` 零用 DSL）；Task 7 解除测试全局注册表顺序依赖、删除假通过/重复测试、收敛 `pkg/vlm` 与 JS 测试脚手架；Task 8 清理错误/历史/散文注释并落版本与变更日志。
 
 **Tech Stack:** Go 1.25 + Gin + GORM（SQLite）+ Cobra、Alpine.js（vendor）、纯 CSS（`@layer`）、Go `html/template`、Node.js `node:test`。
 
@@ -284,9 +284,11 @@
 
 ---
 
-### Task 6: 解耦后端冗余抽象（下线 `taggroup.Service`、瘦身 `pkg/configschema` 与死依赖）
+### Task 6: 解耦后端冗余抽象（下沉 `search` SQL、下线 `taggroup.Service`、瘦身 `pkg/configschema` 与死依赖）
 
 **Files:**
+- Create: `internal/repository/search/repo.go`, `internal/repository/search/repo_test.go`
+- Modify: `internal/service/search/service.go`, `internal/service/search/service_test.go`
 - Modify: `cmd/cli/commands/file/file.go:285-405`
 - Modify: `internal/app/app.go:15-90`
 - Delete: `internal/service/taggroup/service.go`
@@ -302,9 +304,15 @@
 **Interfaces:**
 - Consumes: `file.Service` 的 `CreateGroup`、`DeleteGroup`、`ListGroups`、`TagFile`、`UntagFile`（或 `TagFileInGroup`/`UntagFileInGroup` 按组名封装，保持带事务保证 `File.TagCnt` 一致）。
 - Produces:
+  - `internal/repository/search.Repository`（`SearchFiles(root FilterGroup)`、`SearchFilesPaged(root FilterGroup, offset, limit int)`），接收已解析的 `FilterGroup`/`FilterNode` 翻译并执行 SQL；`search.NewService(searchRepo, tagRepo, tagGroupRepo)` 彻底移除 `*gorm.DB` 依赖。
   - `app.App` 不再暴露 `TagGroup` 字段；CLI 与 WebUI 共享唯一标签组实现 `file.Service`。
   - `category.NewService(categoryRepo)`、`file.NewService(fileRepo, tagRepo, configRepo, tagGroupRepo, workspaceRoot, metaDir)` 去除死参数。
   - `pkg/configschema.Validate(d, value)` 直接按强类型描述符字段校验（不再在校验热路径中把 `Options`/`Min`/`Max` 序列化为 `map[string]string` 再反序列化回来），删除零调用的 `ValueBool`、`ContainerArray` 定长位置元组、`DynamicListConstraintDescriptor`、`RulePattern`/`RuleMultiline`。
+
+- [x] **Step 0: 下沉 `search` SQL 拼装到 `internal/repository/search`**
+  - 新建 `internal/repository/search/repo.go`（`FilterGroup` / `FilterNode`、`Repository.SearchFiles` / `SearchFilesPaged`、`applyGroup`、`buildLeaf`、`escapeLike`）与 `repo_test.go`。
+  - `internal/service/search/service.go` 改为纯业务解析（校验 + 标签名展开为 `TagIDs` + 日期/大小解析），调用 `searchRepo` 执行查询并移除 `gorm.io/gorm` 依赖。
+  - 更新 `internal/app/app.go` 与 `internal/service/search/service_test.go` 注入 `repoSearch.NewRepository(db)`。
 
 - [ ] **Step 1: 为 CLI `file group` 迁移与 `configschema.Validate` 行为确认测试基线**
   - 确认 `internal/service/file/group_test.go` 覆盖按组名添加/删除/列出/打标/取消打标及 `TagCnt` 事务一致性；若缺少按组名打标入口，在 `internal/service/file/group.go` 补 `TagFileByGroupName` / `UntagFileByGroupName` / `DeleteGroupByName` 并配单测。
