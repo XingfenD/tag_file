@@ -59,7 +59,6 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     min-width: 0;
   }
-  .wb-meta span { flex-shrink: 0; }
 
   .wb-actions { flex-shrink: 0; padding-top: 2px; }
 
