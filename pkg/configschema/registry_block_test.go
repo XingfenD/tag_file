@@ -8,9 +8,6 @@ import (
 	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
-// 测试共享一个本地注册表；RegisterBlockForTest 在每个用例结束时恢复快照。
-var testReg = configschema.NewRegistry()
-
 // 测试块 ID 与键用 testblk_ 前缀避免与生产块冲突；断言只看测试键的
 // 相对位置，不依赖注册表里的绝对内容。
 
@@ -40,9 +37,10 @@ func panicMessage(recovered any) string {
 }
 
 func TestRegisterBlockSelfCheck(t *testing.T) {
+	testReg := configschema.NewRegistry()
 	t.Run("坏描述符", func(t *testing.T) {
 		msg := mustPanic(t, func() {
-			testReg.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+			testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
 				ID:    "testblk_bad",
 				Title: "自检用",
 				Order: 900,
@@ -63,7 +61,7 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 
 	t.Run("默认值非法", func(t *testing.T) {
 		msg := mustPanic(t, func() {
-			testReg.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+			testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
 				ID:    "testblk_baddefault",
 				Title: "默认值自检用",
 				Order: 905,
@@ -87,7 +85,7 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 	})
 
 	t.Run("重复块", func(t *testing.T) {
-		testReg.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+		testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
 			ID:    "testblk_dupblk",
 			Title: "重复块用",
 			Order: 901,
@@ -98,7 +96,7 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 			}},
 		})
 		msg := mustPanic(t, func() {
-			testReg.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+			testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
 				ID:    "testblk_dupblk",
 				Title: "再次注册",
 				Order: 902,
@@ -110,7 +108,7 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 	})
 
 	t.Run("重复键", func(t *testing.T) {
-		testReg.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+		testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
 			ID:    "testblk_dupkey_a",
 			Title: "重复键用 A",
 			Order: 903,
@@ -121,7 +119,7 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 			}},
 		})
 		msg := mustPanic(t, func() {
-			testReg.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+			testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
 				ID:    "testblk_dupkey_b",
 				Title: "重复键用 B",
 				Order: 904,
@@ -142,6 +140,7 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 }
 
 func TestBlockRegistryOrdering(t *testing.T) {
+	testReg := configschema.NewRegistry()
 	// 故意先注册 Order 大的块（块间验证真的排序）；块内先写 Key 大的描述符
 	// （块内验证保持声明顺序，不按键名重排）。
 	beta := &configschema.InputBoxDescriptor{
@@ -167,13 +166,13 @@ func TestBlockRegistryOrdering(t *testing.T) {
 			IntConstraint: &configschema.IntConstraintDescriptor{Min: configschema.Ptr(1.0), Max: configschema.Ptr(9.0)},
 		},
 	}
-	testReg.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+	testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
 		ID:                     "testblk_b",
 		Title:                  "B 块",
 		Order:                  2,
 		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{beta},
 	})
-	testReg.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+	testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
 		ID:                     "testblk_a",
 		Title:                  "A 块",
 		Order:                  1,
@@ -201,7 +200,7 @@ func TestBlockRegistryOrdering(t *testing.T) {
 
 	t.Run("Blocks 同 Order 按 ID 升序", func(t *testing.T) {
 		// 故意先注册 ID 大的块，验证同 Order 时真的按 ID 决胜。
-		testReg.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+		testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
 			ID:    "testblk_tie_b",
 			Title: "同序 B",
 			Order: 500,
@@ -211,7 +210,7 @@ func TestBlockRegistryOrdering(t *testing.T) {
 				Container: configschema.ContainerSingle,
 			}},
 		})
-		testReg.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+		testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
 			ID:    "testblk_tie_a",
 			Title: "同序 A",
 			Order: 500,

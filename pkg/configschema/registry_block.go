@@ -146,31 +146,3 @@ func copyBlock(b ConfigBlockDescriptor) ConfigBlockDescriptor {
 		InputBoxDescriptorList: list,
 	}
 }
-
-type testCleanup interface {
-	Helper()
-	Cleanup(func())
-}
-
-// RegisterBlockForTest registers b on this registry and restores the previous
-// maps when the test ends.
-func (r *Registry) RegisterBlockForTest(t testCleanup, b ConfigBlockDescriptor) {
-	t.Helper()
-	r.mu.Lock()
-	blocks := make(map[string]ConfigBlockDescriptor, len(r.blocks))
-	for k, v := range r.blocks {
-		blocks[k] = v
-	}
-	fields := make(map[string]*InputBoxDescriptor, len(r.fields))
-	for k, v := range r.fields {
-		fields[k] = v
-	}
-	r.mu.Unlock()
-	t.Cleanup(func() {
-		r.mu.Lock()
-		r.blocks = blocks
-		r.fields = fields
-		r.mu.Unlock()
-	})
-	r.RegisterBlock(b)
-}
