@@ -77,8 +77,8 @@ func (s *Service) renderPromptLibrary() (string, error) {
 		return "", fmt.Errorf("读取标签树失败: %w", err)
 	}
 	// 预设值批量一次取回: 标签树里每个名字都要用, 逐标签查库会把一次请求变成 N 次。
-	// ListTagValuesBatch 按名字归组, 所以同名标签跨分类时共用同一份预设值 —— 标签名
-	// 在分类内唯一, 这是既有服务层的语义, 提示词只是把它照搬出来。
+	// ListTagValuesBatch 按名字归组: 根标签名全局唯一、嵌套标签按父级唯一, 因此
+	// 同名标签本就该共用同一份预设值。
 	values, err := s.tagSvc.ListTagValuesBatch(collectTagNames(nodes, 0))
 	if err != nil {
 		return "", fmt.Errorf("读取标签预设值失败: %w", err)

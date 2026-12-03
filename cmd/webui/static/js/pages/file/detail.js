@@ -334,7 +334,7 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      /* ai_status 与 tag_done 独立；徽章样式和文案统一由 core/utils.js 的 AI_STATUS_META 提供。 */
+      /* ai_status 与 tag_done 独立；徽章样式和文案统一由 core/utils.js 的 aiStatusMeta 提供。 */
       aiActionLabel: function() {
         var s = (this.detail && this.detail.file && this.detail.file.ai_status) || '';
         return (!s || s === 'failed') ? 'AI 识别' : '重新识别';

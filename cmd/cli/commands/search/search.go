@@ -41,8 +41,7 @@ func NewCmd(a *app.App) *cobra.Command {
 搜索模式:
   默认 (OR):  文件拥有任一指定标签即匹配
   --and:      文件必须拥有所有指定标签
-  --not:      排除拥有指定标签的文件
-  --include + --not:  包含某些标签同时排除另一些标签`,
+  --not:      排除拥有指定标签的文件`,
 		Run: func(cmd *cobra.Command, args []string) {
 			cmd.Help()
 		},

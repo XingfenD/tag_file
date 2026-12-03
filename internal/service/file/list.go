@@ -154,14 +154,13 @@ func (s *Service) CountFiles() (total, done int64, err error) {
 	return total, done, nil
 }
 
-// FindIDsByPaths resolves a batch of workspace paths to file ids without
-// reading the table.
+// FindIDsByPaths resolves a batch of workspace paths to file ids in one query.
 func (s *Service) FindIDsByPaths(paths []string) (map[string]uint, error) {
 	return s.fileRepo.FindIDsByPaths(paths)
 }
 
 // ListPathsUnder returns the indexed files under one directory (direct children
-// only when recursive is false) without reading the table.
+// only when recursive is false).
 func (s *Service) ListPathsUnder(dir string, recursive bool) ([]model.File, error) {
 	prefix := strings.Trim(dir, "/")
 	if prefix == "." {

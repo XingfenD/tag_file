@@ -299,9 +299,6 @@ function rangeIds(ids, from, to) {
   return ids.slice(a, b + 1);
 }
 
-/* 多选集行为包（filter/concat 惯用式单源）：方法都按 this[key] 读写，
-   宿主（Alpine 代理对象）用 .call(this,...) 转调保证响应性；初始键值供宿主直接铺进 state。 */
-
 /* 文件树快捷过滤：all / unindexed / indexed / ai（有 AI 状态的已索引文件）。 */
 function treeNodeMatches(n, filter) {
   if (!n) return false;
