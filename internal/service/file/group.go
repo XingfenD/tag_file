@@ -118,37 +118,50 @@ func (s *Service) TagFileToGroup(filePath string, tagID uint, tagValue string, g
 	})
 }
 
-func (s *Service) tagFileToGroup(filePath string, tagID uint, tagValue string, groupID uint) error {
+// resolveGroupTarget loads the file, its group, and the tag once. A group that
+// belongs to another file is a conflict rather than a missing row.
+func (s *Service) resolveGroupTarget(filePath string, groupID uint, tagID uint) (*model.File, *model.TagGroup, *model.Tag, error) {
 	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
 	if err != nil {
-		log.Printf("[file] TagFileToGroup: find file: %v", err)
-		return fmt.Errorf("查询文件失败: %w", err)
+		log.Printf("[file] resolveGroupTarget: find file: %v", err)
+		return nil, nil, nil, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return serr.NotFoundf("文件 '%s' 未注册，请先 scan", filePath)
+		return nil, nil, nil, serr.NotFoundf("文件 '%s' 未注册，请先 scan", filePath)
 	}
 
 	group, err := s.tagGroupRepo.FindGroupByID(groupID)
 	if err != nil {
-		return fmt.Errorf("查询标签组失败: %w", err)
+		return nil, nil, nil, fmt.Errorf("查询标签组失败: %w", err)
 	}
 	if group == nil {
-		return serr.NotFoundf("标签组不存在")
+		return nil, nil, nil, serr.NotFoundf("标签组不存在")
 	}
 	if group.FileID != file.FileID {
-		return serr.Conflictf("标签组不属于该文件")
+		return nil, nil, nil, serr.Conflictf("标签组不属于该文件")
 	}
 
 	tag, err := s.tagSvc.FindByID(tagID)
 	if err != nil {
-		log.Printf("[file] TagFileToGroup: find tag: %v", err)
-		return fmt.Errorf("查询标签失败: %w", err)
+		log.Printf("[file] resolveGroupTarget: find tag: %v", err)
+		return nil, nil, nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	if tag == nil {
-		return serr.NotFoundf("标签 %d 不存在", tagID)
+		return nil, nil, nil, serr.NotFoundf("标签 %d 不存在", tagID)
 	}
+	return file, group, tag, nil
+}
 
-	has, err := s.tagGroupRepo.HasTagValue(groupID, tag.TagID, tagValue)
+func (s *Service) tagFileToGroup(filePath string, tagID uint, tagValue string, groupID uint) error {
+	file, group, tag, err := s.resolveGroupTarget(filePath, groupID, tagID)
+	if err != nil {
+		return err
+	}
+	return s.tagResolved(file, group, tag, tagValue)
+}
+
+func (s *Service) tagResolved(file *model.File, group *model.TagGroup, tag *model.Tag, tagValue string) error {
+	has, err := s.tagGroupRepo.HasTagValue(group.GroupID, tag.TagID, tagValue)
 	if err != nil {
 		log.Printf("[file] TagFileToGroup: check tag: %v", err)
 		return fmt.Errorf("查询关联失败: %w", err)
@@ -160,7 +173,7 @@ func (s *Service) tagFileToGroup(filePath string, tagID uint, tagValue string, g
 		return serr.Conflictf("标签组中已存在标签 '%s'", tag.TagName)
 	}
 
-	if err := s.tagGroupRepo.AddTag(groupID, file.FileID, tag.TagID, tagValue); err != nil {
+	if err := s.tagGroupRepo.AddTag(group.GroupID, file.FileID, tag.TagID, tagValue); err != nil {
 		return err
 	}
 	if err := s.fileRepo.IncrementTagCnt(file.FileID, 1); err != nil {
@@ -176,42 +189,21 @@ func (s *Service) UntagFileFromGroup(filePath string, tagID uint, tagValue strin
 }
 
 func (s *Service) untagFileFromGroup(filePath string, tagID uint, tagValue string, groupID uint) error {
-	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
+	file, group, tag, err := s.resolveGroupTarget(filePath, groupID, tagID)
 	if err != nil {
-		log.Printf("[file] UntagFileFromGroup: find file: %v", err)
-		return fmt.Errorf("查询文件失败: %w", err)
+		return err
 	}
-	if file == nil {
-		return serr.NotFoundf("文件 '%s' 未注册", filePath)
-	}
+	return s.untagResolved(file, group, tag, tagValue)
+}
 
-	group, err := s.tagGroupRepo.FindGroupByID(groupID)
-	if err != nil {
-		return fmt.Errorf("查询标签组失败: %w", err)
-	}
-	if group == nil {
-		return serr.NotFoundf("标签组不存在")
-	}
-	if group.FileID != file.FileID {
-		return serr.Conflictf("标签组不属于该文件")
-	}
-
-	tag, err := s.tagSvc.FindByID(tagID)
-	if err != nil {
-		log.Printf("[file] UntagFileFromGroup: find tag: %v", err)
-		return fmt.Errorf("查询标签失败: %w", err)
-	}
-	if tag == nil {
-		return serr.NotFoundf("标签 %d 不存在", tagID)
-	}
-
-	has, err := s.tagGroupRepo.HasTagValue(groupID, tag.TagID, tagValue)
+func (s *Service) untagResolved(file *model.File, group *model.TagGroup, tag *model.Tag, tagValue string) error {
+	has, err := s.tagGroupRepo.HasTagValue(group.GroupID, tag.TagID, tagValue)
 	if err != nil {
 		log.Printf("[file] UntagFileFromGroup: check tag: %v", err)
 		return fmt.Errorf("查询关联失败: %w", err)
 	}
 	if has {
-		if err := s.tagGroupRepo.RemoveTag(groupID, tag.TagID, tagValue); err != nil {
+		if err := s.tagGroupRepo.RemoveTag(group.GroupID, tag.TagID, tagValue); err != nil {
 			return err
 		}
 		if err := s.fileRepo.IncrementTagCnt(file.FileID, -1); err != nil {
@@ -255,27 +247,29 @@ func (s *Service) AddGroup(filePath string, groupName string) (*model.TagGroup, 
 	return s.CreateGroup(filePath, groupName)
 }
 
-func (s *Service) findNamedGroup(filePath string, groupName string) (*model.TagGroup, error) {
+// findNamedGroup resolves both the file and its named group, so callers do not
+// look the file up a second time through the ID-based path.
+func (s *Service) findNamedGroup(filePath string, groupName string) (*model.File, *model.TagGroup, error) {
 	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
 	if err != nil {
-		return nil, fmt.Errorf("查询文件失败: %w", err)
+		return nil, nil, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return nil, serr.NotFoundf("文件 '%s' 未注册", filePath)
+		return nil, nil, serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 	group, err := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
 	if err != nil {
-		return nil, fmt.Errorf("查询标签组失败: %w", err)
+		return nil, nil, fmt.Errorf("查询标签组失败: %w", err)
 	}
 	if group == nil {
-		return nil, serr.NotFoundf("标签组 '%s' 不存在", groupName)
+		return nil, nil, serr.NotFoundf("标签组 '%s' 不存在", groupName)
 	}
-	return group, nil
+	return file, group, nil
 }
 
 // RemoveGroup deletes a named non-default group from an indexed file.
 func (s *Service) RemoveGroup(filePath string, groupName string) error {
-	group, err := s.findNamedGroup(filePath, groupName)
+	_, group, err := s.findNamedGroup(filePath, groupName)
 	if err != nil {
 		return err
 	}
@@ -284,18 +278,38 @@ func (s *Service) RemoveGroup(filePath string, groupName string) error {
 
 // TagFileByGroupName adds a tag to a named group of an indexed file.
 func (s *Service) TagFileByGroupName(filePath string, groupName string, tagID uint, tagValue string) error {
-	group, err := s.findNamedGroup(filePath, groupName)
-	if err != nil {
-		return err
-	}
-	return s.TagFileToGroup(filePath, tagID, tagValue, group.GroupID)
+	return s.fileRepo.Transaction(func(tx *gorm.DB) error {
+		svc := s.WithTx(tx)
+		file, group, err := svc.findNamedGroup(filePath, groupName)
+		if err != nil {
+			return err
+		}
+		tag, err := svc.tagSvc.FindByID(tagID)
+		if err != nil {
+			return fmt.Errorf("查询标签失败: %w", err)
+		}
+		if tag == nil {
+			return serr.NotFoundf("标签 %d 不存在", tagID)
+		}
+		return svc.tagResolved(file, group, tag, tagValue)
+	})
 }
 
 // UntagFileByGroupName removes a tag from a named group of an indexed file.
 func (s *Service) UntagFileByGroupName(filePath string, groupName string, tagID uint, tagValue string) error {
-	group, err := s.findNamedGroup(filePath, groupName)
-	if err != nil {
-		return err
-	}
-	return s.UntagFileFromGroup(filePath, tagID, tagValue, group.GroupID)
+	return s.fileRepo.Transaction(func(tx *gorm.DB) error {
+		svc := s.WithTx(tx)
+		file, group, err := svc.findNamedGroup(filePath, groupName)
+		if err != nil {
+			return err
+		}
+		tag, err := svc.tagSvc.FindByID(tagID)
+		if err != nil {
+			return fmt.Errorf("查询标签失败: %w", err)
+		}
+		if tag == nil {
+			return serr.NotFoundf("标签 %d 不存在", tagID)
+		}
+		return svc.untagResolved(file, group, tag, tagValue)
+	})
 }

@@ -264,3 +264,37 @@ func TestGroupMutations_DBErrorIsNotNotFound(t *testing.T) {
 		})
 	}
 }
+
+// 按组名打标签只写一行关联、只加一次计数；包装层与按 ID 的路径必须同义。
+func TestTagFileByGroupName_AddsOneRowAndCountsOnce(t *testing.T) {
+	a, db := newTestApp(t)
+
+	f := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
+	mustRow(t, db, &f)
+	cat := model.TagCategory{CategoryName: "类型"}
+	mustRow(t, db, &cat)
+	tag := model.Tag{CategoryID: cat.CategoryID, TagName: "猫"}
+	mustRow(t, db, &tag)
+
+	if _, err := a.File.CreateGroup("a.jpg", "extra"); err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	if err := a.File.TagFileByGroupName("a.jpg", "extra", tag.TagID, "橘色"); err != nil {
+		t.Fatalf("TagFileByGroupName: %v", err)
+	}
+
+	var rows []model.TagGroupTag
+	if err := db.Where("file_id = ? AND tag_id = ?", f.FileID, tag.TagID).Find(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].TagValue != "橘色" {
+		t.Errorf("关联 = %+v, want 一行「猫:橘色」", rows)
+	}
+	var got model.File
+	if err := db.First(&got, f.FileID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got.TagCnt != 1 {
+		t.Errorf("TagCnt = %d, want 1", got.TagCnt)
+	}
+}
