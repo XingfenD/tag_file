@@ -37,7 +37,7 @@ func TestRenameFile_RejectsPathSeparators(t *testing.T) {
 	}
 
 	var got model.File
-	if err := wsApp.DB.First(&got, f.FileID).Error; err != nil {
+	if err := wsDB.First(&got, f.FileID).Error; err != nil {
 		t.Fatalf("reload file: %v", err)
 	}
 	if got.FilePath != "a.txt" || got.FileName != "a.txt" {

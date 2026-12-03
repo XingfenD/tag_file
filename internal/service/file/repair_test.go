@@ -6,7 +6,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
-	"github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
 )
@@ -31,7 +30,7 @@ func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 		}
 	}
 
-	if err := file.RepairFileTypes(a.DB); err != nil {
+	if err := a.File.RepairFileTypes(); err != nil {
 		t.Fatalf("repair: %v", err)
 	}
 
@@ -65,7 +64,7 @@ func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 	if _, err := repo.Create().SetPath("vid/late.mp4").SetName("late.mp4").SetType(".mp4").Exec(); err != nil {
 		t.Fatalf("seed late file: %v", err)
 	}
-	if err := file.RepairFileTypes(a.DB); err != nil {
+	if err := a.File.RepairFileTypes(); err != nil {
 		t.Fatalf("second repair: %v", err)
 	}
 	late, err := repo.Find().ByPath("vid/late.mp4").Exec()

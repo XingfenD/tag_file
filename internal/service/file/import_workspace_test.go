@@ -12,6 +12,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"gorm.io/gorm"
 )
 
 // probeReader reports the first moment io.Copy asks for bytes: the staging file
@@ -59,14 +60,15 @@ func TestImportRelativePathResolvesInsideTheWorkspace(t *testing.T) {
 }
 
 func TestImportUploaded_StagesIndexesAndCleansUpOnConflictOrError(t *testing.T) {
-	workspace := func(t *testing.T) (*app.App, string) {
+	workspace := func(t *testing.T) (*app.App, *gorm.DB, string) {
 		t.Helper()
 		ws := t.TempDir()
-		return app.New(testdb.New(t), app.WithWorkspace(ws, filepath.Join(ws, ".tagfile"))), ws
+		db := testdb.New(t)
+		return app.New(db, app.WithWorkspace(ws, filepath.Join(ws, ".tagfile"))), db, ws
 	}
 
 	t.Run("stages and indexes", func(t *testing.T) {
-		a, ws := workspace(t)
+		a, _, ws := workspace(t)
 		f, err := a.File.ImportUploaded("pic.jpg", strings.NewReader("pixels"))
 		if err != nil {
 			t.Fatalf("ImportUploaded: %v", err)
@@ -84,7 +86,7 @@ func TestImportUploaded_StagesIndexesAndCleansUpOnConflictOrError(t *testing.T) 
 	})
 
 	t.Run("existing name conflicts without overwriting", func(t *testing.T) {
-		a, ws := workspace(t)
+		a, _, ws := workspace(t)
 		staged := filepath.Join(ws, "pic.jpg")
 		if err := os.WriteFile(staged, []byte("original"), 0o644); err != nil {
 			t.Fatal(err)
@@ -102,9 +104,9 @@ func TestImportUploaded_StagesIndexesAndCleansUpOnConflictOrError(t *testing.T) 
 	})
 
 	t.Run("index failure removes the staged file", func(t *testing.T) {
-		a, ws := workspace(t)
+		a, db, ws := workspace(t)
 		// 建默认组时失败：文件已经落盘，清理逻辑必须把它删掉。
-		if err := a.DB.Migrator().DropTable(&model.TagGroup{}); err != nil {
+		if err := db.Migrator().DropTable(&model.TagGroup{}); err != nil {
 			t.Fatalf("drop tag_groups: %v", err)
 		}
 		staged := false
@@ -127,7 +129,7 @@ func TestImportUploaded_StagesIndexesAndCleansUpOnConflictOrError(t *testing.T) 
 	})
 
 	t.Run("rejects names that are not a plain filename", func(t *testing.T) {
-		a, ws := workspace(t)
+		a, _, ws := workspace(t)
 		for _, name := range []string{"", ".", "..", "/", "dir/pic.jpg", `dir\pic.jpg`, "bad\x00name"} {
 			if _, err := a.File.ImportUploaded(name, strings.NewReader("x")); !errors.Is(err, serr.Invalid) {
 				t.Errorf("ImportUploaded(%q) = %v, want serr.Invalid", name, err)

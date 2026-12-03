@@ -24,7 +24,7 @@ func setScanExclude(t *testing.T, patterns ...string) {
 	if err != nil {
 		t.Fatalf("marshal patterns: %v", err)
 	}
-	if err := wsApp.DB.Model(&model.Config{}).
+	if err := wsDB.Model(&model.Config{}).
 		Where("config_name = ?", "scan_exclude").
 		Update("config_value", string(data)).Error; err != nil {
 		t.Fatalf("update scan_exclude: %v", err)

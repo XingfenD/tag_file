@@ -32,6 +32,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 - Migration markers move into `internal/repository/migration` with a `(nil, nil)` not-found contract for tag groups, export SQL moves into `internal/repository/export`, and file/tag/search read scan settings, categories, and tag names through sibling services instead of those repositories.
 - 数据迁移标记下沉至 `internal/repository/migration`，标签组查询统一按 `(nil, nil)` 表达未找到，导出 SQL 下沉至 `internal/repository/export`，file/tag/search 分别通过 config/category/tag 服务读取扫描设置、分类与标签名而非直连对应仓储。
 
+- File-type repair and the AI frame-interval migration live in their repositories, `App` no longer exports its database handle, file/search use sibling services instead of tag/taggroup repositories, and service-layer guards forbid direct GORM calls and foreign repository imports.
+- 文件类型修复与 AI 抽帧间隔迁移下沉到对应仓储，`App` 不再导出数据库句柄，file/search 改用相邻服务而非 tag/taggroup 仓储，并新增服务层静态检查禁止直接调用 GORM 与跨域导入仓储。
+
 ## [0.17.11] - 2026-12-03
 
 ### Changed / 变更

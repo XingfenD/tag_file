@@ -28,7 +28,7 @@ import (
 )
 
 type App struct {
-	DB       *gorm.DB
+	db       *gorm.DB
 	Category *categorySvc.Service
 	Tag      *tagSvc.Service
 	Config   *configSvc.Service
@@ -76,13 +76,13 @@ func New(db *gorm.DB, opts ...Option) *App {
 	configS := configSvc.NewService(configRepo, reg)
 	categoryS := categorySvc.NewService(categoryRepo)
 	tagS := tagSvc.NewService(tagRepo, categoryS)
-	fileS := fileSvc.NewService(fileRepo, tagRepo, configS, tagGroupRepo, o.workspaceRoot, o.metaDir)
-	searchS := searchSvc.NewService(searchRepo, tagS, tagGroupRepo)
+	fileS := fileSvc.NewService(fileRepo, tagS, configS, tagGroupRepo, o.workspaceRoot, o.metaDir)
+	searchS := searchSvc.NewService(searchRepo, tagS, fileS)
 	exportS := exportSvc.NewService(repoExport.NewRepository(db))
 	aiS := ai.NewService(aiRepo, fileS, tagS, categoryS, configS)
 
 	return &App{
-		DB:       db,
+		db:       db,
 		Category: categoryS,
 		Tag:      tagS,
 		Config:   configS,
@@ -100,13 +100,13 @@ func New(db *gorm.DB, opts ...Option) *App {
 // them can leave the database in a state worth refusing to serve over.
 // ledgerPath is the legacy external ledger, read only to backfill a marker.
 func (a *App) Boot(ledgerPath string) {
-	if err := ai.MigrateFrameIntervalStorage(a.DB, ledgerPath); err != nil {
+	if err := ai.MigrateFrameIntervalStorage(a.Config, ledgerPath); err != nil {
 		log.Printf("[app] config migration failed, continuing startup: %v", err)
 	}
 	if err := a.Config.SeedDefaults(); err != nil {
 		log.Printf("[app] seed defaults failed, continuing startup: %v", err)
 	}
-	if err := fileSvc.RepairFileTypes(a.DB); err != nil {
+	if err := a.File.RepairFileTypes(); err != nil {
 		log.Printf("[app] file-type repair failed, continuing startup: %v", err)
 	}
 }

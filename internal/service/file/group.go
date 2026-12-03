@@ -139,7 +139,7 @@ func (s *Service) tagFileToGroup(filePath string, tagID uint, tagValue string, g
 		return serr.Conflictf("标签组不属于该文件")
 	}
 
-	tag, err := s.tagRepo.Find().ByID(tagID).Exec()
+	tag, err := s.tagSvc.FindByID(tagID)
 	if err != nil {
 		log.Printf("[file] TagFileToGroup: find tag: %v", err)
 		return fmt.Errorf("查询标签失败: %w", err)
@@ -196,7 +196,7 @@ func (s *Service) untagFileFromGroup(filePath string, tagID uint, tagValue strin
 		return serr.Conflictf("标签组不属于该文件")
 	}
 
-	tag, err := s.tagRepo.Find().ByID(tagID).Exec()
+	tag, err := s.tagSvc.FindByID(tagID)
 	if err != nil {
 		log.Printf("[file] UntagFileFromGroup: find tag: %v", err)
 		return fmt.Errorf("查询标签失败: %w", err)

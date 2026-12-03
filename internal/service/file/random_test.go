@@ -20,7 +20,7 @@ func seedFile(t *testing.T, path string, tagCnt int, done bool) *model.File {
 		TagCnt:   tagCnt,
 		TagDone:  done,
 	}
-	if err := wsApp.DB.Create(f).Error; err != nil {
+	if err := wsDB.Create(f).Error; err != nil {
 		t.Fatal(err)
 	}
 	return f

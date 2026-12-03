@@ -116,7 +116,7 @@ func TestScanDirectoryIsAtomicWhenDefaultGroupsFail(t *testing.T) {
 	setupWorkspace(t)
 	touch(t, "incoming/a.jpg")
 
-	db := wsApp.DB
+	db := wsDB
 	if err := db.Migrator().DropTable(&model.TagGroup{}); err != nil {
 		t.Fatalf("drop tag_groups: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestImportFileIsAtomicWhenDefaultGroupFails(t *testing.T) {
 		t.Fatalf("write source: %v", err)
 	}
 
-	db := wsApp.DB
+	db := wsDB
 	if err := db.Migrator().DropTable(&model.TagGroup{}); err != nil {
 		t.Fatalf("drop tag_groups: %v", err)
 	}

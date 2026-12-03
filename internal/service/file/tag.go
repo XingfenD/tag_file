@@ -14,7 +14,7 @@ import (
 func (s *Service) WithTx(tx *gorm.DB) *Service {
 	clone := *s
 	clone.fileRepo = s.fileRepo.WithTx(tx)
-	clone.tagRepo = s.tagRepo.WithTx(tx)
+	clone.tagSvc = s.tagSvc.WithTx(tx)
 	clone.tagGroupRepo = s.tagGroupRepo.WithTx(tx)
 	return &clone
 }
@@ -35,7 +35,7 @@ func (s *Service) tagFile(filePath string, tagID uint, tagValue string) error {
 		return serr.NotFoundf("文件 '%s' 未注册，请先 scan", filePath)
 	}
 
-	tag, err := s.tagRepo.Find().ByID(tagID).Exec()
+	tag, err := s.tagSvc.FindByID(tagID)
 	if err != nil {
 		log.Printf("[file] TagFile: find tag: %v", err)
 		return fmt.Errorf("查询标签失败: %w", err)
@@ -114,7 +114,7 @@ func (s *Service) untagFile(filePath string, tagID uint, tagValue string) error 
 		return serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 
-	tag, err := s.tagRepo.Find().ByID(tagID).Exec()
+	tag, err := s.tagSvc.FindByID(tagID)
 	if err != nil {
 		log.Printf("[file] UntagFile: find tag: %v", err)
 		return fmt.Errorf("查询标签失败: %w", err)

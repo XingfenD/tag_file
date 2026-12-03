@@ -9,11 +9,23 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"gorm.io/gorm"
 )
 
 // wsApp is the service graph setupWorkspace wires over the workspace's own
 // database, the same way both binaries wire theirs.
 var wsApp *app.App
+
+// wsDB is the handle that graph was built on; tests seed and assert rows
+// directly because the App no longer exposes its database.
+var wsDB *gorm.DB
+
+// newTestApp builds one isolated graph and returns its database handle too.
+func newTestApp(t *testing.T) (*app.App, *gorm.DB) {
+	t.Helper()
+	db := testdb.New(t)
+	return app.New(db), db
+}
 
 // workspaceSvc returns the file service of that graph.
 func workspaceSvc(t *testing.T) *file.Service {
@@ -29,7 +41,9 @@ func setupWorkspace(t *testing.T) string {
 	t.Helper()
 	ws := t.TempDir()
 	t.Chdir(ws)
-	wsApp = app.New(testdb.New(t))
+	db := testdb.New(t)
+	wsDB = db
+	wsApp = app.New(db)
 	wsApp.Boot(filepath.Join(t.TempDir(), "config_migrations"))
 	return ws
 }
@@ -48,7 +62,7 @@ func touch(t *testing.T, rel string) {
 func storedPaths(t *testing.T) []string {
 	t.Helper()
 	var paths []string
-	if err := wsApp.DB.Model(&model.File{}).Order("file_path").Pluck("file_path", &paths).Error; err != nil {
+	if err := wsDB.Model(&model.File{}).Order("file_path").Pluck("file_path", &paths).Error; err != nil {
 		t.Fatalf("pluck paths: %v", err)
 	}
 	return paths

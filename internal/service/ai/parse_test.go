@@ -57,7 +57,7 @@ func newPromptSvc() *Service {
 	configS := configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry(ConfigBlock()))
 	return NewService(
 		repoAI.NewRepository(db),
-		fileSvc.NewService(repoFile.NewRepository(db), repoTag.NewRepository(db), configS, repoTagGroup.NewRepository(db), "", ""),
+		fileSvc.NewService(repoFile.NewRepository(db), newPromptTagSvc(), configS, repoTagGroup.NewRepository(db), "", ""),
 		newPromptTagSvc(),
 		newPromptCategorySvc(),
 		configS,

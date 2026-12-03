@@ -6,21 +6,26 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoSearch "github.com/XingfenD/tag_file/internal/repository/search"
-	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 )
 
-type Service struct {
-	searchRepo   *repoSearch.Repository
-	tagSvc       *tagSvc.Service
-	tagGroupRepo *repoTagGroup.Repository
+// TagGroupReader supplies the default group and applied tags for files.
+type TagGroupReader interface {
+	DefaultGroupIDs(fileIDs []uint) (map[uint]uint, error)
+	TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, error)
 }
 
-func NewService(searchRepo *repoSearch.Repository, tagSvc *tagSvc.Service, tagGroupRepo *repoTagGroup.Repository) *Service {
+type Service struct {
+	searchRepo *repoSearch.Repository
+	tagSvc     *tagSvc.Service
+	groups     TagGroupReader
+}
+
+func NewService(searchRepo *repoSearch.Repository, tagSvc *tagSvc.Service, groups TagGroupReader) *Service {
 	return &Service{
-		searchRepo:   searchRepo,
-		tagSvc:       tagSvc,
-		tagGroupRepo: tagGroupRepo,
+		searchRepo: searchRepo,
+		tagSvc:     tagSvc,
+		groups:     groups,
 	}
 }
 
@@ -29,9 +34,40 @@ type FileWithTags struct {
 	Tags []model.Tag
 }
 
-type tagPair struct {
-	groupID uint
-	tags    []model.Tag
+// loadTagsForFiles batch-loads default groups and tags for a list of files.
+func (s *Service) loadTagsForFiles(files []model.File) ([]FileWithTags, error) {
+	fileIDs := make([]uint, len(files))
+	for i, f := range files {
+		fileIDs[i] = f.FileID
+	}
+
+	groupIDs, err := s.groups.DefaultGroupIDs(fileIDs)
+	if err != nil {
+		return nil, fmt.Errorf("查询默认标签组失败: %w", err)
+	}
+
+	groupIDList := make([]uint, 0, len(groupIDs))
+	for _, groupID := range groupIDs {
+		groupIDList = append(groupIDList, groupID)
+	}
+	tagsByGroup := map[uint][]model.Tag{}
+	if len(groupIDList) > 0 {
+		tagsByGroup, err = s.groups.TagsByGroupIDs(groupIDList)
+		if err != nil {
+			return nil, fmt.Errorf("查询标签失败: %w", err)
+		}
+	}
+
+	result := make([]FileWithTags, 0, len(files))
+	for _, f := range files {
+		groupID, ok := groupIDs[f.FileID]
+		if !ok {
+			result = append(result, FileWithTags{File: f})
+		} else {
+			result = append(result, FileWithTags{File: f, Tags: tagsByGroup[groupID]})
+		}
+	}
+	return result, nil
 }
 
 func (s *Service) loadTagsOrFallback(files []model.File, op string) []FileWithTags {
@@ -78,48 +114,6 @@ func (s *Service) SearchByQueryPaged(query SearchQuery, offset, limit int) ([]Fi
 	}
 
 	return s.loadTagsOrFallback(files, "SearchByQueryPaged"), total, nil
-}
-
-// loadTagsForFiles batch-loads default groups and tags for a list of files.
-func (s *Service) loadTagsForFiles(files []model.File) ([]FileWithTags, error) {
-	fileIDs := make([]uint, len(files))
-	for i, f := range files {
-		fileIDs[i] = f.FileID
-	}
-
-	groupMap := make(map[uint]*tagPair)
-	if len(fileIDs) > 0 {
-		groups, err := s.tagGroupRepo.FindDefaultGroupsBatch(fileIDs)
-		if err != nil {
-			return nil, fmt.Errorf("查询默认标签组失败: %w", err)
-		}
-		groupIDs := make([]uint, 0, len(groups))
-		for i := range groups {
-			groupIDs = append(groupIDs, groups[i].GroupID)
-			groupMap[groups[i].FileID] = &tagPair{groupID: groups[i].GroupID}
-		}
-
-		if len(groupIDs) > 0 {
-			tagsByGroup, err := s.tagGroupRepo.TagsByGroupIDs(groupIDs)
-			if err != nil {
-				return nil, fmt.Errorf("查询标签失败: %w", err)
-			}
-			for _, p := range groupMap {
-				p.tags = tagsByGroup[p.groupID]
-			}
-		}
-	}
-
-	result := make([]FileWithTags, 0, len(files))
-	for _, f := range files {
-		p := groupMap[f.FileID]
-		if p == nil {
-			result = append(result, FileWithTags{File: f})
-		} else {
-			result = append(result, FileWithTags{File: f, Tags: p.tags})
-		}
-	}
-	return result, nil
 }
 
 func (s *Service) compileQuery(query SearchQuery) (repoSearch.FilterGroup, error) {

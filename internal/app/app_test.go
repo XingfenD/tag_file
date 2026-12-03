@@ -10,17 +10,17 @@ func TestAppWiresOneInstanceEach(t *testing.T) {
 	db := testdb.New(t)
 
 	a := New(db)
-	if a.DB != db {
+	if a.db != db {
 		t.Error("App must hold the db it was given")
 	}
 	for name, svc := range map[string]any{
-		"Category":     a.Category,
-		"Tag":          a.Tag,
-		"Config":       a.Config,
-		"File":         a.File,
-		"Search":       a.Search,
-		"Export":       a.Export,
-		"AI":           a.AI,
+		"Category": a.Category,
+		"Tag":      a.Tag,
+		"Config":   a.Config,
+		"File":     a.File,
+		"Search":   a.Search,
+		"Export":   a.Export,
+		"AI":       a.AI,
 	} {
 		if svc == nil {
 			t.Errorf("field %s is nil", name)

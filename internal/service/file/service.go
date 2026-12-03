@@ -10,14 +10,14 @@ import (
 	"strings"
 
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
-	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
+	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 )
 
 type Service struct {
 	fileRepo     *repoFile.Repository
-	tagRepo      *repoTag.Repository
+	tagSvc       *tagSvc.Service
 	configSvc    *configSvc.Service
 	tagGroupRepo *repoTagGroup.Repository
 
@@ -30,7 +30,7 @@ type Service struct {
 
 func NewService(
 	fileRepo *repoFile.Repository,
-	tagRepo *repoTag.Repository,
+	tagSvc *tagSvc.Service,
 	configSvc *configSvc.Service,
 	tagGroupRepo *repoTagGroup.Repository,
 	workspaceRoot string,
@@ -48,7 +48,7 @@ func NewService(
 	}
 	return &Service{
 		fileRepo:      fileRepo,
-		tagRepo:       tagRepo,
+		tagSvc:        tagSvc,
 		configSvc:     configSvc,
 		tagGroupRepo:  tagGroupRepo,
 		workspaceRoot: workspaceRoot,

@@ -18,18 +18,18 @@ func NewService(repo *repoExport.Repository) *Service {
 }
 
 func (s *Service) ExportToSQL(w io.Writer) error {
-	return s.repo.WithSnapshot(func(tx *repoExport.Repository) error {
+	return s.repo.WithSnapshot(func(repo *repoExport.Repository) error {
 		if _, err := io.WriteString(w, "BEGIN TRANSACTION;\n\n"); err != nil {
 			return err
 		}
 
-		tables, err := tx.TableNames()
+		tables, err := repo.TableNames()
 		if err != nil {
 			return fmt.Errorf("读取表列表失败: %w", err)
 		}
 
 		for _, name := range tables {
-			ddl, err := tx.CreateTableSQL(name)
+			ddl, err := repo.CreateTableSQL(name)
 			if err != nil {
 				return err
 			}
@@ -39,7 +39,7 @@ func (s *Service) ExportToSQL(w io.Writer) error {
 				}
 			}
 			colList := ""
-			if err := tx.DumpTableRows(name, func(cols []string, vals []any) error {
+			if err := repo.DumpTableRows(name, func(cols []string, vals []any) error {
 				if colList == "" {
 					colList = strings.Join(quoteCols(cols), ", ")
 				}

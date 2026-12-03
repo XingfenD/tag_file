@@ -20,8 +20,8 @@ func mustRow(t *testing.T, db *gorm.DB, v any) {
 // DELETE FROM tags leaves rows that keep showing up as tags on the file and
 // keep File.TagCnt above what the user can actually see.
 func TestRemoveTagByID_CleansAssociationsAndCounter(t *testing.T) {
-	appA := app.New(testdb.New(t))
-	db := appA.DB
+	db := testdb.New(t)
+	appA := app.New(db)
 
 	cat := model.TagCategory{CategoryName: "动物"}
 	mustRow(t, db, &cat)
@@ -80,8 +80,8 @@ func TestRemoveTagByID_CleansAssociationsAndCounter(t *testing.T) {
 // the roots, so a dangling parent_id hides them from the tree while they are
 // still applied to files.
 func TestRemoveTagByID_ReparentsChildrenToRoot(t *testing.T) {
-	appA := app.New(testdb.New(t))
-	db := appA.DB
+	db := testdb.New(t)
+	appA := app.New(db)
 
 	cat := model.TagCategory{CategoryName: "动物"}
 	mustRow(t, db, &cat)
@@ -115,8 +115,8 @@ func TestRemoveTagByID_ReparentsChildrenToRoot(t *testing.T) {
 // `tag remove <name>` documents that it deletes the name in every category;
 // each of those tags has to cascade the same way.
 func TestRemoveTag_ByName_CascadesEveryCategory(t *testing.T) {
-	appA := app.New(testdb.New(t))
-	db := appA.DB
+	db := testdb.New(t)
+	appA := app.New(db)
 
 	catA := model.TagCategory{CategoryName: "动物"}
 	catB := model.TagCategory{CategoryName: "颜色"}

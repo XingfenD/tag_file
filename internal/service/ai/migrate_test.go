@@ -6,8 +6,11 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
 
@@ -41,6 +44,13 @@ func migrationApplied(t *testing.T, db *gorm.DB) bool {
 	return n == 1
 }
 
+func migrateFrameInterval(t *testing.T, db *gorm.DB, ledgerPath string) error {
+	t.Helper()
+	cfgSvc := configSvc.NewService(
+		repoConfig.NewRepository(db), configschema.NewRegistry(ai.ConfigBlock()))
+	return ai.MigrateFrameIntervalStorage(cfgSvc, ledgerPath)
+}
+
 // The ai_frame_interval wire flips from decimal seconds ("1"=1s) to fixed-point
 // integer ("10"=1s, Shift=1). Idempotence comes from the data_migrations row,
 // committed in the same transaction as the converted value.
@@ -49,7 +59,7 @@ func TestMigrateFrameIntervalStorage(t *testing.T) {
 		db := testdb.New(t)
 		writeMigConfigRow(t, db, "ai_frame_interval", "1")
 
-		if err := ai.MigrateFrameIntervalStorage(db, ""); err != nil {
+		if err := migrateFrameInterval(t, db, ""); err != nil {
 			t.Fatalf("migrate: %v", err)
 		}
 		if got := readMigConfigValue(t, db, "ai_frame_interval"); got != "10" {
@@ -64,7 +74,7 @@ func TestMigrateFrameIntervalStorage(t *testing.T) {
 		db := testdb.New(t)
 		writeMigConfigRow(t, db, "ai_frame_interval", "0.5")
 
-		if err := ai.MigrateFrameIntervalStorage(db, ""); err != nil {
+		if err := migrateFrameInterval(t, db, ""); err != nil {
 			t.Fatalf("migrate: %v", err)
 		}
 		if got := readMigConfigValue(t, db, "ai_frame_interval"); got != "5" {
@@ -77,7 +87,7 @@ func TestMigrateFrameIntervalStorage(t *testing.T) {
 		writeMigConfigRow(t, db, "ai_frame_interval", "1")
 
 		for i := 0; i < 2; i++ {
-			if err := ai.MigrateFrameIntervalStorage(db, ""); err != nil {
+			if err := migrateFrameInterval(t, db, ""); err != nil {
 				t.Fatalf("migrate run %d: %v", i+1, err)
 			}
 		}
@@ -93,7 +103,7 @@ func TestMigrateFrameIntervalStorage(t *testing.T) {
 		db := testdb.New(t)
 		writeMigConfigRow(t, db, "ai_frame_interval", "abc")
 
-		if err := ai.MigrateFrameIntervalStorage(db, ""); err != nil {
+		if err := migrateFrameInterval(t, db, ""); err != nil {
 			t.Fatalf("migrate: %v", err)
 		}
 		if got := readMigConfigValue(t, db, "ai_frame_interval"); got != "abc" {
@@ -107,7 +117,7 @@ func TestMigrateFrameIntervalStorage(t *testing.T) {
 	t.Run("fresh db records the marker and a seeded default survives reruns", func(t *testing.T) {
 		db := testdb.New(t)
 
-		if err := ai.MigrateFrameIntervalStorage(db, ""); err != nil {
+		if err := migrateFrameInterval(t, db, ""); err != nil {
 			t.Fatalf("migrate on fresh db: %v", err)
 		}
 		if !migrationApplied(t, db) {
@@ -116,7 +126,7 @@ func TestMigrateFrameIntervalStorage(t *testing.T) {
 
 		// The seed writes the fixed-point default after the migration ran.
 		writeMigConfigRow(t, db, "ai_frame_interval", "10")
-		if err := ai.MigrateFrameIntervalStorage(db, ""); err != nil {
+		if err := migrateFrameInterval(t, db, ""); err != nil {
 			t.Fatalf("second migrate: %v", err)
 		}
 		if got := readMigConfigValue(t, db, "ai_frame_interval"); got != "10" {
@@ -132,7 +142,7 @@ func TestMigrateFrameIntervalStorage(t *testing.T) {
 		}
 		writeMigConfigRow(t, db, "ai_frame_interval", "1")
 
-		if err := ai.MigrateFrameIntervalStorage(db, legacy); err != nil {
+		if err := migrateFrameInterval(t, db, legacy); err != nil {
 			t.Fatalf("migrate: %v", err)
 		}
 		if got := readMigConfigValue(t, db, "ai_frame_interval"); got != "1" {

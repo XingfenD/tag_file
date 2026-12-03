@@ -22,8 +22,7 @@ func mustRow(t *testing.T, db *gorm.DB, v any) {
 // File.TagCnt is a denormalised count of tag_group_tags rows; dropping a group
 // has to take its rows out of the counter as well.
 func TestDeleteGroup_DecrementsFileTagCnt(t *testing.T) {
-	a := app.New(testdb.New(t))
-	db := a.DB
+	a, db := newTestApp(t)
 
 	f := model.File{FilePath: "a.jpg", FileName: "a.jpg", TagCnt: 4}
 	mustRow(t, db, &f)
@@ -73,8 +72,7 @@ func TestDeleteGroup_DecrementsFileTagCnt(t *testing.T) {
 // file being tagged; otherwise a write lands in another file's group while the
 // counter is bumped on this one.
 func TestTagFileToGroup_RejectsForeignGroup(t *testing.T) {
-	a := app.New(testdb.New(t))
-	db := a.DB
+	a, db := newTestApp(t)
 
 	fileA := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
 	fileB := model.File{FilePath: "b.jpg", FileName: "b.jpg"}
@@ -131,8 +129,7 @@ func TestTagFileToGroup_RejectsForeignGroup(t *testing.T) {
 }
 
 func TestGroupByName_CRUDAndTagCnt(t *testing.T) {
-	a := app.New(testdb.New(t))
-	db := a.DB
+	a, db := newTestApp(t)
 
 	f := model.File{FilePath: "pic.jpg", FileName: "pic.jpg"}
 	mustRow(t, db, &f)
@@ -218,9 +215,9 @@ func TestTagGroupFind_NotFoundReturnsNilNil(t *testing.T) {
 }
 
 func TestTagFileByGroupName_MissingGroupIsNotFound(t *testing.T) {
-	a := app.New(testdb.New(t))
+	a, db := newTestApp(t)
 	f := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
-	mustRow(t, a.DB, &f)
+	mustRow(t, db, &f)
 
 	err := a.File.TagFileByGroupName("a.jpg", "missing", 1, "")
 	if !errors.Is(err, serr.NotFound) {
@@ -247,13 +244,13 @@ func TestGroupMutations_DBErrorIsNotNotFound(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			a := app.New(testdb.New(t))
+			a, db := newTestApp(t)
 			f := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
-			mustRow(t, a.DB, &f)
+			mustRow(t, db, &f)
 			group := model.TagGroup{FileID: f.FileID, GroupName: "g"}
-			mustRow(t, a.DB, &group)
+			mustRow(t, db, &group)
 
-			if err := a.DB.Migrator().DropTable(&model.TagGroup{}); err != nil {
+			if err := db.Migrator().DropTable(&model.TagGroup{}); err != nil {
 				t.Fatalf("drop tag_groups: %v", err)
 			}
 
