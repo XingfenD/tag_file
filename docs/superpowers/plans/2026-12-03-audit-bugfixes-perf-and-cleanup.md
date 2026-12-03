@@ -51,18 +51,18 @@
   - `validateConditions` 按 `Type` 校验合法 `Op` 白名单，`IsGroup()` 判断 `c.Logic != "" || c.Conditions != nil`，`toInt64` 支持 `int`/`int64`/`float64`/`json.Number`。
   - `ExpandDir(dir string)` 通过 `walkRoot(dir)` 强制限制在 `workspaceRoot` 内，越界返回 `serr.Invalidf`。
 
-- [ ] **Step 1: 为上述 Bug 编写失败测试**
+- [x] **Step 1: 为上述 Bug 编写失败测试**
   - `internal/service/ai/enqueue_test.go`：新增 `TestEnqueueDir_UnicodeDirectory`，注册 `照片/cat.jpg` 与 `照片/子目录/dog.jpg`，验证 `EnqueueDir("照片", false)` 入队 1 条、`EnqueueDir("照片", true)` 入队 2 条。
   - `internal/service/ai/provider_adapter_test.go`：新增 `TestOllamaClient_JSONModeReachesTransport`，用 `httptest.Server` 分别以 `vlm.JSONModeAlways` 与 `vlm.JSONModeTextOnly` 构造 Ollama 客户端（通过 `providerRegistry[ProviderOllama].newClient` 或 `buildClient`）发送带图请求，断言 `JSONModeTextOnly` 时请求 JSON 不含 `"format":"json"`。
   - `pkg/storage/sqlite_test.go`：新增 `TestOpen_EnablesWAL`，打开临时文件 DB 后执行 `PRAGMA journal_mode`，断言返回 `"wal"`。
   - `internal/service/search/service_test.go`：新增 `TestValidateQuery_TypeOpMatrixAndEmptyGroup`，断言 `{type:"tag", op:"gt", value:"x"}`、空条件组 `{logic:"and", conditions:[]}` 返回错误；断言 `size` 条件传入 Go `int(100)` 与 `int64(100)` 均生效。
   - `internal/service/file/expand_workspace_test.go`：新增 `TestExpandDir_RejectsOutsideWorkspace`，断言 `ExpandDir("../")` 与工作区外绝对路径返回错误（`errors.Is(err, serr.Invalid)`）。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
   - Run: `go test -count=1 ./internal/service/ai -run 'TestEnqueueDir_UnicodeDirectory|TestOllamaClient_JSONModeReachesTransport' && go test -count=1 ./pkg/storage -run TestOpen_EnablesWAL && go test -count=1 ./internal/service/search -run TestValidateQuery_TypeOpMatrixAndEmptyGroup && go test -count=1 ./internal/service/file -run TestExpandDir_RejectsOutsideWorkspace`
   - Expected: 全部 FAIL（复现 5 个 Bug）。
 
-- [ ] **Step 3: 实现修复**
+- [x] **Step 3: 实现修复**
   - `internal/repository/file/query.go:281-291`：计算 `n := utf8.RuneCountInString(prefix)`，替换 `len(prefix)` 为 `n`、`len(prefix)+1` 为 `n+1`。
   - `internal/service/ai/provider.go:55-63`：将 `_ vlm.JSONMode` 改为 `jsonMode vlm.JSONMode`，传给 `vlm.NewOllama(e.URL, e.Model, vlm.WithJSONMode(jsonMode))`；同步修正同文件过时注释。
   - `pkg/storage/sqlite.go:26`：DSN 常量更新为 `"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"`。
@@ -75,10 +75,17 @@
   - `cmd/cli/commands/tag/tag.go:112`：`ListTags` 改用加载分类的查询（或在 `tag.Service.ListTags` / `ListTagsWithCategory` 中 `Preload("Category")`）使 `t.Category.CategoryName` 正常输出。
   - `cmd/cli/commands/util/util.go:18-23`：`Truncate` 改为操作 `runes := []rune(s)`，当 `maxLen <= 3` 时返回 `string(runes[:maxLen])`（`maxLen <= 0` 返回 `""`），避免 UTF-8 截断乱码和切片 panic。
 
-- [ ] **Step 4: 运行测试确认通过并提交**
+- [x] **Step 4: 运行测试确认通过并提交**
   - Run: `go test -count=1 ./internal/repository/file ./internal/service/ai ./internal/service/search ./internal/service/file ./pkg/storage ./cmd/cli/...`
   - Expected: 全部 PASS。
   - Commit: `git commit -m "fix(core,cli): fix UTF-8 dir query, Ollama jsonMode, search validation, ExpandDir boundary, and enable SQLite WAL"`
+
+- [ ] **Step 5: 补齐 Task 1 审计收口项**
+  - `internal/service/ai/provider_registry_test.go:273`：将原始 JSON 子串扫描 `strings.Contains(string(gotBody), `"format":"json"`)` 改为 `json.Unmarshal` 解析结构体并断言 `Format` 字段。
+  - 新增 `cmd/cli/commands/util/util_test.go`：覆盖 `Truncate` 中文字符截断、`maxLen <= 3` 与 `maxLen <= 0` 边界。
+  - `internal/service/tag/tag_service_test.go`：新增断言 `ListTags("", 0, 0)` 返回的标签已预加载非空 `Category.CategoryName`。
+  - Run: `go test -count=1 ./internal/service/ai ./internal/service/tag ./cmd/cli/commands/util`
+  - Expected: 全部 PASS。
 
 ---
 
@@ -400,7 +407,7 @@
 
 - [ ] **Step 2: 清除禁用历史对比与过程痕迹，压缩超长散文注释**
   - 清除所有历史对比/版本号/过程词（`before 0.14.1`、`before the gin migration`、`5.19.0 定档`、`不再`/`改为`/`原`/`沿用旧`/`裁决`/`brief-named`/`R3 binding`/`门`/`闸`、生产代码中点名具体测试函数 `provider.go:100`）。
-  - 将 `internal/service/ai/`、`pkg/`、`cmd/webui/api/` 与前端核心文件里超过 3 行的散文注释（如 `merge.go:3-21`、`api/ai.go:19-38`、`ai_events.go:11-26`、`filter.go:30-43` 等）精炼为 1–3 行直述当前不变量的注释。
+  - 将 `internal/service/ai/`、`pkg/`、`cmd/webui/api/` 与前端核心文件里超过 3 行的散文注释（如 `merge.go:3-21`、`pkg/storage/sqlite.go:15-22`、`api/ai.go:19-38`、`ai_events.go:11-26`、`filter.go:30-43` 等）精炼为 1–3 行直述当前不变量的注释。
 
 - [ ] **Step 3: 升级版本号与写入中英双语 Changelog**
   - `internal/constant/version.go`：`CoreVersion = "0.17.12"`；在 `docs/CHANGELOG.md` 顶部写入本轮 Core 变更（英文一行 + 中文一行，空行分隔）。
