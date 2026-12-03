@@ -157,3 +157,13 @@ func (s *Service) SearchConfigs(keyword string, offset, limit int) ([]model.Conf
 	}
 	return s.configRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
 }
+
+// Count returns the number of config rows.
+func (s *Service) Count() (int64, error) {
+	n, err := s.configRepo.Count()
+	if err != nil {
+		log.Printf("[config] Count: %v", err)
+		return 0, fmt.Errorf("统计配置项失败: %w", err)
+	}
+	return n, nil
+}

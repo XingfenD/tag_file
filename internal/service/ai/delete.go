@@ -33,7 +33,7 @@ func (s *Service) DeleteTask(taskID uint) error {
 		return fmt.Errorf("删除识别任务失败: %w", err)
 	}
 	if affected == 0 {
-		return fmt.Errorf("任务状态已变化, 请刷新后重试")
+		return serr.Conflictf("任务状态已变化, 请刷新后重试")
 	}
 	s.notifyChange()
 	return nil

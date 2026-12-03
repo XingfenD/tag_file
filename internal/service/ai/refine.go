@@ -98,7 +98,7 @@ func (s *Service) recognizeRefineTask(task *model.AITask) error {
 	}
 
 	settings := s.Settings()
-	if !refineEnabled(settings) {
+	if !RefineEnabled(settings) {
 		return errors.New("整理端点未开启")
 	}
 	// 阶段二从库读到什么就认什么: 源任务当年的传输失败帧没有行, 本趟无从得知,
@@ -113,7 +113,7 @@ func (s *Service) recognizeRefineTask(task *model.AITask) error {
 // batches to the refine endpoint. frameCount is the denominator of the frame
 // notes and the value written to FrameCount.
 func (s *Service) refineStage(task *model.AITask, outputs []model.AIFrameOutput, settings Settings, lost frameLoss, frameCount int) error {
-	if refineEnabled(settings) {
+	if RefineEnabled(settings) {
 		return s.refineBatched(task, outputs, settings, lost, frameCount)
 	}
 	return s.refineDirect(task, outputs, lost, frameCount)
@@ -157,6 +157,13 @@ func (s *Service) refineBatched(task *model.AITask, outputs []model.AIFrameOutpu
 	// 配置就缺模型的失败还没进这一段, 不该谎称跑过。
 	s.markRefinePending(task)
 
+	// The library is the same for every batch, so render it once instead of
+	// re-reading the tag table inside each refine call.
+	library, err := s.renderPromptLibrary()
+	if err != nil {
+		return fmt.Errorf("构建整理提示词: %w", err)
+	}
+
 	client := s.RefineClient
 	if client == nil {
 		// Built per task, the mirror of the vision client: editing the refine
@@ -172,7 +179,7 @@ func (s *Service) refineBatched(task *model.AITask, outputs []model.AIFrameOutpu
 	for start := 0; start < len(outputs); start += refineBatchSize {
 		end := min(start+refineBatchSize, len(outputs))
 		batch := outputs[start:end]
-		out, err := s.refineBatch(ctx, client, batch)
+		out, err := s.refineBatch(ctx, client, library, batch)
 		if err == nil {
 			var raws []RawTag
 			raws, err = ParseSuggestions(out)
@@ -200,12 +207,8 @@ func (s *Service) refineBatched(task *model.AITask, outputs []model.AIFrameOutpu
 }
 
 // refineBatch builds and sends one batch's text-only refine call.
-func (s *Service) refineBatch(ctx context.Context, client VisionClient, batch []model.AIFrameOutput) (string, error) {
-	prompt, err := s.BuildRefinePrompt(batch)
-	if err != nil {
-		return "", err
-	}
-	return client.Recognize(ctx, prompt, nil)
+func (s *Service) refineBatch(ctx context.Context, client VisionClient, library string, batch []model.AIFrameOutput) (string, error) {
+	return client.Recognize(ctx, formatRefinePrompt(library, batch), nil)
 }
 
 // markRefinePending records that stage two has started. The column is a UI

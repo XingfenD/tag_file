@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"regexp"
 	"strings"
 )
@@ -154,54 +153,37 @@ func outputSnippet(output string) string {
 	return string(runes[:parseOutputLimit]) + "…"
 }
 
-// matchTag looks one suggestion up in the library: the id of the tag with this name
-// inside this category, or (nil, nil) when there is no such tag. The pointer is what
-// lets the caller tell "no match" apart from a tag whose id would be a zero value, and
-// matching is exact because the prompt demands the library's spelling — the library
-// is a few hundred tags at most, so it is listed in memory.
-func (s *Service) matchTag(categoryName, tagName string) (*uint, error) {
-	// ListTags("") means "no category filter", which would let a suggestion without a
-	// category match a tag of the same name anywhere. No category is no match.
-	if categoryName == "" || tagName == "" {
-		return nil, nil
-	}
+// tagLibrary indexes the library by category name and tag name, read once per
+// recognition task. Matching is exact because the prompt demands the library's
+// spelling.
+type tagLibrary map[string]map[string]uint
 
-	tags, _, err := s.tagSvc.ListTags(categoryName, 0, 0)
+// loadTagLibrary reads every tag in one query.
+func (s *Service) loadTagLibrary() (tagLibrary, error) {
+	tags, _, err := s.tagSvc.ListTags("", 0, 0)
 	if err != nil {
-		// 分类不存在时 ListTags 报「分类项 '%s' 不存在」。模型编出分类名是审核期由
-		// 人来纠正的事(新词与错分类都进待审), 不该让整条识别失败,
-		// 所以按未命中处理; 分类确实存在时剩下的只会是数据库故障, 那种错误必须上抛,
-		// 否则一批建议会全部静默变成「新标签」。
-		exists, cErr := s.categoryExists(categoryName)
-		if cErr != nil {
-			return nil, cErr
-		}
-		if !exists {
-			log.Printf("[ai] matchTag: 分类 %q 不存在, 标签 %q 按未命中处理: %v", categoryName, tagName, err)
-			return nil, nil
-		}
-		return nil, fmt.Errorf("匹配标签 %q 失败: %w", tagName, err)
+		return nil, fmt.Errorf("读取标签库失败: %w", err)
 	}
-
-	for i := range tags {
-		if tags[i].TagName == tagName {
-			return &tags[i].TagID, nil
+	library := make(tagLibrary, len(tags))
+	for _, tag := range tags {
+		category := tag.Category.CategoryName
+		if library[category] == nil {
+			library[category] = make(map[string]uint)
 		}
+		library[category][tag.TagName] = tag.TagID
 	}
-	return nil, nil
+	return library, nil
 }
 
-// categoryExists answers the one question matchTag needs on its error path. The
-// category service exposes no find-by-name, so the small full list is scanned.
-func (s *Service) categoryExists(categoryName string) (bool, error) {
-	categories, _, err := s.categorySvc.ListCategories(0, 0)
-	if err != nil {
-		return false, err
+// matchTag looks one suggestion up in the preloaded library. An empty category
+// or tag is no match, and a missing entry returns nil.
+func matchTag(library tagLibrary, categoryName, tagName string) *uint {
+	if categoryName == "" || tagName == "" {
+		return nil
 	}
-	for _, category := range categories {
-		if category.CategoryName == categoryName {
-			return true, nil
-		}
+	id, ok := library[categoryName][tagName]
+	if !ok {
+		return nil
 	}
-	return false, nil
+	return &id
 }

@@ -44,7 +44,13 @@ func (s *Service) BuildRefinePrompt(frames []model.AIFrameOutput) (string, error
 	if err != nil {
 		return "", fmt.Errorf("构建整理提示词: %w", err)
 	}
+	return formatRefinePrompt(library, frames), nil
+}
 
+// formatRefinePrompt assembles the fixed head, an already-rendered library,
+// the frame answers and the fixed rules. Callers that process several batches
+// render the library once and reuse it.
+func formatRefinePrompt(library string, frames []model.AIFrameOutput) string {
 	var b strings.Builder
 	b.WriteString(promptRefineHead)
 	b.WriteString("\n\n")
@@ -55,5 +61,5 @@ func (s *Service) BuildRefinePrompt(frames []model.AIFrameOutput) (string, error
 		fmt.Fprintf(&b, "第 %d 帧:\n%s\n", frame.FrameIndex, frame.RawText)
 	}
 	fmt.Fprintf(&b, "\n%s\n", promptRefineRules)
-	return b.String(), nil
+	return b.String()
 }

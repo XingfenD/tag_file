@@ -156,7 +156,9 @@ func (op *ListOperation) Exec() ([]model.Tag, int64, error) {
 		cq = cq.Where("category_id = ?", op.catID)
 	}
 	var total int64
-	cq.Count(&total)
+	if err := cq.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 
 	q := op.repo.db
 	if !op.plain {
@@ -203,7 +205,9 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 func (op *SearchOperation) Exec() ([]model.Tag, int64, error) {
 	pattern := "%" + op.keyword + "%"
 	var total int64
-	op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ?", pattern).Count(&total)
+	if err := op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ?", pattern).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var tags []model.Tag
 	q := op.repo.db.Preload("Category").Where("tag_name LIKE ?", pattern).Order("tag_id")
 	if op.limit > 0 {
@@ -280,4 +284,11 @@ func (r *Repository) FindByCategoryName(categoryName, tagName string) (*model.Ta
 		return nil, err
 	}
 	return &tag, nil
+}
+
+// Count returns the number of tag rows.
+func (r *Repository) Count() (int64, error) {
+	var n int64
+	err := r.db.Model(&model.Tag{}).Count(&n).Error
+	return n, err
 }

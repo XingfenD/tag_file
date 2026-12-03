@@ -122,7 +122,7 @@ func buildClient(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient {
 // response format; the stage-two text calls still do. With it off, every call
 // asks for JSON.
 func visionJSONMode(settings Settings) vlm.JSONMode {
-	if refineEnabled(settings) {
+	if RefineEnabled(settings) {
 		return vlm.JSONModeTextOnly
 	}
 	return vlm.JSONModeAlways

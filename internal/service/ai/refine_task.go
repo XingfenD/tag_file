@@ -34,7 +34,7 @@ func (s *Service) RefineTask(taskID uint) error {
 	// The live check precedes the status set, as in RetryTask: a row the
 	// worker is inside is not a stale one, and the user gets "wait for it".
 	if task.Status == TaskRunning && s.liveTask() == task.TaskID {
-		return fmt.Errorf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
+		return serr.Conflictf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
 	}
 	if task.Status != TaskDone && task.Status != TaskFailed {
 		return serr.Conflictf("仅已完成或失败的任务可重新整理,当前状态 '%s'", task.Status)
@@ -44,28 +44,19 @@ func (s *Service) RefineTask(taskID uint) error {
 	// refine row in between, so the raws chain stays one hop deep however
 	// often the button is clicked.
 	sourceID := task.TaskID
-	source := task
 	if task.SourceTaskID != 0 {
 		sourceID = task.SourceTaskID
-		source, err = s.aiRepo.FindTask(sourceID)
-		if err != nil {
-			return fmt.Errorf("查询源任务 %d 失败: %w", sourceID, err)
-		}
 	}
-	hasRaws := false
-	if source != nil {
-		outputs, err := s.aiRepo.ListFrameOutputs(sourceID)
-		if err != nil {
-			return fmt.Errorf("读取任务 %d 的识图原文失败: %w", sourceID, err)
-		}
-		hasRaws = len(outputs) > 0
+	rawCounts, err := s.aiRepo.RawCountsBySource([]uint{sourceID})
+	if err != nil {
+		return fmt.Errorf("读取任务 %d 的识图原文失败: %w", sourceID, err)
 	}
-	if !hasRaws {
+	if rawCounts[sourceID] == 0 {
 		// The source row is gone or never stored an answer: 阶段二从库读,
 		// 库里没有就没有可整理的内容。
 		return serr.Conflictf("该任务没有识图原文, 无法重新整理")
 	}
-	if !refineEnabled(s.Settings()) {
+	if !RefineEnabled(s.Settings()) {
 		return serr.Conflictf("未开启整理端点, 请先在配置页配置")
 	}
 

@@ -38,7 +38,9 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 
 func (op *ListOperation) Exec() ([]model.Config, int64, error) {
 	var total int64
-	op.repo.db.Model(&model.Config{}).Count(&total)
+	if err := op.repo.db.Model(&model.Config{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var cfgs []model.Config
 	q := op.repo.db.Order("config_name")
 	if op.limit > 0 {
@@ -77,7 +79,9 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 func (op *SearchOperation) Exec() ([]model.Config, int64, error) {
 	pattern := "%" + op.keyword + "%"
 	var total int64
-	op.repo.db.Model(&model.Config{}).Where("config_name LIKE ?", pattern).Count(&total)
+	if err := op.repo.db.Model(&model.Config{}).Where("config_name LIKE ?", pattern).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var cfgs []model.Config
 	q := op.repo.db.Where("config_name LIKE ?", pattern).Order("config_name")
 	if op.limit > 0 {
@@ -85,4 +89,11 @@ func (op *SearchOperation) Exec() ([]model.Config, int64, error) {
 	}
 	err := q.Find(&cfgs).Error
 	return cfgs, total, err
+}
+
+// Count returns the number of config rows.
+func (r *Repository) Count() (int64, error) {
+	var n int64
+	err := r.db.Model(&model.Config{}).Count(&n).Error
+	return n, err
 }

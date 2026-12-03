@@ -138,9 +138,13 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		return
 	}
 
-	file, _, _, err := rt.FileSvc.GetFileInfo(filePath)
+	file, err := rt.FileSvc.FindByPath(filePath)
 	if err != nil {
 		respondServiceErr(c, err)
+		return
+	}
+	if file == nil {
+		respondNotFound(c, fmt.Sprintf("文件 '%s' 未注册", filePath))
 		return
 	}
 

@@ -67,7 +67,9 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 
 func (op *ListOperation) Exec() ([]model.TagCategory, int64, error) {
 	var total int64
-	op.repo.db.Model(&model.TagCategory{}).Count(&total)
+	if err := op.repo.db.Model(&model.TagCategory{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var cats []model.TagCategory
 	q := op.repo.db.Order("category_id")
 	if op.limit > 0 {
@@ -120,4 +122,11 @@ func (r *Repository) HasTags(categoryID uint) (bool, error) {
 	var count int64
 	err := r.db.Model(&model.Tag{}).Where("category_id = ?", categoryID).Count(&count).Error
 	return count > 0, err
+}
+
+// Count returns the number of category rows.
+func (r *Repository) Count() (int64, error) {
+	var n int64
+	err := r.db.Model(&model.TagCategory{}).Count(&n).Error
+	return n, err
 }

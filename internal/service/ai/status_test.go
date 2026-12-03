@@ -1,10 +1,12 @@
 package ai_test
 
 import (
+	"strings"
 	"testing"
 
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"gorm.io/gorm"
 )
 
 // One file per row of the derivation table, plus the no-task case: the map is
@@ -135,23 +137,17 @@ func TestFileStatus_EmptyFileID(t *testing.T) {
 	task := seedTask(t, known.FileID, ai.TaskDone)
 	seedSuggestions(t, task.TaskID, known.FileID, ai.ReviewPending, 1)
 
-	status, err := newAISvc().FileStatus(999)
-	if err != nil {
-		t.Fatalf("FileStatus for an unregistered file id: %v", err)
-	}
-	if status != "" {
-		t.Fatalf("FileStatus(999) = %q, want the empty string", status)
-	}
-
-	// The same answer through the batch entry point, including for an empty
-	// batch: an id that has no task is not in the map.
+	// An id that has no task is simply absent from the map.
 	got, err := newAISvc().FileStatuses([]uint{999})
 	if err != nil {
 		t.Fatalf("FileStatuses for an unregistered file id: %v", err)
 	}
 	if _, ok := got[999]; ok {
-		t.Errorf("FileStatuses(999) = %q, want no entry", got[999])
+		t.Fatalf("FileStatuses(999) = %q, want no entry", got[999])
 	}
+
+	// The same answer through the batch entry point, including for an empty
+	// batch: an id that has no task is not in the map.
 	for _, ids := range [][]uint{nil, {}} {
 		empty, err := newAISvc().FileStatuses(ids)
 		if err != nil {
@@ -166,13 +162,53 @@ func TestFileStatus_EmptyFileID(t *testing.T) {
 		}
 	}
 
-	// A file that does have a task gets its label through the single-file
-	// wrapper as well.
-	single, err := newAISvc().FileStatus(known.FileID)
+	// A file that does have a task gets its label through the batch entry too.
+	single, err := newAISvc().FileStatuses([]uint{known.FileID})
 	if err != nil {
-		t.Fatalf("FileStatus: %v", err)
+		t.Fatalf("FileStatuses: %v", err)
 	}
-	if single != ai.AIStatusPending {
-		t.Fatalf("FileStatus(%d) = %q, want %q", known.FileID, single, ai.AIStatusPending)
+	if single[known.FileID] != ai.AIStatusPending {
+		t.Fatalf("FileStatuses(%d) = %q, want %q", known.FileID, single[known.FileID], ai.AIStatusPending)
+	}
+}
+
+// FileStatuses is asked for a page of files at a time; both reads must be
+// scoped to those ids instead of scanning every task and suggestion row.
+func TestFileStatuses_ScopedToRequestedFiles(t *testing.T) {
+	setupTestDB(t)
+
+	requested := seedFile(t, "requested.jpg")
+	requestedTask := seedTask(t, requested.FileID, ai.TaskDone)
+	seedSuggestions(t, requestedTask.TaskID, requested.FileID, ai.ReviewPending, 1)
+
+	other := seedFile(t, "other.jpg")
+	seedTask(t, other.FileID, ai.TaskDone)
+
+	var queries []string
+	const cb = "test:capture_status_queries"
+	testDB.Callback().Query().After("gorm:query").Register(cb, func(tx *gorm.DB) {
+		queries = append(queries, tx.Statement.SQL.String())
+	})
+	t.Cleanup(func() { testDB.Callback().Query().Remove(cb) })
+
+	got, err := newAISvc().FileStatuses([]uint{requested.FileID})
+	if err != nil {
+		t.Fatalf("FileStatuses: %v", err)
+	}
+	if len(got) != 1 || got[requested.FileID] != ai.AIStatusPending {
+		t.Fatalf("FileStatuses = %+v, want only file %d pending", got, requested.FileID)
+	}
+	if _, ok := got[other.FileID]; ok {
+		t.Errorf("FileStatuses returned an unrequested file: %+v", got)
+	}
+
+	scoped := false
+	for _, query := range queries {
+		if strings.Contains(query, "ai_tasks") && strings.Contains(query, "file_id IN") {
+			scoped = true
+		}
+	}
+	if !scoped {
+		t.Errorf("the task lookup was not scoped to the requested ids: %v", queries)
 	}
 }

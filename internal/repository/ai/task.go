@@ -212,3 +212,27 @@ func (r *Repository) LatestTaskPerFile() ([]model.AITask, error) {
 	).Find(&tasks).Error
 	return tasks, err
 }
+
+// LatestTaskByFiles returns the newest task row of each requested file, keyed
+// by file id. Files without a task are absent from the map.
+func (r *Repository) LatestTaskByFiles(fileIDs []uint) (map[uint]*model.AITask, error) {
+	latest := make(map[uint]*model.AITask, len(fileIDs))
+	if len(fileIDs) == 0 {
+		return latest, nil
+	}
+	var tasks []model.AITask
+	err := r.db.
+		Where("file_id IN ?", fileIDs).
+		Where("task_id IN (?)", r.db.Model(&model.AITask{}).
+			Select("MAX(task_id)").
+			Where("file_id IN ?", fileIDs).
+			Group("file_id")).
+		Find(&tasks).Error
+	if err != nil {
+		return nil, err
+	}
+	for i := range tasks {
+		latest[tasks[i].FileID] = &tasks[i]
+	}
+	return latest, nil
+}

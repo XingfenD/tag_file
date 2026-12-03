@@ -117,7 +117,7 @@ func (s *Service) recognizeVisionTask(task *model.AITask) error {
 	// 提示词分流: 整理开启时识图只管描述(格式与库对齐随整理提示词走), 关闭时
 	// 仍用 BuildPrompt 原文 —— 与单段管线一字不差是 off 兼容的一部分。
 	prompt := visionFreePrompt
-	if !refineEnabled(settings) {
+	if !RefineEnabled(settings) {
 		if prompt, err = s.BuildPrompt(); err != nil {
 			return err
 		}
@@ -209,6 +209,10 @@ func (s *Service) buildSuggestions(task *model.AITask, raws []RawTag) ([]model.A
 	if err != nil {
 		return nil, err
 	}
+	library, err := s.loadTagLibrary()
+	if err != nil {
+		return nil, err
+	}
 
 	var invented []string
 	items := make([]model.AISuggestion, 0, len(raws))
@@ -218,10 +222,7 @@ func (s *Service) buildSuggestions(task *model.AITask, raws []RawTag) ([]model.A
 			// matchTag 只对存在的分类调用。它对陌生分类的答案本来就是「未命中」, 但
 			// 每问一次会 log 一行, 一批新词能把 stderr 刷满 —— 所以在这里分流, 陌生
 			// 分类统一汇总成下面的一行(集中降噪)。
-			matchedID, err = s.matchTag(raw.Category, raw.Tag)
-			if err != nil {
-				return nil, fmt.Errorf("匹配建议 %s/%s 失败: %w", raw.Category, raw.Tag, err)
-			}
+			matchedID = matchTag(library, raw.Category, raw.Tag)
 		} else {
 			invented = append(invented, raw.Category)
 		}

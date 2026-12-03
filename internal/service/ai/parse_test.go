@@ -438,13 +438,13 @@ func TestMatchTag_HitsOnlyWithinCategory(t *testing.T) {
 		t.Fatalf("add tag 植物/树: %v", err)
 	}
 
-	svc := newPromptSvc()
+	library, err := newPromptSvc().loadTagLibrary()
+	if err != nil {
+		t.Fatalf("tagLibrary: %v", err)
+	}
 
 	// 分类 A 有「猫」→ 命中, 返回的 id 就是 A 里那个标签的 id。
-	id, err := svc.matchTag("动物", "猫")
-	if err != nil {
-		t.Errorf(`matchTag("动物", "猫") error = %v, want nil`, err)
-	}
+	id := matchTag(library, "动物", "猫")
 	if id == nil {
 		t.Fatal(`matchTag("动物", "猫") = nil, want the tag id pointer`)
 	}
@@ -452,22 +452,22 @@ func TestMatchTag_HitsOnlyWithinCategory(t *testing.T) {
 		t.Errorf("matchTag 返回 id %d, want %d", *id, cat.TagID)
 	}
 
-	// 分类 B 没有「猫」→ (nil, nil); 同分类里的「树」仍能命中, 证明查询确实落在 B 上。
-	if id, err = svc.matchTag("植物", "猫"); id != nil || err != nil {
-		t.Errorf(`matchTag("植物", "猫") = (%v, %v), want (nil, nil)`, derefID(id), err)
+	// 分类 B 没有「猫」→ nil; 同分类里的「树」仍能命中, 证明匹配确实落在 B 上。
+	if id = matchTag(library, "植物", "猫"); id != nil {
+		t.Errorf(`matchTag("植物", "猫") = %v, want nil`, derefID(id))
 	}
-	if id, err = svc.matchTag("植物", "树"); id == nil || err != nil {
-		t.Errorf(`matchTag("植物", "树") = (%v, %v), want a hit`, derefID(id), err)
+	if id = matchTag(library, "植物", "树"); id == nil {
+		t.Errorf(`matchTag("植物", "树") = nil, want a hit`)
 	}
 
 	// 模型编出来的分类不是失败, 是审核期的人工纠正项。
-	if id, err = svc.matchTag("不存在", "猫"); id != nil || err != nil {
-		t.Errorf(`matchTag("不存在", "猫") = (%v, %v), want (nil, nil)`, derefID(id), err)
+	if id = matchTag(library, "不存在", "猫"); id != nil {
+		t.Errorf(`matchTag("不存在", "猫") = %v, want nil`, derefID(id))
 	}
 
-	// ListTags("") 的语义是「所有分类」, 空分类名不能借它跨分类命中。
-	if id, err = svc.matchTag("", "猫"); id != nil || err != nil {
-		t.Errorf(`matchTag("", "猫") = (%v, %v), want (nil, nil)`, derefID(id), err)
+	// 空分类名不能借「所有分类」的索引跨分类命中。
+	if id = matchTag(library, "", "猫"); id != nil {
+		t.Errorf(`matchTag("", "猫") = %v, want nil`, derefID(id))
 	}
 }
 

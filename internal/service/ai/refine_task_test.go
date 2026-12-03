@@ -1,12 +1,14 @@
 package ai_test
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
 
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 // The guard matrix of the enqueue-time entry, pinned to the brief's exact
@@ -113,8 +115,12 @@ func TestRefineTask_Guards(t *testing.T) {
 		t.Fatalf("在飞任务 = %+v, want %d 且 status=%q", task, live.TaskID, ai.TaskRunning)
 	}
 	want = fmt.Sprintf("识别任务 %d 正在执行中, 请等待它结束", live.TaskID)
-	if err := svc.RefineTask(live.TaskID); err == nil || err.Error() != want {
+	err := svc.RefineTask(live.TaskID)
+	if err == nil || err.Error() != want {
 		t.Errorf("live refusal = %v, want %q", err, want)
+	}
+	if !errors.Is(err, serr.Conflict) {
+		t.Errorf("live refusal = %v, want a serr.Conflict", err)
 	}
 	if got := tasksOf(t, picture.FileID); len(got) != 1 {
 		t.Errorf("live.jpg tasks = %d, want 1 (拒绝在飞任务不该另起一行)", len(got))

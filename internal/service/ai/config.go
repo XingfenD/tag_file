@@ -187,49 +187,66 @@ func (s Settings) refineEndpoint() EndpointConfig {
 	return e
 }
 
-// Settings reads every key independently and never fails: a missing key, a read
-// error or an unparseable/non-positive/out-of-range number falls back to its
-// default. A zero diff threshold falls back too, since 0 would keep every frame
-// and defeat the dedupe filter, and one above 64 for the mirror-image reason.
+// Settings reads one snapshot of the config table and never fails: a missing
+// key, a read error or an unparseable/non-positive/out-of-range number falls
+// back to its default. A zero diff threshold falls back too, since 0 would keep
+// every frame and defeat the dedupe filter, and one above 64 for the mirror-image
+// reason.
 func (s *Service) Settings() Settings {
+	values := s.configValues()
 	return Settings{
-		Provider: s.providerSetting(),
+		Provider: providerSetting(values),
 
-		OllamaURL:   s.stringSetting(KeyOllamaURL, DefaultOllamaURL),
-		OllamaModel: s.stringSetting(KeyOllamaModel, DefaultOllamaModel),
+		OllamaURL:   stringSetting(values, KeyOllamaURL, DefaultOllamaURL),
+		OllamaModel: stringSetting(values, KeyOllamaModel, DefaultOllamaModel),
 
-		OpenAIURL:    s.stringSetting(KeyOpenAIURL, DefaultOpenAIURL),
-		OpenAIModel:  s.stringSetting(KeyOpenAIModel, DefaultOpenAIModel),
-		OpenAIAPIKey: s.stringSetting(KeyOpenAIAPIKey, DefaultOpenAIAPIKey),
+		OpenAIURL:    stringSetting(values, KeyOpenAIURL, DefaultOpenAIURL),
+		OpenAIModel:  stringSetting(values, KeyOpenAIModel, DefaultOpenAIModel),
+		OpenAIAPIKey: stringSetting(values, KeyOpenAIAPIKey, DefaultOpenAIAPIKey),
 
-		AnthropicURL:    s.stringSetting(KeyAnthropicURL, DefaultAnthropicURL),
-		AnthropicModel:  s.stringSetting(KeyAnthropicModel, DefaultAnthropicModel),
-		AnthropicAPIKey: s.stringSetting(KeyAnthropicAPIKey, DefaultAnthropicAPIKey),
+		AnthropicURL:    stringSetting(values, KeyAnthropicURL, DefaultAnthropicURL),
+		AnthropicModel:  stringSetting(values, KeyAnthropicModel, DefaultAnthropicModel),
+		AnthropicAPIKey: stringSetting(values, KeyAnthropicAPIKey, DefaultAnthropicAPIKey),
 
-		RefineProvider: s.refineProviderSetting(),
+		RefineProvider: refineProviderSetting(values),
 
-		RefineOllamaURL:   s.stringSetting(KeyRefineOllamaURL, DefaultOllamaURL),
-		RefineOllamaModel: s.stringSetting(KeyRefineOllamaModel, DefaultOllamaModel),
+		RefineOllamaURL:   stringSetting(values, KeyRefineOllamaURL, DefaultOllamaURL),
+		RefineOllamaModel: stringSetting(values, KeyRefineOllamaModel, DefaultOllamaModel),
 
-		RefineOpenAIURL:    s.stringSetting(KeyRefineOpenAIURL, DefaultOpenAIURL),
-		RefineOpenAIModel:  s.stringSetting(KeyRefineOpenAIModel, DefaultOpenAIModel),
-		RefineOpenAIAPIKey: s.stringSetting(KeyRefineOpenAIAPIKey, DefaultOpenAIAPIKey),
+		RefineOpenAIURL:    stringSetting(values, KeyRefineOpenAIURL, DefaultOpenAIURL),
+		RefineOpenAIModel:  stringSetting(values, KeyRefineOpenAIModel, DefaultOpenAIModel),
+		RefineOpenAIAPIKey: stringSetting(values, KeyRefineOpenAIAPIKey, DefaultOpenAIAPIKey),
 
-		RefineAnthropicURL:    s.stringSetting(KeyRefineAnthropicURL, DefaultAnthropicURL),
-		RefineAnthropicModel:  s.stringSetting(KeyRefineAnthropicModel, DefaultAnthropicModel),
-		RefineAnthropicAPIKey: s.stringSetting(KeyRefineAnthropicAPIKey, DefaultAnthropicAPIKey),
+		RefineAnthropicURL:    stringSetting(values, KeyRefineAnthropicURL, DefaultAnthropicURL),
+		RefineAnthropicModel:  stringSetting(values, KeyRefineAnthropicModel, DefaultAnthropicModel),
+		RefineAnthropicAPIKey: stringSetting(values, KeyRefineAnthropicAPIKey, DefaultAnthropicAPIKey),
 
-		FrameInterval: s.shiftedIntSetting(KeyFrameInterval, defaultFrameInterval, FrameIntervalShift),
-		DiffThreshold: s.intSetting(KeyDiffThreshold, defaultDiffThreshold, MaxDiffThreshold),
-		MaxFrames:     s.intSetting(KeyMaxFrames, defaultMaxFrames, MaxFramesLimit),
+		FrameInterval: shiftedIntSetting(values, KeyFrameInterval, defaultFrameInterval, FrameIntervalShift),
+		DiffThreshold: intSetting(values, KeyDiffThreshold, defaultDiffThreshold, MaxDiffThreshold),
+		MaxFrames:     intSetting(values, KeyMaxFrames, defaultMaxFrames, MaxFramesLimit),
 	}
+}
+
+// configValues reads the whole config table once. A failed read leaves the map
+// empty, so every lookup takes its default uniformly instead of failing Settings.
+func (s *Service) configValues() map[string]string {
+	configs, _, err := s.configSvc.List(0, 0)
+	if err != nil {
+		log.Printf("[ai] 读取配置表失败, 全部回落默认值: %v", err)
+		return nil
+	}
+	values := make(map[string]string, len(configs))
+	for _, cfg := range configs {
+		values[cfg.ConfigName] = cfg.ConfigValue
+	}
+	return values
 }
 
 // providerSetting 读 ai_provider：封闭枚举，未知值（含空串、大小写漂移）
 // 与 intSetting 的非法数同形——记一行日志并回落 ollama，绝不把非法值
 // 传给分派开关。
-func (s *Service) providerSetting() string {
-	raw := s.stringSetting(KeyProvider, DefaultProvider)
+func providerSetting(values map[string]string) string {
+	raw := stringSetting(values, KeyProvider, DefaultProvider)
 	switch raw {
 	case ProviderOllama, ProviderOpenAI, ProviderAnthropic:
 		return raw
@@ -241,8 +258,8 @@ func (s *Service) providerSetting() string {
 // refineProviderSetting 读 ai_refine_provider：封闭枚举 = Provider* 三值加
 // off，非法值与 providerSetting 同形——记一行日志并回落 off（默认即单段，
 // 非法值绝不启用整理）。
-func (s *Service) refineProviderSetting() string {
-	raw := s.stringSetting(KeyRefineProvider, DefaultRefineProvider)
+func refineProviderSetting(values map[string]string) string {
+	raw := stringSetting(values, KeyRefineProvider, DefaultRefineProvider)
 	switch raw {
 	case RefineOff, ProviderOllama, ProviderOpenAI, ProviderAnthropic:
 		return raw
@@ -251,16 +268,10 @@ func (s *Service) refineProviderSetting() string {
 	return DefaultRefineProvider
 }
 
-// refineEnabled 是阶段二的总开关。读侧保证 RefineProvider 恒为封闭枚举成员，
-// 所以非 off 即某个端点。
-func refineEnabled(settings Settings) bool {
-	return settings.RefineProvider != RefineOff
-}
-
-// RefineEnabled 是 refineEnabled 的导出包装，供 WebUI 列表把「重新整理」按钮
-// 的门算在服务器侧：原文可见性不归它管，能不能重整理才归它管。
+// RefineEnabled is the stage-two switch: a non-off provider means an endpoint
+// was chosen, because the read side keeps the enum closed.
 func RefineEnabled(settings Settings) bool {
-	return refineEnabled(settings)
+	return settings.RefineProvider != RefineOff
 }
 
 // checkRefineModel 镜像 checkProviderModel，管整理端点：off 无模型可要求；
@@ -272,26 +283,25 @@ func checkRefineModel(settings Settings) error {
 	return checkEndpoint(settings.refineEndpoint())
 }
 
-func (s *Service) stringSetting(key string, def string) string {
-	cfg, err := s.configSvc.Get(key)
-	if err != nil {
-		return def
+func stringSetting(values map[string]string, key string, def string) string {
+	if value, ok := values[key]; ok {
+		return value
 	}
-	return cfg.ConfigValue
+	return def
 }
 
 // intSetting reads a positive int that must not exceed upperBound. Anything
 // else - missing key, read error, unparseable text, non-positive or out-of-range
 // number - is unusable and takes the same logged fallback to def, so no caller
 // has to remember which out-of-range direction clamps and which falls back.
-func (s *Service) intSetting(key string, def int, upperBound int) int {
-	cfg, err := s.configSvc.Get(key)
-	if err != nil {
+func intSetting(values map[string]string, key string, def int, upperBound int) int {
+	raw, ok := values[key]
+	if !ok {
 		return def
 	}
-	value, err := strconv.Atoi(cfg.ConfigValue)
+	value, err := strconv.Atoi(raw)
 	if err != nil || value <= 0 || value > upperBound {
-		log.Printf("[ai] config %s = %q, fallback to %d", key, cfg.ConfigValue, def)
+		log.Printf("[ai] config %s = %q, fallback to %d", key, raw, def)
 		return def
 	}
 	return value
@@ -302,14 +312,14 @@ func (s *Service) intSetting(key string, def int, upperBound int) int {
 // (including a legacy decimal like "0.5") or a non-positive value is unusable
 // and takes the same logged fallback as intSetting: no caller has to remember
 // which direction clamps and which falls back.
-func (s *Service) shiftedIntSetting(key string, def float64, shift int) float64 {
-	cfg, err := s.configSvc.Get(key)
-	if err != nil {
+func shiftedIntSetting(values map[string]string, key string, def float64, shift int) float64 {
+	raw, ok := values[key]
+	if !ok {
 		return def
 	}
-	value, err := strconv.ParseInt(cfg.ConfigValue, 10, 64)
+	value, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || value <= 0 {
-		log.Printf("[ai] config %s = %q, fallback to %v", key, cfg.ConfigValue, def)
+		log.Printf("[ai] config %s = %q, fallback to %v", key, raw, def)
 		return def
 	}
 	return float64(value) / math.Pow(10, float64(shift))

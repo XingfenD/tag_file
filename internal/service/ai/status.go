@@ -37,8 +37,8 @@ const (
 //	done, pending proposals      -> AIStatusPending
 //	done, nothing left to review -> AIStatusApproved
 //
-// Both tables are read once and the reduction happens in memory, so the cost
-// does not depend on how many ids are asked for.
+// Both tables are read once and scoped to the requested ids; the reduction
+// happens in memory, so the cost does not grow with the size of either table.
 func (s *Service) FileStatuses(fileIDs []uint) (map[uint]string, error) {
 	statuses := make(map[uint]string, len(fileIDs))
 	if len(fileIDs) == 0 {
@@ -46,11 +46,11 @@ func (s *Service) FileStatuses(fileIDs []uint) (map[uint]string, error) {
 		return statuses, nil
 	}
 
-	latest, err := s.latestTasks()
+	latest, err := s.aiRepo.LatestTaskByFiles(fileIDs)
 	if err != nil {
 		return nil, err
 	}
-	pending, err := s.aiRepo.CountPendingByFile()
+	pending, err := s.aiRepo.CountPendingByFiles(fileIDs)
 	if err != nil {
 		return nil, fmt.Errorf("统计待审建议失败: %w", err)
 	}
@@ -82,14 +82,4 @@ func (s *Service) FileStatuses(fileIDs []uint) (map[uint]string, error) {
 		}
 	}
 	return statuses, nil
-}
-
-// FileStatus is the one-file form of FileStatuses, for a detail panel. A file
-// with no recognition history has no status: the empty string and no error.
-func (s *Service) FileStatus(fileID uint) (string, error) {
-	statuses, err := s.FileStatuses([]uint{fileID})
-	if err != nil {
-		return "", err
-	}
-	return statuses[fileID], nil
 }

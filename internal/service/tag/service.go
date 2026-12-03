@@ -419,3 +419,13 @@ func (s *Service) ListTagValuesBatch(tagNames []string) (map[string][]model.TagV
 	}
 	return result, nil
 }
+
+// CountTags returns the number of tag rows.
+func (s *Service) CountTags() (int64, error) {
+	n, err := s.tagRepo.Count()
+	if err != nil {
+		log.Printf("[tag] CountTags: %v", err)
+		return 0, fmt.Errorf("统计标签失败: %w", err)
+	}
+	return n, nil
+}

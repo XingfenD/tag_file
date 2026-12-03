@@ -115,17 +115,17 @@
   - `ai.Service.RefineTask` 与 `ai.Service.DeleteTask` 的进行中/状态冲突均返回 `serr.Conflict`。
   - 删除零调用的 `ai.Service.FileStatus(fileID uint)` 与不可达的 `categoryExists`。
 
-- [ ] **Step 1: 编写性能不变量与冲突错误类型测试**
+- [x] **Step 1: 编写性能不变量与冲突错误类型测试**
   - `internal/service/ai/config_test.go`：新增 `TestSettings_SingleBatchQuery`，用 GORM `Query` 回调计数验证 `svc.Settings()` 执行查询数 `<= 2`（不再是 21 次）。
   - `internal/service/ai/status_test.go`：新增 `TestFileStatuses_ScopedToRequestedFiles`，写入 2 个文件的任务与建议，验证 `FileStatuses([]uint{f1.FileID})` 正确返回且 SQL 中带 `file_id IN` 条件（非全表无条件扫描）；移除对已删除 `FileStatus` 的直接调用改为 `FileStatuses([]uint{id})`。
   - `internal/service/ai/refine_task_test.go`：将 live-task 冲突断言补上 `errors.Is(err, serr.Conflict)`（替代原 raw error）。
   - `cmd/webui/api/stats_test.go`：断言 `GET /api/stats` 正常返回 7 个统计字段，且不触发全表 `Preload("Category")` 查询。
 
-- [ ] **Step 2: 运行新增测试确认失败**
+- [x] **Step 2: 运行新增测试确认失败**
   - Run: `go test -count=1 ./internal/service/ai -run 'TestSettings_SingleBatchQuery|TestFileStatuses_ScopedToRequestedFiles' && go test -count=1 ./cmd/webui/api -run TestStats`
   - Expected: `TestSettings_SingleBatchQuery`（实际 ~21 次 > 2）与冲突/范围测试 FAIL。
 
-- [ ] **Step 3: 实现去 N+1、去全表扫与冲突错误收口**
+- [x] **Step 3: 实现去 N+1、去全表扫与冲突错误收口**
   - `internal/service/ai/config.go`：`Settings()` 调用一次 `s.configSvc.List(0, 0)` 建 `map[string]string`，所有 `stringSetting`/`intSetting`/`shiftedIntSetting` 从该 map 读取，失败时整表回退默认；删除套壳 `refineEnabled`/`RefineEnabled` 之一（只保留导出的 `RefineEnabled`）。
   - `internal/service/ai/recognize.go` & `parse.go`：`buildSuggestions` 在循环前一次性调用 `s.tagSvc.ListTags("", 0, 0)`（按 `CategoryID` 或 `CategoryName` 建索引），将候选标签切片传给 `matchTag`，删除 `categoryExists`。
   - `internal/service/ai/refine.go` & `refine_prompt.go`：`refineBatched` 在循环外调用一次 `renderPromptLibrary()`，传入 `formatRefinePrompt(library, batch)`，避免每批重复查库。
@@ -134,7 +134,7 @@
   - `internal/repository/{category,tag,config}/query.go` 及对应 Service + `cmd/webui/api/stats.go`：增加纯 `COUNT(*)` 方法，`HandleStats` 改调 `CountCategories()`、`CountTags()`、`ConfigSvc.Count()`；顺手补齐 6 个 repo 中被忽略的 `.Count(&total).Error` 返回值检查。
   - `cmd/webui/api/file_detail.go:141`：`HandleFileDetail` 改调 `rt.FileSvc.FindByPath(filePath)`，不再调 `GetFileInfo` 白查 3 次再丢弃。
 
-- [ ] **Step 4: 运行验证并提交**
+- [x] **Step 4: 运行验证并提交**
   - Run: `go test -count=1 ./internal/repository/... ./internal/service/... ./cmd/webui/api/...`
   - Expected: 全部 PASS。
   - Commit: `git commit -m "perf(ai,webui): eliminate Settings/matchTag/refine/stats/detail N+1 and full-table scans"`

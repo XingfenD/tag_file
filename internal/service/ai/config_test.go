@@ -5,6 +5,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -25,7 +26,6 @@ func TestAISettings_DefaultsWhenUnset(t *testing.T) {
 	setupTestDB(t)
 
 	got := newAISvc().Settings()
-
 	if got.OllamaURL != "http://127.0.0.1:11434" {
 		t.Fatalf("OllamaURL = %q, want default http://127.0.0.1:11434", got.OllamaURL)
 	}
@@ -308,5 +308,22 @@ func TestAISettings_RejectsDiffThresholdAboveBound(t *testing.T) {
 
 	if got := newAISvc().Settings(); got.DiffThreshold != 64 {
 		t.Fatalf("DiffThreshold = %d, want 64 (the bound is inclusive)", got.DiffThreshold)
+	}
+}
+
+func TestSettings_SingleBatchQuery(t *testing.T) {
+	setupTestDB(t)
+
+	queries := 0
+	const cb = "test:count_settings_queries"
+	testDB.Callback().Query().Before("gorm:query").Register(cb, func(*gorm.DB) { queries++ })
+	t.Cleanup(func() { testDB.Callback().Query().Remove(cb) })
+
+	got := newAISvc().Settings()
+	if got.Provider != ai.ProviderOllama {
+		t.Fatalf("Provider = %q, want the ollama default", got.Provider)
+	}
+	if queries > 2 {
+		t.Fatalf("Settings issued %d queries, want at most 2 (one batch read)", queries)
 	}
 }

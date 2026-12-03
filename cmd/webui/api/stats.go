@@ -13,17 +13,17 @@ func (rt *Router) HandleStats(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	_, categories, err := rt.CategorySvc.ListCategories(0, 0)
+	categories, err := rt.CategorySvc.CountCategories()
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-	_, tags, err := rt.TagSvc.ListTags("", 0, 0)
+	tags, err := rt.TagSvc.CountTags()
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-	_, configs, err := rt.ConfigSvc.List(0, 0)
+	configs, err := rt.ConfigSvc.Count()
 	if err != nil {
 		respondServiceErr(c, err)
 		return
