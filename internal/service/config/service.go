@@ -8,6 +8,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
@@ -34,7 +35,7 @@ func (v ValidationErrors) Error() string {
 
 func NewService(configRepo *repoConfig.Repository, reg *configschema.Registry) *Service {
 	if reg == nil {
-		reg = configschema.DefaultRegistry()
+		panic("config: nil schema registry")
 	}
 	return &Service{
 		configRepo: configRepo,
@@ -68,7 +69,7 @@ func (s *Service) Set(key string, value string) error {
 func (s *Service) SetGroup(group string, values map[string]string) error {
 	block := s.reg.BlockOf(group)
 	if block == nil {
-		return fmt.Errorf("未知配置分组 '%s'", group)
+		return serr.Invalidf("未知配置分组 '%s'", group)
 	}
 
 	verrs := ValidationErrors{}

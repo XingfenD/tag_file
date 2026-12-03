@@ -334,8 +334,11 @@ func TestRefineBatched_PromptLibraryErrorDoesNotLeavePending(t *testing.T) {
 	if task.Status != ai.TaskFailed {
 		t.Fatalf("Status = %q, want %q", task.Status, ai.TaskFailed)
 	}
-	if task.RefineStatus == ai.RefinePending {
-		t.Fatalf("RefineStatus = %q, want 终态失败不得停在 pending", task.RefineStatus)
+	if task.RefineStatus != "" {
+		t.Fatalf("RefineStatus = %q, want 阶段二尚未开始时的空值", task.RefineStatus)
+	}
+	if got := len(frameOutputsOf(t, task.TaskID)); got != 1 {
+		t.Fatalf("frame outputs = %d, want 1 (stage one must have stored its raw)", got)
 	}
 }
 

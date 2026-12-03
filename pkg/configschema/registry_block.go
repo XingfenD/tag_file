@@ -27,26 +27,8 @@ func NewRegistry(blocks ...ConfigBlockDescriptor) *Registry {
 }
 
 // defaultRegistry backs the package-level helpers kept for tests and small
-// tools. The composition root uses it explicitly via DefaultRegistry and
-// EnsureBlocks; no init() registers into it.
+// tools. The composition root builds its own registry with NewRegistry.
 var defaultRegistry = NewRegistry()
-
-// DefaultRegistry is the process-wide registry shared by the app and tests that
-// register fixture blocks.
-func DefaultRegistry() *Registry { return defaultRegistry }
-
-// EnsureBlocks registers each block unless its id is already present. Re-running
-// it with the same declarations is a no-op, so every app.New can call it.
-func (r *Registry) EnsureBlocks(blocks ...ConfigBlockDescriptor) {
-	for _, b := range blocks {
-		r.mu.Lock()
-		_, ok := r.blocks[b.ID]
-		r.mu.Unlock()
-		if !ok {
-			r.RegisterBlock(b)
-		}
-	}
-}
 
 // RegisterBlock registers one block and self-checks every descriptor. Duplicate
 // ids, duplicate keys, invalid descriptors and invalid defaults are code errors,

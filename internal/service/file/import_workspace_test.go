@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
@@ -74,6 +75,23 @@ func TestImportUploaded_StagesIndexesAndCleansUpOnConflictOrError(t *testing.T) 
 		}
 		if string(body) != "original" {
 			t.Fatalf("existing file overwritten: %q", body)
+		}
+	})
+
+	t.Run("stale index row without a disk file still conflicts", func(t *testing.T) {
+		a, _ := workspace(t)
+		if err := a.DB.Create(&model.File{FilePath: "pic.jpg", FileName: "pic.jpg"}).Error; err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.File.ImportUploaded("pic.jpg", strings.NewReader("new")); !errors.Is(err, serr.Conflict) {
+			t.Fatalf("ImportUploaded(stale index row) = %v, want serr.Conflict", err)
+		}
+		var count int64
+		if err := a.DB.Model(&model.File{}).Where("file_path = ?", "pic.jpg").Count(&count).Error; err != nil {
+			t.Fatal(err)
+		}
+		if count != 1 {
+			t.Fatalf("file rows for pic.jpg = %d, want 1", count)
 		}
 	})
 

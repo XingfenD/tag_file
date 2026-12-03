@@ -42,6 +42,14 @@ func (s *Service) createIndexedFile(name, relPath, fileType string, size int64) 
 // it. Any failure after staging removes the file, so no orphan is left behind.
 func (s *Service) ImportUploaded(filename string, r io.Reader) (*model.File, error) {
 	name := filepath.Base(filename)
+	existing, err := s.fileRepo.Find().ByPath(name).Exec()
+	if err != nil {
+		return nil, fmt.Errorf("查询文件失败: %w", err)
+	}
+	if existing != nil {
+		return nil, serr.Conflictf("文件 '%s' 已在当前目录", name)
+	}
+
 	destPath := filepath.Join(s.workspaceRoot, name)
 	dst, err := os.OpenFile(destPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {

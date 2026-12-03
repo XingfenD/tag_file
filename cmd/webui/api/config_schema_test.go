@@ -325,7 +325,7 @@ func TestListConfigMasksSecret(t *testing.T) {
 	r := newTestEngine(t)
 
 	// 测试内注册一个 secret 字段，RegisterBlockForTest 在测试结束时移除。
-	configschema.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+	testApp.Registry.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
 		ID:    "testsecret_group",
 		Title: "测试密钥",
 		Order: 99,
@@ -383,7 +383,9 @@ func TestListConfigMasksSecret(t *testing.T) {
 // TestConfigSchemaMasksSecretDefault 钉住 secret 键的非空默认值同样不回传：
 // Default 字段自身就可能是明文密钥，掩码 value 还不够。
 func TestConfigSchemaMasksSecretDefault(t *testing.T) {
-	configschema.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+	r := newTestEngine(t)
+
+	testApp.Registry.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
 		ID:    "testsecretdef_group",
 		Title: "测试密钥默认值",
 		Order: 100,
@@ -401,8 +403,6 @@ func TestConfigSchemaMasksSecretDefault(t *testing.T) {
 			},
 		},
 	})
-
-	r := newTestEngine(t)
 
 	// 原始响应体任何位置都不得出现默认值字符串。
 	w := httptest.NewRecorder()
@@ -441,5 +441,17 @@ func TestConfigSchemaMasksSecretDefault(t *testing.T) {
 		secretRule["hint"] != "已设置，留空不修改" {
 		t.Fatalf("secret rule role/widget/hint = %v/%v/%v, want behavior/password/已设置，留空不修改",
 			secretRule["role"], secretRule["widget"], secretRule["hint"])
+	}
+}
+
+func TestSetConfigGroupUnknownGroupIsBadRequest(t *testing.T) {
+	r := newTestEngine(t)
+	code, out := doRequest(t, r, "POST", "/api/config/group", "group=no_such_group")
+	if code != 400 {
+		t.Fatalf("unknown group status = %d, want 400 (body %v)", code, out)
+	}
+	msg, _ := out["msg"].(string)
+	if !strings.Contains(msg, "未知配置分组") {
+		t.Fatalf("msg = %q, want 未知配置分组", msg)
 	}
 }

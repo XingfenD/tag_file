@@ -20,6 +20,7 @@ func newTestEngine(t *testing.T) *gin.Engine {
 	t.Helper()
 	testDB = testdb.New(t)
 	a := app.New(testDB)
+	testApp = a
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	NewRouter(a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI).RegisterRoutes(r.Group("/api"))
@@ -28,7 +29,10 @@ func newTestEngine(t *testing.T) *gin.Engine {
 
 // testDB backs the engine built by the most recent newTestEngine call, so
 // seeding helpers reach the same database the handlers under test use.
-var testDB *gorm.DB
+var (
+	testDB  *gorm.DB
+	testApp *app.App
+)
 
 func doRequest(t *testing.T, r *gin.Engine, method, target, body string) (int, map[string]any) {
 	t.Helper()

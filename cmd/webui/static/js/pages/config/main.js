@@ -237,7 +237,6 @@ document.addEventListener('alpine:init', function() {
           value_type: f.value_type, container: f.container,
           required: !!f.required,
           rules: f.rules || [],
-          positional_rules: f.positional_rules || [],
           container_rules: f.container_rules || [],
           value: f.value == null ? '' : f.value,
           has_value: !!f.has_value,
@@ -261,10 +260,8 @@ document.addEventListener('alpine:init', function() {
           var w = this.widgetFromRules(f.rules);
           if (w) return w;
         }
-        if (f.container === 'Array') return 'rows-fixed';
         if (f.container === 'DynamicArray') return 'rows';
         if (f.value_type === 'Int') return 'number';
-        if (f.value_type === 'Bool') return 'checkbox';
         return 'input';
       },
 
@@ -273,20 +270,17 @@ document.addEventListener('alpine:init', function() {
         return r ? r.widget : '';
       },
 
-      /* 行控件：去掉容器后按该位指令组推导（渲染/行为指令按后端约束
-         只出现在 Single，此处结构默认兜底），Int 行→number、Bool 行→
-         checkbox、String 行→input。 */
+      /* 行控件：去掉容器后按行指令组推导（渲染/行为指令按后端约束
+         只出现在 Single，此处结构默认兜底），Int 行→number、String 行→input。 */
       rowWidget: function(f, i) {
         var w = this.widgetFromRules(this.rowRules(f, i));
         if (w) return w;
         if (f.value_type === 'Int') return 'number';
-        if (f.value_type === 'Bool') return 'checkbox';
         return 'input';
       },
 
-      /* 第 i 行适用的指令组：DynamicArray 统一 */
+      /* DynamicArray 的每一行共用同一组指令。 */
       rowRules: function(f, i) {
-        if (f.container === 'Array') return f.positional_rules[i] || [];
         return f.rules;
       },
 
@@ -426,7 +420,6 @@ document.addEventListener('alpine:init', function() {
         var err = this.containerError(f, kept);
         if (err) return err;
         for (var i = 0; i < kept.length; i++) {
-          if (f.container === 'Array' && i >= f.positional_rules.length) break;
           err = this.rulesError(f, this.rowRules(f, i), kept[i]);
           if (err) return '第 ' + (i + 1) + ' 项' + err;
         }
@@ -536,22 +529,13 @@ document.addEventListener('alpine:init', function() {
          字符串数组；Int 行先按 shift 换算回整数串。 */
       containerPayload: function(f) {
         var self = this;
-        var rows = f.rows || [];
-        var toWire = function(display, rules) {
+        var toWire = function(display) {
           if (f.value_type !== 'Int') return display == null ? '' : String(display);
-          var w = self.intToWire(display, self.shiftOfRules(rules));
-          // NaN/Inf：本地 int 校验已拦；兜底发原串，服务端拒存并回填原因
+          var w = self.intToWire(display, self.shiftOfRules(f.rules));
+          // NaN/Inf 无法转成 wire 整数；兜底发原串，服务端拒存并回填原因。
           return w === null ? String(display == null ? '' : display) : w;
         };
-        if (f.container === 'DynamicArray') {
-          var kept = keptRows(f).map(function(r) { return toWire(r, f.rules); });
-          return JSON.stringify(kept);
-        }
-        var out = [];
-        for (var i = 0; i < rows.length; i++) {
-          out.push(toWire(rows[i], f.positional_rules[i] || []));
-        }
-        return JSON.stringify(out);
+        return JSON.stringify(keptRows(f).map(toWire));
       },
 
       /* 保存成功后只刷新已保存的那一组：把服务端快照（value/has_value/

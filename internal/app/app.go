@@ -1,7 +1,7 @@
 // Package app is the composition root: it builds every repository and service
 // exactly once from a single *gorm.DB and wires the dependency graph, so both
-// the CLI and the WebUI run against one shared set of instances. Nothing here
-// reads the pkg/storage global — the caller hands in the handle.
+// the CLI and the WebUI run against one shared set of instances. The caller
+// hands in the database handle; this package owns no process-level state.
 package app
 
 import (
@@ -71,8 +71,7 @@ func New(db *gorm.DB, opts ...Option) *App {
 	tagGroupRepo := repoTagGroup.NewRepository(db)
 	aiRepo := repoAI.NewRepository(db)
 
-	reg := configschema.DefaultRegistry()
-	reg.EnsureBlocks(fileSvc.ConfigBlock(), ai.ConfigBlock())
+	reg := configschema.NewRegistry(fileSvc.ConfigBlock(), ai.ConfigBlock())
 
 	configS := configSvc.NewService(configRepo, reg)
 	categoryS := categorySvc.NewService(categoryRepo)
