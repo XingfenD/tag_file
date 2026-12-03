@@ -5,16 +5,8 @@
    Ctrl/Cmd+K 由 stores.js 的全局键处理器打开。
    ═══════════════════════════════════════════ */
 
-/* 全站入口清单：命令面板直接按它过滤，href 是真实路由。 */
-var COMMAND_ITEMS = [
-  { label: '首页', hint: '控制台', href: '/' },
-  { label: '标签搜索', hint: '按条件找文件', href: '/search' },
-  { label: '文件管理', hint: '目录树 / 扫描 / 导入', href: '/files' },
-  { label: 'AI打标', hint: '识别任务与待审建议', href: '/review' },
-  { label: '标签管理', hint: '分类与标签', href: '/tags' },
-  { label: '分类管理', hint: '分类项', href: '/categories' },
-  { label: '系统配置', hint: '扫描 / AI / 导出', href: '/config' },
-];
+/* 全站入口清单由 base.html 从 handlers.Pages 注入，路由与标签不在此处复制。 */
+var COMMAND_ITEMS = (typeof window !== 'undefined' && window.TAGFILE_COMMAND_ITEMS) || [];
 
 /* 空查询返回全部；否则按标签或提示做大小写不敏感的子串匹配。 */
 function commandMatches(items, query) {

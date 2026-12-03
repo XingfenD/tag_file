@@ -123,3 +123,39 @@ func TestNavRendersFromRegistry(t *testing.T) {
 		}
 	}
 }
+
+// 命令面板的入口清单由服务端从 handlers.Pages 注入；页面里不能再抄一份。
+func TestBaseInjectsCommandItemsFromNav(t *testing.T) {
+	body := renderBase(t)
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+
+	var script string
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if script != "" {
+			return
+		}
+		if n.Type == html.ElementNode && n.Data == "script" && n.FirstChild != nil &&
+			strings.Contains(n.FirstChild.Data, "TAGFILE_COMMAND_ITEMS") {
+			script = n.FirstChild.Data
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	if script == "" {
+		t.Fatal("base.html 没有注入 TAGFILE_COMMAND_ITEMS")
+	}
+
+	normalized := strings.ReplaceAll(script, `\/`, "/")
+	for _, p := range handlers.Nav() {
+		if !strings.Contains(normalized, `href: "`+p.Route+`"`) {
+			t.Errorf("注入清单缺少 %q 的路由 %q", p.NavLabel, p.Route)
+		}
+	}
+}

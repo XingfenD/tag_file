@@ -4,15 +4,34 @@ import { loadCore } from './helpers.mjs';
 
 // ── Command palette filtering ──
 
+const INJECTED = [
+  { label: '首页', hint: '控制台', href: '/' },
+  { label: 'AI打标', hint: '识别任务与待审建议', href: '/review' },
+  { label: '标签搜索', hint: '按条件找文件', href: '/search' },
+];
+
+function loadPalette() {
+  return loadCore(['nav.js'], {
+    document: { addEventListener: () => {} },
+    window: { TAGFILE_COMMAND_ITEMS: INJECTED },
+    Alpine: { store: () => null },
+  });
+}
+
+test('the palette reads the nav list injected by the template', () => {
+  const s = loadPalette();
+  assert.deepEqual(Array.from(s.COMMAND_ITEMS), INJECTED);
+});
+
 test('an empty query lists every entry', () => {
-  const s = loadCore(['nav.js'], { document: { addEventListener: () => {} }, Alpine: { store: () => null } });
+  const s = loadPalette();
   const all = s.COMMAND_ITEMS;
   assert.equal(s.commandMatches(all, '').length, all.length);
   assert.equal(s.commandMatches(all, '   ').length, all.length);
 });
 
 test('the query narrows by label and hint, case-insensitively', () => {
-  const s = loadCore(['nav.js'], { document: { addEventListener: () => {} }, Alpine: { store: () => null } });
+  const s = loadPalette();
   assert.deepEqual(Array.from(s.commandMatches(s.COMMAND_ITEMS, '审'), (i) => i.href), ['/review']);
   assert.deepEqual(Array.from(s.commandMatches(s.COMMAND_ITEMS, '搜索'), (i) => i.href), ['/search']);
   assert.deepEqual(Array.from(s.commandMatches(s.COMMAND_ITEMS, '无此入口')), []);
@@ -30,7 +49,7 @@ function loadNav() {
       getElementById: () => null,
     },
     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    window: { location: {}, EventSource: function () { this.addEventListener = () => {}; this.close = () => {}; } },
+    window: { location: {}, TAGFILE_COMMAND_ITEMS: INJECTED, EventSource: function () { this.addEventListener = () => {}; this.close = () => {}; } },
     API: {
       get: async (url) => {
         calls.push(url);
