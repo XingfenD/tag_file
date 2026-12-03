@@ -10,7 +10,7 @@
    - 本地 ruleCheckers 只认识指令原语 kind，逐条镜像后端 validate
      语义；未知 kind 优雅降级（本地放行，信任服务端 invalid_reason
      与整组保存的 failures）；
-   - render/behavior 指令只驱动 UX（textarea/password/留空不提交），
+   - render/behavior 指令只驱动 UX（password/select/留空不提交），
      校验语义永远只在服务端独立成立；
    - 必填/选填标志读后端下发的 required 布尔（空值是否非法），前端不
      自行推导；条件字段按 show_if 序位分槽（buildLayout），切换控制键
@@ -226,7 +226,7 @@ document.addEventListener('alpine:init', function() {
 
       /* ── input box → 字段模型 ──
          widget：Single 取 rules 里第一个非空 widget（后端已按
-         secret>oneof>multiline 优先级排序），无则按结构默认——这些是
+         secret>oneof 优先级排序），无则按结构默认——这些是
          HTML 原语级映射，属前端结构知识。shift/options 直接从指令
          Params 读，不另存一份。Int 显示值 = 存储整数 / 10^shift。 */
       buildField: function(f) {
@@ -284,7 +284,7 @@ document.addEventListener('alpine:init', function() {
         return 'input';
       },
 
-      /* 第 i 行适用的指令组：Array 逐位，DynamicArray 统一 */
+      /* 第 i 行适用的指令组：DynamicArray 统一 */
       rowRules: function(f, i) {
         if (f.container === 'Array') return f.positional_rules[i] || [];
         return f.rules;
@@ -533,15 +533,14 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* 容器字段的存储形态：DynamicArray 行 trim + 过滤空行 → JSON
-         字符串数组；Array 恰好 N 行原样（不过滤，空串合法）；Int 行
-         先按该位 shift 换算回整数串。 */
+         字符串数组；Int 行先按 shift 换算回整数串。 */
       containerPayload: function(f) {
         var self = this;
         var rows = f.rows || [];
         var toWire = function(display, rules) {
           if (f.value_type !== 'Int') return display == null ? '' : String(display);
           var w = self.intToWire(display, self.shiftOfRules(rules));
-          // NaN/Inf：本地保存门已拦（int 指令文案）；兜底发原串，服务端拒存并回填原因
+          // NaN/Inf：本地 int 校验已拦；兜底发原串，服务端拒存并回填原因
           return w === null ? String(display == null ? '' : display) : w;
         };
         if (f.container === 'DynamicArray') {

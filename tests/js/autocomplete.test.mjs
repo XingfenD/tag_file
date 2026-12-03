@@ -34,6 +34,21 @@ function mountTagSearch(n) {
 
 const key = (m, k, obj) => m.onKeydown(Object.assign({ key: k, preventDefault: () => { obj.prevented = true; }, stopPropagation: () => {} }, obj || {}));
 
+test('creating dropdown instances registers no window listeners', () => {
+  const factories = {};
+  const added = [];
+  loadCore(['components.js'], {
+    document: { addEventListener: (evt, fn) => { if (evt === 'alpine:init') fn(); } },
+    Alpine: { data: (name, fn) => { factories[name] = fn; }, effect: () => {} },
+    window: { addEventListener: (evt) => { added.push(evt); } },
+  });
+  for (let i = 0; i < 5; i++) {
+    factories.tagSearch({ tags: [] }).init();
+    factories.selectMenu({ options: [] }).init();
+  }
+  assert.deepEqual(added, []);
+});
+
 test('tagSearch arrow keys open the list and wrap the highlight', () => {
   const m = mountTagSearch(2);
   m.value = 'tag';

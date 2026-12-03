@@ -47,8 +47,8 @@ func (e *frameExtractor) Extract(ctx context.Context, videoPath string, interval
 	return &ExtractedFrames{Paths: extracted.Paths, dir: extracted.Dir()}, nil
 }
 
-// wrapExtractError turns pkg/videoframe's neutral failures into the Chinese
-// text the pipeline has always shown, keeping the original error reachable so
+// wrapExtractError maps pkg/videoframe's neutral failures to the Chinese
+// wording the pipeline shows, keeping the original error reachable so
 // errors.Is can still tell a deadline or a cancellation apart.
 func wrapExtractError(callerCtx context.Context, err error) error {
 	if callerErr := callerCtx.Err(); errors.Is(callerErr, context.DeadlineExceeded) {

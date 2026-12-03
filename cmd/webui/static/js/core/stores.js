@@ -201,8 +201,22 @@ window.Modal = {
   close: function() { Alpine.store('modal').close(); }
 };
 
+/* 全站唯一的下拉关闭入口：组件不在 window 上挂监听，x-html 反复替换
+   子树也不会累积监听器。只遍历仍挂在 DOM 里的 .dropdown.active。 */
+function closeActiveDropdowns() {
+  if (typeof document === 'undefined' || !document.querySelectorAll) return;
+  var lists = document.querySelectorAll('.dropdown.active');
+  for (var i = 0; i < lists.length; i++) {
+    var host = lists[i].closest ? lists[i].closest('[x-data]') : null;
+    if (!host || typeof Alpine === 'undefined' || !Alpine.$data) continue;
+    var data = Alpine.$data(host);
+    if (data && typeof data.close === 'function') data.close();
+  }
+}
+
 /* ── Global Keyboard Shortcuts ── */
 document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeActiveDropdowns();
   if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
     e.preventDefault();
     var palette = Alpine.store('palette');

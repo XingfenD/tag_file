@@ -228,3 +228,28 @@ test('an unknown variant falls back to danger', () => {
   c.show('删？', null, null, '', { variant: 'warning' });
   assert.equal(c.variant, 'danger');
 });
+
+/* ── Global Escape：关闭当前挂载的活跃下拉 ── */
+test('global Escape closes every mounted active dropdown through its Alpine data', () => {
+  const closed = [];
+  const hosts = [{ id: 'tag' }, { id: 'select' }];
+  const lists = hosts.map((host) => ({ closest: (sel) => (sel === '[x-data]' ? host : null) }));
+  const listeners = {};
+  const stores = {};
+  loadCore(['utils.js', 'stores.js'], {
+    document: {
+      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
+      querySelectorAll: (sel) => (sel === '.dropdown.active' ? lists : []),
+      getElementById: () => null,
+    },
+    Alpine: {
+      store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; },
+      $data: (host) => ({ close: () => closed.push(host.id) }),
+      nextTick: (fn) => fn(),
+    },
+    window: {},
+  });
+  (listeners['alpine:init'] || []).forEach((fn) => fn());
+  (listeners['keydown'] || []).forEach((fn) => fn({ key: 'Escape' }));
+  assert.deepEqual(closed, ['tag', 'select']);
+});

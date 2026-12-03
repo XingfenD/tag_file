@@ -37,7 +37,7 @@ func (e *providerError) Error() string { return e.msg }
 func (e *providerError) Unwrap() error { return e.err }
 
 // wrapProviderError keeps the technical cause reachable through errors.Is/As
-// while restoring the Chinese wording the service has always shown.
+// while replacing it with the Chinese wording the UI shows.
 func wrapProviderError(provider string, err error) error {
 	switch {
 	case errors.Is(err, vlm.ErrMissingModel):
