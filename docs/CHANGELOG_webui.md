@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.5] - 2026-12-03
+
+### Changed / 变更
+
+- The file detail header no longer shows the raw database ID, leaving only the path.
+- 文件详情页头不再显示数据库内部 ID，只保留文件路径。
+
 ## [6.7.4] - 2026-12-03
 
 ### Changed / 变更
