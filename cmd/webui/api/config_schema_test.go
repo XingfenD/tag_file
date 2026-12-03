@@ -330,7 +330,7 @@ func TestListConfigMasksSecret(t *testing.T) {
 	r := newTestEngine(t)
 
 	// 测试内注册一个唯一 secret 字段。必须放在本文件最后：注册表是进程级全局。
-	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
+	configschema.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
 		ID:    "testsecret_group",
 		Title: "测试密钥",
 		Order: 99,
@@ -389,7 +389,7 @@ func TestListConfigMasksSecret(t *testing.T) {
 // Default 字段自身就可能是明文密钥，掩码 value 还不够。
 func TestConfigSchemaMasksSecretDefault(t *testing.T) {
 	// 独立于 TestListConfigMasksSecret 的组/键，避免与 testsecret_key 注册冲突。
-	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
+	configschema.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
 		ID:    "testsecretdef_group",
 		Title: "测试密钥默认值",
 		Order: 100,

@@ -301,7 +301,7 @@ func TestSeedFillsMissingKeyOnExistingDB(t *testing.T) {
 func TestSeedCoversNewlyRegisteredField(t *testing.T) {
 	svc, db := newTestService(t)
 
-	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
+	configschema.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
 		ID:    "testseed_blk",
 		Title: "种子覆盖测试块",
 		Order: 999,

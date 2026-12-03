@@ -3,15 +3,14 @@ package config_test
 import (
 	"errors"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	_ "github.com/XingfenD/tag_file/internal/service/ai"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
+	_ "github.com/XingfenD/tag_file/internal/service/ai"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
-	"github.com/XingfenD/tag_file/pkg/configschema"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
 
@@ -223,42 +222,39 @@ func TestSetGroupMissingAndForeignKeys(t *testing.T) {
 	}
 }
 
-var registerSecretOnce sync.Once
-
-func registerSecretFixture() {
-	registerSecretOnce.Do(func() {
-		configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
-			ID:    "testsecret_group",
-			Title: "测试密钥",
-			Order: 99,
-			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{
-				{
-					Key:         "testsecret_key",
-					Label:       "测试密钥",
-					Description: "测试",
-					ValueType:   configschema.ValueString,
-					Container:   configschema.ContainerSingle,
-					Default:     "",
-					Constraint: configschema.InputBoxConstraintDescriptor{
-						StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
-					},
-				},
-				{
-					Key:         "testsecret_label",
-					Label:       "测试标签",
-					Description: "测试",
-					ValueType:   configschema.ValueString,
-					Container:   configschema.ContainerSingle,
-					Default:     "",
+func registerSecretFixture(t *testing.T) {
+	t.Helper()
+	configschema.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+		ID:    "testsecret_group",
+		Title: "测试密钥",
+		Order: 99,
+		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{
+			{
+				Key:         "testsecret_key",
+				Label:       "测试密钥",
+				Description: "测试",
+				ValueType:   configschema.ValueString,
+				Container:   configschema.ContainerSingle,
+				Default:     "",
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
 				},
 			},
-		})
+			{
+				Key:         "testsecret_label",
+				Label:       "测试标签",
+				Description: "测试",
+				ValueType:   configschema.ValueString,
+				Container:   configschema.ContainerSingle,
+				Default:     "",
+			},
+		},
 	})
 }
 
 func TestSetGroupSkipsUntouchedSecret(t *testing.T) {
 	svc, db := newTestService(t)
-	registerSecretFixture()
+	registerSecretFixture(t)
 
 	// 直接写库、绕过 service，避免校验路径干扰种子数据。
 	if err := db.Create(&model.Config{ConfigName: "testsecret_key", ConfigValue: "sk-1"}).Error; err != nil {
