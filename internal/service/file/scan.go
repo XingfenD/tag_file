@@ -15,26 +15,12 @@ import (
 	"gorm.io/gorm"
 )
 
-type fileEntry struct {
-	Path    string `json:"path"`
-	Indexed bool   `json:"indexed"`
-}
-
 type scanState struct {
 	Time       int64    `json:"time"`
 	Root       string   `json:"root"`
 	FilesFound int      `json:"files_found"`
 	FilesAdded int      `json:"files_added"`
 	Errors     []string `json:"errors,omitempty"`
-}
-
-type diffState struct {
-	Time       int64       `json:"time"`
-	Root       string      `json:"root"`
-	FilesFound int         `json:"files_found"`
-	Unindexed  int         `json:"unindexed"`
-	Files      []fileEntry `json:"files"`
-	Errors     []string    `json:"errors,omitempty"`
 }
 
 type ScanResult struct {
