@@ -237,3 +237,65 @@ func (s *Service) RenameGroup(filePath string, groupID uint, newName string) err
 
 	return s.tagGroupRepo.UpdateGroup(group).SetName(newName).Exec()
 }
+
+// AddGroup creates a named tag group for an indexed file.
+func (s *Service) AddGroup(filePath string, groupName string) (*model.TagGroup, error) {
+	return s.CreateGroup(filePath, groupName)
+}
+
+// RemoveGroup deletes a named non-default group from an indexed file.
+func (s *Service) RemoveGroup(filePath string, groupName string) error {
+	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
+	if err != nil {
+		return fmt.Errorf("查询文件失败: %w", err)
+	}
+	if file == nil {
+		return serr.NotFoundf("文件 '%s' 未注册", filePath)
+	}
+	group, err := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
+	if err != nil {
+		return fmt.Errorf("查询标签组失败: %w", err)
+	}
+	if group == nil {
+		return serr.NotFoundf("标签组 '%s' 不存在", groupName)
+	}
+	return s.DeleteGroup(filePath, group.GroupID)
+}
+
+// TagFileByGroupName adds a tag to a named group of an indexed file.
+func (s *Service) TagFileByGroupName(filePath string, groupName string, tagID uint, tagValue string) error {
+	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
+	if err != nil {
+		return fmt.Errorf("查询文件失败: %w", err)
+	}
+	if file == nil {
+		return serr.NotFoundf("文件 '%s' 未注册", filePath)
+	}
+	group, err := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
+	if err != nil {
+		return fmt.Errorf("查询标签组失败: %w", err)
+	}
+	if group == nil {
+		return serr.NotFoundf("标签组 '%s' 不存在", groupName)
+	}
+	return s.TagFileToGroup(filePath, tagID, tagValue, group.GroupID)
+}
+
+// UntagFileByGroupName removes a tag from a named group of an indexed file.
+func (s *Service) UntagFileByGroupName(filePath string, groupName string, tagID uint, tagValue string) error {
+	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
+	if err != nil {
+		return fmt.Errorf("查询文件失败: %w", err)
+	}
+	if file == nil {
+		return serr.NotFoundf("文件 '%s' 未注册", filePath)
+	}
+	group, err := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
+	if err != nil {
+		return fmt.Errorf("查询标签组失败: %w", err)
+	}
+	if group == nil {
+		return serr.NotFoundf("标签组 '%s' 不存在", groupName)
+	}
+	return s.UntagFileFromGroup(filePath, tagID, tagValue, group.GroupID)
+}

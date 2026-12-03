@@ -26,14 +26,13 @@ func TestNewServiceStoresInjectedDeps(t *testing.T) {
 	fileS := fileSvc.NewService(
 		repoFile.NewRepository(db),
 		repoTag.NewRepository(db),
-		repoCategory.NewRepository(db),
 		repoConfig.NewRepository(db),
 		repoTagGroup.NewRepository(db),
 		"",
 		"",
 	)
 	tagS := tagSvc.NewService(repoTag.NewRepository(db), repoCategory.NewRepository(db))
-	categoryS := categorySvc.NewService(repoCategory.NewRepository(db), repoTag.NewRepository(db))
+	categoryS := categorySvc.NewService(repoCategory.NewRepository(db))
 	configS := configSvc.NewService(repoConfig.NewRepository(db))
 
 	s := NewService(aiRepo, fileS, tagS, categoryS, configS)

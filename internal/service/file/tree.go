@@ -86,22 +86,7 @@ func (s *Service) BuildTreeFromDB() ([]*TreeNode, error) {
 		}
 	}
 
-	pruneEmptyDirsTree(root)
 	return root.Children, nil
-}
-
-func pruneEmptyDirsTree(node *TreeNode) {
-	var kept []*TreeNode
-	for _, c := range node.Children {
-		if c.IsDir {
-			pruneEmptyDirsTree(c)
-			if len(c.Children) == 0 {
-				continue
-			}
-		}
-		kept = append(kept, c)
-	}
-	node.Children = kept
 }
 
 func (s *Service) ExpandDir(dir string) (*DirContents, error) {

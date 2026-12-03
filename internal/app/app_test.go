@@ -18,7 +18,6 @@ func TestAppWiresOneInstanceEach(t *testing.T) {
 		"Tag":          a.Tag,
 		"Config":       a.Config,
 		"File":         a.File,
-		"TagGroup":     a.TagGroup,
 		"Search":       a.Search,
 		"Export":       a.Export,
 		"AI":           a.AI,

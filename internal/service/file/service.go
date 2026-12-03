@@ -9,7 +9,6 @@ import (
 	"regexp"
 	"strings"
 
-	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
@@ -19,7 +18,6 @@ import (
 type Service struct {
 	fileRepo     *repoFile.Repository
 	tagRepo      *repoTag.Repository
-	categoryRepo *repoCategory.Repository
 	configRepo   *repoConfig.Repository
 	tagGroupRepo *repoTagGroup.Repository
 
@@ -33,7 +31,6 @@ type Service struct {
 func NewService(
 	fileRepo *repoFile.Repository,
 	tagRepo *repoTag.Repository,
-	categoryRepo *repoCategory.Repository,
 	configRepo *repoConfig.Repository,
 	tagGroupRepo *repoTagGroup.Repository,
 	workspaceRoot string,
@@ -52,7 +49,6 @@ func NewService(
 	return &Service{
 		fileRepo:      fileRepo,
 		tagRepo:       tagRepo,
-		categoryRepo:  categoryRepo,
 		configRepo:    configRepo,
 		tagGroupRepo:  tagGroupRepo,
 		workspaceRoot: workspaceRoot,

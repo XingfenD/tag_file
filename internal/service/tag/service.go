@@ -80,20 +80,6 @@ func (s *Service) AddTagByCategoryID(categoryID uint, tagName string, descriptio
 	return tag, nil
 }
 
-// FindByCategoryAndName returns the tag of that name inside the category, or
-// nil when it does not exist.
-func (s *Service) FindByCategoryAndName(categoryID uint, tagName string) (*model.Tag, error) {
-	tags, err := s.tagRepo.Find().ByNameAndCategory(tagName, categoryID).All()
-	if err != nil {
-		log.Printf("[tag] FindByCategoryAndName: %v", err)
-		return nil, fmt.Errorf("查询标签失败: %w", err)
-	}
-	if len(tags) == 0 {
-		return nil, nil
-	}
-	return &tags[0], nil
-}
-
 // FindByCategoryNameAndName returns the tag of that name inside the category of
 // that name in one query, for callers that hold names rather than ids.
 func (s *Service) FindByCategoryNameAndName(categoryName, tagName string) (*model.Tag, error) {

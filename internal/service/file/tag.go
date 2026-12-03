@@ -140,18 +140,6 @@ func (s *Service) untagFile(filePath string, tagID uint, tagValue string) error 
 	return nil
 }
 
-// createDefaultGroup is the best-effort form used by callers that are not
-// already inside a transaction.
-func (s *Service) createDefaultGroup(fileID uint) {
-	if err := s.tagGroupRepo.CreateGroup(&model.TagGroup{
-		FileID:    fileID,
-		GroupName: "default",
-		IsDefault: true,
-	}); err != nil {
-		log.Printf("[file] createDefaultGroup: %v", err)
-	}
-}
-
 func (s *Service) UpdateTagValue(ftID uint, val string) error {
 	return s.tagGroupRepo.UpdateTagValue(ftID, val)
 }

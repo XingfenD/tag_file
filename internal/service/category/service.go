@@ -7,19 +7,14 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
-	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 )
 
 type Service struct {
 	categoryRepo *repoCategory.Repository
-	tagRepo      *repoTag.Repository
 }
 
-func NewService(categoryRepo *repoCategory.Repository, tagRepo *repoTag.Repository) *Service {
-	return &Service{
-		categoryRepo: categoryRepo,
-		tagRepo:      tagRepo,
-	}
+func NewService(categoryRepo *repoCategory.Repository) *Service {
+	return &Service{categoryRepo: categoryRepo}
 }
 
 func (s *Service) AddCategory(name string, description string) (*model.TagCategory, error) {

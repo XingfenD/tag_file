@@ -36,7 +36,7 @@ func newConfigSvc() *configSvc.Service {
 }
 
 func newCategorySvc() *categorySvc.Service {
-	return categorySvc.NewService(repoCategory.NewRepository(testDB), repoTag.NewRepository(testDB))
+	return categorySvc.NewService(repoCategory.NewRepository(testDB))
 }
 
 func newTagSvc() *tagSvc.Service {
@@ -47,7 +47,6 @@ func newFileSvc() *fileSvc.Service {
 	return fileSvc.NewService(
 		repoFile.NewRepository(testDB),
 		repoTag.NewRepository(testDB),
-		repoCategory.NewRepository(testDB),
 		repoConfig.NewRepository(testDB),
 		repoTagGroup.NewRepository(testDB),
 		"",

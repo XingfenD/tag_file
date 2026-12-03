@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
@@ -32,7 +31,6 @@ func TestLoadFramesResolvesAgainstTheWorkspace(t *testing.T) {
 	fs := fileSvc.NewService(
 		repoFile.NewRepository(db),
 		repoTag.NewRepository(db),
-		repoCategory.NewRepository(db),
 		repoConfig.NewRepository(db),
 		repoTagGroup.NewRepository(db),
 		ws,

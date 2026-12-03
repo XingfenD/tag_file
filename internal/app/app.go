@@ -14,7 +14,6 @@ import (
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	searchSvc "github.com/XingfenD/tag_file/internal/service/search"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
-	taggroupSvc "github.com/XingfenD/tag_file/internal/service/taggroup"
 
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
@@ -32,7 +31,6 @@ type App struct {
 	Tag      *tagSvc.Service
 	Config   *configSvc.Service
 	File     *fileSvc.Service
-	TagGroup *taggroupSvc.Service
 	Search   *searchSvc.Service
 	Export   *exportSvc.Service
 	AI       *ai.Service
@@ -71,10 +69,9 @@ func New(db *gorm.DB, opts ...Option) *App {
 	aiRepo := repoAI.NewRepository(db)
 
 	configS := configSvc.NewService(configRepo)
-	categoryS := categorySvc.NewService(categoryRepo, tagRepo)
+	categoryS := categorySvc.NewService(categoryRepo)
 	tagS := tagSvc.NewService(tagRepo, categoryRepo)
-	fileS := fileSvc.NewService(fileRepo, tagRepo, categoryRepo, configRepo, tagGroupRepo, o.workspaceRoot, o.metaDir)
-	taggroupS := taggroupSvc.NewService(tagGroupRepo, tagRepo, fileRepo)
+	fileS := fileSvc.NewService(fileRepo, tagRepo, configRepo, tagGroupRepo, o.workspaceRoot, o.metaDir)
 	searchS := searchSvc.NewService(searchRepo, tagRepo, tagGroupRepo)
 	exportS := exportSvc.NewService(db)
 	aiS := ai.NewService(aiRepo, fileS, tagS, categoryS, configS)
@@ -85,7 +82,6 @@ func New(db *gorm.DB, opts ...Option) *App {
 		Tag:      tagS,
 		Config:   configS,
 		File:     fileS,
-		TagGroup: taggroupS,
 		Search:   searchS,
 		Export:   exportS,
 		AI:       aiS,

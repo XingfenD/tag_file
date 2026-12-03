@@ -104,10 +104,6 @@ func (s *Service) saveScanState(result *ScanResult) {
 	}
 }
 
-func (s *Service) ScanDirectory(dir string) (*ScanResult, error) {
-	return s.ScanDirectoryOptions(dir, false)
-}
-
 func (s *Service) ScanDirectoryOptions(dir string, full bool) (*ScanResult, error) {
 	root, base, err := s.walkRoot(dir)
 	if err != nil {

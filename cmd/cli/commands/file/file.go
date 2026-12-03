@@ -299,7 +299,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			if file == nil {
 				return fmt.Errorf("文件 '%s' 未注册", args[0])
 			}
-			group, err := a.TagGroup.AddGroup(file.FileID, args[1])
+			group, err := a.File.AddGroup(args[0], args[1])
 			if err != nil {
 				return err
 			}
@@ -320,7 +320,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			if file == nil {
 				return fmt.Errorf("文件 '%s' 未注册", args[0])
 			}
-			if err := a.TagGroup.RemoveGroup(file.FileID, args[1]); err != nil {
+			if err := a.File.RemoveGroup(args[0], args[1]); err != nil {
 				return err
 			}
 			fmt.Printf("标签组 '%s' 已删除\n", args[1])
@@ -340,7 +340,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			if file == nil {
 				return fmt.Errorf("文件 '%s' 未注册", args[0])
 			}
-			groups, err := a.TagGroup.ListGroups(file.FileID)
+			groups, err := a.File.ListGroups(args[0])
 			if err != nil {
 				return err
 			}
@@ -377,7 +377,7 @@ func NewCmd(a *app.App) *cobra.Command {
 				return err
 			}
 			tagValue, _ := cmd.Flags().GetString("value")
-			if err := a.TagGroup.TagGroup(file.FileID, args[1], tagID, tagValue); err != nil {
+			if err := a.File.TagFileByGroupName(args[0], args[1], tagID, tagValue); err != nil {
 				return err
 			}
 			fmt.Printf("已为标签组 '%s' 添加标签 '%s'", args[1], args[2])
@@ -406,7 +406,7 @@ func NewCmd(a *app.App) *cobra.Command {
 				return err
 			}
 			tagValue, _ := cmd.Flags().GetString("value")
-			if err := a.TagGroup.UntagGroup(file.FileID, args[1], tagID, tagValue); err != nil {
+			if err := a.File.UntagFileByGroupName(args[0], args[1], tagID, tagValue); err != nil {
 				return err
 			}
 			fmt.Printf("已从标签组 '%s' 移除标签 '%s'\n", args[1], args[2])
