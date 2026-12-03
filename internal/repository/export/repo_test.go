@@ -57,3 +57,9 @@ func TestRepositoryReadsSchemaAndRows(t *testing.T) {
 		t.Fatalf("dumped config_value = %v, want [O'Reilly]", values)
 	}
 }
+
+func TestQuoteIdentDoublesEmbeddedQuotes(t *testing.T) {
+	if got, want := repoExport.QuoteIdent(`a"b`), `"a""b"`; got != want {
+		t.Fatalf("QuoteIdent = %s, want %s", got, want)
+	}
+}

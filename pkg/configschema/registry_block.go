@@ -7,8 +7,8 @@ import (
 )
 
 // Registry holds config blocks for one composition root. It is explicit: callers
-// pass it to the services that read the schema, so block registration no longer
-// depends on package init order.
+// pass it to the services that read the schema, so block registration does not
+// depend on package init order.
 type Registry struct {
 	mu     sync.Mutex
 	blocks map[string]ConfigBlockDescriptor
@@ -24,28 +24,6 @@ func NewRegistry(blocks ...ConfigBlockDescriptor) *Registry {
 		r.RegisterBlock(b)
 	}
 	return r
-}
-
-// defaultRegistry backs the package-level helpers kept for tests and small
-// tools. The composition root uses it explicitly via DefaultRegistry and
-// EnsureBlocks; no init() registers into it.
-var defaultRegistry = NewRegistry()
-
-// DefaultRegistry is the process-wide registry shared by the app and tests that
-// register fixture blocks.
-func DefaultRegistry() *Registry { return defaultRegistry }
-
-// EnsureBlocks registers each block unless its id is already present. Re-running
-// it with the same declarations is a no-op, so every app.New can call it.
-func (r *Registry) EnsureBlocks(blocks ...ConfigBlockDescriptor) {
-	for _, b := range blocks {
-		r.mu.Lock()
-		_, ok := r.blocks[b.ID]
-		r.mu.Unlock()
-		if !ok {
-			r.RegisterBlock(b)
-		}
-	}
 }
 
 // RegisterBlock registers one block and self-checks every descriptor. Duplicate
@@ -169,28 +147,6 @@ func copyBlock(b ConfigBlockDescriptor) ConfigBlockDescriptor {
 	}
 }
 
-// Package-level helpers delegate to DefaultRegistry for tests and tools that
-// share the process-wide block set.
-func RegisterBlock(b ConfigBlockDescriptor) {
-	defaultRegistry.RegisterBlock(b)
-}
-
-func Lookup(key string) (*InputBoxDescriptor, bool) {
-	return defaultRegistry.Lookup(key)
-}
-
-func Blocks() []ConfigBlockDescriptor {
-	return defaultRegistry.Blocks()
-}
-
-func BlockOf(id string) *ConfigBlockDescriptor {
-	return defaultRegistry.BlockOf(id)
-}
-
-func All() []*InputBoxDescriptor {
-	return defaultRegistry.All()
-}
-
 type testCleanup interface {
 	Helper()
 	Cleanup(func())
@@ -217,9 +173,4 @@ func (r *Registry) RegisterBlockForTest(t testCleanup, b ConfigBlockDescriptor) 
 		r.mu.Unlock()
 	})
 	r.RegisterBlock(b)
-}
-
-// RegisterBlockForTest delegates to the default registry.
-func RegisterBlockForTest(t testCleanup, b ConfigBlockDescriptor) {
-	defaultRegistry.RegisterBlockForTest(t, b)
 }

@@ -71,8 +71,7 @@ func New(db *gorm.DB, opts ...Option) *App {
 	tagGroupRepo := repoTagGroup.NewRepository(db)
 	aiRepo := repoAI.NewRepository(db)
 
-	reg := configschema.DefaultRegistry()
-	reg.EnsureBlocks(fileSvc.ConfigBlock(), ai.ConfigBlock())
+	reg := configschema.NewRegistry(fileSvc.ConfigBlock(), ai.ConfigBlock())
 
 	configS := configSvc.NewService(configRepo, reg)
 	categoryS := categorySvc.NewService(categoryRepo)

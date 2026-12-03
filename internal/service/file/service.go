@@ -69,7 +69,7 @@ func (s *Service) ResolveAbsPath(storedPath string) string {
 }
 
 func (s *Service) loadExcludePatterns() ([]*regexp.Regexp, error) {
-	cfg, err := s.configSvc.Get("scan_exclude")
+	cfg, err := s.configSvc.Find("scan_exclude")
 	if err != nil {
 		log.Printf("[file] loadExcludePatterns: get config: %v", err)
 		return nil, nil

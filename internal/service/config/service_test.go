@@ -351,3 +351,23 @@ func TestSchemaView_MasksSecretsAndReportsRequired(t *testing.T) {
 		t.Fatal("ai_provider required = false, want true")
 	}
 }
+
+func TestFindReturnsNilForMissingKeyAndGetStillReportsIt(t *testing.T) {
+	svc, _ := newTestService(t)
+
+	cfg, err := svc.Find("no_such_key")
+	if err != nil || cfg != nil {
+		t.Fatalf("Find(missing) = (%v, %v), want (nil, nil)", cfg, err)
+	}
+	if _, err := svc.Get("no_such_key"); err == nil {
+		t.Fatal("Get(missing) = nil error, want not-found")
+	}
+
+	if err := svc.Set("ai_max_frames", "10"); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	cfg, err = svc.Find("ai_max_frames")
+	if err != nil || cfg == nil || cfg.ConfigValue != "10" {
+		t.Fatalf("Find(ai_max_frames) = (%v, %v), want value 10", cfg, err)
+	}
+}

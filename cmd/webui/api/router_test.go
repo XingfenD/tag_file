@@ -11,6 +11,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -19,7 +20,22 @@ import (
 func newTestEngine(t *testing.T) *gin.Engine {
 	t.Helper()
 	testDB = testdb.New(t)
+	return newEngine(app.New(testDB))
+}
+
+// newTestEngineWithBlocks adds fixture blocks to the app's registry before
+// routing, so schema tests can exercise extra descriptors.
+func newTestEngineWithBlocks(t *testing.T, blocks ...configschema.ConfigBlockDescriptor) *gin.Engine {
+	t.Helper()
+	testDB = testdb.New(t)
 	a := app.New(testDB)
+	for _, b := range blocks {
+		a.Registry.RegisterBlock(b)
+	}
+	return newEngine(a)
+}
+
+func newEngine(a *app.App) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	NewRouter(a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI).RegisterRoutes(r.Group("/api"))

@@ -34,7 +34,7 @@ func (v ValidationErrors) Error() string {
 
 func NewService(configRepo *repoConfig.Repository, reg *configschema.Registry) *Service {
 	if reg == nil {
-		reg = configschema.DefaultRegistry()
+		reg = configschema.NewRegistry()
 	}
 	return &Service{
 		configRepo: configRepo,
@@ -100,11 +100,21 @@ func (s *Service) SetGroup(group string, values map[string]string) error {
 	return s.configRepo.SetMany(values)
 }
 
-func (s *Service) Get(key string) (*model.Config, error) {
+// Find returns the config row, or (nil, nil) when the key is absent. Callers
+// that treat a missing key as "no setting" use this instead of Get.
+func (s *Service) Find(key string) (*model.Config, error) {
 	cfg, err := s.configRepo.Get(key)
 	if err != nil {
-		log.Printf("[config] Get: %v", err)
+		log.Printf("[config] Find: %v", err)
 		return nil, fmt.Errorf("查询配置失败: %w", err)
+	}
+	return cfg, nil
+}
+
+func (s *Service) Get(key string) (*model.Config, error) {
+	cfg, err := s.Find(key)
+	if err != nil {
+		return nil, err
 	}
 	if cfg == nil {
 		return nil, fmt.Errorf("配置 '%s' 不存在", key)
@@ -192,22 +202,20 @@ type SchemaBlockView struct {
 }
 
 type SchemaInputBoxView struct {
-	Key             string               `json:"key"`
-	Label           string               `json:"label"`
-	Description     string               `json:"description"`
-	ValueType       string               `json:"value_type"`
-	Container       string               `json:"container"`
-	Required        bool                 `json:"required"`
-	Default         string               `json:"default"`
-	Unit            string               `json:"unit"`
-	ShowIf          *SchemaConditionView `json:"show_if"`
-	Rules           []SchemaRuleView     `json:"rules"`
-	PositionalRules [][]SchemaRuleView   `json:"positional_rules"`
-	ContainerRules  []SchemaRuleView     `json:"container_rules"`
-	Value           string               `json:"value"`
-	HasValue        bool                 `json:"has_value"`
-	Invalid         bool                 `json:"invalid"`
-	InvalidReason   string               `json:"invalid_reason"`
+	Key           string               `json:"key"`
+	Label         string               `json:"label"`
+	Description   string               `json:"description"`
+	ValueType     string               `json:"value_type"`
+	Container     string               `json:"container"`
+	Required      bool                 `json:"required"`
+	Default       string               `json:"default"`
+	Unit          string               `json:"unit"`
+	ShowIf        *SchemaConditionView `json:"show_if"`
+	Rules         []SchemaRuleView     `json:"rules"`
+	Value         string               `json:"value"`
+	HasValue      bool                 `json:"has_value"`
+	Invalid       bool                 `json:"invalid"`
+	InvalidReason string               `json:"invalid_reason"`
 }
 
 type SchemaRuleView struct {
@@ -290,22 +298,20 @@ func schemaInputBoxView(d *configschema.InputBoxDescriptor, stored map[string]st
 
 	rs := configschema.RulesOf(*d)
 	return SchemaInputBoxView{
-		Key:             d.Key,
-		Label:           d.Label,
-		Description:     d.Description,
-		ValueType:       string(d.ValueType),
-		Container:       string(d.Container),
-		Required:        configschema.Validate(*d, emptyProbe) != nil,
-		Default:         defaultValue,
-		Unit:            d.Unit,
-		ShowIf:          showIf,
-		Rules:           schemaRuleViews(rs.Rules),
-		PositionalRules: [][]SchemaRuleView{},
-		ContainerRules:  []SchemaRuleView{},
-		Value:           value,
-		HasValue:        hasValue,
-		Invalid:         invalid,
-		InvalidReason:   invalidReason,
+		Key:           d.Key,
+		Label:         d.Label,
+		Description:   d.Description,
+		ValueType:     string(d.ValueType),
+		Container:     string(d.Container),
+		Required:      configschema.Validate(*d, emptyProbe) != nil,
+		Default:       defaultValue,
+		Unit:          d.Unit,
+		ShowIf:        showIf,
+		Rules:         schemaRuleViews(rs.Rules),
+		Value:         value,
+		HasValue:      hasValue,
+		Invalid:       invalid,
+		InvalidReason: invalidReason,
 	}
 }
 

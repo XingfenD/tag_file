@@ -2,7 +2,7 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
-## [0.17.12] - 2026-12-03
+## [1.0.0] - 2026-12-03
 
 ### Fixed / 修复
 
@@ -12,7 +12,16 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 - The built-in media table takes precedence over the environment MIME table so `.webm` stays video, and a prompt-build failure no longer leaves `refine_status` pending.
 - 内建媒体表优先于环境 MIME 表，`.webm` 不再被判成音频；提示词构建失败不再让 `refine_status` 停在 pending。
 
+- Uploads reject empty or path-like filenames as invalid, failed indexing removes the staged file, and export SQL quotes identifiers with SQLite's double-quote escaping.
+- 上传拒绝空名与带路径分隔符的文件名，索引失败时清理已落盘文件，导出 SQL 改用 SQLite 双引号转义标识符。
+
+- Missing config keys can be read as "no setting" without an error, so scans without `scan_exclude` stay quiet.
+- 缺失的配置键可以按「无此设置」读取而不报错，未配置 `scan_exclude` 的扫描不再刷错误日志。
+
 ### Changed / 变更
+
+- TagFile core reaches 1.0.0; the version change triggers the existing pre-migration database backup.
+- TagFile 核心版本升至 1.0.0，版本变更会触发既有的迁移前数据库备份。
 
 - SQLite disk databases enable WAL mode, AI settings/statuses/tag matching/refine prompts and count queries eliminate N+1 and full-table scans, search SQL translation moves into `internal/repository/search`, `taggroup.Service` is retired onto `file.Service`, and `configschema.Validate` validates typed descriptors directly.
 - SQLite 磁盘库启用 WAL 模式，AI 配置/状态/标签匹配/整理提示词与计数查询消除 N+1 与全表扫描，搜索 SQL 拼装下沉至 `internal/repository/search`，`taggroup.Service` 收口到 `file.Service` 并下线，`configschema.Validate` 直接按强类型描述符校验。
@@ -20,8 +29,8 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 - `pkg/storage` keeps no global database handle, bootstrap records `core_version` only after a successful migrate, and config blocks are assembled through an explicit registry instead of package `init`.
 - `pkg/storage` 不再持有全局数据库句柄，bootstrap 只在迁移成功后写入 `core_version`，配置块改由显式注册表装配而非包 `init`。
 
-- Migration markers move into `internal/repository/migration` with a `(nil, nil)` not-found contract for tag groups, export SQL moves into `internal/repository/export`, and file/tag/search services depend on sibling services instead of their repositories.
-- 数据迁移标记下沉至 `internal/repository/migration`，标签组查询统一按 `(nil, nil)` 表达未找到，导出 SQL 下沉至 `internal/repository/export`，file/tag/search 改为依赖相邻服务而非其仓储。
+- Migration markers move into `internal/repository/migration` with a `(nil, nil)` not-found contract for tag groups, export SQL moves into `internal/repository/export`, and file/tag/search read scan settings, categories, and tag names through sibling services instead of those repositories.
+- 数据迁移标记下沉至 `internal/repository/migration`，标签组查询统一按 `(nil, nil)` 表达未找到，导出 SQL 下沉至 `internal/repository/export`，file/tag/search 分别通过 config/category/tag 服务读取扫描设置、分类与标签名而非直连对应仓储。
 
 ## [0.17.11] - 2026-12-03
 

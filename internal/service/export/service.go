@@ -63,7 +63,7 @@ func formatInsert(table, colList string, vals []any) string {
 	for i, v := range vals {
 		parts[i] = formatValue(v)
 	}
-	return fmt.Sprintf("INSERT INTO %q (%s) VALUES (%s);\n", table, colList, strings.Join(parts, ", "))
+	return fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s);\n", repoExport.QuoteIdent(table), colList, strings.Join(parts, ", "))
 }
 
 func formatValue(v any) string {
@@ -93,7 +93,7 @@ func escapeString(s string) string {
 func quoteCols(cols []string) []string {
 	out := make([]string, len(cols))
 	for i, c := range cols {
-		out[i] = fmt.Sprintf("%q", c)
+		out[i] = repoExport.QuoteIdent(c)
 	}
 	return out
 }

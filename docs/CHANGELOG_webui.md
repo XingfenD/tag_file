@@ -15,6 +15,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Search rows tear down replaced Alpine subtrees before re-rendering, so dropdown escape listeners no longer accumulate.
 - 搜索条件行重绘前先销毁被替换的 Alpine 子树，下拉框的 Esc 监听器不再累积。
 
+- Escape closes an open dropdown before the modal/palette/confirm behind it, multipart config saves keep their fields, and the settings page drops its retired Bool/Array branches and always-empty positional/container rule fields.
+- Escape 先只关下拉、再管弹窗/命令面板/确认框，multipart 配置保存不再丢字段，设置页移除已下线的 Bool/Array 分支与恒空的 positional/container 规则字段。
+
 ### Changed / 变更
 
 - Stats and file detail handlers use count-only and direct path queries, utility classes live in `@layer utilities`, `--tree-row-h` is explicit for the tree and compact sidebar, dead CSS/animations are removed, and unused config CRUD routes are dropped.

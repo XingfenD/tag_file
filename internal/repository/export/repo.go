@@ -51,7 +51,7 @@ func (r *Repository) CreateTableSQL(name string) (string, error) {
 
 // DumpTableRows streams every row of one table to fn with its column list.
 func (r *Repository) DumpTableRows(name string, fn func(cols []string, vals []any) error) error {
-	rows, err := r.db.Raw("SELECT * FROM " + quoteIdent(name)).Rows()
+	rows, err := r.db.Raw("SELECT * FROM " + QuoteIdent(name)).Rows()
 	if err != nil {
 		return fmt.Errorf("查询表 %s 失败: %w", name, err)
 	}
@@ -77,7 +77,7 @@ func (r *Repository) DumpTableRows(name string, fn func(cols []string, vals []an
 	return rows.Err()
 }
 
-// quoteIdent quotes a SQLite identifier by doubling embedded quotes.
-func quoteIdent(name string) string {
+// QuoteIdent quotes a SQLite identifier by doubling embedded quotes.
+func QuoteIdent(name string) string {
 	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
 }

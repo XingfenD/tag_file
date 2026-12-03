@@ -253,3 +253,59 @@ test('global Escape closes every mounted active dropdown through its Alpine data
   (listeners['keydown'] || []).forEach((fn) => fn({ key: 'Escape' }));
   assert.deepEqual(closed, ['tag', 'select']);
 });
+
+test('one Escape closes an open dropdown without closing the modal behind it', () => {
+  const closed = [];
+  const listeners = {};
+  const stores = {};
+  const lists = [{ closest: (sel) => (sel === '[x-data]' ? { id: 'tag' } : null) }];
+  loadCore(['utils.js', 'stores.js'], {
+    document: {
+      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
+      querySelectorAll: (sel) => (sel === '.dropdown.active' ? lists : []),
+      getElementById: () => null,
+    },
+    Alpine: {
+      store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; },
+      $data: () => ({ close: () => closed.push('dropdown') }),
+      nextTick: (fn) => fn(),
+    },
+    window: {},
+  });
+  (listeners['alpine:init'] || []).forEach((fn) => fn());
+  stores.modal.active = true;
+  let cancelled = 0;
+  stores.confirm.show('删？', null, () => cancelled++, '名字');
+  stores.palette = { open: true, close: () => closed.push('palette') };
+
+  (listeners['keydown'] || []).forEach((fn) => fn({ key: 'Escape' }));
+
+  assert.deepEqual(closed, ['dropdown']);
+  assert.equal(stores.modal.active, true);
+  assert.equal(stores.confirm.active, true);
+  assert.equal(cancelled, 0);
+});
+
+test('Escape still closes the modal when no dropdown is open', () => {
+  const listeners = {};
+  const stores = {};
+  loadCore(['utils.js', 'stores.js'], {
+    document: {
+      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
+      querySelectorAll: () => [],
+      getElementById: () => null,
+    },
+    Alpine: {
+      store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; },
+      $data: () => ({}),
+      nextTick: (fn) => fn(),
+    },
+    window: {},
+  });
+  (listeners['alpine:init'] || []).forEach((fn) => fn());
+  stores.modal.active = true;
+
+  (listeners['keydown'] || []).forEach((fn) => fn({ key: 'Escape' }));
+
+  assert.equal(stores.modal.active, false);
+});

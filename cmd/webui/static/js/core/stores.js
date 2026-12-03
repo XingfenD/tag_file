@@ -201,22 +201,30 @@ window.Modal = {
   close: function() { Alpine.store('modal').close(); }
 };
 
-/* 全站唯一的下拉关闭入口：组件不在 window 上挂监听，x-html 反复替换
-   子树也不会累积监听器。只遍历仍挂在 DOM 里的 .dropdown.active。 */
+/* 全站唯一的下拉关闭入口：组件不在 window 上挂监听，模板子树反复替换
+   也不会累积监听器。只遍历仍挂在 DOM 里的 .dropdown.active，返回是否
+   至少关掉了一个，供 Esc 分层判断。 */
 function closeActiveDropdowns() {
-  if (typeof document === 'undefined' || !document.querySelectorAll) return;
+  if (typeof document === 'undefined' || !document.querySelectorAll) return false;
   var lists = document.querySelectorAll('.dropdown.active');
+  var closed = false;
   for (var i = 0; i < lists.length; i++) {
     var host = lists[i].closest ? lists[i].closest('[x-data]') : null;
     if (!host || typeof Alpine === 'undefined' || !Alpine.$data) continue;
     var data = Alpine.$data(host);
-    if (data && typeof data.close === 'function') data.close();
+    if (data && typeof data.close === 'function') {
+      data.close();
+      closed = true;
+    }
   }
+  return closed;
 }
 
 /* ── Global Keyboard Shortcuts ── */
 document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') closeActiveDropdowns();
+  /* Esc 分层：先只关下拉；真的关掉了就到此为止，弹窗/命令面板/确认框
+     留给下一次 Esc。 */
+  if (e.key === 'Escape' && closeActiveDropdowns()) return;
   if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
     e.preventDefault();
     var palette = Alpine.store('palette');

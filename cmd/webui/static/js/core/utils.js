@@ -390,8 +390,8 @@ function clampToLastPage(pagination, page) {
    pagKey, loadingKey, errMsg, warnMsg, after, clamp, stampKey, stampOf}。silent 轮询不翻 loading、
    不弹 toast、reject 只 console.warn；越界时退到最后一页重取（items 与 pagination 必须同源）。
    stampKey+stampOf(items, pagination) 是推送刷新的指纹去重：指纹（须覆盖渲染用到的全部字段
-   与分页位置）没变就跳过赋值与 after——x-html 对相同字符串重新赋值也会重建 DOM，
-   SSE 保活事件落到空闲页面上必须一个节点都不动。 */
+   与分页位置）没变就跳过赋值与 after——相同字符串重复赋给 x-html 也会重建 DOM，
+   重复的推送/静默刷新落到空闲页面上必须一个节点都不动。 */
 async function loadPaged(self, spec, silent) {
   var pageKey = spec.pageKey || 'page';
   var itemsKey = spec.itemsKey || 'items';

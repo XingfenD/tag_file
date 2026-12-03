@@ -42,6 +42,15 @@ func (s *Service) createIndexedFile(name, relPath, fileType string, size int64) 
 // it. Any failure after staging removes the file, so no orphan is left behind.
 func (s *Service) ImportUploaded(filename string, r io.Reader) (*model.File, error) {
 	name := filepath.Base(filename)
+	// 上传名必须只是一个文件名：空串、"."、".."、路径分隔符都会让 Join 落到
+	// 工作区目录之外或目录本身；NUL 会穿透到 syscall 变成 500。
+	if filename == "" || name == "." || name == ".." || filename != name ||
+		strings.ContainsAny(filename, `/\`) || strings.ContainsRune(filename, 0) {
+		return nil, serr.Invalidf("文件名不合法: %q", filename)
+	}
+	if r == nil {
+		return nil, serr.Invalidf("上传内容为空")
+	}
 	destPath := filepath.Join(s.workspaceRoot, name)
 	dst, err := os.OpenFile(destPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {

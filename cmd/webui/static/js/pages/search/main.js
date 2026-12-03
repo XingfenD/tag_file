@@ -90,7 +90,7 @@ document.addEventListener('alpine:init', function() {
 
       init: function() {
         var self = this;
-        /* 事件委托单源 delegate（x-html 生成的行没有 Alpine 作用域）；
+        /* 事件委托单源 delegate（手工 innerHTML 生成的行没有 Alpine 作用域）；
            onBuilderInput 是复合选择器方言（data-path+data-field），不在此列 */
         delegate(this.$el, 'click', {
           'toggle-logic': function(el, e) {
@@ -135,7 +135,7 @@ document.addEventListener('alpine:init', function() {
         this.restoreFromUrl();
       },
 
-      /* x-html 替换子树时不会触发子组件 destroy；先 destroyTree 摘掉窗口/文档
+      /* innerHTML 替换子树时不会触发子组件 destroy；先 destroyTree 摘掉窗口/文档
          监听器，再写 innerHTML 并重新 initTree，避免增删条件累积监听器。 */
       renderBuilder: function(html) {
         var el = document.getElementById('query-builder');
@@ -209,7 +209,7 @@ document.addEventListener('alpine:init', function() {
         this.root.conditions.push(newGroup());
       },
 
-      /* ── selectMenu 的选项/取值/写回（x-html 行没有 Alpine 行作用域，靠 path 闭包）── */
+      /* ── selectMenu 的选项/取值/写回（innerHTML 行没有 Alpine 行作用域，靠 path 闭包）── */
       typeOptions: function() {
         return Object.keys(CONDITION_TYPES).map(function(k) {
           return { value: k, label: CONDITION_TYPES[k].label };
@@ -278,7 +278,7 @@ document.addEventListener('alpine:init', function() {
         if (input && input.value !== name) input.value = name;
       },
 
-      /* ── Render builder (x-html, recursive groups) ──
+      /* ── Render builder (innerHTML, recursive groups) ──
          行骨架由 tagSearchRowHtml/selectMenuRowHtml 克隆模板原型产出。 */
       get builderHtml() {
         /* cfgExpr = selectMenu 构造参整串（options/value 活 getter + onChange 写回行）。 */

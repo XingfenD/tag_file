@@ -255,7 +255,7 @@ test('silent refresh applies pending-suggestion changes and skips identical payl
   response = { ok: true, detail: base };
   obj.applyDetail(base);
 
-  // 指纹不变：SSE 保活不应重建 detail 对象。
+  // 指纹不变：重复的推送/静默刷新不应重建 detail 对象。
   const kept = obj.detail;
   await obj.silentRefresh();
   assert.equal(obj.detail, kept);
