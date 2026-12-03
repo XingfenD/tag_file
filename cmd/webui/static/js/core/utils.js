@@ -383,7 +383,7 @@ function clampToLastPage(pagination, page) {
   return page > 1 && pages > 0 && page > pages ? pages : null;
 }
 
-/* review loadList 的泛化：spec {url|fetch, pageKey, itemsKey(状态键), dataKey(信封键,缺省 items),
+/* 分页加载器的 spec：{url|fetch, pageKey, itemsKey(状态键), dataKey(信封键,缺省 items),
    pagKey, loadingKey, errMsg, warnMsg, after, clamp, stampKey, stampOf}。silent 轮询不翻 loading、
    不弹 toast、reject 只 console.warn；越界时退到最后一页重取（items 与 pagination 必须同源）。
    stampKey+stampOf(items, pagination) 是推送刷新的指纹去重：指纹（须覆盖渲染用到的全部字段

@@ -15,8 +15,8 @@ import (
 )
 
 // seedGroupWithTwoValues builds one file whose default group carries the same
-// tag twice, each association with its own value — the shape that used to make
-// TagsByGroupIDs return the tag once per value.
+// tag twice, each association with its own value — the shape that makes
+// TagsByGroupIDs return the tag once per value without the group clause.
 func seedGroupWithTwoValues(t *testing.T) (*repoTagGroup.Repository, model.TagGroup, model.File, model.Tag) {
 	t.Helper()
 	db := testdb.New(t)

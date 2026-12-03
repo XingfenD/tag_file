@@ -703,8 +703,6 @@ func TestWorker_EmptyModelConfigFails(t *testing.T) {
 // its own end; rows still "queued" at that moment stay "queued" — which is the
 // spec's 重启语义, because the next StartWorker picks them up automatically —
 // so StopWorker on the WebUI shutdown path never waits for a 500-file batch.
-// Before the fix the loop only saw stop on an empty claim and processed every
-// remaining row first.
 func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
@@ -759,7 +757,7 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	if got := newestTask(t, inFlight.FileID); got.Status != ai.TaskDone {
 		t.Errorf("关停时在飞的任务 %+v, want 跑完变成 done", got)
 	}
-	// 本轮修复的核心断言: 修复前 worker 退出前会把剩下的 queued 全部认领跑完。
+	// 关停只停在任务边界：剩下的 queued 必须原样留在队列里。
 	for _, file := range []*model.File{waiting1, waiting2} {
 		if got := newestTask(t, file.FileID); got.Status != ai.TaskQueued {
 			t.Errorf("%s 的任务关停后变成 %q, want 仍是 %q (关停不该清空队列)", file.FilePath, got.Status, ai.TaskQueued)
@@ -885,7 +883,7 @@ func TestWorker_SecondStartDoesNotLeak(t *testing.T) {
 // production task takes and no other test did: svc.Client stays nil, so
 // recognize builds the Ollama client from the current Settings() per task. The
 // proof is the address in the failure text — one dead loopback port, then a
-// config edit and a retry naming the new port and no longer the old one. That
+// config edit and a retry naming the new port and not the old one. That
 // is "a config edit applies without a restart" as an assertion. Both addresses
 // are loopback ports with nothing listening; no external network is involved.
 func TestWorker_RebuildsClientFromSettingsPerTask(t *testing.T) {

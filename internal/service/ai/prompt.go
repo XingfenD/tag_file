@@ -66,7 +66,7 @@ func (s *Service) BuildPrompt() (string, error) {
 // Everything is read once up front (all categories, the whole forest, all preset
 // values) so the rendering itself makes no database call. The errors are left
 // un-prefixed on purpose: each caller decides whether this is 「构建提示词」 or
-// 「构建整理提示词」, and the assembled text matches the pre-extraction wording byte for byte.
+// 「构建整理提示词」.
 func (s *Service) renderPromptLibrary() (string, error) {
 	categories, _, err := s.categorySvc.ListCategories(0, 0)
 	if err != nil {

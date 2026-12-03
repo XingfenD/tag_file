@@ -1,6 +1,6 @@
 package ai
 
-// The wire protocol, auth, timeout and JSON-mode behaviour now lives in
+// The wire protocol, auth, timeout and JSON-mode behaviour lives in
 // pkg/vlm. What these tests pin is the service layer's adapter: the Chinese
 // wording the task log and review queue show, and the refine-switch mapping
 // onto the transport's JSON policy.

@@ -17,7 +17,7 @@ import (
 var wsApp *app.App
 
 // wsDB is the handle that graph was built on; tests seed and assert rows
-// directly because the App no longer exposes its database.
+// directly because the App keeps its database private.
 var wsDB *gorm.DB
 
 // newTestApp builds one isolated graph and returns its database handle too.

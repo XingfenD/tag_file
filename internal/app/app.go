@@ -1,7 +1,7 @@
 // Package app is the composition root: it builds every repository and service
 // exactly once from a single *gorm.DB and wires the dependency graph, so both
-// the CLI and the WebUI run against one shared set of instances. Nothing here
-// reads the pkg/storage global — the caller hands in the handle.
+// the CLI and the WebUI run against one shared set of instances. The caller
+// hands in the handle; no global is read.
 package app
 
 import (

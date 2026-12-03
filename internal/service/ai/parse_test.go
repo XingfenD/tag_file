@@ -30,9 +30,8 @@ import (
 // worker pipeline calls matchTag from inside this package, so its name stays
 // unexported.
 //
-// The cost is a fourth copy of the per-package DB bootstrap. That duplication is
-// the established shape of this repo (ai_test, tag_test, category_test, file_test
-// each carry their own); the shared-helper refactor is explicitly ruled out.
+// Each test package carries its own DB bootstrap (ai_test, tag_test,
+// category_test, file_test), so the cost is one more copy of that shape.
 
 // promptTestDB is the database of the most recent setupTagLibraryDB; these tests
 // never run in parallel.

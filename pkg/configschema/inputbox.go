@@ -66,7 +66,7 @@ const (
 
 // StringConstraintDescriptor 是 string 值的约束；Required/Options/Secret 仅 Single 可用。
 type StringConstraintDescriptor struct {
-	Required bool     // 空串非法（仅 Single）
+	Required bool // 空串非法（仅 Single）
 	Format   StringFormat
 	Options  []Option // 非空表示枚举（仅 Single）
 	Secret   bool     // 掩码 + 留空不覆盖（仅 Single）

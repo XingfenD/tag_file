@@ -10,7 +10,7 @@ import (
 
 // HandleSetConfigGroup responds to POST /api/config/group.
 // 整组保存：除 group 外的每个表单键都交给服务层，未知键由 SetGroup 报出来，
-// 不再在 HTTP 层按块描述符静默丢弃。
+// HTTP 层不按块描述符过滤。
 func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 	group := c.PostForm("group")
 	if group == "" {
