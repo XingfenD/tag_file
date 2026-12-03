@@ -207,7 +207,10 @@ func (rt *Router) HandleUpdateTag(c *gin.Context) {
 		return
 	}
 	name := c.PostForm("tag_name")
-	desc := c.PostForm("description")
+	var desc *string
+	if v, ok := c.GetPostForm("description"); ok {
+		desc = &v
+	}
 	var parentName *string
 	if v, ok := c.GetPostForm("parent_tag_name"); ok {
 		parentName = &v

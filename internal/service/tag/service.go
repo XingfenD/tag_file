@@ -150,7 +150,7 @@ func (s *Service) listTags(categoryID uint, offset, limit int, preloadCategory b
 	return list, total, nil
 }
 
-func (s *Service) UpdateTag(tagID uint, newName string, newDescription string, newParentTagName *string) (*model.Tag, error) {
+func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, newParentTagName *string) (*model.Tag, error) {
 	tag, err := s.tagRepo.Find().Preload("Category").ByID(tagID).Exec()
 	if err != nil {
 		log.Printf("[tag] UpdateTag: find: %v", err)
@@ -195,10 +195,10 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription string, n
 			}
 		}
 		if parent == nil {
-			return nil, fmt.Errorf("不能跨分类移动标签（'%s' 属于 '%s'，当前标签属于 '%s'）", *newParentTagName, parents[0].Category.CategoryName, tag.Category.CategoryName)
+			return nil, serr.Invalidf("不能跨分类移动标签（'%s' 属于 '%s'，当前标签属于 '%s'）", *newParentTagName, parents[0].Category.CategoryName, tag.Category.CategoryName)
 		}
 		if parent.TagID == tagID {
-			return nil, fmt.Errorf("不能将自己设为父标签")
+			return nil, serr.Invalidf("不能将自己设为父标签")
 		}
 		descIDs, err := s.tagRepo.GetDescendantIDs(tagID)
 		if err != nil {
@@ -207,15 +207,15 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription string, n
 		}
 		for _, id := range descIDs {
 			if id == parent.TagID {
-				return nil, fmt.Errorf("不能将子孙标签设为父标签（循环引用）")
+				return nil, serr.Invalidf("不能将子孙标签设为父标签（循环引用）")
 			}
 		}
 		tag.ParentID = &parent.TagID
 		parentChanged = true
 	}
 
-	if newDescription != "" {
-		tag.Description = newDescription
+	if newDescription != nil {
+		tag.Description = *newDescription
 	}
 
 	if newName != "" || parentChanged {
@@ -307,7 +307,7 @@ func (s *Service) FindByID(id uint) (*model.Tag, error) {
 
 func (s *Service) SearchTags(keyword string, offset, limit int) ([]model.Tag, int64, error) {
 	if keyword == "" {
-		return nil, 0, fmt.Errorf("搜索关键词不能为空")
+		return nil, 0, serr.Invalidf("搜索关键词不能为空")
 	}
 	return s.tagRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
 }

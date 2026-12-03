@@ -106,7 +106,10 @@ func (rt *Router) HandleUpdateCategory(c *gin.Context) {
 		return
 	}
 	name := c.PostForm("name")
-	desc := c.PostForm("description")
+	var desc *string
+	if v, ok := c.GetPostForm("description"); ok {
+		desc = &v
+	}
 	if _, err := rt.CategorySvc.UpdateCategory(id, name, desc); err != nil {
 		respondServiceErr(c, err)
 		return

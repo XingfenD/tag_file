@@ -8,6 +8,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
@@ -52,7 +53,7 @@ func (s *Service) GroupTitle(group string) string {
 
 func (s *Service) Set(key string, value string) error {
 	if key == "" {
-		return fmt.Errorf("配置键不能为空")
+		return serr.Invalidf("配置键不能为空")
 	}
 	if err := s.validateKnown(key, value); err != nil {
 		return err
@@ -68,7 +69,7 @@ func (s *Service) Set(key string, value string) error {
 func (s *Service) SetGroup(group string, values map[string]string) error {
 	block := s.reg.BlockOf(group)
 	if block == nil {
-		return fmt.Errorf("未知配置分组 '%s'", group)
+		return serr.Invalidf("未知配置分组 '%s'", group)
 	}
 
 	// Work on a copy: validation may fail, and a failed save must leave the
@@ -124,7 +125,7 @@ func (s *Service) Get(key string) (*model.Config, error) {
 		return nil, err
 	}
 	if cfg == nil {
-		return nil, fmt.Errorf("配置 '%s' 不存在", key)
+		return nil, serr.NotFoundf("配置 '%s' 不存在", key)
 	}
 	return cfg, nil
 }
@@ -182,7 +183,7 @@ func (s *Service) validateKnown(key string, value string) error {
 		return nil
 	}
 	if err := configschema.Validate(*d, value); err != nil {
-		return fmt.Errorf("配置 %s 不合法: %w", key, err)
+		return serr.Invalidf("配置 %s 不合法: %v", key, err)
 	}
 	return nil
 }

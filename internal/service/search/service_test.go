@@ -1,6 +1,7 @@
 package search_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -14,6 +15,7 @@ import (
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/service/search"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"github.com/XingfenD/tag_file/pkg/configschema"
@@ -324,5 +326,14 @@ func TestSearchByQuery_EscapesLikeWildcards(t *testing.T) {
 	}
 	if paths := resultPaths(t, got); len(paths) != 1 || paths[0] != "100%done.txt" {
 		t.Fatalf("percent search = %v, want [100%%done.txt]", paths)
+	}
+}
+
+func TestSearchByQuery_InvalidStructureIsInvalidError(t *testing.T) {
+	svc := setupSearchDB(t)
+
+	_, _, err := svc.SearchByQueryPaged(search.SearchQuery{Logic: "xor"}, 0, 10)
+	if !errors.Is(err, serr.Invalid) {
+		t.Fatalf("invalid logic = %v, want serr.Invalid", err)
 	}
 }

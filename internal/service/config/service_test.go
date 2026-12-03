@@ -12,6 +12,7 @@ import (
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
@@ -390,5 +391,24 @@ func TestFindReturnsNilForMissingKeyAndGetStillReportsIt(t *testing.T) {
 	cfg, err = svc.Find("ai_max_frames")
 	if err != nil || cfg == nil || cfg.ConfigValue != "10" {
 		t.Fatalf("Find(ai_max_frames) = (%v, %v), want value 10", cfg, err)
+	}
+}
+
+func TestSet_UnknownGroupIsInvalid(t *testing.T) {
+	svc, _ := newTestService(t)
+
+	if err := svc.SetGroup("no_such_group", aiGroupLegal()); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("SetGroup(no_such_group) = %v, want serr.Invalid", err)
+	}
+	if err := svc.Set("", "x"); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("Set(empty key) = %v, want serr.Invalid", err)
+	}
+}
+
+func TestGet_MissingConfigIsNotFound(t *testing.T) {
+	svc, _ := newTestService(t)
+
+	if _, err := svc.Get("no_such_key"); !errors.Is(err, serr.NotFound) {
+		t.Fatalf("Get(no_such_key) = %v, want serr.NotFound", err)
 	}
 }

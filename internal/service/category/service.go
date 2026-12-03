@@ -59,7 +59,7 @@ func (s *Service) RemoveCategory(name string) error {
 		return fmt.Errorf("查询分类项失败: %w", err)
 	}
 	if category == nil {
-		return fmt.Errorf("分类项 '%s' 不存在", name)
+		return serr.NotFoundf("分类项 '%s' 不存在", name)
 	}
 
 	hasTags, err := s.categoryRepo.HasTags(category.CategoryID)
@@ -87,7 +87,7 @@ func (s *Service) ListCategories(offset, limit int) ([]model.TagCategory, int64,
 	return list, total, nil
 }
 
-func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription string) (*model.TagCategory, error) {
+func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription *string) (*model.TagCategory, error) {
 	category, err := s.categoryRepo.Find().ByID(categoryID).Exec()
 	if err != nil {
 		log.Printf("[category] UpdateCategory: find: %v", err)
@@ -108,8 +108,8 @@ func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription
 		}
 		category.CategoryName = newName
 	}
-	if newDescription != "" {
-		category.Description = newDescription
+	if newDescription != nil {
+		category.Description = *newDescription
 	}
 
 	if err := s.categoryRepo.Update(category).SetName(category.CategoryName).SetDescription(category.Description).Exec(); err != nil {
@@ -125,7 +125,7 @@ func (s *Service) FindByID(id uint) (*model.TagCategory, error) {
 
 func (s *Service) SearchCategories(keyword string, offset, limit int) ([]model.TagCategory, int64, error) {
 	if keyword == "" {
-		return nil, 0, fmt.Errorf("搜索关键词不能为空")
+		return nil, 0, serr.Invalidf("搜索关键词不能为空")
 	}
 	return s.categoryRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
 }

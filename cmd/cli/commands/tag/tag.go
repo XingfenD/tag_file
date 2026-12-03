@@ -67,12 +67,16 @@ func NewCmd(a *app.App) *cobra.Command {
 			}
 			newName, _ := cmd.Flags().GetString("name")
 			newDesc, _ := cmd.Flags().GetString("desc")
+			var newDescPtr *string
+			if cmd.Flags().Changed("desc") {
+				newDescPtr = &newDesc
+			}
 			newParent, _ := cmd.Flags().GetString("parent")
 			var newParentPtr *string
 			if cmd.Flags().Changed("parent") {
 				newParentPtr = &newParent
 			}
-			tag, err := a.Tag.UpdateTag(uint(id), newName, newDesc, newParentPtr)
+			tag, err := a.Tag.UpdateTag(uint(id), newName, newDescPtr, newParentPtr)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "错误:", err)
 				os.Exit(1)

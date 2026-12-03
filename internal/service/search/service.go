@@ -6,6 +6,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoSearch "github.com/XingfenD/tag_file/internal/repository/search"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 )
 
@@ -118,9 +119,13 @@ func (s *Service) SearchByQueryPaged(query SearchQuery, offset, limit int) ([]Fi
 
 func (s *Service) compileQuery(query SearchQuery) (repoSearch.FilterGroup, error) {
 	if err := validateQuery(&query); err != nil {
-		return repoSearch.FilterGroup{}, err
+		return repoSearch.FilterGroup{}, serr.Invalidf("%s", err)
 	}
-	return s.resolveGroup(query.Logic, query.Conditions)
+	group, err := s.resolveGroup(query.Logic, query.Conditions)
+	if err != nil {
+		return repoSearch.FilterGroup{}, serr.Invalidf("%s", err)
+	}
+	return group, nil
 }
 
 func (s *Service) resolveGroup(logic string, conditions []SearchCondition) (repoSearch.FilterGroup, error) {

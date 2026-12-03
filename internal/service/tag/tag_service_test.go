@@ -1,9 +1,11 @@
 package tag_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
@@ -68,5 +70,52 @@ func TestTagService_ListTags_LoadsCategory(t *testing.T) {
 	}
 	if tags[0].Category.CategoryName != "动物" {
 		t.Errorf("Category.CategoryName = %q, want 动物", tags[0].Category.CategoryName)
+	}
+}
+
+func strPtr(v string) *string { return &v }
+
+func TestUpdateTag_UnknownIsNotFound(t *testing.T) {
+	a := app.New(testdb.New(t))
+
+	_, err := a.Tag.UpdateTag(999, "", nil, nil)
+	if !errors.Is(err, serr.NotFound) {
+		t.Fatalf("UpdateTag(999) = %v, want serr.NotFound", err)
+	}
+}
+
+// 描述应当可以被清空；nil 表示本次不改描述。
+func TestUpdateTag_ClearsDescription(t *testing.T) {
+	a := app.New(testdb.New(t))
+	a.Category.AddCategory("类型", "")
+	tag, err := a.Tag.AddTag("类型", "猫", "旧描述", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := a.Tag.UpdateTag(tag.TagID, "", strPtr(""), nil)
+	if err != nil {
+		t.Fatalf("UpdateTag: %v", err)
+	}
+	if got.Description != "" {
+		t.Fatalf("Description = %q, want empty", got.Description)
+	}
+
+	if _, err := a.Tag.UpdateTag(tag.TagID, "", nil, nil); err != nil {
+		t.Fatalf("UpdateTag(nil desc): %v", err)
+	}
+}
+
+func TestUpdateTag_SelfParentIsInvalid(t *testing.T) {
+	a := app.New(testdb.New(t))
+	a.Category.AddCategory("类型", "")
+	tag, err := a.Tag.AddTag("类型", "猫", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = a.Tag.UpdateTag(tag.TagID, "", nil, strPtr("猫"))
+	if !errors.Is(err, serr.Invalid) {
+		t.Fatalf("把自己设为父标签 = %v, want serr.Invalid", err)
 	}
 }
