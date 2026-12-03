@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	repoMigration "github.com/XingfenD/tag_file/internal/repository/migration"
 	"gorm.io/gorm"
 )
 
@@ -34,7 +35,7 @@ const migrationFrameIntervalFixedPoint = "ai_frame_interval_fixedpoint_v1"
 // starting.
 func MigrateFrameIntervalStorage(db *gorm.DB, legacyLedgerPath string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		applied, err := model.MigrationApplied(tx, migrationFrameIntervalFixedPoint)
+		applied, err := repoMigration.Applied(tx, migrationFrameIntervalFixedPoint)
 		if err != nil {
 			return fmt.Errorf("check migration marker: %w", err)
 		}
@@ -48,7 +49,7 @@ func MigrateFrameIntervalStorage(db *gorm.DB, legacyLedgerPath string) error {
 				return fmt.Errorf("read legacy migration ledger: %w", lerr)
 			}
 			if legacy[migrationFrameIntervalFixedPoint] {
-				return model.MarkMigration(tx, migrationFrameIntervalFixedPoint)
+				return repoMigration.Mark(tx, migrationFrameIntervalFixedPoint)
 			}
 		}
 
@@ -79,7 +80,7 @@ func MigrateFrameIntervalStorage(db *gorm.DB, legacyLedgerPath string) error {
 			}
 			log.Printf("[ai] migration %s: %q → %q", migrationFrameIntervalFixedPoint, cfg.ConfigValue, newValue)
 		}
-		return model.MarkMigration(tx, migrationFrameIntervalFixedPoint)
+		return repoMigration.Mark(tx, migrationFrameIntervalFixedPoint)
 	})
 }
 

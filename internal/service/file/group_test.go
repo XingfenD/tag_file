@@ -6,6 +6,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
+	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"gorm.io/gorm"
@@ -196,5 +197,73 @@ func TestGroupByName_CRUDAndTagCnt(t *testing.T) {
 	}
 	if err := a.File.RemoveGroup("pic.jpg", "前景"); !errors.Is(err, serr.NotFound) {
 		t.Fatalf("RemoveGroup(deleted) = %v, want serr.NotFound", err)
+	}
+}
+
+// 仓储层统一把“未找到”表达为 (nil, nil)，调用方再用 nil 分流出 404；
+// 真实 DB 错误必须继续向上抛。
+func TestTagGroupFind_NotFoundReturnsNilNil(t *testing.T) {
+	db := testdb.New(t)
+	repo := repoTagGroup.NewRepository(db)
+
+	if group, err := repo.FindGroupByID(999); err != nil || group != nil {
+		t.Fatalf("FindGroupByID(999) = (%+v, %v), want (nil, nil)", group, err)
+	}
+	if group, err := repo.FindGroupByName(1, "missing"); err != nil || group != nil {
+		t.Fatalf("FindGroupByName(missing) = (%+v, %v), want (nil, nil)", group, err)
+	}
+	if group, err := repo.FindDefaultGroup(1); err != nil || group != nil {
+		t.Fatalf("FindDefaultGroup(1) = (%+v, %v), want (nil, nil)", group, err)
+	}
+}
+
+func TestTagFileByGroupName_MissingGroupIsNotFound(t *testing.T) {
+	a := app.New(testdb.New(t))
+	f := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
+	mustRow(t, a.DB, &f)
+
+	err := a.File.TagFileByGroupName("a.jpg", "missing", 1, "")
+	if !errors.Is(err, serr.NotFound) {
+		t.Fatalf("TagFileByGroupName(missing group) = %v, want serr.NotFound", err)
+	}
+}
+
+// 组查询真实报错（这里用缺表模拟）不能被吞成 404。
+func TestGroupMutations_DBErrorIsNotNotFound(t *testing.T) {
+	cases := []struct {
+		name string
+		call func(a *app.App, f *model.File, group *model.TagGroup) error
+	}{
+		{"DeleteGroup", func(a *app.App, f *model.File, group *model.TagGroup) error {
+			return a.File.DeleteGroup(f.FilePath, group.GroupID)
+		}},
+		{"RenameGroup", func(a *app.App, f *model.File, group *model.TagGroup) error {
+			return a.File.RenameGroup(f.FilePath, group.GroupID, "renamed")
+		}},
+		{"TagFileByGroupName", func(a *app.App, f *model.File, group *model.TagGroup) error {
+			return a.File.TagFileByGroupName(f.FilePath, group.GroupName, 1, "")
+		}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a := app.New(testdb.New(t))
+			f := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
+			mustRow(t, a.DB, &f)
+			group := model.TagGroup{FileID: f.FileID, GroupName: "g"}
+			mustRow(t, a.DB, &group)
+
+			if err := a.DB.Migrator().DropTable(&model.TagGroup{}); err != nil {
+				t.Fatalf("drop tag_groups: %v", err)
+			}
+
+			err := tc.call(a, &f, &group)
+			if err == nil {
+				t.Fatal("want a DB error")
+			}
+			if errors.Is(err, serr.NotFound) {
+				t.Fatalf("DB error disguised as NotFound: %v", err)
+			}
+		})
 	}
 }

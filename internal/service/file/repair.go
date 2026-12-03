@@ -4,6 +4,7 @@ import (
 	"log"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	repoMigration "github.com/XingfenD/tag_file/internal/repository/migration"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
 	"gorm.io/gorm"
 )
@@ -19,7 +20,7 @@ const migrationFileTypeMimeRepair = "file_type_mime_repair_v1"
 // recompute to themselves and are left untouched.
 func RepairFileTypes(db *gorm.DB) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		applied, err := model.MigrationApplied(tx, migrationFileTypeMimeRepair)
+		applied, err := repoMigration.Applied(tx, migrationFileTypeMimeRepair)
 		if err != nil {
 			return err
 		}
@@ -45,6 +46,6 @@ func RepairFileTypes(db *gorm.DB) error {
 		if fixed > 0 {
 			log.Printf("[file] repaired %d stored file type(s) to MIME form", fixed)
 		}
-		return model.MarkMigration(tx, migrationFileTypeMimeRepair)
+		return repoMigration.Mark(tx, migrationFileTypeMimeRepair)
 	})
 }

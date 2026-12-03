@@ -1,7 +1,6 @@
 package file
 
 import (
-	"errors"
 	"fmt"
 	"log"
 
@@ -87,6 +86,9 @@ func (s *Service) DeleteGroup(filePath string, groupID uint) error {
 
 	group, err := s.tagGroupRepo.FindGroupByID(groupID)
 	if err != nil {
+		return fmt.Errorf("查询标签组失败: %w", err)
+	}
+	if group == nil {
 		return serr.NotFoundf("标签组不存在")
 	}
 	if group.FileID != file.FileID {
@@ -128,6 +130,9 @@ func (s *Service) tagFileToGroup(filePath string, tagID uint, tagValue string, g
 
 	group, err := s.tagGroupRepo.FindGroupByID(groupID)
 	if err != nil {
+		return fmt.Errorf("查询标签组失败: %w", err)
+	}
+	if group == nil {
 		return serr.NotFoundf("标签组不存在")
 	}
 	if group.FileID != file.FileID {
@@ -182,6 +187,9 @@ func (s *Service) untagFileFromGroup(filePath string, tagID uint, tagValue strin
 
 	group, err := s.tagGroupRepo.FindGroupByID(groupID)
 	if err != nil {
+		return fmt.Errorf("查询标签组失败: %w", err)
+	}
+	if group == nil {
 		return serr.NotFoundf("标签组不存在")
 	}
 	if group.FileID != file.FileID {
@@ -225,6 +233,9 @@ func (s *Service) RenameGroup(filePath string, groupID uint, newName string) err
 
 	group, err := s.tagGroupRepo.FindGroupByID(groupID)
 	if err != nil {
+		return fmt.Errorf("查询标签组失败: %w", err)
+	}
+	if group == nil {
 		return serr.NotFoundf("标签组不存在")
 	}
 	if group.FileID != file.FileID {
@@ -254,10 +265,10 @@ func (s *Service) findNamedGroup(filePath string, groupName string) (*model.TagG
 	}
 	group, err := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, serr.NotFoundf("标签组 '%s' 不存在", groupName)
-		}
 		return nil, fmt.Errorf("查询标签组失败: %w", err)
+	}
+	if group == nil {
+		return nil, serr.NotFoundf("标签组 '%s' 不存在", groupName)
 	}
 	return group, nil
 }

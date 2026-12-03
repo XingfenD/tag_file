@@ -63,6 +63,9 @@ func (s *Service) GetFileInfo(path string) (*model.File, []model.Tag, map[uint][
 		log.Printf("[file] GetFileInfo: find default group: %v", err)
 		return file, nil, nil, nil
 	}
+	if group == nil {
+		return file, nil, nil, nil
+	}
 	tags, err := s.tagGroupRepo.GetTags(group.GroupID)
 	if err != nil {
 		log.Printf("[file] GetFileInfo: get tags: %v", err)

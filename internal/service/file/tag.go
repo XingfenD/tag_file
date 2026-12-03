@@ -75,7 +75,10 @@ func (s *Service) tagFile(filePath string, tagID uint, tagValue string) error {
 // failure cannot leave a file without the group every tag write targets.
 func (s *Service) ensureDefaultGroup(fileID uint) (*model.TagGroup, error) {
 	group, err := s.tagGroupRepo.FindDefaultGroup(fileID)
-	if err == nil {
+	if err != nil {
+		return nil, fmt.Errorf("获取默认标签组失败: %w", err)
+	}
+	if group != nil {
 		return group, nil
 	}
 	if createErr := s.tagGroupRepo.CreateGroup(&model.TagGroup{
@@ -88,6 +91,9 @@ func (s *Service) ensureDefaultGroup(fileID uint) (*model.TagGroup, error) {
 	group, err = s.tagGroupRepo.FindDefaultGroup(fileID)
 	if err != nil {
 		return nil, fmt.Errorf("获取默认标签组失败: %w", err)
+	}
+	if group == nil {
+		return nil, fmt.Errorf("获取默认标签组失败: 创建后仍未找到")
 	}
 	return group, nil
 }
@@ -119,6 +125,9 @@ func (s *Service) untagFile(filePath string, tagID uint, tagValue string) error 
 
 	group, err := s.tagGroupRepo.FindDefaultGroup(file.FileID)
 	if err != nil {
+		return fmt.Errorf("查询默认标签组失败: %w", err)
+	}
+	if group == nil {
 		return serr.NotFoundf("默认标签组不存在")
 	}
 

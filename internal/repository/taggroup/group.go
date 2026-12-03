@@ -1,6 +1,8 @@
 package taggroup
 
 import (
+	"errors"
+
 	"github.com/XingfenD/tag_file/internal/model"
 	"gorm.io/gorm"
 )
@@ -101,28 +103,31 @@ func (r *Repository) TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, erro
 func (r *Repository) FindDefaultGroup(fileID uint) (*model.TagGroup, error) {
 	var group model.TagGroup
 	err := r.db.Where("file_id = ? AND is_default = ?", fileID, true).First(&group).Error
-	if err != nil {
-		return nil, err
-	}
-	return &group, nil
+	return groupOrNil(&group, err)
 }
 
 func (r *Repository) FindGroupByID(groupID uint) (*model.TagGroup, error) {
 	var group model.TagGroup
 	err := r.db.First(&group, groupID).Error
-	if err != nil {
-		return nil, err
-	}
-	return &group, nil
+	return groupOrNil(&group, err)
 }
 
 func (r *Repository) FindGroupByName(fileID uint, name string) (*model.TagGroup, error) {
 	var group model.TagGroup
 	err := r.db.Where("file_id = ? AND group_name = ?", fileID, name).First(&group).Error
+	return groupOrNil(&group, err)
+}
+
+// groupOrNil keeps the repository-wide not-found contract: a missing row is
+// (nil, nil), every other error is returned untouched.
+func groupOrNil(group *model.TagGroup, err error) (*model.TagGroup, error) {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	return &group, nil
+	return group, nil
 }
 
 func (r *Repository) FindGroups(fileID uint) ([]model.TagGroup, error) {
