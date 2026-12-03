@@ -57,3 +57,99 @@ func TestRandom_ExhaustedPoolDrawsFromWholeScope(t *testing.T) {
 		t.Errorf("LIMIT 1 查询 %d 次, want 1 (空池不该再发一次必败查询)", counter.n)
 	}
 }
+
+// 「a/」不能把「ab/」也带进来；递归/直接子级两种语义都要在共享前缀下有正确边界。
+func TestFindPathsUnder_SharedPrefixStaysInsideDirectory(t *testing.T) {
+	db := testdb.New(t)
+	for _, path := range []string{"a/1.jpg", "ab/2.jpg", "a/b/3.jpg", "中文/图.jpg"} {
+		f := model.File{FilePath: path, FileName: path, FileSize: 1, FileType: "image/jpeg"}
+		if err := db.Create(&f).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	repo := repoFile.NewRepository(db)
+
+	pathsOf := func(files []model.File) []string {
+		out := make([]string, 0, len(files))
+		for _, f := range files {
+			out = append(out, f.FilePath)
+		}
+		return out
+	}
+
+	recursive, err := repo.FindPathsUnder("a/", true)
+	if err != nil {
+		t.Fatalf("recursive: %v", err)
+	}
+	if got := pathsOf(recursive); len(got) != 2 || got[0] != "a/1.jpg" || got[1] != "a/b/3.jpg" {
+		t.Errorf("recursive a/ = %v, want [a/1.jpg a/b/3.jpg]", got)
+	}
+
+	direct, err := repo.FindPathsUnder("a/", false)
+	if err != nil {
+		t.Fatalf("direct: %v", err)
+	}
+	if got := pathsOf(direct); len(got) != 1 || got[0] != "a/1.jpg" {
+		t.Errorf("direct a/ = %v, want [a/1.jpg]", got)
+	}
+
+	cjk, err := repo.FindPathsUnder("中文/", true)
+	if err != nil {
+		t.Fatalf("cjk: %v", err)
+	}
+	if got := pathsOf(cjk); len(got) != 1 || got[0] != "中文/图.jpg" {
+		t.Errorf("cjk = %v, want [中文/图.jpg]", got)
+	}
+}
+
+type sqlCapture struct {
+	gormLogger.Interface
+	mu   sync.Mutex
+	last string
+}
+
+func (c *sqlCapture) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
+	sql, _ := fc()
+	if strings.Contains(sql, "FROM `files`") {
+		c.mu.Lock()
+		c.last = sql
+		c.mu.Unlock()
+	}
+}
+
+// 目录前缀查询必须走 file_path 索引，否则整棵目录树都要全表扫描。
+func TestFindPathsUnder_UsesFilePathIndex(t *testing.T) {
+	db := testdb.New(t)
+	if err := db.Create(&model.File{FilePath: "a/1.jpg", FileName: "1.jpg"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	repo := repoFile.NewRepository(db)
+	capture := &sqlCapture{Interface: gormLogger.Default.LogMode(gormLogger.Silent)}
+	previous := db.Logger
+	db.Logger = capture
+	t.Cleanup(func() { db.Logger = previous })
+
+	if _, err := repo.FindPathsUnder("a/", true); err != nil {
+		t.Fatalf("FindPathsUnder: %v", err)
+	}
+	capture.mu.Lock()
+	sql := capture.last
+	capture.mu.Unlock()
+	if sql == "" {
+		t.Fatal("没有捕获到 files 查询")
+	}
+
+	var plan []struct {
+		Detail string
+	}
+	if err := db.Raw("EXPLAIN QUERY PLAN " + sql).Scan(&plan).Error; err != nil {
+		t.Fatalf("explain %q: %v", sql, err)
+	}
+	joined := ""
+	for _, row := range plan {
+		joined += row.Detail + "\n"
+	}
+	if !strings.Contains(joined, "SEARCH") || !strings.Contains(joined, "idx_files_file_path") {
+		t.Errorf("query plan 没走索引:\n%s\nSQL: %s", joined, sql)
+	}
+}

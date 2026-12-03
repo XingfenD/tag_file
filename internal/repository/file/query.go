@@ -290,17 +290,21 @@ func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {
 
 // FindPathsUnder lists the files under prefix (workspace-relative, trailing
 // slash: "" is the workspace root) in one query. recursive=false keeps the
-// direct children only. The comparison goes through substr/instr rather than
-// LIKE so a directory name containing % or _ stays exact.
+// direct children only. The range comparison stays byte-exact, so a directory
+// name containing % or _ needs no escaping.
 func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File, error) {
-	// substr/instr index by character, so the prefix length handed to them is
-	// its rune count; a byte length breaks every non-ASCII directory name.
-	n := utf8.RuneCountInString(prefix)
-	q := r.db.Model(&model.File{}).
-		Select("file_id, file_path").
-		Where("substr(file_path, 1, ?) = ?", n, prefix)
+	q := r.db.Model(&model.File{}).Select("file_id, file_path")
+	if prefix != "" {
+		// Half-open range [prefix, upper): every path that starts with the
+		// slash-terminated prefix sorts inside it, and nothing else does.
+		// Bumping the trailing '/' to '0' keeps the bound byte-exact.
+		upper := prefix[:len(prefix)-1] + string(prefix[len(prefix)-1]+1)
+		q = q.Where("file_path >= ? AND file_path < ?", prefix, upper)
+	}
 	if !recursive {
-		q = q.Where("instr(substr(file_path, ?), '/') = 0", n+1)
+		// substr counts characters, so the prefix length handed to it is its
+		// rune count; a byte length breaks every non-ASCII directory name.
+		q = q.Where("instr(substr(file_path, ?), '/') = 0", utf8.RuneCountInString(prefix)+1)
 	}
 	var files []model.File
 	err := q.Order("file_path").Find(&files).Error
