@@ -3,6 +3,7 @@
    ═══════════════════════════════════════════ */
 
 @layer components {
+  :root { --tree-row-h: 31px; }
   /* ── File Tree ── */
   .tree-root { margin: 0; padding: 0; list-style: none; }
   .tree-dir { margin: 1px 0; }
@@ -108,9 +109,6 @@
   @keyframes treeDotPulse {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.45; transform: scale(0.88); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .tree-dot-pulse { animation: none; }
   }
 
   .tree-tag-num {

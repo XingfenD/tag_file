@@ -78,12 +78,7 @@
   .btn-sm { padding: 4px 12px; font-size: var(--text-sm); letter-spacing: 0.2px; }
   .btn-xs { padding: 2px 8px; font-size: var(--text-xs); letter-spacing: 0.1px; border-radius: var(--radius-sm); }
 
-  .btn-group {
-    display: inline-flex; border: 1px solid var(--glass-border);
-    border-radius: var(--radius); overflow: hidden;
-    backdrop-filter: blur(var(--glass-blur-sm));
-    -webkit-backdrop-filter: blur(var(--glass-blur-sm));
-  }
+
   .btn-group .btn { border: none; border-radius: 0; border-right: 1px solid var(--border); }
   .btn-group .btn:last-child { border-right: none; }
   .btn-group .btn.active { background: var(--accent); color: var(--on-accent); box-shadow: none; }

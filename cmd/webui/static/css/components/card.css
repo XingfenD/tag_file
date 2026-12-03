@@ -36,7 +36,7 @@
   }
   .file-thumb .icon { width: 15px; height: 15px; }
   .file-thumb-sm { width: 22px; height: 22px; }
-  .file-thumb-lg { width: 44px; height: 44px; }
+
   /* 缩略图与文件名成组；窄屏堆叠表格的 space-between 只拆标签与值，不拆这组。 */
   .file-cell { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   .file-thumb-img {

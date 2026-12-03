@@ -322,6 +322,7 @@
   .dir-sidebar .tree-children { padding-left: 12px; }
   .dir-sidebar .tree-size { font-size: var(--text-2xs); }
   .dir-sidebar #wb-dir-tree { position: relative; z-index: 0; }
+  .dir-sidebar { --tree-row-h: 27px; }
   .tree-current-band {
     position: absolute; top: 0; left: 0; right: 0;
     background: var(--accent-bg);

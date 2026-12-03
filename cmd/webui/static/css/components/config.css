@@ -154,9 +154,6 @@
 
   /* 语言约定（同 animations.css）：reduced-motion 下过渡整体关闭，
      槽/分组的显隐瞬时完成——收起态本身由 is-collapsed 维持，与动画无关。 */
-  @media (prefers-reduced-motion: reduce) {
-    .config-field-slot, .config-group-body { transition: none; }
-  }
 
   /* ── 配置目录侧栏 ──
      左目录右卡片的两栏布局：左栏（筛选框 + 目录卡片）sticky 悬在滚动视口里

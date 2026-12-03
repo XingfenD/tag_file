@@ -58,9 +58,6 @@
     .page-step { width: 28px; height: 28px; }
     .page-num { min-width: 28px; height: 28px; padding: 0 6px; }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .page-step, .page-num { transition: none; }
-  }
 
   /* ── Dropdown ── */
   /* 显隐走 opacity/visibility：切换时不重建布局，也不会在打开瞬间整块闪现。 */

@@ -271,7 +271,7 @@
   - 全部工具类位于 `@layer utilities`（真正高于 `components` 与 `layout`）。
   - `--tree-row-h` 在 `tree.css`（`31px`）与 `.dir-sidebar`（`workbench.css` 匹配紧凑行高）显式定义。
 
-- [ ] **Step 1: 迁移工具类至 `@layer utilities` 并清理死 CSS**
+- [x] **Step 1: 迁移工具类至 `@layer utilities` 并清理死 CSS**
   - `css/core/base.css`：将工具类（`.mt-*`/`.mb-md`/`.text-muted`/`.fs-*`/`.fw-500`/`.ml-*`/`.w-full`/`.d-none`/`.pos-rel`/`.align-end`/`.flex-row`/`.gap-*`/`.cursor-pointer`/`.loading-hint`/`.flex-between`）移出 `@layer base`，放入 `@layer utilities { ... }`；删除零使用类 `.skeleton`、`.skeleton-row`、`.mb-sm`、`.fw-600`、`.text-danger`、`.text-mono`、`.glass`、`.glass-sm`、`.glass-xs`、`.stagger > *`。
   - `css/core/animations.css`：删除零使用 `@keyframes fadeUpIn`、`modalIn`、`skeletonPulse`、`glowPulse`。
   - 删除各组件零使用/重复规则：
@@ -284,7 +284,7 @@
     - `config.css`、`navigation.css`、`tree.css`：删与 `base.css` 全局 reduced-motion 重复的 `@media (prefers-reduced-motion: reduce)` 块。
   - `tree.css` & `workbench.css`：定义 `--tree-row-h: 31px`，在 `.dir-sidebar` 下按紧凑行高覆盖 `--tree-row-h`。
 
-- [ ] **Step 2: 校验全部 CSS 选择器引用并提交**
+- [x] **Step 2: 校验全部 CSS 选择器引用并提交**
   - Run: `make fe-check && make fe-test && go test -count=1 ./cmd/webui`
   - Expected: 全部 PASS；在仓库中 `grep` 确认被删类名在 `cmd/webui/templates/` 和 `cmd/webui/static/js/` 中确无引用。
   - Commit: `git commit -m "refactor(css): activate @layer utilities, define --tree-row-h, and remove dead CSS rules"`
