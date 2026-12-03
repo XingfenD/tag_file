@@ -358,20 +358,9 @@ document.addEventListener('alpine:init', function() {
       submitReview: async function(ids, kind, opts) {
         opts = opts || {};
         if (!ids || ids.length === 0) return;
-        var approve = kind === 'approve';
-        var params = new URLSearchParams();
-        ids.forEach(function(id) { params.append('ids', id); });
         this.busy = true;
         try {
-          var d = await API.post('/api/ai/suggestions/' + (approve ? 'approve' : 'reject'), params);
-          var okFallback = approve
-            ? '已通过 ' + (d.approved || ids.length) + ' 条建议'
-            : '已拒绝 ' + (d.rejected || ids.length) + ' 条建议';
-          var failFallback = opts.batch
-            ? (approve ? '批量通过失败' : '批量拒绝失败')
-            : (approve ? '通过失败' : '拒绝失败');
-          if (!reportResult(d, okFallback, failFallback)) return;
-          reportAiFailures(d.failures || []);
+          if (!await submitAiReview(ids, kind, { batch: opts.batch })) return;
           if (opts.clearSelection) this.selected = [];
           this.refresh();
         } catch (err) {

@@ -88,7 +88,7 @@
                             </template>
                             <template x-if="detail.media_type === 'video' && detail.video_playable">
                                 <div class="stage-layer">
-                                    <video class="stage-ambient" :src="'/api/files/raw/' + detail.file.id" muted playsinline preload="auto" aria-hidden="true"></video>
+                                    <video class="stage-ambient" :src="'/api/files/raw/' + detail.file.id" muted playsinline preload="metadata" aria-hidden="true"></video>
                                     <video controls class="stage-media" :class="{'is-loaded': stageLoaded}" :src="'/api/files/raw/' + detail.file.id" :type="detail.file.type" @loadeddata="onMediaLoad($event)"></video>
                                     <button type="button" class="stage-expand" title="放大查看" aria-label="放大查看" @click="openViewer()">{{template "icon" (dict "Name" "search")}}</button>
                                 </div>

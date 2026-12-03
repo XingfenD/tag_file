@@ -41,7 +41,7 @@ var API = {
         var all = [];
         for (var i = 0; i < items.length; i++) {
             var item = items[i];
-            all.push({name: item.name, path: item.path, cat: '', cid: item.cid, id: item.id});
+            all.push({name: item.name, path: item.path, cat: item.category || '', cid: item.cid, id: item.id});
         }
         return all;
     },
@@ -60,8 +60,6 @@ var API = {
         var qs = [];
         if (opts.groupId !== undefined && opts.groupId !== null) qs.push('group_id=' + opts.groupId);
         if (opts.page) qs.push('page=' + opts.page);
-        if (opts.sort) qs.push('sort=' + opts.sort);
-        if (opts.order) qs.push('order=' + opts.order);
         var url = '/api/files/detail/' + encodePath(path);
         return API.get(url + (qs.length ? '?' + qs.join('&') : ''));
     },

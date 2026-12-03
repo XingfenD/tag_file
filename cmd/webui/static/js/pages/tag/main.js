@@ -351,11 +351,9 @@ document.addEventListener('alpine:init', function() {
 
       onDragStart: function(evt) {
         this._dragSrc = evt.item;
-        this._dragPos = null;
         this._dragTarget = null;
         var self = this;
         this._dragMove = function(e) {
-          self._dragPos = { x: e.clientX, y: e.clientY };
           var el = document.elementFromPoint(e.clientX, e.clientY);
           self.clearDragUI();
           if (!el || el.closest('.sortable-drag')) {

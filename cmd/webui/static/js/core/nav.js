@@ -72,17 +72,18 @@ document.addEventListener('alpine:init', function() {
   });
 
   /* ── Sidebar review badge ──
-     与待审页同一信封：suggestions 的 pagination.total 是待审数，running 任务
-     另取一页计数。SSE 的 change 只意味着「重读这两个数」，不携带语义。 */
+     One aggregate endpoint carries both numbers; an SSE change only means
+     "read them again", it carries no state. */
   Alpine.store('nav', {
     pending: 0,
     running: 0,
     refresh: async function() {
       try {
-        var sug = await API.get('/api/ai/suggestions?status=pending&page=1&page_size=1');
-        if (sug && sug.ok && sug.pagination) this.pending = sug.pagination.total || 0;
-        var run = await API.get('/api/ai/tasks?status=running&page=1&page_size=1');
-        if (run && run.ok && run.pagination) this.running = run.pagination.total || 0;
+        var d = await API.get('/api/stats');
+        if (d && d.ok && d.stats) {
+          this.pending = d.stats.pending_suggestions || 0;
+          this.running = d.stats.running_tasks || 0;
+        }
       } catch (e) {
         console.warn('[nav] 角标刷新失败，下一次继续:', e);
       }

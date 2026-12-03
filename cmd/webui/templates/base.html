@@ -136,12 +136,12 @@
                             <template x-if="f.type === 'checkbox'">
                                 <input type="checkbox" x-model="f.value">
                             </template>
-                            <template x-if="!f.type || f.type === 'text' || f.type === 'password'">
+                            <template x-if="!f.autocomplete && (!f.type || f.type === 'text' || f.type === 'password')">
                                 <input :type="f.type || 'text'" x-model="f.value" :placeholder="f.placeholder" :required="f.required" :readonly="f.readonly"
                                        class="w-full">
                             </template>
                             <template x-if="f.autocomplete">
-                                {{template "tagSearchField" (dict "Bare" 1 "DataExpr" "tags: f.autocomplete.tags, value: f.value" "OnPicked" "f.value = $event.detail.name" "PlaceholderBind" "f.placeholder" "Width" "100%" "OnInput" "render" "KeyPrefix" "ma")}}
+                                {{template "tagSearchField" (dict "Bare" 1 "DataExpr" "tags: f.autocomplete.tags, value: f.value" "OnPicked" "f.value = $event.detail.name" "PlaceholderBind" "f.placeholder" "Width" "100%" "OnInput" "f.value = $event.target.value; render()" "KeyPrefix" "ma")}}
                             </template>
                             <span class="text-muted form-help" x-show="f.help" x-text="f.help"></span>
                         </div>

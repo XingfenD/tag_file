@@ -72,7 +72,8 @@ document.addEventListener('alpine:init', function() {
         this.sortField = st.field;
         this.sortOrder = st.order;
 
-        window.addEventListener('popstate', () => this.onPopState());
+        this._onPopState = () => this.onPopState();
+        window.addEventListener('popstate', this._onPopState);
 
         /* AI 状态与别处审核落库都走 SSE 推送：change 事件只意味着「重读详情」，
            指纹没变就不落位。订阅/兜底机制单源在 core/events.js 的 subscribeEvents。 */
@@ -88,6 +89,7 @@ document.addEventListener('alpine:init', function() {
 
       destroy: function() {
         if (this.aiSub) this.aiSub();
+        if (this._onPopState) window.removeEventListener('popstate', this._onPopState);
       },
 
       bootstrap: async function() {
@@ -303,7 +305,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       stepFile: function(delta) {
-        var rows = document.querySelectorAll('#wb-dir-tree .tree-file[data-file-path]');
+        var rows = document.querySelectorAll('#wb-dir-tree .tree-file[data-file-path]:not(.tree-unindexed)');
         var paths = [];
         for (var i = 0; i < rows.length; i++) {
           var p = rows[i].getAttribute('data-file-path');
@@ -402,16 +404,9 @@ document.addEventListener('alpine:init', function() {
 
       postSuggestionReview: async function(ids, kind) {
         if (this.aiReviewBusy || !ids.length) return;
-        var approve = kind === 'approve';
-        var params = new URLSearchParams();
-        ids.forEach(function(id) { params.append('ids', id); });
         this.aiReviewBusy = true;
         try {
-          var d = await API.post('/api/ai/suggestions/' + (approve ? 'approve' : 'reject'), params);
-          if (!reportResult(d,
-              approve ? '已通过 ' + ids.length + ' 条建议' : '已拒绝 ' + ids.length + ' 条建议',
-              approve ? '通过失败' : '拒绝失败')) return;
-          reportAiFailures(d.failures || []);
+          if (!await submitAiReview(ids, kind)) return;
           this.reloadGroupsAndTags();
         } catch (e) {
           API.onError(e);

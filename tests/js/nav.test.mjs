@@ -34,8 +34,7 @@ function loadNav() {
     API: {
       get: async (url) => {
         calls.push(url);
-        if (url.indexOf('/api/ai/suggestions') === 0) return { ok: true, pagination: { total: 4 } };
-        if (url.indexOf('/api/ai/tasks') === 0) return { ok: true, pagination: { total: 2 } };
+        if (url === '/api/stats') return { ok: true, stats: { pending_suggestions: 4, running_tasks: 2 } };
         return { ok: false };
       },
     },
@@ -51,11 +50,11 @@ function loadNav() {
 
 test('the nav badge reads pending suggestions and running tasks', async () => {
   const { store, calls, sandbox } = loadNav();
+  calls.length = 0;
   await store.refresh();
   assert.equal(store.pending, 4);
   assert.equal(store.running, 2);
-  assert.ok(calls.some((u) => u.indexOf('/api/ai/suggestions') === 0));
-  assert.ok(calls.some((u) => u.indexOf('/api/ai/tasks?status=running') === 0));
+  assert.deepEqual(calls, ['/api/stats']);
   assert.equal(sandbox.navBadgeTitle(4, 2), '待审 4 · 运行中 2');
   assert.equal(sandbox.navBadgeTitle(0, 0), '');
 });

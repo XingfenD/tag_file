@@ -112,7 +112,6 @@ document.addEventListener('alpine:init', function() {
             var path = el.getAttribute('data-path') || '';
             var row = self.getRow(path);
             if (!row) return;
-            rowVals.delete(row);
             var parts = path.split('/');
             var parent = parts.length === 1 ? self.root : self.resolveGroup(parts.slice(0, -1).join('/'));
             parent.conditions.splice(parseInt(parts[parts.length - 1]), 1);
@@ -122,8 +121,7 @@ document.addEventListener('alpine:init', function() {
             var path = el.getAttribute('data-path') || '';
             var parts = path.split('/');
             var parent = parts.length === 1 ? self.root : self.resolveGroup(parts.slice(0, -1).join('/'));
-            var removed = parent.conditions.splice(parseInt(parts[parts.length - 1]), 1)[0];
-            if (removed) rowVals.delete(removed);
+            parent.conditions.splice(parseInt(parts[parts.length - 1]), 1);
           }
         });
         this.$el.addEventListener('input', this.onBuilderInput.bind(this));
@@ -158,7 +156,6 @@ document.addEventListener('alpine:init', function() {
         if (!state) return;
         if (state.view === 'grid' || state.view === 'list') this.resultView = state.view;
         this.useHistory({ query: state.query });
-        this.doSearch(1);
       },
 
       setResultView: function(v) {
@@ -470,12 +467,14 @@ document.addEventListener('alpine:init', function() {
 /* ── Summary text for history ── */
 function queryToSummary(query) {
   if (!query || !query.conditions || query.conditions.length === 0) return '';
-  function conditionsToSummary(conditions) {
+  function conditionsToSummary(group) {
     var parts = [];
+    var conditions = group.conditions || [];
+    var logic = conditions.logic;
     for (var i = 0; i < conditions.length; i++) {
       var c = conditions[i];
       if (c.conditions) {
-        parts.push('(' + conditionsToSummary(c.conditions) + ')');
+        parts.push('(' + conditionsToSummary(c) + ')');
       } else {
         var typeName = CONDITION_TYPES[c.type] ? CONDITION_TYPES[c.type].label : c.type;
         var opName = '';
@@ -483,13 +482,13 @@ function queryToSummary(query) {
         for (var j = 0; j < typeOps.length; j++) {
           if (typeOps[j].v === c.op) { opName = typeOps[j].l; break; }
         }
-        var val = c.value;
+        var val = c.type === 'tag_value' ? (c.tag || '') : c.value;
         if (c.type === 'size' && typeof val === 'number') val = formatSize(val);
         if (Array.isArray(val)) val = val.join(',');
         parts.push(typeName + ':' + opName + ':' + val);
       }
     }
-    return parts.join(' AND ');
+    return parts.join(group.logic === 'or' ? ' OR ' : ' AND ');
   }
-  return conditionsToSummary(query.conditions);
+  return conditionsToSummary(query);
 }

@@ -232,7 +232,8 @@ document.addEventListener('keydown', function(e) {
     if (palette && palette.open) palette.close();
     var confirm = Alpine.store('confirm');
     if (confirm && confirm.active) confirm.cancel();
-    var activeDropdowns = document.querySelectorAll('.dropdown.active');
-    activeDropdowns.forEach(function(d) { d.classList.remove('active'); });
+    if (typeof window !== 'undefined' && window.dispatchEvent) {
+      window.dispatchEvent(new CustomEvent('tagfile:escape'));
+    }
   }
 });

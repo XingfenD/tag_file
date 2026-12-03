@@ -145,14 +145,7 @@ test('pagerPages keeps first, last and the current neighbourhood', () => {
   assert.equal(new Set(keys).size, keys.length, 'pager keys must be unique');
 });
 
-test('decisionButtonHtml emits the shared decision classes and attrs', () => {
-  const s = loadCore(['utils.js']);
-  const html = s.decisionButtonHtml('soft-danger', '拒绝', 'data-action="reject" data-id="7"');
-  assert.match(html, /^<button type="button" class="decision-btn decision-btn--soft-danger decision-btn--sm"/);
-  assert.match(html, /data-action="reject"/);
-  assert.match(html, /data-id="7"/);
-  assert.match(html, />拒绝<\/button>$/);
-});
+
 
 test('reportAiFailures caps per-row toasts and summarizes the rest', () => {
   const toasts = [];

@@ -58,7 +58,6 @@ document.addEventListener('alpine:init', function() {
         /* 落位 DOM（afterRender）后再报「加载完成」：页面的 pending 动作
            （如工作台首文件的 reveal）要盯的就是这一拍。 */
         this.$nextTick(function() {
-          self.afterRender();
           if (cfg.onLoaded) cfg.onLoaded();
         });
       },
@@ -85,8 +84,11 @@ document.addEventListener('alpine:init', function() {
           if (cmp === 0) cmp = desc ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name);
           return cmp;
         });
-        list.forEach(function(n) { if (n.children) n.children = self.sortedNodes(n.children); });
-        return list;
+        return list.map(function(n) {
+          var copy = Object.assign({}, n);
+          if (n.children) copy.children = self.sortedNodes(n.children);
+          return copy;
+        });
       },
 
       /* Recursive render — Alpine has no recursive templates。
@@ -479,12 +481,15 @@ document.addEventListener('alpine:init', function() {
          reveal 之后按几档延时复查落位；稳态不产出任何重写。 */
       settleBand: function() {
         var self = this, host = this.$el;
-        [250, 600, 1200, 2500].forEach(function(ms) {
-          setTimeout(function() {
-            var container = host.querySelector('.tree-root');
-            if (container) self.syncBand(container);
-          }, ms);
-        });
+        if (this._settleTimer) clearTimeout(this._settleTimer);
+        this._settleTimer = setTimeout(function() {
+          var container = host.querySelector('.tree-root');
+          if (container) self.syncBand(container);
+        }, 600);
+      },
+
+      destroy: function() {
+        if (this._settleTimer) clearTimeout(this._settleTimer);
       },
 
       /* 乐观更新单行：裸数组里的节点直接改（不经响应式代理 → 不触发重渲染），

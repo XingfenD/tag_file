@@ -63,6 +63,10 @@ document.addEventListener('alpine:init', function() {
       highlight: -1,
       selectedId: null,
       init: function() {
+        var self = this;
+        if (typeof window !== 'undefined' && window.addEventListener) {
+          window.addEventListener('tagfile:escape', function() { self.close(); });
+        }
         this.tags = cfg.tags || [];
         this.value = (typeof cfg.value === 'function' ? cfg.value() : (cfg.value || ''));
         if (typeof cfg.reset === 'function') {
@@ -79,6 +83,9 @@ document.addEventListener('alpine:init', function() {
             }
           });
         }
+      },
+      destroy: function() {
+        if (this._onEscape) window.removeEventListener('tagfile:escape', this._onEscape);
       },
       tagsLive: function() {
         return typeof cfg.tags === 'function' ? cfg.tags() : (cfg.tags || this.tags);
@@ -138,7 +145,6 @@ document.addEventListener('alpine:init', function() {
       value: '',
       original: '',
       editing: false,
-      error: false,
       init: function() {
         this.value = cfg.value || '';
         this.original = this.value;
@@ -158,12 +164,6 @@ document.addEventListener('alpine:init', function() {
         if (!this.editing) return;
         var newVal = (this.$refs.input ? this.$refs.input.value : this.value).trim();
         if (newVal === this.original) { this.editing = false; return; }
-        if (cfg.validate && !cfg.validate(newVal)) {
-          this.error = true;
-          var self = this;
-          setTimeout(function() { self.error = false; }, 600);
-          return;
-        }
         this.editing = false;
         var self = this;
         // 编辑期间 x-model 持续把输入写进 value，回滚必须用 original（编辑前快照），不能用 save 时刻的 value
@@ -318,6 +318,7 @@ document.addEventListener('alpine:init', function() {
      改骨架必须同步。 */
   var selectMenuSeq = 0;
   Alpine.data('selectMenu', function(cfg) {
+    var self = null;
     cfg = cfg || {};
     var uid = ++selectMenuSeq;
     return {
@@ -325,6 +326,10 @@ document.addEventListener('alpine:init', function() {
       open: false,
       highlight: -1,
       init: function() {
+        var self = this;
+        if (typeof window !== 'undefined' && window.addEventListener) {
+          window.addEventListener('tagfile:escape', function() { self.close(); });
+        }
         this.value = this.readValue();
         if (typeof cfg.value === 'function') {
           var self = this;

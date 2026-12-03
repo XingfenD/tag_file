@@ -51,11 +51,10 @@ function iconHtml(name, cls) {
   return '<svg class="icon' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
 }
 
-/* 决策按钮单源：Go 模板手写同一组 class，JS 生成的表格行用它拼 HTML。 */
-function decisionButtonHtml(tone, label, attrs) {
-  return '<button type="button" class="decision-btn decision-btn--' + escHtml(tone) +
-    ' decision-btn--sm"' + (attrs ? ' ' + attrs : '') + '>' + escHtml(label) + '</button>';
-}
+/* Media extension tables are the single source shared by iconForName and the
+   tree's AI-media gate. */
+var MEDIA_IMAGE_EXTS = ['jpg','jpeg','png','gif','webp','bmp','svg'];
+var MEDIA_VIDEO_EXTS = ['mp4','webm','avi','mov','mkv','flv','m4v'];
 
 /* ── File Type Icons ──
    返回图标名，渲染交给 iconHtml()；未知类型一律 file。 */
@@ -91,8 +90,8 @@ function iconForName(name) {
   if (!name) return 'file';
   var parts = name.split('.');
   var ext = parts.length > 1 ? parts[parts.length - 1].toLowerCase() : '';
-  if (['jpg','jpeg','png','gif','webp','bmp','svg'].indexOf(ext) >= 0) return 'image';
-  if (['mp4','webm','avi','mov','mkv','flv'].indexOf(ext) >= 0) return 'video';
+  if (MEDIA_IMAGE_EXTS.indexOf(ext) >= 0) return 'image';
+  if (MEDIA_VIDEO_EXTS.indexOf(ext) >= 0) return 'video';
   if (['mp3','wav','flac','ogg','aac','wma'].indexOf(ext) >= 0) return 'audio';
   if (['zip','tar','gz','rar','7z'].indexOf(ext) >= 0) return 'archive';
   return 'file';
@@ -188,6 +187,21 @@ function reportResultOrThrow(d, okFallback, failFallback, okType) {
 /* ── AI 建议失败播报 ──
    approve/reject 信封里的 failures（[{id, msg}]）在待审队列与详情页共用：
    最多逐条播 3 条，其余汇总成一条，避免刷屏。 */
+async function submitAiReview(ids, kind, opts) {
+  opts = opts || {};
+  var list = (ids || []).filter(function(id) { return id !== undefined && id !== null; });
+  if (!list.length) return false;
+  var approve = kind === 'approve';
+  var params = new URLSearchParams();
+  list.forEach(function(id) { params.append('ids', id); });
+  var d = await API.post('/api/ai/suggestions/' + (approve ? 'approve' : 'reject'), params);
+  var okFallback = opts.okFallback || (approve ? '已通过 ' + list.length + ' 条建议' : '已拒绝 ' + list.length + ' 条建议');
+  var failFallback = opts.failFallback || (approve ? '通过失败' : '拒绝失败');
+  if (!reportResult(d, okFallback, failFallback)) return false;
+  reportAiFailures(d.failures || []);
+  return true;
+}
+
 function reportAiFailures(failures) {
   var shown = Math.min(failures.length, 3);
   for (var i = 0; i < shown; i++) {

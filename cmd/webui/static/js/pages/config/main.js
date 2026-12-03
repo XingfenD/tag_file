@@ -93,11 +93,12 @@ document.addEventListener('alpine:init', function() {
       init: function() {
         this.loadSchema();
         var self = this;
-        window.addEventListener('beforeunload', function(e) {
+        this._onBeforeUnload = function(e) {
           if (!self.anyDirty()) return;
           e.preventDefault();
           e.returnValue = '';
-        });
+        };
+        window.addEventListener('beforeunload', this._onBeforeUnload);
       },
 
       /* ── 未保存变更 ── */
@@ -148,6 +149,7 @@ document.addEventListener('alpine:init', function() {
 
       destroy: function() {
         if (this.disconnectNav) this.disconnectNav();
+        if (this._onBeforeUnload) window.removeEventListener('beforeunload', this._onBeforeUnload);
       },
 
       /* ── schema 加载（整页加载守卫）── */

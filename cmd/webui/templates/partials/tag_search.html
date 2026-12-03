@@ -19,7 +19,7 @@
         <template x-for="(t, i) in filtered" :key="'{{.KeyPrefix}}' + t.id">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"
                  @mouseover="highlight = i" @mousedown.prevent="select(t)">
-                <span x-text="t.path || t.name"></span> <small x-text="' (' + (t.cat || '') + ')'"></small>
+                <span x-text="t.path || t.name"></span> <small x-show="t.cat" x-text="' (' + t.cat + ')'"></small>
             </div>
         </template>
     </div>
