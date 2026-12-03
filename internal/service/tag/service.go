@@ -103,42 +103,42 @@ func (s *Service) RemoveTag(tagName string) (int64, error) {
 	return count, nil
 }
 
-// ListTags lists tags, optionally narrowed to one category name. The Category
-// relation is loaded because the CLI prints the category name;
-// ListTagsByCategoryID stays plain for the WebUI, which addresses categories
-// by id.
+// ListTags lists tags, optionally narrowed to one category name, with Category
+// populated on every returned row.
 func (s *Service) ListTags(categoryName string, offset, limit int) ([]model.Tag, int64, error) {
-	categoryID := uint(0)
-	if categoryName != "" {
-		category, err := s.categoryRepo.Find().ByName(categoryName).Exec()
-		if err != nil {
-			log.Printf("[tag] ListTags: find category: %v", err)
-			return nil, 0, fmt.Errorf("查询分类项失败: %w", err)
-		}
-		if category == nil {
-			return nil, 0, serr.NotFoundf("分类项 '%s' 不存在", categoryName)
-		}
-		categoryID = category.CategoryID
+	if categoryName == "" {
+		return s.listTags(0, offset, limit, true)
 	}
-	op := s.tagRepo.List().Offset(offset).Limit(limit)
-	if categoryID > 0 {
-		op = op.ByCategory(categoryID)
-	}
-	list, total, err := op.Exec()
+	category, err := s.categoryRepo.Find().ByName(categoryName).Exec()
 	if err != nil {
-		log.Printf("[tag] ListTags: %v", err)
-		return nil, 0, fmt.Errorf("查询标签失败: %w", err)
+		log.Printf("[tag] ListTags: find category: %v", err)
+		return nil, 0, fmt.Errorf("查询分类项失败: %w", err)
+	}
+	if category == nil {
+		return nil, 0, serr.NotFoundf("分类项 '%s' 不存在", categoryName)
+	}
+	list, total, err := s.listTags(category.CategoryID, offset, limit, false)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range list {
+		list[i].Category = *category
 	}
 	return list, total, nil
 }
 
 // ListTagsByCategoryID lists one category's tags; 0 means every category.
+// When categoryID > 0 the caller already holds the category, so the Category
+// relation is not preloaded; categoryID == 0 preloads it for cross-category lists.
 func (s *Service) ListTagsByCategoryID(categoryID uint, offset, limit int) ([]model.Tag, int64, error) {
-	return s.listTags(categoryID, offset, limit)
+	return s.listTags(categoryID, offset, limit, categoryID == 0)
 }
 
-func (s *Service) listTags(categoryID uint, offset, limit int) ([]model.Tag, int64, error) {
+func (s *Service) listTags(categoryID uint, offset, limit int, preloadCategory bool) ([]model.Tag, int64, error) {
 	op := s.tagRepo.List().Offset(offset).Limit(limit)
+	if !preloadCategory {
+		op = op.Plain()
+	}
 	if categoryID > 0 {
 		op = op.ByCategory(categoryID)
 	}

@@ -292,13 +292,6 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "新增标签组",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			file, err := a.File.FindByPath(args[0])
-			if err != nil {
-				return err
-			}
-			if file == nil {
-				return fmt.Errorf("文件 '%s' 未注册", args[0])
-			}
 			group, err := a.File.AddGroup(args[0], args[1])
 			if err != nil {
 				return err
@@ -313,13 +306,6 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "删除标签组",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			file, err := a.File.FindByPath(args[0])
-			if err != nil {
-				return err
-			}
-			if file == nil {
-				return fmt.Errorf("文件 '%s' 未注册", args[0])
-			}
 			if err := a.File.RemoveGroup(args[0], args[1]); err != nil {
 				return err
 			}
@@ -333,13 +319,6 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "列出标签组",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			file, err := a.File.FindByPath(args[0])
-			if err != nil {
-				return err
-			}
-			if file == nil {
-				return fmt.Errorf("文件 '%s' 未注册", args[0])
-			}
 			groups, err := a.File.ListGroups(args[0])
 			if err != nil {
 				return err
@@ -365,13 +344,6 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "给标签组打标",
 		Args:  cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			file, err := a.File.FindByPath(args[0])
-			if err != nil {
-				return err
-			}
-			if file == nil {
-				return fmt.Errorf("文件 '%s' 未注册", args[0])
-			}
 			tagID, err := a.Tag.ResolveTagID(args[2])
 			if err != nil {
 				return err
@@ -394,13 +366,6 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "从标签组移除标签",
 		Args:  cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			file, err := a.File.FindByPath(args[0])
-			if err != nil {
-				return err
-			}
-			if file == nil {
-				return fmt.Errorf("文件 '%s' 未注册", args[0])
-			}
 			tagID, err := a.Tag.ResolveTagID(args[2])
 			if err != nil {
 				return err

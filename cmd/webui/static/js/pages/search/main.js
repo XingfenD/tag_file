@@ -481,7 +481,9 @@ function queryToSummary(query) {
         for (var j = 0; j < typeOps.length; j++) {
           if (typeOps[j].v === c.op) { opName = typeOps[j].l; break; }
         }
-        var val = c.type === 'tag_value' ? (c.tag || '') : c.value;
+        var val = c.type === 'tag_value'
+          ? ((c.tag || '') + (c.value ? '=' + c.value : ''))
+          : c.value;
         if (c.type === 'size' && typeof val === 'number') val = formatSize(val);
         if (Array.isArray(val)) val = val.join(',');
         parts.push(typeName + ':' + opName + ':' + val);

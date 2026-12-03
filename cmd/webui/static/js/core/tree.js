@@ -6,13 +6,8 @@
    差异全部走 config 闭包注入（列表页 = 原生导航 + 勾选列；工作台 =
    就地换文件 + 当前路径高亮 + 加载完成回调），页面不复制任何树逻辑。
 
-   响应式边界是刻意划的：树节点住在工厂闭包的裸数组里，绝不进 Alpine 的
-   响应式图——x-html 的 effect 只盯 renderToken 与 cfg.sort() 两路。
-   refreshFileRow 因此改完数据只换那一行的 outerHTML，不会触发整树重建；
-   否则每次打标/完成/AI 乐观更新都会全栏重放 fadeUpIn、丢滚动位置，
-   并把懒加载追加的未索引行冲掉（重建后的 DOM 不会再重发 expand 请求）。
-   懒追加行的 HTML 按目录缓存于 lazyHtml，重渲染后由 afterRender 回放。
-   ═══════════════════════════════════════════ */
+   响应式边界：树节点保存在闭包裸数组中，x-html 仅依赖 renderToken 与 cfg.sort()，
+   refreshFileRow 就地更新单行 outerHTML，不重绘整棵树也不丢失懒加载行。 */
 
 document.addEventListener('alpine:init', function() {
 
@@ -53,13 +48,8 @@ document.addEventListener('alpine:init', function() {
         lazyHtml = {};
         this.isEmpty = !nodes.length;
         this.loading = false;
+        this._pendingLoaded = true;
         this.renderToken++;
-        var self = this;
-        /* 落位 DOM（afterRender）后再报「加载完成」：页面的 pending 动作
-           （如工作台首文件的 reveal）要盯的就是这一拍。 */
-        this.$nextTick(function() {
-          if (cfg.onLoaded) cfg.onLoaded();
-        });
       },
 
       /* 排序状态归页面（各自的存储键与控件），组件每次渲染现读闭包：
@@ -104,21 +94,45 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         this.renderToken;
         var filter = this.currentFilter();
-        function nodeHtml(n, depth) {
-          if (!n.is_dir) return treeNodeMatches(n, filter) ? self.fileRowHtml(n) : '';
-          var childHtml = n.children ? n.children.map(function(c) { return nodeHtml(c, depth + 1); }).filter(Boolean) : [];
-          if (filter !== 'all' && childHtml.length === 0) return '';
+        function nodeRender(n, depth) {
+          if (!n.is_dir) {
+            var ai = { pending: 0, running: 0, failed: 0 };
+            if (n.indexed) {
+              if (n.ai_status === 'pending') ai.pending = 1;
+              else if (n.ai_status === 'running') ai.running = 1;
+              else if (n.ai_status === 'failed') ai.failed = 1;
+            }
+            return { html: treeNodeMatches(n, filter) ? self.fileRowHtml(n) : '', ai: ai };
+          }
+          var totalAi = { pending: 0, running: 0, failed: 0 };
+          var childHtml = [];
+          (n.children || []).forEach(function(c) {
+            var res = nodeRender(c, depth + 1);
+            totalAi.pending += res.ai.pending;
+            totalAi.running += res.ai.running;
+            totalAi.failed += res.ai.failed;
+            if (res.html) childHtml.push(res.html);
+          });
+          if (filter !== 'all' && childHtml.length === 0) return { html: '', ai: totalAi };
           var children = childHtml.length ? '<div class="tree-children">' + childHtml.join('') + '</div>' : '';
-          return '<details class="tree-dir" data-tree-path="' + escHtml(n.path || '') + '" style="--td:' + depth + '">' +
+          var html = '<details class="tree-dir" data-tree-path="' + escHtml(n.path || '') + '" style="--td:' + depth + '">' +
             '<summary class="tree-summary"><span class="tree-caret">' + iconHtml('chevron-right') + '</span>' +
             '<span class="tree-dir-name">' + escHtml(n.name) + '/</span>' +
-            self.dirStatusHtml(n) + '</summary>' +
+            self.dirStatusHtml(n, totalAi) + '</summary>' +
             children + '</details>';
+          return { html: html, ai: totalAi };
         }
-        this.$nextTick(function() { self.afterRender(); });
+        /* 落位 DOM（afterRender）后再报 onLoaded，保证首文件 reveal 看到的是就绪 DOM。 */
+        this.$nextTick(function() {
+          self.afterRender();
+          if (self._pendingLoaded) {
+            self._pendingLoaded = false;
+            if (cfg.onLoaded) cfg.onLoaded();
+          }
+        });
         var sorted = this.sortedNodes(nodes);
         if (!sorted || sorted.length === 0) return '';
-        return sorted.map(function(n) { return nodeHtml(n, 0); }).join('');
+        return sorted.map(function(n) { return nodeRender(n, 0).html; }).join('');
       },
 
       /* 文件行的唯一构造器：整棵树（treeHtml）和懒加载追加的行（expandDir）共用
@@ -132,8 +146,7 @@ document.addEventListener('alpine:init', function() {
           ? '<a href="' + fileDetailHref(n.path) + '">' + escHtml(n.name) + '</a>'
           : '<span style="color:var(--ink-muted)">' + escHtml(n.name) + '</span>';
         var icon = n.indexed ? fileThumbHtml(n.id, n.name, 'file-thumb-sm file-thumb-preview') : '';
-        /* 勾选列归 cfg.picks：每行都留 .tree-pick 格，只有已索引媒体文件才有复选框——
-           非媒体（音频、文档…）给了也只会被入队闸门跳过，未索引文件压根没有路径可入队。 */
+        /* 勾选列只给已索引的 AI 媒体文件渲染复选框，其余文件不可入队。 */
         var pick = cfg.picks ? '<span class="tree-pick">' +
           ((n.indexed && this.isAiMedia(n.name))
             ? '<input type="checkbox" data-ai-pick="1" data-path="' + escHtml(n.path || '') + '" title="选中后可批量识别">'
@@ -196,21 +209,24 @@ document.addEventListener('alpine:init', function() {
       /* ── 目录聚合状态（15px 环形进度点 + 轻等宽比例）──
          环弧度反映子树已完成比例；环心 5px 色点聚合子树 AI 活跃态（失败 > 识别中 > 待审）；
          累计标签数与明细收进悬停玻璃气泡，行内只保留进度环与 done/total。 */
-      dirStatusHtml: function(n) {
+      dirStatusHtml: function(n, precomputedAi) {
         var hasFiles = typeof n.file_count === 'number';
         var total = hasFiles ? Math.max(0, Number(n.file_count) || 0) : 0;
         var done = Math.max(0, Number(n.done_count) || 0);
         var tagCnt = Math.max(0, Number(n.tag_cnt) || 0);
-        var ai = { pending: 0, running: 0, failed: 0 };
-        (function walk(list) {
-          (list || []).forEach(function(c) {
-            if (c.is_dir) { walk(c.children); return; }
-            if (!c.indexed) return;
-            if (c.ai_status === 'pending') ai.pending++;
-            else if (c.ai_status === 'running') ai.running++;
-            else if (c.ai_status === 'failed') ai.failed++;
-          });
-        })(n.children);
+        var ai = precomputedAi;
+        if (!ai) {
+          ai = { pending: 0, running: 0, failed: 0 };
+          (function walk(list) {
+            (list || []).forEach(function(c) {
+              if (c.is_dir) { walk(c.children); return; }
+              if (!c.indexed) return;
+              if (c.ai_status === 'pending') ai.pending++;
+              else if (c.ai_status === 'running') ai.running++;
+              else if (c.ai_status === 'failed') ai.failed++;
+            });
+          })(n.children);
+        }
         if (!hasFiles && tagCnt === 0 && !ai.pending && !ai.running && !ai.failed) return '';
 
         var pct = total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0;
@@ -268,14 +284,12 @@ document.addEventListener('alpine:init', function() {
           '" data-tree-tip="' + escHtml(tipParts.join('|')) + '">' + ringHtml + '</span>';
       },
 
-      /* 扩展名白名单与 internal/service/ai/media.go 的 IsMediaFile 一致。 */
       isAiMedia: function(name) {
         if (!name) return false;
         var dot = name.lastIndexOf('.');
         if (dot < 0) return false;
-        var ext = name.slice(dot).toLowerCase();
-        return ['.jpg', '.jpeg', '.png', '.webp',
-                '.mp4', '.mkv', '.mov', '.avi', '.webm', '.m4v'].indexOf(ext) >= 0;
+        var ext = name.slice(dot + 1).toLowerCase();
+        return AI_IMAGE_EXTS.indexOf(ext) >= 0 || AI_VIDEO_EXTS.indexOf(ext) >= 0;
       },
 
       afterRender: function() {

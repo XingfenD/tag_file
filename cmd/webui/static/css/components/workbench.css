@@ -105,7 +105,7 @@
     pointer-events: none;
   }
 
-  /* 主体不加圆角（裁决）：方角画面配投影即可。 */
+  /* 主体保持方角，仅配投影。 */
   .stage-media {
     position: relative;
     max-width: 100%; max-height: 100%;

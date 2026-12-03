@@ -80,8 +80,7 @@
 
 
 
-  /* ── Decision buttons ──
-     确认/取消/拒绝/删除共用：Go 模板直接挂 class，动态行用 decisionButtonHtml()。 */
+  /* ── Decision buttons（确认/取消/拒绝/删除共用）── */
   .decision-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
   .decision-btn {

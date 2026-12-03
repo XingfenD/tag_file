@@ -143,8 +143,8 @@ func buildSchemaInputBox(d *configschema.InputBoxDescriptor, stored map[string]s
 		Unit:            d.Unit,
 		ShowIf:          showIf,
 		Rules:           projectRules(rs.Rules),
-		PositionalRules: projectRuleGroups(rs.PositionalRules),
-		ContainerRules:  projectRules(rs.ContainerRules),
+		PositionalRules: [][]schemaRuleResponse{},
+		ContainerRules:  []schemaRuleResponse{},
 		Value:           value,
 		HasValue:        hasValue,
 		Invalid:         invalid,
@@ -175,15 +175,6 @@ func nonNilParams(params map[string]string) map[string]string {
 		return map[string]string{}
 	}
 	return params
-}
-
-// projectRuleGroups 投影逐位指令组（仅 Array 有）；空组回传空切片而非 nil。
-func projectRuleGroups(groups [][]configschema.Rule) [][]schemaRuleResponse {
-	out := make([][]schemaRuleResponse, 0, len(groups))
-	for _, g := range groups {
-		out = append(out, projectRules(g))
-	}
-	return out
 }
 
 // schemaBlockResponse / schemaInputBoxResponse / schemaRuleResponse 是 schema 接口

@@ -1,6 +1,7 @@
 package file
 
 import (
+	"errors"
 	"fmt"
 	"log"
 
@@ -243,59 +244,47 @@ func (s *Service) AddGroup(filePath string, groupName string) (*model.TagGroup, 
 	return s.CreateGroup(filePath, groupName)
 }
 
-// RemoveGroup deletes a named non-default group from an indexed file.
-func (s *Service) RemoveGroup(filePath string, groupName string) error {
+func (s *Service) findNamedGroup(filePath string, groupName string) (*model.TagGroup, error) {
 	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
 	if err != nil {
-		return fmt.Errorf("查询文件失败: %w", err)
+		return nil, fmt.Errorf("查询文件失败: %w", err)
 	}
 	if file == nil {
-		return serr.NotFoundf("文件 '%s' 未注册", filePath)
+		return nil, serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 	group, err := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
 	if err != nil {
-		return fmt.Errorf("查询标签组失败: %w", err)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, serr.NotFoundf("标签组 '%s' 不存在", groupName)
+		}
+		return nil, fmt.Errorf("查询标签组失败: %w", err)
 	}
-	if group == nil {
-		return serr.NotFoundf("标签组 '%s' 不存在", groupName)
+	return group, nil
+}
+
+// RemoveGroup deletes a named non-default group from an indexed file.
+func (s *Service) RemoveGroup(filePath string, groupName string) error {
+	group, err := s.findNamedGroup(filePath, groupName)
+	if err != nil {
+		return err
 	}
 	return s.DeleteGroup(filePath, group.GroupID)
 }
 
 // TagFileByGroupName adds a tag to a named group of an indexed file.
 func (s *Service) TagFileByGroupName(filePath string, groupName string, tagID uint, tagValue string) error {
-	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
+	group, err := s.findNamedGroup(filePath, groupName)
 	if err != nil {
-		return fmt.Errorf("查询文件失败: %w", err)
-	}
-	if file == nil {
-		return serr.NotFoundf("文件 '%s' 未注册", filePath)
-	}
-	group, err := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
-	if err != nil {
-		return fmt.Errorf("查询标签组失败: %w", err)
-	}
-	if group == nil {
-		return serr.NotFoundf("标签组 '%s' 不存在", groupName)
+		return err
 	}
 	return s.TagFileToGroup(filePath, tagID, tagValue, group.GroupID)
 }
 
 // UntagFileByGroupName removes a tag from a named group of an indexed file.
 func (s *Service) UntagFileByGroupName(filePath string, groupName string, tagID uint, tagValue string) error {
-	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
+	group, err := s.findNamedGroup(filePath, groupName)
 	if err != nil {
-		return fmt.Errorf("查询文件失败: %w", err)
-	}
-	if file == nil {
-		return serr.NotFoundf("文件 '%s' 未注册", filePath)
-	}
-	group, err := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
-	if err != nil {
-		return fmt.Errorf("查询标签组失败: %w", err)
-	}
-	if group == nil {
-		return serr.NotFoundf("标签组 '%s' 不存在", groupName)
+		return err
 	}
 	return s.UntagFileFromGroup(filePath, tagID, tagValue, group.GroupID)
 }

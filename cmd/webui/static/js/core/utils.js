@@ -9,8 +9,7 @@ function escHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
-/* ── File Size Formatting ── */
-/* 秒数 → m:ss / h:mm:ss；非数值（元数据还没到）回空串，由调用方决定不渲染。 */
+/* 秒数 → m:ss / h:mm:ss；非数值（元数据未就绪）返回空串。 */
 function formatDuration(totalSeconds) {
   var n = Number(totalSeconds);
   if (!isFinite(n) || n < 0) return '';
@@ -51,10 +50,12 @@ function iconHtml(name, cls) {
   return '<svg class="icon' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
 }
 
-/* Media extension tables are the single source shared by iconForName and the
-   tree's AI-media gate. */
-var MEDIA_IMAGE_EXTS = ['jpg','jpeg','png','gif','webp','bmp','svg'];
-var MEDIA_VIDEO_EXTS = ['mp4','webm','avi','mov','mkv','flv','m4v'];
+/* AI media tables match internal/service/ai/media.go; icon tables extend them
+   with display-only formats. */
+var AI_IMAGE_EXTS = ['jpg','jpeg','png','webp'];
+var AI_VIDEO_EXTS = ['mp4','mkv','mov','avi','webm','m4v'];
+var MEDIA_IMAGE_EXTS = AI_IMAGE_EXTS.concat(['gif','bmp','svg']);
+var MEDIA_VIDEO_EXTS = AI_VIDEO_EXTS.concat(['flv']);
 
 /* ── File Type Icons ──
    返回图标名，渲染交给 iconHtml()；未知类型一律 file。 */

@@ -123,12 +123,16 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 
 	tagItems := make([]TagItem, len(tags))
 	for i, t := range tags {
+		catName := t.Category.CategoryName
+		if catName == "" && categoryName != "" {
+			catName = categoryName
+		}
 		tagItems[i] = TagItem{
 			ID:       t.TagID,
 			Name:     t.TagName,
 			Path:     paths[t.TagID],
 			CID:      t.CategoryID,
-			Category: t.Category.CategoryName,
+			Category: catName,
 			Desc:     t.Description,
 		}
 	}

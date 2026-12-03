@@ -1,10 +1,12 @@
 package file_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"gorm.io/gorm"
 )
@@ -124,5 +126,75 @@ func TestTagFileToGroup_RejectsForeignGroup(t *testing.T) {
 	}
 	if gotB.TagCnt != 1 {
 		t.Fatalf("owner TagCnt = %d, want 1", gotB.TagCnt)
+	}
+}
+
+func TestGroupByName_CRUDAndTagCnt(t *testing.T) {
+	a := app.New(testdb.New(t))
+	db := a.DB
+
+	f := model.File{FilePath: "pic.jpg", FileName: "pic.jpg"}
+	mustRow(t, db, &f)
+	mustRow(t, db, &model.TagGroup{FileID: f.FileID, GroupName: "default", IsDefault: true})
+
+	cat := model.TagCategory{CategoryName: "类型"}
+	mustRow(t, db, &cat)
+	tag := model.Tag{CategoryID: cat.CategoryID, TagName: "人像"}
+	mustRow(t, db, &tag)
+
+	// Missing file returns serr.NotFound.
+	if _, err := a.File.AddGroup("missing.jpg", "g1"); !errors.Is(err, serr.NotFound) {
+		t.Fatalf("AddGroup(missing) = %v, want serr.NotFound", err)
+	}
+
+	g, err := a.File.AddGroup("pic.jpg", "前景")
+	if err != nil {
+		t.Fatalf("AddGroup: %v", err)
+	}
+	if g.GroupName != "前景" {
+		t.Fatalf("GroupName = %q, want 前景", g.GroupName)
+	}
+
+	groups, err := a.File.ListGroups("pic.jpg")
+	if err != nil || len(groups) != 2 {
+		t.Fatalf("ListGroups = (%d, %v), want 2", len(groups), err)
+	}
+
+	if err := a.File.TagFileByGroupName("pic.jpg", "前景", tag.TagID, "v1"); err != nil {
+		t.Fatalf("TagFileByGroupName: %v", err)
+	}
+	var got model.File
+	if err := db.First(&got, f.FileID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got.TagCnt != 1 {
+		t.Fatalf("TagCnt after tag = %d, want 1", got.TagCnt)
+	}
+
+	if err := a.File.UntagFileByGroupName("pic.jpg", "前景", tag.TagID, "v1"); err != nil {
+		t.Fatalf("UntagFileByGroupName: %v", err)
+	}
+	if err := db.First(&got, f.FileID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got.TagCnt != 0 {
+		t.Fatalf("TagCnt after untag = %d, want 0", got.TagCnt)
+	}
+
+	// Re-tag then remove the named group and verify TagCnt drops back to 0.
+	if err := a.File.TagFileByGroupName("pic.jpg", "前景", tag.TagID, "v2"); err != nil {
+		t.Fatalf("re-tag: %v", err)
+	}
+	if err := a.File.RemoveGroup("pic.jpg", "前景"); err != nil {
+		t.Fatalf("RemoveGroup: %v", err)
+	}
+	if err := db.First(&got, f.FileID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got.TagCnt != 0 {
+		t.Fatalf("TagCnt after RemoveGroup = %d, want 0", got.TagCnt)
+	}
+	if err := a.File.RemoveGroup("pic.jpg", "前景"); !errors.Is(err, serr.NotFound) {
+		t.Fatalf("RemoveGroup(deleted) = %v, want serr.NotFound", err)
 	}
 }

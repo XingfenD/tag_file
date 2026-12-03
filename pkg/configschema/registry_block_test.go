@@ -12,8 +12,7 @@ import (
 // init 期注册的生产块互相影响。断言只看测试键的相对位置，不依赖注册表里
 // 的绝对内容。
 
-// mustPanic 断言 fn 触发 panic，返回 panic 文案以便检查。原住旧 registry_test.go，
-// 旧字段注册表删除后随本文件保留。
+// mustPanic 断言 fn 触发 panic，返回 panic 文案以便检查。
 func mustPanic(t *testing.T, fn func()) (msg string) {
 	t.Helper()
 	defer func() {

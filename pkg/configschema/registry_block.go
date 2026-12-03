@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"sort"
 	"sync"
-	"testing"
 )
 
 // 块注册表是进程级的：配置块的声明发生在 init 期（各消费方的 schema 文件），
@@ -136,10 +135,14 @@ func copyBlock(b ConfigBlockDescriptor) ConfigBlockDescriptor {
 	}
 }
 
+type testCleanup interface {
+	Helper()
+	Cleanup(func())
+}
+
 // RegisterBlockForTest registers b and restores the registry when the test
-// ends. The registry is process-global, so a test that adds a block must not
-// leak it into tests that seed or list the default config keys.
-func RegisterBlockForTest(t testing.TB, b ConfigBlockDescriptor) {
+// ends, so added blocks never leak across test cases.
+func RegisterBlockForTest(t testCleanup, b ConfigBlockDescriptor) {
 	t.Helper()
 	blkMu.Lock()
 	blocks := make(map[string]ConfigBlockDescriptor, len(blkBlocks))
