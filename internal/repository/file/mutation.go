@@ -85,12 +85,6 @@ func (op *UpdateOperation) SetFileName(v string) *UpdateOperation {
 	return op
 }
 
-func (op *UpdateOperation) SetFileSize(v int64) *UpdateOperation {
-	op.cols = append(op.cols, "file_size")
-	op.file.FileSize = v
-	return op
-}
-
 func (op *UpdateOperation) SetTagDone(v bool) *UpdateOperation {
 	op.cols = append(op.cols, "tag_done")
 	op.file.TagDone = v

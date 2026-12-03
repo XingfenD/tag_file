@@ -185,12 +185,6 @@ func (op *GroupUpdateOperation) SetName(v string) *GroupUpdateOperation {
 	return op
 }
 
-func (op *GroupUpdateOperation) SetDescription(v string) *GroupUpdateOperation {
-	op.cols = append(op.cols, "description")
-	op.group.Description = v
-	return op
-}
-
 func (op *GroupUpdateOperation) Exec() error {
 	if len(op.cols) == 0 {
 		return op.repo.db.Save(op.group).Error

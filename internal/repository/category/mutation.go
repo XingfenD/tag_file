@@ -79,11 +79,6 @@ func (op *DeleteOperation) ByID(id uint) *DeleteOperation {
 	return op
 }
 
-func (op *DeleteOperation) ByName(name string) *DeleteOperation {
-	op.name = &name
-	return op
-}
-
 func (op *DeleteOperation) Exec() error {
 	if op.id != nil {
 		return op.repo.db.Delete(&model.TagCategory{}, *op.id).Error

@@ -17,15 +17,6 @@ type FindOperation struct {
 	preload      []string
 }
 
-func (r *Repository) FindByIDs(ids []uint) ([]model.Tag, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	var tags []model.Tag
-	err := r.db.Where("tag_id IN (?)", ids).Find(&tags).Error
-	return tags, err
-}
-
 func (r *Repository) FindByNames(names []string) ([]model.Tag, error) {
 	if len(names) == 0 {
 		return nil, nil
@@ -51,12 +42,6 @@ func (op *FindOperation) ByName(name string) *FindOperation {
 
 func (op *FindOperation) ByCategory(catID uint) *FindOperation {
 	op.catID = &catID
-	return op
-}
-
-func (op *FindOperation) ByParent(parentID *uint) *FindOperation {
-	op.pID = parentID
-	op.filterParent = true
 	return op
 }
 
@@ -222,7 +207,6 @@ func (r *Repository) GetDescendantIDs(tagID uint) ([]uint, error) {
 	return r.GetDescendantIDsMulti([]uint{tagID})
 }
 
-// GetDescendantIDsMultiMap returns a map of tagID -> []descendantIDs for each input tag ID.
 func (r *Repository) GetDescendantIDsMultiMap(tagIDs []uint) (map[uint][]uint, error) {
 	if len(tagIDs) == 0 {
 		return nil, nil
