@@ -2,6 +2,18 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.6] - 2026-12-03
+
+### Fixed / 修复
+
+- The modal's autocomplete field no longer renders a second plain input, tag suggestions show their category, search restores from the URL with one request and renders OR groups correctly, the nav badge reads one stats endpoint, fallback polling follows the shortest active interval, the file tree copies nodes while sorting and clears its settle timer, and detail shortcuts skip unindexed rows.
+- 弹窗自动补全字段不再多渲染一个普通输入框，标签联想显示分类，搜索从 URL 还原时只发一次请求并正确渲染 OR 分组，导航角标改为一次 stats 请求，降级轮询取最短活跃间隔，文件树排序时复制节点并在销毁时清理落位定时器，详情页快捷键跳过未索引行。
+
+### Changed / 变更
+
+- Utility classes live in `@layer utilities`, `--tree-row-h` is explicit for the tree and the compact directory sidebar, dead CSS/animations are removed, and the unused config CRUD routes are gone.
+- 工具类迁入 `@layer utilities`，文件树与紧凑目录侧栏显式定义 `--tree-row-h`，删除死 CSS/动画，并下线未使用的配置 CRUD 路由。
+
 ## [6.7.5] - 2026-12-03
 
 ### Changed / 变更

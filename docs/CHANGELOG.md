@@ -2,6 +2,18 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [0.17.12] - 2026-12-03
+
+### Fixed / 修复
+
+- UTF-8 directory paths match at rune boundaries, Ollama keeps two-stage JSON mode off in the text-only phase, an explicit empty tag parent promotes a child to root, search conditions reject invalid type/operator pairs and empty groups, `ExpandDir` stays inside the workspace, and the CLI no longer panics on unknown files or truncated UTF-8.
+- 中文目录路径按 rune 边界匹配，Ollama 两阶段在纯文本阶段不再强制 JSON，显式空父级会把子标签提升为根标签，搜索条件拒绝非法类型/操作符组合与空条件组，`ExpandDir` 限制在工作区内，CLI 不再因未知文件或 UTF-8 截断 panic。
+
+### Changed / 变更
+
+- AI settings are read in one batch, file status queries and pending counts are scoped to the requested file IDs, tag matching reads the library once per task, refine prompts render the library once per run, and WebUI stats use count-only queries instead of loading full rows.
+- AI 配置改为一次批量读取，文件状态与待审计数按请求的文件 ID 收窄，标签匹配每个任务只读一次标签库，整理提示词每次运行只渲染一次标签库，WebUI 统计改用纯计数查询而不再加载整表。
+
 ## [0.17.11] - 2026-12-03
 
 ### Changed / 变更
