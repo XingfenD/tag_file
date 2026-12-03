@@ -66,3 +66,15 @@ test('the flat-view edit modal prefills the description from desc', () => {
   const field = shown.fields.find((f) => f.name === 'description');
   assert.equal(field.value, '已有描述');
 });
+
+// 平铺视图的 refresh 只拿当前页，父标签联想必须用整份索引，否则新增/改名后
+// 还会弹出上一版树里的旧标签。
+test('flat view autocomplete prefers the full tag index over the stale tree', () => {
+  const { obj } = loadTagPage();
+  obj.tree = [node(1, 1)];
+  obj.tagIndex = [{ id: 9, name: 't9', path: 't9', cat: 'B', cid: 2 }];
+
+  const tags = obj.allTags();
+  assert.deepEqual(tags.map((t) => t.id), [9]);
+  assert.deepEqual(obj.parentTagChoices().map((t) => t.id), [9]);
+});

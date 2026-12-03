@@ -128,9 +128,15 @@ func (s *Service) SearchFilesWithTags(keyword string) ([]FileWithTags, error) {
 		}
 	}
 
+	valuesByFile, err := s.tagGroupRepo.FileTagValuesBatch(fileIDs)
+	if err != nil {
+		log.Printf("[file] SearchFilesWithTags: batch tag values: %v", err)
+		valuesByFile = nil
+	}
+
 	result := make([]FileWithTags, len(files))
 	for i, f := range files {
-		result[i] = FileWithTags{File: f}
+		result[i] = FileWithTags{File: f, ValMap: valuesByFile[f.FileID]}
 		if gid, ok := fileGroupMap[f.FileID]; ok {
 			result[i].Tags = tagsByGroup[gid]
 		}

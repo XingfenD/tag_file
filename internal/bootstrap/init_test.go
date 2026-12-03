@@ -185,3 +185,48 @@ func TestInitDBAt_MissingDBFileWithOldVersionDoesNotFailBackup(t *testing.T) {
 		t.Errorf("core_version = %q, want %s", version, constant.CoreVersion)
 	}
 }
+
+// WAL 模式下最近的提交可能还在 -wal 里；备份必须带上 sidecar，否则恢复出来的
+// 库会缺数据。
+func TestBackupDBIfNeeded_CarriesWALSidecar(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "tagfile.db")
+
+	db, err := InitDBAt(dbPath)
+	if err != nil {
+		t.Fatalf("InitDBAt: %v", err)
+	}
+	closeTestDB(t, db)
+
+	// backupDBIfNeeded only copies files, so a stand-in for the sidecar is
+	// enough: what is asserted is that it lands next to the backup.
+	walPath := dbPath + "-wal"
+	if err := os.WriteFile(walPath, []byte("wal-frames"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "core_version"), []byte("0.0.1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := backupDBIfNeeded(dbPath); err != nil {
+		t.Fatalf("backupDBIfNeeded: %v", err)
+	}
+
+	matches, _ := filepath.Glob(filepath.Join(dir, "tagfile.db.bak.0.0.1-"+constant.CoreVersion+".*"))
+	var backup string
+	for _, m := range matches {
+		if !strings.HasSuffix(m, "-wal") && !strings.HasSuffix(m, "-shm") {
+			backup = m
+		}
+	}
+	if backup == "" {
+		t.Fatalf("backup files = %v, want one database backup", matches)
+	}
+	got, err := os.ReadFile(backup + "-wal")
+	if err != nil {
+		t.Fatalf("backup has no -wal sidecar: %v", err)
+	}
+	if string(got) != "wal-frames" {
+		t.Errorf("-wal content = %q, want %q", got, "wal-frames")
+	}
+}

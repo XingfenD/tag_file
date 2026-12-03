@@ -2,6 +2,8 @@ package config_test
 
 import (
 	"errors"
+	"maps"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -194,6 +196,25 @@ func TestSetGroupStrictAllOrNothing(t *testing.T) {
 	}
 	if got := rowValue(t, db, "ai_frame_interval"); got != "1" {
 		t.Fatalf("整组失败后 ai_frame_interval 应保持首次值，实际为 %q", got)
+	}
+}
+
+// TestSetGroupLeavesCallerMapUntouched pins that a failed save is a no-op for
+// the caller too: SetGroup drops secret placeholders before validating, and
+// that must happen on its own copy, not on the map the HTTP layer handed in.
+func TestSetGroupLeavesCallerMapUntouched(t *testing.T) {
+	svc, _ := newTestService(t)
+
+	values := aiGroupLegal()
+	values["ai_openai_api_key"] = ""
+	values["ai_max_frames"] = "201"
+	before := maps.Clone(values)
+
+	if err := svc.SetGroup("ai", values); err == nil {
+		t.Fatalf("含非法值的 SetGroup 应返回错误")
+	}
+	if !reflect.DeepEqual(values, before) {
+		t.Errorf("失败后调用方 map 被改动:\n got  %v\n want %v", values, before)
 	}
 }
 

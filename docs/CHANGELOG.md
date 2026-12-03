@@ -6,6 +6,12 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Fixed / 修复
 
+- Parent-tag search re-renders its suggestion list, a second worker start is a no-op, refine runs publish their pending state over SSE and name the full failed frame range, per-group tag reads dedupe tags, `SetGroup` never mutates the caller's map, file search fills each tag's values, and the CLI export closes (or removes) its file before returning.
+- 父标签搜索重新渲染候选列表，重复启动 worker 变为空操作，整理阶段实时推送 pending 状态并按完整帧区间报错，按组读取标签去重，`SetGroup` 不再改动调用方 map，文件搜索补全标签值，CLI 导出返回前关闭文件（失败则删除）。
+
+- Tiny images hash deterministically instead of producing NaN, the second extraction pass reports caller deadlines and cancellations, a timeout cap below the floor is clamped up, empty exclusive integer ranges are rejected, and the pre-migration backup copies `-wal`/`-shm` sidecars.
+- 极小图片哈希不再产生 NaN，第二次抽帧区分调用方超时与取消，低于下限的超时上限被抬平，拒绝端点相等且含开区间的整数约束，迁移前备份同时复制 `-wal`/`-shm`。
+
 - UTF-8 directory paths match at rune boundaries, Ollama omits forced JSON during stage-1 vision recognition when two-stage refine is enabled, search conditions reject invalid type/operator pairs and empty groups, `ExpandDir` stays inside the workspace, the CLI `tag list` preloads its category column, and the CLI no longer panics on unknown files or truncated UTF-8.
 - 中文目录路径按 rune 边界匹配，开启两阶段整理时 Ollama 在阶段一识图不再强制 JSON（阶段二纯文本整理仍强制 JSON），搜索条件拒绝非法类型/操作符组合与空条件组，`ExpandDir` 限制在工作区内，CLI `tag list` 预加载分类列，CLI 不再因未知文件或 UTF-8 截断 panic。
 

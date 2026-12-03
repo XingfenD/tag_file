@@ -217,7 +217,10 @@ func (s *Service) refineBatch(ctx context.Context, client VisionClient, library 
 func (s *Service) markRefinePending(task *model.AITask) {
 	if err := s.aiRepo.UpdateTask(task).SetRefineStatus(RefinePending).Exec(); err != nil {
 		log.Printf("[ai] 任务 %d 整理状态置 pending 时写库出错: %v", task.TaskID, err)
+		return
 	}
+	// 阶段二可能长时间只跑前端不可见的文本整理，状态变化要立刻推送。
+	s.notifyChange()
 }
 
 // failRefine writes stage two's own terminal RefineStatus before handing the
@@ -246,12 +249,10 @@ func (s *Service) finalizeSuggestions(task *model.AITask, merged []RawTag, lost 
 			frameIndexList(lost.indexes()), len(lost), frameCount, lost.firstErr()))
 	}
 	for _, batch := range lostBatches {
-		span := []int{batch.first, batch.last}
-		if batch.first == batch.last {
-			span = []int{batch.first}
-		}
-		notes = append(notes, fmt.Sprintf("第 %s 帧整理失败(%d/%d), 首条原因: %v",
-			frameIndexList(span), batch.failed, batch.total, batch.err))
+		// A batch is a contiguous frame span, so it collapses to「21-30」rather
+		// than listing only its two endpoints.
+		notes = append(notes, fmt.Sprintf("第 %s 帧整理失败(%d/%d 批), 首条原因: %v",
+			frameIndexSpan(batch.first, batch.last), batch.failed, batch.total, batch.err))
 	}
 
 	// Bound the set before the expensive work, on the merged (cross-frame)

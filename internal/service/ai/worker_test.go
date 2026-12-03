@@ -850,6 +850,41 @@ func TestWorker_StartStopStart(t *testing.T) {
 	svc.StopWorker()
 }
 
+// TestWorker_SecondStartDoesNotLeak pins the single-run guarantee: a second
+// StartWorker while one is live must not spawn a goroutine that outlives the
+// StopWorker. The proof is a queued row that stays queued after stop — a
+// leaked worker would pick it up.
+func TestWorker_SecondStartDoesNotLeak(t *testing.T) {
+	workerFixture(t)
+	seedTagLibrary(t)
+
+	svc := newAISvc()
+	defer svc.StopWorker()
+	svc.Extractor = fakeExtractor{}
+	client := &fakeClient{out: matchedJSON}
+	svc.Client = client
+
+	svc.StartWorker()
+	svc.StartWorker()
+	svc.StopWorker()
+
+	queued := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
+	if _, err := svc.EnqueuePaths([]string{"a.jpg"}, false); err != nil {
+		t.Fatalf("EnqueuePaths: %v", err)
+	}
+
+	deadline := time.Now().Add(300 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		if got := newestTask(t, queued.FileID); got.Status != ai.TaskQueued {
+			t.Fatalf("关停后的任务变成 %q, want %q (第二次 StartWorker 泄漏了 goroutine)", got.Status, ai.TaskQueued)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got := client.callCount(); got != 0 {
+		t.Errorf("模型被调用 %d 次, want 0 (关停后不该有活的 worker)", got)
+	}
+}
+
 // TestWorker_RebuildsClientFromSettingsPerTask exercises the one branch every
 // production task takes and no other test did: svc.Client stays nil, so
 // recognize builds the Ollama client from the current Settings() per task. The

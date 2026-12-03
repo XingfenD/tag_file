@@ -48,6 +48,12 @@ func DHash(img image.Image) uint64 {
 					count++
 				}
 			}
+			// An image smaller than the 8x8 grid leaves some cells with no
+			// pixels; a zero keeps the comparison deterministic instead of
+			// dividing by zero into NaN.
+			if count == 0 {
+				continue
+			}
 			level[y][x] = sum / float64(count)
 		}
 	}

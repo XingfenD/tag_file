@@ -133,6 +133,11 @@ func (o ExtractOptions) withDefaults() ExtractOptions {
 	if o.TimeoutCap <= 0 {
 		o.TimeoutCap = DefaultTimeoutCap
 	}
+	// A cap below the floor would let a long video run shorter than a short
+	// one; the floor wins so the ceiling never contradicts it.
+	if o.TimeoutCap < o.TimeoutFloor {
+		o.TimeoutCap = o.TimeoutFloor
+	}
 	if o.ProbeTimeout <= 0 {
 		o.ProbeTimeout = DefaultProbeTimeout
 	}

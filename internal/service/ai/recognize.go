@@ -275,3 +275,13 @@ func frameIndexList(indexes []int) string {
 	}
 	return strings.Join(parts, "、")
 }
+
+// frameIndexSpan names a contiguous 1-based frame range. The dash says "all of
+// these"; frameIndexList would name only the two endpoints and read as though
+// just those two frames failed.
+func frameIndexSpan(first, last int) string {
+	if first == last {
+		return strconv.Itoa(first)
+	}
+	return strconv.Itoa(first) + "-" + strconv.Itoa(last)
+}

@@ -74,7 +74,8 @@ func (r *Repository) FindDefaultGroupsBatch(fileIDs []uint) ([]DefaultGroupPair,
 }
 
 // TagsByGroupIDs loads tags for multiple groups in a single query.
-// Returns map[groupID] -> []Tag.
+// Returns map[groupID] -> []Tag. A tag applied with several values appears
+// once per group: the association rows differ, the tag does not.
 func (r *Repository) TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, error) {
 	if len(groupIDs) == 0 {
 		return nil, nil
@@ -88,6 +89,7 @@ func (r *Repository) TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, erro
 		Select("tag_group_tags.group_id, tags.*").
 		Joins("JOIN tag_group_tags ON tag_group_tags.tag_id = tags.tag_id").
 		Where("tag_group_tags.group_id IN (?)", groupIDs).
+		Group("tag_group_tags.group_id, tags.tag_id").
 		Preload("Category").
 		Find(&rows).Error
 	if err != nil {

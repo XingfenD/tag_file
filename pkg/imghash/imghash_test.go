@@ -309,3 +309,25 @@ func TestDHashAndHamming(t *testing.T) {
 		t.Errorf("Hamming(a,a) = %d, want 0", d)
 	}
 }
+
+// TestDHash_TinyImageIsDeterministic pins that an image smaller than the 8x8
+// grid — where some cells contain no pixels — still hashes to a stable value
+// instead of computing 0/0 into NaN and producing a random bit pattern.
+func TestDHash_TinyImageIsDeterministic(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 4, 3))
+	for y := 0; y < 3; y++ {
+		for x := 0; x < 4; x++ {
+			img.Set(x, y, color.RGBA{R: uint8(x * 40), G: uint8(y * 60), B: 90, A: 255})
+		}
+	}
+
+	first := imghash.DHash(img)
+	for i := 0; i < 5; i++ {
+		if again := imghash.DHash(img); again != first {
+			t.Fatalf("同一个 4x3 图的哈希不稳定: %016x != %016x", again, first)
+		}
+	}
+	if d := imghash.Hamming(first, first); d != 0 {
+		t.Errorf("Hamming(first,first) = %d, want 0", d)
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/XingfenD/tag_file/pkg/imghash"
 )
@@ -49,24 +50,7 @@ func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts Ex
 
 	times, err := candidateTimes(ctx, videoPath, adaptiveInterval(opts.IntervalSeconds, duration, opts.MaxFrames, opts.CandidateMultiplier), opts)
 	if err != nil {
-		// The caller deadline is checked first, since the derived context
-		// reports its parent's DeadlineExceeded too; the wrap keeps errors.Is
-		// naming the deadline that fired. Everything else candidateTimes
-		// produced is already a StageError. The deadline branches pass no
-		// stderr: a killed -loglevel info run prints mostly progress noise.
-		if callerErr := callerCtx.Err(); errors.Is(callerErr, context.DeadlineExceeded) {
-			return nil, fmt.Errorf("videoframe: caller deadline: %w", callerErr)
-		}
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, &TimeoutError{Limit: limit, Err: ctx.Err()}
-		}
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			// Cancellation, not a timeout: the wrap keeps errors.Is seeing
-			// context.Canceled, which lets the caller tell a cancelled task
-			// apart from a broken video.
-			return nil, fmt.Errorf("videoframe: extraction canceled: %w", ctxErr)
-		}
-		return nil, err
+		return nil, extractCause(callerCtx, ctx, limit, err)
 	}
 
 	// Spend the candidate budget over the whole video: when the scan produced
@@ -112,13 +96,13 @@ func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts Ex
 		)
 		cmd.Stderr = &stderr
 		if runErr := cmd.Run(); runErr != nil {
-			return nil, &StageError{
+			return nil, extractCause(callerCtx, ctx, limit, &StageError{
 				Stage:     StageExtract,
 				Frame:     i + 1,
 				Timestamp: ts,
 				Err:       runErr,
 				Stderr:    strings.TrimSpace(stderr.String()),
-			}
+			})
 		}
 		// Exit 0 with no usable file means the seek ran off the end of the
 		// stream or the encoder produced nothing; stat is the check.
@@ -145,6 +129,28 @@ func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts Ex
 	}
 
 	return &ExtractedFrames{Paths: paths, dir: tmpDir}, nil
+}
+
+// extractCause names the reason a pass died before blaming ffmpeg. The caller's
+// deadline is checked first because the derived context reports its parent's
+// DeadlineExceeded too, and a caller-supplied deadline must not be reported as
+// the internal limit. Everything else a pass produced is already a StageError;
+// a killed -loglevel info run prints mostly progress noise, so the deadline and
+// cancellation branches pass no stderr.
+func extractCause(callerCtx, ctx context.Context, limit time.Duration, err error) error {
+	if callerErr := callerCtx.Err(); errors.Is(callerErr, context.DeadlineExceeded) {
+		return fmt.Errorf("videoframe: caller deadline: %w", callerErr)
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return &TimeoutError{Limit: limit, Err: ctx.Err()}
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		// Cancellation, not a timeout: the wrap keeps errors.Is seeing
+		// context.Canceled, which lets the caller tell a cancelled task
+		// apart from a broken video.
+		return fmt.Errorf("videoframe: extraction canceled: %w", ctxErr)
+	}
+	return err
 }
 
 // candidateTimes runs the first ffmpeg pass — a full decode that writes no

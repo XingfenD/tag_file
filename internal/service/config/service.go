@@ -71,14 +71,21 @@ func (s *Service) SetGroup(group string, values map[string]string) error {
 		return fmt.Errorf("未知配置分组 '%s'", group)
 	}
 
+	// Work on a copy: validation may fail, and a failed save must leave the
+	// caller's map exactly as it was.
+	vals := make(map[string]string, len(values))
+	for k, v := range values {
+		vals[k] = v
+	}
+
 	verrs := ValidationErrors{}
 	known := make(map[string]struct{}, len(block.InputBoxDescriptorList))
 	for _, f := range block.InputBoxDescriptorList {
 		known[f.Key] = struct{}{}
-		value, ok := values[f.Key]
+		value, ok := vals[f.Key]
 		if f.IsSecret() && (!ok || value == "") {
 			// 空密钥绝不进 SetMany：显式提交的空串只是客户端占位，不是「清空」指令。
-			delete(values, f.Key)
+			delete(vals, f.Key)
 			continue
 		}
 		if !ok {
@@ -89,7 +96,7 @@ func (s *Service) SetGroup(group string, values map[string]string) error {
 			verrs[f.Key] = err.Error()
 		}
 	}
-	for key := range values {
+	for key := range vals {
 		if _, ok := known[key]; !ok {
 			verrs[key] = "不属于该分组"
 		}
@@ -97,7 +104,7 @@ func (s *Service) SetGroup(group string, values map[string]string) error {
 	if len(verrs) > 0 {
 		return verrs
 	}
-	return s.configRepo.SetMany(values)
+	return s.configRepo.SetMany(vals)
 }
 
 // Find returns the config row, or (nil, nil) when the key is absent. Callers

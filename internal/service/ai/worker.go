@@ -52,10 +52,17 @@ func newWorkerCore() *workerCore {
 
 // StartWorker runs the restart sweep and launches the single recognition
 // goroutine. One Service runs one worker at a time: start→stop→start is
-// supported, but starting again without stopping leaks the older goroutine —
-// keeping one live run per Service is the caller's job. The sweep runs before
-// the goroutine so a claimed task can never meet a row a dead process owns.
+// supported, and a second StartWorker while one is live is a no-op rather than
+// a leaked goroutine. The sweep runs before the goroutine so a claimed task can
+// never meet a row a dead process owns.
 func (s *Service) StartWorker() {
+	s.w.workerMu.Lock()
+	running := s.w.run != nil
+	s.w.workerMu.Unlock()
+	if running {
+		return
+	}
+
 	if _, err := s.aiRepo.FailRunning(restartInterruptReason); err != nil {
 		// A failed sweep must not cost this process its queue: the stale rows
 		// stay "running" (visible, retryable by hand) and consumption continues.
@@ -64,6 +71,10 @@ func (s *Service) StartWorker() {
 
 	run := &workerRun{stop: make(chan struct{}), done: make(chan struct{})}
 	s.w.workerMu.Lock()
+	if s.w.run != nil {
+		s.w.workerMu.Unlock()
+		return
+	}
 	s.w.run = run
 	s.w.workerMu.Unlock()
 	go s.runWorker(run)
@@ -86,6 +97,14 @@ func (s *Service) StopWorker() {
 	}
 	run.stopOnce.Do(func() { close(run.stop) })
 	<-run.done
+
+	// Clearing under the lock makes the next StartWorker see a free slot
+	// while a concurrent second StartWorker still sees the live run.
+	s.w.workerMu.Lock()
+	if s.w.run == run {
+		s.w.run = nil
+	}
+	s.w.workerMu.Unlock()
 }
 
 // runWorker is the concurrency story: one goroutine, one task at a time, in

@@ -34,3 +34,17 @@ func TestFileDetailRejectsInvalidPage(t *testing.T) {
 		}
 	}
 }
+
+// An unparseable group id must not silently fall back to the first group: the
+// response would claim a group the client never asked for.
+func TestFileDetailRejectsInvalidGroupID(t *testing.T) {
+	r := newTestEngine(t)
+	seedFixture(t, "a.txt")
+
+	for _, groupID := range []string{"abc", "0", "-1"} {
+		code, out := doRequest(t, r, "GET", "/api/files/detail/a.txt?group_id="+groupID, "")
+		if code != 400 || out["ok"] != false {
+			t.Errorf("group_id=%s: got %d %v, want 400 ok=false", groupID, code, out)
+		}
+	}
+}

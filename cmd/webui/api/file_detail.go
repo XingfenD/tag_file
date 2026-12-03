@@ -138,7 +138,11 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	selectedGroupID, _ := optionalUintQuery(c, "group_id")
+	selectedGroupID, ok := optionalUintQuery(c, "group_id")
+	if !ok {
+		respondErr(c, "无效的标签组 ID")
+		return
+	}
 	if selectedGroupID == 0 && len(groupsWithCounts) > 0 {
 		selectedGroupID = groupsWithCounts[0].Group.GroupID
 	}

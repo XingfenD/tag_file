@@ -14,6 +14,8 @@ document.addEventListener('alpine:init', function() {
       categories: [],
       tree: [],
       flatItems: [],
+      /* 平铺视图的整份标签索引：分页的 flatItems 只有当前页，父标签联想不能用它。 */
+      tagIndex: [],
       pagination: {},
       /* 侧栏计数来自未过滤的树，避免选中分类后其他分类被过滤结果清零。 */
       sideCounts: {},
@@ -36,6 +38,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       allTags: function() {
+        if (this.tagIndex.length > 0) return this.tagIndex;
         var result = [];
         var self = this;
         (function walk(items) {
@@ -105,6 +108,7 @@ document.addEventListener('alpine:init', function() {
           'delete': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.deleteTag(n.id, n.name); }
         });
         this.$watch('tree', () => this.afterTreeRender());
+        this.$watch('collapsed', () => this.afterTreeRender());
         this.$watch('valuesMap', () => this.afterTreeRender());
         this.loadInitial();
       },
@@ -183,6 +187,7 @@ document.addEventListener('alpine:init', function() {
           if (data.view === 'tree') {
             if (!this.category && !this.query) this.updateSideCounts(data.tree || []);
             else this.reloadSideCounts();
+            this.tagIndex = [];
             this.tree = data.tree || [];
             this.flatItems = [];
             if (!this._initialized) {
@@ -194,11 +199,24 @@ document.addEventListener('alpine:init', function() {
             if (last) { this.page = last; return this.refresh(); }
             this.flatItems = data.items || [];
             this.pagination = data.pagination || {};
+            await this.loadTagIndex();
           }
           await this.loadValues();
         } catch (err) {
           console.error(err);
           this.error = '网络请求失败';
+        }
+      },
+
+      /* 平铺视图整份索引：编/删/改后 refresh 会重拉，父标签联想因此不会用旧树。 */
+      loadTagIndex: async function() {
+        try {
+          var data = await API.get('/api/tags?all=1');
+          this.tagIndex = ((data && data.items) || []).map(function(t) {
+            return { name: t.name, path: t.path, cat: t.category, cid: t.cid, id: t.id };
+          });
+        } catch (e) {
+          this.tagIndex = [];
         }
       },
 
@@ -329,9 +347,14 @@ document.addEventListener('alpine:init', function() {
       /* ── SortableJS drag engine (track-only: never mutate DOM, we decide) ── */
       initSortable: function() {
         var self = this;
+        // x-html 换掉整棵子树后，旧容器已脱离文档；不销毁就会留下监听旧 DOM 的实例。
+        if (this._sortables) {
+          this._sortables.forEach(function(s) { if (!s.el.isConnected) s.destroy(); });
+        }
+        this._sortables = [];
         var lists = this.$el.querySelectorAll('#tag-list-wrap ul');
         lists.forEach(function(ul) {
-          if (ul._sortable) return;
+          if (ul._sortable) { self._sortables.push(ul._sortable); return; }
           ul._sortable = new Sortable(ul, {
             draggable: '.tag-tree-node',
             filter: '.tree-actions, button, a',
@@ -341,6 +364,7 @@ document.addEventListener('alpine:init', function() {
             onMove: function() { return false; },
             onEnd: function(evt) { self.onDragEnd(evt); }
           });
+          self._sortables.push(ul._sortable);
         });
       },
 

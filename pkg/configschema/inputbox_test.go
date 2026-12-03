@@ -34,6 +34,16 @@ func TestValidateDescriptor(t *testing.T) {
 			Container:  ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{IntConstraint: &IntConstraintDescriptor{Min: Ptr(9.0), Max: Ptr(1.0)}},
 		}, false, ""},
+		{"Min 等于 Max 且开区间", InputBoxDescriptor{
+			ValueType:  ValueInt,
+			Container:  ContainerSingle,
+			Constraint: InputBoxConstraintDescriptor{IntConstraint: &IntConstraintDescriptor{Min: Ptr(1.0), Max: Ptr(1.0), MinExclusive: true}},
+		}, false, ""},
+		{"Min 等于 Max 且闭区间", InputBoxDescriptor{
+			ValueType:  ValueInt,
+			Container:  ContainerSingle,
+			Constraint: InputBoxConstraintDescriptor{IntConstraint: &IntConstraintDescriptor{Min: Ptr(1.0), Max: Ptr(1.0)}},
+		}, true, ""},
 		{"未知字符串格式", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerSingle,

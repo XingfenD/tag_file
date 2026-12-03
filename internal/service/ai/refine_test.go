@@ -470,8 +470,8 @@ func TestRecognize_OnModeChunkPartialFailure(t *testing.T) {
 		t.Fatalf("待审建议 %d 条, want 2 (第 1 批照常入库)", len(suggestions))
 	}
 	task := newestTask(t, movie.FileID)
-	if !strings.Contains(task.Error, "第 21、30 帧整理失败(1/2), 首条原因: 整理端点超时") {
-		t.Errorf("Error = %q, want 写明第 2 批(帧 21、30)整理失败(1/2)及原因", task.Error)
+	if !strings.Contains(task.Error, "第 21-30 帧整理失败(1/2 批), 首条原因: 整理端点超时") {
+		t.Errorf("Error = %q, want 写明第 2 批(帧 21-30)整理失败(1/2 批)及原因", task.Error)
 	}
 	if task.RefineStatus != ai.RefineDone {
 		t.Errorf("RefineStatus = %q, want %q (部分成功仍是完成)", task.RefineStatus, ai.RefineDone)

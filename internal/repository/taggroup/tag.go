@@ -66,6 +66,28 @@ func (r *Repository) GetAllFileTagValues(fileID uint) (map[uint][]string, error)
 	return m, nil
 }
 
+// FileTagValuesBatch loads the per-tag values of many files in one query, so a
+// search listing does not issue one query per row.
+func (r *Repository) FileTagValuesBatch(fileIDs []uint) (map[uint]map[uint][]string, error) {
+	if len(fileIDs) == 0 {
+		return nil, nil
+	}
+	var fts []model.TagGroupTag
+	if err := r.db.Where("file_id IN (?) AND tag_value != ''", fileIDs).Find(&fts).Error; err != nil {
+		return nil, err
+	}
+	m := make(map[uint]map[uint][]string, len(fileIDs))
+	for _, ft := range fts {
+		byTag := m[ft.FileID]
+		if byTag == nil {
+			byTag = make(map[uint][]string)
+			m[ft.FileID] = byTag
+		}
+		byTag[ft.TagID] = append(byTag[ft.TagID], ft.TagValue)
+	}
+	return m, nil
+}
+
 func (r *Repository) RemoveTag(groupID uint, tagID uint, tagValue string) error {
 	return r.db.Where("group_id = ? AND tag_id = ? AND tag_value = ?", groupID, tagID, tagValue).Delete(&model.TagGroupTag{}).Error
 }
