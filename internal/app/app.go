@@ -19,6 +19,7 @@ import (
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
+	repoExport "github.com/XingfenD/tag_file/internal/repository/export"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoSearch "github.com/XingfenD/tag_file/internal/repository/search"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
@@ -75,10 +76,10 @@ func New(db *gorm.DB, opts ...Option) *App {
 
 	configS := configSvc.NewService(configRepo, reg)
 	categoryS := categorySvc.NewService(categoryRepo)
-	tagS := tagSvc.NewService(tagRepo, categoryRepo)
-	fileS := fileSvc.NewService(fileRepo, tagRepo, configRepo, tagGroupRepo, o.workspaceRoot, o.metaDir)
-	searchS := searchSvc.NewService(searchRepo, tagRepo, tagGroupRepo)
-	exportS := exportSvc.NewService(db)
+	tagS := tagSvc.NewService(tagRepo, categoryS)
+	fileS := fileSvc.NewService(fileRepo, tagRepo, configS, tagGroupRepo, o.workspaceRoot, o.metaDir)
+	searchS := searchSvc.NewService(searchRepo, tagS, tagGroupRepo)
+	exportS := exportSvc.NewService(repoExport.NewRepository(db))
 	aiS := ai.NewService(aiRepo, fileS, tagS, categoryS, configS)
 
 	return &App{

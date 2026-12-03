@@ -9,16 +9,16 @@ import (
 	"regexp"
 	"strings"
 
-	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
+	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 )
 
 type Service struct {
 	fileRepo     *repoFile.Repository
 	tagRepo      *repoTag.Repository
-	configRepo   *repoConfig.Repository
+	configSvc    *configSvc.Service
 	tagGroupRepo *repoTagGroup.Repository
 
 	// workspaceRoot is the directory stored file_path values are relative to;
@@ -31,7 +31,7 @@ type Service struct {
 func NewService(
 	fileRepo *repoFile.Repository,
 	tagRepo *repoTag.Repository,
-	configRepo *repoConfig.Repository,
+	configSvc *configSvc.Service,
 	tagGroupRepo *repoTagGroup.Repository,
 	workspaceRoot string,
 	metaDir string,
@@ -49,7 +49,7 @@ func NewService(
 	return &Service{
 		fileRepo:      fileRepo,
 		tagRepo:       tagRepo,
-		configRepo:    configRepo,
+		configSvc:     configSvc,
 		tagGroupRepo:  tagGroupRepo,
 		workspaceRoot: workspaceRoot,
 		metaDir:       metaDir,
@@ -69,7 +69,7 @@ func (s *Service) ResolveAbsPath(storedPath string) string {
 }
 
 func (s *Service) loadExcludePatterns() ([]*regexp.Regexp, error) {
-	cfg, err := s.configRepo.Get("scan_exclude")
+	cfg, err := s.configSvc.Get("scan_exclude")
 	if err != nil {
 		log.Printf("[file] loadExcludePatterns: get config: %v", err)
 		return nil, nil

@@ -6,20 +6,20 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoSearch "github.com/XingfenD/tag_file/internal/repository/search"
-	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
+	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 )
 
 type Service struct {
 	searchRepo   *repoSearch.Repository
-	tagRepo      *repoTag.Repository
+	tagSvc       *tagSvc.Service
 	tagGroupRepo *repoTagGroup.Repository
 }
 
-func NewService(searchRepo *repoSearch.Repository, tagRepo *repoTag.Repository, tagGroupRepo *repoTagGroup.Repository) *Service {
+func NewService(searchRepo *repoSearch.Repository, tagSvc *tagSvc.Service, tagGroupRepo *repoTagGroup.Repository) *Service {
 	return &Service{
 		searchRepo:   searchRepo,
-		tagRepo:      tagRepo,
+		tagSvc:       tagSvc,
 		tagGroupRepo: tagGroupRepo,
 	}
 }
@@ -152,18 +152,7 @@ func (s *Service) resolveGroup(logic string, conditions []SearchCondition) (repo
 // resolveLeafTagIDs resolves one tag name with its descendants. An unknown name
 // returns nil without error so the repository maps it to a constant clause.
 func (s *Service) resolveLeafTagIDs(tagName string) ([]uint, error) {
-	tags, err := s.tagRepo.FindByNames([]string{tagName})
-	if err != nil {
-		return nil, fmt.Errorf("查询标签失败: %w", err)
-	}
-	if len(tags) == 0 {
-		return nil, nil
-	}
-	ids := make([]uint, len(tags))
-	for i, t := range tags {
-		ids[i] = t.TagID
-	}
-	return s.tagRepo.GetDescendantIDsMulti(ids)
+	return s.tagSvc.ResolveNameWithDescendants(tagName)
 }
 
 func (s *Service) resolveLeaf(c SearchCondition) (repoSearch.FilterNode, error) {

@@ -11,8 +11,10 @@ import (
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
+	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
 // loadFrames reads the media under the workspace the file service was given,
@@ -31,7 +33,7 @@ func TestLoadFramesResolvesAgainstTheWorkspace(t *testing.T) {
 	fs := fileSvc.NewService(
 		repoFile.NewRepository(db),
 		repoTag.NewRepository(db),
-		repoConfig.NewRepository(db),
+		configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry(ConfigBlock())),
 		repoTagGroup.NewRepository(db),
 		ws,
 		filepath.Join(ws, ".tagfile"),

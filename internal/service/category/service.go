@@ -7,6 +7,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
+	"gorm.io/gorm"
 )
 
 type Service struct {
@@ -15,6 +16,17 @@ type Service struct {
 
 func NewService(categoryRepo *repoCategory.Repository) *Service {
 	return &Service{categoryRepo: categoryRepo}
+}
+
+// WithTx returns the same service bound to tx, for callers that already own a
+// transaction (the tag service's review path).
+func (s *Service) WithTx(tx *gorm.DB) *Service {
+	return &Service{categoryRepo: s.categoryRepo.WithTx(tx)}
+}
+
+// FindByName returns a category by its unique name, or nil when absent.
+func (s *Service) FindByName(name string) (*model.TagCategory, error) {
+	return s.categoryRepo.Find().ByName(name).Exec()
 }
 
 func (s *Service) AddCategory(name string, description string) (*model.TagCategory, error) {

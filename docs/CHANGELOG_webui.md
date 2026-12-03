@@ -20,6 +20,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Stats and file detail handlers use count-only and direct path queries, utility classes live in `@layer utilities`, `--tree-row-h` is explicit for the tree and compact sidebar, dead CSS/animations are removed, and unused config CRUD routes are dropped.
 - 统计与文件详情接口改用纯计数与直查路径，工具类迁入 `@layer utilities`，文件树与紧凑侧栏显式定义 `--tree-row-h`，清理死 CSS/动画，并下线未使用的配置 CRUD 路由。
 
+- Uploads, playable-video classification, suggestion packing and config schema projection move from HTTP handlers into the file/AI/config services and `pkg/mediamime`.
+- 上传落盘、可播视频判定、建议装箱与配置 Schema 投影从 HTTP Handler 下沉到 file/AI/config 服务与 `pkg/mediamime`。
+
 ## [6.7.5] - 2026-12-03
 
 ### Changed / 变更

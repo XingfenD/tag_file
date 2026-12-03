@@ -48,18 +48,19 @@ func newPromptCategorySvc() *categorySvc.Service {
 }
 
 func newPromptTagSvc() *tagSvc.Service {
-	return tagSvc.NewService(repoTag.NewRepository(promptTestDB), repoCategory.NewRepository(promptTestDB))
+	return tagSvc.NewService(repoTag.NewRepository(promptTestDB), newPromptCategorySvc())
 }
 
 // newPromptSvc wires a fresh Service against promptTestDB.
 func newPromptSvc() *Service {
 	db := promptTestDB
+	configS := configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry(ConfigBlock()))
 	return NewService(
 		repoAI.NewRepository(db),
-		fileSvc.NewService(repoFile.NewRepository(db), repoTag.NewRepository(db), repoConfig.NewRepository(db), repoTagGroup.NewRepository(db), "", ""),
+		fileSvc.NewService(repoFile.NewRepository(db), repoTag.NewRepository(db), configS, repoTagGroup.NewRepository(db), "", ""),
 		newPromptTagSvc(),
 		newPromptCategorySvc(),
-		configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry(ConfigBlock())),
+		configS,
 	)
 }
 

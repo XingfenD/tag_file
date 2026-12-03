@@ -17,6 +17,12 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 - SQLite disk databases enable WAL mode, AI settings/statuses/tag matching/refine prompts and count queries eliminate N+1 and full-table scans, search SQL translation moves into `internal/repository/search`, `taggroup.Service` is retired onto `file.Service`, and `configschema.Validate` validates typed descriptors directly.
 - SQLite 磁盘库启用 WAL 模式，AI 配置/状态/标签匹配/整理提示词与计数查询消除 N+1 与全表扫描，搜索 SQL 拼装下沉至 `internal/repository/search`，`taggroup.Service` 收口到 `file.Service` 并下线，`configschema.Validate` 直接按强类型描述符校验。
 
+- `pkg/storage` keeps no global database handle, bootstrap records `core_version` only after a successful migrate, and config blocks are assembled through an explicit registry instead of package `init`.
+- `pkg/storage` 不再持有全局数据库句柄，bootstrap 只在迁移成功后写入 `core_version`，配置块改由显式注册表装配而非包 `init`。
+
+- Migration markers move into `internal/repository/migration` with a `(nil, nil)` not-found contract for tag groups, export SQL moves into `internal/repository/export`, and file/tag/search services depend on sibling services instead of their repositories.
+- 数据迁移标记下沉至 `internal/repository/migration`，标签组查询统一按 `(nil, nil)` 表达未找到，导出 SQL 下沉至 `internal/repository/export`，file/tag/search 改为依赖相邻服务而非其仓储。
+
 ## [0.17.11] - 2026-12-03
 
 ### Changed / 变更

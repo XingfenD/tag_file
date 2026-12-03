@@ -5,21 +5,21 @@ import (
 	"log"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
+	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	"gorm.io/gorm"
 )
 
 type Service struct {
-	tagRepo      *repoTag.Repository
-	categoryRepo *repoCategory.Repository
+	tagRepo     *repoTag.Repository
+	categorySvc *categorySvc.Service
 }
 
-func NewService(tagRepo *repoTag.Repository, categoryRepo *repoCategory.Repository) *Service {
+func NewService(tagRepo *repoTag.Repository, categorySvc *categorySvc.Service) *Service {
 	return &Service{
-		tagRepo:      tagRepo,
-		categoryRepo: categoryRepo,
+		tagRepo:     tagRepo,
+		categorySvc: categorySvc,
 	}
 }
 
@@ -28,14 +28,14 @@ func NewService(tagRepo *repoTag.Repository, categoryRepo *repoCategory.Reposito
 func (s *Service) WithTx(tx *gorm.DB) *Service {
 	clone := *s
 	clone.tagRepo = s.tagRepo.WithTx(tx)
-	clone.categoryRepo = s.categoryRepo.WithTx(tx)
+	clone.categorySvc = s.categorySvc.WithTx(tx)
 	return &clone
 }
 
 // AddTag addresses a category by name; callers that already hold the id use
 // AddTagByCategoryID and skip the lookup.
 func (s *Service) AddTag(categoryName string, tagName string, description string, parentTagName string) (*model.Tag, error) {
-	category, err := s.categoryRepo.Find().ByName(categoryName).Exec()
+	category, err := s.categorySvc.FindByName(categoryName)
 	if err != nil {
 		log.Printf("[tag] AddTag: find category: %v", err)
 		return nil, fmt.Errorf("查询分类项失败: %w", err)
@@ -109,7 +109,7 @@ func (s *Service) ListTags(categoryName string, offset, limit int) ([]model.Tag,
 	if categoryName == "" {
 		return s.listTags(0, offset, limit, true)
 	}
-	category, err := s.categoryRepo.Find().ByName(categoryName).Exec()
+	category, err := s.categorySvc.FindByName(categoryName)
 	if err != nil {
 		log.Printf("[tag] ListTags: find category: %v", err)
 		return nil, 0, fmt.Errorf("查询分类项失败: %w", err)
@@ -295,6 +295,25 @@ func (s *Service) GetDescendantIDs(tagName string) ([]uint, error) {
 		tagIDs[i] = t.TagID
 	}
 	return s.tagRepo.GetDescendantIDsMulti(tagIDs)
+}
+
+// ResolveNameWithDescendants returns the ids of every tag named name plus its
+// descendants. An unknown name returns nil without error so search can map it
+// to a constant clause.
+func (s *Service) ResolveNameWithDescendants(name string) ([]uint, error) {
+	tags, err := s.tagRepo.FindByNames([]string{name})
+	if err != nil {
+		log.Printf("[tag] ResolveNameWithDescendants: find: %v", err)
+		return nil, fmt.Errorf("查询标签失败: %w", err)
+	}
+	if len(tags) == 0 {
+		return nil, nil
+	}
+	ids := make([]uint, len(tags))
+	for i, t := range tags {
+		ids[i] = t.TagID
+	}
+	return s.tagRepo.GetDescendantIDsMulti(ids)
 }
 
 func (s *Service) RemoveTagByID(id uint) error {
