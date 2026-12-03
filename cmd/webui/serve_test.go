@@ -76,3 +76,54 @@ func TestServeReportsListenFailureAndStopsWorker(t *testing.T) {
 		t.Error("worker was not stopped after the listener failed")
 	}
 }
+
+// A live long-poll (SSE) connection must not delay shutdown: the server's
+// BaseContext ties request contexts to the signal context, so cancelling it
+
+// A long-lived SSE handler blocks Shutdown until its request context ends.
+// Binding the server's BaseContext to ctx makes cancellation unblock it at once
+// instead of waiting out shutdownTimeout.
+func TestServe_CancelsActiveSSEOnShutdown(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	addr := ln.Addr().String()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- serve(ctx, ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			close(started)
+			<-r.Context().Done()
+		}), func() {})
+	}()
+
+	go func() {
+		resp, getErr := http.Get("http://" + addr + "/events")
+		if getErr == nil {
+			resp.Body.Close()
+		}
+	}()
+
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("handler never started")
+	}
+	cancel()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("serve = %v, want nil", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("serve did not return within 1s; an active SSE request kept Shutdown waiting")
+	}
+}
+
+// A long-lived SSE handler blocks Shutdown until its request context ends.
+// Binding the server's BaseContext to ctx makes cancellation unblock it at once

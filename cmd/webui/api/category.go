@@ -123,7 +123,11 @@ func (rt *Router) HandleRemoveCategory(c *gin.Context) {
 	}
 
 	cat, err := rt.CategorySvc.FindByID(id)
-	if err != nil || cat == nil {
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
+	if cat == nil {
 		respondNotFound(c, "分类不存在")
 		return
 	}

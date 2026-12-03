@@ -116,12 +116,8 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 	// Config
 	cfg := api.Group("/config")
 	{
-		cfg.GET("", rt.HandleListConfig)
 		cfg.GET("/schema", rt.HandleConfigSchema)
-		cfg.POST("", rt.HandleSetConfig)
 		cfg.POST("/group", rt.HandleSetConfigGroup)
-		cfg.PUT("/:key", rt.HandleUpdateConfig)
-		cfg.DELETE("/:key", rt.HandleUnsetConfig)
 	}
 
 	// AI recognition. Its own top-level group is a namespace choice, not a routing
@@ -266,9 +262,13 @@ func computePagination(total int64, page, pageSize int) Pagination {
 	}
 
 	offset := (page - 1) * pageSize
-	end := offset + pageSize
-	if end > int(total) {
-		end = int(total)
+	start, end := 0, 0
+	if total > 0 {
+		start = offset + 1
+		end = offset + pageSize
+		if end > int(total) {
+			end = int(total)
+		}
 	}
 
 	return Pagination{
@@ -280,7 +280,7 @@ func computePagination(total int64, page, pageSize int) Pagination {
 		HasNext:    page < totalPages,
 		PrevPage:   page - 1,
 		NextPage:   page + 1,
-		Start:      offset + 1,
+		Start:      start,
 		End:        end,
 	}
 }

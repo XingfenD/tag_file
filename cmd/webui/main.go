@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/XingfenD/tag_file/cmd/webui/api"
@@ -131,7 +132,15 @@ var rootCmd = &cobra.Command{
 			aiService.StopWorker()
 			return err
 		}
-		fmt.Printf("TagFile Web UI 已启动: http://localhost%s\n", addr)
+		if strings.HasPrefix(addr, ":") {
+			if strings.HasPrefix(addr, ":") {
+				fmt.Printf("TagFile Web UI 已启动: http://localhost%s\n", addr)
+			} else {
+				fmt.Printf("TagFile Web UI 已启动: http://%s\n", addr)
+			}
+		} else {
+			fmt.Printf("TagFile Web UI 已启动: http://%s\n", addr)
+		}
 
 		ctx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stopSignals()

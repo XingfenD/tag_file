@@ -326,34 +326,6 @@ func TestSetGroupRejectsRE2InvalidRegex(t *testing.T) {
 	}
 }
 
-func TestListConfigDescription(t *testing.T) {
-	r := newTestEngine(t)
-
-	// 直接写一条带 Description 的未知键。
-	if err := testDB.Create(&model.Config{
-		ConfigName:  "custom_unknown",
-		ConfigValue: "x",
-		Description: "自定义说明",
-	}).Error; err != nil {
-		t.Fatalf("write unknown key: %v", err)
-	}
-
-	_, out := doRequest(t, r, "GET", "/api/config", "")
-	found := false
-	for _, item := range listOf(out, "items") {
-		m := mapOf(item)
-		if m["key"] == "custom_unknown" {
-			found = true
-			if m["description"] != "自定义说明" {
-				t.Fatalf("custom_unknown description = %v, want 自定义说明", m["description"])
-			}
-		}
-	}
-	if !found {
-		t.Fatalf("items missing custom_unknown: %v", out)
-	}
-}
-
 func TestListConfigMasksSecret(t *testing.T) {
 	r := newTestEngine(t)
 
@@ -384,25 +356,7 @@ func TestListConfigMasksSecret(t *testing.T) {
 		t.Fatalf("write secret key: %v", err)
 	}
 
-	_, out := doRequest(t, r, "GET", "/api/config", "")
-	var item map[string]any
-	for _, it := range listOf(out, "items") {
-		if mapOf(it)["key"] == "testsecret_key" {
-			item = mapOf(it)
-			break
-		}
-	}
-	if item == nil {
-		t.Fatalf("items missing testsecret_key: %v", out)
-	}
-	if item["value"] != "" {
-		t.Fatalf("list leaked secret value: %v", item["value"])
-	}
-	if item["has_value"] != true {
-		t.Fatalf("list has_value = %v, want true", item["has_value"])
-	}
-
-	_, out = doRequest(t, r, "GET", "/api/config/schema", "")
+	_, out := doRequest(t, r, "GET", "/api/config/schema", "")
 	blk, ok := findBlock(listOf(out, "blocks"), "testsecret_group")
 	if !ok {
 		t.Fatalf("schema missing testsecret_group: %v", out)

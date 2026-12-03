@@ -42,12 +42,23 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	categoryID := uint(0)
 	categoryName := ""
 	if categoryIDStr != "" {
-		if cid, ok := optionalUintQuery(c, "category_id"); ok && cid != 0 {
+		cid, ok := optionalUintQuery(c, "category_id")
+		if !ok {
+			respondErr(c, "无效的分类ID")
+			return
+		}
+		if cid != 0 {
 			cat, err := rt.CategorySvc.FindByID(cid)
-			if err == nil && cat != nil {
-				categoryID = cat.CategoryID
-				categoryName = cat.CategoryName
+			if err != nil {
+				respondServiceErr(c, err)
+				return
 			}
+			if cat == nil {
+				respondNotFound(c, "分类不存在")
+				return
+			}
+			categoryID = cat.CategoryID
+			categoryName = cat.CategoryName
 		}
 	}
 
@@ -141,6 +152,7 @@ func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTre
 				Name: n.Tag.TagName,
 				Path: path,
 				CID:  n.Tag.CategoryID,
+				Desc: n.Tag.Description,
 			},
 		}
 		if len(n.Children) > 0 {
@@ -164,7 +176,11 @@ func (rt *Router) HandleAddTag(c *gin.Context) {
 	}
 
 	cat, err := rt.CategorySvc.FindByID(categoryID)
-	if err != nil || cat == nil {
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
+	if cat == nil {
 		respondNotFound(c, "分类不存在")
 		return
 	}
@@ -186,8 +202,7 @@ func (rt *Router) HandleUpdateTag(c *gin.Context) {
 	name := c.PostForm("tag_name")
 	desc := c.PostForm("description")
 	var parentName *string
-	if c.PostForm("parent_tag_name") != "" {
-		v := c.PostForm("parent_tag_name")
+	if v, ok := c.GetPostForm("parent_tag_name"); ok {
 		parentName = &v
 	}
 	if _, err := rt.TagSvc.UpdateTag(id, name, desc, parentName); err != nil {
@@ -206,7 +221,11 @@ func (rt *Router) HandleRemoveTag(c *gin.Context) {
 	}
 
 	tag, err := rt.TagSvc.FindByID(id)
-	if err != nil || tag == nil {
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
+	if tag == nil {
 		respondNotFound(c, "标签不存在")
 		return
 	}

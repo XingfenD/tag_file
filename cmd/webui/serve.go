@@ -18,7 +18,7 @@ const shutdownTimeout = 10 * time.Second
 // The order matters: a request must not be able to enqueue work after the
 // worker has been told to wind down.
 func serve(ctx context.Context, ln net.Listener, handler http.Handler, stopWorker func()) error {
-	srv := &http.Server{Handler: handler}
+	srv := &http.Server{Handler: handler, BaseContext: func(net.Listener) context.Context { return ctx }}
 
 	serveErr := make(chan error, 1)
 	go func() {

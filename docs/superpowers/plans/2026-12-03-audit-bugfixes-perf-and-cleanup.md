@@ -162,17 +162,17 @@
   - `computePagination(page, pageSize, total)` 在 `total == 0` 时返回 `Start: 0, End: 0`。
   - 删除前端零调用的 4 个旧路由：`GET /api/config`、`POST /api/config`、`PUT /api/config/:key`、`DELETE /api/config/:key`（仅保留 `/api/config/schema` 与 `/api/config/group`）。
 
-- [ ] **Step 1: 为 WebUI 后端缺陷编写失败测试**
+- [x] **Step 1: 为 WebUI 后端缺陷编写失败测试**
   - `cmd/webui/api/tag_id_lookup_test.go`：新增 `TestUpdateTag_ClearsParentOnEmptyFormValue`，创建父子标签后发 `PUT /api/tags/:id` 带 `tag_name=child&parent_tag_name=`，断言 200 且 DB 中 `ParentID == nil`；再发不带 `parent_tag_name` 的请求，断言父级保持不变；同时断言树形响应包含 `desc`。
   - `cmd/webui/serve_test.go`：新增 `TestServe_CancelsActiveSSEOnShutdown`，建立一个挂起等待 `r.Context().Done()` 的 handler，连接建立后 cancel `ctx`，断言 `serve()` 在 1 秒内返回 `nil`（不卡死到 `shutdownTimeout`）。
   - `cmd/webui/api/ai_events_test.go`：新增 `TestHandleAIEvents_IdleKeepaliveIsComment`，缩短测试心跳间隔或验证 idle 输出包含 `: keepalive` 且不发 `event: change`。
   - `cmd/webui/api/api.go` 对应单测：断言 `computePagination(1, 20, 0)` 返回 `Start == 0 && End == 0`。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
   - Run: `go test -count=1 ./cmd/webui -run TestServe_CancelsActiveSSEOnShutdown && go test -count=1 ./cmd/webui/api -run 'TestUpdateTag_ClearsParentOnEmptyFormValue|TestHandleAIEvents_IdleKeepaliveIsComment'`
   - Expected: FAIL。
 
-- [ ] **Step 3: 实现修复并下线死配置路由**
+- [x] **Step 3: 实现修复并下线死配置路由**
   - `cmd/webui/api/tag.go`：
     - `HandleUpdateTag` 改用 `if v, ok := c.GetPostForm("parent_tag_name"); ok { parentName = &v }`。
     - `convertTagTree` 补 `Desc: n.Tag.Description`。
@@ -184,7 +184,7 @@
   - `cmd/webui/api/api.go:253-286`：`computePagination` 在 `total == 0` 时设 `start, end = 0, 0`；`main.go:134` 若 `strings.HasPrefix(addr, ":")` 打印 `http://localhost%s`，否则打印 `http://%s`。
   - `cmd/webui/api/config.go` & `api.go`：删除 `HandleListConfig`/`HandleSetConfig`/`HandleUpdateConfig`/`HandleUnsetConfig` 及 4 条路由注册；同步清理 `routes_smoke_test.go` 与 `config_schema_test.go` 中仅针对已删旧路由的用例（并给 `routes_smoke_test.go` 补上 `/api/stats` 与 `/api/ai/*` 覆盖）。
 
-- [ ] **Step 4: 运行验证并提交**
+- [x] **Step 4: 运行验证并提交**
   - Run: `go test -count=1 ./cmd/webui/...`
   - Expected: 全部 PASS。
   - Commit: `git commit -m "fix(webui): fix tag parent clear, SSE shutdown/keepalive, import cleanup, pagination, and drop unused config routes"`

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -107,24 +108,70 @@ func pagedItems(out map[string]any) ([]any, bool) {
 }
 
 // The flat tag list carries the description so the table can show and inline
-// edit it without a second per-row request.
-func TestListTagsFlatIncludesDescription(t *testing.T) {
+
+// An omitted parent_tag_name keeps the current parent; an explicitly empty one
+// promotes the tag to a root. The tree response carries the description too.
+func TestUpdateTag_ClearsParentOnEmptyFormValue(t *testing.T) {
 	r := newTestEngine(t)
 	seedFixture(t, "a.txt")
-	if code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=described&description=%E8%AF%B4%E6%98%8E"); code != 200 || out["ok"] != true {
-		t.Fatalf("add tag: %d %v", code, out)
+
+	if code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=parent&description=父"); code != 200 {
+		t.Fatalf("add parent: %d %v", code, out)
+	}
+	if code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=child&description=子&parent_tag_name=parent"); code != 200 {
+		t.Fatalf("add child: %d %v", code, out)
+	}
+	var child model.Tag
+	if err := testDB.Where("tag_name = ?", "child").First(&child).Error; err != nil {
+		t.Fatalf("load child: %v", err)
+	}
+	if child.ParentID == nil {
+		t.Fatal("child has no parent after creation")
 	}
 
-	_, out := doRequest(t, r, "GET", "/api/tags?view=flat&all=1", "")
-	items, _ := out["items"].([]any)
-	for _, raw := range items {
-		item, _ := raw.(map[string]any)
-		if item["name"] == "described" {
-			if item["desc"] != "说明" {
-				t.Fatalf("desc = %v, want 说明", item["desc"])
-			}
-			return
+	// Omitted field: parent stays.
+	if code, out := doRequest(t, r, "PUT", fmt.Sprintf("/api/tags/%d", child.TagID), "tag_name=child&description=子"); code != 200 {
+		t.Fatalf("update without parent: %d %v", code, out)
+	}
+	if err := testDB.First(&child, child.TagID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if child.ParentID == nil {
+		t.Fatal("omitting parent_tag_name cleared the parent")
+	}
+
+	// Explicit empty value: promote to root.
+	if code, out := doRequest(t, r, "PUT", fmt.Sprintf("/api/tags/%d", child.TagID), "tag_name=child&description=子&parent_tag_name="); code != 200 {
+		t.Fatalf("update with empty parent: %d %v", code, out)
+	}
+	if err := testDB.First(&child, child.TagID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if child.ParentID != nil {
+		t.Fatalf("ParentID = %v, want nil after an explicit empty parent_tag_name", *child.ParentID)
+	}
+
+	// Tree view carries the description.
+	_, out := doRequest(t, r, "GET", "/api/tags?view=tree", "")
+	tree, _ := out["tree"].([]any)
+	if !treeHasDescription(tree, "子") {
+		t.Fatalf("tree response has no description for child: %v", tree)
+	}
+}
+
+func treeHasDescription(nodes []any, want string) bool {
+	for _, raw := range nodes {
+		n, _ := raw.(map[string]any)
+		tag, _ := n["tag"].(map[string]any)
+		if tag["name"] == "child" && tag["desc"] == want {
+			return true
+		}
+		children, _ := n["children"].([]any)
+		if treeHasDescription(children, want) {
+			return true
 		}
 	}
-	t.Fatal("described tag missing from the list")
+	return false
 }
+
+// An omitted parent_tag_name keeps the current parent; an explicitly empty one

@@ -8,13 +8,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// aiEventsKeepalive re-sends a change event even when nothing was signalled, as
+// aiEventsHeartbeat is how often an idle stream emits an SSE comment, as
 // a safety net: a subscriber registered between a mutation's database write and
-// its notifyChange would otherwise wait for the next mutation to resync. Ten
+// its notifyChange would otherwise wait for the next mutation. Ten
 // seconds is far above any real mutation gap during recognition, and the client
 // skips re-rendering when the fetched data's stamp is unchanged, so an idle page
 // costs one cheap pair of list reads per interval and zero DOM work.
-const aiEventsKeepalive = 10 * time.Second
+var aiEventsHeartbeat = 10 * time.Second
 
 // HandleAIEvents is GET /api/ai/events: a Server-Sent Events stream that pushes
 // one `change` event whenever task or suggestion state mutates (enqueue, claim,
@@ -52,7 +52,7 @@ func (rt *Router) HandleAIEvents(c *gin.Context) {
 		return
 	}
 
-	ticker := time.NewTicker(aiEventsKeepalive)
+	ticker := time.NewTicker(aiEventsHeartbeat)
 	defer ticker.Stop()
 
 	ctx := c.Request.Context()
@@ -61,10 +61,14 @@ func (rt *Router) HandleAIEvents(c *gin.Context) {
 		case <-ctx.Done():
 			return
 		case <-changes:
+			if !send() {
+				return
+			}
 		case <-ticker.C:
-		}
-		if !send() {
-			return
+			if _, err := fmt.Fprint(c.Writer, ": keepalive\n\n"); err != nil {
+				return
+			}
+			c.Writer.Flush()
 		}
 	}
 }

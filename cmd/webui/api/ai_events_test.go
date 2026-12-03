@@ -80,3 +80,42 @@ func TestAIEvents_InitialEventAndPushOnEnqueue(t *testing.T) {
 		t.Fatalf("push block = %q, want event: change", block)
 	}
 }
+
+// Idle ticker output is an SSE comment, not a change event: the comment keeps
+
+// Idle ticks are SSE comments, not change events: the client must not refetch
+// the lists just because the connection stayed open.
+func TestHandleAIEvents_IdleKeepaliveIsComment(t *testing.T) {
+	prev := aiEventsHeartbeat
+	aiEventsHeartbeat = 20 * time.Millisecond
+	t.Cleanup(func() { aiEventsHeartbeat = prev })
+
+	r := newTestEngine(t)
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", srv.URL+"/api/ai/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	reader := bufio.NewReader(resp.Body)
+	if block := readSSEBlock(t, reader); block != "retry: 3000" {
+		t.Fatalf("first block = %q, want retry: 3000", block)
+	}
+	if block := readSSEBlock(t, reader); !strings.HasPrefix(block, "event: change\n") {
+		t.Fatalf("initial block = %q, want event: change", block)
+	}
+	if block := readSSEBlock(t, reader); block != ": keepalive" {
+		t.Fatalf("idle block = %q, want : keepalive", block)
+	}
+}
+
+// Idle ticks are SSE comments, not change events: the client must not refetch

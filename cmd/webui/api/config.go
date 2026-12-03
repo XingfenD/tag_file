@@ -5,98 +5,10 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/XingfenD/tag_file/internal/model"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	"github.com/XingfenD/tag_file/pkg/configschema"
 	"github.com/gin-gonic/gin"
 )
-
-// ConfigItem is the JSON representation of a config entry.
-type ConfigItem struct {
-	Key         string `json:"key"`
-	Value       string `json:"value"`
-	Description string `json:"description"`
-	// HasValue 只对 secret 键有意义：库中是否存在非空值。非 secret 键不设，随 omitempty 隐藏。
-	HasValue bool `json:"has_value,omitempty"`
-}
-
-// HandleListConfig responds to GET /api/config.
-// Supports ?q=X&page=N for search and pagination.
-func (rt *Router) HandleListConfig(c *gin.Context) {
-	q := c.Query("q")
-	page := parsePage(c)
-	const pageSize = 10
-
-	var configs []model.Config
-	var total int64
-	var err error
-
-	offset := (page - 1) * pageSize
-	if q != "" {
-		configs, total, err = rt.ConfigSvc.SearchConfigs(q, offset, pageSize)
-	} else {
-		configs, total, err = rt.ConfigSvc.List(offset, pageSize)
-	}
-	if err != nil {
-		respondServiceErr(c, err)
-		return
-	}
-
-	pg := computePagination(total, page, pageSize)
-
-	items := make([]ConfigItem, len(configs))
-	for i, cfg := range configs {
-		items[i] = ConfigItem{
-			Key:         cfg.ConfigName,
-			Value:       cfg.ConfigValue,
-			Description: cfg.Description,
-		}
-		// secret 键绝不回传库中的值，只回传「是否存在非空值」。
-		if d, ok := configschema.Lookup(cfg.ConfigName); ok && d.IsSecret() {
-			items[i].Value = ""
-			items[i].HasValue = cfg.ConfigValue != ""
-		}
-	}
-
-	respondOK(c, "ok", map[string]any{
-		"items":      items,
-		"pagination": pg,
-	})
-}
-
-// HandleSetConfig responds to POST /api/config.
-// Reads key and value from form data.
-func (rt *Router) HandleSetConfig(c *gin.Context) {
-	key := c.PostForm("key")
-	value := c.PostForm("value")
-	if err := rt.ConfigSvc.Set(key, value); err != nil {
-		respondServiceErr(c, err)
-		return
-	}
-	respondOK(c, "配置 «"+key+"» 已保存")
-}
-
-// HandleUpdateConfig responds to PUT /api/config/:key.
-// Reads value from form data.
-func (rt *Router) HandleUpdateConfig(c *gin.Context) {
-	key := c.Param("key")
-	value := c.PostForm("value")
-	if err := rt.ConfigSvc.Update(key, value); err != nil {
-		respondServiceErr(c, err)
-		return
-	}
-	respondOK(c, "配置 «"+key+"» 已更新")
-}
-
-// HandleUnsetConfig responds to DELETE /api/config/:key.
-func (rt *Router) HandleUnsetConfig(c *gin.Context) {
-	key := c.Param("key")
-	if err := rt.ConfigSvc.Delete(key); err != nil {
-		respondServiceErr(c, err)
-		return
-	}
-	respondOK(c, "配置 «"+key+"» 已删除")
-}
 
 // HandleSetConfigGroup responds to POST /api/config/group.
 // 整组保存：只收集该分组的字段（用 GetPostForm 区分缺失与空串），全有全合法才写库。

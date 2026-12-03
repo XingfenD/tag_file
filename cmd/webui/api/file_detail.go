@@ -264,7 +264,11 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 	}
 
 	f, err := rt.FileSvc.FindByID(id)
-	if err != nil || f == nil {
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
+	if f == nil {
 		respondNotFound(c, "文件不存在")
 		return
 	}
@@ -309,14 +313,20 @@ func (rt *Router) HandleImportFile(c *gin.Context) {
 			respondInternalErr(c, "创建文件失败: "+err.Error())
 			return
 		}
-		defer dst.Close()
 		if _, err := io.Copy(dst, upload); err != nil {
+			dst.Close()
 			os.Remove(dest)
 			respondInternalErr(c, "写入文件失败: "+err.Error())
 			return
 		}
+		if err := dst.Close(); err != nil {
+			os.Remove(dest)
+			respondInternalErr(c, "关闭文件失败: "+err.Error())
+			return
+		}
 		file, err := rt.FileSvc.ImportFile(dest)
 		if err != nil {
+			os.Remove(dest)
 			respondServiceErr(c, err)
 			return
 		}
