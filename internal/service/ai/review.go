@@ -241,11 +241,6 @@ func (s *Service) alreadyTagged(filePath string, tagID uint, tagValue string) (b
 // spans hierarchy levels, lowest id winning. A missing category is reported,
 // never auto-created, and nothing here touches the TagValue dictionary.
 func (s *Service) resolveOrCreateTag(categoryName, tagName string) (*model.Tag, error) {
-	// Both guards are needed: ListTags("") means "no category filter", so an
-	// empty category could match a tag of one nobody chose, and AddTag does no
-	// validation of its own. The values are used verbatim below — the writers
-	// trim at write time — so a stored string never diverges from the tag it
-	// names.
 	if strings.TrimSpace(categoryName) == "" {
 		return nil, fmt.Errorf("建议 %s 的生效分类为空, 请先在审核时补上分类", tagName)
 	}
@@ -255,7 +250,6 @@ func (s *Service) resolveOrCreateTag(categoryName, tagName string) (*model.Tag, 
 
 	tag, err := s.findTag(categoryName, tagName)
 	if err != nil {
-		// 分类不存在时 ListTags 报「分类项 '%s' 不存在」, 原样上抛。
 		return nil, err
 	}
 	if tag != nil {

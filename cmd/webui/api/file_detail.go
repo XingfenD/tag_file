@@ -87,10 +87,8 @@ func parseIDList(param string, max int) []uint {
 	return ids
 }
 
-// wildcardPathParam returns a gin wildcard path without the leading slash.
-// For /*path routes c.Param("path") includes a leading "/", while indexed file
-// paths are stored without one. It also preserves the URL-unescape behavior
-// used before the gin migration.
+// wildcardPathParam strips the leading "/" that gin wildcard params include
+// and URL-unescapes the relative file path for DB lookup.
 func wildcardPathParam(c *gin.Context) string {
 	raw := strings.TrimPrefix(c.Param("path"), "/")
 	if filePath, err := url.PathUnescape(raw); err == nil {

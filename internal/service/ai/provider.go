@@ -95,9 +95,8 @@ func providerLabel(provider string) string {
 	return resolveSpec(provider).label
 }
 
-// checkEndpoint reports a missing model name as the config error it is. It runs
-// BEFORE the Client seam so a missing model is never papered over by an injected
-// client (TestWorker_EmptyModelConfigFails).
+// checkEndpoint rejects an empty model name before any client (real or
+// injected) is invoked.
 func checkEndpoint(e EndpointConfig) error {
 	if e.Model == "" {
 		return fmt.Errorf("未配置%s %s 模型名, 请先在配置页填写", e.stage, providerLabel(e.Provider))

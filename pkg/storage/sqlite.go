@@ -12,14 +12,9 @@ import (
 
 var db *gorm.DB
 
-// dsnPragmas is appended to every database path. busy_timeout: SQLite
-// serialises writers, and a second writer that arrives while the first holds
-// the write lock is handed "database is locked" unless it is told to wait
-// first. The recognition worker (internal/service/ai) writes concurrently with
-// the HTTP handlers, so the wait is not a tuning knob. journal_mode=WAL keeps
-// readers from blocking that writer. The pool is deliberately left unlimited:
-// one connection would deadlock any session that opens a transaction and then
-// issues another query through the same *gorm.DB.
+// dsnPragmas enables busy_timeout for concurrent worker/HTTP writes and WAL so
+// readers do not block the writer. The pool stays unlimited because a single
+// connection would deadlock a transaction that issues another query on *gorm.DB.
 const dsnPragmas = "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
 
 func Open(dbPath string) (*gorm.DB, error) {

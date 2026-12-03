@@ -166,8 +166,7 @@ document.addEventListener('alpine:init', function() {
         this.sortOrder = order;
       },
 
-      /* 详情抓取与落位单源：URL 构造走 API.fileDetail（reload 从此带 sort，修复刷新丢排序）；
-         applyDetail 归一「首组自选 + detail 落位 + 指纹」；越界退页由 fetchDetail 重入完成。 */
+      /* 详情抓取单源：越界页码自动回退到末页，applyDetail 负责首组自选与指纹记录。 */
       fetchDetail: async function() {
         var data = await API.fileDetail(this.filePath, {
           groupId: this.currentGroupID || 0,
@@ -276,10 +275,7 @@ document.addEventListener('alpine:init', function() {
         window.location.href = fileDetailHref(newPath);
       },
 
-      /* ── Tag done toggle（直开模式）── */
-      /* ── 键盘流 ──
-         / 聚焦加标签输入框；Cmd/Ctrl+Enter 完成（推荐模式为完成并下一个）；
-         [ / ] 在工作台目录树里切换相邻文件。输入框内不抢按键。 */
+      /* ── 键盘流：/ 聚焦标签输入，Cmd/Ctrl+Enter 完成，[ / ] 切换相邻文件 ── */
       onKeydown: function(e) {
         var t = e.target || {};
         var tag = String(t.tagName || '').toLowerCase();
@@ -338,12 +334,7 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      /* ── AI 识别 ──
-         ai_status 是与 tag_done 完全独立的维度：徽章与按钮都只读 ai_status，
-         既不写 tag_done，也不据它推断手工「已完成」。状态→类名/文案的映射不在
-         这里，只在 core/utils.js 的 AI_STATUS_META 里有一份，模板直接调那两个
-         全局函数（与 formatSize/iconForMime 同一批跨页共享的辅助函数）；空值
-         （键缺失，即从未识别过）两边都回 ''，模板的 x-show 于是什么都不画。 */
+      /* ai_status 与 tag_done 独立；徽章样式和文案统一由 core/utils.js 的 AI_STATUS_META 提供。 */
       aiActionLabel: function() {
         var s = (this.detail && this.detail.file && this.detail.file.ai_status) || '';
         return (!s || s === 'failed') ? 'AI 识别' : '重新识别';

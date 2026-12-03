@@ -16,26 +16,9 @@ const (
 	aiSuggestionGroupPageSize = 10
 )
 
-// AITaskItem is the JSON representation of one recognition task.
-//
-// Error is the task row's Error column verbatim and is NOT a failure flag: an
-// over-cap run keeps its stored suggestions, stays "done" and records the
-// discarded remainder here — only Status decides success or failure.
-// PendingCount is the file's still-unreviewed suggestion count; every path
-// that re-queues a file clears stale pending rows first, so in practice these
-// belong to the run this row is from.
-//
-// CreatedAt and UpdatedAt are RFC3339 in UTC — both always carry the "Z"
-// suffix, so a consumer may sort or diff the strings without knowing the
-// server's zone.
-//
-// SourceTaskID is 0 on a first-pass task and points at the original vision
-// task on a refine run (always the first hop, never an in-between refine).
-// RefineStatus is the row's stage-two marker verbatim ("" on a single-stage
-// task). HasRaw reports stored first-pass answers — for a refine run that is
-// its source's, since a refine row never stores raws of its own. CanRefine
-// adds the server-side refine-endpoint gate — the 「重新整理」 button's
-// condition — while raw viewing stays on HasRaw alone.
+// AITaskItem is the JSON view of a recognition task. Status decides success or
+// failure (Error may also carry non-fatal truncation notes); timestamps are
+// UTC RFC3339; CanRefine is HasRaw gated by the server's refine toggle.
 type AITaskItem struct {
 	TaskID       uint   `json:"task_id"`
 	FileID       uint   `json:"file_id"`

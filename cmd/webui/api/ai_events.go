@@ -8,12 +8,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// aiEventsHeartbeat is how often an idle stream emits an SSE comment, as
-// a safety net: a subscriber registered between a mutation's database write and
-// its notifyChange would otherwise wait for the next mutation. Ten
-// seconds is far above any real mutation gap during recognition, and the client
-// skips re-rendering when the fetched data's stamp is unchanged, so an idle page
-// costs one cheap pair of list reads per interval and zero DOM work.
+// aiEventsHeartbeat is how often an idle SSE stream writes a comment heartbeat
+// (`: keepalive`) to keep proxies from closing the connection without waking
+// clients to refetch.
 var aiEventsHeartbeat = 10 * time.Second
 
 // HandleAIEvents is GET /api/ai/events: a Server-Sent Events stream that pushes

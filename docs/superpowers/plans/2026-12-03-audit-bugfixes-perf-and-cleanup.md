@@ -321,7 +321,7 @@
   - `internal/service/search/service.go` 改为纯业务解析（校验 + 标签名展开为 `TagIDs` + 日期/大小解析），调用 `searchRepo` 执行查询并移除 `gorm.io/gorm` 依赖。
   - 更新 `internal/app/app.go` 与 `internal/service/search/service_test.go` 注入 `repoSearch.NewRepository(db)`。
 
-- [ ] **Step 1: 为 CLI `file group` 迁移与 `configschema.Validate` 行为确认测试基线**
+- [x] **Step 1: 为 CLI `file group` 迁移与 `configschema.Validate` 行为确认测试基线**
   - 确认 `internal/service/file/group_test.go` 覆盖按组名添加/删除/列出/打标/取消打标及 `TagCnt` 事务一致性；若缺少按组名打标入口，在 `internal/service/file/group.go` 补 `TagFileByGroupName` / `UntagFileByGroupName` / `DeleteGroupByName` 并配单测。
 
 - [x] **Step 2: 迁移 CLI 并删除 `internal/service/taggroup` 与死依赖/死方法**
@@ -329,11 +329,11 @@
   - 更新 `internal/app/app.go` 移除 `taggroupSvc` 与 `App.TagGroup`，删除 `internal/service/taggroup/service.go`。
   - 移除 `category.Service.tagRepo`、`file.Service.categoryRepo` 及零调用方法 `createDefaultGroup`、`ScanDirectory`、`pruneEmptyDirsTree`、`FindByCategoryAndName`；同步更新测试中的构造函数调用。
 
-- [ ] **Step 3: 瘦身 `pkg/configschema`**
+- [x] **Step 3: 瘦身 `pkg/configschema`**
   - 删除零调用的 `ValueBool` / `BoolConstraintDescriptor` / `ContainerArray` 定长位置元组 / `DynamicListConstraintDescriptor` / `Pattern` / `Multiline` 及其对应的 `RuleKind` 与测试。
   - 重写 `pkg/configschema/validate_inputbox.go` 直接读取 `d.Int` / `d.String` / `d.URL` / `d.OneOf` 强类型字段完成校验，彻底消除 `Validate` 内部 `RuleSet` + `json.Marshal/Unmarshal` 往返开销；`RulesOf(d)` 仅保留供 `/api/config/schema` 输出给前端渲染与前端预校验使用。
 
-- [ ] **Step 4: 全量编译与单测验证并提交**
+- [x] **Step 4: 全量编译与单测验证并提交**
   - Run: `go test -count=1 ./... && make fe-test`
   - Expected: 全部 PASS，`go build ./cmd/cli ./cmd/webui` 无报错。
   - Commit: `git commit -m "refactor(core,configschema): retire taggroup.Service, drop unused deps/methods, and slim configschema validation"`
@@ -365,18 +365,18 @@
   - 删除 `seed_test.go` 中 3 份手写 22-key 硬编码列表重复测试，保留动态驱动的 `TestSeedCoversRegistry`、`TestSeedFillsMissingKeyOnExistingDB`、`TestSeedCoversNewlyRegisteredField`；删除 `cmd/webui/api/config_schema_test.go:146-163` 与 `service/ai/config_schema_test.go` 重复的 21-key 列表（按 `AGENTS.md` 不跨 service/API 重复同一完整键清单）。
   - 验证：`go test -shuffle=on -count=5 ./internal/service/config ./cmd/webui/api` 必须连续 5 次 PASS。
 
-- [ ] **Step 2: 删除假通过/重复测试并抽取 `pkg/vlm` 契约测试**
+- [x] **Step 2: 删除假通过/重复测试并抽取 `pkg/vlm` 契约测试**
   - 删除 `pkg/videoframe/extractor_test.go:153-166` 空转测试、`deps_inject_test.go`、`service/ai/change_test.go`、`cmd/webui/home_backup_test.go`、`tests/js/usehistory.test.mjs`、`ai/testhelpers_test.go` 中零调用 `frameLens`、`provider_adapter_test.go:147-149` 重复断言、`resolve_test.go:38-45` 死变量 `c2`。
   - 新建 `pkg/vlm/contract_test.go` 统一测试 OpenAI/Anthropic/Ollama 三家客户端的 HTTP 错误、空响应、缺模型、超时与坏 JSON，精简三份 `*_test.go`；将 `openai_test.go:354-469` 改为 table-driven 并解析 JSON 检查 `response_format`。
 
-- [ ] **Step 3: 替换过拟合断言与升级 JS 测试脚手架**
+- [x] **Step 3: 替换过拟合断言与升级 JS 测试脚手架**
   - `cmd/webui/api/file_detail_errors_test.go:41-83`：把误放的 tag 树测试移至 `tag_id_lookup_test.go`，断言改用防 N+1 上界（例如写入 20 个标签后查询数 `<= 4`，不随行数线性增长）而非死板 `!= 4`。
   - `cmd/webui/responsive_test.go:413-423`、`tests/js/header_motion.test.mjs:76`：删除守卫已删机制的断言（`!x-html`、`classToggles === 0`）。
   - `cmd/webui/api/ai_refine_test.go`、`internal/service/ai/refine_task_test.go`：将精确中文报错字符串相等改为 `HTTP 状态码` / `errors.Is(err, serr.*)` + `ok == false` + 非空 `msg` 契约断言。
   - `cmd/webui/pages_test.go`、`templates_test.go`：原 HTML 字符串扫描改为 `html.Parse` 属性断言。
   - 升级 `tests/js/helpers.mjs` 的 `mountAlpine` 支持多文件、`Alpine.store`、`Alpine.effect`，迁移手写 `vm.runInContext` 的核心测试文件并统一使用 `node:assert/strict`；更新 `Makefile:14-15` 为 `go test ./... -count=1`。
 
-- [ ] **Step 4: 验证乱序与全量测试通过并提交**
+- [x] **Step 4: 验证乱序与全量测试通过并提交**
   - Run: `go test -shuffle=on -count=1 ./... && make fe-test && make fe-check`
   - Expected: 全部 PASS。
   - Commit: `git commit -m "test: isolate global configschema registry, deduplicate vlm/config/js tests, and replace brittle assertions"`
@@ -402,10 +402,10 @@
   - `CoreVersion = "0.17.12"`，`WebuiVersion = "6.7.6"`。
   - 零已知事实错误、零已删文件引用、零 `AGENTS.md` 禁用词（历史对比/过程痕迹）、注释精炼在 1–3 行。
 
-- [ ] **Step 1: 清理所有事实错误、悬空引用与贴错位置的注释**
+- [x] **Step 1: 清理所有事实错误、悬空引用与贴错位置的注释**
   - 修正/删除：`enqueue.go:49-51`、`ai/config.go:90-94`、`review.go:244,258`、`suggestion.go:14,199`、`task.go:124`、`recognize.go:21`、`prompt.go:12`、`parse.go:126-132`（将 `outputSnippet` 注释移回函数上方）、`stats.go:9`、`sort_field.html:7`、`search_form.html:3-4`、`detail.js:167,277,342`、`config/main.js:16-17`、`components.js:257,317`、`tree.js:12,194-195`、`stores.js:4-7`、`utils.js:12`、`table.css:50-51`、`buttons.css:92`、`tree.css:286`、`enqueue_test.go:355-356`、`ai_refine_test.go:206,297`、`wildcard_path_test.go:64`。
 
-- [ ] **Step 2: 清除禁用历史对比与过程痕迹，压缩超长散文注释**
+- [x] **Step 2: 清除禁用历史对比与过程痕迹，压缩超长散文注释**
   - 清除所有历史对比/版本号/过程词（`before 0.14.1`、`before the gin migration`、`5.19.0 定档`、`不再`/`改为`/`原`/`沿用旧`/`裁决`/`brief-named`/`R3 binding`/`门`/`闸`、生产代码中点名具体测试函数 `provider.go:100`）。
   - 将 `internal/service/ai/`、`pkg/`、`cmd/webui/api/` 与前端核心文件里超过 3 行的散文注释（如 `merge.go:3-21`、`pkg/storage/sqlite.go:15-22`、`api/ai.go:19-38`、`ai_events.go:11-26`、`filter.go:30-43` 等）精炼为 1–3 行直述当前不变量的注释。
 
@@ -413,7 +413,7 @@
   - `internal/constant/version.go`：`CoreVersion = "0.17.12"`；在 `docs/CHANGELOG.md` 顶部写入本轮 Core 变更（英文一行 + 中文一行，空行分隔）。
   - `cmd/webui/constant/version.go`：`WebuiVersion = "6.7.6"`；在 `docs/CHANGELOG_webui.md` 顶部写入本轮 WebUI 变更（英文一行 + 中文一行，空行分隔）。
 
-- [ ] **Step 4: 全量门禁验收并提交**
+- [x] **Step 4: 全量门禁验收并提交**
   - Run: `go test -shuffle=on -count=1 ./... && make fe-test && make fe-check && make build && make build-webui`
   - Expected: 全部 PASS，二进制编译无错误。
   - Commit: `git commit -m "chore: clean stale/verbose comments and release core 0.17.12 and webui 6.7.6"`

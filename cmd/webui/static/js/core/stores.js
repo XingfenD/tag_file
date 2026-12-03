@@ -1,11 +1,5 @@
-/* ═══════════════════════════════════════════
-   TagFile — Alpine.js Shared Stores
-   Toast + Confirm Modal + Form Modal
-   加载契约：必须在 alpine 脚本（defer）之后、任何用到 Alpine.store 的代码
-   执行前就位——本文件在 base.html 主体末尾同步加载，alpine:init 回调一定
-   晚于它；window.showToast/showConfirm/Modal 是页面脚本的兼容出口，
-   api.js 的 onError 也是运行时才引用 showToast。
-   ═══════════════════════════════════════════ */
+/* Alpine.js Shared Stores (Toast / Confirm / Form Modal).
+   Loaded with defer before Alpine so alpine:init registers all stores first. */
 
 /* Toast 图标：sprite 里的描边图标，stroke 取 currentColor（即各类型的语义色）。
    常量字符串不掺任何用户输入，模板用 x-html 渲染是安全的。 */

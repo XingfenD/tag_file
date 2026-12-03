@@ -8,12 +8,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/tag"
 )
 
-// promptTagDepthLimit caps how deep the rendered tree goes, following the approach
-// of cmd/webui/api.buildTagPath: an over-long chain of parent_id links (a cycle in
-// the worst case) must truncate instead of recursing forever. ListTagTree builds its
-// forest from tags without a parent, so a cycle normally drops those tags entirely
-// rather than looping — the limit is insurance, not the primary guard, and that
-// mirror is deliberate so both renderers stop at the same depth.
+// promptTagDepthLimit bounds tag-tree recursion depth against malformed parent chains.
 const promptTagDepthLimit = 20
 
 // promptContract is the one output shape the model is held to, verbatim and in one

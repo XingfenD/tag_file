@@ -6,13 +6,13 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Fixed / 修复
 
-- UTF-8 directory paths match at rune boundaries, Ollama keeps two-stage JSON mode off in the text-only phase, an explicit empty tag parent promotes a child to root, search conditions reject invalid type/operator pairs and empty groups, `ExpandDir` stays inside the workspace, and the CLI no longer panics on unknown files or truncated UTF-8.
-- 中文目录路径按 rune 边界匹配，Ollama 两阶段在纯文本阶段不再强制 JSON，显式空父级会把子标签提升为根标签，搜索条件拒绝非法类型/操作符组合与空条件组，`ExpandDir` 限制在工作区内，CLI 不再因未知文件或 UTF-8 截断 panic。
+- UTF-8 directory paths match at rune boundaries, Ollama respects two-stage JSON mode in the text-only phase, search conditions reject invalid type/operator pairs and empty groups, `ExpandDir` stays inside the workspace, and the CLI no longer panics on unknown files or truncated UTF-8.
+- 中文目录路径按 rune 边界匹配，Ollama 两阶段在纯文本阶段不再强制 JSON，搜索条件拒绝非法类型/操作符组合与空条件组，`ExpandDir` 限制在工作区内，CLI 不再因未知文件或 UTF-8 截断 panic。
 
 ### Changed / 变更
 
-- AI settings are read in one batch, file status queries and pending counts are scoped to the requested file IDs, tag matching reads the library once per task, refine prompts render the library once per run, and WebUI stats use count-only queries instead of loading full rows.
-- AI 配置改为一次批量读取，文件状态与待审计数按请求的文件 ID 收窄，标签匹配每个任务只读一次标签库，整理提示词每次运行只渲染一次标签库，WebUI 统计改用纯计数查询而不再加载整表。
+- SQLite disk databases enable WAL mode, AI settings/statuses/tag matching/refine prompts and count queries eliminate N+1 and full-table scans, search SQL translation moves into `internal/repository/search`, `taggroup.Service` is retired onto `file.Service`, and `configschema.Validate` validates typed descriptors directly.
+- SQLite 磁盘库启用 WAL 模式，AI 配置/状态/标签匹配/整理提示词与计数查询消除 N+1 与全表扫描，搜索 SQL 拼装下沉至 `internal/repository/search`，`taggroup.Service` 收口到 `file.Service` 并下线，`configschema.Validate` 直接按强类型描述符校验。
 
 ## [0.17.11] - 2026-12-03
 

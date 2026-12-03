@@ -122,8 +122,7 @@ func (op *TaskUpdateOperation) SetRefineStatus(v string) *TaskUpdateOperation {
 	return op
 }
 
-// Exec writes only the columns whose setters were called (cols whitelist,
-// same shape as internal/repository/tag/update.go).
+// Exec writes only the columns whose setters were called.
 func (op *TaskUpdateOperation) Exec() error {
 	if len(op.cols) == 0 {
 		return op.repo.db.Save(op.task).Error

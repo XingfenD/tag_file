@@ -122,13 +122,7 @@ func stripFences(text string) string {
 	return strings.Join(kept, "\n")
 }
 
-// outputSnippet is the model's text as it goes into an error message, cut on a rune
-// boundary so Chinese output cannot end in half a character.
-// The contract object is flat — one tags array of objects with three string
-// fields — so element-level brackets can be rewritten positionally. Observed
-// shapes: a well-formed first object followed by an extra ] and a bracketed
-// successor (}],[), two bracketed elements (],[), a bracketed first element
-// ([[) and a bracketed last element meeting the array's own close (]]}).
+// Element-level bracket repairs for malformed flat tags arrays (e.g. }],[ or [[).
 var (
 	bracketAfterObject = regexp.MustCompile(`\}\s*\]\s*,\s*\[`)
 	bracketMiddle      = regexp.MustCompile(`\]\s*,\s*\[`)
@@ -144,6 +138,7 @@ func repairElementBrackets(slice string) (string, bool) {
 	return fixed, fixed != slice
 }
 
+// outputSnippet truncates model output on a rune boundary for error messages.
 func outputSnippet(output string) string {
 	text := strings.TrimSpace(output)
 	runes := []rune(text)

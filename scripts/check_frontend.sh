@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# 前端安全网：JS 语法门 + JS↔模板双向引用一致性 + partial 定义引用检查 + 运行时 vendor 资产。
-# 语法：node --check 逐文件（vendor 除外——压缩产物不归我们维护）。
-# 引用：模板里写的每个 /static/js/*.js 必须存在；static/js 下（vendor 除外）
-#       每个文件必须恰好被一个模板加载——0 个是死代码，>1 个说明加载契约漂了。
-#       partials 下每个 {{define}} 必须被别的模板调用——tagBadge 就是没人调用才发现的死模板。
+# 前端静态检查：JS 语法 + JS↔模板双向引用一致性 + partial 定义引用检查 + 运行时 vendor 资产。
+# 语法：node --check 逐文件（vendor 除外）。
+# 引用：模板引用的 /static/js/*.js 必须存在；static/js 下（vendor 除外）每个文件必须恰好被一个模板加载。
+#       partials 下每个 {{define}} 必须被其他模板调用。
 # 资源：vendor 下的运行时静态文件必须存在且非空。
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"

@@ -14,22 +14,9 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 )
 
-// maxTaskSuggestions caps how many proposals one task persists. The
-// guarantee this pipeline states — a task never leaves half a suggestion set
-// behind — rests on the write being one statement: CreateSuggestions starts a
-// fresh INSERT every 100 rows with no transaction between them
-// (internal/repository/ai/suggestion_create.go), and a failure in a second
-// batch would leave a partial pending set under a "failed" task; staying
-// below that boundary keeps every set this task can write an atomic INSERT.
-// The cap is applied to the parsed answer rather than the built rows, so a
-// discarded row never pays for the library lookups buildSuggestions runs.
-//
-// The remainder is stated, not silently dropped: the first maxTaskSuggestions
-// rows are kept, the rest discarded, and the task's Error records what was
-// thrown away while the status still becomes "done" — reviewers see a
-// complete (truncated) set plus a note about the loss, never a split write.
-// The cap acts on the cross-frame merged set (after mergeRawTags), never on
-// any single frame's answer.
+// maxTaskSuggestions caps stored proposals per task below the repository's
+// 100-row batch size so each task's insert stays atomic. Overflow rows are
+// truncated on the merged set and recorded on task.Error.
 const maxTaskSuggestions = 50
 
 // processTask turns one claimed task into pending suggestions, or into a

@@ -27,20 +27,9 @@ func (e *FrameError) Error() string {
 
 func (e *FrameError) Unwrap() error { return e.Err }
 
-// FilterSimilarFiles walks the frame files in order and drops the ones that
-// look like a frame it already kept: a scene held for ten seconds costs one
-// frame, not ten downstream calls. Frames stay on disk while this happens — each
-// path is decoded in turn and only the (path, hash) pair is remembered — so a
-// dropped frame never cost its bytes a place in memory.
-//
-// Every frame is decoded even after maxFrames are in: stopping early would let
-// the thinning choose among only the first maxFrames distinct frames, and
-// scenes appearing later would never reach the caller. When more than maxFrames
-// survive, ThinUniform picks a spread (first, last, evenly in between) and
-// exactly those files are read back.
-//
-// A frame that cannot be decoded is an error rather than a skip: silently
-// dropping it would hide an upstream extraction failure.
+// FilterSimilarFiles stream-decodes frame files on disk, drops near-duplicates
+// within threshold, thins uniformly to maxFrames across the full clip, and
+// reads back only the surviving files. Decode failures are returned as errors.
 func FilterSimilarFiles(paths []string, threshold, maxFrames int) ([][]byte, error) {
 	// Pass A: stream-decode every frame, comparing each hash against *all* the
 	// kept ones: a scene that returns later (A→B→A) is a duplicate of A even

@@ -63,7 +63,7 @@ document.addEventListener('alpine:init', function() {
           this.selectedPaths.forEach(function(path) { p.append('paths', path); });
           var d = await API.enqueueAi(p);
           if (!d) return;
-          // 一个都没进队列（全被闸门跳过）不算成功：服务端照样回 ok:true，
+          // 全部被入队过滤跳过时返回 queued=0，此时按告警提示而非成功提示。
           // 但「已加入队列 0 个」用 info 播报，别把空手而归染成绿色。
           var queued = d.queued || 0;
           showToast(d.msg || ('已加入队列 ' + queued + ' 个'), queued === 0 ? 'info' : 'success');

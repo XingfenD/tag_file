@@ -10,8 +10,7 @@ import (
 
 const batchSize = 100
 
-// CreateSuggestions batch-inserts suggestions and backfills each SuggestionID
-// (same shape as internal/repository/file/create_batch.go).
+// CreateSuggestions batch-inserts suggestions and backfills each SuggestionID.
 func (r *Repository) CreateSuggestions(items []model.AISuggestion) error {
 	for i := 0; i < len(items); i += batchSize {
 		end := i + batchSize
@@ -195,8 +194,7 @@ func (op *SuggestionUpdateOperation) SetReview(status string, approvedTagID *uin
 	return op
 }
 
-// Exec writes only the columns whose setters were called (cols whitelist,
-// same shape as internal/repository/tag/update.go).
+// Exec writes only the columns whose setters were called.
 func (op *SuggestionUpdateOperation) Exec() error {
 	if len(op.cols) == 0 {
 		return op.repo.db.Save(op.suggestion).Error

@@ -6,13 +6,16 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Fixed / 修复
 
-- The modal's autocomplete field no longer renders a second plain input, tag suggestions show their category, search restores from the URL with one request and renders OR groups correctly, the nav badge reads one stats endpoint, fallback polling follows the shortest active interval, the file tree copies nodes while sorting and clears its settle timer, and detail shortcuts skip unindexed rows.
-- 弹窗自动补全字段不再多渲染一个普通输入框，标签联想显示分类，搜索从 URL 还原时只发一次请求并正确渲染 OR 分组，导航角标改为一次 stats 请求，降级轮询取最短活跃间隔，文件树排序时复制节点并在销毁时清理落位定时器，详情页快捷键跳过未索引行。
+- Explicit empty `parent_tag_name` promotes a child tag to root, active SSE streams cancel immediately on shutdown and emit `: keepalive` comments while idle, failed uploads close handles and remove orphan files, and empty lists return `0/0` pagination bounds.
+- 显式空 `parent_tag_name` 会把子标签提升为根标签，活跃 SSE 连接在停机时立即取消且空闲心跳改发 `: keepalive` 注释，上传失败时及时关闭句柄并清理孤儿文件，空列表分页起止归零。
+
+- Modal autocomplete renders a single input with tag categories, search restores from the URL in one request and renders OR/`tag_value` summaries accurately, nav badges poll `/api/stats` once, fallback polling uses the shortest active interval, the file tree aggregates AI status bottom-up and clears its settle timer, and detail shortcuts skip unindexed rows.
+- 弹窗自动补全只渲染单个输入框并显示标签分类，搜索从 URL 还原仅发一次请求并正确渲染 OR 与 `tag_value` 摘要，导航角标改为单次 `/api/stats` 请求，降级轮询取最短活跃间隔，文件树自底向上汇总 AI 状态并在销毁时清理落位定时器，详情页快捷键跳过未索引行。
 
 ### Changed / 变更
 
-- Utility classes live in `@layer utilities`, `--tree-row-h` is explicit for the tree and the compact directory sidebar, dead CSS/animations are removed, and the unused config CRUD routes are gone.
-- 工具类迁入 `@layer utilities`，文件树与紧凑目录侧栏显式定义 `--tree-row-h`，删除死 CSS/动画，并下线未使用的配置 CRUD 路由。
+- Stats and file detail handlers use count-only and direct path queries, utility classes live in `@layer utilities`, `--tree-row-h` is explicit for the tree and compact sidebar, dead CSS/animations are removed, and unused config CRUD routes are dropped.
+- 统计与文件详情接口改用纯计数与直查路径，工具类迁入 `@layer utilities`，文件树与紧凑侧栏显式定义 `--tree-row-h`，清理死 CSS/动画，并下线未使用的配置 CRUD 路由。
 
 ## [6.7.5] - 2026-12-03
 

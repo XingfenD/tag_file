@@ -2,7 +2,7 @@
 // image / video / audio。Go 内置 MIME 表缺这些常见媒体扩展，而
 // /etc/mime.types 在 musl 容器里根本不存在、在 macOS 上也未必覆盖——
 // 一旦落空、类型按字面扩展入库（".mp4"），按「video/」前缀的媒体分类与
-// video/mp4 可播映射就双双失配。这张兜底表让环境 MIME 表只做补充、不做裁决。
+// video/mp4 可播映射就会失配。内建兜底表优先，环境 MIME 表作为补充。
 package mediamime
 
 import (

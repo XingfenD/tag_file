@@ -83,21 +83,9 @@ const (
 // config_schema.go and MigrateFrameIntervalStorage both reference it.
 const FrameIntervalShift = 1
 
-// Bounds of the numeric keys, both enforced through intSetting's logged
-// fallback and exported so the WebUI's config schema validates writes against
-// the exact same limits the runtime reads with.
-//
-// MaxFramesLimit caps ai_max_frames because Extract hands ffmpeg
-// -frames:v maxFrames*10 and then reads every JPEG it writes back into process
-// memory: an unbounded setting one typo away (1000 -> ~10,000 frames) would
-// OOM-kill the WebUI. 200 sits far above the default of 10, so no legitimate
-// workflow reaches it.
-//
-// MaxDiffThreshold caps ai_frame_diff_threshold at the width of the hash: dHash
-// is 64 bits (diff.go), so a Hamming distance above 64 can never occur and a
-// threshold greater than 64 keeps the first frame and drops every other one —
-// an unusable value that would silently tag a whole video from one still, with
-// nothing in the review queue to notice it.
+// Numeric setting bounds shared by runtime fallback and configschema validation:
+// MaxFramesLimit prevents unbounded ffmpeg frame extraction; MaxDiffThreshold
+// matches the 64-bit dHash width.
 const (
 	MaxFramesLimit   = 200
 	MaxDiffThreshold = 64

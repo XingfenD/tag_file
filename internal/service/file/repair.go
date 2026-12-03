@@ -8,9 +8,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// migrationFileTypeMimeRepair is the data_migrations ID of the one-time repair
-// for rows scanned before 0.14.1, when file_type stored a bare extension
-// (mime.TypeByExtension is empty inside musl containers) instead of a MIME type.
+// migrationFileTypeMimeRepair is the data_migrations ID for the one-time
+// backfill of bare-extension file_type rows to MIME types.
 const migrationFileTypeMimeRepair = "file_type_mime_repair_v1"
 
 // RepairFileTypes rewrites "non-MIME" file_type rows (no "/" in the value) to
