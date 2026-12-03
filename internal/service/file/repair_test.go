@@ -8,6 +8,7 @@ import (
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/mediamime"
 )
 
 // 存量修复门：MIME 表不可用时扫入的裸扩展名类型（如 musl 容器没有 /etc/mime.types
@@ -22,6 +23,7 @@ func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 		{"vid/clip.mov", ".mov"},
 		{"pic/photo.jpg", "image/jpeg"},
 		{"doc/readme.md", ".md"},
+		{"doc/notes.tagfileunknownext", ".tagfileunknownext"},
 	}
 	for _, s := range seed {
 		if _, err := repo.Create().SetPath(s.path).SetName(leaf(s.path)).SetType(s.typ).Exec(); err != nil {
@@ -34,10 +36,11 @@ func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 	}
 
 	want := map[string]string{
-		"vid/clip.mp4":  "video/mp4",
-		"vid/clip.mov":  "video/quicktime",
-		"pic/photo.jpg": "image/jpeg",
-		"doc/readme.md": ".md",
+		"vid/clip.mp4":                "video/mp4",
+		"vid/clip.mov":                "video/quicktime",
+		"pic/photo.jpg":               "image/jpeg",
+		"doc/readme.md":               mediamime.TypeByExtension("doc/readme.md"),
+		"doc/notes.tagfileunknownext": ".tagfileunknownext",
 	}
 	for path, typ := range want {
 		f, err := repo.Find().ByPath(path).Exec()
