@@ -297,6 +297,48 @@ func TestRecognize_OnModeFreePromptAndRefine(t *testing.T) {
 	}
 }
 
+// TestRefineBatched_PromptLibraryErrorDoesNotLeavePending pins stage two's
+// entry order: a prompt-library failure fails the task before markRefinePending,
+// so a terminal failure never carries the UI's in-progress refine status.
+func TestRefineBatched_PromptLibraryErrorDoesNotLeavePending(t *testing.T) {
+	workerFixture(t)
+	captureLogs(t)
+	seedTagLibrary(t)
+	enableRefine(t)
+
+	svc := newAISvc()
+	defer svc.StopWorker()
+	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
+		encodeFrame(t, tintRed, bandBrightness(0b0000_1111)),
+	}}
+	svc.Client = &scriptedClient{fallback: "画面里有一只橘色的猫躺在沙滩上。"}
+	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
+
+	movie := registerMedia(t, "v.mp4", []byte("dummy video content"))
+	if _, err := svc.EnqueuePaths([]string{"v.mp4"}, false); err != nil {
+		t.Fatalf("EnqueuePaths: %v", err)
+	}
+	// Stage one uses the free prompt, so it still produces raw text; the library
+	// read at stage two's head is what fails.
+	if err := testDB.Migrator().DropTable(&model.Tag{}); err != nil {
+		t.Fatalf("drop tags table: %v", err)
+	}
+
+	svc.StartWorker()
+	waitFor(t, "提示词构建失败后任务变成 failed", func() bool {
+		return statusOf(t, movie.FileID) == ai.TaskFailed
+	})
+	svc.StopWorker()
+
+	task := newestTask(t, movie.FileID)
+	if task.Status != ai.TaskFailed {
+		t.Fatalf("Status = %q, want %q", task.Status, ai.TaskFailed)
+	}
+	if task.RefineStatus == ai.RefinePending {
+		t.Fatalf("RefineStatus = %q, want 终态失败不得停在 pending", task.RefineStatus)
+	}
+}
+
 // sameCounts compares a recorded per-call image-count sequence positionally:
 // the worker is serial, so the fake's record order is exact.
 func sameCounts(got, want []int) bool {
