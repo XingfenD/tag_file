@@ -2,7 +2,6 @@ package storage
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -20,18 +19,23 @@ type testTask struct {
 	Error  string
 }
 
-// initTestDB opens a throwaway database and migrates the table the tests below
-// write.
-func initTestDB(t *testing.T) func() {
+// openTestDB opens a throwaway database and migrates the table the tests below
+// write. The caller receives the handle directly; the package owns no global.
+func openTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	path := t.TempDir() + "/contention.db"
-	if err := InitDB(path); err != nil {
-		t.Fatalf("init db: %v", err)
+	db, err := Open(t.TempDir() + "/contention.db")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
 	}
-	if err := GetDB().AutoMigrate(&testTask{}); err != nil {
+	if err := db.AutoMigrate(&testTask{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
-	return func() { os.Remove(path) }
+	t.Cleanup(func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	return db
 }
 
 // The recognition worker is the first background DB writer this app has: it updates
@@ -40,8 +44,7 @@ func initTestDB(t *testing.T) func() {
 // "database is locked" unless it is told to wait first — which is the fact the worker's
 // claim-retry timer exists to survive.
 func TestConcurrentWritersDoNotSurfaceLocked(t *testing.T) {
-	cleanup := initTestDB(t)
-	defer cleanup()
+	db := openTestDB(t)
 
 	const writers = 8
 	const rounds = 25
@@ -55,13 +58,13 @@ func TestConcurrentWritersDoNotSurfaceLocked(t *testing.T) {
 			defer wg.Done()
 			for i := 0; i < rounds; i++ {
 				task := &testTask{FileID: uint(w*1000 + i), Status: "queued"}
-				if err := GetDB().Create(task).Error; err != nil {
+				if err := db.Create(task).Error; err != nil {
 					errs <- fmt.Errorf("create: %w", err)
 					continue
 				}
 				// Two statements inside one transaction, because the interesting case
 				// is a write lock taken by a session that already holds the connection.
-				if err := GetDB().Transaction(func(tx *gorm.DB) error {
+				if err := db.Transaction(func(tx *gorm.DB) error {
 					if err := tx.Model(task).Update("status", "running").Error; err != nil {
 						return err
 					}
@@ -82,7 +85,7 @@ func TestConcurrentWritersDoNotSurfaceLocked(t *testing.T) {
 			defer readers.Done()
 			for i := 0; i < rounds; i++ {
 				var tasks []testTask
-				if err := GetDB().Find(&tasks).Error; err != nil {
+				if err := db.Find(&tasks).Error; err != nil {
 					errs <- fmt.Errorf("read: %w", err)
 				}
 			}
@@ -106,11 +109,10 @@ func TestConcurrentWritersDoNotSurfaceLocked(t *testing.T) {
 // driver's own default: the timeout has to be in force for the worker's writes, and a
 // connection-level pragma is invisible to every caller above this package.
 func TestBusyTimeoutIsConfigured(t *testing.T) {
-	cleanup := initTestDB(t)
-	defer cleanup()
+	db := openTestDB(t)
 
 	var timeout int
-	if err := GetDB().Raw("PRAGMA busy_timeout").Scan(&timeout).Error; err != nil {
+	if err := db.Raw("PRAGMA busy_timeout").Scan(&timeout).Error; err != nil {
 		t.Fatalf("read busy_timeout: %v", err)
 	}
 	if timeout != 5000 {

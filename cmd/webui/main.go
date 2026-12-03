@@ -20,7 +20,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/bootstrap"
 	coreConst "github.com/XingfenD/tag_file/internal/constant"
-	"github.com/XingfenD/tag_file/pkg/storage"
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/cobra"
 )
@@ -74,7 +73,8 @@ var rootCmd = &cobra.Command{
 
 		metaDir := filepath.Join(root, ".tagfile")
 		dbPath := filepath.Join(metaDir, "tagfile.db")
-		if err := bootstrap.InitDBAt(dbPath); err != nil {
+		db, err := bootstrap.InitDBAt(dbPath)
+		if err != nil {
 			return err
 		}
 
@@ -93,7 +93,7 @@ var rootCmd = &cobra.Command{
 			pages[page.Name] = tmpl
 		}
 
-		a := app.New(storage.GetDB(), app.WithWorkspace(root, metaDir))
+		a := app.New(db, app.WithWorkspace(root, metaDir))
 		a.Boot(bootstrap.LedgerPathAt(dbPath))
 		cs, ts, fSvc, ss, cfs, es, aiService := a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI
 

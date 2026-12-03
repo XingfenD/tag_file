@@ -12,51 +12,80 @@ import (
 	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/pkg/storage"
+	"gorm.io/gorm"
 )
 
 // DefaultDBPath is where a workspace keeps its database when the caller does
 // not name one.
 const DefaultDBPath = ".tagfile/tagfile.db"
 
-func backupDBIfNeeded(dbPath string) error {
+// backupDBIfNeeded copies an existing database when its recorded version differs
+// from the running one. needsWrite reports whether core_version still has to be
+// written after a successful open and migrate; a missing database file is a
+// first run, not a backup failure.
+func backupDBIfNeeded(dbPath string) (needsWrite bool, err error) {
 	versionFile := filepath.Join(filepath.Dir(dbPath), "core_version")
-	workspaceDir := filepath.Dir(dbPath)
 
 	prevVersion, err := os.ReadFile(versionFile)
-	if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("read version file: %w", err)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return false, fmt.Errorf("read version file: %w", err)
+		}
+		log.Printf("[bootstrap] First run, recording core version %s", constant.CoreVersion)
+		return true, nil
 	}
 
 	prev := strings.TrimSpace(string(prevVersion))
 	if prev == constant.CoreVersion {
-		return nil
+		return false, nil
 	}
 
 	if prev != "" {
-		ts := time.Now().Format("20060102_150405")
-		backupPath := fmt.Sprintf("%s.bak.%s-%s.%s", dbPath, prev, constant.CoreVersion, ts)
-		src, err := os.Open(dbPath)
-		if err != nil {
-			return fmt.Errorf("open db for backup: %w", err)
+		info, statErr := os.Stat(dbPath)
+		switch {
+		case statErr == nil && info.Mode().IsRegular():
+			if err := copyFile(dbPath, backupPath(dbPath, prev)); err != nil {
+				return false, err
+			}
+		case statErr != nil && !os.IsNotExist(statErr):
+			return false, fmt.Errorf("stat db for backup: %w", statErr)
 		}
-		defer src.Close()
-		dst, err := os.Create(backupPath)
-		if err != nil {
-			return fmt.Errorf("create backup: %w", err)
-		}
-		defer dst.Close()
-		if _, err := io.Copy(dst, src); err != nil {
-			return fmt.Errorf("copy db to backup: %w", err)
-		}
-		log.Printf("[bootstrap] DB backed up: %s (version %s → %s)", backupPath, prev, constant.CoreVersion)
 	} else {
 		log.Printf("[bootstrap] First run, recording core version %s", constant.CoreVersion)
 	}
 
+	return true, nil
+}
+
+func backupPath(dbPath, prev string) string {
+	ts := time.Now().Format("20060102_150405")
+	return fmt.Sprintf("%s.bak.%s-%s.%s", dbPath, prev, constant.CoreVersion, ts)
+}
+
+func copyFile(srcPath, dstPath string) error {
+	src, err := os.Open(srcPath)
+	if err != nil {
+		return fmt.Errorf("open db for backup: %w", err)
+	}
+	defer src.Close()
+	dst, err := os.Create(dstPath)
+	if err != nil {
+		return fmt.Errorf("create backup: %w", err)
+	}
+	defer dst.Close()
+	if _, err := io.Copy(dst, src); err != nil {
+		return fmt.Errorf("copy db to backup: %w", err)
+	}
+	log.Printf("[bootstrap] DB backed up: %s", dstPath)
+	return nil
+}
+
+func writeVersionFile(dbPath string) error {
+	workspaceDir := filepath.Dir(dbPath)
 	if err := os.MkdirAll(workspaceDir, 0755); err != nil {
 		return fmt.Errorf("ensure workspace dir: %w", err)
 	}
-	return os.WriteFile(versionFile, []byte(constant.CoreVersion), 0644)
+	return os.WriteFile(filepath.Join(workspaceDir, "core_version"), []byte(constant.CoreVersion), 0644)
 }
 
 // LedgerPath is the legacy data-migration ledger written by earlier versions.
@@ -70,19 +99,37 @@ func LedgerPathAt(dbPath string) string {
 	return filepath.Join(filepath.Dir(dbPath), "config_migrations")
 }
 
-func InitDB() error {
+func InitDB() (*gorm.DB, error) {
 	return InitDBAt(DefaultDBPath)
 }
 
-// InitDBAt opens (creating if needed) the database at dbPath and migrates it.
-// An absolute path lets a caller serve a workspace without changing the process
-// working directory.
-func InitDBAt(dbPath string) error {
-	if err := backupDBIfNeeded(dbPath); err != nil {
-		return err
+// InitDBAt opens (creating if needed) the database at dbPath, migrates it, and
+// only then records the running version. An absolute path lets a caller serve a
+// workspace without changing the process working directory.
+func InitDBAt(dbPath string) (*gorm.DB, error) {
+	needsWrite, err := backupDBIfNeeded(dbPath)
+	if err != nil {
+		return nil, err
 	}
-	if err := storage.InitDB(dbPath); err != nil {
-		return err
+	db, err := storage.Open(dbPath)
+	if err != nil {
+		return nil, err
 	}
-	return model.Migrate(storage.GetDB())
+	if err := model.Migrate(db); err != nil {
+		closeDB(db)
+		return nil, err
+	}
+	if needsWrite {
+		if err := writeVersionFile(dbPath); err != nil {
+			closeDB(db)
+			return nil, err
+		}
+	}
+	return db, nil
+}
+
+func closeDB(db *gorm.DB) {
+	if sqlDB, err := db.DB(); err == nil {
+		_ = sqlDB.Close()
+	}
 }

@@ -12,7 +12,6 @@ import (
 	"github.com/XingfenD/tag_file/cmd/cli/commands/tag"
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/bootstrap"
-	"github.com/XingfenD/tag_file/pkg/storage"
 	"github.com/spf13/cobra"
 )
 
@@ -40,12 +39,13 @@ organize your files more efficiently without changing their physical location.`,
 }
 
 func main() {
-	if err := bootstrap.InitDB(); err != nil {
+	db, err := bootstrap.InitDB()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 
-	application := app.New(storage.GetDB())
+	application := app.New(db)
 	application.Boot(bootstrap.LedgerPath())
 	if err := newRootCmd(application).Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
