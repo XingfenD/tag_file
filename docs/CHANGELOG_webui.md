@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.3] - 2026-12-03
+
+### Changed / 变更
+
+- The review queue is renamed to AI tagging across the sidebar, page header, command palette and home workflow, with a new sparkles icon.
+- 待审队列在侧栏、页头、命令面板与首页工作流统一更名为「AI打标」，并改用新的 sparkles 图标。
+
 ## [6.7.2] - 2026-12-03
 
 ### Changed / 变更

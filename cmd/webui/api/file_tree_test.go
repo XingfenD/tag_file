@@ -130,7 +130,9 @@ func TestFileTreeLeafCarriesFileID(t *testing.T) {
 }
 
 func TestExpandDirEmptyReturnsEmptyArrays(t *testing.T) {
-	r := newTestEngine(t)
+	// 空工作区必须是显式的临时目录：workspaceRoot 为空串时 "." 会解析到
+	// 进程工作目录（本包源码目录），列出一堆 .go 文件。
+	r, _ := newWorkspaceEngine(t)
 
 	code, out := doRequest(t, r, "GET", "/api/files/expand?dir=.", "")
 	if code != 200 || out["ok"] != true {
