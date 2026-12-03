@@ -118,11 +118,8 @@ func TestNavRendersFromRegistry(t *testing.T) {
 		}
 	}
 	for _, p := range handlers.Pages {
-		if p.ShowInNav || p.NavLabel == "" {
-			continue
-		}
-		if navTitles[p.NavLabel] {
-			t.Errorf("page %q is not a nav entry but rendered title %q", p.Name, p.NavLabel)
+		if !p.ShowInNav && p.NavLabel != "" {
+			t.Errorf("page %q is hidden from nav but carries label %q", p.Name, p.NavLabel)
 		}
 	}
 }

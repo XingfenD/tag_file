@@ -40,8 +40,8 @@ func TestFFmpegExtractor_ExtractsFramesInTimeOrder(t *testing.T) {
 	// ever sees what this run did.
 	t.Setenv("TMPDIR", t.TempDir())
 
-	// Extract removes the directory it created again; anything left behind by a
-	// future edit that drops the cleanup shows up here as a new entry.
+	// The caller's Cleanup removes the directory; anything left behind shows up
+	// here as a new entry.
 	// Snapshotted before the call and compared on cleanup, so the check also runs
 	// when an assertion below fails.
 	before := scratchDirs(t)
@@ -85,7 +85,7 @@ func TestFFmpegExtractor_ExtractsFramesInTimeOrder(t *testing.T) {
 	levels := make([]float64, 0, len(frames))
 	for i, frame := range frames {
 		if !bytes.HasPrefix(frame, []byte{0xff, 0xd8, 0xff}) {
-			t.Fatalf("frame %d does not start with the JPEG magic bytes: % x", i, min(len(frame), 3))
+			t.Fatalf("frame %d does not start with the JPEG magic bytes: % x", i, frame[:min(len(frame), 3)])
 		}
 		img, _, err := image.Decode(bytes.NewReader(frame))
 		if err != nil {

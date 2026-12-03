@@ -606,12 +606,13 @@ func TestRecognize_RefineTaskSkipsVision(t *testing.T) {
 	if task.TaskID != refine.TaskID {
 		t.Fatalf("完成的是任务 %d, want 重整理任务 %d", task.TaskID, refine.TaskID)
 	}
-	if got := pendingOf(t, file.FileID); len(got) != 2 {
-		t.Errorf("待审建议 %d 条, want 2 (整理输出两条, 属于重整理任务自己)", len(got))
-		for _, item := range got {
-			if item.TaskID != refine.TaskID {
-				t.Errorf("建议 %s/%s 的 TaskID = %d, want %d", item.CategoryName, item.TagName, item.TaskID, refine.TaskID)
-			}
+	got := pendingOf(t, file.FileID)
+	if len(got) != 2 {
+		t.Fatalf("待审建议 %d 条, want 2 (整理输出两条, 属于重整理任务自己)", len(got))
+	}
+	for _, item := range got {
+		if item.TaskID != refine.TaskID {
+			t.Errorf("建议 %s/%s 的 TaskID = %d, want %d", item.CategoryName, item.TagName, item.TaskID, refine.TaskID)
 		}
 	}
 	if task.FrameCount != 7 {
