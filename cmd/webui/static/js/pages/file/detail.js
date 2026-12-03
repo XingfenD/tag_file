@@ -7,9 +7,9 @@
 
 document.addEventListener('alpine:init', function() {
 
-  /* 推送刷新的防闪烁闸（loadPaged stampOf 的详情版）：指纹覆盖工作台渲染读到的
+  /* 推送刷新的指纹去重（loadPaged stampOf 的详情版）：指纹覆盖工作台渲染读到的
      全部字段——文件身份/状态、媒体能力、组、待审建议、当前页标签、分页位置。
-     SSE 保活落到空闲页面上时指纹不变，一个 DOM 节点都不动。 */
+     SSE 保活落到空闲页面时指纹不变，不重画任何节点。 */
   function detailStamp(d) {
     var f = d.file || {};
     var parts = [

@@ -63,11 +63,6 @@ document.addEventListener('alpine:init', function() {
       highlight: -1,
       selectedId: null,
       init: function() {
-        var self = this;
-        this._onEscape = function() { self.close(); };
-        if (typeof window !== 'undefined' && window.addEventListener) {
-          window.addEventListener('tagfile:escape', this._onEscape);
-        }
         this.tags = cfg.tags || [];
         this.value = (typeof cfg.value === 'function' ? cfg.value() : (cfg.value || ''));
         if (typeof cfg.reset === 'function') {
@@ -83,11 +78,6 @@ document.addEventListener('alpine:init', function() {
               self.highlight = -1;
             }
           });
-        }
-      },
-      destroy: function() {
-        if (this._onEscape && typeof window !== 'undefined' && window.removeEventListener) {
-          window.removeEventListener('tagfile:escape', this._onEscape);
         }
       },
       tagsLive: function() {
@@ -315,19 +305,9 @@ document.addEventListener('alpine:init', function() {
       highlight: -1,
       init: function() {
         var self = this;
-        this._onEscape = function() { self.close(); };
-        if (typeof window !== 'undefined' && window.addEventListener) {
-          window.addEventListener('tagfile:escape', this._onEscape);
-        }
         this.value = this.readValue();
         if (typeof cfg.value === 'function') {
-          var self = this;
           Alpine.effect(function() { self.value = self.readValue(); });
-        }
-      },
-      destroy: function() {
-        if (this._onEscape && typeof window !== 'undefined') {
-          window.removeEventListener('tagfile:escape', this._onEscape);
         }
       },
       readValue: function() {

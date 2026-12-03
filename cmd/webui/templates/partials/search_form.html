@@ -2,7 +2,7 @@
 {{/* 用法：{{template "searchForm" (dict "Placeholder" "搜索分类..." "ClearExpr" "q" "ClearHref" "/categories")}}
     参数：FormId=可选 form id；Wrap=1 时 input 外套 form-group；Placeholder；
     ClearExpr=x-show 条件；
-    ClearHref=给定时渲染 <a>（整页跳转式清除），否则用 ClearId 可选的 <button>（客户端清除）。 */}}
+    ClearHref=给定时渲染 <a>，否则用 ClearId 可选的 <button>；两者都走 clearSearch()。 */}}
 <form{{with .FormId}} id="{{.}}"{{end}} class="form-row align-end" @submit.prevent="doSearch()">
     {{if .Wrap}}<div class="form-group">{{end}}
     <input name="q" x-model="queryInput" placeholder="{{.Placeholder}}" class="input-w-md">

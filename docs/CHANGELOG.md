@@ -6,8 +6,11 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Fixed / 修复
 
-- UTF-8 directory paths match at rune boundaries, Ollama respects two-stage JSON mode in the text-only phase, search conditions reject invalid type/operator pairs and empty groups, `ExpandDir` stays inside the workspace, and the CLI no longer panics on unknown files or truncated UTF-8.
-- 中文目录路径按 rune 边界匹配，Ollama 两阶段在纯文本阶段不再强制 JSON，搜索条件拒绝非法类型/操作符组合与空条件组，`ExpandDir` 限制在工作区内，CLI 不再因未知文件或 UTF-8 截断 panic。
+- UTF-8 directory paths match at rune boundaries, Ollama stops forcing JSON on image-bearing calls in two-stage mode, search conditions reject invalid type/operator pairs and empty groups, `ExpandDir` stays inside the workspace, and the CLI no longer panics on unknown files or truncated UTF-8.
+- 中文目录路径按 rune 边界匹配，Ollama 两阶段在带图阶段不再强制 JSON，搜索条件拒绝非法类型/操作符组合与空条件组，`ExpandDir` 限制在工作区内，CLI 不再因未知文件或 UTF-8 截断 panic。
+
+- The built-in media table takes precedence over the environment MIME table so `.webm` stays video, and a prompt-build failure no longer leaves `refine_status` pending.
+- 内建媒体表优先于环境 MIME 表，`.webm` 不再被判成音频；提示词构建失败不再让 `refine_status` 停在 pending。
 
 ### Changed / 变更
 

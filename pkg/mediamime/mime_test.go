@@ -8,8 +8,8 @@ import (
 )
 
 // 媒体扩展必须解析成 MIME 型（video/… audio/…），不能退化为字面扩展名——
-// 媒体分类与可播映射都只认 MIME 前缀。断言前缀而非精确值：环境自带
-// MIME 表时 TypeByExtension 先命中，给出的合法别名（如 video/x-quicktime）同样可用。
+// 媒体分类与可播映射都只认 MIME 前缀。兜底表先行，断言前缀即可覆盖表中
+// 与表外扩展：两者给出的大类必须一致。
 func TestTypeByExtensionResolvesMediaTypes(t *testing.T) {
 	cases := []struct{ path, wantPrefix string }{
 		{"dir/clip.MP4", "video/"},

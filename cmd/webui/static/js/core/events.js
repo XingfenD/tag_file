@@ -11,7 +11,7 @@
 var EVENT_HUBS = {};
 
 /* 降级轮询的频率取所有活跃订阅者的最小 interval：新订阅更急时必须加速，
-   退订后必须回到剩余订阅者里最慢的那档，不能停留在已离开的订阅者上。 */
+   退订后回到剩余订阅者的最小间隔，不能停留在已离开的订阅者上。 */
 function fallbackDelay(hub) {
   var min = Infinity;
   hub.listeners.forEach(function(l) {

@@ -492,7 +492,7 @@ document.addEventListener('alpine:init', function() {
 
       /* 渲染后落点待稳：details 惰性渲染、行入场动画、懒追加回放都发生在
          落位之后的拍，同一拍量到的 offsetTop 可能是旧布局值。整树渲染与
-         reveal 之后按几档延时复查落位；稳态不产出任何重写。 */
+         reveal 之后延时复查一次落位；稳态不产出任何重写。 */
       settleBand: function() {
         var self = this, host = this.$el;
         if (this._settleTimer) clearTimeout(this._settleTimer);

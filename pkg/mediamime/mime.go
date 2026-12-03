@@ -28,14 +28,15 @@ var fallback = map[string]string{
 	".ogg":  "audio/ogg",
 }
 
-// TypeByExtension 按「系统/Go 内置 MIME 表 → 媒体兜底表 → 小写扩展名」
-// 的顺序返回 path 扩展名对应的内容类型。
+// TypeByExtension 按「媒体兜底表 → 系统/Go 内置 MIME 表 → 小写扩展名」
+// 的顺序返回 path 扩展名对应的内容类型。兜底表优先，避免环境表把 .webm
+// 这类双用途扩展归到错误的大类（Go 1.25 起 TypeByExtension(".webm") 是 audio/webm）。
 func TypeByExtension(path string) string {
 	ext := strings.ToLower(filepath.Ext(path))
-	if t := mime.TypeByExtension(ext); t != "" {
+	if t, ok := fallback[ext]; ok {
 		return t
 	}
-	if t, ok := fallback[ext]; ok {
+	if t := mime.TypeByExtension(ext); t != "" {
 		return t
 	}
 	return ext

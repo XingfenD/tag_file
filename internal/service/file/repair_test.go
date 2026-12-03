@@ -11,9 +11,9 @@ import (
 	"github.com/XingfenD/tag_file/pkg/mediamime"
 )
 
-// 存量修复门：MIME 表不可用时扫入的裸扩展名类型（如 musl 容器没有 /etc/mime.types
-// 使 mime.TypeByExtension 落空）必须在启动时被重算成规范 MIME 型；
-// 已经是 MIME 型的、以及兜底表外合法的裸扩展名（如 .md）一律不许碰。
+// 启动修复把裸扩展名类型（如 MIME 表不可用时 mime.TypeByExtension 落空留下的）
+// 重算成规范 MIME 型；已经是 MIME 型的、以及兜底表外合法的裸扩展名（如 .md）
+// 一律不动。
 func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 	db := testdb.New(t)
 	a := app.New(db)

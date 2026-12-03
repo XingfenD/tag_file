@@ -223,7 +223,6 @@ func (r *Repository) LatestTaskByFiles(fileIDs []uint) (map[uint]*model.AITask, 
 	}
 	var tasks []model.AITask
 	err := r.db.
-		Where("file_id IN ?", fileIDs).
 		Where("task_id IN (?)", r.db.Model(&model.AITask{}).
 			Select("MAX(task_id)").
 			Where("file_id IN ?", fileIDs).

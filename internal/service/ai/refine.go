@@ -153,16 +153,16 @@ func (s *Service) refineBatched(task *model.AITask, outputs []model.AIFrameOutpu
 	if err := checkRefineModel(settings); err != nil {
 		return err
 	}
-	// pending 落在阶段二真正开始处(校验之后): 它是「整理在跑」的提示,
-	// 配置就缺模型的失败还没进这一段, 不该谎称跑过。
-	s.markRefinePending(task)
-
 	// The library is the same for every batch, so render it once instead of
 	// re-reading the tag table inside each refine call.
 	library, err := s.renderPromptLibrary()
 	if err != nil {
 		return fmt.Errorf("构建整理提示词: %w", err)
 	}
+
+	// pending 落在阶段二真正开始处(校验与提示词构建之后): 它是「整理在跑」的
+	// 提示, 还没进入这一段就失败的调用不该留下 pending 终态。
+	s.markRefinePending(task)
 
 	client := s.RefineClient
 	if client == nil {

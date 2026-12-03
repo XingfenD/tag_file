@@ -39,7 +39,7 @@
 
   .checkbox-label { display: flex; align-items: center; gap: 5px; font-size: var(--text-md); cursor: pointer; }
 
-  /* ── 输入框宽度档（刻意的设计收敛：原 110-360px 的随手值归档四级，个别 ±20-40px 属预期） ── */
+  /* ── 输入框宽度档：四级固定宽度，个别场景允许 ±20-40px 浮动 ── */
   .input-w-sm { width: 120px; }
   .input-w-md { width: 200px; }
   .input-w-lg { width: 280px; }
@@ -49,8 +49,7 @@
 
   /* ── 发起识别（审核页）──
      两行网格：标签占第一行，「输入框 / 复选框 / 按钮」并排在第二行，
-     align-items:center 以控件中心对齐；旧 flex-end 把 20px 高的复选框
-     贴到 34px 按钮的底边，文字高出一截。 */
+     align-items:center 按控件中心对齐，避免高低不一的控件底边错位。 */
   .enqueue-form {
     display: grid;
     grid-template-columns: minmax(220px, 280px) auto auto;

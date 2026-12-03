@@ -47,9 +47,12 @@ export function mountAlpine(relPaths, componentName, { core = [], stubs = {}, ar
     querySelector: () => null,
     querySelectorAll: () => [],
   };
-  const doc = stubs.document
-    ? { ...defaultDoc, ...stubs.document, addEventListener: addListener }
-    : defaultDoc;
+  const doc = { ...defaultDoc, ...(stubs.document || {}) };
+  const extraListener = stubs.document && stubs.document.addEventListener;
+  doc.addEventListener = (evt, fn) => {
+    addListener(evt, fn);
+    if (extraListener) extraListener(evt, fn);
+  };
   const alpine = {
     data: (name, fn) => { factories[name] = fn; },
     store: (name, val) => {

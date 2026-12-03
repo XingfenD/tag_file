@@ -152,3 +152,19 @@ test('restoreFromUrl triggers one search request and queryToSummary renders OR a
   assert.ok(summary.includes(' OR '), 'OR group must join with OR: ' + summary);
   assert.ok(summary.includes('画师') && summary.includes('A'), 'tag_value summary must include tag and value: ' + summary);
 });
+
+test('renderBuilder destroys the replaced subtree before initializing the new one', () => {
+  const order = [];
+  const el = { innerHTML: '' };
+  const obj = loadSearchPage({
+    document: { getElementById: () => el },
+    Alpine: {
+      destroyTree: () => order.push('destroy'),
+      initTree: () => order.push('init'),
+    },
+  });
+  el.innerHTML = 'stale';
+  obj.renderBuilder('<div>fresh</div>');
+  assert.deepEqual(order, ['destroy', 'init']);
+  assert.equal(el.innerHTML, '<div>fresh</div>');
+});

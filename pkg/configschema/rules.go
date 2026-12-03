@@ -161,9 +161,6 @@ func renderMessage(def ruleDef, params map[string]string) string {
 	if strings.Contains(msg, "{{candidates}}") {
 		msg = strings.ReplaceAll(msg, "{{candidates}}", joinCandidates(params["options"]))
 	}
-	for k, v := range params {
-		msg = strings.ReplaceAll(msg, "{{"+k+"}}", v)
-	}
 	return msg
 }
 

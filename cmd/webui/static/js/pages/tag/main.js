@@ -421,7 +421,7 @@ document.addEventListener('alpine:init', function() {
 
       /* ── CRUD ── */
       submitAddTag: async function() {
-        // 分类改自绘 listbox 后原生 required 够不着，守卫与弹窗 save() 的文案约定一致
+        // 分类是自绘 listbox，原生 required 不生效，故守卫与弹窗 save() 用同一文案
         if (!this.addCategoryID) {
           showToast('分类不能为空', 'error');
           return;

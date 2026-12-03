@@ -4,7 +4,7 @@
     Prefix=sortControls 的 sessionStorage 键前缀（写入 {Prefix}_sort_field/_sort_order）。
     契约：宿主页面必须提供 applySort(field, order) 方法接组件的 onChange 镜像；
     四个排序字段（名称/大小/标签数/类型）在此单源——加字段只改这里。
-    两处宿主：文件管理树（files.html）、文件详情目录侧栏（file_detail.html）。 */}}
+    两处宿主：文件管理树（file.html）、文件详情目录侧栏（file_detail.html）。 */}}
 <div class="sort-controls" id="{{.IdRoot}}-controls"
      x-data="sortControls({ prefix: '{{.Prefix}}', defaultField: 'name', defaultOrder: 'asc', onChange: (f, o) => applySort(f, o) })">
     {{template "selectMenuField" (dict "DataExpr" "options: [{value:'name',label:'名称'},{value:'size',label:'大小'},{value:'tagcnt',label:'标签数'},{value:'type',label:'类型'}], value: () => field, onChange: v => field = v" "OnChange" "change()" "Class" "sort-select" "Id" (printf "%s-field" .IdRoot) "KeyExpr" (printf "'%s' + o.value" .IdRoot))}}

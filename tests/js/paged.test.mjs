@@ -117,7 +117,7 @@ test('pagedList.doSearch trims query, resets page and refreshes', async () => {
   assert.equal(urlParts(urls[0]).get('q'), '尾巴');
 });
 
-/* ── stampKey/stampOf 指纹闸（SSE 保活事件落到空闲页面必须零重画） ── */
+/* ── stampKey/stampOf 指纹去重（SSE 保活落到空闲页必须零重画） ── */
 const stampSpec = (get, after) => ({
   url: '/api/x',
   fetch: get,

@@ -226,8 +226,5 @@ document.addEventListener('keydown', function(e) {
     if (palette && palette.open) palette.close();
     var confirm = Alpine.store('confirm');
     if (confirm && confirm.active) confirm.cancel();
-    if (typeof window !== 'undefined' && window.dispatchEvent) {
-      window.dispatchEvent(new CustomEvent('tagfile:escape'));
-    }
   }
 });

@@ -69,7 +69,7 @@ func TestDeleteTask_Unknown(t *testing.T) {
 	}
 }
 
-// 条件删除的并发闸：读到的状态在落删前被 worker 抢走（queued→running），
+// 条件删除的并发保护：读到的状态在落删前被 worker 抢走（queued→running），
 // 删除必须落空而不是把在飞任务的行抽走。
 func TestDeleteTask_StatusChangedRefused(t *testing.T) {
 	setupTestDB(t)

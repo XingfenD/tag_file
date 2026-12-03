@@ -185,9 +185,6 @@ function reportResultOrThrow(d, okFallback, failFallback, okType) {
   if (!reportResult(d, okFallback, failFallback, okType)) throw new Error((d && d.msg) || failFallback);
 }
 
-/* ── AI 建议失败播报 ──
-   approve/reject 信封里的 failures（[{id, msg}]）在待审队列与详情页共用：
-   最多逐条播 3 条，其余汇总成一条，避免刷屏。 */
 async function submitAiReview(ids, kind, opts) {
   opts = opts || {};
   var list = (ids || []).filter(function(id) { return id !== undefined && id !== null; });
@@ -207,6 +204,8 @@ async function submitAiReview(ids, kind, opts) {
   return true;
 }
 
+/* AI 建议失败播报：approve/reject 信封里的 failures（[{id, msg}]）在待审队列
+   与详情页共用；最多逐条播 3 条，其余汇总成一条，避免刷屏。 */
 function reportAiFailures(failures) {
   var shown = Math.min(failures.length, 3);
   for (var i = 0; i < shown; i++) {
@@ -390,7 +389,7 @@ function clampToLastPage(pagination, page) {
 /* review loadList 的泛化：spec {url|fetch, pageKey, itemsKey(状态键), dataKey(信封键,缺省 items),
    pagKey, loadingKey, errMsg, warnMsg, after, clamp, stampKey, stampOf}。silent 轮询不翻 loading、
    不弹 toast、reject 只 console.warn；越界时退到最后一页重取（items 与 pagination 必须同源）。
-   stampKey+stampOf(items, pagination) 是推送刷新的防闪烁闸：指纹（须覆盖渲染用到的全部字段
+   stampKey+stampOf(items, pagination) 是推送刷新的指纹去重：指纹（须覆盖渲染用到的全部字段
    与分页位置）没变就跳过赋值与 after——x-html 对相同字符串重新赋值也会重建 DOM，
    SSE 保活事件落到空闲页面上必须一个节点都不动。 */
 async function loadPaged(self, spec, silent) {

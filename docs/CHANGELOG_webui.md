@@ -12,6 +12,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Modal autocomplete renders a single input with tag categories, search restores from the URL in one request and renders OR/`tag_value` summaries accurately, nav badges poll `/api/stats` once, fallback polling uses the shortest active interval, the file tree aggregates AI status bottom-up and clears its settle timer, and detail shortcuts skip unindexed rows.
 - 弹窗自动补全只渲染单个输入框并显示标签分类，搜索从 URL 还原仅发一次请求并正确渲染 OR 与 `tag_value` 摘要，导航角标改为单次 `/api/stats` 请求，降级轮询取最短活跃间隔，文件树自底向上汇总 AI 状态并在销毁时清理落位定时器，详情页快捷键跳过未索引行。
 
+- Search rows tear down replaced Alpine subtrees before re-rendering, so dropdown escape listeners no longer accumulate.
+- 搜索条件行重绘前先销毁被替换的 Alpine 子树，下拉框的 Esc 监听器不再累积。
+
 ### Changed / 变更
 
 - Stats and file detail handlers use count-only and direct path queries, utility classes live in `@layer utilities`, `--tree-row-h` is explicit for the tree and compact sidebar, dead CSS/animations are removed, and unused config CRUD routes are dropped.

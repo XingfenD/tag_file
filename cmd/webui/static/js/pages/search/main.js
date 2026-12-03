@@ -126,19 +126,27 @@ document.addEventListener('alpine:init', function() {
         });
         this.$el.addEventListener('input', this.onBuilderInput.bind(this));
         this.$el.addEventListener('change', this.onBuilderInput.bind(this));
-        this.$watch('builderHtml', function() {
-          this.$nextTick(function() {
-            var el = document.getElementById('query-builder');
-            if (el) Alpine.initTree(el);
-          });
+        this.$watch('builderHtml', function(html) {
+          this.$nextTick(function() { this.renderBuilder(html); }.bind(this));
         }.bind(this));
-        this.$nextTick(function() {
-          var el = document.getElementById('query-builder');
-          if (el) Alpine.initTree(el);
-        });
+        this.$nextTick(function() { this.renderBuilder(this.builderHtml); }.bind(this));
         this.loadHistory();
         this.fetchAllTags();
         this.restoreFromUrl();
+      },
+
+      /* x-html 替换子树时不会触发子组件 destroy；先 destroyTree 摘掉窗口/文档
+         监听器，再写 innerHTML 并重新 initTree，避免增删条件累积监听器。 */
+      renderBuilder: function(html) {
+        var el = document.getElementById('query-builder');
+        if (!el) return;
+        if (typeof Alpine !== 'undefined') {
+          if (Alpine.destroyTree) Alpine.destroyTree(el);
+          el.innerHTML = html;
+          Alpine.initTree(el);
+          return;
+        }
+        el.innerHTML = html;
       },
 
       /* 搜索条件与视图写回 URL：刷新保留、复制链接可分享。 */
