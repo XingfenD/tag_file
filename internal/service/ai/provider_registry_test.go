@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -177,8 +178,13 @@ func TestOllamaClient_JSONModeReachesTransport(t *testing.T) {
 			if _, err := client.Recognize(context.Background(), "p", [][]byte{{1}}); err != nil {
 				t.Fatalf("Recognize: %v", err)
 			}
-			hasFormat := strings.Contains(string(gotBody), `"format":"json"`)
-			if hasFormat != c.wantFormat {
+			var req struct {
+				Format string `json:"format"`
+			}
+			if err := json.Unmarshal(gotBody, &req); err != nil {
+				t.Fatalf("decode request body %s: %v", gotBody, err)
+			}
+			if hasFormat := req.Format == "json"; hasFormat != c.wantFormat {
 				t.Errorf("body %s carries format=json %v, want %v", gotBody, hasFormat, c.wantFormat)
 			}
 		})

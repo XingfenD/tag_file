@@ -48,3 +48,25 @@ func TestTagService_RemoveTag(t *testing.T) {
 		t.Fatal("expected error removing non-existing tag")
 	}
 }
+
+func TestTagService_ListTags_LoadsCategory(t *testing.T) {
+	a := app.New(testdb.New(t))
+
+	if _, err := a.Category.AddCategory("动物", ""); err != nil {
+		t.Fatalf("add category: %v", err)
+	}
+	if _, err := a.Tag.AddTag("动物", "猫", "", ""); err != nil {
+		t.Fatalf("add tag: %v", err)
+	}
+
+	tags, _, err := a.Tag.ListTags("", 0, 0)
+	if err != nil {
+		t.Fatalf("ListTags: %v", err)
+	}
+	if len(tags) != 1 {
+		t.Fatalf("ListTags returned %d tags, want 1", len(tags))
+	}
+	if tags[0].Category.CategoryName != "动物" {
+		t.Errorf("Category.CategoryName = %q, want 动物", tags[0].Category.CategoryName)
+	}
+}

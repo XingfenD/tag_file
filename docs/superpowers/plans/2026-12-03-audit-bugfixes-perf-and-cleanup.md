@@ -80,7 +80,7 @@
   - Expected: 全部 PASS。
   - Commit: `git commit -m "fix(core,cli): fix UTF-8 dir query, Ollama jsonMode, search validation, ExpandDir boundary, and enable SQLite WAL"`
 
-- [ ] **Step 5: 补齐 Task 1 审计收口项**
+- [x] **Step 5: 补齐 Task 1 审计收口项**
   - `internal/service/ai/provider_registry_test.go:273`：将原始 JSON 子串扫描 `strings.Contains(string(gotBody), `"format":"json"`)` 改为 `json.Unmarshal` 解析结构体并断言 `Format` 字段。
   - 新增 `cmd/cli/commands/util/util_test.go`：覆盖 `Truncate` 中文字符截断、`maxLen <= 3` 与 `maxLen <= 0` 边界。
   - `internal/service/tag/tag_service_test.go`：新增断言 `ListTags("", 0, 0)` 返回的标签已预加载非空 `Category.CategoryName`。
