@@ -59,3 +59,14 @@ func TestByParentAndName_ScopesRootGloballyAndChildrenToParent(t *testing.T) {
 		t.Fatalf("ByID: %v", err)
 	}
 }
+
+func TestDelete_WithoutSelectorReturnsError(t *testing.T) {
+	repo := repoTag.NewRepository(testdb.New(t))
+
+	if err := repo.Delete().Exec(); err == nil {
+		t.Fatal("Delete().Exec() with no selector must return an error, not panic")
+	}
+	if _, err := repo.Delete().ExecCount(); err == nil {
+		t.Fatal("Delete().ExecCount() with no selector must return an error, not panic")
+	}
+}

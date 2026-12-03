@@ -62,3 +62,11 @@ func TestSearch_TotalIgnoresPaging(t *testing.T) {
 		t.Errorf("page 2 = %+v, want the other match", second)
 	}
 }
+
+func TestFind_WithoutSelectorReturnsError(t *testing.T) {
+	repo := repoCategory.NewRepository(testdb.New(t))
+
+	if _, err := repo.Find().Exec(); err == nil {
+		t.Fatal("Find().Exec() with no selector must return an error, not panic")
+	}
+}

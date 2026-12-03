@@ -153,3 +153,11 @@ func TestFindPathsUnder_UsesFilePathIndex(t *testing.T) {
 		t.Errorf("query plan 没走索引:\n%s\nSQL: %s", joined, sql)
 	}
 }
+
+func TestFind_WithoutSelectorReturnsError(t *testing.T) {
+	repo := repoFile.NewRepository(testdb.New(t))
+
+	if _, err := repo.Find().Exec(); err == nil {
+		t.Fatal("Find().Exec() with no selector must return an error, not panic")
+	}
+}

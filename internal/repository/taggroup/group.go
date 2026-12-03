@@ -11,11 +11,18 @@ func (r *Repository) CreateGroup(group *model.TagGroup) error {
 	return r.db.Create(group).Error
 }
 
+// groupInsertChunk keeps one statement under SQLite's bound-variable limit.
+const groupInsertChunk = 500
+
 func (r *Repository) CreateGroupsBatch(groups []model.TagGroup) error {
-	if len(groups) == 0 {
-		return nil
+	for start := 0; start < len(groups); start += groupInsertChunk {
+		end := min(start+groupInsertChunk, len(groups))
+		chunk := groups[start:end]
+		if err := r.db.Create(&chunk).Error; err != nil {
+			return err
+		}
 	}
-	return r.db.Create(&groups).Error
+	return nil
 }
 
 // DeleteGroup removes the group together with its tag associations, and takes

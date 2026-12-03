@@ -1,6 +1,8 @@
 package tag
 
 import (
+	"errors"
+
 	"github.com/XingfenD/tag_file/internal/model"
 	"gorm.io/gorm"
 )
@@ -117,6 +119,9 @@ func (op *DeleteOperation) ExecCount() (int64, error) {
 // AutoMigrate emits no useful constraints), so skipping any step leaves rows
 // that keep presenting a deleted tag as still applied to a file.
 func (op *DeleteOperation) exec() (int64, error) {
+	if op.id == nil && op.name == nil {
+		return 0, errors.New("Delete: ID 或名称未设置")
+	}
 	var deleted int64
 	err := op.repo.db.Transaction(func(tx *gorm.DB) error {
 		targets := tx.Model(&model.Tag{})
