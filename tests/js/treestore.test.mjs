@@ -61,7 +61,17 @@ test('fileStatusHtml reflects index, completion, AI status, and tag count contra
   assert.ok(tagsOnly.includes('>2<'));
 });
 
-test('dirStatusHtml reflects completion ratio, subtree AI states, and tooltip entries', () => {
+test('file rows put the size before the status dot so dots share one column', () => {
+  const store = mountTree(async () => ({ ok: true, tree: [] }));
+  const html = store.fileRowHtml({
+    id: 1, name: 'a.png', path: 'a.png', indexed: true, file_size: 12,
+    tag_done: true, tag_cnt: 1,
+  });
+  assert.ok(html.indexOf('tree-size') < html.indexOf('tree-ind'),
+    'file size must sit before the status dot');
+});
+
+test('dirStatusHtml reflects completion ratio, subtree AI states, column order, and tooltip entries', () => {
   const store = mountTree(async () => ({ ok: true, tree: [] }));
 
   const mixed = store.dirStatusHtml({
@@ -75,6 +85,10 @@ test('dirStatusHtml reflects completion ratio, subtree AI states, and tooltip en
   assert.ok(mixed.includes('tree-dir-ring'));
   assert.ok(mixed.includes('tree-dir-core-split'), 'two active AI states split the core dot');
   assert.ok(mixed.includes('>1/3<'), 'shows completion ratio');
+  assert.ok(mixed.indexOf('tree-dir-ratio') < mixed.indexOf('tree-dir-ind'),
+    'ratio must sit before the fixed-width indicator column');
+  assert.ok(mixed.indexOf('tree-dir-ratio') < mixed.indexOf('tree-dir-ring'),
+    'ratio must sit before the ring so directory rings share one column');
   assert.ok(mixed.includes('已完成 1 / 3') && mixed.includes('待审') && mixed.includes('失败') && mixed.includes('累计 2 个标签'));
 
   const tri = store.dirStatusHtml({
