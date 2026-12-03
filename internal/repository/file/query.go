@@ -210,10 +210,18 @@ func (op *RandomOperation) Exec() (*model.File, *RandomPool, error) {
 	}
 
 	var file model.File
-	err := q.Order("RANDOM()").Take(&file).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	var err error
+	if pool.Remaining == 0 {
+		// Nothing survives the exclusion: draw from the whole scope directly
+		// instead of paying for a query that cannot match.
 		pool.Exhausted = pool.Total > 0
 		err = op.base().Order("RANDOM()").Take(&file).Error
+	} else {
+		err = q.Order("RANDOM()").Take(&file).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			pool.Exhausted = pool.Total > 0
+			err = op.base().Order("RANDOM()").Take(&file).Error
+		}
 	}
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, &pool, nil
