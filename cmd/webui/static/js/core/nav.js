@@ -10,7 +10,7 @@ var COMMAND_ITEMS = [
   { label: '首页', hint: '控制台', href: '/' },
   { label: '标签搜索', hint: '按条件找文件', href: '/search' },
   { label: '文件管理', hint: '目录树 / 扫描 / 导入', href: '/files' },
-  { label: '待审队列', hint: 'AI 建议与任务', href: '/review' },
+  { label: 'AI打标', hint: '识别任务与待审建议', href: '/review' },
   { label: '标签管理', hint: '分类与标签', href: '/tags' },
   { label: '分类管理', hint: '分类项', href: '/categories' },
   { label: '系统配置', hint: '扫描 / AI / 导出', href: '/config' },
