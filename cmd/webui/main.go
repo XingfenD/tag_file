@@ -37,21 +37,16 @@ var (
 
 // partialTemplates 是页面渲染共用的 partial 清单：main.go 与测试都读这一份，
 // 新增 partial 只改这里，两边不会各说各话。
-var partialTemplates = []string{
-	"templates/partials/icons.html",
-	"templates/partials/icon.html",
-	"templates/partials/empty.html",
-	"templates/partials/config_group.html",
-	"templates/partials/collapse_head.html",
-	"templates/partials/config_field.html",
-	"templates/partials/tag_search.html",
-	"templates/partials/select_menu.html",
-	"templates/partials/search_form.html",
-	"templates/partials/pager.html",
-	"templates/partials/sort_field.html",
-	"templates/partials/inline_edit.html",
-	"templates/partials/section_nav.html",
-	"templates/partials/scan_import.html",
+// partialTemplates is every file under templates/partials; main.go and the
+// template tests both read it, so a new partial needs no second registration.
+var partialTemplates = globPartials()
+
+func globPartials() []string {
+	files, err := fs.Glob(templateFS, "templates/partials/*.html")
+	if err != nil || len(files) == 0 {
+		panic(fmt.Sprintf("no partial templates: %v", err))
+	}
+	return files
 }
 
 var rootCmd = &cobra.Command{

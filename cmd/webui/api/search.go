@@ -57,22 +57,10 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 
 	items := make([]SearchResultItem, 0, len(pageResults))
 	for _, r := range pageResults {
-		fi := FileItem{
-			ID:      r.File.FileID,
-			Path:    r.File.FilePath,
-			Name:    r.File.FileName,
-			Size:    r.File.FileSize,
-			Type:    r.File.FileType,
-			TagCnt:  r.File.TagCnt,
-			TagDone: r.File.TagDone,
-		}
+		fi := fileItemOf(r.File)
 		tagItems := make([]FileTagItem, 0, len(r.Tags))
 		for _, t := range r.Tags {
-			tagItems = append(tagItems, FileTagItem{
-				TagID:   t.TagID,
-				TagName: t.TagName,
-				TagPath: paths[t.TagID],
-			})
+			tagItems = append(tagItems, fileTagItemOf(t, paths[t.TagID]))
 		}
 		items = append(items, SearchResultItem{File: fi, Tags: tagItems})
 	}
