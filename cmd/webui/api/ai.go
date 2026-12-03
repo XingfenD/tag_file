@@ -195,10 +195,8 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	})
 }
 
-// HandleRetryAITask responds to POST /api/ai/tasks/retry.
-// A failed task is retryable, and so is a running one this process's worker is not
-// executing; the reason (unknown id, a status that is neither, a live run, the file
-// already having a newer run in flight) comes back as the error message.
+// HandleRetryAITask responds to POST /api/ai/tasks/retry. Eligibility and
+// refusals live in ai.Service.RetryTask; its error text is the response.
 func (rt *Router) HandleRetryAITask(c *gin.Context) {
 	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
 	if !ok {
@@ -211,11 +209,8 @@ func (rt *Router) HandleRetryAITask(c *gin.Context) {
 	respondOK(c, "任务已重新加入队列")
 }
 
-// HandleRefineAITask responds to POST /api/ai/tasks/refine.
-// Queues a 只重新整理 run over the raw answers the task's vision source already
-// stored — no frames, no GPU. Every refusal (unknown id, a status that is
-// neither done nor failed, no stored raws, the refine endpoint off, a live or
-// newer in-flight run) comes back as the service's error message verbatim.
+// HandleRefineAITask responds to POST /api/ai/tasks/refine. Eligibility and
+// refusals live in ai.Service.RefineTask; its error text is the response.
 func (rt *Router) HandleRefineAITask(c *gin.Context) {
 	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
 	if !ok {

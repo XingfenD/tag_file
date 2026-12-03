@@ -2,19 +2,9 @@
    TagFile — Config Page (Alpine.js, 通用指令执行器)
    ═══════════════════════════════════════════
 
-   页面只是 /api/config/schema 下发指令（rules）的通用执行器：
-   - 控件取指令的 widget（无则按结构默认），「哪种约束用哪种控件」
-     的后端语义映射只住在后端 ruleDefs，JS 零副本；
-   - 字段用法说明走 description 的 ⓘ 气泡，占位/校验文案一律用下发
-     的 hint/message，无中文文案副本；
-   - 本地 ruleCheckers 只认识指令原语 kind，逐条镜像后端 validate
-     语义；未知 kind 优雅降级（本地放行，信任服务端 invalid_reason
-     与整组保存的 failures）；
-   - render/behavior 指令只驱动 UX（password/select/留空不提交），
-     校验语义永远只在服务端独立成立；
-   - 必填/选填标志读后端下发的 required 布尔（空值是否非法），前端不
-     自行推导；条件字段按 show_if 序位分槽（buildLayout），切换控制键
-     时字段原位互换、空槽整槽收起，其余项位置不动。 */
+   页面是 /api/config/schema 下发规则的通用执行器：控件、文案、校验都读服务端
+   指令，本地 ruleCheckers 只镜像指令原语的校验语义，未知 kind 放行并由服务端
+   拒绝。条件字段按 show_if 序位分槽，切换控制键时原位互换。 */
 
 /* 本地可执行的 validate 指令注册表。值级指令收到存储形态串（Int 已换算
    回整数，边界在显示单位判定）；失败文案不在此处——显示下发的 rule.message。 */

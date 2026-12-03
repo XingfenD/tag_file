@@ -110,16 +110,9 @@ var rootCmd = &cobra.Command{
 		apiGroup := r.Group("/api")
 		rt.RegisterRoutes(apiGroup)
 
-		// The worker starts after the database is open and before the listener
-		// takes a single request: StartWorker's restart sweep is the one thing
-		// that must not race with an enqueue claiming a task, and only the first
-		// claim can happen over HTTP. Exactly one StartWorker per Service is the
-		// contract (see internal/service/ai/worker.go).
-		//
-		// SIGINT/SIGTERM close the listener first and stop the worker second, so
-		// no new task can be claimed while the worker winds down. A killed
-		// process still leaves its running row for the next start's sweep to mark
-		// 重启中断, which is the recovery the worker is built around.
+		// The worker starts before the listener takes a request and stops after
+		// it closes: the restart sweep must not race the first HTTP enqueue, and
+		// shutdown must not leave a task claimable behind it.
 		aiService.StartWorker()
 
 		ln, err := net.Listen("tcp", addr)

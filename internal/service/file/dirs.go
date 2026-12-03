@@ -12,17 +12,9 @@ const defaultDirSuggestionLimit = 500
 
 // SuggestDirs returns workspace-relative directories under the workspace root,
 // parents before children and siblings in lexical order, capped at limit
-// (<=0 means the default). It applies scan_exclude exactly like a scan: a
-// directory whose base name matches a pattern is pruned together with its whole
-// subtree, which is what keeps hidden and configured-away directories out of
-// the suggestion list. The root itself is never a candidate, and symlinked
-// directories are not descended into — the same WalkDir semantics that
-// ScanDirectoryOptions uses.
-//
-// The walk starts at the workspace root, not the process working directory:
-// --source may point anywhere (the container's root is /data with the process
-// in /), and a suggestion only means something to the user when it resolves
-// the same way a scan argument does.
+// (<=0 means the default). scan_exclude prunes a directory with its whole
+// subtree, the root is never a candidate, and symlinks are not descended into.
+// The walk starts at the workspace root, never the process working directory.
 func (s *Service) SuggestDirs(limit int) ([]string, error) {
 	if limit <= 0 {
 		limit = defaultDirSuggestionLimit

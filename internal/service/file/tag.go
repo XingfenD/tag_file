@@ -10,7 +10,7 @@ import (
 )
 
 // WithTx returns the same service bound to tx, so a caller that already owns a
-// transaction (the review gate) reuses this service's invariants inside it.
+// transaction reuses this service's invariants inside it.
 func (s *Service) WithTx(tx *gorm.DB) *Service {
 	clone := *s
 	clone.fileRepo = s.fileRepo.WithTx(tx)
