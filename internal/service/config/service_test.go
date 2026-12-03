@@ -304,3 +304,42 @@ func TestSetGroupAcceptsEmptyModel(t *testing.T) {
 		t.Fatalf("空模型名应通过: %v", err)
 	}
 }
+
+func TestSchemaView_MasksSecretsAndReportsRequired(t *testing.T) {
+	svc, db := newTestService(t)
+	registerSecretFixture(t)
+	if err := db.Create(&model.Config{ConfigName: "testsecret_key", ConfigValue: "sk-1"}).Error; err != nil {
+		t.Fatalf("seed secret: %v", err)
+	}
+
+	blocks, err := svc.SchemaView()
+	if err != nil {
+		t.Fatalf("SchemaView: %v", err)
+	}
+
+	var secret, provider *configSvc.SchemaInputBoxView
+	for i := range blocks {
+		for j := range blocks[i].InputBoxes {
+			box := &blocks[i].InputBoxes[j]
+			switch box.Key {
+			case "testsecret_key":
+				secret = box
+			case "ai_provider":
+				provider = box
+			}
+		}
+	}
+	if secret == nil || provider == nil {
+		t.Fatalf("SchemaView missing testsecret_key or ai_provider")
+	}
+
+	if secret.Value != "" || secret.Default != "" {
+		t.Fatalf("secret value/default leaked: value=%q default=%q", secret.Value, secret.Default)
+	}
+	if !secret.HasValue {
+		t.Fatal("secret has_value = false, want true for a stored key")
+	}
+	if !provider.Required {
+		t.Fatal("ai_provider required = false, want true")
+	}
+}

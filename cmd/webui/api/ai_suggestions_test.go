@@ -250,7 +250,7 @@ func TestPackSuggestionFiles(t *testing.T) {
 		{name: "empty", files: nil, want: [][]uint{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			pages := packSuggestionFiles(tc.files, 10)
+			pages := aiSvc.PackSuggestionFiles(tc.files, 10)
 			got := make([][]uint, 0, len(pages))
 			for _, page := range pages {
 				ids := make([]uint, 0, len(page))

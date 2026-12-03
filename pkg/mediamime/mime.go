@@ -42,6 +42,18 @@ func TypeByExtension(path string) string {
 	return ext
 }
 
+var playableVideos = map[string]bool{
+	"video/mp4":       true,
+	"video/webm":      true,
+	"video/ogg":       true,
+	"video/quicktime": true,
+}
+
+// IsPlayableVideo reports whether a browser can play the video MIME type inline.
+func IsPlayableVideo(mimeType string) bool {
+	return playableVideos[mimeType]
+}
+
 // MediaKind 把内容类型串归为 "image" / "video" / "audio"，其余返回 ""。
 func MediaKind(mimeType string) string {
 	for _, kind := range [...]string{"image", "video", "audio"} {

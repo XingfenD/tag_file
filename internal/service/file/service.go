@@ -59,6 +59,15 @@ func NewService(
 // WorkspaceRoot is the directory stored paths are relative to.
 func (s *Service) WorkspaceRoot() string { return s.workspaceRoot }
 
+// ResolveAbsPath turns a stored path into the path on disk, joining it to the
+// workspace root unless it is already absolute.
+func (s *Service) ResolveAbsPath(storedPath string) string {
+	if filepath.IsAbs(storedPath) {
+		return storedPath
+	}
+	return filepath.Join(s.workspaceRoot, storedPath)
+}
+
 func (s *Service) loadExcludePatterns() ([]*regexp.Regexp, error) {
 	cfg, err := s.configRepo.Get("scan_exclude")
 	if err != nil {

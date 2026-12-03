@@ -2,6 +2,7 @@ package file
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -34,6 +35,48 @@ func (s *Service) createIndexedFile(name, relPath, fileType string, size int64) 
 		return nil, err
 	}
 	return created, nil
+}
+
+// ImportUploaded stages an uploaded file inside the workspace under its base
+// name (O_EXCL: an existing name conflicts instead of overwriting) and indexes
+// it. Any failure after staging removes the file, so no orphan is left behind.
+func (s *Service) ImportUploaded(filename string, r io.Reader) (*model.File, error) {
+	name := filepath.Base(filename)
+	destPath := filepath.Join(s.workspaceRoot, name)
+	dst, err := os.OpenFile(destPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		if os.IsExist(err) {
+			return nil, serr.Conflictf("目标文件已存在: %s", name)
+		}
+		return nil, fmt.Errorf("创建文件失败: %w", err)
+	}
+	_, copyErr := io.Copy(dst, r)
+	closeErr := dst.Close()
+	if copyErr != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("写入文件失败: %w", copyErr)
+	}
+	if closeErr != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("关闭文件失败: %w", closeErr)
+	}
+
+	relPath, err := filepath.Rel(s.workspaceRoot, destPath)
+	if err != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("解析目标路径失败: %w", err)
+	}
+	info, err := os.Stat(destPath)
+	if err != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("读取文件信息失败: %w", err)
+	}
+	file, err := s.createIndexedFile(name, relPath, mediamime.TypeByExtension(destPath), info.Size())
+	if err != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("记录文件失败: %w", err)
+	}
+	return file, nil
 }
 
 func (s *Service) ImportFile(extPath string) (*model.File, error) {

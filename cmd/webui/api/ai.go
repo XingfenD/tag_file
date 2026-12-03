@@ -143,7 +143,7 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	sourceIDs := make([]uint, 0, len(tasks))
 	seen := make(map[uint]bool, len(tasks))
 	for i := range tasks {
-		id := rawSourceID(&tasks[i])
+		id := aiSvc.RawSourceID(&tasks[i])
 		if !seen[id] {
 			seen[id] = true
 			sourceIDs = append(sourceIDs, id)
@@ -164,7 +164,7 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	for i := range tasks {
 		task := &tasks[i]
 		file := files[task.FileID]
-		hasRaw := rawCounts[rawSourceID(task)] > 0
+		hasRaw := rawCounts[aiSvc.RawSourceID(task)] > 0
 		items = append(items, AITaskItem{
 			TaskID:       task.TaskID,
 			FileID:       task.FileID,
@@ -255,7 +255,7 @@ func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 		respondNotFound(c, fmt.Sprintf("识别任务 %d 不存在", id))
 		return
 	}
-	outputs, err := rt.AISvc.ListFrameOutputs(rawSourceID(task))
+	outputs, err := rt.AISvc.ListFrameOutputs(aiSvc.RawSourceID(task))
 	if err != nil {
 		respondServiceErr(c, err)
 		return
@@ -326,7 +326,7 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 		for _, f := range files {
 			total += f.Count
 		}
-		pages := packSuggestionFiles(files, aiSuggestionGroupPageSize)
+		pages := aiSvc.PackSuggestionFiles(files, aiSuggestionGroupPageSize)
 		pg := suggestionPagination(page, aiSuggestionGroupPageSize, total, pages)
 
 		var pageFiles []aiSvc.SuggestionFileSummary
@@ -433,28 +433,6 @@ func (rt *Router) suggestionItems(suggestions []model.AISuggestion) ([]AISuggest
 		})
 	}
 	return items, nil
-}
-
-// packSuggestionFiles groups complete files into pages without exceeding the
-// suggestion budget. A file larger than the budget gets its own page so it is
-// never split or skipped.
-func packSuggestionFiles(files []aiSvc.SuggestionFileSummary, budget int) [][]aiSvc.SuggestionFileSummary {
-	var pages [][]aiSvc.SuggestionFileSummary
-	var current []aiSvc.SuggestionFileSummary
-	var count int64
-	for _, f := range files {
-		if len(current) > 0 && count+f.Count > int64(budget) {
-			pages = append(pages, current)
-			current = nil
-			count = 0
-		}
-		current = append(current, f)
-		count += f.Count
-	}
-	if len(current) > 0 {
-		pages = append(pages, current)
-	}
-	return pages
 }
 
 // suggestionPagination builds the pager envelope for packed file pages. Page
@@ -583,17 +561,6 @@ func nonNilFailures(failures []aiSvc.Failure) []aiSvc.Failure {
 		return []aiSvc.Failure{}
 	}
 	return failures
-}
-
-// rawSourceID resolves which task row stores the frame outputs behind this
-// one: a refine run reads its first-pass source — already normalized to the
-// original vision task, so one hop is the whole chain — and every other task
-// its own row. has_raw and the raw endpoint share this and cannot disagree.
-func rawSourceID(task *model.AITask) uint {
-	if task.SourceTaskID != 0 {
-		return task.SourceTaskID
-	}
-	return task.TaskID
 }
 
 // filesOf loads the file rows behind a page of ids in one deduplicated query,

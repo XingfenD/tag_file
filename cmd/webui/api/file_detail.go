@@ -2,10 +2,7 @@ package api
 
 import (
 	"fmt"
-	"io"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -50,17 +47,6 @@ type FileDetailData struct {
 	Tags               []FileTagItem      `json:"tags"`
 	PendingSuggestions []AISuggestionItem `json:"pending_suggestions"`
 	Pagination         Pagination         `json:"pagination,omitempty"`
-}
-
-var playableVideoTypes = map[string]bool{
-	"video/mp4":  true,
-	"video/webm": true,
-	"video/ogg":  true,
-	"video/ogv":  true,
-}
-
-func isPlayableVideo(fileType string) bool {
-	return playableVideoTypes[fileType]
 }
 
 // maxRandomExclude bounds the already-shown id list a client may send.
@@ -211,7 +197,7 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	}
 
 	mediaType := mediamime.MediaKind(file.FileType)
-	videoPlayable := isPlayableVideo(file.FileType)
+	videoPlayable := mediamime.IsPlayableVideo(file.FileType)
 
 	aiStatus, err := rt.AISvc.FileStatuses([]uint{file.FileID})
 	if err != nil {
@@ -270,11 +256,7 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 		respondNotFound(c, "文件不存在")
 		return
 	}
-	raw := f.FilePath
-	if !filepath.IsAbs(raw) {
-		raw = filepath.Join(rt.FileSvc.WorkspaceRoot(), raw)
-	}
-	c.File(raw)
+	c.File(rt.FileSvc.ResolveAbsPath(f.FilePath))
 }
 
 // HandleScanFiles responds to POST /api/files/scan.
@@ -299,32 +281,8 @@ func (rt *Router) HandleImportFile(c *gin.Context) {
 	upload, header, upErr := c.Request.FormFile("file")
 	if upErr == nil {
 		defer upload.Close()
-		// The upload is staged in the workspace, never in the process directory:
-		// everything downstream (index, preview, export) resolves against it.
-		dest := filepath.Join(rt.FileSvc.WorkspaceRoot(), filepath.Base(header.Filename))
-		dst, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		file, err := rt.FileSvc.ImportUploaded(header.Filename, upload)
 		if err != nil {
-			if os.IsExist(err) {
-				respondConflict(c, "目标文件已存在: "+filepath.Base(header.Filename))
-				return
-			}
-			respondInternalErr(c, "创建文件失败: "+err.Error())
-			return
-		}
-		if _, err := io.Copy(dst, upload); err != nil {
-			dst.Close()
-			os.Remove(dest)
-			respondInternalErr(c, "写入文件失败: "+err.Error())
-			return
-		}
-		if err := dst.Close(); err != nil {
-			os.Remove(dest)
-			respondInternalErr(c, "关闭文件失败: "+err.Error())
-			return
-		}
-		file, err := rt.FileSvc.ImportFile(dest)
-		if err != nil {
-			os.Remove(dest)
 			respondServiceErr(c, err)
 			return
 		}

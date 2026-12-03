@@ -2,33 +2,28 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"sort"
 
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
-	"github.com/XingfenD/tag_file/pkg/configschema"
 	"github.com/gin-gonic/gin"
 )
 
 // HandleSetConfigGroup responds to POST /api/config/group.
-// 整组保存：只收集该分组的字段（用 GetPostForm 区分缺失与空串），全有全合法才写库。
+// 整组保存：除 group 外的每个表单键都交给服务层，未知键由 SetGroup 报出来，
+// 不再在 HTTP 层按块描述符静默丢弃。
 func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 	group := c.PostForm("group")
 	if group == "" {
 		respondErr(c, "缺少分组参数")
 		return
 	}
-	block := configschema.BlockOf(group)
-	if block == nil {
-		respondErr(c, fmt.Sprintf("未知配置分组 '%s'", group))
-		return
-	}
 
-	values := make(map[string]string, len(block.InputBoxDescriptorList))
-	for _, d := range block.InputBoxDescriptorList {
-		if v, ok := c.GetPostForm(d.Key); ok {
-			values[d.Key] = v
+	values := make(map[string]string, len(c.Request.PostForm))
+	for key, vals := range c.Request.PostForm {
+		if key == "group" || len(vals) == 0 {
+			continue
 		}
+		values[key] = vals[0]
 	}
 
 	if err := rt.ConfigSvc.SetGroup(group, values); err != nil {
@@ -50,7 +45,7 @@ func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 		return
 	}
 
-	respondOK(c, "分组 «"+block.Title+"» 已保存")
+	respondOK(c, "分组 «"+rt.ConfigSvc.GroupTitle(group)+"» 已保存")
 }
 
 // fieldFailure 是整组保存失败时单个键的校验原因，按键排序后回传。
@@ -60,161 +55,12 @@ type fieldFailure struct {
 }
 
 // HandleConfigSchema responds to GET /api/config/schema.
-// 一次性读取整张配置表（limit 0 = 全部行），按块拼出当前值、规则指令与校验状态。
+// 服务层一次性投影出块、当前值、脱敏状态与规则，HTTP 层只做响应封装。
 func (rt *Router) HandleConfigSchema(c *gin.Context) {
-	cfgs, _, err := rt.ConfigSvc.List(0, 0)
+	blocks, err := rt.ConfigSvc.SchemaView()
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-	stored := make(map[string]string, len(cfgs))
-	for _, cfg := range cfgs {
-		stored[cfg.ConfigName] = cfg.ConfigValue
-	}
-
-	blocks := configschema.Blocks()
-	out := make([]schemaBlockResponse, 0, len(blocks))
-	for _, b := range blocks {
-		boxes := make([]schemaInputBoxResponse, 0, len(b.InputBoxDescriptorList))
-		for _, d := range b.InputBoxDescriptorList {
-			boxes = append(boxes, buildSchemaInputBox(d, stored))
-		}
-		out = append(out, schemaBlockResponse{
-			ID:         b.ID,
-			Title:      b.Title,
-			Order:      b.Order,
-			InputBoxes: boxes,
-		})
-	}
-
-	respondOK(c, "ok", map[string]any{"blocks": out})
-}
-
-// buildSchemaInputBox 把 InputBoxDescriptor 投影成前端契约：value/has_value 来自
-// 存量库，invalid 由 Validate 判定（secret 键恒不判），约束与行为经
-// RulesOf 分解为指令（hint/message/widget 已在分解期渲染，params 原样透传）。
-func buildSchemaInputBox(d *configschema.InputBoxDescriptor, stored map[string]string) schemaInputBoxResponse {
-	value := d.Default
-	hasValue := false
-	if v, ok := stored[d.Key]; ok {
-		value = v
-		hasValue = v != ""
-	}
-
-	invalid := false
-	invalidReason := ""
-	if !d.IsSecret() {
-		if err := configschema.Validate(*d, value); err != nil {
-			invalid = true
-			invalidReason = err.Error()
-		}
-	}
-
-	// secret 键的默认值同样必须掩码：Default 本身就可能带明文密钥。
-	defaultValue := d.Default
-	if d.IsSecret() {
-		value = ""
-		defaultValue = ""
-	}
-
-	var showIf *schemaConditionResponse
-	if d.ShowIf != nil {
-		showIf = &schemaConditionResponse{Key: d.ShowIf.Key, Equals: d.ShowIf.Equals}
-	}
-
-	rs := configschema.RulesOf(*d)
-
-	// required = 空值非法：Single 探 ""，容器探空数组 "[]"（"" 不是合法容器
-	// 存储形态，直接探会把可选列表误判为必填）。secret 无 validate 指令，
-	// 空串合法 → 选填，与「留空不覆盖」语义一致。
-	emptyProbe := ""
-	if d.Container != configschema.ContainerSingle {
-		emptyProbe = "[]"
-	}
-
-	return schemaInputBoxResponse{
-		Key:             d.Key,
-		Label:           d.Label,
-		Description:     d.Description,
-		ValueType:       string(d.ValueType),
-		Container:       string(d.Container),
-		Required:        configschema.Validate(*d, emptyProbe) != nil,
-		Default:         defaultValue,
-		Unit:            d.Unit,
-		ShowIf:          showIf,
-		Rules:           projectRules(rs.Rules),
-		PositionalRules: [][]schemaRuleResponse{},
-		ContainerRules:  []schemaRuleResponse{},
-		Value:           value,
-		HasValue:        hasValue,
-		Invalid:         invalid,
-		InvalidReason:   invalidReason,
-	}
-}
-
-// projectRules 把一组指令投影为前端契约；空组回传空切片而非 nil，避免 JSON null。
-func projectRules(rules []configschema.Rule) []schemaRuleResponse {
-	out := make([]schemaRuleResponse, 0, len(rules))
-	for _, r := range rules {
-		out = append(out, schemaRuleResponse{
-			Kind:    string(r.Kind),
-			Role:    string(r.Role),
-			Params:  nonNilParams(r.Params),
-			Hint:    r.Hint,
-			Message: r.Message,
-			Widget:  r.Widget,
-		})
-	}
-	return out
-}
-
-// nonNilParams 把 nil 参数归一化为空 map：无参数指令的 params 序列化为 {}
-// 而非 null（协议要求 params 恒为对象）。
-func nonNilParams(params map[string]string) map[string]string {
-	if params == nil {
-		return map[string]string{}
-	}
-	return params
-}
-
-// schemaBlockResponse / schemaInputBoxResponse / schemaRuleResponse 是 schema 接口
-// 的局部投影结构，不直接序列化描述符，避免把内部字段命名风格泄漏给前端。
-type schemaBlockResponse struct {
-	ID         string                   `json:"id"`
-	Title      string                   `json:"title"`
-	Order      int                      `json:"order"`
-	InputBoxes []schemaInputBoxResponse `json:"input_boxes"`
-}
-
-type schemaInputBoxResponse struct {
-	Key             string                   `json:"key"`
-	Label           string                   `json:"label"`
-	Description     string                   `json:"description"`
-	ValueType       string                   `json:"value_type"`
-	Container       string                   `json:"container"`
-	Required        bool                     `json:"required"`
-	Default         string                   `json:"default"`
-	Unit            string                   `json:"unit"`
-	ShowIf          *schemaConditionResponse `json:"show_if"`
-	Rules           []schemaRuleResponse     `json:"rules"`
-	PositionalRules [][]schemaRuleResponse   `json:"positional_rules"`
-	ContainerRules  []schemaRuleResponse     `json:"container_rules"`
-	Value           string                   `json:"value"`
-	HasValue        bool                     `json:"has_value"`
-	Invalid         bool                     `json:"invalid"`
-	InvalidReason   string                   `json:"invalid_reason"`
-}
-
-type schemaRuleResponse struct {
-	Kind    string            `json:"kind"`
-	Role    string            `json:"role"`
-	Params  map[string]string `json:"params"`
-	Hint    string            `json:"hint"`
-	Message string            `json:"message"`
-	Widget  string            `json:"widget"`
-}
-
-type schemaConditionResponse struct {
-	Key    string `json:"key"`
-	Equals string `json:"equals"`
+	respondOK(c, "ok", map[string]any{"blocks": blocks})
 }

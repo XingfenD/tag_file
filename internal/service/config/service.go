@@ -37,6 +37,14 @@ func NewService(configRepo *repoConfig.Repository) *Service {
 	}
 }
 
+// GroupTitle returns a block's display title, falling back to its id.
+func (s *Service) GroupTitle(group string) string {
+	if block := configschema.BlockOf(group); block != nil {
+		return block.Title
+	}
+	return group
+}
+
 func (s *Service) Set(key string, value string) error {
 	if key == "" {
 		return fmt.Errorf("配置键不能为空")
@@ -166,4 +174,151 @@ func (s *Service) Count() (int64, error) {
 		return 0, fmt.Errorf("统计配置项失败: %w", err)
 	}
 	return n, nil
+}
+
+// SchemaBlockView / SchemaInputBoxView / SchemaRuleView / SchemaConditionView
+// are the config page's read model: stored values, validation state and the
+// front-end rule projection, with secret values and defaults already masked.
+type SchemaBlockView struct {
+	ID         string               `json:"id"`
+	Title      string               `json:"title"`
+	Order      int                  `json:"order"`
+	InputBoxes []SchemaInputBoxView `json:"input_boxes"`
+}
+
+type SchemaInputBoxView struct {
+	Key             string               `json:"key"`
+	Label           string               `json:"label"`
+	Description     string               `json:"description"`
+	ValueType       string               `json:"value_type"`
+	Container       string               `json:"container"`
+	Required        bool                 `json:"required"`
+	Default         string               `json:"default"`
+	Unit            string               `json:"unit"`
+	ShowIf          *SchemaConditionView `json:"show_if"`
+	Rules           []SchemaRuleView     `json:"rules"`
+	PositionalRules [][]SchemaRuleView   `json:"positional_rules"`
+	ContainerRules  []SchemaRuleView     `json:"container_rules"`
+	Value           string               `json:"value"`
+	HasValue        bool                 `json:"has_value"`
+	Invalid         bool                 `json:"invalid"`
+	InvalidReason   string               `json:"invalid_reason"`
+}
+
+type SchemaRuleView struct {
+	Kind    string            `json:"kind"`
+	Role    string            `json:"role"`
+	Params  map[string]string `json:"params"`
+	Hint    string            `json:"hint"`
+	Message string            `json:"message"`
+	Widget  string            `json:"widget"`
+}
+
+type SchemaConditionView struct {
+	Key    string `json:"key"`
+	Equals string `json:"equals"`
+}
+
+func (s *Service) SchemaView() ([]SchemaBlockView, error) {
+	cfgs, _, err := s.List(0, 0)
+	if err != nil {
+		return nil, err
+	}
+	stored := make(map[string]string, len(cfgs))
+	for _, cfg := range cfgs {
+		stored[cfg.ConfigName] = cfg.ConfigValue
+	}
+
+	blocks := configschema.Blocks()
+	out := make([]SchemaBlockView, 0, len(blocks))
+	for _, b := range blocks {
+		boxes := make([]SchemaInputBoxView, 0, len(b.InputBoxDescriptorList))
+		for _, d := range b.InputBoxDescriptorList {
+			boxes = append(boxes, schemaInputBoxView(d, stored))
+		}
+		out = append(out, SchemaBlockView{
+			ID:         b.ID,
+			Title:      b.Title,
+			Order:      b.Order,
+			InputBoxes: boxes,
+		})
+	}
+	return out, nil
+}
+
+func schemaInputBoxView(d *configschema.InputBoxDescriptor, stored map[string]string) SchemaInputBoxView {
+	value := d.Default
+	hasValue := false
+	if v, ok := stored[d.Key]; ok {
+		value = v
+		hasValue = v != ""
+	}
+
+	invalid := false
+	invalidReason := ""
+	if !d.IsSecret() {
+		if err := configschema.Validate(*d, value); err != nil {
+			invalid = true
+			invalidReason = err.Error()
+		}
+	}
+
+	// A secret's Default can itself be a plaintext key, so it is masked too.
+	defaultValue := d.Default
+	if d.IsSecret() {
+		value = ""
+		defaultValue = ""
+	}
+
+	var showIf *SchemaConditionView
+	if d.ShowIf != nil {
+		showIf = &SchemaConditionView{Key: d.ShowIf.Key, Equals: d.ShowIf.Equals}
+	}
+
+	// required means the empty wire form is invalid: "" for Single, "[]" for a
+	// container ("" is not a valid container value and would mark every optional
+	// list required). A secret has no validate rule, so it stays optional.
+	emptyProbe := ""
+	if d.Container != configschema.ContainerSingle {
+		emptyProbe = "[]"
+	}
+
+	rs := configschema.RulesOf(*d)
+	return SchemaInputBoxView{
+		Key:             d.Key,
+		Label:           d.Label,
+		Description:     d.Description,
+		ValueType:       string(d.ValueType),
+		Container:       string(d.Container),
+		Required:        configschema.Validate(*d, emptyProbe) != nil,
+		Default:         defaultValue,
+		Unit:            d.Unit,
+		ShowIf:          showIf,
+		Rules:           schemaRuleViews(rs.Rules),
+		PositionalRules: [][]SchemaRuleView{},
+		ContainerRules:  []SchemaRuleView{},
+		Value:           value,
+		HasValue:        hasValue,
+		Invalid:         invalid,
+		InvalidReason:   invalidReason,
+	}
+}
+
+func schemaRuleViews(rules []configschema.Rule) []SchemaRuleView {
+	out := make([]SchemaRuleView, 0, len(rules))
+	for _, r := range rules {
+		params := r.Params
+		if params == nil {
+			params = map[string]string{}
+		}
+		out = append(out, SchemaRuleView{
+			Kind:    string(r.Kind),
+			Role:    string(r.Role),
+			Params:  params,
+			Hint:    r.Hint,
+			Message: r.Message,
+			Widget:  r.Widget,
+		})
+	}
+	return out
 }
