@@ -141,30 +141,20 @@ func TestDeleteGuardsKnownKey(t *testing.T) {
 	}
 }
 
+// aiGroupLegal 从 AI 块本身推导合法取值：新增一个配置键时这里不需要跟着改，
+// 只有默认值不满足测试意图的键才显式覆盖。
 func aiGroupLegal() map[string]string {
-	return map[string]string{
-		"ai_provider":                 "ollama",
-		"ollama_url":                  "http://127.0.0.1:11434",
-		"ollama_model":                "llava",
-		"ai_openai_url":               "https://api.openai.com/v1",
-		"ai_openai_model":             "gpt-4o-mini",
-		"ai_openai_api_key":           "sk-test",
-		"ai_anthropic_url":            "https://api.anthropic.com",
-		"ai_anthropic_model":          "claude-sonnet-4",
-		"ai_anthropic_api_key":        "sk-ant-test",
-		"ai_refine_provider":          "off",
-		"ai_refine_ollama_url":        "http://127.0.0.1:11434",
-		"ai_refine_ollama_model":      "llava",
-		"ai_refine_openai_url":        "https://api.openai.com/v1",
-		"ai_refine_openai_model":      "gpt-4o-mini",
-		"ai_refine_openai_api_key":    "sk-refine-test",
-		"ai_refine_anthropic_url":     "https://api.anthropic.com",
-		"ai_refine_anthropic_model":   "claude-sonnet-4",
-		"ai_refine_anthropic_api_key": "sk-ant-refine-test",
-		"ai_frame_interval":           "1",
-		"ai_frame_diff_threshold":     "10",
-		"ai_max_frames":               "10",
+	values := make(map[string]string)
+	for _, d := range aiSvc.ConfigBlock().InputBoxDescriptorList {
+		if d.IsSecret() {
+			values[d.Key] = "sk-test"
+			continue
+		}
+		values[d.Key] = d.Default
 	}
+	values["ollama_model"] = "llava"
+	values["ai_refine_ollama_model"] = "llava"
+	return values
 }
 
 func TestSetGroupStrictAllOrNothing(t *testing.T) {
@@ -195,8 +185,8 @@ func TestSetGroupStrictAllOrNothing(t *testing.T) {
 	if got := rowValue(t, db, "ollama_url"); got != "http://127.0.0.1:11434" {
 		t.Fatalf("整组失败后 ollama_url 应保持首次值，实际为 %q", got)
 	}
-	if got := rowValue(t, db, "ai_frame_interval"); got != "1" {
-		t.Fatalf("整组失败后 ai_frame_interval 应保持首次值，实际为 %q", got)
+	if got := rowValue(t, db, "ai_frame_interval"); got != aiSvc.DefaultFrameInterval {
+		t.Fatalf("整组失败后 ai_frame_interval 应保持首次值 %q，实际为 %q", aiSvc.DefaultFrameInterval, got)
 	}
 }
 
