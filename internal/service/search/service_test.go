@@ -337,3 +337,24 @@ func TestSearchByQuery_InvalidStructureIsInvalidError(t *testing.T) {
 		t.Fatalf("invalid logic = %v, want serr.Invalid", err)
 	}
 }
+
+// 数据库故障不是客户端错误：把仓储/服务层的查询失败统一裹成 serr.Invalid 会让
+// 真实故障在 WebUI 上变成 400。
+func TestSearchByQuery_InfraFailureIsNotInvalid(t *testing.T) {
+	db := testdb.New(t)
+	svc := newSearchService(db)
+	if err := db.Migrator().DropTable(&model.Tag{}); err != nil {
+		t.Fatalf("drop tags: %v", err)
+	}
+
+	_, _, err := svc.SearchByQueryPaged(search.SearchQuery{
+		Logic:      "and",
+		Conditions: []search.SearchCondition{{Type: "tag", Op: "has", Value: "猫"}},
+	}, 0, 10)
+	if err == nil {
+		t.Fatal("tags 表缺失时应返回错误")
+	}
+	if errors.Is(err, serr.Invalid) {
+		t.Fatalf("数据库故障被当成客户端错误: %v", err)
+	}
+}

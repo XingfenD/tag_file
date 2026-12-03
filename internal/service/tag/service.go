@@ -281,6 +281,9 @@ func (s *Service) buildTreeNodeFromMap(tag model.Tag, childrenMap map[uint][]mod
 	return node
 }
 
+// ResolveNameWithDescendants returns the ids of every tag named name plus its
+// descendants. An unknown name returns nil without error so search can map it
+// to a constant clause.
 func (s *Service) ResolveNameWithDescendants(name string) ([]uint, error) {
 	tags, err := s.tagRepo.FindByNames([]string{name})
 	if err != nil {

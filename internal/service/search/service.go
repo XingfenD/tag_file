@@ -121,11 +121,7 @@ func (s *Service) compileQuery(query SearchQuery) (repoSearch.FilterGroup, error
 	if err := validateQuery(&query); err != nil {
 		return repoSearch.FilterGroup{}, serr.Invalidf("%s", err)
 	}
-	group, err := s.resolveGroup(query.Logic, query.Conditions)
-	if err != nil {
-		return repoSearch.FilterGroup{}, serr.Invalidf("%s", err)
-	}
-	return group, nil
+	return s.resolveGroup(query.Logic, query.Conditions)
 }
 
 func (s *Service) resolveGroup(logic string, conditions []SearchCondition) (repoSearch.FilterGroup, error) {
@@ -182,7 +178,7 @@ func (s *Service) resolveLeaf(c SearchCondition) (repoSearch.FilterNode, error) 
 	case "ext":
 		exts := toStringSlice(c.Value)
 		if len(exts) == 0 {
-			return repoSearch.FilterNode{}, fmt.Errorf("扩展名条件需要至少一个扩展名")
+			return repoSearch.FilterNode{}, serr.Invalidf("扩展名条件需要至少一个扩展名")
 		}
 		return repoSearch.FilterNode{Type: c.Type, Op: c.Op, StrSlice: exts}, nil
 
@@ -190,10 +186,10 @@ func (s *Service) resolveLeaf(c SearchCondition) (repoSearch.FilterNode, error) 
 		dateStr, _ := c.Value.(string)
 		t, err := parseDate(dateStr)
 		if err != nil {
-			return repoSearch.FilterNode{}, err
+			return repoSearch.FilterNode{}, serr.Invalidf("%s", err)
 		}
 		return repoSearch.FilterNode{Type: c.Type, Op: c.Op, TimeVal: t}, nil
 	}
 
-	return repoSearch.FilterNode{}, fmt.Errorf("无法构建搜索条件: type=%s op=%s", c.Type, c.Op)
+	return repoSearch.FilterNode{}, serr.Invalidf("无法构建搜索条件: type=%s op=%s", c.Type, c.Op)
 }

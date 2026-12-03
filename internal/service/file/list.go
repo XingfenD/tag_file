@@ -154,7 +154,7 @@ func (s *Service) CountFiles() (total, done int64, err error) {
 	return total, done, nil
 }
 
-// FindIDsByPaths resolves a batch of workspace paths to file ids in one query.
+// FindIDsByPaths resolves a batch of workspace paths to file ids in chunks of 500.
 func (s *Service) FindIDsByPaths(paths []string) (map[string]uint, error) {
 	return s.fileRepo.FindIDsByPaths(paths)
 }

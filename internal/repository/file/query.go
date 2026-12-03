@@ -296,6 +296,9 @@ func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {
 // direct children only. The range comparison stays byte-exact, so a directory
 // name containing % or _ needs no escaping.
 func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File, error) {
+	if prefix != "" && !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
+	}
 	q := r.db.Model(&model.File{}).Select("file_id, file_path")
 	if prefix != "" {
 		// Half-open range [prefix, upper): every path that starts with the

@@ -2,6 +2,16 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.0.1] - 2026-12-04
+
+### Changed / 变更
+
+- The post-audit cleanup removes unused service/repository API and test-only scaffolding, derives both AI endpoint stages from one provider table, makes retry atomic, resolves a group target once, range-scans directory prefixes, batches config writes, chunks large group inserts, and reports user errors as `serr` kinds.
+- 审计后清理删除无调用的服务/仓储 API 与测试专用脚手架，AI 两个端点阶段合并为一张 provider 表，重试改为事务原子操作，标签组目标只解析一次，目录前缀改区间查询，配置写入批量化，大批量分组插入分批，用户错误统一走 `serr` 类型。
+
+- Descriptions can be cleared explicitly, VLM requests carry a single deadline, repository builders reject unset selectors, and template/command-palette wiring reads the page registry instead of a copied list.
+- 描述支持显式清空，VLM 请求只保留一个超时来源，仓储 builder 拒绝未设置的选择条件，模板与命令面板改为读取页面注册表而非复制清单。
+
 ## [1.0.0] - 2026-12-03
 
 ### Fixed / 修复
@@ -40,12 +50,6 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 - File-type repair and the AI frame-interval migration live in their repositories, `App` no longer exports its database handle, file/search use sibling services instead of tag/taggroup repositories, and service-layer guards forbid direct GORM calls and foreign repository imports.
 - 文件类型修复与 AI 抽帧间隔迁移下沉到对应仓储，`App` 不再导出数据库句柄，file/search 改用相邻服务而非 tag/taggroup 仓储，并新增服务层静态检查禁止直接调用 GORM 与跨域导入仓储。
-
-- The post-audit cleanup removes unused service/repository API and test-only scaffolding, derives both AI endpoint stages from one provider table, makes retry atomic, resolves a group target once, range-scans directory prefixes, batches config writes, chunks large group inserts, and reports user errors as `serr` kinds.
-- 审计后清理删除无调用的服务/仓储 API 与测试专用脚手架，AI 两个端点阶段合并为一张 provider 表，重试改为事务原子操作，标签组目标只解析一次，目录前缀改区间查询，配置写入批量化，大批量分组插入分批，用户错误统一走 `serr` 类型。
-
-- Descriptions can be cleared explicitly, VLM requests carry a single deadline, repository builders reject unset selectors, and template/command-palette wiring reads the page registry instead of a copied list.
-- 描述支持显式清空，VLM 请求只保留一个超时来源，仓储 builder 拒绝未设置的选择条件，模板与命令面板改为读取页面注册表而非复制清单。
 
 ## [0.17.11] - 2026-12-03
 

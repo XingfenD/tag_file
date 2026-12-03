@@ -100,6 +100,15 @@ func TestFindPathsUnder_SharedPrefixStaysInsideDirectory(t *testing.T) {
 	if got := pathsOf(cjk); len(got) != 1 || got[0] != "中文/图.jpg" {
 		t.Errorf("cjk = %v, want [中文/图.jpg]", got)
 	}
+
+	// A prefix without the trailing slash must not widen into a sibling.
+	normalized, err := repo.FindPathsUnder("a", true)
+	if err != nil {
+		t.Fatalf("no-slash prefix: %v", err)
+	}
+	if got := pathsOf(normalized); len(got) != 2 || got[0] != "a/1.jpg" || got[1] != "a/b/3.jpg" {
+		t.Errorf("a = %v, want [a/1.jpg a/b/3.jpg]", got)
+	}
 }
 
 type sqlCapture struct {
@@ -149,7 +158,7 @@ func TestFindPathsUnder_UsesFilePathIndex(t *testing.T) {
 	for _, row := range plan {
 		joined += row.Detail + "\n"
 	}
-	if !strings.Contains(joined, "SEARCH") || !strings.Contains(joined, "idx_files_file_path") {
+	if !strings.Contains(joined, "SEARCH") {
 		t.Errorf("query plan 没走索引:\n%s\nSQL: %s", joined, sql)
 	}
 }

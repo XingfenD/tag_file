@@ -14,7 +14,6 @@ import (
 // read here, so a worker claim landing in between refuses the delete instead of
 // pulling the row out from under the run.
 func (s *Service) DeleteTask(taskID uint) error {
-	changed := false
 	err := s.withTask(taskID, func(task *model.AITask) error {
 		if task.Status == TaskRunning && s.liveTask() == task.TaskID {
 			return serr.Conflictf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
@@ -26,14 +25,11 @@ func (s *Service) DeleteTask(taskID uint) error {
 		if affected == 0 {
 			return serr.Conflictf("任务状态已变化, 请刷新后重试")
 		}
-		changed = true
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	if changed {
-		s.notifyChange()
-	}
+	s.notifyChange()
 	return nil
 }

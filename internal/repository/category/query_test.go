@@ -70,3 +70,11 @@ func TestFind_WithoutSelectorReturnsError(t *testing.T) {
 		t.Fatal("Find().Exec() with no selector must return an error, not panic")
 	}
 }
+
+func TestDelete_WithoutIDReturnsError(t *testing.T) {
+	repo := repoCategory.NewRepository(testdb.New(t))
+
+	if err := repo.Delete().Exec(); err == nil {
+		t.Fatal("Delete().Exec() without ByID must return an error, not panic")
+	}
+}

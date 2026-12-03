@@ -26,12 +26,12 @@ while IFS= read -r ref; do
   fi
 done < <(grep -rho '/static/js/[^"]*\.js' "$webui/templates" | sort -u)
 
-echo '── 3/5 every JS file is loaded by exactly one template ──'
+echo '── 3/5 every JS file is loaded by at least one template ──'
 while IFS= read -r -d '' f; do
   rel="${f#"$webui"/}"
   n=$(grep -rl "/$rel" "$webui/templates" | wc -l)
   if [ "$n" -lt 1 ]; then
-    echo "REF COUNT $n (want 1): $rel"
+    echo "REF COUNT $n (want >= 1): $rel"
     fail=1
   fi
 done < <(find "$webui/static/js" -name '*.js' ! -path '*/vendor/*' -print0)

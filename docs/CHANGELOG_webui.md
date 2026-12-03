@@ -2,15 +2,19 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.8] - 2026-12-04
+
+### Changed / 变更
+
+- The command palette reads the nav list injected from `handlers.Pages`, file DTO mapping is shared, partial templates load from a glob, and the groups page no longer issues a second request.
+- 命令面板改读从 `handlers.Pages` 注入的导航清单，文件 DTO 映射单点化，partial 模板按 glob 加载，标签组页面不再发第二次请求。
+
 ## [6.7.7] - 2026-12-03
 
 ### Fixed / 修复
 
 - The flat tag view's parent autocomplete uses a freshly loaded full index, expanding a collapsed node re-attaches drag handles, search rows carry `tag_done`, an unparseable `group_id` is a client error, and all six stat cards stagger their entrance.
 - 平铺标签视图的父标签联想改用重新拉取的完整索引，展开折叠节点后重新挂载拖拽句柄，搜索结果行带上 `tag_done`，非法 `group_id` 返回客户端错误，六张统计卡片全部参与入场错峰。
-
-- The command palette reads the nav list injected from `handlers.Pages`, file DTO mapping is shared, partial templates load from a glob, and the groups page no longer issues a second request.
-- 命令面板改读从 `handlers.Pages` 注入的导航清单，文件 DTO 映射单点化，partial 模板按 glob 加载，标签组页面不再发第二次请求。
 
 ## [6.7.6] - 2026-12-03
 

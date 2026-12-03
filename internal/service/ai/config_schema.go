@@ -16,36 +16,36 @@ func ConfigBlock() configschema.ConfigBlockDescriptor {
 	vision := providerFieldSet{
 		ProviderKey: KeyProvider,
 		Ollama: providerInputs{
-			URL:   providerInput{KeyOllamaURL, DefaultOllamaURL},
-			Model: providerInput{KeyOllamaModel, DefaultOllamaModel},
+			URL:   providerInput{Key: KeyOllamaURL, Default: DefaultOllamaURL},
+			Model: providerInput{Key: KeyOllamaModel, Default: DefaultOllamaModel},
 		},
 		OpenAI: providerInputs{
-			URL:    providerInput{KeyOpenAIURL, DefaultOpenAIURL},
-			Model:  providerInput{KeyOpenAIModel, DefaultOpenAIModel},
-			APIKey: providerInput{KeyOpenAIAPIKey, DefaultOpenAIAPIKey},
+			URL:    providerInput{Key: KeyOpenAIURL, Default: DefaultOpenAIURL},
+			Model:  providerInput{Key: KeyOpenAIModel, Default: DefaultOpenAIModel},
+			APIKey: providerInput{Key: KeyOpenAIAPIKey, Default: DefaultOpenAIAPIKey},
 		},
 		Anthropic: providerInputs{
-			URL:    providerInput{KeyAnthropicURL, DefaultAnthropicURL},
-			Model:  providerInput{KeyAnthropicModel, DefaultAnthropicModel},
-			APIKey: providerInput{KeyAnthropicAPIKey, DefaultAnthropicAPIKey},
+			URL:    providerInput{Key: KeyAnthropicURL, Default: DefaultAnthropicURL},
+			Model:  providerInput{Key: KeyAnthropicModel, Default: DefaultAnthropicModel},
+			APIKey: providerInput{Key: KeyAnthropicAPIKey, Default: DefaultAnthropicAPIKey},
 		},
 	}
 	refine := providerFieldSet{
 		ProviderKey: KeyRefineProvider,
 		LabelPrefix: "整理 ",
 		Ollama: providerInputs{
-			URL:   providerInput{KeyRefineOllamaURL, DefaultOllamaURL},
-			Model: providerInput{KeyRefineOllamaModel, DefaultOllamaModel},
+			URL:   providerInput{Key: KeyRefineOllamaURL, Default: DefaultOllamaURL},
+			Model: providerInput{Key: KeyRefineOllamaModel, Default: DefaultOllamaModel},
 		},
 		OpenAI: providerInputs{
-			URL:    providerInput{KeyRefineOpenAIURL, DefaultOpenAIURL},
-			Model:  providerInput{KeyRefineOpenAIModel, DefaultOpenAIModel},
-			APIKey: providerInput{KeyRefineOpenAIAPIKey, DefaultOpenAIAPIKey},
+			URL:    providerInput{Key: KeyRefineOpenAIURL, Default: DefaultOpenAIURL},
+			Model:  providerInput{Key: KeyRefineOpenAIModel, Default: DefaultOpenAIModel},
+			APIKey: providerInput{Key: KeyRefineOpenAIAPIKey, Default: DefaultOpenAIAPIKey},
 		},
 		Anthropic: providerInputs{
-			URL:    providerInput{KeyRefineAnthropicURL, DefaultAnthropicURL},
-			Model:  providerInput{KeyRefineAnthropicModel, DefaultAnthropicModel},
-			APIKey: providerInput{KeyRefineAnthropicAPIKey, DefaultAnthropicAPIKey},
+			URL:    providerInput{Key: KeyRefineAnthropicURL, Default: DefaultAnthropicURL},
+			Model:  providerInput{Key: KeyRefineAnthropicModel, Default: DefaultAnthropicModel},
+			APIKey: providerInput{Key: KeyRefineAnthropicAPIKey, Default: DefaultAnthropicAPIKey},
 		},
 	}
 
