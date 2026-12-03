@@ -675,3 +675,28 @@ func TestEnqueueDir_ConcurrentWithRetryQueuesOnce(t *testing.T) {
 		t.Errorf("task rows = %d, want the failed row plus exactly one queued row", len(got))
 	}
 }
+
+// 重试要先清掉待审建议再建新任务；建任务失败时那条删除必须一起回滚，否则
+// 用户的待审列表会在没有任何新任务的情况下被清空。
+func TestRetryTask_KeepsPendingSuggestionsWhenCreateFails(t *testing.T) {
+	setupTestDB(t)
+
+	file := seedFile(t, "a.jpg")
+	failed := seedTask(t, file.FileID, ai.TaskFailed)
+	seedSuggestions(t, failed.TaskID, file.FileID, ai.ReviewPending, 2)
+
+	if err := testDB.Exec(`CREATE TRIGGER fail_task_insert BEFORE INSERT ON ai_tasks
+		BEGIN SELECT RAISE(ABORT, 'boom'); END;`).Error; err != nil {
+		t.Fatalf("create trigger: %v", err)
+	}
+
+	if err := newAISvc().RetryTask(failed.TaskID); err == nil {
+		t.Fatal("RetryTask 应返回建任务失败的错误")
+	}
+	if got := countSuggestions(t, file.FileID, ai.ReviewPending); got != 2 {
+		t.Errorf("待审建议 %d 条, want 2 (建任务失败必须回滚清理)", got)
+	}
+	if got := tasksOf(t, file.FileID); len(got) != 1 {
+		t.Errorf("任务 %d 条, want 1 (只有原始失败行)", len(got))
+	}
+}

@@ -5,6 +5,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/serr"
+	"gorm.io/gorm"
 )
 
 // SkippedFile is one rejected enqueue request and the user-facing reason for it.
@@ -68,52 +69,49 @@ func (s *Service) EnqueueDir(dir string, recursive bool, force bool) (*EnqueueRe
 // cleared first, because a fresh run would otherwise pile a second copy of the
 // proposals on top of the ones nobody has reviewed yet.
 func (s *Service) RetryTask(taskID uint) error {
-	// Same critical section as enqueue: this method reads the file's newest
-	// in-flight task and then inserts, so a concurrent enqueue of the same file
-	// would otherwise land a second queued row behind it.
-	s.enqueueMu.Lock()
-	defer s.enqueueMu.Unlock()
-
-	task, err := s.aiRepo.FindTask(taskID)
-	if err != nil {
-		return fmt.Errorf("查询识别任务失败: %w", err)
-	}
-	if task == nil {
-		return serr.NotFoundf("识别任务 %d 不存在", taskID)
-	}
-	switch task.Status {
-	case TaskFailed:
-	case TaskRunning:
-		// A running row says two contradictory things and only one of them can be
-		// told apart here: the worker is recognising this file right now, or a
-		// previous process's goroutine died with the process (or the failure write
-		// that was going to say so failed too). In the first case re-queuing costs a
-		// second model run for one file and deletes the proposals the live run is
-		// about to write; in the second the row is a lie with no control left for the
-		// reviewer, because a row nobody owns is never claimed again — claims take
-		// "queued" and the restart sweep only runs at StartWorker.
-		if s.liveTask() == task.TaskID {
-			return serr.Conflictf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
+	err := s.withTask(taskID, func(task *model.AITask) error {
+		switch task.Status {
+		case TaskFailed:
+		case TaskRunning:
+			// A running row says two contradictory things and only one of them can be
+			// told apart here: the worker is recognising this file right now, or a
+			// previous process's goroutine died with the process (or the failure write
+			// that was going to say so failed too). In the first case re-queuing costs a
+			// second model run for one file and deletes the proposals the live run is
+			// about to write; in the second the row is a lie with no control left for the
+			// reviewer, because a row nobody owns is never claimed again — claims take
+			// "queued" and the restart sweep only runs at StartWorker.
+			if s.liveTask() == task.TaskID {
+				return serr.Conflictf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
+			}
+		default:
+			return serr.Conflictf("仅失败或中断的任务可重试,当前状态 '%s'", task.Status)
 		}
-	default:
-		return serr.Conflictf("仅失败或中断的任务可重试,当前状态 '%s'", task.Status)
-	}
-	// The old row is never rewritten, so without this guard a second click
-	// would queue the same file again while the first retry is still waiting
-	// for the worker.
-	inFlight, err := s.inFlightTask(task.FileID, task.TaskID)
+		// The old row is never rewritten, so without this guard a second click
+		// would queue the same file again while the first retry is still waiting
+		// for the worker.
+		inFlight, err := s.inFlightTask(task.FileID, task.TaskID)
+		if err != nil {
+			return err
+		}
+		if inFlight != nil {
+			return serr.Conflictf("该文件已有进行中的识别任务 %d,请勿重复提交", inFlight.TaskID)
+		}
+		// 清理待审与建新任务必须同生同死: 只清不建会让待审列表凭空少一批。
+		return s.aiRepo.Transaction(func(tx *gorm.DB) error {
+			repo := s.aiRepo.WithTx(tx)
+			if _, err := repo.DeletePendingByFile(task.FileID); err != nil {
+				return fmt.Errorf("清理待审建议失败: %w", err)
+			}
+			retry := &model.AITask{FileID: task.FileID, Status: TaskQueued}
+			if err := repo.CreateTask(retry); err != nil {
+				return fmt.Errorf("创建识别任务失败: %w", err)
+			}
+			return nil
+		})
+	})
 	if err != nil {
 		return err
-	}
-	if inFlight != nil {
-		return serr.Conflictf("该文件已有进行中的识别任务 %d,请勿重复提交", inFlight.TaskID)
-	}
-	if _, err := s.aiRepo.DeletePendingByFile(task.FileID); err != nil {
-		return fmt.Errorf("清理待审建议失败: %w", err)
-	}
-	retry := &model.AITask{FileID: task.FileID, Status: TaskQueued}
-	if err := s.aiRepo.CreateTask(retry); err != nil {
-		return fmt.Errorf("创建识别任务失败: %w", err)
 	}
 	s.notifyWake()
 	s.notifyChange()

@@ -1,12 +1,15 @@
 package ai
 
 import (
+	"fmt"
 	"sync"
 
+	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/pkg/eventbus"
 )
@@ -92,4 +95,21 @@ func NewService(
 		enqueueMu: &sync.Mutex{},
 		changeBus: &eventbus.Bus{},
 	}
+}
+
+// withTask loads one task and runs fn under the enqueue lock. Every task
+// mutation is a read-then-write on ai_tasks, so sharing the load and the lock
+// keeps a concurrent enqueue from seeing a half-updated latest row.
+func (s *Service) withTask(taskID uint, fn func(*model.AITask) error) error {
+	s.enqueueMu.Lock()
+	defer s.enqueueMu.Unlock()
+
+	task, err := s.aiRepo.FindTask(taskID)
+	if err != nil {
+		return fmt.Errorf("查询识别任务失败: %w", err)
+	}
+	if task == nil {
+		return serr.NotFoundf("识别任务 %d 不存在", taskID)
+	}
+	return fn(task)
 }
