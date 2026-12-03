@@ -324,7 +324,7 @@
 - [ ] **Step 1: 为 CLI `file group` 迁移与 `configschema.Validate` 行为确认测试基线**
   - 确认 `internal/service/file/group_test.go` 覆盖按组名添加/删除/列出/打标/取消打标及 `TagCnt` 事务一致性；若缺少按组名打标入口，在 `internal/service/file/group.go` 补 `TagFileByGroupName` / `UntagFileByGroupName` / `DeleteGroupByName` 并配单测。
 
-- [ ] **Step 2: 迁移 CLI 并删除 `internal/service/taggroup` 与死依赖/死方法**
+- [x] **Step 2: 迁移 CLI 并删除 `internal/service/taggroup` 与死依赖/死方法**
   - 更新 `cmd/cli/commands/file/file.go` 的 5 个 `file group` 子命令改调 `a.File.*`。
   - 更新 `internal/app/app.go` 移除 `taggroupSvc` 与 `App.TagGroup`，删除 `internal/service/taggroup/service.go`。
   - 移除 `category.Service.tagRepo`、`file.Service.categoryRepo` 及零调用方法 `createDefaultGroup`、`ScanDirectory`、`pruneEmptyDirsTree`、`FindByCategoryAndName`；同步更新测试中的构造函数调用。
@@ -360,7 +360,7 @@
   - `configschema.RegisterBlockForTest(t testing.TB, block ConfigBlockDescriptor)`（或在 `t.Cleanup` 还原注册表快照，确保任意测试顺序不污染全局注册表）。
   - `tests/js/helpers.mjs` 的 `mountAlpine(files, opts)` 支持多脚本文件、`Alpine.effect`、`Alpine.store` 及返回组件实例/stores。
 
-- [ ] **Step 1: 解除 `configschema` 全局状态顺序依赖**
+- [x] **Step 1: 解除 `configschema` 全局状态顺序依赖**
   - 在 `pkg/configschema/registry_block.go` 增加注册表清理/还原能力（或在测试用 `RegisterBlockForTest` 注册 `t.Cleanup` 恢复原切片），改造 `internal/service/config/seed_test.go:304`、`service_test.go:230`、`cmd/webui/api/config_schema_test.go:438`。
   - 删除 `seed_test.go` 中 3 份手写 22-key 硬编码列表重复测试，保留动态驱动的 `TestSeedCoversRegistry`、`TestSeedFillsMissingKeyOnExistingDB`、`TestSeedCoversNewlyRegisteredField`；删除 `cmd/webui/api/config_schema_test.go:146-163` 与 `service/ai/config_schema_test.go` 重复的 21-key 列表（按 `AGENTS.md` 不跨 service/API 重复同一完整键清单）。
   - 验证：`go test -shuffle=on -count=5 ./internal/service/config ./cmd/webui/api` 必须连续 5 次 PASS。
@@ -409,7 +409,7 @@
   - 清除所有历史对比/版本号/过程词（`before 0.14.1`、`before the gin migration`、`5.19.0 定档`、`不再`/`改为`/`原`/`沿用旧`/`裁决`/`brief-named`/`R3 binding`/`门`/`闸`、生产代码中点名具体测试函数 `provider.go:100`）。
   - 将 `internal/service/ai/`、`pkg/`、`cmd/webui/api/` 与前端核心文件里超过 3 行的散文注释（如 `merge.go:3-21`、`pkg/storage/sqlite.go:15-22`、`api/ai.go:19-38`、`ai_events.go:11-26`、`filter.go:30-43` 等）精炼为 1–3 行直述当前不变量的注释。
 
-- [ ] **Step 3: 升级版本号与写入中英双语 Changelog**
+- [x] **Step 3: 升级版本号与写入中英双语 Changelog**
   - `internal/constant/version.go`：`CoreVersion = "0.17.12"`；在 `docs/CHANGELOG.md` 顶部写入本轮 Core 变更（英文一行 + 中文一行，空行分隔）。
   - `cmd/webui/constant/version.go`：`WebuiVersion = "6.7.6"`；在 `docs/CHANGELOG_webui.md` 顶部写入本轮 WebUI 变更（英文一行 + 中文一行，空行分隔）。
 

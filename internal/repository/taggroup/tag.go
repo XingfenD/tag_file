@@ -27,7 +27,9 @@ func (r *Repository) GetTags(groupID uint) ([]model.Tag, error) {
 
 func (r *Repository) GetFileTags(fileID uint, offset, limit int) ([]model.TagGroupTag, int64, error) {
 	var total int64
-	r.db.Model(&model.TagGroupTag{}).Where("file_id = ?", fileID).Count(&total)
+	if err := r.db.Model(&model.TagGroupTag{}).Where("file_id = ?", fileID).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var fts []model.TagGroupTag
 	q := r.db.Preload("Tag.Category").Preload("Group").Where("file_id = ?", fileID).Order("id")
 	if limit > 0 {
@@ -39,7 +41,9 @@ func (r *Repository) GetFileTags(fileID uint, offset, limit int) ([]model.TagGro
 
 func (r *Repository) GetFileTagsByGroup(fileID uint, groupID uint, offset, limit int) ([]model.TagGroupTag, int64, error) {
 	var total int64
-	r.db.Model(&model.TagGroupTag{}).Where("file_id = ? AND group_id = ?", fileID, groupID).Count(&total)
+	if err := r.db.Model(&model.TagGroupTag{}).Where("file_id = ? AND group_id = ?", fileID, groupID).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var fts []model.TagGroupTag
 	q := r.db.Preload("Tag.Category").Preload("Group").Where("file_id = ? AND group_id = ?", fileID, groupID).Order("id")
 	if limit > 0 {

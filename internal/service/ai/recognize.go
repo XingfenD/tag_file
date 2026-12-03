@@ -219,9 +219,8 @@ func (s *Service) buildSuggestions(task *model.AITask, raws []RawTag) ([]model.A
 	for _, raw := range raws {
 		var matchedID *uint
 		if known[raw.Category] {
-			// matchTag 只对存在的分类调用。它对陌生分类的答案本来就是「未命中」, 但
-			// 每问一次会 log 一行, 一批新词能把 stderr 刷满 —— 所以在这里分流, 陌生
-			// 分类统一汇总成下面的一行(集中降噪)。
+			// Unknown categories are summarised in one log line below instead of
+			// producing a miss entry per suggestion.
 			matchedID = matchTag(library, raw.Category, raw.Tag)
 		} else {
 			invented = append(invented, raw.Category)

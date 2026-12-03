@@ -68,7 +68,9 @@ func (op *TaskListOperation) Exec() ([]model.AITask, int64, error) {
 		cq = cq.Where("file_id = ?", op.fileID)
 	}
 	var total int64
-	cq.Count(&total)
+	if err := cq.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 
 	q := op.repo.db.Model(&model.AITask{})
 	if op.status != "" {

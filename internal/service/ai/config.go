@@ -172,7 +172,7 @@ func (s Settings) visionEndpoint() EndpointConfig {
 // refineEndpoint gathers the configured refine provider's flat fields; the
 // stage label makes its empty-model error name 整理端点. An off provider maps
 // onto the Ollama fields like any unknown value — the off guard lives at
-// refineEnabled/checkRefineModel, never here.
+// RefineEnabled/checkRefineModel, never here.
 func (s Settings) refineEndpoint() EndpointConfig {
 	e := EndpointConfig{Provider: s.RefineProvider, stage: "整理端点的"}
 	switch s.RefineProvider {

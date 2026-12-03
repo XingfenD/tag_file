@@ -170,7 +170,9 @@ func (s *Service) loadTagLibrary() (tagLibrary, error) {
 		if library[category] == nil {
 			library[category] = make(map[string]uint)
 		}
-		library[category][tag.TagName] = tag.TagID
+		if _, exists := library[category][tag.TagName]; !exists {
+			library[category][tag.TagName] = tag.TagID
+		}
 	}
 	return library, nil
 }

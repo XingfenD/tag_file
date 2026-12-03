@@ -470,7 +470,6 @@ function queryToSummary(query) {
   function conditionsToSummary(group) {
     var parts = [];
     var conditions = group.conditions || [];
-    var logic = conditions.logic;
     for (var i = 0; i < conditions.length; i++) {
       var c = conditions[i];
       if (c.conditions) {

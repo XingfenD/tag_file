@@ -138,7 +138,7 @@ func (s *Service) ListTagsByCategoryID(categoryID uint, offset, limit int) ([]mo
 }
 
 func (s *Service) listTags(categoryID uint, offset, limit int) ([]model.Tag, int64, error) {
-	op := s.tagRepo.List().Offset(offset).Limit(limit).Plain()
+	op := s.tagRepo.List().Offset(offset).Limit(limit)
 	if categoryID > 0 {
 		op = op.ByCategory(categoryID)
 	}

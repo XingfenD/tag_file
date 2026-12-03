@@ -46,10 +46,9 @@ func (s *Service) EnqueuePaths(paths []string, force bool) (*EnqueueResult, erro
 	return s.enqueue(items, force)
 }
 
-// EnqueueDir submits the registered media files under one directory. It filters
-// the whole file table in memory instead of adding a query to the file repo, so
-// a directory costs the same three reads as an explicit list. recursive=false
-// takes the direct children only, matching the file tree expansion view.
+// EnqueueDir submits the registered media files under one directory. The path
+// lookup is one query in the file repository; recursive=false takes the direct
+// children only, matching the file tree expansion view.
 func (s *Service) EnqueueDir(dir string, recursive bool, force bool) (*EnqueueResult, error) {
 	files, err := s.fileSvc.ListPathsUnder(dir, recursive)
 	if err != nil {

@@ -79,9 +79,6 @@
   .btn-xs { padding: 2px 8px; font-size: var(--text-xs); letter-spacing: 0.1px; border-radius: var(--radius-sm); }
 
 
-  .btn-group .btn { border: none; border-radius: 0; border-right: 1px solid var(--border); }
-  .btn-group .btn:last-child { border-right: none; }
-  .btn-group .btn.active { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 
   /* ── Decision buttons ──
      确认/取消/拒绝/删除共用：Go 模板直接挂 class，动态行用 decisionButtonHtml()。 */

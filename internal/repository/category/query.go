@@ -108,7 +108,9 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 func (op *SearchOperation) Exec() ([]model.TagCategory, int64, error) {
 	pattern := "%" + op.keyword + "%"
 	var total int64
-	op.repo.db.Model(&model.TagCategory{}).Where("category_name LIKE ?", pattern).Count(&total)
+	if err := op.repo.db.Model(&model.TagCategory{}).Where("category_name LIKE ?", pattern).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var cats []model.TagCategory
 	q := op.repo.db.Where("category_name LIKE ?", pattern).Order("category_id")
 	if op.limit > 0 {

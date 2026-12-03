@@ -2,6 +2,7 @@ package file
 
 import (
 	"errors"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -71,11 +72,11 @@ func (r *Repository) ListByDir(dir string) ([]model.File, error) {
 			Order("file_path").Find(&files).Error
 		return files, err
 	}
-	prefix := dir
+	prefix := escapeLike(dir)
 	if len(prefix) > 0 && prefix[len(prefix)-1] != '/' {
 		prefix += "/"
 	}
-	err := r.db.Where("file_path LIKE ? AND file_path NOT LIKE ?", prefix+"%", prefix+"%/%").
+	err := r.db.Where(`file_path LIKE ? ESCAPE '\' AND file_path NOT LIKE ? ESCAPE '\'`, prefix+"%", prefix+"%/%").
 		Order("file_path").Find(&files).Error
 	return files, err
 }
@@ -96,7 +97,9 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 
 func (op *ListOperation) Exec() ([]model.File, int64, error) {
 	var total int64
-	op.repo.db.Model(&model.File{}).Count(&total)
+	if err := op.repo.db.Model(&model.File{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var files []model.File
 	q := op.repo.db.Order("file_path")
 	if op.limit > 0 {
@@ -135,7 +138,9 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 func (op *SearchOperation) Exec() ([]model.File, int64, error) {
 	pattern := "%" + op.keyword + "%"
 	var total int64
-	op.repo.db.Model(&model.File{}).Where("file_name LIKE ? OR file_path LIKE ?", pattern, pattern).Count(&total)
+	if err := op.repo.db.Model(&model.File{}).Where("file_name LIKE ? OR file_path LIKE ?", pattern, pattern).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var files []model.File
 	q := op.repo.db.Where("file_name LIKE ? OR file_path LIKE ?", pattern, pattern).Order("file_path")
 	if op.limit > 0 {
@@ -292,4 +297,9 @@ func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File
 	var files []model.File
 	err := q.Order("file_path").Find(&files).Error
 	return files, err
+}
+
+// escapeLike neutralises the LIKE metacharacters in a literal path segment.
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

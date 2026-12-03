@@ -195,8 +195,12 @@ async function submitAiReview(ids, kind, opts) {
   var params = new URLSearchParams();
   list.forEach(function(id) { params.append('ids', id); });
   var d = await API.post('/api/ai/suggestions/' + (approve ? 'approve' : 'reject'), params);
-  var okFallback = opts.okFallback || (approve ? '已通过 ' + list.length + ' 条建议' : '已拒绝 ' + list.length + ' 条建议');
-  var failFallback = opts.failFallback || (approve ? '通过失败' : '拒绝失败');
+  var count = approve ? (d && d.approved) : (d && d.rejected);
+  if (!count) count = list.length;
+  var okFallback = opts.okFallback || (approve ? '已通过 ' + count + ' 条建议' : '已拒绝 ' + count + ' 条建议');
+  var failFallback = opts.failFallback || (opts.batch
+    ? (approve ? '批量通过失败' : '批量拒绝失败')
+    : (approve ? '通过失败' : '拒绝失败'));
   if (!reportResult(d, okFallback, failFallback)) return false;
   reportAiFailures(d.failures || []);
   return true;

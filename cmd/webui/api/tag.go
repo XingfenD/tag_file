@@ -11,11 +11,12 @@ import (
 
 // TagItem is the JSON representation of a tag.
 type TagItem struct {
-	ID   uint   `json:"id"`
-	Name string `json:"name"`
-	Path string `json:"path"`
-	CID  uint   `json:"cid"`
-	Desc string `json:"desc"`
+	ID       uint   `json:"id"`
+	Name     string `json:"name"`
+	Path     string `json:"path"`
+	CID      uint   `json:"cid"`
+	Category string `json:"category,omitempty"`
+	Desc     string `json:"desc"`
 }
 
 // TagTreeItem is a recursive JSON representation for tag tree views.
@@ -123,11 +124,12 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	tagItems := make([]TagItem, len(tags))
 	for i, t := range tags {
 		tagItems[i] = TagItem{
-			ID:   t.TagID,
-			Name: t.TagName,
-			Path: paths[t.TagID],
-			CID:  t.CategoryID,
-			Desc: t.Description,
+			ID:       t.TagID,
+			Name:     t.TagName,
+			Path:     paths[t.TagID],
+			CID:      t.CategoryID,
+			Category: t.Category.CategoryName,
+			Desc:     t.Description,
 		}
 	}
 	sort.Slice(tagItems, func(i, j int) bool {
@@ -148,11 +150,12 @@ func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTre
 		path := paths[n.Tag.TagID]
 		item := &TagTreeItem{
 			Tag: TagItem{
-				ID:   n.Tag.TagID,
-				Name: n.Tag.TagName,
-				Path: path,
-				CID:  n.Tag.CategoryID,
-				Desc: n.Tag.Description,
+				ID:       n.Tag.TagID,
+				Name:     n.Tag.TagName,
+				Path:     path,
+				CID:      n.Tag.CategoryID,
+				Category: n.Tag.Category.CategoryName,
+				Desc:     n.Tag.Description,
 			},
 		}
 		if len(n.Children) > 0 {

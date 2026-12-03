@@ -64,8 +64,9 @@ document.addEventListener('alpine:init', function() {
       selectedId: null,
       init: function() {
         var self = this;
+        this._onEscape = function() { self.close(); };
         if (typeof window !== 'undefined' && window.addEventListener) {
-          window.addEventListener('tagfile:escape', function() { self.close(); });
+          window.addEventListener('tagfile:escape', this._onEscape);
         }
         this.tags = cfg.tags || [];
         this.value = (typeof cfg.value === 'function' ? cfg.value() : (cfg.value || ''));
@@ -318,7 +319,6 @@ document.addEventListener('alpine:init', function() {
      改骨架必须同步。 */
   var selectMenuSeq = 0;
   Alpine.data('selectMenu', function(cfg) {
-    var self = null;
     cfg = cfg || {};
     var uid = ++selectMenuSeq;
     return {
@@ -327,13 +327,19 @@ document.addEventListener('alpine:init', function() {
       highlight: -1,
       init: function() {
         var self = this;
+        this._onEscape = function() { self.close(); };
         if (typeof window !== 'undefined' && window.addEventListener) {
-          window.addEventListener('tagfile:escape', function() { self.close(); });
+          window.addEventListener('tagfile:escape', this._onEscape);
         }
         this.value = this.readValue();
         if (typeof cfg.value === 'function') {
           var self = this;
           Alpine.effect(function() { self.value = self.readValue(); });
+        }
+      },
+      destroy: function() {
+        if (this._onEscape && typeof window !== 'undefined') {
+          window.removeEventListener('tagfile:escape', this._onEscape);
         }
       },
       readValue: function() {

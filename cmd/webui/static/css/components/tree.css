@@ -281,7 +281,7 @@
   .drop-zone .icon { width: 13px; height: 13px; vertical-align: -0.15em; }
 
   /* ── Category Filter Sidebar ── */
-  /* 侧栏标题的目录标记：描边图标，accent 上色，与 .dir-file-icon 同一档尺寸 */
+  /* 侧栏标题的目录标记：描边图标，accent 上色，与目录行图标同一档尺寸 */
   .folder-icon { width: 14px; height: 14px; color: var(--accent); margin-right: 4px; }
 
   .side-category-item {

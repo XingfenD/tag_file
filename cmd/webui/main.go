@@ -133,11 +133,7 @@ var rootCmd = &cobra.Command{
 			return err
 		}
 		if strings.HasPrefix(addr, ":") {
-			if strings.HasPrefix(addr, ":") {
-				fmt.Printf("TagFile Web UI 已启动: http://localhost%s\n", addr)
-			} else {
-				fmt.Printf("TagFile Web UI 已启动: http://%s\n", addr)
-			}
+			fmt.Printf("TagFile Web UI 已启动: http://localhost%s\n", addr)
 		} else {
 			fmt.Printf("TagFile Web UI 已启动: http://%s\n", addr)
 		}

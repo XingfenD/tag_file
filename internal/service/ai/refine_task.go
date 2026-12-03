@@ -46,6 +46,13 @@ func (s *Service) RefineTask(taskID uint) error {
 	sourceID := task.TaskID
 	if task.SourceTaskID != 0 {
 		sourceID = task.SourceTaskID
+		source, err := s.aiRepo.FindTask(sourceID)
+		if err != nil {
+			return fmt.Errorf("查询源任务 %d 失败: %w", sourceID, err)
+		}
+		if source == nil {
+			return serr.Conflictf("该任务没有识图原文, 无法重新整理")
+		}
 	}
 	rawCounts, err := s.aiRepo.RawCountsBySource([]uint{sourceID})
 	if err != nil {

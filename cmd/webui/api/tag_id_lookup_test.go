@@ -38,8 +38,8 @@ func TestListTagsByCategoryIDLooksUpCategoryOnce(t *testing.T) {
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
-	if len(*sqls) != 1 {
-		t.Errorf("tag_categories read %d times, want 1: %v", len(*sqls), *sqls)
+	if len(*sqls) != 2 {
+		t.Errorf("tag_categories read %d times, want 2 (lookup + preload): %v", len(*sqls), *sqls)
 	}
 }
 

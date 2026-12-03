@@ -255,9 +255,8 @@ func (s *Service) finalizeSuggestions(task *model.AITask, merged []RawTag, lost 
 	}
 
 	// Bound the set before the expensive work, on the merged (cross-frame)
-	// count so one verbose frame cannot spend it early: every row that reaches
-	// buildSuggestions is looked up in the library at two statements apiece
-	// (matchTag → tagSvc.ListTags), a model answer is bounded only by the
+	// count so one verbose frame cannot spend it early: buildSuggestions matches
+	// against the library read once, a model answer is bounded only by the
 	// client's body budget, and this runs on the one worker whose shutdown
 	// everyone waits for. Rows past the cap are never matched or written — the
 	// truncation note above names them.
