@@ -154,7 +154,9 @@ func newClientConfig(opts []Option) clientConfig {
 		}
 	}
 	if cfg.httpClient == nil {
-		cfg.httpClient = &http.Client{Timeout: cfg.timeout}
+		// The per-call context carries the deadline; a client-level timeout
+		// would be a second, racing source of truth.
+		cfg.httpClient = &http.Client{}
 	}
 	return cfg
 }
