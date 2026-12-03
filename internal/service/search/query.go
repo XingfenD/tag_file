@@ -13,7 +13,7 @@ type SearchQuery struct {
 }
 
 // SearchCondition is either a leaf condition or a nested group.
-// If Conditions is non-nil, it's a group. Otherwise it's a leaf.
+// It is a group when Logic is set or Conditions is non-nil; otherwise a leaf.
 type SearchCondition struct {
 	// Leaf fields
 	Type  string `json:"type,omitempty"`  // filename, tag, tag_value, size, ext, date
@@ -27,7 +27,7 @@ type SearchCondition struct {
 }
 
 func (c *SearchCondition) IsGroup() bool {
-	return len(c.Conditions) > 0
+	return c.Logic != "" || c.Conditions != nil
 }
 
 // validateQuery checks a SearchQuery for structural validity.
@@ -46,11 +46,15 @@ func validateConditions(conditions []SearchCondition) error {
 		"filename": true, "tag": true, "tag_value": true,
 		"size": true, "ext": true, "date": true,
 	}
-	validOps := map[string]bool{
-		"contains": true, "not_contains": true, "equals": true,
-		"has": true, "not_has": true,
-		"gt": true, "gte": true, "lt": true, "lte": true,
-		"in": true, "not_in": true,
+	// Each type accepts only the ops its clause builder understands; an op from
+	// another type's set would otherwise match the wrong branch.
+	validOpsByType := map[string]map[string]bool{
+		"filename":  {"contains": true, "not_contains": true, "equals": true},
+		"tag":       {"has": true, "not_has": true},
+		"tag_value": {"has": true, "not_has": true},
+		"size":      {"gt": true, "gte": true, "lt": true, "lte": true},
+		"ext":       {"in": true, "not_in": true},
+		"date":      {"gt": true, "gte": true, "lt": true, "lte": true},
 	}
 
 	for i, c := range conditions {
@@ -69,8 +73,8 @@ func validateConditions(conditions []SearchCondition) error {
 		if !validTypes[c.Type] {
 			return fmt.Errorf("条件[%d]: 无效的 type '%s'", i, c.Type)
 		}
-		if !validOps[c.Op] {
-			return fmt.Errorf("条件[%d]: 无效的 op '%s'", i, c.Op)
+		if !validOpsByType[c.Type][c.Op] {
+			return fmt.Errorf("条件[%d]: type '%s' 不支持 op '%s'", i, c.Type, c.Op)
 		}
 		if c.Value == nil {
 			return fmt.Errorf("条件[%d]: value 不能为空", i)
@@ -82,9 +86,14 @@ func validateConditions(conditions []SearchCondition) error {
 	return nil
 }
 
-// toInt64 converts a JSON number (float64) to int64 for size comparisons.
+// toInt64 converts a size operand to int64. Values built in Go may be int or
+// int64; values decoded from JSON are float64 or json.Number.
 func toInt64(v any) int64 {
 	switch n := v.(type) {
+	case int:
+		return int64(n)
+	case int64:
+		return n
 	case float64:
 		return int64(n)
 	case json.Number:

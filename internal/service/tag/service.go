@@ -117,19 +117,33 @@ func (s *Service) RemoveTag(tagName string) (int64, error) {
 	return count, nil
 }
 
+// ListTags lists tags, optionally narrowed to one category name. The Category
+// relation is loaded because the CLI prints the category name;
+// ListTagsByCategoryID stays plain for the WebUI, which addresses categories
+// by id.
 func (s *Service) ListTags(categoryName string, offset, limit int) ([]model.Tag, int64, error) {
-	if categoryName == "" {
-		return s.listTags(0, offset, limit)
+	categoryID := uint(0)
+	if categoryName != "" {
+		category, err := s.categoryRepo.Find().ByName(categoryName).Exec()
+		if err != nil {
+			log.Printf("[tag] ListTags: find category: %v", err)
+			return nil, 0, fmt.Errorf("查询分类项失败: %w", err)
+		}
+		if category == nil {
+			return nil, 0, serr.NotFoundf("分类项 '%s' 不存在", categoryName)
+		}
+		categoryID = category.CategoryID
 	}
-	category, err := s.categoryRepo.Find().ByName(categoryName).Exec()
+	op := s.tagRepo.List().Offset(offset).Limit(limit)
+	if categoryID > 0 {
+		op = op.ByCategory(categoryID)
+	}
+	list, total, err := op.Exec()
 	if err != nil {
-		log.Printf("[tag] ListTags: find category: %v", err)
-		return nil, 0, fmt.Errorf("查询分类项失败: %w", err)
+		log.Printf("[tag] ListTags: %v", err)
+		return nil, 0, fmt.Errorf("查询标签失败: %w", err)
 	}
-	if category == nil {
-		return nil, 0, serr.NotFoundf("分类项 '%s' 不存在", categoryName)
-	}
-	return s.listTags(category.CategoryID, offset, limit)
+	return list, total, nil
 }
 
 // ListTagsByCategoryID lists one category's tags; 0 means every category.

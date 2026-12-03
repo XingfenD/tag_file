@@ -231,30 +231,36 @@ func (s *Service) buildLeafCondition(c SearchCondition) (*gorm.DB, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(tagIDs) == 0 {
-			return tagAbsenceClause(db, c.Op), nil
+		switch c.Op {
+		case "has", "not_has":
+			if len(tagIDs) == 0 {
+				return tagAbsenceClause(db, c.Op), nil
+			}
+			sub := s.db.Table("tag_group_tags").Select("DISTINCT file_id").Where("tag_id IN ?", tagIDs)
+			if c.Op == "has" {
+				return db.Where("file_id IN (?)", sub), nil
+			}
+			return db.Where("file_id NOT IN (?)", sub), nil
 		}
-		sub := s.db.Table("tag_group_tags").Select("DISTINCT file_id").Where("tag_id IN ?", tagIDs)
-		if c.Op == "has" {
-			return db.Where("file_id IN (?)", sub), nil
-		}
-		return db.Where("file_id NOT IN (?)", sub), nil
 
 	case "tag_value":
 		tagIDs, err := s.resolveLeafTagIDs(c.Tag)
 		if err != nil {
 			return nil, err
 		}
-		if len(tagIDs) == 0 {
-			return tagAbsenceClause(db, c.Op), nil
+		switch c.Op {
+		case "has", "not_has":
+			if len(tagIDs) == 0 {
+				return tagAbsenceClause(db, c.Op), nil
+			}
+			val, _ := c.Value.(string)
+			sub := s.db.Table("tag_group_tags").Select("DISTINCT file_id").
+				Where("tag_id IN ? AND tag_value = ?", tagIDs, val)
+			if c.Op == "has" {
+				return db.Where("file_id IN (?)", sub), nil
+			}
+			return db.Where("file_id NOT IN (?)", sub), nil
 		}
-		val, _ := c.Value.(string)
-		sub := s.db.Table("tag_group_tags").Select("DISTINCT file_id").
-			Where("tag_id IN ? AND tag_value = ?", tagIDs, val)
-		if c.Op == "has" {
-			return db.Where("file_id IN (?)", sub), nil
-		}
-		return db.Where("file_id NOT IN (?)", sub), nil
 
 	case "size":
 		val := toInt64(c.Value)
@@ -270,22 +276,25 @@ func (s *Service) buildLeafCondition(c SearchCondition) (*gorm.DB, error) {
 		}
 
 	case "ext":
-		exts := toStringSlice(c.Value)
-		if len(exts) == 0 {
-			return nil, fmt.Errorf("扩展名条件需要至少一个扩展名")
+		switch c.Op {
+		case "in", "not_in":
+			exts := toStringSlice(c.Value)
+			if len(exts) == 0 {
+				return nil, fmt.Errorf("扩展名条件需要至少一个扩展名")
+			}
+			var likes []string
+			var args []any
+			for _, ext := range exts {
+				ext = strings.ToLower(strings.TrimPrefix(ext, "."))
+				likes = append(likes, "LOWER(file_name) LIKE ? ESCAPE '\\'")
+				args = append(args, "%."+escapeLike(ext))
+			}
+			expr := strings.Join(likes, " OR ")
+			if c.Op == "in" {
+				return db.Where("("+expr+")", args...), nil
+			}
+			return db.Where("NOT ("+expr+")", args...), nil
 		}
-		var likes []string
-		var args []any
-		for _, ext := range exts {
-			ext = strings.ToLower(strings.TrimPrefix(ext, "."))
-			likes = append(likes, "LOWER(file_name) LIKE ? ESCAPE '\\'")
-			args = append(args, "%."+escapeLike(ext))
-		}
-		expr := strings.Join(likes, " OR ")
-		if c.Op == "in" {
-			return db.Where("("+expr+")", args...), nil
-		}
-		return db.Where("NOT ("+expr+")", args...), nil
 
 	case "date":
 		dateStr, _ := c.Value.(string)

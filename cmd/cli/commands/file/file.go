@@ -296,6 +296,9 @@ func NewCmd(a *app.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if file == nil {
+				return fmt.Errorf("文件 '%s' 未注册", args[0])
+			}
 			group, err := a.TagGroup.AddGroup(file.FileID, args[1])
 			if err != nil {
 				return err
@@ -314,6 +317,9 @@ func NewCmd(a *app.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if file == nil {
+				return fmt.Errorf("文件 '%s' 未注册", args[0])
+			}
 			if err := a.TagGroup.RemoveGroup(file.FileID, args[1]); err != nil {
 				return err
 			}
@@ -330,6 +336,9 @@ func NewCmd(a *app.App) *cobra.Command {
 			file, err := a.File.FindByPath(args[0])
 			if err != nil {
 				return err
+			}
+			if file == nil {
+				return fmt.Errorf("文件 '%s' 未注册", args[0])
 			}
 			groups, err := a.TagGroup.ListGroups(file.FileID)
 			if err != nil {
@@ -360,6 +369,9 @@ func NewCmd(a *app.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if file == nil {
+				return fmt.Errorf("文件 '%s' 未注册", args[0])
+			}
 			tagID, err := a.Tag.ResolveTagID(args[2])
 			if err != nil {
 				return err
@@ -385,6 +397,9 @@ func NewCmd(a *app.App) *cobra.Command {
 			file, err := a.File.FindByPath(args[0])
 			if err != nil {
 				return err
+			}
+			if file == nil {
+				return fmt.Errorf("文件 '%s' 未注册", args[0])
 			}
 			tagID, err := a.Tag.ResolveTagID(args[2])
 			if err != nil {

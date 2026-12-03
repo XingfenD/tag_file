@@ -12,24 +12,21 @@ import (
 
 var db *gorm.DB
 
-// busyTimeoutDSN is appended to every database path: SQLite serialises writers, and a
-// second writer that arrives while the first holds the write lock is handed
-// "database is locked" unless it is told to wait first. The recognition worker
-// (internal/service/ai) is the first background writer in this app and writes
-// concurrently with the HTTP handlers, so the wait is not a tuning knob.
-//
-// The driver already defaults a connection to this timeout, which is why setting it
-// here changes nothing today; it is spelled out so the value this app depends on stops
-// being somebody else's default. Note that the pool is deliberately left unlimited:
-// one connection would deadlock any session that opens a transaction and then issues
-// another query through the same *gorm.DB.
-const busyTimeoutDSN = "?_pragma=busy_timeout(5000)"
+// dsnPragmas is appended to every database path. busy_timeout: SQLite
+// serialises writers, and a second writer that arrives while the first holds
+// the write lock is handed "database is locked" unless it is told to wait
+// first. The recognition worker (internal/service/ai) writes concurrently with
+// the HTTP handlers, so the wait is not a tuning knob. journal_mode=WAL keeps
+// readers from blocking that writer. The pool is deliberately left unlimited:
+// one connection would deadlock any session that opens a transaction and then
+// issues another query through the same *gorm.DB.
+const dsnPragmas = "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
 
 func Open(dbPath string) (*gorm.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
 		return nil, err
 	}
-	return gorm.Open(sqlite.Open(dbPath+busyTimeoutDSN), &gorm.Config{
+	return gorm.Open(sqlite.Open(dbPath+dsnPragmas), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 }

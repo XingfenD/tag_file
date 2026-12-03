@@ -117,3 +117,26 @@ func TestBusyTimeoutIsConfigured(t *testing.T) {
 		t.Errorf("busy_timeout = %d, want 5000", timeout)
 	}
 }
+
+// TestOpen_EnablesWAL pins the journal mode of every disk database: readers do
+// not block the recognition worker's writes in WAL, and the mode is a property
+// of the file, so it must hold for a freshly opened one.
+func TestOpen_EnablesWAL(t *testing.T) {
+	db, err := Open(t.TempDir() + "/wal.db")
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatalf("raw handle: %v", err)
+	}
+	defer sqlDB.Close()
+
+	var mode string
+	if err := db.Raw("PRAGMA journal_mode").Scan(&mode).Error; err != nil {
+		t.Fatalf("read journal_mode: %v", err)
+	}
+	if mode != "wal" {
+		t.Errorf("journal_mode = %q, want %q", mode, "wal")
+	}
+}

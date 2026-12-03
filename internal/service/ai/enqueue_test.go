@@ -424,6 +424,66 @@ func TestEnqueueDir_RecursiveFilter(t *testing.T) {
 	}
 }
 
+// A non-ASCII directory name is several bytes longer than its rune count, and
+// SQLite's substr/instr index by character: the prefix length handed to them
+// must be measured in runes or every file under 照片/ drops out of the batch.
+// Each direction runs on its own fresh DB because an accepted enqueue leaves a
+// live queued row behind, which the in-flight rule would answer on a second pass.
+func TestEnqueueDir_UnicodeDirectory(t *testing.T) {
+	t.Run("non-recursive takes direct children", func(t *testing.T) {
+		setupTestDB(t)
+
+		shallow := seedFile(t, "照片/cat.jpg")
+		deep := seedFile(t, "照片/子目录/dog.jpg")
+		svc := newAISvc()
+
+		res, err := svc.EnqueueDir("照片", false, false)
+		if err != nil {
+			t.Fatalf("enqueue dir non-recursive: %v", err)
+		}
+		if len(res.Queued) != 1 || len(res.Skipped) != 0 {
+			t.Fatalf("non-recursive = queued %v skipped %+v, want only 照片/cat.jpg", res.Queued, res.Skipped)
+		}
+		task, err := repoAI.NewRepository(testDB).FindTask(res.Queued[0])
+		if err != nil || task == nil {
+			t.Fatalf("find task %d: %v", res.Queued[0], err)
+		}
+		if task.FileID != shallow.FileID {
+			t.Errorf("non-recursive enqueued file id %d, want 照片/cat.jpg id %d", task.FileID, shallow.FileID)
+		}
+		if got := tasksOf(t, deep.FileID); len(got) != 0 {
+			t.Errorf("照片/子目录/dog.jpg tasks = %d, want 0", len(got))
+		}
+	})
+
+	t.Run("recursive takes the subtree", func(t *testing.T) {
+		setupTestDB(t)
+
+		shallow := seedFile(t, "照片/cat.jpg")
+		deep := seedFile(t, "照片/子目录/dog.jpg")
+		svc := newAISvc()
+
+		res, err := svc.EnqueueDir("照片", true, false)
+		if err != nil {
+			t.Fatalf("enqueue dir recursive: %v", err)
+		}
+		if len(res.Queued) != 2 || len(res.Skipped) != 0 {
+			t.Fatalf("recursive = queued %v skipped %+v, want both files", res.Queued, res.Skipped)
+		}
+		queuedIDs := map[uint]bool{}
+		for _, id := range res.Queued {
+			task, err := repoAI.NewRepository(testDB).FindTask(id)
+			if err != nil || task == nil {
+				t.Fatalf("find task %d: %v", id, err)
+			}
+			queuedIDs[task.FileID] = true
+		}
+		if !queuedIDs[shallow.FileID] || !queuedIDs[deep.FileID] {
+			t.Errorf("recursive enqueued ids %v, want %d and %d", queuedIDs, shallow.FileID, deep.FileID)
+		}
+	})
+}
+
 func TestRetryTask_OnlyFailed(t *testing.T) {
 	setupTestDB(t)
 

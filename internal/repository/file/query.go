@@ -2,6 +2,7 @@ package file
 
 import (
 	"errors"
+	"unicode/utf8"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"gorm.io/gorm"
@@ -279,11 +280,14 @@ func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {
 // direct children only. The comparison goes through substr/instr rather than
 // LIKE so a directory name containing % or _ stays exact.
 func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File, error) {
+	// substr/instr index by character, so the prefix length handed to them is
+	// its rune count; a byte length breaks every non-ASCII directory name.
+	n := utf8.RuneCountInString(prefix)
 	q := r.db.Model(&model.File{}).
 		Select("file_id, file_path").
-		Where("substr(file_path, 1, ?) = ?", len(prefix), prefix)
+		Where("substr(file_path, 1, ?) = ?", n, prefix)
 	if !recursive {
-		q = q.Where("instr(substr(file_path, ?), '/') = 0", len(prefix)+1)
+		q = q.Where("instr(substr(file_path, ?), '/') = 0", n+1)
 	}
 	var files []model.File
 	err := q.Order("file_path").Find(&files).Error

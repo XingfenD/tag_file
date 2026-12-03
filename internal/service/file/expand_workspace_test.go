@@ -1,11 +1,13 @@
 package file_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
@@ -31,5 +33,23 @@ func TestExpandDirReadsFromTheInjectedWorkspace(t *testing.T) {
 	}
 	if contents.Unindexed[0].Path != "media/a.jpg" {
 		t.Errorf("path = %q, want the workspace-relative media/a.jpg", contents.Unindexed[0].Path)
+	}
+}
+
+// Stored paths only mean anything relative to the workspace root, so an
+// argument that resolves outside it is a bad request, not an empty listing.
+func TestExpandDir_RejectsOutsideWorkspace(t *testing.T) {
+	ws := t.TempDir()
+	t.Chdir(t.TempDir())
+
+	a := app.New(testdb.New(t), app.WithWorkspace(ws, filepath.Join(ws, ".tagfile")))
+
+	if _, err := a.File.ExpandDir("../"); !errors.Is(err, serr.Invalid) {
+		t.Errorf("ExpandDir(\"../\") = %v, want errors.Is(err, serr.Invalid)", err)
+	}
+
+	outside := t.TempDir()
+	if _, err := a.File.ExpandDir(outside); !errors.Is(err, serr.Invalid) {
+		t.Errorf("ExpandDir(%q) = %v, want errors.Is(err, serr.Invalid)", outside, err)
 	}
 }

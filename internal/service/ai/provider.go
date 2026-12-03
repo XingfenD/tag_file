@@ -54,10 +54,10 @@ var providerRegistry = map[string]providerSpec{
 	},
 	ProviderOllama: {
 		label: "Ollama",
-		newClient: func(e EndpointConfig, _ vlm.JSONMode) VisionClient {
+		newClient: func(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient {
 			return &providerClient{
 				provider: "Ollama",
-				inner:    vlm.NewOllama(e.URL, e.Model),
+				inner:    vlm.NewOllama(e.URL, e.Model, vlm.WithJSONMode(jsonMode)),
 			}
 		},
 	},
@@ -112,7 +112,7 @@ func checkProviderModel(settings Settings) error {
 
 // buildClient constructs the client for one endpoint. Called per task, so a
 // config edit takes effect on the next run without a restart. jsonMode is the
-// OpenAI response_format policy; the other providers ignore it.
+// transport-level JSON policy; a provider without such a switch ignores it.
 func buildClient(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient {
 	return resolveSpec(e.Provider).newClient(e, jsonMode)
 }
@@ -120,7 +120,7 @@ func buildClient(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient {
 // visionJSONMode maps the refine switch to the transport's JSON policy. With
 // refine enabled, a request that carries frames must not ask for a JSON
 // response format; the stage-two text calls still do. With it off, every call
-// asks for JSON exactly as it always has.
+// asks for JSON.
 func visionJSONMode(settings Settings) vlm.JSONMode {
 	if refineEnabled(settings) {
 		return vlm.JSONModeTextOnly

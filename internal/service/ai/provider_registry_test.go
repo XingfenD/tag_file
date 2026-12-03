@@ -3,6 +3,9 @@ package ai
 import (
 	"context"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -145,5 +148,39 @@ func TestRegistryIsSingleSource(t *testing.T) {
 	}
 	if _, ok := buildClient(EndpointConfig{Provider: "zeta", URL: "u", Model: "m"}, vlm.JSONModeAlways).(registryFake); !ok {
 		t.Error("buildClient(zeta) must use the registered constructor")
+	}
+}
+
+// TestOllamaClient_JSONModeReachesTransport pins that the registry hands the
+// stage's JSON policy to the Ollama transport: with images attached, a text-only
+// client must not ask for a JSON response format, while an always client still
+// does.
+func TestOllamaClient_JSONModeReachesTransport(t *testing.T) {
+	cases := []struct {
+		name       string
+		mode       vlm.JSONMode
+		wantFormat bool
+	}{
+		{"always asks for format=json", vlm.JSONModeAlways, true},
+		{"text-only omits format with images", vlm.JSONModeTextOnly, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var gotBody []byte
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotBody, _ = io.ReadAll(r.Body)
+				fmt.Fprint(w, `{"message":{"content":"{}"}}`)
+			}))
+			defer srv.Close()
+
+			client := buildClient(EndpointConfig{Provider: ProviderOllama, URL: srv.URL, Model: "m"}, c.mode)
+			if _, err := client.Recognize(context.Background(), "p", [][]byte{{1}}); err != nil {
+				t.Fatalf("Recognize: %v", err)
+			}
+			hasFormat := strings.Contains(string(gotBody), `"format":"json"`)
+			if hasFormat != c.wantFormat {
+				t.Errorf("body %s carries format=json %v, want %v", gotBody, hasFormat, c.wantFormat)
+			}
+		})
 	}
 }

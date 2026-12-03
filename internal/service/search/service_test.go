@@ -224,6 +224,46 @@ func TestSearchByQueryPaged_TotalAndRows(t *testing.T) {
 	}
 }
 
+// A leaf op must belong to its own type's op set, and an explicitly empty
+// condition group is malformed rather than a leaf with a blank type. Size
+// operands may arrive as Go ints, not only as decoded JSON numbers.
+func TestValidateQuery_TypeOpMatrixAndEmptyGroup(t *testing.T) {
+	svc := setupSearchDB(t)
+
+	if _, err := svc.SearchByQuery(search.SearchQuery{
+		Logic: "and",
+		Conditions: []search.SearchCondition{
+			{Type: "tag", Op: "gt", Value: "x"},
+		},
+	}); err == nil {
+		t.Fatal("search {type:tag op:gt} = nil error, want the tag op whitelist to reject it")
+	}
+
+	if _, err := svc.SearchByQuery(search.SearchQuery{
+		Logic: "and",
+		Conditions: []search.SearchCondition{
+			{Logic: "and", Conditions: []search.SearchCondition{}},
+		},
+	}); err == nil {
+		t.Fatal("search with an empty condition group = nil error, want it rejected")
+	}
+
+	for _, value := range []any{int(15), int64(15)} {
+		got, err := svc.SearchByQuery(search.SearchQuery{
+			Logic: "and",
+			Conditions: []search.SearchCondition{
+				{Type: "size", Op: "gt", Value: value},
+			},
+		})
+		if err != nil {
+			t.Fatalf("search size gt %T: %v", value, err)
+		}
+		if paths := resultPaths(t, got); len(paths) != 1 || paths[0] != "b.jpg" {
+			t.Fatalf("size gt %T matched %v, want [b.jpg]", value, paths)
+		}
+	}
+}
+
 func TestSearchByQuery_EscapesLikeWildcards(t *testing.T) {
 	db := testdb.New(t)
 	must(t, db, &model.File{FilePath: "a_b.jpg", FileName: "a_b.jpg", FileSize: 10, FileType: "image/jpeg"})

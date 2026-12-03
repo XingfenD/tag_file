@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
 )
 
@@ -108,7 +109,17 @@ func (s *Service) ExpandDir(dir string) (*DirContents, error) {
 		dir = "."
 	}
 
-	indexed, err := s.ListFilesByDir(dir)
+	dirAbs, base, err := s.walkRoot(dir)
+	if err != nil {
+		return nil, serr.Invalidf("%v", err)
+	}
+	dirRel, err := filepath.Rel(base, dirAbs)
+	if err != nil {
+		return nil, serr.Invalidf("解析目录相对路径失败: %v", err)
+	}
+	dirRel = filepath.ToSlash(dirRel)
+
+	indexed, err := s.ListFilesByDir(dirRel)
 	if err != nil {
 		log.Printf("[file] ExpandDir: list indexed: %v", err)
 		return nil, fmt.Errorf("查询已索引文件失败: %w", err)
@@ -119,10 +130,6 @@ func (s *Service) ExpandDir(dir string) (*DirContents, error) {
 		indexedSet[f.FilePath] = true
 	}
 
-	dirAbs := dir
-	if !filepath.IsAbs(dirAbs) {
-		dirAbs = filepath.Join(s.workspaceRoot, dirAbs)
-	}
 	entries, err := os.ReadDir(dirAbs)
 	if err != nil {
 		log.Printf("[file] ExpandDir: read dir: %v", err)
@@ -137,10 +144,10 @@ func (s *Service) ExpandDir(dir string) (*DirContents, error) {
 			continue
 		}
 		var p string
-		if dir == "." || dir == "" {
+		if dirRel == "." {
 			p = e.Name()
 		} else {
-			p = filepath.Join(dir, e.Name())
+			p = filepath.ToSlash(filepath.Join(dirRel, e.Name()))
 		}
 		if indexedSet[p] {
 			continue
