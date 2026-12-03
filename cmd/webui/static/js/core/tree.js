@@ -141,8 +141,8 @@ document.addEventListener('alpine:init', function() {
           pick +
           '<span class="tree-icon">' + icon + '</span>' +
           '<span class="tree-name">' + nameHtml + '</span>' +
-          ind +
           '<span class="tree-size">' + formatSize(n.file_size || 0) + '</span>' +
+          ind +
           '</div>';
       },
 
@@ -262,8 +262,8 @@ document.addEventListener('alpine:init', function() {
           tipParts.push('tags:累计 ' + tagCnt + ' 个标签');
           labels.push('累计 ' + tagCnt + ' 个标签');
         }
-        return '<span class="tree-ind tree-dir-ind" role="img" aria-label="' + escHtml(labels.join(' · ')) +
-          '" data-tree-tip="' + escHtml(tipParts.join('|')) + '">' + ringHtml + ratioHtml + '</span>';
+        return ratioHtml + '<span class="tree-ind tree-dir-ind" role="img" aria-label="' + escHtml(labels.join(' · ')) +
+          '" data-tree-tip="' + escHtml(tipParts.join('|')) + '">' + ringHtml + '</span>';
       },
 
       /* 扩展名白名单与 internal/service/ai/media.go 的 IsMediaFile 一致。 */

@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.2] - 2026-12-03
+
+### Changed / 变更
+
+- File and directory rows now place the size or completion ratio before the status dot/ring, keeping the indicator in one aligned column.
+- 文件与目录行把文件大小/完成比例放到状态圆点、进度环前面，状态指示列保持垂直对齐。
+
 ## [6.7.1] - 2026-12-03
 
 ### Changed / 变更

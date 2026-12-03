@@ -76,10 +76,10 @@
 
   .tree-size { color: var(--ink-muted); font-size: var(--text-xs); white-space: nowrap; font-family: var(--font-mono); }
 
-  /* 文件状态指示器：15px 拼色圆点内嵌黑色等宽标签数。 */
+  /* 文件状态指示器：固定 20px 状态列，15px 圆点居中；目录 20px 进度环也落在同一中心列。 */
   .tree-ind {
     display: inline-flex; align-items: center; justify-content: center;
-    min-width: 15px; flex-shrink: 0; border-radius: var(--radius-pill);
+    width: 20px; min-width: 20px; flex-shrink: 0; border-radius: var(--radius-pill);
     cursor: default; outline: none;
   }
   .tree-ind:focus-visible { box-shadow: 0 0 0 2px var(--accent-glow); }
@@ -152,7 +152,7 @@
 
   /* 目录聚合状态：20px 环形进度点 + 10px 拼色环心（聚合子树 AI 活跃态）+ 轻量等宽比例文字。
      环体由 ::before 配合 radial mask 镂空，在吸顶底和 hover 底上均透出背景无接缝。 */
-  .tree-dir-ind { gap: 6px; }
+  .tree-dir-ind { gap: 0; }
   .tree-dir-ring {
     position: relative;
     display: inline-flex; align-items: center; justify-content: center;
