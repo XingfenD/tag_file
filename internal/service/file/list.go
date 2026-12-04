@@ -71,7 +71,7 @@ func (s *Service) GetFileInfo(path string) (*model.File, []model.Tag, map[uint][
 		log.Printf("[file] GetFileInfo: get tags: %v", err)
 		return file, nil, nil, nil
 	}
-	valMap, err := s.tagGroupRepo.GetAllFileTagValues(file.FileID)
+	valMap, err := s.tagGroupRepo.GetFileTagValues(file.FileID, group.GroupID)
 	if err != nil {
 		valMap = make(map[uint][]string)
 	}
@@ -128,7 +128,7 @@ func (s *Service) SearchFilesWithTags(keyword string) ([]FileWithTags, error) {
 		}
 	}
 
-	valuesByFile, err := s.tagGroupRepo.FileTagValuesBatch(fileIDs)
+	valuesByFile, err := s.tagGroupRepo.FileTagValuesByFileGroup(fileIDs, fileGroupMap)
 	if err != nil {
 		log.Printf("[file] SearchFilesWithTags: batch tag values: %v", err)
 		valuesByFile = nil

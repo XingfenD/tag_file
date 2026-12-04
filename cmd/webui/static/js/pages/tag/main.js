@@ -208,16 +208,10 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      /* 平铺视图整份索引：编/删/改后 refresh 会重拉，父标签联想因此不会用旧树。 */
+      /* 平铺视图整份索引：编/删/改后 refresh 会重拉，父标签联想因此不会用旧树。
+         all=1 契约在 loadAllTags 里（view=flat），这里不手拼查询串。 */
       loadTagIndex: async function() {
-        try {
-          var data = await API.get('/api/tags?all=1');
-          this.tagIndex = ((data && data.items) || []).map(function(t) {
-            return { name: t.name, path: t.path, cat: t.category, cid: t.cid, id: t.id };
-          });
-        } catch (e) {
-          this.tagIndex = [];
-        }
+        this.tagIndex = await API.loadAllTagsSafe();
       },
 
       /* ── Tag values (batch) ── */

@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.0.2] - 2026-12-04
+
+### Fixed / 修复
+
+- Tag values attached to a file stay inside its selected group, the restart sweep cannot fail a task another start already claimed, and a claim lost to a concurrent delete re-selects instead of idling the queue.
+- 文件标签值按所属分组隔离，重启清扫不会误杀另一次启动已认领的任务，删除抢走候选行时重新认领而不是让队列休眠。
+
 ## [1.0.1] - 2026-12-04
 
 ### Changed / 变更

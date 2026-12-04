@@ -53,13 +53,13 @@ func newWorkerCore() *workerCore {
 // StartWorker runs the restart sweep and launches the single recognition
 // goroutine. One Service runs one worker at a time: start→stop→start is
 // supported, and a second StartWorker while one is live is a no-op rather than
-// a leaked goroutine. The sweep runs before the goroutine so a claimed task can
-// never meet a row a dead process owns.
+// a leaked goroutine. The sweep and the slot installation happen under
+// workerMu, so a concurrent StartWorker cannot sweep a task the winner has
+// already installed and claimed.
 func (s *Service) StartWorker() {
 	s.w.workerMu.Lock()
-	running := s.w.run != nil
-	s.w.workerMu.Unlock()
-	if running {
+	defer s.w.workerMu.Unlock()
+	if s.w.run != nil {
 		return
 	}
 
@@ -70,13 +70,7 @@ func (s *Service) StartWorker() {
 	}
 
 	run := &workerRun{stop: make(chan struct{}), done: make(chan struct{})}
-	s.w.workerMu.Lock()
-	if s.w.run != nil {
-		s.w.workerMu.Unlock()
-		return
-	}
 	s.w.run = run
-	s.w.workerMu.Unlock()
 	go s.runWorker(run)
 }
 
@@ -131,8 +125,10 @@ func (s *Service) runWorker(run *workerRun) {
 			retry = time.After(claimRetryDelay)
 		}
 		if task != nil {
-			// The claim just moved the row queued→running; subscribers (the
-			// review page's SSE stream) re-read on this signal.
+			// The row is already "running"; mark it live before the broadcast
+			// so a subscriber reacting to the change cannot mistake it for a
+			// zombie and delete or re-queue the task under the worker.
+			s.setLiveTask(task.TaskID)
 			s.notifyChange()
 			s.runTask(task)
 			continue
@@ -151,11 +147,10 @@ func (s *Service) runWorker(run *workerRun) {
 }
 
 // runTask recognizes one claimed task and owns the invariants around it: the
-// live-task marker (cleared by defer, so neither an error nor a panic leaves
-// it behind), the operator's log line for a task that did not end "done", and
-// a last-resort recover.
+// live-task marker (already set by the claim path, cleared by defer so neither
+// an error nor a panic leaves it behind), the operator's log line for a task
+// that did not end "done", and a last-resort recover.
 func (s *Service) runTask(task *model.AITask) {
-	s.setLiveTask(task.TaskID)
 	defer s.setLiveTask(0)
 
 	// Reaching here means a panic escaped processTask's own failure write;

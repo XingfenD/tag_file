@@ -30,6 +30,9 @@ func (s *Service) DeleteTask(taskID uint) error {
 	if err != nil {
 		return err
 	}
+	// A delete can remove the row an idle worker was about to claim; poke the
+	// queue so the next queued task is picked up without another enqueue.
+	s.notifyWake()
 	s.notifyChange()
 	return nil
 }

@@ -58,7 +58,10 @@ var API = {
     async fileDetail(path, opts) {
         opts = opts || {};
         var qs = [];
-        if (opts.groupId !== undefined && opts.groupId !== null) qs.push('group_id=' + opts.groupId);
+        /* group_id=0 表示“由服务端选默认组”，发出去会被当作非法 ID 拒绝，
+           所以只有真实组 ID 才上线。 */
+        var gid = Number(opts.groupId);
+        if (gid > 0) qs.push('group_id=' + gid);
         if (opts.page) qs.push('page=' + opts.page);
         var url = '/api/files/detail/' + encodePath(path);
         return API.get(url + (qs.length ? '?' + qs.join('&') : ''));

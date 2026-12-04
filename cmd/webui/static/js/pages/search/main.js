@@ -236,6 +236,12 @@ document.addEventListener('alpine:init', function() {
         var vals = row ? rowVals.get(row) : null;
         return String((vals && vals.unit) || '1048576');
       },
+      /* 读回某行某字段的值：模板里的 tagSearch 需要首值（重渲染后保留已输入的标签）。 */
+      rowField: function(path, field) {
+        var row = this.getRow(path);
+        var vals = row ? rowVals.get(row) : null;
+        return (vals && vals[field]) || '';
+      },
       setRowField: function(path, field, v) {
         var row = this.getRow(path);
         if (!row) return;
@@ -268,13 +274,14 @@ document.addEventListener('alpine:init', function() {
         vals[field] = el.value;
       },
 
-      onRowTagPicked: function(path, name) {
+      /* 联想选中写回该行的指定字段：tag 行是 value，tag_value 行是 tag。 */
+      onRowTagPicked: function(path, field, name) {
         var row = this.getRow(path);
         if (!row) return;
         var vals = rowVals.get(row);
         if (!vals) { vals = {}; rowVals.set(row, vals); }
-        vals.value = name;
-        var input = this.$el.querySelector('[data-path="' + path + '"][data-field="value"]');
+        vals[field] = name;
+        var input = this.$el.querySelector('[data-path="' + path + '"][data-field="' + field + '"]');
         if (input && input.value !== name) input.value = name;
       },
 
@@ -359,7 +366,10 @@ document.addEventListener('alpine:init', function() {
             cond.value = (vals.value || '').trim();
             break;
           case 'size':
-            cond.value = (parseFloat(vals.num) || 0) * (parseInt(vals.unit) || 1);
+            /* 默认值与控件首屏一致：空数字视为 1，空单位视为 MB。 */
+            var num = parseFloat(vals.num !== undefined ? vals.num : '1');
+            var unit = parseInt(vals.unit || '1048576', 10) || 1048576;
+            cond.value = (num || 0) * unit;
             break;
           case 'ext':
             cond.value = (vals.value || '').split(',').map(function(s) { return s.trim(); }).filter(Boolean);
@@ -368,6 +378,7 @@ document.addEventListener('alpine:init', function() {
             cond.value = vals.value || '';
             break;
         }
+        if (row.type === 'tag_value' && !cond.tag) return null;
         if (!cond.value || (Array.isArray(cond.value) && cond.value.length === 0)) return null;
         return cond;
       },

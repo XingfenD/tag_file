@@ -78,3 +78,18 @@ test('flat view autocomplete prefers the full tag index over the stale tree', ()
   assert.deepEqual(tags.map((t) => t.id), [9]);
   assert.deepEqual(obj.parentTagChoices().map((t) => t.id), [9]);
 });
+
+test('loadTagIndex asks the flat all-tags endpoint', async () => {
+  let calls = 0;
+  const { obj } = loadTagPage({
+    API: {
+      loadAllTagsSafe: async () => {
+        calls++;
+        return [{ id: 1, name: 'a', path: 'a', cat: 'A', cid: 1 }];
+      },
+    },
+  });
+  await obj.loadTagIndex();
+  assert.equal(calls, 1);
+  assert.deepEqual(obj.tagIndex.map((t) => t.id), [1]);
+});

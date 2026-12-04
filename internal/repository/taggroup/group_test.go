@@ -78,12 +78,12 @@ func TestTagsByGroupIDs_EmptyInputIsNil(t *testing.T) {
 	}
 }
 
-func TestFileTagValuesBatch_KeepsValuesPerFileAndTag(t *testing.T) {
-	repo, _, file, tag := seedGroupWithTwoValues(t)
+func TestFileTagValuesByFileGroup_KeepsValuesPerFileAndTag(t *testing.T) {
+	repo, group, file, tag := seedGroupWithTwoValues(t)
 
-	got, err := repo.FileTagValuesBatch([]uint{file.FileID})
+	got, err := repo.FileTagValuesByFileGroup([]uint{file.FileID}, map[uint]uint{file.FileID: group.GroupID})
 	if err != nil {
-		t.Fatalf("FileTagValuesBatch: %v", err)
+		t.Fatalf("FileTagValuesByFileGroup: %v", err)
 	}
 	values := got[file.FileID][tag.TagID]
 	if len(values) != 2 {

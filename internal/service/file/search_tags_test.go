@@ -45,3 +45,42 @@ func TestSearchFilesWithTags_FillsValMap(t *testing.T) {
 		t.Errorf("Tags = %+v, want 一条「猫」", results[0].Tags)
 	}
 }
+
+// TestSearchFilesWithTags_KeepsValuesInDefaultGroup pins the isolation the
+// listing needs: a value belongs to a group, so a tag the default group left
+// empty must not borrow the value from another group.
+func TestSearchFilesWithTags_KeepsValuesInDefaultGroup(t *testing.T) {
+	db := testdb.New(t)
+	a := app.New(db)
+
+	file, err := repoFile.NewRepository(db).Create().SetPath("pics/cat.jpg").SetName("cat.jpg").Exec()
+	if err != nil {
+		t.Fatalf("create file: %v", err)
+	}
+	cat, err := a.Category.AddCategory("动物", "")
+	if err != nil {
+		t.Fatalf("AddCategory: %v", err)
+	}
+	tag, err := a.Tag.AddTagByCategoryID(cat.CategoryID, "猫", "", "")
+	if err != nil {
+		t.Fatalf("AddTagByCategoryID: %v", err)
+	}
+	group, err := a.File.CreateGroup(file.FilePath, "活动")
+	if err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	if err := a.File.TagFileToGroup(file.FilePath, tag.TagID, "蓝色", group.GroupID); err != nil {
+		t.Fatalf("TagFileToGroup: %v", err)
+	}
+
+	results, err := a.File.SearchFilesWithTags("cat")
+	if err != nil {
+		t.Fatalf("SearchFilesWithTags: %v", err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("匹配 %d 个文件, want 1", len(results))
+	}
+	if got := results[0].ValMap[tag.TagID]; len(got) != 0 {
+		t.Errorf("默认组 ValMap[%d] = %v, want 空（非默认组的值不得串入）", tag.TagID, got)
+	}
+}

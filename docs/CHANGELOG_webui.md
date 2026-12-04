@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.9] - 2026-12-04
+
+### Fixed / 修复
+
+- File detail and recommend pages load their first group without sending `group_id=0`, the flat tag view reloads its index from the flat endpoint, tag-value rows fill the tag field, size conditions honour the 1 MB default, and narrow stat cards override the desktop padding.
+- 文件详情与推荐页首次加载不再发送 `group_id=0`，平铺标签视图从扁平接口重拉索引，标签值条件写回标签字段，大小条件遵循 1 MB 默认值，窄屏统计卡片覆盖桌面内边距。
+
 ## [6.7.8] - 2026-12-04
 
 ### Changed / 变更

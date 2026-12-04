@@ -6,7 +6,7 @@ import { mountAlpine } from './helpers.mjs';
 // by search.html; these fixtures stand in for them in the sandbox.
 const PROTOS = {
   'qb-proto-tagsearch':
-    '<div class="qb-tagwrap pos-rel" x-data="tagSearch({ tags: () => allTags })" @tag-selected="onRowTagPicked(\'__PATH__\', $event.detail.name)">' +
+    '<div class="qb-tagwrap pos-rel" x-data="tagSearch({ tags: () => allTags, value: () => rowField(\'__PATH__\', \'__FIELD__\') })" @tag-selected="onRowTagPicked(\'__PATH__\', \'__FIELD__\', $event.detail.name)">' +
     '<input class="__INPUT_CLASS__" x-model="value" placeholder="__PLACEHOLDER__" autocomplete="off" data-path="__PATH__" data-field="__FIELD__"></div>',
   'qb-proto-selectmenu':
     '<div class="select-menu __WIDTH_CLASS__" data-path="__PATH__" data-field="__FIELD__" x-data="selectMenu({ __CFG_EXPR__ })"></div>',
@@ -51,7 +51,7 @@ test('onRowTagPicked writes to the addressed row only', () => {
 
   const input = { value: '' };
   obj.$el = { querySelector: () => input };
-  obj.onRowTagPicked(second.path, 'picked');
+  obj.onRowTagPicked(second.path, 'value', 'picked');
 
   assert.equal(input.value, 'picked');
   assert.deepEqual(JSON.parse(JSON.stringify(obj.buildQuery())), {
@@ -61,6 +61,43 @@ test('onRowTagPicked writes to the addressed row only', () => {
       { type: 'filename', op: 'contains', value: 'picked' },
     ],
   });
+});
+
+test('tag_value pick fills the tag field, never the value field', () => {
+  const obj = loadSearchPage();
+  obj.root.conditions = [];
+  const row = obj.addRowTo(obj.root, '');
+  obj.setRowField(row.path, 'type', 'tag_value');
+  obj.setRowField(row.path, 'value', 'A');
+
+  obj.$el = { querySelector: () => null };
+  obj.onRowTagPicked(row.path, 'tag', '画师');
+
+  const cond = obj.buildQuery().conditions[0];
+  assert.equal(cond.tag, '画师');
+  assert.equal(cond.value, 'A');
+});
+
+test('size row uses the 1 MB default the controls show', () => {
+  const obj = loadSearchPage();
+  obj.root.conditions = [];
+  const row = obj.addRowTo(obj.root, '');
+  obj.setRowField(row.path, 'type', 'size');
+
+  assert.equal(obj.buildQuery().conditions[0].value, 1048576);
+
+  obj.setRowField(row.path, 'num', '5');
+  assert.equal(obj.buildQuery().conditions[0].value, 5 * 1048576);
+});
+
+test('tag_value without a tag is dropped instead of querying an unnamed tag', () => {
+  const obj = loadSearchPage();
+  obj.root.conditions = [];
+  const row = obj.addRowTo(obj.root, '');
+  obj.setRowField(row.path, 'type', 'tag_value');
+  obj.setRowField(row.path, 'value', 'only-value');
+
+  assert.equal(obj.buildQuery().conditions.length, 0);
 });
 
 test('rows and nested groups round-trip through buildQuery', () => {
