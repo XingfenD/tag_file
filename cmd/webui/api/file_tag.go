@@ -18,12 +18,13 @@ func (rt *Router) HandleTagFile(c *gin.Context) {
 		return
 	}
 
+	gid, ok := optionalUintForm(c, "group_id")
+	if !ok {
+		respondErr(c, "无效的标签组ID")
+		return
+	}
 	var err error
-	if c.PostForm("group_id") != "" {
-		gid, ok := parseUintForm(c, "group_id", "无效的标签组ID")
-		if !ok {
-			return
-		}
+	if gid != 0 {
 		err = rt.FileSvc.TagFileToGroup(filePath, tagID, tagValue, gid)
 	} else {
 		err = rt.FileSvc.TagFile(filePath, tagID, tagValue)
@@ -51,12 +52,13 @@ func (rt *Router) HandleUntagFile(c *gin.Context) {
 		return
 	}
 
+	gid, ok := optionalUintQuery(c, "group_id")
+	if !ok {
+		respondErr(c, "无效的标签组ID")
+		return
+	}
 	var err error
-	if c.Query("group_id") != "" {
-		gid, ok := parseUintQuery(c, "group_id", "无效的标签组ID")
-		if !ok {
-			return
-		}
+	if gid != 0 {
 		err = rt.FileSvc.UntagFileFromGroup(filePath, tagID, tagValue, gid)
 	} else {
 		err = rt.FileSvc.UntagFile(filePath, tagID, tagValue)

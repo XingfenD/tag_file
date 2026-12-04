@@ -111,25 +111,13 @@ func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 // Supports ?status=X&page=N; an empty status lists every task. Ordered by
 // task id, i.e. submission order.
 func (rt *Router) HandleListAITasks(c *gin.Context) {
-	page := parsePage(c)
-	offset := (page - 1) * aiTaskPageSize
-
-	tasks, total, err := rt.AISvc.ListTasks(c.Query("status"), offset, aiTaskPageSize)
+	status := c.Query("status")
+	tasks, pg, err := loadPaged(parsePage(c), aiTaskPageSize, func(offset, limit int) ([]model.AITask, int64, error) {
+		return rt.AISvc.ListTasks(status, offset, limit)
+	})
 	if err != nil {
 		respondServiceErr(c, err)
 		return
-	}
-	pg := computePagination(total, page, aiTaskPageSize)
-	if pg.Page != page {
-		// Answer the last page with its rows instead of an empty page the client
-		// would immediately request again.
-		page = pg.Page
-		tasks, total, err = rt.AISvc.ListTasks(c.Query("status"), (page-1)*aiTaskPageSize, aiTaskPageSize)
-		if err != nil {
-			respondServiceErr(c, err)
-			return
-		}
-		pg = computePagination(total, page, aiTaskPageSize)
 	}
 
 	fileIDs := make([]uint, 0, len(tasks))

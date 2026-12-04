@@ -37,10 +37,8 @@ func serve(ctx context.Context, ln net.Listener, handler http.Handler, stopWorke
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
+	// Shutdown never returns ErrServerClosed, so its result is returned as-is.
 	err := srv.Shutdown(shutdownCtx)
 	stopWorker()
-	if errors.Is(err, http.ErrServerClosed) {
-		return nil
-	}
 	return err
 }

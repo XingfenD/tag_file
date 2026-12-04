@@ -14,7 +14,7 @@ import (
 func (rt *Router) HandleExport(c *gin.Context) {
 	var buf bytes.Buffer
 	if err := rt.ExportSvc.ExportToSQL(&buf); err != nil {
-		respondStatus(c, "导出失败: "+err.Error(), false, http.StatusInternalServerError)
+		respondInternalErr(c, "导出失败: "+err.Error())
 		return
 	}
 	filename := fmt.Sprintf("tagfile_%s.sql", time.Now().Format("20060102_150405"))

@@ -9,8 +9,8 @@ import (
 )
 
 // HandleSetConfigGroup responds to POST /api/config/group.
-// 整组保存：除 group 外的每个表单键都交给服务层，未知键由 SetGroup 报出来，
-// HTTP 层不按块描述符过滤。
+// Whole-group save: every form key except group goes to the service, which
+// reports unknown keys itself — the HTTP layer does not filter by block.
 func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 	group := c.PostForm("group")
 	if group == "" {
@@ -27,8 +27,8 @@ func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 			values[key] = vals[0]
 		}
 	}
-	// multipart 的表单值只在 MultipartForm.Value 里，PostForm 为空；
-	// c.PostForm("group") 已触发解析，这里把两边都收进来。
+	// Multipart values live only in MultipartForm.Value (PostForm stays empty);
+	// c.PostForm("group") already triggered the parse, so collect both sources.
 	collect(c.Request.PostForm)
 	if c.Request.MultipartForm != nil {
 		collect(c.Request.MultipartForm.Value)
@@ -56,14 +56,16 @@ func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 	respondOK(c, "分组 «"+rt.ConfigSvc.GroupTitle(group)+"» 已保存")
 }
 
-// fieldFailure 是整组保存失败时单个键的校验原因，按键排序后回传。
+// fieldFailure is one key's validation reason from a failed group save,
+// returned sorted by key.
 type fieldFailure struct {
 	Key string `json:"key"`
 	Msg string `json:"msg"`
 }
 
 // HandleConfigSchema responds to GET /api/config/schema.
-// 服务层一次性投影出块、当前值、脱敏状态与规则，HTTP 层只做响应封装。
+// The service projects blocks, current values, redaction state and rules in
+// one pass; the HTTP layer only wraps the response.
 func (rt *Router) HandleConfigSchema(c *gin.Context) {
 	blocks, err := rt.ConfigSvc.SchemaView()
 	if err != nil {

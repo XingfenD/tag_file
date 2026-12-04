@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	"html/template"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/render"
@@ -44,21 +45,18 @@ func NewServer(pages map[string]*template.Template) *Server {
 
 func (s *Server) RegisterRoutes(r *gin.Engine) {
 	for _, p := range Pages {
-		r.GET(p.Route, s.HandlePage(p.Active, p.Name))
+		r.GET(p.Route, s.handlePage(p))
 	}
-	r.GET(RecommendRoute, s.HandleRecommend)
 }
 
-func (s *Server) HandlePage(active, page string) gin.HandlerFunc {
+func (s *Server) handlePage(p PageDef) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		s.Render(c, page, map[string]any{"Active": active})
+		data := map[string]any{"Active": p.Active}
+		for k, v := range p.Data {
+			data[k] = v
+		}
+		s.Render(c, p.Name, data)
 	}
-}
-
-// HandleRecommend renders the detail page in recommend mode, where the file to
-// tag is drawn at random instead of taken from the URL.
-func (s *Server) HandleRecommend(c *gin.Context) {
-	s.Render(c, "file_detail", map[string]any{"Active": "recommend", "Recommend": true})
 }
 
 func (s *Server) Render(c *gin.Context, page string, data map[string]any) {
@@ -70,7 +68,7 @@ func (s *Server) Render(c *gin.Context, page string, data map[string]any) {
 	data["Nav"] = Nav()
 	tmpl := s.pages[page]
 	if tmpl == nil {
-		c.String(500, "template not found: "+page)
+		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "msg": "template not found: " + page})
 		return
 	}
 	c.Render(200, render.HTML{Template: tmpl, Data: data})

@@ -49,11 +49,6 @@ func fileItemOf(f model.File) FileItem {
 	}
 }
 
-// fileTagItemOf maps one applied tag plus its resolved path.
-func fileTagItemOf(t model.Tag, path string) FileTagItem {
-	return FileTagItem{TagID: t.TagID, TagName: t.TagName, TagPath: path}
-}
-
 // FileDetailData is the full detail response for a single file.
 // PendingSuggestions is always an array (empty when the file has none), so
 // the workbench can branch on length alone.
@@ -64,7 +59,7 @@ type FileDetailData struct {
 	Groups             []GroupItem        `json:"groups"`
 	Tags               []FileTagItem      `json:"tags"`
 	PendingSuggestions []AISuggestionItem `json:"pending_suggestions"`
-	Pagination         Pagination         `json:"pagination,omitempty"`
+	Pagination         Pagination         `json:"pagination"`
 }
 
 // maxRandomExclude bounds the already-shown id list a client may send.
@@ -157,38 +152,23 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		selectedGroupID = groupsWithCounts[0].Group.GroupID
 	}
 
-	page := 1
-	if raw := c.Query("page"); raw != "" {
-		n, convErr := strconv.Atoi(raw)
-		if convErr != nil || n < 1 {
-			respondErr(c, "无效的页码")
-			return
-		}
-		page = n
-	}
-	pageSize := 10
+	page := parsePage(c)
+	const pageSize = 10
 
-	// File tags for selected group
+	// File tags for selected group; without a group the page is empty but the
+	// pagination envelope stays in the response.
 	var fileTags []model.TagGroupTag
-	var ftTotal int64
+	var pg Pagination
 	if selectedGroupID > 0 {
-		fileTags, ftTotal, err = rt.FileSvc.ListFileTagsByGroup(filePath, selectedGroupID, (page-1)*pageSize, pageSize)
+		fileTags, pg, err = loadPaged(page, pageSize, func(offset, limit int) ([]model.TagGroupTag, int64, error) {
+			return rt.FileSvc.ListFileTagsByGroup(filePath, selectedGroupID, offset, limit)
+		})
 		if err != nil {
 			respondServiceErr(c, err)
 			return
 		}
-	}
-	pg := computePagination(ftTotal, page, pageSize)
-	if selectedGroupID > 0 && pg.Page != page {
-		// Answer the last page with its rows instead of an empty page the client
-		// would immediately request again.
-		page = pg.Page
-		fileTags, ftTotal, err = rt.FileSvc.ListFileTagsByGroup(filePath, selectedGroupID, (page-1)*pageSize, pageSize)
-		if err != nil {
-			respondServiceErr(c, err)
-			return
-		}
-		pg = computePagination(ftTotal, page, pageSize)
+	} else {
+		pg = computePagination(0, page, pageSize)
 	}
 
 	fileTagIDs := make([]uint, 0, len(fileTags))

@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.8.0] - 2026-12-04
+
+### Changed / 变更
+
+- All paged endpoints share one clamp-and-reload helper and one page parser, the search payload carries tag paths only, the recommend page joins the page registry, and unused response payloads plus startup error-swallowing are gone.
+- 分页接口统一走「越界钳制后重查」助手与统一页码解析（详情页非法页码回落到第 1 页而非报错），搜索结果的标签只回路径，推荐页并入页面注册表，分类/标签组写接口不再回传无人读取的负载，启动期模板与静态资源错误改为返回而非 panic 或丢弃。
+
 ## [6.7.15] - 2026-12-04
 
 ### Removed / 删除

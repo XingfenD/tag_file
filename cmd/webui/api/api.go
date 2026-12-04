@@ -212,7 +212,15 @@ func parseUintQuery(c *gin.Context, name, errMsg string) (uint, bool) {
 // optionalUintQuery reads an optional positive uint query parameter. An absent
 // parameter yields 0 and true; a malformed or zero one reports false.
 func optionalUintQuery(c *gin.Context, name string) (uint, bool) {
-	raw := c.Query(name)
+	return parseOptionalUint(c.Query(name))
+}
+
+// optionalUintForm is optionalUintQuery for form fields.
+func optionalUintForm(c *gin.Context, name string) (uint, bool) {
+	return parseOptionalUint(c.PostForm(name))
+}
+
+func parseOptionalUint(raw string) (uint, bool) {
 	if raw == "" {
 		return 0, true
 	}
@@ -234,11 +242,40 @@ func parseUintValue(raw string, c *gin.Context, errMsg string) (uint, bool) {
 
 // parsePage extracts the requested 1-based page number from a gin context.
 func parsePage(c *gin.Context) int {
-	page, _ := strconv.Atoi(c.Query("page"))
+	return parsePageValue(c.Query("page"))
+}
+
+// parsePageForm is parsePage for form-encoded requests.
+func parsePageForm(c *gin.Context) int {
+	return parsePageValue(c.PostForm("page"))
+}
+
+func parsePageValue(raw string) int {
+	page, _ := strconv.Atoi(raw)
 	if page < 1 {
 		return 1
 	}
 	return page
+}
+
+// loadPaged reads one page and, when clamping moved the requested page
+// (deleted rows shrank the list), reads the moved-to page too, so a response
+// always carries rows instead of an empty page the client would immediately
+// request again.
+func loadPaged[T any](page, pageSize int, load func(offset, limit int) ([]T, int64, error)) ([]T, Pagination, error) {
+	rows, total, err := load((page-1)*pageSize, pageSize)
+	if err != nil {
+		return nil, Pagination{}, err
+	}
+	pg := computePagination(total, page, pageSize)
+	if pg.Page != page {
+		rows, total, err = load((pg.Page-1)*pageSize, pageSize)
+		if err != nil {
+			return nil, Pagination{}, err
+		}
+		pg = computePagination(total, pg.Page, pageSize)
+	}
+	return rows, pg, nil
 }
 
 // computePagination computes a Pagination struct from raw values.

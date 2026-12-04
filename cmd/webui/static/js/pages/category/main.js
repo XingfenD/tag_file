@@ -6,7 +6,7 @@ document.addEventListener('alpine:init', function() {
   Alpine.data('categoryPage', function() {
     return Object.assign(pagedList({
       url: function(self) {
-        return '/api/categories?page=' + self.page + '&page_size=10' +
+        return '/api/categories?page=' + self.page +
           (self.q ? '&q=' + encodeURIComponent(self.q) : '');
       }
     }), {

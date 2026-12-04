@@ -10,8 +10,15 @@ import (
 
 // SearchResultItem is a single search result: file + its default-group tags.
 type SearchResultItem struct {
-	File FileItem      `json:"file"`
-	Tags []FileTagItem `json:"tags"`
+	File FileItem        `json:"file"`
+	Tags []SearchTagItem `json:"tags"`
+}
+
+// SearchTagItem is a matched tag on a search result. The page renders the tag
+// path only; a search hit carries no association id, value or category, so
+// the payload does not fake them.
+type SearchTagItem struct {
+	Path string `json:"tag_path"`
 }
 
 // HandleSearch responds to POST /api/search.
@@ -29,34 +36,18 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 		return
 	}
 
-	page, _ := strconv.Atoi(c.PostForm("page"))
-	if page < 1 {
-		page = 1
-	}
+	page := parsePageForm(c)
 	pageSize, _ := strconv.Atoi(c.PostForm("page_size"))
 	if pageSize < 1 || pageSize > 100 {
 		pageSize = 20
 	}
 
-	offset := (page - 1) * pageSize
-	pageResults, total, err := rt.SearchSvc.SearchByQueryPaged(query, offset, pageSize)
+	pageResults, pg, err := loadPaged(page, pageSize, func(offset, limit int) ([]searchSvc.FileWithTags, int64, error) {
+		return rt.SearchSvc.SearchByQueryPaged(query, offset, limit)
+	})
 	if err != nil {
 		respondServiceErr(c, err)
 		return
-	}
-
-	pg := computePagination(total, page, pageSize)
-	if pg.Page != page {
-		// Answer the last page with its rows instead of an empty page the client
-		// would immediately request again.
-		page = pg.Page
-		offset = (page - 1) * pageSize
-		pageResults, total, err = rt.SearchSvc.SearchByQueryPaged(query, offset, pageSize)
-		if err != nil {
-			respondServiceErr(c, err)
-			return
-		}
-		pg = computePagination(total, page, pageSize)
 	}
 
 	var allTagIDs []uint
@@ -70,9 +61,9 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 	items := make([]SearchResultItem, 0, len(pageResults))
 	for _, r := range pageResults {
 		fi := fileItemOf(r.File)
-		tagItems := make([]FileTagItem, 0, len(r.Tags))
+		tagItems := make([]SearchTagItem, 0, len(r.Tags))
 		for _, t := range r.Tags {
-			tagItems = append(tagItems, fileTagItemOf(t, paths[t.TagID]))
+			tagItems = append(tagItems, SearchTagItem{Path: paths[t.TagID]})
 		}
 		items = append(items, SearchResultItem{File: fi, Tags: tagItems})
 	}

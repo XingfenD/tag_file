@@ -17,6 +17,9 @@ type PageDef struct {
 	NavHint string
 	// ShowInNav is false for pages reached from another page (detail views).
 	ShowInNav bool
+	// Data carries extra template data merged into the render (e.g. recommend
+	// mode on the detail page).
+	Data map[string]any
 }
 
 // Pages is the single registry of WebUI pages. Adding a page means adding one
@@ -31,11 +34,10 @@ var Pages = []PageDef{
 	{Name: "config", Route: "/config", Active: "config", NavLabel: "系统配置", NavIcon: "settings", NavHint: "扫描 / AI / 导出", ShowInNav: true},
 	{Name: "file_detail", Route: "/files/detail/*path", Active: "files"},
 	{Name: "file_groups", Route: "/files/groups/*path", Active: "files"},
+	// Recommend renders the detail page drawing files at random instead of
+	// taking the path from the URL.
+	{Name: "file_detail", Route: "/files/recommend", Active: "recommend", Data: map[string]any{"Recommend": true}},
 }
-
-// RecommendRoute renders the detail page in recommend mode, where the file to
-// tag is drawn at random instead of taken from the URL.
-const RecommendRoute = "/files/recommend"
 
 // Nav returns the pages the sidebar lists, in registry order.
 func Nav() []PageDef {

@@ -31,3 +31,27 @@ func TestHandleSearchReturnsTagDone(t *testing.T) {
 		t.Errorf("tag_done = %v, want true", file["tag_done"])
 	}
 }
+
+// The search page renders tag paths only; the payload must not advertise
+// association id/value/category the handler cannot resolve for a search hit.
+func TestHandleSearchTagsCarryOnlyPaths(t *testing.T) {
+	r := newTestEngine(t)
+	seedFixture(t, "a.jpg")
+
+	query := `{"logic":"and","conditions":[{"type":"filename","op":"contains","value":"a"}]}`
+	code, out := doRequest(t, r, "POST", "/api/search", "query="+url.QueryEscape(query))
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("got %d %v, want 200 ok=true", code, out)
+	}
+
+	results, _ := out["results"].([]any)
+	row, _ := results[0].(map[string]any)
+	tags, _ := row["tags"].([]any)
+	if len(tags) != 1 {
+		t.Fatalf("tags = %v, want one entry", row["tags"])
+	}
+	tag, _ := tags[0].(map[string]any)
+	if len(tag) != 1 || tag["tag_path"] != "tmp" {
+		t.Errorf("tag = %v, want only {tag_path: \"tmp\"}", tag)
+	}
+}

@@ -26,13 +26,7 @@ func (rt *Router) HandleAddGroup(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	respondOK(c, "标签组 «"+groupName+"» 已创建", map[string]any{
-		"group": map[string]any{
-			"id":         group.GroupID,
-			"name":       group.GroupName,
-			"is_default": false,
-		},
-	})
+	respondOK(c, "标签组 «"+group.GroupName+"» 已创建")
 }
 
 // HandleRemoveGroup responds to DELETE /api/files/group/:id.
@@ -75,7 +69,5 @@ func (rt *Router) HandleRenameGroup(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	respondOK(c, "标签组已重命名", map[string]any{
-		"group_id": groupID, "group_name": newName,
-	})
+	respondOK(c, "标签组已重命名")
 }

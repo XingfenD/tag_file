@@ -78,8 +78,15 @@ var rootCmd = &cobra.Command{
 
 		pages := make(map[string]*template.Template)
 		for _, page := range handlers.Pages {
+			if _, done := pages[page.Name]; done {
+				continue
+			}
 			files := append([]string{"templates/" + page.Name + ".html"}, partialTemplates...)
-			tmpl, err := template.Must(base.Clone()).ParseFS(templateFS, files...)
+			clone, cloneErr := base.Clone()
+			if cloneErr != nil {
+				return fmt.Errorf("clone base for %s: %w", page.Name, cloneErr)
+			}
+			tmpl, err := clone.ParseFS(templateFS, files...)
 			if err != nil {
 				return fmt.Errorf("parse %s: %w", page.Name, err)
 			}
@@ -100,7 +107,10 @@ var rootCmd = &cobra.Command{
 		r := gin.New()
 		r.Use(gin.Logger(), gin.Recovery())
 
-		staticSub, _ := fs.Sub(staticFS, "static")
+		staticSub, err := fs.Sub(staticFS, "static")
+		if err != nil {
+			return fmt.Errorf("静态资源缺失: %w", err)
+		}
 		r.StaticFS("/static", http.FS(staticSub))
 
 		s.RegisterRoutes(r)

@@ -22,15 +22,22 @@ func TestFileDetailReportsGroupQueryFailure(t *testing.T) {
 	}
 }
 
-// A page that is not a positive integer is a client error, not page 1.
-func TestFileDetailRejectsInvalidPage(t *testing.T) {
+// Page parsing is uniform across the API: a malformed page falls back to page 1
+// instead of bouncing the client with a 400.
+func TestFileDetailClampsInvalidPage(t *testing.T) {
 	r := newTestEngine(t)
 	seedFixture(t, "a.txt")
 
 	for _, page := range []string{"abc", "0", "-2"} {
 		code, out := doRequest(t, r, "GET", "/api/files/detail/a.txt?page="+page, "")
-		if code != 400 || out["ok"] != false {
-			t.Errorf("page=%s: got %d %v, want 400 ok=false", page, code, out)
+		if code != 200 || out["ok"] != true {
+			t.Errorf("page=%s: got %d %v, want 200 ok=true", page, code, out)
+			continue
+		}
+		detail, _ := out["detail"].(map[string]any)
+		pg, _ := detail["pagination"].(map[string]any)
+		if pg["page"] != float64(1) {
+			t.Errorf("page=%s: pagination page=%v, want 1", page, pg["page"])
 		}
 	}
 }

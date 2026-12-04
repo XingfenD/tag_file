@@ -44,43 +44,24 @@ func (rt *Router) HandleListCategories(c *gin.Context) {
 
 // listCategories returns categorized items with pagination. pageSize 0 returns all rows.
 func (rt *Router) listCategories(q string, page, pageSize int) ([]CategoryItem, Pagination, error) {
-	var categories []model.TagCategory
-	var total int64
-	var err error
-
-	offset := 0
-	if pageSize > 0 {
-		offset = (page - 1) * pageSize
+	load := func(offset, limit int) ([]model.TagCategory, int64, error) {
+		if q != "" {
+			return rt.CategorySvc.SearchCategories(q, offset, limit)
+		}
+		return rt.CategorySvc.ListCategories(offset, limit)
 	}
-	if q != "" {
-		categories, total, err = rt.CategorySvc.SearchCategories(q, offset, pageSize)
+	var categories []model.TagCategory
+	var pg Pagination
+	var err error
+	if pageSize == 0 {
+		var total int64
+		categories, total, err = load(0, 0)
+		pg = computePagination(total, 1, int(total))
 	} else {
-		categories, total, err = rt.CategorySvc.ListCategories(offset, pageSize)
+		categories, pg, err = loadPaged(page, pageSize, load)
 	}
 	if err != nil {
 		return nil, Pagination{}, err
-	}
-
-	var updatedPg Pagination
-	if pageSize == 0 {
-		updatedPg = computePagination(total, 1, int(total))
-	} else {
-		updatedPg = computePagination(total, page, pageSize)
-		if updatedPg.Page != page {
-			// Answer the last page with its rows instead of an empty page the
-			// client would immediately request again.
-			page = updatedPg.Page
-			offset = (page - 1) * pageSize
-			if q != "" {
-				categories, total, err = rt.CategorySvc.SearchCategories(q, offset, pageSize)
-			} else {
-				categories, total, err = rt.CategorySvc.ListCategories(offset, pageSize)
-			}
-			if err != nil {
-				return nil, Pagination{}, err
-			}
-			updatedPg = computePagination(total, page, pageSize)
-		}
 	}
 
 	items := make([]CategoryItem, len(categories))
@@ -91,7 +72,7 @@ func (rt *Router) listCategories(q string, page, pageSize int) ([]CategoryItem, 
 			Desc: c.Description,
 		}
 	}
-	return items, updatedPg, nil
+	return items, pg, nil
 }
 
 // HandleAddCategory responds to POST /api/categories.
@@ -104,13 +85,7 @@ func (rt *Router) HandleAddCategory(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	respondOK(c, "分类 «"+name+"» 已添加", map[string]any{
-		"category": map[string]any{
-			"id":   cat.CategoryID,
-			"name": cat.CategoryName,
-			"desc": cat.Description,
-		},
-	})
+	respondOK(c, "分类 «"+cat.CategoryName+"» 已添加")
 }
 
 // HandleUpdateCategory responds to PUT /api/categories/:id.

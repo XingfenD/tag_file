@@ -49,19 +49,17 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 			respondErr(c, "无效的分类ID")
 			return
 		}
-		if cid != 0 {
-			cat, err := rt.CategorySvc.FindByID(cid)
-			if err != nil {
-				respondServiceErr(c, err)
-				return
-			}
-			if cat == nil {
-				respondNotFound(c, "分类不存在")
-				return
-			}
-			categoryID = cat.CategoryID
-			categoryName = cat.CategoryName
+		cat, err := rt.CategorySvc.FindByID(cid)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
 		}
+		if cat == nil {
+			respondNotFound(c, "分类不存在")
+			return
+		}
+		categoryID = cat.CategoryID
+		categoryName = cat.CategoryName
 	}
 
 	if view == "tree" {
@@ -92,41 +90,30 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	unpaged := c.Query("all") == "1"
 	page := parsePage(c)
 	const pageSize = 10
-	var tags []model.Tag
-	var total int64
-	var err error
 
-	load := func(page int) ([]model.Tag, int64, error) {
+	load := func(offset, limit int) ([]model.Tag, int64, error) {
 		switch {
 		case q != "":
-			return rt.TagSvc.SearchTags(q, (page-1)*pageSize, pageSize)
+			return rt.TagSvc.SearchTags(q, offset, limit)
 		case unpaged:
 			return rt.TagSvc.ListTagsByCategoryID(categoryID, 0, 0)
 		default:
-			return rt.TagSvc.ListTagsByCategoryID(categoryID, (page-1)*pageSize, pageSize)
+			return rt.TagSvc.ListTagsByCategoryID(categoryID, offset, limit)
 		}
 	}
-	tags, total, err = load(page)
+	var tags []model.Tag
+	var pg Pagination
+	var err error
+	if unpaged {
+		var total int64
+		tags, total, err = load(0, 0)
+		pg = computePagination(total, 1, int(total))
+	} else {
+		tags, pg, err = loadPaged(page, pageSize, load)
+	}
 	if err != nil {
 		respondServiceErr(c, err)
 		return
-	}
-
-	var pg Pagination
-	if unpaged {
-		pg = computePagination(total, 1, int(total))
-	} else {
-		pg = computePagination(total, page, pageSize)
-		if pg.Page != page {
-			// Answer the last page with its rows instead of an empty page the
-			// client would immediately request again.
-			tags, total, err = load(pg.Page)
-			if err != nil {
-				respondServiceErr(c, err)
-				return
-			}
-			pg = computePagination(total, pg.Page, pageSize)
-		}
 	}
 
 	tagIDs := make([]uint, len(tags))
@@ -260,6 +247,13 @@ func (rt *Router) HandleRemoveTag(c *gin.Context) {
 	respondOK(c, "标签 «"+tag.TagName+"» 已删除")
 }
 
+// tagValueItem is the JSON representation of one preset value in the tag
+// value dictionary.
+type tagValueItem struct {
+	ID    uint   `json:"id"`
+	Value string `json:"value"`
+}
+
 // HandleListTagValues responds to GET /api/tags/values?tag_name=X.
 func (rt *Router) HandleListTagValues(c *gin.Context) {
 	tagName := c.Query("tag_name")
@@ -273,13 +267,9 @@ func (rt *Router) HandleListTagValues(c *gin.Context) {
 		return
 	}
 
-	type valItem struct {
-		ID    uint   `json:"id"`
-		Value string `json:"value"`
-	}
-	items := make([]valItem, 0, len(values))
+	items := make([]tagValueItem, 0, len(values))
 	for _, v := range values {
-		items = append(items, valItem{ID: v.ValueID, Value: v.Value})
+		items = append(items, tagValueItem{ID: v.ValueID, Value: v.Value})
 	}
 
 	respondOK(c, "ok", map[string]any{"values": items})
@@ -310,15 +300,11 @@ func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
 		return
 	}
 
-	type valItem struct {
-		ID    uint   `json:"id"`
-		Value string `json:"value"`
-	}
-	valuesMap := make(map[uint][]valItem, len(result))
+	valuesMap := make(map[uint][]tagValueItem, len(result))
 	for tagID, vals := range result {
-		items := make([]valItem, 0, len(vals))
+		items := make([]tagValueItem, 0, len(vals))
 		for _, v := range vals {
-			items = append(items, valItem{ID: v.ValueID, Value: v.Value})
+			items = append(items, tagValueItem{ID: v.ValueID, Value: v.Value})
 		}
 		valuesMap[tagID] = items
 	}
