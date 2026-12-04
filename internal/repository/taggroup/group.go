@@ -16,14 +16,7 @@ func (r *Repository) CreateGroup(group *model.TagGroup) error {
 const groupInsertChunk = 500
 
 func (r *Repository) CreateGroupsBatch(groups []model.TagGroup) error {
-	for start := 0; start < len(groups); start += groupInsertChunk {
-		end := min(start+groupInsertChunk, len(groups))
-		chunk := groups[start:end]
-		if err := r.db.Create(&chunk).Error; err != nil {
-			return err
-		}
-	}
-	return nil
+	return r.db.CreateInBatches(&groups, groupInsertChunk).Error
 }
 
 // DeleteGroup removes the group together with its tag associations, and takes

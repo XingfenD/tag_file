@@ -56,18 +56,8 @@ func (r *Repository) SearchFilesPaged(root FilterGroup, offset, limit int) ([]mo
 	if err != nil {
 		return nil, 0, err
 	}
-	var total int64
-	if err := q.Session(&gorm.Session{}).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-	if total == 0 {
-		return nil, 0, nil
-	}
-	var files []model.File
-	if err := q.Session(&gorm.Session{}).Order("file_path").Offset(offset).Limit(limit).Find(&files).Error; err != nil {
-		return nil, 0, err
-	}
-	return files, total, nil
+	return sharedrepo.Page[model.File](
+		q.Session(&gorm.Session{}), q.Session(&gorm.Session{}), "file_path", offset, limit)
 }
 
 func (r *Repository) applyGroup(db *gorm.DB, g FilterGroup) (*gorm.DB, error) {

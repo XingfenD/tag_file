@@ -40,22 +40,19 @@ func validateQuery(q *SearchQuery) error {
 	return validateConditions(q.Conditions)
 }
 
-func validateConditions(conditions []SearchCondition) error {
-	validTypes := map[string]bool{
-		"filename": true, "tag": true, "tag_value": true,
-		"size": true, "ext": true, "date": true,
-	}
-	// Each type accepts only the ops its clause builder understands; an op from
-	// another type's set would otherwise match the wrong branch.
-	validOpsByType := map[string]map[string]bool{
-		"filename":  {"contains": true, "not_contains": true, "equals": true},
-		"tag":       {"has": true, "not_has": true},
-		"tag_value": {"has": true, "not_has": true},
-		"size":      {"gt": true, "gte": true, "lt": true, "lte": true},
-		"ext":       {"in": true, "not_in": true},
-		"date":      {"gt": true, "gte": true, "lt": true, "lte": true},
-	}
+// Each type accepts only the ops its clause builder understands; an op from
+// another type's set would otherwise match the wrong branch. A type missing
+// from the table is an invalid type.
+var validOpsByType = map[string]map[string]bool{
+	"filename":  {"contains": true, "not_contains": true, "equals": true},
+	"tag":       {"has": true, "not_has": true},
+	"tag_value": {"has": true, "not_has": true},
+	"size":      {"gt": true, "gte": true, "lt": true, "lte": true},
+	"ext":       {"in": true, "not_in": true},
+	"date":      {"gt": true, "gte": true, "lt": true, "lte": true},
+}
 
+func validateConditions(conditions []SearchCondition) error {
 	for i, c := range conditions {
 		if c.IsGroup() {
 			if c.Logic != "and" && c.Logic != "or" {
@@ -69,10 +66,11 @@ func validateConditions(conditions []SearchCondition) error {
 			}
 			continue
 		}
-		if !validTypes[c.Type] {
+		ops, known := validOpsByType[c.Type]
+		if !known {
 			return fmt.Errorf("条件[%d]: 无效的 type '%s'", i, c.Type)
 		}
-		if !validOpsByType[c.Type][c.Op] {
+		if !ops[c.Op] {
 			return fmt.Errorf("条件[%d]: type '%s' 不支持 op '%s'", i, c.Type, c.Op)
 		}
 		if c.Value == nil {

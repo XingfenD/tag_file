@@ -59,19 +59,9 @@ func (s *Service) ensureDefaultGroup(fileID uint) (*model.TagGroup, error) {
 	if group != nil {
 		return group, nil
 	}
-	if createErr := s.tagGroupRepo.CreateGroup(&model.TagGroup{
-		FileID:    fileID,
-		GroupName: "default",
-		IsDefault: true,
-	}); createErr != nil {
-		return nil, fmt.Errorf("获取默认标签组失败: %w", createErr)
-	}
-	group, err = s.tagGroupRepo.FindDefaultGroup(fileID)
-	if err != nil {
+	group = &model.TagGroup{FileID: fileID, GroupName: "default", IsDefault: true}
+	if err := s.tagGroupRepo.CreateGroup(group); err != nil {
 		return nil, fmt.Errorf("获取默认标签组失败: %w", err)
-	}
-	if group == nil {
-		return nil, fmt.Errorf("获取默认标签组失败: 创建后仍未找到")
 	}
 	return group, nil
 }

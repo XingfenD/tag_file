@@ -9,18 +9,23 @@ import (
 )
 
 // Page counts rows on countQ, then fetches one ordered page from findQ.
-// limit <= 0 means unlimited. Both queries must already carry the filters.
+// limit <= 0 means unlimited: every row is read anyway, so len(rows) is the
+// total and the COUNT query would be pure waste. Both queries must already
+// carry the filters.
 func Page[T any](countQ, findQ *gorm.DB, order string, offset, limit int) ([]T, int64, error) {
 	var total int64
-	if err := countQ.Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
 	findQ = findQ.Order(order)
 	if limit > 0 {
+		if err := countQ.Count(&total).Error; err != nil {
+			return nil, 0, err
+		}
 		findQ = findQ.Offset(offset).Limit(limit)
 	}
 	var rows []T
 	err := findQ.Find(&rows).Error
+	if limit <= 0 {
+		total = int64(len(rows))
+	}
 	return rows, total, err
 }
 

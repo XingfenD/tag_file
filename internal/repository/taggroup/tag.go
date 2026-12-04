@@ -2,6 +2,7 @@ package taggroup
 
 import (
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 )
 
 func (r *Repository) AddTag(groupID uint, fileID uint, tagID uint, tagValue string) error {
@@ -26,31 +27,18 @@ func (r *Repository) GetTags(groupID uint) ([]model.Tag, error) {
 }
 
 func (r *Repository) GetFileTags(fileID uint, offset, limit int) ([]model.TagGroupTag, int64, error) {
-	var total int64
-	if err := r.db.Model(&model.TagGroupTag{}).Where("file_id = ?", fileID).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-	var fts []model.TagGroupTag
-	q := r.db.Preload("Tag.Category").Preload("Group").Where("file_id = ?", fileID).Order("id")
-	if limit > 0 {
-		q = q.Offset(offset).Limit(limit)
-	}
-	err := q.Find(&fts).Error
-	return fts, total, err
+	return sharedrepo.Page[model.TagGroupTag](
+		r.db.Model(&model.TagGroupTag{}).Where("file_id = ?", fileID),
+		r.db.Preload("Tag.Category").Preload("Group").Where("file_id = ?", fileID),
+		"id", offset, limit)
 }
 
 func (r *Repository) GetFileTagsByGroup(fileID uint, groupID uint, offset, limit int) ([]model.TagGroupTag, int64, error) {
-	var total int64
-	if err := r.db.Model(&model.TagGroupTag{}).Where("file_id = ? AND group_id = ?", fileID, groupID).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-	var fts []model.TagGroupTag
-	q := r.db.Preload("Tag.Category").Preload("Group").Where("file_id = ? AND group_id = ?", fileID, groupID).Order("id")
-	if limit > 0 {
-		q = q.Offset(offset).Limit(limit)
-	}
-	err := q.Find(&fts).Error
-	return fts, total, err
+	cond := "file_id = ? AND group_id = ?"
+	return sharedrepo.Page[model.TagGroupTag](
+		r.db.Model(&model.TagGroupTag{}).Where(cond, fileID, groupID),
+		r.db.Preload("Tag.Category").Preload("Group").Where(cond, fileID, groupID),
+		"id", offset, limit)
 }
 
 // GetFileTagValues loads the non-empty values of one file scoped to one group.

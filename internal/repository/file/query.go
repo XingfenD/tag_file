@@ -71,23 +71,6 @@ type ListOperation struct {
 	limit  int
 }
 
-// ListByDir returns files in a specific directory (direct children only).
-func (r *Repository) ListByDir(dir string) ([]model.File, error) {
-	var files []model.File
-	if dir == "." || dir == "" {
-		err := r.db.Where("file_path NOT LIKE ?", "%/%").
-			Order("file_path").Find(&files).Error
-		return files, err
-	}
-	prefix := sharedrepo.EscapeLike(dir)
-	if len(prefix) > 0 && prefix[len(prefix)-1] != '/' {
-		prefix += "/"
-	}
-	err := r.db.Where(`file_path LIKE ? ESCAPE '\' AND file_path NOT LIKE ? ESCAPE '\'`, prefix+"%", prefix+"%/%").
-		Order("file_path").Find(&files).Error
-	return files, err
-}
-
 func (r *Repository) List() *ListOperation {
 	return &ListOperation{repo: r}
 }
@@ -280,15 +263,14 @@ func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {
 	return index, nil
 }
 
-// FindPathsUnder lists the files under prefix (workspace-relative, trailing
-// slash: "" is the workspace root) in one query. recursive=false keeps the
-// direct children only. The range comparison stays byte-exact, so a directory
-// name containing % or _ needs no escaping.
-func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File, error) {
+// underFilter narrows to paths inside prefix (workspace-relative, trailing
+// slash: "" is the workspace root); recursive=false keeps direct children
+// only. The range comparison stays byte-exact, so a directory name containing
+// % or _ needs no escaping.
+func (r *Repository) underFilter(q *gorm.DB, prefix string, recursive bool) *gorm.DB {
 	if prefix != "" && !strings.HasSuffix(prefix, "/") {
 		prefix += "/"
 	}
-	q := r.db.Model(&model.File{}).Select("file_id, file_path")
 	if prefix != "" {
 		// Half-open range [prefix, upper): every path that starts with the
 		// slash-terminated prefix sorts inside it, and nothing else does.
@@ -301,7 +283,23 @@ func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File
 		// rune count; a byte length breaks every non-ASCII directory name.
 		q = q.Where("instr(substr(file_path, ?), '/') = 0", utf8.RuneCountInString(prefix)+1)
 	}
+	return q
+}
+
+// FindPathsUnder lists the files under one directory, narrowed to the id and
+// path columns callers of a directory listing read.
+func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File, error) {
+	q := r.underFilter(r.db.Model(&model.File{}), prefix, recursive).Select("file_id, file_path")
 	var files []model.File
 	err := q.Order("file_path").Find(&files).Error
+	return files, err
+}
+
+// FindFilesUnder lists full rows under one directory, for callers that render
+// size, type or tag state alongside the path.
+func (r *Repository) FindFilesUnder(prefix string, recursive bool) ([]model.File, error) {
+	var files []model.File
+	err := r.underFilter(r.db.Model(&model.File{}), prefix, recursive).
+		Order("file_path").Find(&files).Error
 	return files, err
 }

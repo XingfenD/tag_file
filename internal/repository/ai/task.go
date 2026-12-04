@@ -55,26 +55,14 @@ func (op *TaskListOperation) Limit(n int) *TaskListOperation {
 // Exec returns one page of tasks ordered by task_id plus the filtered total.
 // Limit(0) means unlimited.
 func (op *TaskListOperation) Exec() ([]model.AITask, int64, error) {
-	cq := op.repo.db.Model(&model.AITask{})
-	if op.status != "" {
-		cq = cq.Where("status = ?", op.status)
+	build := func() *gorm.DB {
+		q := op.repo.db.Model(&model.AITask{})
+		if op.status != "" {
+			q = q.Where("status = ?", op.status)
+		}
+		return q
 	}
-	var total int64
-	if err := cq.Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-
-	q := op.repo.db.Model(&model.AITask{})
-	if op.status != "" {
-		q = q.Where("status = ?", op.status)
-	}
-	q = q.Order("task_id")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	var tasks []model.AITask
-	err := q.Find(&tasks).Error
-	return tasks, total, err
+	return sharedrepo.Page[model.AITask](build(), build(), "task_id", op.offset, op.limit)
 }
 
 type TaskUpdateOperation struct {

@@ -127,16 +127,12 @@ func (s *Service) ScanDirectoryOptions(dir string, full bool) (*ScanResult, erro
 		}
 		result.FilesFound++
 
-		if !full {
-			fi, fiErr := d.Info()
-			if fiErr == nil && fi.ModTime().Unix() <= lastScan.Time {
-				return nil
-			}
-		}
-
 		info, infoErr := d.Info()
 		if infoErr != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", path, infoErr))
+			return nil
+		}
+		if !full && info.ModTime().Unix() <= lastScan.Time {
 			return nil
 		}
 

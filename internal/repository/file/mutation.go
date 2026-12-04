@@ -49,19 +49,11 @@ func (op *CreateOperation) Exec() (*model.File, error) {
 	return &op.file, err
 }
 
+// batchSize keeps one statement under SQLite's bound-variable limit.
 const batchSize = 100
 
 func (r *Repository) CreateBatch(files []model.File) error {
-	for i := 0; i < len(files); i += batchSize {
-		end := i + batchSize
-		if end > len(files) {
-			end = len(files)
-		}
-		if err := r.db.Create(files[i:end]).Error; err != nil {
-			return err
-		}
-	}
-	return nil
+	return r.db.CreateInBatches(&files, batchSize).Error
 }
 
 type UpdateOperation struct {

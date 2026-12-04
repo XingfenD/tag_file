@@ -5,23 +5,16 @@ import (
 	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
+// batchSize keeps one statement under SQLite's bound-variable limit.
 const batchSize = 100
 
 // CreateSuggestions batch-inserts suggestions and backfills each SuggestionID.
 func (r *Repository) CreateSuggestions(items []model.AISuggestion) error {
-	for i := 0; i < len(items); i += batchSize {
-		end := i + batchSize
-		if end > len(items) {
-			end = len(items)
-		}
-		if err := r.db.Create(items[i:end]).Error; err != nil {
-			return err
-		}
-	}
-	return nil
+	return r.db.CreateInBatches(&items, batchSize).Error
 }
 
 // CountSuggestionsByStatus counts review rows in one state.
@@ -105,18 +98,10 @@ func (op *SuggestionListOperation) apply(q *gorm.DB) *gorm.DB {
 // Exec returns one page of suggestions ordered by suggestion_id plus the
 // filtered total. Limit(0) means unlimited.
 func (op *SuggestionListOperation) Exec() ([]model.AISuggestion, int64, error) {
-	var total int64
-	if err := op.apply(op.repo.db.Model(&model.AISuggestion{})).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-
-	q := op.apply(op.repo.db.Model(&model.AISuggestion{})).Order("suggestion_id")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	var suggestions []model.AISuggestion
-	err := q.Find(&suggestions).Error
-	return suggestions, total, err
+	return sharedrepo.Page[model.AISuggestion](
+		op.apply(op.repo.db.Model(&model.AISuggestion{})),
+		op.apply(op.repo.db.Model(&model.AISuggestion{})),
+		"suggestion_id", op.offset, op.limit)
 }
 
 // SuggestionFileSummary is one file's matching suggestion count on the grouped

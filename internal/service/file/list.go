@@ -21,7 +21,7 @@ func (s *Service) FindByIDs(ids []uint) ([]model.File, error) {
 }
 
 func (s *Service) ListFilesByDir(dir string) ([]model.File, error) {
-	return s.fileRepo.ListByDir(dir)
+	return s.fileRepo.FindFilesUnder(dirPrefix(dir), false)
 }
 
 func (s *Service) ListFiles(offset, limit int) ([]model.File, int64, error) {
@@ -93,6 +93,12 @@ func (s *Service) FindIDsByPaths(paths []string) (map[string]uint, error) {
 // ListPathsUnder returns the indexed files under one directory (direct children
 // only when recursive is false).
 func (s *Service) ListPathsUnder(dir string, recursive bool) ([]model.File, error) {
+	return s.fileRepo.FindPathsUnder(dirPrefix(dir), recursive)
+}
+
+// dirPrefix normalises a user-supplied directory to the repo's prefix form:
+// "" is the workspace root, otherwise a trailing slash.
+func dirPrefix(dir string) string {
 	prefix := strings.Trim(dir, "/")
 	if prefix == "." {
 		prefix = ""
@@ -100,5 +106,5 @@ func (s *Service) ListPathsUnder(dir string, recursive bool) ([]model.File, erro
 	if prefix != "" {
 		prefix += "/"
 	}
-	return s.fileRepo.FindPathsUnder(prefix, recursive)
+	return prefix
 }
