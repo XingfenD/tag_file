@@ -2,6 +2,8 @@ package search_test
 
 import (
 	"errors"
+	"testing"
+
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
@@ -19,7 +21,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
-	"testing"
 )
 
 func newFileService(db *gorm.DB, tagS *tagSvc.Service) *fileSvc.Service {

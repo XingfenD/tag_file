@@ -1,14 +1,15 @@
 package file_test
 
 import (
+	"path/filepath"
+	"testing"
+
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
-	"path/filepath"
-	"testing"
 )
 
 // seedFile writes a file row directly so the tag counter and done flag can be

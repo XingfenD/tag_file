@@ -3,12 +3,13 @@ package tag_test
 import (
 	"errors"
 	"fmt"
+	"strings"
+	"testing"
+
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
-	"strings"
-	"testing"
 )
 
 func TestTagService_AddTag_RejectsDuplicate(t *testing.T) {

@@ -2,6 +2,10 @@ package file_test
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
@@ -9,9 +13,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"gorm.io/gorm"
-	"os"
-	"path/filepath"
-	"testing"
 )
 
 func mustRow(t *testing.T, db *gorm.DB, v any) {

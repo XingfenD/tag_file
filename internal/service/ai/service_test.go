@@ -2,6 +2,15 @@ package ai_test
 
 import (
 	"errors"
+	"image"
+	"mime"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
@@ -19,14 +28,6 @@ import (
 	"github.com/XingfenD/tag_file/pkg/configschema"
 	"github.com/XingfenD/tag_file/pkg/imghash/imgtest"
 	"gorm.io/gorm"
-	"image"
-	"mime"
-	"os"
-	"path/filepath"
-	"strings"
-	"sync"
-	"testing"
-	"time"
 )
 
 // testDB is the database of the most recent setupTestDB. These tests never run

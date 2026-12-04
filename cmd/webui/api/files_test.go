@@ -3,11 +3,6 @@ package api
 import (
 	"bytes"
 	"fmt"
-	"github.com/XingfenD/tag_file/internal/app"
-	"github.com/XingfenD/tag_file/internal/model"
-	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
-	"github.com/XingfenD/tag_file/internal/testdb"
-	"github.com/gin-gonic/gin"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +11,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/model"
+	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/gin-gonic/gin"
 )
 
 // findTreeNode walks the JSON tree returned by GET /api/files.
@@ -442,26 +443,6 @@ func TestRandomRoute_PrefersUndoneFiles(t *testing.T) {
 	}
 	if out["pool_total"] != float64(1) || out["remaining"] != float64(1) {
 		t.Fatalf("pool = total %v remaining %v, want 1/1", out["pool_total"], out["remaining"])
-	}
-}
-
-func TestRandomRoute_ExclusionExhaustsPool(t *testing.T) {
-	r := newTestEngine(t)
-	f := seedFixture(t, "todo.txt")
-
-	code, out := doRequest(t, r, "GET", fmt.Sprintf("/api/files/random?exclude=%d", f.FileID), "")
-	if code != 200 || out["ok"] != true {
-		t.Fatalf("got %d %v, want 200 ok=true", code, out)
-	}
-	if out["exhausted"] != true {
-		t.Errorf("exhausted = %v, want true", out["exhausted"])
-	}
-	if out["remaining"] != float64(0) {
-		t.Errorf("remaining = %v, want 0", out["remaining"])
-	}
-	file, _ := out["file"].(map[string]any)
-	if file == nil || file["path"] != f.Path {
-		t.Fatalf("expected a redraw of todo.txt, got %v", file)
 	}
 }
 

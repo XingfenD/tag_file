@@ -1,11 +1,12 @@
 package ai_test
 
 import (
+	"reflect"
+	"testing"
+
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/testdb"
-	"reflect"
-	"testing"
 )
 
 // The refine pipeline keeps every raw frame answer and marks a re-run task via

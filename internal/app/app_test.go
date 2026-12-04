@@ -1,10 +1,11 @@
 package app
 
 import (
+	"testing"
+
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"github.com/XingfenD/tag_file/pkg/configschema"
-	"testing"
 )
 
 func TestAppWiresOneInstanceEach(t *testing.T) {

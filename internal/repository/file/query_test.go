@@ -2,14 +2,15 @@ package file_test
 
 import (
 	"context"
-	"github.com/XingfenD/tag_file/internal/model"
-	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
-	"github.com/XingfenD/tag_file/internal/testdb"
-	gormLogger "gorm.io/gorm/logger"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/XingfenD/tag_file/internal/model"
+	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
+	"github.com/XingfenD/tag_file/internal/testdb"
+	gormLogger "gorm.io/gorm/logger"
 )
 
 // 排除掉全部候选后，随机池应直接回退到整个 scope 并标记 exhausted，而不是先

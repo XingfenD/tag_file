@@ -4,9 +4,6 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"github.com/XingfenD/tag_file/internal/model"
-	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
-	"gorm.io/gorm"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,6 +12,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/XingfenD/tag_file/internal/model"
+	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
+	"gorm.io/gorm"
 )
 
 // readSSEBlock reads one blank-line-terminated SSE block. The request context's

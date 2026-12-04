@@ -4,19 +4,21 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/XingfenD/tag_file/pkg/vlm"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/XingfenD/tag_file/pkg/vlm"
 )
 
 // The wire protocol, auth, timeout and JSON-mode behaviour lives in
-// pkg/vlm. What these tests pin is the service layer's adapter: the Chinese
-// wording the task log and review queue show, and the refine-switch mapping
-// onto the transport's JSON policy.
+// pkg/vlm; its contract_test is the authority on transport failures. What
+// these tests pin is the service layer's adapter: errors stay matchable with
+// errors.Is/errors.As after re-wrapping, failures name the selected endpoint,
+// and the refine switch maps onto the transport's JSON policy.
 
 func TestProviderClients_MissingConfigWording(t *testing.T) {
 	cases := []struct {
@@ -114,49 +116,6 @@ func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
 	var opErr *vlm.OpError
 	if !errors.As(err, &opErr) || opErr.Op != vlm.OpSend {
 		t.Errorf("transport error = %v, want errors.As to reach *vlm.OpError with op %q", err, vlm.OpSend)
-	}
-}
-
-func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {
-	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		fmt.Fprint(w, "boom")
-	}))
-	defer failSrv.Close()
-
-	client := buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: failSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways)
-	content, err := client.Recognize(context.Background(), "p", [][]byte{{1}})
-	if err == nil {
-		t.Fatalf("Recognize on a 500 answered %q, want an error", content)
-	}
-	if !strings.Contains(err.Error(), "500") {
-		t.Errorf("error %q, want it to report the failing status code", err)
-	}
-	if !strings.Contains(err.Error(), "boom") {
-		t.Errorf("error %q, want the upstream body quoted", err)
-	}
-
-	htmlSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, "not json at all")
-	}))
-	defer htmlSrv.Close()
-
-	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: htmlSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", [][]byte{{1}})
-	if err == nil {
-		t.Fatal("Recognize on a non-JSON 200 returned no error")
-	}
-	if !strings.Contains(err.Error(), "not json at all") {
-		t.Errorf("error %q, want the offending body quoted", err)
-	}
-
-	emptySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"choices":[]}`)
-	}))
-	defer emptySrv.Close()
-
-	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: emptySrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
-	if err == nil {
-		t.Error("empty answer must return an error")
 	}
 }
 

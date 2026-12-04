@@ -3,18 +3,19 @@ package api
 import (
 	"encoding/json"
 	"errors"
-	"github.com/XingfenD/tag_file/internal/app"
-	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/internal/testdb"
-	"github.com/XingfenD/tag_file/pkg/configschema"
-	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/configschema"
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // newTestEngine 每次建一座 fresh 库并装配全新服务图；测试之间不共享状态。

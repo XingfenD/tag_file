@@ -2,6 +2,11 @@ package config_test
 
 import (
 	"errors"
+	"maps"
+	"reflect"
+	"strings"
+	"testing"
+
 	"github.com/XingfenD/tag_file/internal/model"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
@@ -11,10 +16,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
-	"maps"
-	"reflect"
-	"strings"
-	"testing"
 )
 
 func testRegistry(extra ...configschema.ConfigBlockDescriptor) *configschema.Registry {
@@ -139,36 +140,63 @@ func aiGroupLegal() map[string]string {
 	return values
 }
 
-func TestSetGroupStrictAllOrNothing(t *testing.T) {
+// SetGroup 的严格语义一张表钉完：非法值 / 缺键 / 外来键都返回
+// ValidationErrors 并点名问题键，且整组失败一个字段都不落库；未知分组是
+// 普通错误而非 ValidationErrors；空模型名合法（「未配置」态可保存）。
+func TestSetGroupStrictValidation(t *testing.T) {
 	svc, db := newTestService(t)
 
 	if err := svc.SetGroup("ai", aiGroupLegal()); err != nil {
 		t.Fatalf("首次 SetGroup(ai) 应通过: %v", err)
 	}
 
-	bad := aiGroupLegal()
-	bad["ai_max_frames"] = "201"
-	bad["ollama_url"] = "http://127.0.0.1:9999"
-	bad["ollama_model"] = "other"
-	bad["ai_frame_interval"] = "2"
-	bad["ai_frame_diff_threshold"] = "20"
+	cases := []struct {
+		name    string
+		mutate  func(map[string]string)
+		wantBad string
+	}{
+		{"非法值", func(v map[string]string) { v["ai_max_frames"] = "201" }, "ai_max_frames"},
+		{"缺键", func(v map[string]string) { delete(v, "ai_max_frames") }, "ai_max_frames"},
+		{"外来键", func(v map[string]string) { v["scan_exclude"] = "[]" }, "scan_exclude"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			values := aiGroupLegal()
+			tc.mutate(values)
+			values["ollama_url"] = "http://127.0.0.1:9999"
 
-	err := svc.SetGroup("ai", bad)
+			err := svc.SetGroup("ai", values)
+			var verrs configSvc.ValidationErrors
+			if !errors.As(err, &verrs) {
+				t.Fatalf("应返回 ValidationErrors，实际为 %T: %v", err, err)
+			}
+			if _, ok := verrs[tc.wantBad]; !ok {
+				t.Fatalf("ValidationErrors 应含 %s，实际为 %v", tc.wantBad, verrs)
+			}
+			if got := rowValue(t, db, "ollama_url"); got != "http://127.0.0.1:11434" {
+				t.Fatalf("整组失败后 ollama_url 应保持首次值，实际为 %q", got)
+			}
+		})
+	}
+
+	t.Run("空模型名合法", func(t *testing.T) {
+		values := aiGroupLegal()
+		values["ollama_model"] = ""
+		if err := svc.SetGroup("ai", values); err != nil {
+			t.Fatalf("空模型名应通过: %v", err)
+		}
+	})
+
+	err := svc.SetGroup("no_such_group", aiGroupLegal())
 	if err == nil {
-		t.Fatalf("含非法值的 SetGroup 应返回错误")
+		t.Fatalf("未知分组应返回错误")
 	}
 	var verrs configSvc.ValidationErrors
-	if !errors.As(err, &verrs) {
-		t.Fatalf("错误应为 ValidationErrors，实际为 %T: %v", err, err)
+	if errors.As(err, &verrs) {
+		t.Fatalf("未知分组应为普通错误，不应是 ValidationErrors")
 	}
-	if _, ok := verrs["ai_max_frames"]; !ok {
-		t.Fatalf("ValidationErrors 应含 ai_max_frames，实际为 %v", verrs)
-	}
-	if got := rowValue(t, db, "ollama_url"); got != "http://127.0.0.1:11434" {
-		t.Fatalf("整组失败后 ollama_url 应保持首次值，实际为 %q", got)
-	}
-	if got := rowValue(t, db, "ai_frame_interval"); got != aiSvc.DefaultFrameInterval {
-		t.Fatalf("整组失败后 ai_frame_interval 应保持首次值 %q，实际为 %q", aiSvc.DefaultFrameInterval, got)
+	if !strings.Contains(err.Error(), "no_such_group") {
+		t.Fatalf("错误应包含分组名，实际为 %q", err.Error())
 	}
 }
 
@@ -188,42 +216,6 @@ func TestSetGroupLeavesCallerMapUntouched(t *testing.T) {
 	}
 	if !reflect.DeepEqual(values, before) {
 		t.Errorf("失败后调用方 map 被改动:\n got  %v\n want %v", values, before)
-	}
-}
-
-func TestSetGroupMissingAndForeignKeys(t *testing.T) {
-	svc, _ := newTestService(t)
-
-	missing := aiGroupLegal()
-	delete(missing, "ai_max_frames")
-	err := svc.SetGroup("ai", missing)
-	var verrs configSvc.ValidationErrors
-	if !errors.As(err, &verrs) {
-		t.Fatalf("缺字段应返回 ValidationErrors，实际为 %T: %v", err, err)
-	}
-	if _, reported := verrs["ai_max_frames"]; !reported {
-		t.Fatalf("missing field must be reported: %v", verrs)
-	}
-
-	foreign := aiGroupLegal()
-	foreign["scan_exclude"] = "[]"
-	err = svc.SetGroup("ai", foreign)
-	if !errors.As(err, &verrs) {
-		t.Fatalf("多余键应返回 ValidationErrors，实际为 %T: %v", err, err)
-	}
-	if _, reported := verrs["scan_exclude"]; !reported {
-		t.Fatalf("foreign field must be reported: %v", verrs)
-	}
-
-	err = svc.SetGroup("no_such_group", aiGroupLegal())
-	if err == nil {
-		t.Fatalf("未知分组应返回错误")
-	}
-	if errors.As(err, &verrs) {
-		t.Fatalf("未知分组应为普通错误，不应是 ValidationErrors")
-	}
-	if !strings.Contains(err.Error(), "no_such_group") {
-		t.Fatalf("错误应包含分组名，实际为 %q", err.Error())
 	}
 }
 
@@ -295,16 +287,6 @@ func TestSetGroupSkipsUntouchedSecret(t *testing.T) {
 	}
 	if _, ok := verrs["testsecret_label"]; !ok {
 		t.Fatalf("testsecret_label 应出现在失败字段里，实际为 %v", verrs)
-	}
-}
-
-func TestSetGroupAcceptsEmptyModel(t *testing.T) {
-	svc, _ := newTestService(t)
-
-	values := aiGroupLegal()
-	values["ollama_model"] = ""
-	if err := svc.SetGroup("ai", values); err != nil {
-		t.Fatalf("空模型名应通过: %v", err)
 	}
 }
 

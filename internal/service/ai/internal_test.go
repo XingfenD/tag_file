@@ -2,6 +2,11 @@ package ai
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
 	"github.com/XingfenD/tag_file/internal/model"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
@@ -14,10 +19,6 @@ import (
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"github.com/XingfenD/tag_file/pkg/configschema"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
 )
 
 // RefineEnabled 是阶段二的总开关：off 必须为 false（默认态即单段行为），

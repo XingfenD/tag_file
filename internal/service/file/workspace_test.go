@@ -2,18 +2,19 @@ package file_test
 
 import (
 	"errors"
-	"github.com/XingfenD/tag_file/internal/app"
-	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/internal/service/file"
-	"github.com/XingfenD/tag_file/internal/service/serr"
-	"github.com/XingfenD/tag_file/internal/testdb"
-	"gorm.io/gorm"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/file"
+	"github.com/XingfenD/tag_file/internal/service/serr"
+	"github.com/XingfenD/tag_file/internal/testdb"
+	"gorm.io/gorm"
 )
 
 // The service resolves stored paths against the workspace it was given, so a

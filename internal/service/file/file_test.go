@@ -2,14 +2,15 @@ package file_test
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
-	"os"
-	"path/filepath"
-	"testing"
 )
 
 func TestFileService_SetFileTagDone(t *testing.T) {

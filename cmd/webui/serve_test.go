@@ -3,9 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"github.com/XingfenD/tag_file/cmd/webui/handlers"
-	"github.com/gin-gonic/gin"
-	"golang.org/x/net/html"
 	"html/template"
 	"net"
 	"net/http"
@@ -13,6 +10,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/XingfenD/tag_file/cmd/webui/handlers"
+	"github.com/gin-gonic/gin"
+	"golang.org/x/net/html"
 )
 
 // Shutdown runs in order: stop accepting requests, then let the worker wind

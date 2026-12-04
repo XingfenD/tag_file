@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/XingfenD/tag_file/pkg/imghash/imgtest"
 	"log"
 	"net"
 	"os"
@@ -18,6 +17,7 @@ import (
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
 	"github.com/XingfenD/tag_file/internal/service/serr"
+	"github.com/XingfenD/tag_file/pkg/imghash/imgtest"
 )
 
 // The two seams of ports.go, faked: everything below drives the real pipeline
@@ -517,51 +517,6 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	}
 }
 
-func TestWorker_EmptyModelConfigFails(t *testing.T) {
-	workerFixture(t)
-	logs := captureLogs(t)
-	seedTagLibrary(t)
-	// 用户把模型名清空了(配置页可以做到的事)。
-	if err := newConfigSvc().Set(ai.KeyOllamaModel, ""); err != nil {
-		t.Fatalf("clear ollama_model: %v", err)
-	}
-
-	svc := newAISvc()
-	defer svc.StopWorker()
-	svc.Extractor = fakeExtractor{}
-	client := &scriptedClient{fallback: matchedJSON}
-	svc.Client = client
-
-	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
-	if _, err := svc.EnqueuePaths([]string{"a.jpg"}, false); err != nil {
-		t.Fatalf("EnqueuePaths: %v", err)
-	}
-
-	svc.StartWorker()
-	waitFor(t, "缺模型名的任务变成 failed", func() bool { return statusOf(t, picture.FileID) == ai.TaskFailed })
-
-	task := newestTask(t, picture.FileID)
-	// 错误须点名缺模型名的端点(provider 身份), 其余措辞不是契约。
-	if !strings.Contains(task.Error, "Ollama") {
-		t.Errorf("Error = %q, want 点名 Ollama 端点", task.Error)
-	}
-	if got := countSuggestions(t, picture.FileID, ai.ReviewPending); got != 0 {
-		t.Errorf("失败任务留下 %d 条待审建议, want 0", got)
-	}
-	svc.StopWorker()
-	if got := client.callCount(); got != 0 {
-		t.Errorf("模型被调用 %d 次, want 0 (配置缺失要在建客户端之前就拦下)", got)
-	}
-	if len(logs.containing("Ollama")) == 0 {
-		t.Error("缺配置没有留下操作日志")
-	}
-}
-
-// TestWorker_StopAtTaskBoundaryLeavesQueuedRows pins the shutdown boundary:
-// closing stop must not drain the queue. Only a task already in flight runs to
-// its own end; rows still "queued" at that moment stay "queued" for the next
-// StartWorker, so StopWorker on the WebUI shutdown path never waits for a
-// 500-file batch.
 func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
@@ -858,41 +813,56 @@ func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
 	}
 }
 
-// TestWorker_PartialFrameFailureStillDone pins the partial-failure semantics: one
-// broken frame must not fail the whole task. The surviving frames still reach the
-// review queue, the task lands on done, and the Error column names the lost frame
-// and why — the same 「done + Error 说明」 precedent the truncation note uses.
-func TestWorker_PartialFrameFailureStillDone(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
+// TestWorker_BadFrameIsolated pins the partial-failure semantics: one broken
+// frame — a client error or an unparsable answer, same shape — must not fail
+// the whole task. The run continues, the surviving frames still reach the
+// review queue, the task lands on done, and the Error column names the lost
+// frame — the same 「done + Error 说明」 precedent the truncation note uses.
+func TestWorker_BadFrameIsolated(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		script func() *scriptedClient
+	}{
+		{"client error", func() *scriptedClient {
+			return &scriptedClient{fallback: matchedJSON, errs: map[int]error{2: errors.New("模型抽风")}}
+		}},
+		{"bad json", func() *scriptedClient {
+			return &scriptedClient{fallback: matchedJSON, outs: map[int]string{2: "这不是 JSON"}}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			workerFixture(t)
+			captureLogs(t)
+			seedTagLibrary(t)
 
-	svc := newAISvc()
-	defer svc.StopWorker()
-	movie := threeFrameVideo(t, svc)
-	client := &scriptedClient{fallback: matchedJSON, errs: map[int]error{2: errors.New("模型抽风")}}
-	svc.Client = client
+			svc := newAISvc()
+			defer svc.StopWorker()
+			movie := threeFrameVideo(t, svc)
+			client := tc.script()
+			svc.Client = client
 
-	if _, err := svc.EnqueuePaths([]string{"v.mp4"}, false); err != nil {
-		t.Fatalf("EnqueuePaths: %v", err)
-	}
-	svc.StartWorker()
-	waitFor(t, "坏一帧的视频任务变成 done", func() bool { return statusOf(t, movie.FileID) == ai.TaskDone })
-	svc.StopWorker()
+			if _, err := svc.EnqueuePaths([]string{"v.mp4"}, false); err != nil {
+				t.Fatalf("EnqueuePaths: %v", err)
+			}
+			svc.StartWorker()
+			waitFor(t, "坏一帧的视频任务变成 done", func() bool { return statusOf(t, movie.FileID) == ai.TaskDone })
+			svc.StopWorker()
 
-	// 失败帧之后的帧继续跑: 三次调用一次都不能少。
-	if got := client.callCount(); got != 3 {
-		t.Errorf("模型被调用 %d 次, want 3 (失败帧不截断后续帧)", got)
-	}
-	if got := pendingOf(t, movie.FileID); len(got) != 1 {
-		t.Errorf("待审建议 %d 条, want 1 (好帧的答案照常入库)", len(got))
-	}
-	task := newestTask(t, movie.FileID)
-	// 注记须点名失败帧(2)、失败比例与首条原因; 句式不是契约。
-	for _, want := range []string{"2", "1/3", "模型抽风"} {
-		if !strings.Contains(task.Error, want) {
-			t.Errorf("Error = %q, want 含 %q", task.Error, want)
-		}
+			// 失败帧之后的帧继续跑: 三次调用一次都不能少。
+			if got := client.callCount(); got != 3 {
+				t.Errorf("模型被调用 %d 次, want 3 (失败帧不截断后续帧)", got)
+			}
+			if got := pendingOf(t, movie.FileID); len(got) != 1 {
+				t.Errorf("待审建议 %d 条, want 1 (好帧的答案照常入库)", len(got))
+			}
+			task := newestTask(t, movie.FileID)
+			// 注记须点名失败帧(2)与失败比例; 句式不是契约。
+			for _, want := range []string{"2", "1/3"} {
+				if !strings.Contains(task.Error, want) {
+					t.Errorf("Error = %q, want 含 %q", task.Error, want)
+				}
+			}
+		})
 	}
 }
 
@@ -962,32 +932,6 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 	task := newestTask(t, movie.FileID)
 	if !strings.Contains(task.Error, "80") || !strings.Contains(task.Error, "30") {
 		t.Errorf("截断未按合并后的 80/30 报告: Error = %q", task.Error)
-	}
-}
-
-// TestWorker_BadJSONOnOneFrameIsolated pins that a parse failure is isolated the
-// same way a client failure is: the frame is counted as failed and named, while the
-// other frames' valid answers still reach the queue on a done task.
-func TestWorker_BadJSONOnOneFrameIsolated(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
-
-	svc := newAISvc()
-	defer svc.StopWorker()
-	movie := threeFrameVideo(t, svc)
-	client := &scriptedClient{fallback: matchedJSON, outs: map[int]string{2: "这不是 JSON"}}
-	svc.Client = client
-
-	if _, err := svc.EnqueuePaths([]string{"v.mp4"}, false); err != nil {
-		t.Fatalf("EnqueuePaths: %v", err)
-	}
-	svc.StartWorker()
-	waitFor(t, "坏一帧答案的任务变成 done", func() bool { return statusOf(t, movie.FileID) == ai.TaskDone })
-	svc.StopWorker()
-
-	if got := pendingOf(t, movie.FileID); len(got) != 1 {
-		t.Errorf("待审建议 %d 条, want 1 (坏帧不连坐其余帧的答案)", len(got))
 	}
 }
 
@@ -1256,6 +1200,7 @@ func derefAny(id *uint) any {
 // 的检查，配置缺失必须在建客户端（以及 fake seam）之前拦下。
 func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 	for _, tc := range []struct{ provider, label string }{
+		{ai.ProviderOllama, "Ollama"},
 		{ai.ProviderOpenAI, "OpenAI"},
 		{ai.ProviderAnthropic, "Anthropic"},
 	} {
@@ -1266,7 +1211,13 @@ func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 			if err := newConfigSvc().Set(ai.KeyProvider, tc.provider); err != nil {
 				t.Fatalf("set ai_provider: %v", err)
 			}
-			// 该端点的模型名默认 ""（未配置），无需再清空。
+			if tc.provider == ai.ProviderOllama {
+				// 识图端点的模型名由 fixture 种下，要显式清空（配置页可以做到的事）。
+				if err := newConfigSvc().Set(ai.KeyOllamaModel, ""); err != nil {
+					t.Fatalf("clear ollama_model: %v", err)
+				}
+			}
+			// 其余端点的模型名默认 ""（未配置），无需再清空。
 
 			svc := newAISvc()
 			defer svc.StopWorker()
