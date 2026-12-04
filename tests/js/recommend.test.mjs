@@ -19,12 +19,16 @@ function loadFilePage() {
   return { factories, sessionStorage, sandbox };
 }
 
-test('mounted instances never share the mixin literal mutable defaults', () => {
-  const { factories, sandbox } = loadFilePage();
+test('mounted instances own their mutable mixin defaults', () => {
+  const { factories } = loadFilePage();
   const a = factories.fileDetailPage(true);
   const b = factories.fileDetailPage(true);
-  assert.notEqual(a.recSeen, sandbox.recommendMixin.recSeen);
-  assert.notEqual(a.recSeen, b.recSeen);
+
+  // 共享的是模板对象本身：改一个实例的列表不能串到另一个实例。
+  a.recSeen.push(1);
+  assert.equal(b.recSeen.length, 0, 'a 的已见记录漏进了 b');
+  b.recSeen.push(2, 3);
+  assert.deepEqual([...a.recSeen], [1], 'b 的已见记录改动了 a');
 });
 
 test('fileDetailPage(true) mounts the recommend mixin; (false) stays bare', () => {

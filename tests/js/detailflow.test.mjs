@@ -233,7 +233,7 @@ test('全部拒绝 goes through the confirm dialog before rejecting', async () =
   obj.reloadGroupsAndTags = () => {};
 
   obj.reviewAllSuggestions('reject');
-  assert.ok(confirmMsg.includes('2'), 'confirmation names the suggestion count');
+  assert.match(confirmMsg, /(^|\D)2(\D|$)/, 'confirmation names the suggestion count');
   assert.equal(posts.length, 0, 'nothing is rejected before confirming');
 
   onOk();

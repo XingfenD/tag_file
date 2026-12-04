@@ -72,5 +72,7 @@ test('the search page writes its query and view back to the URL', () => {
   obj.syncUrl();
   assert.equal(replaced.length, 1);
   const token = new URLSearchParams(replaced[0].split('?')[1]).get('q');
-  assert.ok(decodeURIComponent(token).indexOf('"view":"grid"') !== -1);
+  const state = JSON.parse(decodeURIComponent(token));
+  assert.equal(state.view, 'grid');
+  assert.deepEqual(state.query, obj._lastQuery);
 });

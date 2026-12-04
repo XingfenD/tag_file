@@ -39,16 +39,20 @@ test('loadPaged re-fetches the last page when the requested one fell off', async
 
 test('silent loadPaged keeps loading untouched, toasts nothing, warns on reject', async () => {
   const toasts = [], warns = [];
+  const warnMsg = '[paged] 静默加载失败，下一次继续:';
   const s = loadCore(['utils.js'], {
     API: { get: async () => { throw new Error('net'); }, onError: () => { warns.push('onError-ran'); } },
     showToast: (m, t) => toasts.push([m, t]),
-    console: { warn: (...a) => warns.push(a.join(' ')) },
+    console: { warn: (...a) => warns.push(a) },
   });
   const self = { page: 1, items: [], pagination: {}, loading: false };
-  await s.loadPaged(self, { url: '/api/x', warnMsg: '[paged] 静默加载失败，下一次继续:' }, true);
+  await s.loadPaged(self, { url: '/api/x', warnMsg }, true);
   assert.equal(self.loading, false);
   assert.deepEqual(toasts, []);
-  assert.deepEqual(warns, ['[paged] 静默加载失败，下一次继续: Error: net']);
+  // 静默失败留一条 console.warn: 前缀是调用方给的, 错误本身作为独立参数递出去。
+  assert.equal(warns.length, 1);
+  assert.equal(warns[0][0], warnMsg);
+  assert.match(String(warns[0][1]), /net/);
 });
 
 test('failed envelope toasts d.msg and keeps items on screen', async () => {

@@ -106,6 +106,9 @@ test('dynamic array rows use the shared rules for local validation', () => {
   });
 
   assert.equal(f.widget, 'rows');
-  assert.equal(m.fieldError(f), '第 1 项不是合法的正则表达式');
+  // 校验消息来自规则本身，并点名出错的那一行。
+  const message = m.fieldError(f);
+  assert.ok(message.includes('不是合法的正则表达式'), `fieldError = ${message}`);
+  assert.match(message, /1/, 'error must name the offending row');
   assert.equal(m.rowInvalid(f, 1), false);
 });

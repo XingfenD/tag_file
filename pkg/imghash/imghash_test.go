@@ -10,12 +10,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/XingfenD/tag_file/internal/imgtest"
 	"github.com/XingfenD/tag_file/pkg/imghash"
+	"github.com/XingfenD/tag_file/pkg/imghash/imgtest"
 )
 
 // bandBrightness / renderFrame / encodeFrame / encodeFramePNG are the shared
-// synthetic frames from internal/imgtest; the aliases keep the assertions below
+// synthetic frames from pkg/imghash/imgtest; the aliases keep the assertions below
 // reading as they are.
 var (
 	bandBrightness = imgtest.BandBrightness

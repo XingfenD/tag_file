@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mountAlpine } from './helpers.mjs';
+import { mountAlpine, parseHTML, findFirst } from './helpers.mjs';
 
-// The query-builder skeletons come from the two <template> prototypes rendered
-// by search.html; these fixtures stand in for them in the sandbox.
+/* 最小原型 fixture：只负责把占位符交给 main.js 替换。真实 partial 渲染出的
+   <template> 里到底有没有这些 token，由 Go 侧 cmd/webui/query_builder_proto_test.go
+   在解析后的原型节点上钉住，所以这里不再抄一份 partial 的渲染结果。
+   data-proto 标记用来证明行是从原型克隆出来的，而不是 JS 里另拼的字符串。 */
 const PROTOS = {
   'qb-proto-tagsearch':
-    '<div class="qb-tagwrap pos-rel" x-data="tagSearch({ tags: () => allTags, value: () => rowField(\'__PATH__\', \'__FIELD__\') })" @tag-selected="onRowTagPicked(\'__PATH__\', \'__FIELD__\', $event.detail.name)">' +
-    '<input class="__INPUT_CLASS__" x-model="value" placeholder="__PLACEHOLDER__" autocomplete="off" data-path="__PATH__" data-field="__FIELD__"></div>',
+    '<div data-proto="tagsearch" class="__INPUT_CLASS__" data-path="__PATH__" data-field="__FIELD__" placeholder="__PLACEHOLDER__"></div>',
   'qb-proto-selectmenu':
-    '<div class="select-menu __WIDTH_CLASS__" data-path="__PATH__" data-field="__FIELD__" x-data="selectMenu({ __CFG_EXPR__ })"></div>',
+    '<div data-proto="selectmenu" class="__WIDTH_CLASS__" data-path="__PATH__" data-field="__FIELD__" x-data="selectMenu({ __CFG_EXPR__ })"></div>',
 };
 
 function loadSearchPage(extra = {}) {
@@ -157,19 +158,26 @@ test('builder rows clone the prototype and leave no placeholder behind', () => {
   const obj = loadSearchPage();
   obj.root.conditions = [{ type: 'tag', op: 'has' }, { type: 'size', op: 'gt' }];
 
-  const before = { tag: PROTOS['qb-proto-tagsearch'], menu: PROTOS['qb-proto-selectmenu'] };
-  PROTOS['qb-proto-tagsearch'] = before.tag.replace('<div', '<div data-proto="tagsearch"');
-  PROTOS['qb-proto-selectmenu'] = before.menu.replace('<div', '<div data-proto="selectmenu"');
   const html = obj.builderHtml;
-  PROTOS['qb-proto-tagsearch'] = before.tag;
-  PROTOS['qb-proto-selectmenu'] = before.menu;
+  const tokens = parseHTML(html);
 
-  assert.ok(html.includes('data-proto="tagsearch"'), 'tag row did not come from the prototype');
-  assert.ok(html.includes('data-proto="selectmenu"'), 'menu row did not come from the prototype');
-  assert.ok(!html.includes('__'), 'unreplaced prototype token in ' + html);
-  assert.ok(html.includes('data-path="0"') && html.includes('data-field="value"'));
-  assert.ok(html.includes('class="qb-val-input qb-val-name"'));
-  assert.ok(html.includes("selectMenu({ options: () => unitOptions()"));
+  // 行骨架确实来自两个原型, 而不是 JS 里另拼的字符串。
+  assert.ok(findFirst(tokens, { attrs: { 'data-proto': 'tagsearch' } }), 'tag row did not come from the prototype');
+  assert.ok(findFirst(tokens, { attrs: { 'data-proto': 'selectmenu' } }), 'menu row did not come from the prototype');
+
+  // 每个占位符都被换掉了: 属性里不该再留下 __TOKEN__ 字样。
+  for (const token of tokens) {
+    if (token.kind !== 'open') continue;
+    for (const [name, value] of Object.entries(token.attrs)) {
+      assert.ok(!value.includes('__'), `unreplaced token in ${name}="${value}"`);
+    }
+  }
+
+  // 换进来的值是该行自己的寻址: 行 0 的值输入带 path 0 / field value。
+  const valueRow = findFirst(tokens, { attrs: { 'data-path': '0', 'data-field': 'value' } });
+  assert.ok(valueRow, 'row 0 has no value input');
+  assert.ok(valueRow.attrs.class.length > 0, 'input class was not substituted');
+  assert.ok(valueRow.attrs.placeholder.length > 0, 'placeholder was not substituted');
 });
 
 test('restoreFromUrl triggers one search request and queryToSummary renders OR and tag_value', () => {

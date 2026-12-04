@@ -1,11 +1,11 @@
 package ai_test
 
 // Shared synthetic-image helpers for the recognition pipeline tests. The frame
-// synthesis lives in internal/imgtest; these aliases keep the pipeline tests
+// synthesis lives in pkg/imghash/imgtest; these aliases keep the pipeline tests
 // reading the way they always have.
 
 import (
-	"github.com/XingfenD/tag_file/internal/imgtest"
+	"github.com/XingfenD/tag_file/pkg/imghash/imgtest"
 )
 
 var (

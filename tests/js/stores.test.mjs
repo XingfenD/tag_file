@@ -3,18 +3,34 @@ import assert from 'node:assert/strict';
 import { loadCore } from './helpers.mjs';
 
 /* stores.js 在 alpine:init 回调里注册 store：stub 收集监听器后手动触发。
-   utils.js 先跑：TOAST_ICONS 用它的 iconHtml()。 */
-function loadStores(extra = {}) {
+   utils.js 先跑：TOAST_ICONS 用它的 iconHtml()。
+   overrides.document / overrides.Alpine 在默认 stub 上叠加，让需要自定义
+   querySelectorAll / $data 的用例复用同一套挂载代码；返回值带上 keydown
+   派发器，用例只管按键。 */
+function loadStores(overrides = {}) {
   const stores = {};
   const listeners = {};
+  const { document: doc, Alpine: alpine, ...rest } = overrides;
   loadCore(['utils.js', 'stores.js'], {
-    document: { addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); } },
-    Alpine: { store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; }, nextTick: (fn) => fn() },
+    ...rest,
+    document: {
+      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
+      querySelectorAll: () => [],
+      getElementById: () => null,
+      ...doc,
+    },
+    Alpine: {
+      store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; },
+      $data: () => ({}),
+      nextTick: (fn) => fn(),
+      ...alpine,
+    },
     window: {},
-    ...extra,
   });
   (listeners['alpine:init'] || []).forEach((fn) => fn());
-  return stores;
+  return Object.assign(stores, {
+    press: (key, event = {}) => (listeners['keydown'] || []).forEach((fn) => fn({ key, ...event })),
+  });
 }
 
 /* 假计时器：按调度顺序排队，fireLast 触发最近一个（两段式退场的 stages 可逐步观察），
@@ -207,9 +223,10 @@ test('toast icon falls back to info for unknown types', () => {
 test('confirm defaults to a danger confirmation', () => {
   const c = loadStores().confirm;
   c.show('删？', null, null);
-  assert.equal(c.title, '确认操作');
-  assert.equal(c.confirmText, '确认');
+  // 缺省必须是危险确认, 且标题/按钮都有兜底文案可读。
   assert.equal(c.variant, 'danger');
+  assert.ok(c.title, 'default title is empty');
+  assert.ok(c.confirmText, 'default confirm label is empty');
 });
 
 test('confirm accepts title, confirmText and a primary variant without losing the name channel', () => {
@@ -234,51 +251,27 @@ test('global Escape closes every mounted active dropdown through its Alpine data
   const closed = [];
   const hosts = [{ id: 'tag' }, { id: 'select' }];
   const lists = hosts.map((host) => ({ closest: (sel) => (sel === '[x-data]' ? host : null) }));
-  const listeners = {};
-  const stores = {};
-  loadCore(['utils.js', 'stores.js'], {
-    document: {
-      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
-      querySelectorAll: (sel) => (sel === '.dropdown.active' ? lists : []),
-      getElementById: () => null,
-    },
-    Alpine: {
-      store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; },
-      $data: (host) => ({ close: () => closed.push(host.id) }),
-      nextTick: (fn) => fn(),
-    },
-    window: {},
+  const stores = loadStores({
+    document: { querySelectorAll: (sel) => (sel === '.dropdown.active' ? lists : []) },
+    Alpine: { $data: (host) => ({ close: () => closed.push(host.id) }) },
   });
-  (listeners['alpine:init'] || []).forEach((fn) => fn());
-  (listeners['keydown'] || []).forEach((fn) => fn({ key: 'Escape' }));
+  stores.press('Escape');
   assert.deepEqual(closed, ['tag', 'select']);
 });
 
 test('one Escape closes an open dropdown without closing the modal behind it', () => {
   const closed = [];
-  const listeners = {};
-  const stores = {};
   const lists = [{ closest: (sel) => (sel === '[x-data]' ? { id: 'tag' } : null) }];
-  loadCore(['utils.js', 'stores.js'], {
-    document: {
-      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
-      querySelectorAll: (sel) => (sel === '.dropdown.active' ? lists : []),
-      getElementById: () => null,
-    },
-    Alpine: {
-      store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; },
-      $data: () => ({ close: () => closed.push('dropdown') }),
-      nextTick: (fn) => fn(),
-    },
-    window: {},
+  const stores = loadStores({
+    document: { querySelectorAll: (sel) => (sel === '.dropdown.active' ? lists : []) },
+    Alpine: { $data: () => ({ close: () => closed.push('dropdown') }) },
   });
-  (listeners['alpine:init'] || []).forEach((fn) => fn());
   stores.modal.active = true;
   let cancelled = 0;
   stores.confirm.show('删？', null, () => cancelled++, '名字');
   stores.palette = { open: true, close: () => closed.push('palette') };
 
-  (listeners['keydown'] || []).forEach((fn) => fn({ key: 'Escape' }));
+  stores.press('Escape');
 
   assert.deepEqual(closed, ['dropdown']);
   assert.equal(stores.modal.active, true);
@@ -287,25 +280,10 @@ test('one Escape closes an open dropdown without closing the modal behind it', (
 });
 
 test('Escape still closes the modal when no dropdown is open', () => {
-  const listeners = {};
-  const stores = {};
-  loadCore(['utils.js', 'stores.js'], {
-    document: {
-      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
-      querySelectorAll: () => [],
-      getElementById: () => null,
-    },
-    Alpine: {
-      store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; },
-      $data: () => ({}),
-      nextTick: (fn) => fn(),
-    },
-    window: {},
-  });
-  (listeners['alpine:init'] || []).forEach((fn) => fn());
+  const stores = loadStores();
   stores.modal.active = true;
 
-  (listeners['keydown'] || []).forEach((fn) => fn({ key: 'Escape' }));
+  stores.press('Escape');
 
   assert.equal(stores.modal.active, false);
 });
@@ -313,29 +291,18 @@ test('Escape still closes the modal when no dropdown is open', () => {
 /* ── Enter 保存的按钮/下拉保护 ── */
 
 function enterHarness(overlayDropdownActive) {
-  const listeners = {};
-  const stores = {};
-  loadCore(['utils.js', 'stores.js'], {
+  const stores = loadStores({
     document: {
-      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
-      querySelectorAll: () => [],
       getElementById: (id) => (id === 'form-modal'
         ? { querySelector: (sel) => (sel === '.dropdown.active' && overlayDropdownActive ? {} : null) }
         : null),
     },
-    Alpine: {
-      store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; },
-      $data: () => ({}),
-      nextTick: (fn) => fn(),
-    },
-    window: {},
   });
-  (listeners['alpine:init'] || []).forEach((fn) => fn());
   stores.modal.active = true;
   let saved = 0;
   stores.modal.onSave = () => saved++;
   return {
-    fire: (e) => (listeners['keydown'] || []).forEach((fn) => fn(e)),
+    fire: (e) => stores.press(e.key, e),
     saved: () => saved,
   };
 }

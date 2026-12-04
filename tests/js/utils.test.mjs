@@ -3,15 +3,21 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
+import { loadCore, parseHTML, findFirst } from './helpers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 // data 源（sprite 定义），不是被测代码：图标名必须真实存在，否则 <use> 只是
-// 在浏览器里安静地画不出东西。
+// 在浏览器里安静地画不出东西。解析 sprite 的 <symbol> 元素取 id，不扫源码文本。
 function spriteIcons() {
   const html = readFileSync(path.join(ROOT, 'cmd/webui/templates/partials/icons.html'), 'utf8');
-  return new Set([...html.matchAll(/<symbol\s+id="i-([a-z0-9-]+)"/g)].map((m) => m[1]));
+  const ids = new Set();
+  for (const token of parseHTML(html)) {
+    if (token.kind === 'open' && token.tag === 'symbol' && token.attrs.id) {
+      ids.add(token.attrs.id.replace(/^i-/, ''));
+    }
+  }
+  return ids;
 }
 
 test('iconForMime and iconForName only name icons the sprite defines', () => {
@@ -48,13 +54,13 @@ test('iconHtml takes an optional class and always defines a sprite reference', (
   const defined = spriteIcons();
   const s = loadCore(['utils.js']);
 
-  const bare = s.iconHtml('tag');
-  assert.match(bare, /class="icon"/);
-  assert.ok(bare.includes('href="#i-tag"'));
+  const bare = parseHTML(s.iconHtml('tag'));
+  assert.equal(findFirst(bare, { tag: 'svg' }).attrs.class, 'icon');
+  assert.equal(findFirst(bare, { tag: 'use' }).attrs.href, '#i-tag');
 
-  const withClass = s.iconHtml('tag', 'icon-sm');
-  assert.match(withClass, /class="icon icon-sm"/);
-  assert.ok(withClass.includes('href="#i-tag"'));
+  const withClass = parseHTML(s.iconHtml('tag', 'icon-sm'));
+  assert.equal(findFirst(withClass, { tag: 'svg' }).attrs.class, 'icon icon-sm');
+  assert.equal(findFirst(withClass, { tag: 'use' }).attrs.href, '#i-tag');
 
   for (const name of ['file', 'tag', 'image']) {
     assert.ok(defined.has(name), `test names icon ${name} that the sprite lacks`);
