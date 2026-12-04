@@ -12,16 +12,26 @@ import (
 // Failure is one id of a batch review call that did not land, plus a
 // human-readable reason. The HTTP API serializes this struct verbatim into
 // the `failures` array of POST /api/ai/suggestions/approve and /reject, so the
-// json tags are those endpoints' wire contract.
+// json tags are those endpoints' wire contract. Code is the stable
+// machine-readable half; Msg stays human wording and may change.
 //
 // The error a batch call returns last describes the operation, not an item: it
 // is non-nil only when nothing about the batch can be told (a read that
 // failed, not a read that found nothing). Then the walk stops and everything
 // already landed is still reported — there is no transaction here.
 type Failure struct {
-	ID  uint   `json:"id"`
-	Msg string `json:"msg"`
+	ID   uint   `json:"id"`
+	Code string `json:"code"`
+	Msg  string `json:"msg"`
 }
+
+// Failure codes: two refusals of the shared gate and everything else that kept
+// a row from landing.
+const (
+	FailMissing  = "missing"
+	FailReviewed = "reviewed"
+	FailFailed   = "failed"
+)
 
 // The two reasons an id is refused before any work is done. Kept as constants
 // because Approve and Reject must word the same gate the same way.
@@ -95,7 +105,7 @@ func (s *Service) Approve(ids []uint) (int, []Failure, error) {
 			continue
 		}
 		if err := s.approveSuggestion(suggestion); err != nil {
-			failures = append(failures, Failure{ID: id, Msg: err.Error()})
+			failures = append(failures, Failure{ID: id, Code: FailFailed, Msg: err.Error()})
 			continue
 		}
 		approved++
@@ -127,11 +137,11 @@ func (s *Service) Reject(ids []uint) (int, []Failure, error) {
 		// human said no, not which tag they said no to.
 		affected, err := s.aiRepo.UpdateSuggestion(suggestion).SetReview(ReviewRejected, nil).IfPending().Exec()
 		if err != nil {
-			failures = append(failures, Failure{ID: id, Msg: fmt.Sprintf("写入审核结果失败: %v", err)})
+			failures = append(failures, Failure{ID: id, Code: FailFailed, Msg: fmt.Sprintf("写入审核结果失败: %v", err)})
 			continue
 		}
 		if affected == 0 {
-			failures = append(failures, Failure{ID: id, Msg: msgAlreadyReviewed})
+			failures = append(failures, Failure{ID: id, Code: FailReviewed, Msg: msgAlreadyReviewed})
 			continue
 		}
 		rejected++
@@ -295,10 +305,10 @@ func (s *Service) pendingSuggestion(id uint) (*model.AISuggestion, *Failure, err
 		return nil, nil, fmt.Errorf("读取建议 %d 失败: %w", id, err)
 	}
 	if suggestion == nil {
-		return nil, &Failure{ID: id, Msg: msgMissingSuggestion}, nil
+		return nil, &Failure{ID: id, Code: FailMissing, Msg: msgMissingSuggestion}, nil
 	}
 	if suggestion.ReviewStatus != ReviewPending {
-		return nil, &Failure{ID: id, Msg: msgAlreadyReviewed}, nil
+		return nil, &Failure{ID: id, Code: FailReviewed, Msg: msgAlreadyReviewed}, nil
 	}
 	return suggestion, nil, nil
 }

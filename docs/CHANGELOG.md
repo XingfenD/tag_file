@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.1.1] - 2026-12-04
+
+### Changed / 变更
+
+- Enqueue skip entries and batch review failures gain a stable machine-readable `code` alongside their human wording, and the tests assert the code instead of Chinese message substrings.
+- 入队跳过项与批量审核失败项在人类可读文案之外新增稳定的机器可读 `code`，测试改为断言该 code 而非中文消息子串。
+
 ## [1.1.0] - 2026-12-04
 
 ### Changed / 变更

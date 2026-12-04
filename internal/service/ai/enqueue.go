@@ -8,6 +8,16 @@ import (
 	"gorm.io/gorm"
 )
 
+// Skip codes are the stable machine-readable half of the `skipped` wire
+// contract; Reason stays human wording and may change.
+const (
+	SkipUnsupported  = "unsupported"
+	SkipUnregistered = "unregistered"
+	SkipQueued       = "queued"
+	SkipPending      = "pending"
+	SkipDone         = "done"
+)
+
 // SkippedFile is one rejected enqueue request and the user-facing reason for it.
 //
 // The json tags are the wire contract of `skipped` on POST /api/ai/tasks: the
@@ -17,6 +27,7 @@ import (
 // the JSON key.
 type SkippedFile struct {
 	Path   string `json:"path"`
+	Code   string `json:"code"`
 	Reason string `json:"reason"`
 }
 
@@ -136,11 +147,11 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 	result := &EnqueueResult{Queued: []uint{}, Skipped: []SkippedFile{}}
 	for _, item := range items {
 		if _, ok := IsMediaFile(item.path); !ok {
-			result.Skipped = append(result.Skipped, SkippedFile{item.path, "不支持的文件类型"})
+			result.Skipped = append(result.Skipped, SkippedFile{item.path, SkipUnsupported, "不支持的文件类型"})
 			continue
 		}
 		if item.fileID == 0 {
-			result.Skipped = append(result.Skipped, SkippedFile{item.path, "未注册,请先 scan"})
+			result.Skipped = append(result.Skipped, SkippedFile{item.path, SkipUnregistered, "未注册,请先 scan"})
 			continue
 		}
 
@@ -152,23 +163,23 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 			// suggestions, and clearing the existing ones
 			// without replacing them would only lose work.
 			if task := latest[item.fileID]; task != nil && (task.Status == TaskQueued || task.Status == TaskRunning) {
-				result.Skipped = append(result.Skipped, SkippedFile{item.path, "已在队列中"})
+				result.Skipped = append(result.Skipped, SkippedFile{item.path, SkipQueued, "已在队列中"})
 				continue
 			}
 		} else {
 			// A pending proposal is the more specific complaint, so it answers
 			// before the status of the task that produced it.
 			if pending[item.fileID] > 0 {
-				result.Skipped = append(result.Skipped, SkippedFile{item.path, "已有待审建议"})
+				result.Skipped = append(result.Skipped, SkippedFile{item.path, SkipPending, "已有待审建议"})
 				continue
 			}
 			switch task := latest[item.fileID]; {
 			case task == nil:
 			case task.Status == TaskDone:
-				result.Skipped = append(result.Skipped, SkippedFile{item.path, "已完成识别"})
+				result.Skipped = append(result.Skipped, SkippedFile{item.path, SkipDone, "已完成识别"})
 				continue
 			case task.Status == TaskQueued || task.Status == TaskRunning:
-				result.Skipped = append(result.Skipped, SkippedFile{item.path, "已在队列中"})
+				result.Skipped = append(result.Skipped, SkippedFile{item.path, SkipQueued, "已在队列中"})
 				continue
 			}
 		}

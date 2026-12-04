@@ -2,7 +2,6 @@ package ai_test
 
 import (
 	"errors"
-	"strings"
 	"sync"
 	"testing"
 
@@ -68,11 +67,12 @@ func countSuggestions(t *testing.T, fileID uint, reviewStatus string) int64 {
 	return total
 }
 
-// skipReason returns the reason recorded for path, or "" when path was not skipped.
-func skipReason(res *ai.EnqueueResult, path string) string {
+// skipCode returns the stable skip code recorded for path, or "" when path was
+// not skipped.
+func skipCode(res *ai.EnqueueResult, path string) string {
 	for _, skipped := range res.Skipped {
 		if skipped.Path == path {
-			return skipped.Reason
+			return skipped.Code
 		}
 	}
 	return ""
@@ -142,12 +142,12 @@ func TestEnqueuePaths_SkipsUnregisteredAndNonMedia(t *testing.T) {
 	if len(res.Skipped) != 2 {
 		t.Fatalf("Skipped = %+v, want two entries", res.Skipped)
 	}
-	if reason := skipReason(res, "ghost.jpg"); !strings.Contains(reason, "未注册") {
-		t.Errorf("reason for ghost.jpg = %q, want it to mention 未注册", reason)
+	if code := skipCode(res, "ghost.jpg"); code != ai.SkipUnregistered {
+		t.Errorf("code for ghost.jpg = %q, want %q", code, ai.SkipUnregistered)
 	}
 	// note.txt is unregistered too, but the extension gate answers first.
-	if reason := skipReason(res, "note.txt"); !strings.Contains(reason, "不支持") {
-		t.Errorf("reason for note.txt = %q, want it to mention 不支持", reason)
+	if code := skipCode(res, "note.txt"); code != ai.SkipUnsupported {
+		t.Errorf("code for note.txt = %q, want %q", code, ai.SkipUnsupported)
 	}
 
 	if total := tasksOf(t, registered.FileID); len(total) != 1 {
@@ -191,14 +191,14 @@ func TestEnqueuePaths_SkipsAlreadyPendingOrDone(t *testing.T) {
 		t.Fatalf("Skipped = %+v, want three entries", res.Skipped)
 	}
 	// f1 has both a done task and a pending suggestion: the pending suggestion wins.
-	if reason := skipReason(res, "f1.jpg"); !strings.Contains(reason, "已有待审建议") {
-		t.Errorf("reason for f1.jpg = %q, want 已有待审建议", reason)
+	if code := skipCode(res, "f1.jpg"); code != ai.SkipPending {
+		t.Errorf("code for f1.jpg = %q, want %q", code, ai.SkipPending)
 	}
-	if reason := skipReason(res, "f2.jpg"); !strings.Contains(reason, "已完成识别") {
-		t.Errorf("reason for f2.jpg = %q, want 已完成识别", reason)
+	if code := skipCode(res, "f2.jpg"); code != ai.SkipDone {
+		t.Errorf("code for f2.jpg = %q, want %q", code, ai.SkipDone)
 	}
-	if reason := skipReason(res, "f3.jpg"); !strings.Contains(reason, "已在队列中") {
-		t.Errorf("reason for f3.jpg = %q, want 已在队列中", reason)
+	if code := skipCode(res, "f3.jpg"); code != ai.SkipQueued {
+		t.Errorf("code for f3.jpg = %q, want %q", code, ai.SkipQueued)
 	}
 
 	for _, f := range []*model.File{withPending, justDone, inQueue} {
@@ -283,19 +283,19 @@ func TestEnqueuePaths_ForceLeavesInFlightUntouched(t *testing.T) {
 	if len(res.Skipped) != 4 {
 		t.Fatalf("Skipped = %+v, want four entries", res.Skipped)
 	}
-	if reason := skipReason(res, "q.jpg"); !strings.Contains(reason, "已在队列中") {
-		t.Errorf("reason for q.jpg = %q, want 已在队列中", reason)
+	if code := skipCode(res, "q.jpg"); code != ai.SkipQueued {
+		t.Errorf("code for q.jpg = %q, want %q", code, ai.SkipQueued)
 	}
-	if reason := skipReason(res, "r.jpg"); !strings.Contains(reason, "已在队列中") {
-		t.Errorf("reason for r.jpg = %q, want 已在队列中", reason)
+	if code := skipCode(res, "r.jpg"); code != ai.SkipQueued {
+		t.Errorf("code for r.jpg = %q, want %q", code, ai.SkipQueued)
 	}
 	// The eligibility gates still answer first, so force cannot push a
 	// non-media or unregistered path through either.
-	if reason := skipReason(res, "ghost.jpg"); !strings.Contains(reason, "未注册") {
-		t.Errorf("reason for ghost.jpg = %q, want it to mention 未注册", reason)
+	if code := skipCode(res, "ghost.jpg"); code != ai.SkipUnregistered {
+		t.Errorf("code for ghost.jpg = %q, want %q", code, ai.SkipUnregistered)
 	}
-	if reason := skipReason(res, "note.txt"); !strings.Contains(reason, "不支持") {
-		t.Errorf("reason for note.txt = %q, want it to mention 不支持", reason)
+	if code := skipCode(res, "note.txt"); code != ai.SkipUnsupported {
+		t.Errorf("code for note.txt = %q, want %q", code, ai.SkipUnsupported)
 	}
 
 	if got := tasksOf(t, queuedFile.FileID); len(got) != 1 {
@@ -339,12 +339,12 @@ func TestEnqueuePaths_NonForceFailedRunningAndDuplicatePath(t *testing.T) {
 	if len(res.Skipped) != 2 {
 		t.Fatalf("Skipped = %+v, want f2.jpg plus the repeated f3.jpg", res.Skipped)
 	}
-	if reason := skipReason(res, "f2.jpg"); !strings.Contains(reason, "已在队列中") {
-		t.Errorf("reason for f2.jpg = %q, want 已在队列中", reason)
+	if code := skipCode(res, "f2.jpg"); code != ai.SkipQueued {
+		t.Errorf("code for f2.jpg = %q, want %q", code, ai.SkipQueued)
 	}
 	// The second f3.jpg request sees the task this same batch just wrote.
-	if reason := skipReason(res, "f3.jpg"); !strings.Contains(reason, "已在队列中") {
-		t.Errorf("reason for the repeated f3.jpg = %q, want 已在队列中", reason)
+	if code := skipCode(res, "f3.jpg"); code != ai.SkipQueued {
+		t.Errorf("code for the repeated f3.jpg = %q, want %q", code, ai.SkipQueued)
 	}
 
 	if got := tasksOf(t, failedLatest.FileID); len(got) != 2 {
@@ -632,8 +632,8 @@ func TestEnqueuePaths_ConcurrentCallersQueueOnce(t *testing.T) {
 	}
 	for i := 0; i < callers; i++ {
 		for _, s := range results[i].Skipped {
-			if s.Reason != "已在队列中" {
-				t.Errorf("skip reason = %q, want 已在队列中", s.Reason)
+			if s.Code != ai.SkipQueued {
+				t.Errorf("skip code = %q, want %q", s.Code, ai.SkipQueued)
 			}
 		}
 	}
@@ -676,7 +676,7 @@ func TestEnqueueDir_ConcurrentWithRetryQueuesOnce(t *testing.T) {
 	// EnqueueDir callers queues the file first and RetryTask then answers with its
 	// in-flight refusal — which is the point of that guard, not a failure. Only
 	// any other error means the gate misbehaved.
-	if retryErr != nil && !strings.Contains(retryErr.Error(), "已有进行中的识别任务") {
+	if retryErr != nil && !errors.Is(retryErr, serr.Conflict) {
 		t.Fatalf("retry: %v", retryErr)
 	}
 	// Whichever caller won, exactly one of them queued the file, so the failed

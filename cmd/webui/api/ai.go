@@ -75,7 +75,7 @@ type AISuggestionGroup struct {
 // `paths` wins when both are sent: `dir` and `recursive` are then ignored, not
 // merged in, so a form that carries both must expect only its checked files.
 // A file that the gate refuses is reported in `skipped` — a list of
-// {path, reason} objects, serialized straight from ai.SkippedFile — so a
+// {path, code, reason} objects, serialized straight from ai.SkippedFile — so a
 // partially accepted batch is a success, not an error.
 func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 	paths := c.PostFormArray("paths")

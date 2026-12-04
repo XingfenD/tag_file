@@ -1,7 +1,6 @@
 package ai_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -94,16 +93,6 @@ func libraryNames(t *testing.T, categoryName string) []string {
 		names = append(names, tag.TagName)
 	}
 	return names
-}
-
-// failureText joins the messages of a batch result so an assertion on its wording
-// reads as one string.
-func failureText(failures []ai.Failure) string {
-	parts := make([]string, 0, len(failures))
-	for _, failure := range failures {
-		parts = append(parts, failure.Msg)
-	}
-	return strings.Join(parts, "; ")
 }
 
 // The approvals below drive the real file service, which logs 「find default group:
@@ -307,8 +296,8 @@ func TestApprove_TwiceIsNoOpAndKeepsTagCnt(t *testing.T) {
 	if n != 0 {
 		t.Fatalf("second Approve counted %d successes, want 0", n)
 	}
-	if len(failures) != 1 || failures[0].ID != id || !strings.Contains(failures[0].Msg, "已审核") {
-		t.Fatalf("second Approve failures = %v, want one 已审核 for id %d", failures, id)
+	if len(failures) != 1 || failures[0].ID != id || failures[0].Code != ai.FailReviewed {
+		t.Fatalf("second Approve failures = %v, want one reviewed failure for id %d", failures, id)
 	}
 
 	// The batch keeps going past that failure: the untouched id next to it still
@@ -325,11 +314,11 @@ func TestApprove_TwiceIsNoOpAndKeepsTagCnt(t *testing.T) {
 	if len(failures) != 2 {
 		t.Fatalf("mixed Approve failures = %v, want the 已审核 one and the missing-row one", failures)
 	}
-	if failures[0].ID != id || !strings.Contains(failures[0].Msg, "已审核") {
-		t.Fatalf("mixed Approve failures[0] = %v, want 已审核 for id %d", failures[0], id)
+	if failures[0].ID != id || failures[0].Code != ai.FailReviewed {
+		t.Fatalf("mixed Approve failures[0] = %v, want reviewed for id %d", failures[0], id)
 	}
-	if failures[1].ID != missingID || !strings.Contains(failures[1].Msg, "不存在") {
-		t.Fatalf("mixed Approve failures[1] = %v, want a missing-row note for id %d", failures[1], missingID)
+	if failures[1].ID != missingID || failures[1].Code != ai.FailMissing {
+		t.Fatalf("mixed Approve failures[1] = %v, want a missing-row failure for id %d", failures[1], missingID)
 	}
 
 	assoc := fileTagState(t, first.FilePath, first.FileID)
@@ -357,8 +346,8 @@ func TestApprove_MissingCategoryFailsWithoutSideEffects(t *testing.T) {
 	if n != 0 || len(failures) != 1 || failures[0].ID != id {
 		t.Fatalf("Approve = (%d, %v, nil), want (0, [one failure for %d], nil)", n, failures, id)
 	}
-	if !strings.Contains(failures[0].Msg, "不存在") {
-		t.Fatalf("failure text = %q, want it to name the missing category", failureText(failures))
+	if failures[0].Code != ai.FailFailed {
+		t.Fatalf("failure = %v, want the missing category reported as failed", failures[0])
 	}
 
 	// Nothing at all happened on the side: the suggestion is still
@@ -421,8 +410,8 @@ func TestApprove_SameTagNameInOtherCategoryNeverBorrowsTag(t *testing.T) {
 	if n != 0 || len(failures) != 1 || failures[0].ID != id {
 		t.Fatalf("Approve = (%d, %v, nil), want (0, [one failure for %d], nil)", n, failures, id)
 	}
-	if !strings.Contains(failures[0].Msg, "已存在") {
-		t.Fatalf("failure text = %q, want the tag service's duplicate-name reason", failureText(failures))
+	if failures[0].Code != ai.FailFailed {
+		t.Fatalf("failure = %v, want the duplicate-name refusal reported as failed", failures[0])
 	}
 
 	if names := libraryNames(t, "植物"); len(names) != 0 {
@@ -529,8 +518,8 @@ func TestReject_MarksRejectedWithoutTagging(t *testing.T) {
 	// Rejection is terminal in both directions: approving afterwards is the same
 	// failure, and the row stays rejected.
 	if n, failures, err := newAISvc().Approve([]uint{id}); err != nil || n != 0 || len(failures) != 1 ||
-		!strings.Contains(failures[0].Msg, "已审核") {
-		t.Fatalf("Approve after Reject = (%d, %v, %v), want (0, [one 已审核], nil)", n, failures, err)
+		failures[0].Code != ai.FailReviewed {
+		t.Fatalf("Approve after Reject = (%d, %v, %v), want (0, [one reviewed failure], nil)", n, failures, err)
 	}
 	if suggestionOf(t, id).ReviewStatus != ai.ReviewRejected {
 		t.Fatal("a rejected suggestion must not be flip-able to approved")
