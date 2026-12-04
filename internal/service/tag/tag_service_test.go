@@ -282,3 +282,31 @@ func TestResolveTagID(t *testing.T) {
 		t.Errorf("ambiguous error %q 列出 %d 个带 ID 的候选, want 2", msg, linesWithID)
 	}
 }
+
+// 只改描述时 UPDATE 必须只写 description 列：全列回写会把并发窗口里
+// 别人改过的位置/名称重新压回加载时的旧值。
+func TestUpdateTag_DescriptionOnlyWritesDescriptionColumn(t *testing.T) {
+	setupDB := testdb.New(t)
+	a := app.New(setupDB)
+	if _, err := a.Category.AddCategory("动物", ""); err != nil {
+		t.Fatalf("add category: %v", err)
+	}
+	tag, err := a.Tag.AddTag("动物", "猫", "原描述", "")
+	if err != nil {
+		t.Fatalf("add tag: %v", err)
+	}
+
+	watch := testdb.WatchSQL(t, setupDB, "UPDATE `tags`")
+	if _, err := a.Tag.UpdateTag(tag.TagID, "", strp("新描述"), nil); err != nil {
+		t.Fatalf("update tag: %v", err)
+	}
+	if watch.Count() != 1 {
+		t.Fatalf("UPDATE 次数 = %d, want 1", watch.Count())
+	}
+	sql := watch.Last()
+	if strings.Contains(sql, "tag_name") || strings.Contains(sql, "parent_id") {
+		t.Errorf("只改描述却重写了其他列: %s", sql)
+	}
+}
+
+func strp(v string) *string { return &v }

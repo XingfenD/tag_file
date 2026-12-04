@@ -160,8 +160,10 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, 
 		return nil, serr.NotFoundf("标签 ID %d 不存在", tagID)
 	}
 
+	nameChanged := false
 	if newName != "" && newName != tag.TagName {
 		tag.TagName = newName
+		nameChanged = true
 	}
 
 	parentChanged := false
@@ -214,8 +216,10 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, 
 		parentChanged = true
 	}
 
-	if newDescription != nil {
+	descChanged := false
+	if newDescription != nil && *newDescription != tag.Description {
 		tag.Description = *newDescription
+		descChanged = true
 	}
 
 	if newName != "" || parentChanged {
@@ -231,7 +235,21 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, 
 		}
 	}
 
-	if err := s.tagRepo.Update(tag).SetName(tag.TagName).SetDescription(tag.Description).SetParentID(tag.ParentID).Exec(); err != nil {
+	// 只写实际变更的列：全列回写会把加载与写入之间他人改掉的列静默覆盖。
+	if !nameChanged && !descChanged && !parentChanged {
+		return tag, nil
+	}
+	upd := s.tagRepo.Update(tag)
+	if nameChanged {
+		upd.SetName(tag.TagName)
+	}
+	if descChanged {
+		upd.SetDescription(tag.Description)
+	}
+	if parentChanged {
+		upd.SetParentID(tag.ParentID)
+	}
+	if err := upd.Exec(); err != nil {
 		log.Printf("[tag] UpdateTag: save: %v", err)
 		return nil, fmt.Errorf("更新标签失败: %w", err)
 	}

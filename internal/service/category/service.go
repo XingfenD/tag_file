@@ -96,6 +96,7 @@ func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription
 		return nil, serr.NotFoundf("分类项 ID %d 不存在", categoryID)
 	}
 
+	nameChanged := false
 	if newName != "" && newName != category.CategoryName {
 		existing, err := s.categoryRepo.Find().ByName(newName).Exec()
 		if err != nil {
@@ -106,12 +107,26 @@ func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription
 			return nil, serr.Conflictf("分类项 '%s' 已存在", newName)
 		}
 		category.CategoryName = newName
+		nameChanged = true
 	}
-	if newDescription != nil {
+	descChanged := false
+	if newDescription != nil && *newDescription != category.Description {
 		category.Description = *newDescription
+		descChanged = true
 	}
 
-	if err := s.categoryRepo.Update(category).SetName(category.CategoryName).SetDescription(category.Description).Exec(); err != nil {
+	// 只写实际变更的列，避免全列回写覆盖加载后他人的修改。
+	if !nameChanged && !descChanged {
+		return category, nil
+	}
+	upd := s.categoryRepo.Update(category)
+	if nameChanged {
+		upd.SetName(category.CategoryName)
+	}
+	if descChanged {
+		upd.SetDescription(category.Description)
+	}
+	if err := upd.Exec(); err != nil {
 		log.Printf("[category] UpdateCategory: save: %v", err)
 		return nil, fmt.Errorf("更新分类项失败: %w", err)
 	}
