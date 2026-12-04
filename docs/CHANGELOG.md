@@ -6,8 +6,8 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Changed / 变更
 
-- Comments in the AI pipeline, storage and VLM packages state the current contracts, the AI tests share one scripted client instead of four overlapping fakes, SQL-shape and verbatim-copy assertions are gone, `ResolveTagID` reports `serr` kinds, and the `AddGroup` alias is gone.
-- AI 管线、存储与 VLM 包的注释改为描述当前契约，AI 测试合并为单一脚本化 client，删除 SQL 形态与逐字文案断言，`ResolveTagID` 返回 `serr` 类型，删除 `AddGroup` 别名。
+- Comments in the AI pipeline, storage and VLM packages state the current contracts, the AI tests share one scripted client instead of four overlapping fakes, SQL-shape and verbatim-copy assertions are gone, `ResolveTagID` reports `serr` kinds, the `AddGroup` alias is gone, and the AI tests assert typed errors instead of Chinese message substrings.
+- AI 管线、存储与 VLM 包的注释改为描述当前契约，AI 测试合并为单一脚本化 client，删除 SQL 形态与逐字文案断言，`ResolveTagID` 返回 `serr` 类型，删除 `AddGroup` 别名，AI 测试改用类型化错误断言。
 
 ## [1.0.4] - 2026-12-04
 

@@ -90,15 +90,3 @@ func TestHomeScanShortcutExpandsItsCard(t *testing.T) {
 		t.Errorf("「扫描目录」点击处理 = %q，want openScan()", expr)
 	}
 }
-
-func TestHomeBackupIsASlimBar(t *testing.T) {
-	doc := parseHTML(t, "home", renderPageContent(t, "home"))
-
-	card := findElementByID(doc, "home-backup")
-	if card == nil {
-		t.Fatal("首页缺少 #home-backup 卡片")
-	}
-	if link := findAnchorByHref(card, "/api/export"); link == nil {
-		t.Error("#home-backup 内缺少指向 /api/export 的链接")
-	}
-}

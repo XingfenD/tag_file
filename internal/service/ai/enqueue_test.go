@@ -5,6 +5,10 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/XingfenD/tag_file/internal/service/serr"
+
+	"errors"
+
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
@@ -549,8 +553,8 @@ func TestRetryTask_SkipsWhenFileAlreadyInFlight(t *testing.T) {
 	if err == nil {
 		t.Fatal("retrying while a newer queued task exists must return an error")
 	}
-	if !strings.Contains(err.Error(), "已有进行中的识别任务") {
-		t.Errorf("retry error = %q, want it to name the in-flight task", err)
+	if !errors.Is(err, serr.Conflict) {
+		t.Errorf("retry error = %v, want serr.Conflict", err)
 	}
 	if got := tasksOf(t, target.FileID); len(got) != 2 {
 		t.Errorf("tasks = %d, want no second queued row from the repeated click", len(got))

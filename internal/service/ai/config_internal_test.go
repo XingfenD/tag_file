@@ -1,7 +1,6 @@
 package ai
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -25,9 +24,8 @@ func TestCheckRefineModel(t *testing.T) {
 		t.Errorf("off = %v, want nil", err)
 	}
 
-	err := checkRefineModel(Settings{RefineProvider: ProviderOpenAI})
-	if err == nil || !strings.Contains(err.Error(), "未配置整理端点的 OpenAI 模型名, 请先在配置页填写") {
-		t.Fatalf("openai 空模型 = %v, want 含「未配置整理端点的 OpenAI 模型名」的配置错误", err)
+	if err := checkRefineModel(Settings{RefineProvider: ProviderOpenAI}); err == nil {
+		t.Fatal("openai 空模型必须报配置错误")
 	}
 	if err := checkRefineModel(Settings{RefineProvider: ProviderOpenAI, RefineOpenAIModel: "qwen3-max"}); err != nil {
 		t.Errorf("openai 已填模型 = %v, want nil", err)

@@ -71,9 +71,8 @@ func TestCheckEndpointEmptyModel(t *testing.T) {
 	// The refine stage names the refine endpoint in its error, matching the
 	// wording the review pipeline surfaces.
 	s := Settings{RefineProvider: ProviderOpenAI}
-	err := checkEndpoint(s.refineEndpoint())
-	if err == nil || !strings.Contains(err.Error(), "未配置整理端点的 OpenAI 模型名") {
-		t.Errorf("refine empty model = %v, want the 整理端点 wording", err)
+	if err := checkEndpoint(s.refineEndpoint()); err == nil {
+		t.Error("refine endpoint with an empty model must return an error")
 	}
 }
 
@@ -143,8 +142,8 @@ func TestRegistryIsSingleSource(t *testing.T) {
 		t.Errorf("providerLabel(zeta) = %q, want Zeta", got)
 	}
 	err := checkEndpoint(EndpointConfig{Provider: "zeta", URL: "u"})
-	if err == nil || !strings.Contains(err.Error(), "未配置 Zeta 模型名") {
-		t.Errorf("checkEndpoint(zeta) = %v, want the Zeta label", err)
+	if err == nil || !strings.Contains(err.Error(), "Zeta") {
+		t.Errorf("checkEndpoint(zeta) = %v, want an error naming Zeta", err)
 	}
 	if _, ok := buildClient(EndpointConfig{Provider: "zeta", URL: "u", Model: "m"}, vlm.JSONModeAlways).(registryFake); !ok {
 		t.Error("buildClient(zeta) must use the registered constructor")

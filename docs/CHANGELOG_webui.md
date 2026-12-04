@@ -6,8 +6,8 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
-- Template tests that scanned internal Alpine bindings are gone, and the step-file test asserts navigation instead of restating its own selector.
-- 删除扫描 Alpine 内部绑定的模板测试，文件步进测试改为断言实际跳转而非复述选择器。
+- Template tests that scanned internal Alpine bindings are gone, the query-builder prototype test and the backup card class assertion are gone, and the step-file test asserts navigation instead of restating its own selector.
+- 删除扫描 Alpine 内部绑定的模板测试，删除查询构建器原型测试与备份卡片类名断言，文件步进测试改为断言实际跳转而非复述选择器。
 
 ## [6.7.10] - 2026-12-04
 

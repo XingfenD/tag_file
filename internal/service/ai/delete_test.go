@@ -1,9 +1,12 @@
 package ai_test
 
 import (
-	"strings"
 	"sync"
 	"testing"
+
+	"github.com/XingfenD/tag_file/internal/service/serr"
+
+	"errors"
 	"time"
 
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
@@ -63,9 +66,8 @@ func TestDeleteTask_QueuedAndStaleRunning(t *testing.T) {
 
 func TestDeleteTask_Unknown(t *testing.T) {
 	setupTestDB(t)
-	err := newAISvc().DeleteTask(999)
-	if err == nil || !strings.Contains(err.Error(), "不存在") {
-		t.Fatalf("DeleteTask(999) = %v, want 不存在", err)
+	if err := newAISvc().DeleteTask(999); !errors.Is(err, serr.NotFound) {
+		t.Fatalf("DeleteTask(999) = %v, want serr.NotFound", err)
 	}
 }
 
@@ -115,9 +117,8 @@ func TestDeleteTask_RefusesLiveRunningTask(t *testing.T) {
 	waitFor(t, "任务进到识别里", func() bool { return len(client.recordedWindows()) == 1 })
 
 	task := newestTask(t, picture.FileID)
-	err := svc.DeleteTask(task.TaskID)
-	if err == nil || !strings.Contains(err.Error(), "正在执行中") {
-		t.Fatalf("删除在飞任务 = %v, want 拒绝并说明正在执行", err)
+	if err := svc.DeleteTask(task.TaskID); !errors.Is(err, serr.Conflict) {
+		t.Fatalf("删除在飞任务 = %v, want serr.Conflict", err)
 	}
 	if got := tasksOf(t, picture.FileID); len(got) != 1 {
 		t.Errorf("任务数 = %d, want 1 (拒绝不该删行)", len(got))
