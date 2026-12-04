@@ -181,28 +181,17 @@
     padding: 12px 8px;
     overflow-y: auto;
   }
-  .config-nav { display: flex; flex-direction: column; gap: 2px; }
-  .config-nav-item {
-    display: flex; align-items: center; gap: 8px;
-    padding: 7px 12px; border-radius: var(--radius-sm);
-    color: var(--ink); text-decoration: none;
-    font-size: var(--text-md);
-    transition: background var(--transition-fast), color var(--transition-fast);
-  }
-  .config-nav-item:hover { background: var(--accent-bg); }
-  .config-nav-item.active {
-    background: var(--accent-bg);
-    color: var(--accent);
-    font-weight: 500;
-    box-shadow: inset 0 0 0 1px var(--accent-glow);
-  }
-  .config-nav-item .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 配置目录复用 section-nav 体系（layout.css）；差异只有行内子元素排布，
+     以及侧栏自带 padding 后列表不再需要内缩。 */
+  .config-layout .section-nav-list { padding: 0; }
+  .config-layout .section-nav-item { display: flex; align-items: center; gap: 8px; }
+  .config-layout .section-nav-item .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .config-group { scroll-margin-top: var(--section-scroll-margin); }
+  /* split-layout 堆叠与 dir-resize 隐藏由 layout.css 的窄屏块负责；
+     这里只留 config 特有的两处。 */
   @media (max-width: 768px) {
     .config-field { grid-template-columns: 1fr; }
-    .config-layout { flex-direction: column; align-items: stretch; }
     .config-layout .config-rail { position: static; width: auto; max-height: none; }
     .config-layout .dir-sidebar { display: none; }
-    .config-layout .dir-resize { display: none; }
   }
 }

@@ -14,7 +14,7 @@
     letter-spacing: 0.4px; text-transform: uppercase;
   }
 
-  input, textarea, .select-menu-trigger {
+  input, .select-menu-trigger {
     padding: 7px 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -29,7 +29,7 @@
     transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
   }
 
-  input:focus, textarea:focus, .select-menu-trigger:focus {
+  input:focus, .select-menu-trigger:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-glow);
     background-color: var(--glass-bg-strong);

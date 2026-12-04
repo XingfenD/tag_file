@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.13.0] - 2026-12-04
+
+### Changed / 变更
+
+- The config sidebar reuses the shared section-nav styling (one drift-free list), the tag page's flat rows use the same small buttons as the tree view, primary/danger colors are declared once for both button systems, and dead selectors (segmented anchors, textarea rules, modal checkbox carve-out, `.tag-list.scroll`, `.tree-dir-ring.is-done`) are deleted.
+- 配置页目录并入通用 section-nav 样式，标签页平铺行按钮与树视图统一为同一套小按钮；主/危险配色在两套按钮间单源声明；死样式（`.segmented a`、textarea 规则、modal 复选排除、`.tag-list.scroll`、`.tree-dir-ring.is-done`）删除。
+
 ## [6.12.0] - 2026-12-04
 
 ### Changed / 变更

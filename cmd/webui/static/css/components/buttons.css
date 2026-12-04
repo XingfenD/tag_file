@@ -18,15 +18,9 @@
 
   .btn:hover { opacity: 0.9; }
 
-  .btn-primary {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: var(--accent);
-    box-shadow: var(--glow-md);
-  }
+  /* 配色语义与 decision-btn 对应变体单源声明（见下），此处只管各自盒模型与动效。 */
+  .btn-primary { box-shadow: var(--glow-md); }
   .btn-primary:hover {
-    background: var(--accent-dim);
-    border-color: var(--accent-dim);
     box-shadow: var(--glow-lg);
     transform: translateY(-1px);
   }
@@ -36,14 +30,9 @@
   }
 
   .btn-danger {
-    background: var(--danger);
-    color: var(--on-accent);
-    border-color: var(--danger);
     box-shadow: 0 4px 16px color-mix(in srgb, var(--danger) 20%, transparent);
   }
   .btn-danger:hover {
-    background: var(--danger-dim);
-    border-color: var(--danger-dim);
     box-shadow: 0 6px 24px color-mix(in srgb, var(--danger) 25%, transparent);
     transform: translateY(-1px);
   }
@@ -98,19 +87,26 @@
   .decision-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-glow); }
   .decision-btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; transform: none; }
 
-  .decision-btn--primary {
+  /* ── 两套按钮共享的语义配色单源；阴影/位移差异留在各自变体里 ── */
+  .btn-primary, .decision-btn--primary {
     background: var(--accent); border-color: var(--accent); color: var(--on-accent);
-    box-shadow: var(--glow-sm);
   }
-  .decision-btn--primary:hover:not(:disabled) {
-    background: var(--accent-dim); border-color: var(--accent-dim); box-shadow: var(--glow-md);
+  .btn-primary:hover, .decision-btn--primary:hover:not(:disabled) {
+    background: var(--accent-dim); border-color: var(--accent-dim);
   }
-  .decision-btn--danger {
+  .btn-danger, .decision-btn--danger {
     background: var(--danger); border-color: var(--danger); color: var(--on-accent);
+  }
+  .btn-danger:hover, .decision-btn--danger:hover:not(:disabled) {
+    background: var(--danger-dim); border-color: var(--danger-dim);
+  }
+
+  .decision-btn--primary { box-shadow: var(--glow-sm); }
+  .decision-btn--primary:hover:not(:disabled) { box-shadow: var(--glow-md); }
+  .decision-btn--danger {
     box-shadow: 0 4px 16px color-mix(in srgb, var(--danger) 20%, transparent);
   }
   .decision-btn--danger:hover:not(:disabled) {
-    background: var(--danger-dim); border-color: var(--danger-dim);
     box-shadow: 0 6px 24px color-mix(in srgb, var(--danger) 25%, transparent);
   }
   .decision-btn--neutral {

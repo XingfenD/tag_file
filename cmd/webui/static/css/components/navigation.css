@@ -127,7 +127,6 @@
     -webkit-backdrop-filter: blur(var(--glass-blur-sm));
   }
 
-  .segmented a,
   .segmented button {
     padding: 4px 14px; color: var(--ink-light); text-decoration: none;
     border: none; border-right: 1px solid var(--border); background: none;
@@ -136,9 +135,7 @@
     font-size: inherit; font-family: inherit; line-height: inherit;
   }
 
-  .segmented a:last-child,
   .segmented button:last-child { border-right: none; }
-  .segmented a.active, .segmented a:hover,
   .segmented button.active, .segmented button:hover {
     background: var(--accent); color: var(--on-accent);
     box-shadow: var(--glow-sm);
