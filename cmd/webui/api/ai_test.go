@@ -41,8 +41,8 @@ func readSSEBlock(t *testing.T, r *bufio.Reader) string {
 // enqueue 变更必须在保活间隔之外立刻再推一个 change——证明走的是 hub 广播，
 // 不是 ticker。
 func TestAIEvents_InitialEventAndPushOnEnqueue(t *testing.T) {
-	r := newTestEngine(t)
-	mustCreate(t, testDB, &model.File{FilePath: "clip.mp4", FileName: "clip.mp4", FileType: "video/mp4"})
+	r, db := newTestEngine(t)
+	mustCreate(t, db, &model.File{FilePath: "clip.mp4", FileName: "clip.mp4", FileType: "video/mp4"})
 
 	srv := httptest.NewServer(r)
 	defer srv.Close()
@@ -93,7 +93,7 @@ func TestHandleAIEvents_IdleKeepaliveIsComment(t *testing.T) {
 	aiEventsHeartbeat = 20 * time.Millisecond
 	t.Cleanup(func() { aiEventsHeartbeat = prev })
 
-	r := newTestEngine(t)
+	r, _ := newTestEngine(t)
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
@@ -187,8 +187,7 @@ func wantStr(t *testing.T, m map[string]any, key, want string) {
 // 且照旧没有原文的行保持 false。并且整页只付一次 ai_frame_outputs 聚合读——
 // 计数器就是无 N+1 的断言。
 func TestListAITasks_RefineFields(t *testing.T) {
-	r := newTestEngine(t)
-	db := testDB
+	r, db := newTestEngine(t)
 
 	f := model.File{FilePath: "clip.mp4", FileName: "clip.mp4", FileType: "video/mp4"}
 	mustCreate(t, db, &f)
@@ -257,8 +256,7 @@ func TestListAITasks_RefineFields(t *testing.T) {
 // guard matrix (which condition yields NotFound vs Conflict) lives in the
 // service-layer test; here only the HTTP mapping is pinned.
 func TestRefineEndpoint(t *testing.T) {
-	r := newTestEngine(t)
-	db := testDB
+	r, db := newTestEngine(t)
 
 	f := model.File{FilePath: "clip.mp4", FileName: "clip.mp4", FileType: "video/mp4"}
 	mustCreate(t, db, &f)
@@ -307,8 +305,7 @@ func TestRefineEndpoint(t *testing.T) {
 // TestRawEndpoint 钉 GET /api/ai/tasks/:id/raw：帧序、源解析、items 非 nil、
 // 未知 id 报「不存在」。
 func TestRawEndpoint(t *testing.T) {
-	r := newTestEngine(t)
-	db := testDB
+	r, db := newTestEngine(t)
 
 	f := model.File{FilePath: "clip.mp4", FileName: "clip.mp4", FileType: "video/mp4"}
 	mustCreate(t, db, &f)
@@ -377,14 +374,14 @@ func TestRawEndpoint(t *testing.T) {
 	}
 }
 
-func seedSuggestionFile(t *testing.T, path string) model.File {
+func seedSuggestionFile(t *testing.T, db *gorm.DB, path string) model.File {
 	t.Helper()
 	f := model.File{FilePath: path, FileName: filepath.Base(path), FileSize: 1, FileType: "image/jpeg"}
-	mustCreate(t, testDB, &f)
+	mustCreate(t, db, &f)
 	return f
 }
 
-func seedSuggestion(t *testing.T, fileID, taskID uint, status, tag string) model.AISuggestion {
+func seedSuggestion(t *testing.T, db *gorm.DB, fileID, taskID uint, status, tag string) model.AISuggestion {
 	t.Helper()
 	s := model.AISuggestion{
 		TaskID: taskID, FileID: fileID,
@@ -392,19 +389,19 @@ func seedSuggestion(t *testing.T, fileID, taskID uint, status, tag string) model
 		FinalCategoryName: "类型", FinalTagName: tag,
 		ReviewStatus: status,
 	}
-	mustCreate(t, testDB, &s)
+	mustCreate(t, db, &s)
 	return s
 }
 
 func TestListAISuggestionsGroupsByFile(t *testing.T) {
-	r := newTestEngine(t)
-	a := seedSuggestionFile(t, "dir/a.jpg")
-	b := seedSuggestionFile(t, "dir/b.jpg")
-	seedSuggestion(t, a.FileID, 1, "pending", "a1")
-	seedSuggestion(t, a.FileID, 1, "approved", "skip")
-	seedSuggestion(t, b.FileID, 1, "pending", "b1")
-	seedSuggestion(t, b.FileID, 1, "pending", "b2")
-	seedSuggestion(t, 999, 1, "pending", "ghost")
+	r, db := newTestEngine(t)
+	a := seedSuggestionFile(t, db, "dir/a.jpg")
+	b := seedSuggestionFile(t, db, "dir/b.jpg")
+	seedSuggestion(t, db, a.FileID, 1, "pending", "a1")
+	seedSuggestion(t, db, a.FileID, 1, "approved", "skip")
+	seedSuggestion(t, db, b.FileID, 1, "pending", "b1")
+	seedSuggestion(t, db, b.FileID, 1, "pending", "b2")
+	seedSuggestion(t, db, 999, 1, "pending", "ghost")
 
 	code, out := doRequest(t, r, "GET", "/api/ai/suggestions", "")
 	if code != 200 || out["ok"] != true {
@@ -439,21 +436,21 @@ func TestListAISuggestionsGroupsByFile(t *testing.T) {
 }
 
 func TestListAISuggestionsFiltersByMatch(t *testing.T) {
-	r := newTestEngine(t)
+	r, db := newTestEngine(t)
 	matched := uint(10)
-	c := seedSuggestionFile(t, "dir/c.jpg")
-	d := seedSuggestionFile(t, "dir/d.jpg")
-	e := seedSuggestionFile(t, "dir/e.jpg")
-	mustCreate(t, testDB, &model.AISuggestion{
+	c := seedSuggestionFile(t, db, "dir/c.jpg")
+	d := seedSuggestionFile(t, db, "dir/d.jpg")
+	e := seedSuggestionFile(t, db, "dir/e.jpg")
+	mustCreate(t, db, &model.AISuggestion{
 		TaskID: 1, FileID: c.FileID, CategoryName: "类型", TagName: "c1",
 		FinalCategoryName: "类型", FinalTagName: "c1", MatchedTagID: &matched, ReviewStatus: "pending",
 	})
-	seedSuggestion(t, d.FileID, 1, "pending", "d1")
-	mustCreate(t, testDB, &model.AISuggestion{
+	seedSuggestion(t, db, d.FileID, 1, "pending", "d1")
+	mustCreate(t, db, &model.AISuggestion{
 		TaskID: 1, FileID: e.FileID, CategoryName: "类型", TagName: "e1",
 		FinalCategoryName: "类型", FinalTagName: "e1", MatchedTagID: &matched, ReviewStatus: "pending",
 	})
-	seedSuggestion(t, e.FileID, 1, "pending", "e2")
+	seedSuggestion(t, db, e.FileID, 1, "pending", "e2")
 
 	assertGroups := func(query string, wantFiles []model.File, wantTotal float64) {
 		t.Helper()
@@ -488,11 +485,11 @@ func TestListAISuggestionsFiltersByMatch(t *testing.T) {
 }
 
 func TestListAISuggestionsPagesBySuggestionBudget(t *testing.T) {
-	r := newTestEngine(t)
+	r, db := newTestEngine(t)
 	files := make([]model.File, 0, 11)
 	for i := 1; i <= 11; i++ {
-		f := seedSuggestionFile(t, fmt.Sprintf("dir/f%02d.jpg", i))
-		seedSuggestion(t, f.FileID, 1, "pending", fmt.Sprintf("t%02d", i))
+		f := seedSuggestionFile(t, db, fmt.Sprintf("dir/f%02d.jpg", i))
+		seedSuggestion(t, db, f.FileID, 1, "pending", fmt.Sprintf("t%02d", i))
 		files = append(files, f)
 	}
 
@@ -522,7 +519,7 @@ func TestListAISuggestionsPagesBySuggestionBudget(t *testing.T) {
 }
 
 func TestListAISuggestionsKeepsFilesWhole(t *testing.T) {
-	r := newTestEngine(t)
+	r, db := newTestEngine(t)
 	files := make([]model.File, 0, 4)
 	for _, tc := range []struct {
 		path string
@@ -533,9 +530,9 @@ func TestListAISuggestionsKeepsFilesWhole(t *testing.T) {
 		{"dir/c-twelve.jpg", 12},
 		{"dir/d-one.jpg", 1},
 	} {
-		f := seedSuggestionFile(t, tc.path)
+		f := seedSuggestionFile(t, db, tc.path)
 		for i := 0; i < tc.n; i++ {
-			seedSuggestion(t, f.FileID, 1, "pending", fmt.Sprintf("s%02d", i))
+			seedSuggestion(t, db, f.FileID, 1, "pending", fmt.Sprintf("s%02d", i))
 		}
 		files = append(files, f)
 	}

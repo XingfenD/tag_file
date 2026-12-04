@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -113,7 +114,7 @@ func (c *scriptedClient) recordedWindows() []callWindow {
 // The URL is left at its default because every test injects RefineClient.
 func enableRefine(t *testing.T) {
 	t.Helper()
-	config := newConfigSvc()
+	config := newConfigSvc(t)
 	if err := config.Set(ai.KeyRefineProvider, ai.ProviderOpenAI); err != nil {
 		t.Fatalf("set %s: %v", ai.KeyRefineProvider, err)
 	}
@@ -145,7 +146,7 @@ func frameCodes(t *testing.T, n int) []uint8 {
 // keeps all of them.
 func nFrameVideo(t *testing.T, svc *ai.Service, n int) *model.File {
 	t.Helper()
-	if err := newConfigSvc().Set(ai.KeyMaxFrames, "200"); err != nil {
+	if err := newConfigSvc(t).Set(ai.KeyMaxFrames, "200"); err != nil {
 		t.Fatalf("set %s: %v", ai.KeyMaxFrames, err)
 	}
 	frames := make([][]byte, 0, n)
@@ -160,7 +161,7 @@ func nFrameVideo(t *testing.T, svc *ai.Service, n int) *model.File {
 // the state a re-refine task reads.
 func seedSourceFrames(t *testing.T, taskID, fileID uint, raws ...string) {
 	t.Helper()
-	repo := repoAI.NewRepository(testDB)
+	repo := repoAI.NewRepository(dbOf(t))
 	for i, raw := range raws {
 		output := &model.AIFrameOutput{TaskID: taskID, FileID: fileID, FrameIndex: i + 1, RawText: raw}
 		if err := repo.CreateFrameOutput(output); err != nil {
@@ -173,7 +174,7 @@ func seedSourceFrames(t *testing.T, taskID, fileID uint, raws ...string) {
 func seedRefineTask(t *testing.T, fileID, sourceTaskID uint) *model.AITask {
 	t.Helper()
 	task := &model.AITask{FileID: fileID, Status: ai.TaskQueued, SourceTaskID: sourceTaskID}
-	if err := repoAI.NewRepository(testDB).CreateTask(task); err != nil {
+	if err := repoAI.NewRepository(dbOf(t)).CreateTask(task); err != nil {
 		t.Fatalf("seed refine task: %v", err)
 	}
 	return task
@@ -181,7 +182,7 @@ func seedRefineTask(t *testing.T, fileID, sourceTaskID uint) *model.AITask {
 
 func frameOutputsOf(t *testing.T, taskID uint) []model.AIFrameOutput {
 	t.Helper()
-	outputs, err := repoAI.NewRepository(testDB).ListFrameOutputs(taskID)
+	outputs, err := repoAI.NewRepository(dbOf(t)).ListFrameOutputs(taskID)
 	if err != nil {
 		t.Fatalf("list frame outputs: %v", err)
 	}
@@ -201,7 +202,7 @@ func TestRecognize_OffModeRegression(t *testing.T) {
 
 	const malformed = "这不是 JSON"
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
 		imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)),
@@ -263,7 +264,7 @@ func TestRecognize_OnModeFreePromptAndRefine(t *testing.T) {
 
 	const freeText = "画面里有一只橘色的猫躺在沙滩上, 背景是海浪。"
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
 		imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)),
@@ -285,7 +286,7 @@ func TestRecognize_OnModeFreePromptAndRefine(t *testing.T) {
 	if got := vision.callCount(); got != 2 {
 		t.Errorf("识图被调用 %d 次, want 2 (逐帧各一次)", got)
 	}
-	if got := vision.recordedImageCounts(); !sameCounts(got, []int{1, 1}) {
+	if got := vision.recordedImageCounts(); !slices.Equal(got, []int{1, 1}) {
 		t.Errorf("识图各次调用的图片数 = %v, want 每帧各 1 张", got)
 	}
 	// 自由描述提示词不夹带输出契约, 也不夹带标签库: 用种子分类名当标签库探针。
@@ -301,7 +302,7 @@ func TestRecognize_OnModeFreePromptAndRefine(t *testing.T) {
 	if got := refine.callCount(); got != 1 {
 		t.Fatalf("整理被调用 %d 次, want 1 (两帧一批)", got)
 	}
-	if got := refine.recordedImageCounts(); !sameCounts(got, []int{0}) {
+	if got := refine.recordedImageCounts(); !slices.Equal(got, []int{0}) {
 		t.Errorf("整理调用的图片数 = %v, want 纯文本调用 (0 张)", got)
 	}
 	prompt := refine.recordedPrompts()[0]
@@ -354,7 +355,7 @@ func TestRefineBatched_PromptLibraryErrorDoesNotLeavePending(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
 		imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)),
@@ -368,7 +369,7 @@ func TestRefineBatched_PromptLibraryErrorDoesNotLeavePending(t *testing.T) {
 	}
 	// Stage one uses the free prompt, so it still produces raw text; the library
 	// read at stage two's head is what fails.
-	if err := testDB.Migrator().DropTable(&model.Tag{}); err != nil {
+	if err := dbOf(t).Migrator().DropTable(&model.Tag{}); err != nil {
 		t.Fatalf("drop tags table: %v", err)
 	}
 
@@ -390,20 +391,6 @@ func TestRefineBatched_PromptLibraryErrorDoesNotLeavePending(t *testing.T) {
 	}
 }
 
-// sameCounts compares a recorded per-call image-count sequence positionally:
-// the worker is serial, so the fake's record order is exact.
-func sameCounts(got, want []int) bool {
-	if len(got) != len(want) {
-		return false
-	}
-	for i := range got {
-		if got[i] != want[i] {
-			return false
-		}
-	}
-	return true
-}
-
 // TestRecognize_OnModeChunking pins the batching: 25 stored frames become two
 // refine calls (20 + 5), each prompt carries exactly its own batch's frame
 // texts, and the cross-batch merge dedupes the shared tag into one suggestion.
@@ -415,7 +402,7 @@ func TestRecognize_OnModeChunking(t *testing.T) {
 
 	const visionRaw = "一批互异帧的自由观察记录。"
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	movie := nFrameVideo(t, svc, 25)
 	vision := &scriptedClient{fallback: visionRaw}
@@ -458,7 +445,7 @@ func TestRecognize_OnModeChunking(t *testing.T) {
 		names = append(names, item.TagName)
 	}
 	want := []string{"A0", "A1", "A2"}
-	sortStrings(names)
+	slices.Sort(names)
 	if !equalNames(names, want) {
 		t.Errorf("建议标签 = %v, want %v", names, want)
 	}
@@ -469,15 +456,6 @@ func TestRecognize_OnModeChunking(t *testing.T) {
 	}
 	if task.RefineStatus != ai.RefineDone {
 		t.Errorf("RefineStatus = %q, want %q", task.RefineStatus, ai.RefineDone)
-	}
-}
-
-// sortStrings is the tiny helper the multiset-free ordering assertion needs.
-func sortStrings(names []string) {
-	for i := 1; i < len(names); i++ {
-		for j := i; j > 0 && names[j] < names[j-1]; j-- {
-			names[j], names[j-1] = names[j-1], names[j]
-		}
 	}
 }
 
@@ -492,7 +470,7 @@ func TestRecognize_OnModeChunkPartialFailure(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	movie := nFrameVideo(t, svc, 30)
 	refine := &scriptedClient{
@@ -536,7 +514,7 @@ func TestRecognize_OnModeAllChunksFail(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	movie := nFrameVideo(t, svc, 25)
 	svc.Client = &scriptedClient{fallback: "自由观察记录。"}
@@ -578,7 +556,7 @@ func TestRecognize_OnModeRefineModelClearedAtExecution(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	movie := nFrameVideo(t, svc, 2)
 	vision := &scriptedClient{fallback: "自由观察记录。"}
@@ -590,7 +568,7 @@ func TestRecognize_OnModeRefineModelClearedAtExecution(t *testing.T) {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
 	// 入队之后、worker 认领之前清空整理模型名(端点保持开启)。
-	if err := newConfigSvc().Set(ai.KeyRefineOpenAIModel, ""); err != nil {
+	if err := newConfigSvc(t).Set(ai.KeyRefineOpenAIModel, ""); err != nil {
 		t.Fatalf("clear %s: %v", ai.KeyRefineOpenAIModel, err)
 	}
 
@@ -629,12 +607,12 @@ func TestRecognize_RefineTaskSkipsVision(t *testing.T) {
 
 	file := seedFile(t, "a.jpg")
 	source := seedTask(t, file.FileID, ai.TaskDone)
-	if err := repoAI.NewRepository(testDB).UpdateTask(source).SetFrameCount(7).Exec(); err != nil {
+	if err := repoAI.NewRepository(dbOf(t)).UpdateTask(source).SetFrameCount(7).Exec(); err != nil {
 		t.Fatalf("seed source frame count: %v", err)
 	}
 	seedSourceFrames(t, source.TaskID, file.FileID, "第 1 帧的自由原文", "第 2 帧的自由原文")
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	vision := &scriptedClient{fallback: matchedJSON}
 	svc.Client = vision
@@ -690,7 +668,7 @@ func TestRecognize_RefineTaskDerivesFrameCount(t *testing.T) {
 	source := seedTask(t, file.FileID, ai.TaskDone)
 	seedSourceFrames(t, source.TaskID, file.FileID, "第 1 帧", "第 2 帧", "第 3 帧")
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
 
@@ -719,7 +697,7 @@ func TestRecognize_RefineTaskSourceGone(t *testing.T) {
 
 	file := seedFile(t, "a.jpg")
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	svc.Client = &scriptedClient{fallback: matchedJSON}
 	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
@@ -755,7 +733,7 @@ func TestRecognize_RefineTaskEndpointOffAtExecution(t *testing.T) {
 	source := seedTask(t, file.FileID, ai.TaskDone)
 	seedSourceFrames(t, source.TaskID, file.FileID, "第 1 帧的自由原文")
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	svc.Client = &scriptedClient{fallback: matchedJSON}
 	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
@@ -763,7 +741,7 @@ func TestRecognize_RefineTaskEndpointOffAtExecution(t *testing.T) {
 	task := seedRefineTask(t, file.FileID, source.TaskID)
 
 	// 建任务之后、执行之前把整理端点切回 off。
-	if err := newConfigSvc().Set(ai.KeyRefineProvider, ai.RefineOff); err != nil {
+	if err := newConfigSvc(t).Set(ai.KeyRefineProvider, ai.RefineOff); err != nil {
 		t.Fatalf("set %s off: %v", ai.KeyRefineProvider, err)
 	}
 
@@ -793,7 +771,7 @@ func TestRefineTask_Guards(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 
 	if err := svc.RefineTask(999999); !errors.Is(err, serr.NotFound) {
@@ -820,7 +798,7 @@ func TestRefineTask_Guards(t *testing.T) {
 
 	goneFile := seedFile(t, "g.jpg")
 	gone := seedRefineTask(t, goneFile.FileID, 999998)
-	if err := repoAI.NewRepository(testDB).UpdateTask(gone).SetStatus(ai.TaskDone).Exec(); err != nil {
+	if err := repoAI.NewRepository(dbOf(t)).UpdateTask(gone).SetStatus(ai.TaskDone).Exec(); err != nil {
 		t.Fatalf("mark refine task done: %v", err)
 	}
 	if err := svc.RefineTask(gone.TaskID); !errors.Is(err, serr.Conflict) {
@@ -892,7 +870,7 @@ func TestRefineTask_ReplacesPendingAndKeepsHistory(t *testing.T) {
 	seedSuggestions(t, source.TaskID, file.FileID, ai.ReviewPending, 2)
 	seedSuggestions(t, source.TaskID, file.FileID, ai.ReviewApproved, 1)
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	if err := svc.RefineTask(source.TaskID); err != nil {
 		t.Fatalf("RefineTask: %v", err)
 	}
@@ -937,11 +915,11 @@ func TestRefineTask_NormalizesSourceChain(t *testing.T) {
 	seedSourceFrames(t, vision.TaskID, file.FileID, "第 1 帧的自由原文")
 
 	first := seedRefineTask(t, file.FileID, vision.TaskID)
-	if err := repoAI.NewRepository(testDB).UpdateTask(first).SetStatus(ai.TaskDone).Exec(); err != nil {
+	if err := repoAI.NewRepository(dbOf(t)).UpdateTask(first).SetStatus(ai.TaskDone).Exec(); err != nil {
 		t.Fatalf("mark first refine task done: %v", err)
 	}
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	if err := svc.RefineTask(first.TaskID); err != nil {
 		t.Fatalf("RefineTask on a refine task: %v", err)
 	}
@@ -978,7 +956,7 @@ func TestRefineTask_ConcurrentClicks(t *testing.T) {
 	done := seedTask(t, file.FileID, ai.TaskDone)
 	seedSourceFrames(t, done.TaskID, file.FileID, "第 1 帧的自由原文")
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	const clicks = 2
 	start := make(chan struct{})
 	var wg sync.WaitGroup

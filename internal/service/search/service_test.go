@@ -2,49 +2,18 @@ package search_test
 
 import (
 	"errors"
-	"testing"
-
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
-	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
-	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
-	repoSearch "github.com/XingfenD/tag_file/internal/repository/search"
-	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
-	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
-	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
-	configSvc "github.com/XingfenD/tag_file/internal/service/config"
-	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/service/search"
 	"github.com/XingfenD/tag_file/internal/service/serr"
-	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/testdb"
-	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
+	"testing"
 )
 
-func newFileService(db *gorm.DB, tagS *tagSvc.Service) *fileSvc.Service {
-	fs, err := fileSvc.NewService(
-		repoFile.NewRepository(db),
-		tagS,
-		configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry()),
-		repoTagGroup.NewRepository(db),
-		"",
-		"",
-	)
-	if err != nil {
-		panic(err)
-	}
-	return fs
-}
-
 func newSearchService(db *gorm.DB) *search.Service {
-	tagS := newTagService(db)
-	return search.NewService(repoSearch.NewRepository(db), tagS, newFileService(db, tagS))
-}
-
-func newTagService(db *gorm.DB) *tagSvc.Service {
-	return tagSvc.NewService(repoTag.NewRepository(db), categorySvc.NewService(repoCategory.NewRepository(db)))
+	return app.New(db).Search
 }
 
 func setupSearchDB(t *testing.T) *search.Service {

@@ -1,6 +1,7 @@
 package file_test
 
 import (
+	"path"
 	"path/filepath"
 	"testing"
 
@@ -24,7 +25,7 @@ func seedFile(t *testing.T, path string, tagCnt int, done bool) *model.File {
 		TagCnt:   tagCnt,
 		TagDone:  done,
 	}
-	if err := wsDB.Create(f).Error; err != nil {
+	if err := graphOf(t).db.Create(f).Error; err != nil {
 		t.Fatal(err)
 	}
 	return f
@@ -172,7 +173,7 @@ func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 		{"doc/notes.tagfileunknownext", ".tagfileunknownext"},
 	}
 	for _, s := range seed {
-		if _, err := repo.Create().SetPath(s.path).SetName(leaf(s.path)).SetType(s.typ).Exec(); err != nil {
+		if _, err := repo.Create().SetPath(s.path).SetName(path.Base(s.path)).SetType(s.typ).Exec(); err != nil {
 			t.Fatalf("seed %s: %v", s.path, err)
 		}
 	}

@@ -89,7 +89,7 @@ func setScanExclude(t *testing.T, patterns ...string) {
 	if err != nil {
 		t.Fatalf("marshal patterns: %v", err)
 	}
-	if err := wsDB.Model(&model.Config{}).
+	if err := graphOf(t).db.Model(&model.Config{}).
 		Where("config_name = ?", "scan_exclude").
 		Update("config_value", string(data)).Error; err != nil {
 		t.Fatalf("update scan_exclude: %v", err)
@@ -186,7 +186,7 @@ func TestRenameFile_RejectsPathSeparators(t *testing.T) {
 	}
 
 	var got model.File
-	if err := wsDB.First(&got, f.FileID).Error; err != nil {
+	if err := graphOf(t).db.First(&got, f.FileID).Error; err != nil {
 		t.Fatalf("reload file: %v", err)
 	}
 	if got.FilePath != "a.txt" || got.FileName != "a.txt" {

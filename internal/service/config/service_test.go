@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
-	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
@@ -31,7 +31,7 @@ func newTestService(t *testing.T) (*configSvc.Service, *gorm.DB) {
 func newTestServiceWith(t *testing.T, extra ...configschema.ConfigBlockDescriptor) (*configSvc.Service, *gorm.DB) {
 	t.Helper()
 	db := testdb.New(t)
-	return configSvc.NewService(repoConfig.NewRepository(db), testRegistry(extra...)), db
+	return app.New(db, app.WithSchemaBlocks(extra...)).Config, db
 }
 
 func rowExists(t *testing.T, db *gorm.DB, key string) bool {

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
@@ -62,13 +63,15 @@ func TestFileServiceUsesInjectedWorkspace(t *testing.T) {
 	}
 }
 
-// wsApp is the service graph setupWorkspace wires over the workspace's own
-// database, the same way both binaries wire theirs.
-var wsApp *app.App
+// setupWorkspace registers the service graph and its database handle for the
+// current test; graphOf walks the subtest name toward its nearest ancestor to
+// read them back, so no test sees another test's state.
+type wsGraph struct {
+	app *app.App
+	db  *gorm.DB
+}
 
-// wsDB is the handle that graph was built on; tests seed and assert rows
-// directly because the App keeps its database private.
-var wsDB *gorm.DB
+var wsGraphs sync.Map
 
 // newTestApp builds one isolated graph and returns its database handle too.
 func newTestApp(t *testing.T) (*app.App, *gorm.DB) {
@@ -80,7 +83,7 @@ func newTestApp(t *testing.T) (*app.App, *gorm.DB) {
 // workspaceSvc returns the file service of that graph.
 func workspaceSvc(t *testing.T) *file.Service {
 	t.Helper()
-	return wsApp.File
+	return graphOf(t).app.File
 }
 
 // setupWorkspace turns a throwaway directory into the tagging workspace and
@@ -92,10 +95,28 @@ func setupWorkspace(t *testing.T) string {
 	ws := t.TempDir()
 	t.Chdir(ws)
 	db := testdb.New(t)
-	wsDB = db
-	wsApp = app.New(db)
-	wsApp.Boot(filepath.Join(t.TempDir(), "config_migrations"))
+	a := app.New(db)
+	a.Boot(filepath.Join(t.TempDir(), "config_migrations"))
+	g := &wsGraph{app: a, db: db}
+	wsGraphs.Store(t.Name(), g)
+	t.Cleanup(func() { wsGraphs.Delete(t.Name()) })
 	return ws
+}
+
+func graphOf(t *testing.T) *wsGraph {
+	t.Helper()
+	for name := t.Name(); name != ""; {
+		if v, ok := wsGraphs.Load(name); ok {
+			return v.(*wsGraph)
+		}
+		if i := strings.LastIndex(name, "/"); i >= 0 {
+			name = name[:i]
+		} else {
+			break
+		}
+	}
+	t.Fatal("no workspace graph for this test; call setupWorkspace first")
+	return nil
 }
 
 func touch(t *testing.T, rel string) {
@@ -112,7 +133,7 @@ func touch(t *testing.T, rel string) {
 func storedPaths(t *testing.T) []string {
 	t.Helper()
 	var paths []string
-	if err := wsDB.Model(&model.File{}).Order("file_path").Pluck("file_path", &paths).Error; err != nil {
+	if err := graphOf(t).db.Model(&model.File{}).Order("file_path").Pluck("file_path", &paths).Error; err != nil {
 		t.Fatalf("pluck paths: %v", err)
 	}
 	return paths
@@ -242,7 +263,7 @@ func TestExpandDirAppliesConfiguredScanExclude(t *testing.T) {
 	touch(t, "media/secret.jpg")
 	touch(t, "media/.hidden.jpg")
 
-	if err := wsApp.Config.Set("scan_exclude", `["^secret","^\\."]`); err != nil {
+	if err := graphOf(t).app.Config.Set("scan_exclude", `["^secret","^\\."]`); err != nil {
 		t.Fatalf("set scan_exclude: %v", err)
 	}
 

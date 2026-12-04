@@ -19,18 +19,18 @@ import (
 )
 
 // newTestEngine 每次建一座 fresh 库并装配全新服务图；测试之间不共享状态。
-func newTestEngine(t *testing.T) *gin.Engine {
+func newTestEngine(t *testing.T) (*gin.Engine, *gorm.DB) {
 	t.Helper()
-	testDB = testdb.New(t)
-	return newEngine(app.New(testDB))
+	db := testdb.New(t)
+	return newEngine(app.New(db)), db
 }
 
 // newTestEngineWithBlocks adds fixture blocks to the app's registry before
 // routing, so schema tests can exercise extra descriptors.
-func newTestEngineWithBlocks(t *testing.T, blocks ...configschema.ConfigBlockDescriptor) *gin.Engine {
+func newTestEngineWithBlocks(t *testing.T, blocks ...configschema.ConfigBlockDescriptor) (*gin.Engine, *gorm.DB) {
 	t.Helper()
-	testDB = testdb.New(t)
-	return newEngine(app.New(testDB, app.WithSchemaBlocks(blocks...)))
+	db := testdb.New(t)
+	return newEngine(app.New(db, app.WithSchemaBlocks(blocks...))), db
 }
 
 func newEngine(a *app.App) *gin.Engine {
@@ -39,10 +39,6 @@ func newEngine(a *app.App) *gin.Engine {
 	NewRouter(a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI).RegisterRoutes(r.Group("/api"))
 	return r
 }
-
-// testDB backs the engine built by the most recent newTestEngine call, so
-// seeding helpers reach the same database the handlers under test use.
-var testDB *gorm.DB
 
 func doRequest(t *testing.T, r *gin.Engine, method, target, body string) (int, map[string]any) {
 	t.Helper()
@@ -71,9 +67,8 @@ type fixture struct {
 }
 
 // 直接写库造数据，避免走 scan 触发 .tagfile/scan_state 落盘与 cwd 依赖。
-func seedFixture(t *testing.T, path string) fixture {
+func seedFixture(t *testing.T, db *gorm.DB, path string) fixture {
 	t.Helper()
-	db := testDB
 	cat := model.TagCategory{CategoryName: "类型"}
 	mustCreate(t, db, &cat)
 	tag := model.Tag{CategoryID: cat.CategoryID, TagName: "tmp"}
@@ -106,18 +101,18 @@ func TestComputePaginationEmptyTotal(t *testing.T) {
 // The home console asks for one small aggregate instead of pulling the whole
 // file tree and counting it in the browser.
 func TestStatsReportsConsoleCounts(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.txt")
 	done := model.File{FilePath: "b.txt", FileName: "b.txt", FileSize: 1, FileType: "text/plain", TagDone: true}
-	mustCreate(t, testDB, &done)
+	mustCreate(t, db, &done)
 
-	mustCreate(t, testDB, &model.Config{ConfigName: "test_config", ConfigValue: "v"})
+	mustCreate(t, db, &model.Config{ConfigName: "test_config", ConfigValue: "v"})
 
 	task := model.AITask{FileID: done.FileID, Status: "running"}
-	mustCreate(t, testDB, &task)
-	mustCreate(t, testDB, &model.AITask{FileID: done.FileID, Status: "done"})
+	mustCreate(t, db, &task)
+	mustCreate(t, db, &model.AITask{FileID: done.FileID, Status: "done"})
 	for _, status := range []string{"pending", "pending", "approved"} {
-		mustCreate(t, testDB, &model.AISuggestion{
+		mustCreate(t, db, &model.AISuggestion{
 			TaskID: task.TaskID, FileID: done.FileID,
 			CategoryName: "类型", TagName: "t", ReviewStatus: status,
 		})
@@ -150,8 +145,8 @@ func TestStatsReportsConsoleCounts(t *testing.T) {
 // Client mistakes and missing resources keep their status: only an unexpected
 // failure is a 500.
 func TestServiceFailuresUseTheirOwnStatusClass(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.txt")
 
 	cases := []struct {
 		name   string
@@ -185,8 +180,8 @@ func TestServiceFailuresUseTheirOwnStatusClass(t *testing.T) {
 // TestHandleSearchReturnsTagDone pins that the search response carries the
 // file's completion flag: clients render it without a second detail request.
 func TestHandleSearchReturnsTagDone(t *testing.T) {
-	r := newTestEngine(t)
-	mustCreate(t, testDB, &model.File{
+	r, db := newTestEngine(t)
+	mustCreate(t, db, &model.File{
 		FilePath: "a.jpg", FileName: "a.jpg", FileSize: 1, FileType: "image/jpeg", TagDone: true,
 	})
 
@@ -209,8 +204,8 @@ func TestHandleSearchReturnsTagDone(t *testing.T) {
 
 // The search page renders tag paths only; each tag entry must carry the path.
 func TestHandleSearchTagsCarryOnlyPaths(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.jpg")
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.jpg")
 
 	query := `{"logic":"and","conditions":[{"type":"filename","op":"contains","value":"a"}]}`
 	code, out := doRequest(t, r, "POST", "/api/search", "query="+url.QueryEscape(query))

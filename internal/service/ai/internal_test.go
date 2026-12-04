@@ -150,8 +150,8 @@ func TestMergeRawTags(t *testing.T) {
 // AddTag + AddTagValue), 让提取前后的 BuildPrompt 输出与整理提示词都落在同一份数据上。
 func seedRefineLibrary(t *testing.T) {
 	t.Helper()
-	catSvc := newPromptCategorySvc()
-	tagService := newPromptTagSvc()
+	catSvc := newPromptCategorySvc(t)
+	tagService := newPromptTagSvc(t)
 	if _, err := catSvc.AddCategory("场景内容", ""); err != nil {
 		t.Fatalf("add category 场景内容: %v", err)
 	}
@@ -178,7 +178,7 @@ func TestBuildPromptExcludesRefineWording(t *testing.T) {
 	setupTagLibraryDB(t)
 	seedRefineLibrary(t)
 
-	prompt, err := newPromptSvc().BuildPrompt()
+	prompt, err := newPromptSvc(t).BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
@@ -200,7 +200,7 @@ func TestFormatRefinePrompt(t *testing.T) {
 		{FrameIndex: 5, RawText: "日落时分的海滩, 远处有一艘船。"},
 	}
 
-	library, err := newPromptSvc().renderPromptLibrary()
+	library, err := newPromptSvc(t).renderPromptLibrary()
 	if err != nil {
 		t.Fatalf("renderPromptLibrary: %v", err)
 	}

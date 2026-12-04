@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"unicode/utf8"
 
@@ -26,27 +27,46 @@ import (
 // These tests run in the in-package test package because TestMatchTag calls the
 // unexported s.matchTag; Go cannot reach an unexported method from ai_test.
 
-// promptTestDB is the database of the most recent setupTagLibraryDB; these tests
-// never run in parallel.
-var promptTestDB *gorm.DB
+// promptDBs maps the current test name to the database setupTagLibraryDB
+// registered, so in-package helpers that only carry *testing.T resolve their
+// own fixture instead of sharing one mutable package handle.
+var promptDBs sync.Map
 
 func setupTagLibraryDB(t *testing.T) {
 	t.Helper()
-	promptTestDB = testdb.New(t)
+	db := testdb.New(t)
+	promptDBs.Store(t.Name(), db)
+	t.Cleanup(func() { promptDBs.Delete(t.Name()) })
 }
 
-func newPromptCategorySvc() *categorySvc.Service {
-	return categorySvc.NewService(repoCategory.NewRepository(promptTestDB))
+func promptDBOf(t *testing.T) *gorm.DB {
+	t.Helper()
+	for name := t.Name(); name != ""; {
+		if v, ok := promptDBs.Load(name); ok {
+			return v.(*gorm.DB)
+		}
+		if i := strings.LastIndex(name, "/"); i >= 0 {
+			name = name[:i]
+		} else {
+			break
+		}
+	}
+	t.Fatal("no fixture database for this test; call setupTagLibraryDB first")
+	return nil
 }
 
-func newPromptTagSvc() *tagSvc.Service {
-	return tagSvc.NewService(repoTag.NewRepository(promptTestDB), newPromptCategorySvc())
+func newPromptCategorySvc(t *testing.T) *categorySvc.Service {
+	return categorySvc.NewService(repoCategory.NewRepository(promptDBOf(t)))
 }
 
-func mustFileSvc(db *gorm.DB, configS *configSvc.Service) *fileSvc.Service {
+func newPromptTagSvc(t *testing.T) *tagSvc.Service {
+	return tagSvc.NewService(repoTag.NewRepository(promptDBOf(t)), newPromptCategorySvc(t))
+}
+
+func mustFileSvc(t *testing.T, db *gorm.DB, configS *configSvc.Service) *fileSvc.Service {
 	fs, err := fileSvc.NewService(
 		repoFile.NewRepository(db),
-		newPromptTagSvc(),
+		newPromptTagSvc(t),
 		configS,
 		repoTagGroup.NewRepository(db),
 		"",
@@ -58,15 +78,15 @@ func mustFileSvc(db *gorm.DB, configS *configSvc.Service) *fileSvc.Service {
 	return fs
 }
 
-// newPromptSvc wires a fresh Service against promptTestDB.
-func newPromptSvc() *Service {
-	db := promptTestDB
+// newPromptSvc wires a fresh Service against promptDBOf(t).
+func newPromptSvc(t *testing.T) *Service {
+	db := promptDBOf(t)
 	configS := configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry(ConfigBlock()))
 	return NewService(
 		repoAI.NewRepository(db),
-		mustFileSvc(db, configS),
-		newPromptTagSvc(),
-		newPromptCategorySvc(),
+		mustFileSvc(t, db, configS),
+		newPromptTagSvc(t),
+		newPromptCategorySvc(t),
 		configS,
 	)
 }
@@ -77,8 +97,8 @@ const wantContract = `{"tags":[{"category":"<现有分类名>","tag":"<标签名
 func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 	setupTagLibraryDB(t)
 
-	catSvc := newPromptCategorySvc()
-	tagService := newPromptTagSvc()
+	catSvc := newPromptCategorySvc(t)
+	tagService := newPromptTagSvc(t)
 	seed := func(category, name, parent string) {
 		t.Helper()
 		if _, err := tagService.AddTag(category, name, "", parent); err != nil {
@@ -98,7 +118,7 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 		t.Fatalf("add tag value: %v", err)
 	}
 
-	prompt, err := newPromptSvc().BuildPrompt()
+	prompt, err := newPromptSvc(t).BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
@@ -132,9 +152,9 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 func TestBuildPrompt_SameNameTagsKeepOwnPresets(t *testing.T) {
 	setupTagLibraryDB(t)
 
-	catSvc := newPromptCategorySvc()
-	tagService := newPromptTagSvc()
-	valueRepo := repoTag.NewRepository(promptTestDB)
+	catSvc := newPromptCategorySvc(t)
+	tagService := newPromptTagSvc(t)
+	valueRepo := repoTag.NewRepository(promptDBOf(t))
 	if _, err := catSvc.AddCategory("场景", ""); err != nil {
 		t.Fatalf("add category: %v", err)
 	}
@@ -151,7 +171,7 @@ func TestBuildPrompt_SameNameTagsKeepOwnPresets(t *testing.T) {
 		}
 	}
 
-	prompt, err := newPromptSvc().BuildPrompt()
+	prompt, err := newPromptSvc(t).BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
@@ -192,8 +212,8 @@ func lineContaining(t *testing.T, text string, needles ...string) string {
 func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 	setupTagLibraryDB(t)
 
-	catSvc := newPromptCategorySvc()
-	tagService := newPromptTagSvc()
+	catSvc := newPromptCategorySvc(t)
+	tagService := newPromptTagSvc(t)
 	if _, err := catSvc.AddCategory("深度", ""); err != nil {
 		t.Fatalf("add category: %v", err)
 	}
@@ -206,7 +226,7 @@ func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 		parent = name
 	}
 
-	prompt, err := newPromptSvc().BuildPrompt()
+	prompt, err := newPromptSvc(t).BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
@@ -225,7 +245,7 @@ func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 func TestBuildPrompt_EmptyLibraryStillCarriesContract(t *testing.T) {
 	setupTagLibraryDB(t)
 
-	prompt, err := newPromptSvc().BuildPrompt()
+	prompt, err := newPromptSvc(t).BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt on an empty library: %v", err)
 	}
@@ -440,8 +460,8 @@ func TestParseSuggestions_ClampsFieldsToColumnBudget(t *testing.T) {
 func TestMatchTag_HitsOnlyWithinCategory(t *testing.T) {
 	setupTagLibraryDB(t)
 
-	catSvc := newPromptCategorySvc()
-	tagService := newPromptTagSvc()
+	catSvc := newPromptCategorySvc(t)
+	tagService := newPromptTagSvc(t)
 	for _, name := range []string{"动物", "植物"} {
 		if _, err := catSvc.AddCategory(name, ""); err != nil {
 			t.Fatalf("add category %s: %v", name, err)
@@ -455,7 +475,7 @@ func TestMatchTag_HitsOnlyWithinCategory(t *testing.T) {
 		t.Fatalf("add tag 植物/树: %v", err)
 	}
 
-	library, err := newPromptSvc().loadTagLibrary()
+	library, err := newPromptSvc(t).loadTagLibrary()
 	if err != nil {
 		t.Fatalf("tagLibrary: %v", err)
 	}

@@ -1,17 +1,11 @@
 package taggroup_test
 
 import (
-	"context"
 	"fmt"
-	"strings"
-	"sync"
-	"testing"
-	"time"
-
 	"github.com/XingfenD/tag_file/internal/model"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 	"github.com/XingfenD/tag_file/internal/testdb"
-	gormLogger "gorm.io/gorm/logger"
+	"testing"
 )
 
 // seedGroupWithTwoValues builds one file whose default group carries the same
@@ -94,21 +88,6 @@ func TestFileTagValuesByFileGroup_KeepsValuesPerFileAndTag(t *testing.T) {
 	}
 }
 
-type insertSpy struct {
-	gormLogger.Interface
-	mu sync.Mutex
-	n  int
-}
-
-func (c *insertSpy) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
-	sql, _ := fc()
-	if strings.Contains(sql, "INSERT INTO `tag_groups`") {
-		c.mu.Lock()
-		c.n++
-		c.mu.Unlock()
-	}
-}
-
 // 大批量的组插入必须分批，超出一条语句的绑定变量上限就会整批失败。
 func TestCreateGroupsBatch_SplitsLargeInsert(t *testing.T) {
 	db := testdb.New(t)
@@ -119,10 +98,7 @@ func TestCreateGroupsBatch_SplitsLargeInsert(t *testing.T) {
 		groups = append(groups, model.TagGroup{FileID: 1, GroupName: fmt.Sprintf("g%d", i)})
 	}
 
-	spy := &insertSpy{Interface: gormLogger.Default.LogMode(gormLogger.Silent)}
-	previous := db.Logger
-	db.Logger = spy
-	t.Cleanup(func() { db.Logger = previous })
+	spy := testdb.WatchSQL(t, db, "INSERT INTO `tag_groups`")
 
 	if err := repo.CreateGroupsBatch(groups); err != nil {
 		t.Fatalf("CreateGroupsBatch: %v", err)
@@ -134,7 +110,7 @@ func TestCreateGroupsBatch_SplitsLargeInsert(t *testing.T) {
 	if count != 1200 {
 		t.Errorf("rows = %d, want 1200", count)
 	}
-	if spy.n < 2 {
-		t.Errorf("INSERT 语句 %d 条, want 分批 (>=2)", spy.n)
+	if spy.Count() < 2 {
+		t.Errorf("INSERT 语句 %d 条, want 分批 (>=2)", spy.Count())
 	}
 }

@@ -51,7 +51,7 @@ func TestConfigBlockInvariants(t *testing.T) {
 func TestConfigBlockProviderEnums(t *testing.T) {
 	setupTestDB(t)
 
-	cfg := newConfigSvc()
+	cfg := newConfigSvc(t)
 	for _, key := range []string{ai.KeyProvider, ai.KeyRefineProvider} {
 		if err := cfg.Set(key, "bogus"); err == nil {
 			t.Errorf("%s 接受了枚举外取值, oneof 未生效", key)
@@ -71,7 +71,7 @@ func TestConfigBlockProviderEnums(t *testing.T) {
 // escapes validation, so the fallback tests need a way to plant it.
 func seedRaw(t *testing.T, key, value string) {
 	t.Helper()
-	if err := testDB.Clauses(clause.OnConflict{
+	if err := dbOf(t).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "config_name"}},
 		DoUpdates: clause.AssignmentColumns([]string{"config_value"}),
 	}).Create(&model.Config{ConfigName: key, ConfigValue: value}).Error; err != nil {
@@ -82,7 +82,7 @@ func seedRaw(t *testing.T, key, value string) {
 func TestAISettings_DefaultsWhenUnset(t *testing.T) {
 	setupTestDB(t)
 
-	got := newAISvc().Settings()
+	got := newAISvc(t).Settings()
 	if got.OllamaURL != "http://127.0.0.1:11434" {
 		t.Fatalf("OllamaURL = %q, want default http://127.0.0.1:11434", got.OllamaURL)
 	}
@@ -119,18 +119,18 @@ func TestAISettings_ProviderFallsBackOnUnknown(t *testing.T) {
 
 	for _, raw := range []string{"bogus", "", "Ollama", "OPENAI"} {
 		seedRaw(t, ai.KeyProvider, raw)
-		if got := newAISvc().Settings().Provider; got != ai.ProviderOllama {
+		if got := newAISvc(t).Settings().Provider; got != ai.ProviderOllama {
 			t.Fatalf("Provider for wire %q = %q, want fallback ollama", raw, got)
 		}
 	}
 
 	// 合法值原样读出；经 Set 写入证明 oneof 注册表接线成立。
-	cfg := newConfigSvc()
+	cfg := newConfigSvc(t)
 	for _, p := range []string{ai.ProviderOpenAI, ai.ProviderAnthropic, ai.ProviderOllama} {
 		if err := cfg.Set(ai.KeyProvider, p); err != nil {
 			t.Fatalf("set ai_provider=%s: %v", p, err)
 		}
-		if got := newAISvc().Settings().Provider; got != p {
+		if got := newAISvc(t).Settings().Provider; got != p {
 			t.Fatalf("Provider = %q, want %q", got, p)
 		}
 	}
@@ -139,7 +139,7 @@ func TestAISettings_ProviderFallsBackOnUnknown(t *testing.T) {
 func TestAISettings_ReadsProviderCredentials(t *testing.T) {
 	setupTestDB(t)
 
-	cfg := newConfigSvc()
+	cfg := newConfigSvc(t)
 	set := func(key, value string) {
 		t.Helper()
 		if err := cfg.Set(key, value); err != nil {
@@ -151,7 +151,7 @@ func TestAISettings_ReadsProviderCredentials(t *testing.T) {
 	set(ai.KeyOpenAIModel, "qwen2.5-vl")
 	set(ai.KeyOpenAIAPIKey, "sk-local")
 
-	got := newAISvc().Settings()
+	got := newAISvc(t).Settings()
 	if got.Provider != ai.ProviderOpenAI || got.OpenAIURL != "http://127.0.0.1:8000/v1" ||
 		got.OpenAIModel != "qwen2.5-vl" || got.OpenAIAPIKey != "sk-local" {
 		t.Fatalf("Settings 未读出 openai 凭据: %+v", got)
@@ -161,7 +161,7 @@ func TestAISettings_ReadsProviderCredentials(t *testing.T) {
 func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 	setupTestDB(t)
 
-	cfgSvc := newConfigSvc()
+	cfgSvc := newConfigSvc(t)
 	set := func(key, value string) {
 		t.Helper()
 		if err := cfgSvc.Set(key, value); err != nil {
@@ -174,7 +174,7 @@ func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 	seedRaw(t, "ai_frame_diff_threshold", "not-a-number")
 	set("ollama_model", "qwen2.5vl:7b")
 
-	got := newAISvc().Settings()
+	got := newAISvc(t).Settings()
 
 	if got.MaxFrames != 25 {
 		t.Fatalf("MaxFrames = %d, want 25", got.MaxFrames)
@@ -198,7 +198,7 @@ func TestAISettings_LegacyDecimalWireFallsBackToDefault(t *testing.T) {
 
 	for _, raw := range []string{"0.5", "abc", "0"} {
 		seedRaw(t, "ai_frame_interval", raw)
-		if got := newAISvc().Settings().FrameInterval; got != 1 {
+		if got := newAISvc(t).Settings().FrameInterval; got != 1 {
 			t.Fatalf("FrameInterval for wire %q = %v, want fallback 1", raw, got)
 		}
 	}
@@ -211,7 +211,7 @@ func TestAISettings_RejectsNonPositiveNumbers(t *testing.T) {
 	seedRaw(t, "ai_frame_interval", "-1")
 	seedRaw(t, "ai_frame_diff_threshold", "0")
 
-	got := newAISvc().Settings()
+	got := newAISvc(t).Settings()
 
 	if got.MaxFrames != 10 {
 		t.Fatalf("MaxFrames = %d, want fallback 10 on non-positive value", got.MaxFrames)
@@ -232,7 +232,7 @@ func TestAISettings_RejectsNonPositiveNumbers(t *testing.T) {
 func TestAISettings_RejectsMaxFramesAboveBound(t *testing.T) {
 	setupTestDB(t)
 
-	cfgSvc := newConfigSvc()
+	cfgSvc := newConfigSvc(t)
 	set := func(key, value string) {
 		t.Helper()
 		if err := cfgSvc.Set(key, value); err != nil {
@@ -242,7 +242,7 @@ func TestAISettings_RejectsMaxFramesAboveBound(t *testing.T) {
 
 	for _, raw := range []string{"201", "100000"} {
 		seedRaw(t, "ai_max_frames", raw)
-		if got := newAISvc().Settings(); got.MaxFrames != 10 {
+		if got := newAISvc(t).Settings(); got.MaxFrames != 10 {
 			t.Fatalf("MaxFrames = %d for %q, want fallback 10 above the bound", got.MaxFrames, raw)
 		}
 	}
@@ -250,7 +250,7 @@ func TestAISettings_RejectsMaxFramesAboveBound(t *testing.T) {
 	// The bound is inclusive.
 	set("ai_max_frames", "200")
 
-	if got := newAISvc().Settings(); got.MaxFrames != 200 {
+	if got := newAISvc(t).Settings(); got.MaxFrames != 200 {
 		t.Fatalf("MaxFrames = %d, want 200 (the bound is inclusive)", got.MaxFrames)
 	}
 }
@@ -260,7 +260,7 @@ func TestAISettings_RejectsMaxFramesAboveBound(t *testing.T) {
 func TestSettings_RefineDefaults(t *testing.T) {
 	setupTestDB(t)
 
-	got := newAISvc().Settings()
+	got := newAISvc(t).Settings()
 
 	if got.Provider != ai.ProviderOllama {
 		t.Fatalf("Provider = %q, want default ollama (识图组不受新增枚举影响)", got.Provider)
@@ -291,18 +291,18 @@ func TestSettings_RefineProviderFallback(t *testing.T) {
 
 	for _, raw := range []string{"bogus", "", "Off", "OPENAI"} {
 		seedRaw(t, ai.KeyRefineProvider, raw)
-		if got := newAISvc().Settings().RefineProvider; got != ai.RefineOff {
+		if got := newAISvc(t).Settings().RefineProvider; got != ai.RefineOff {
 			t.Fatalf("RefineProvider for wire %q = %q, want fallback off", raw, got)
 		}
 	}
 
 	// 合法值原样读出；经 Set 写入证明 oneof 注册表接线成立。
-	cfg := newConfigSvc()
+	cfg := newConfigSvc(t)
 	for _, p := range []string{ai.RefineOff, ai.ProviderOllama, ai.ProviderOpenAI, ai.ProviderAnthropic} {
 		if err := cfg.Set(ai.KeyRefineProvider, p); err != nil {
 			t.Fatalf("set ai_refine_provider=%s: %v", p, err)
 		}
-		if got := newAISvc().Settings().RefineProvider; got != p {
+		if got := newAISvc(t).Settings().RefineProvider; got != p {
 			t.Fatalf("RefineProvider = %q, want %q", got, p)
 		}
 	}
@@ -313,7 +313,7 @@ func TestSettings_RefineProviderFallback(t *testing.T) {
 func TestSettings_RefineCredentialsAreIndependent(t *testing.T) {
 	setupTestDB(t)
 
-	cfg := newConfigSvc()
+	cfg := newConfigSvc(t)
 	set := func(key, value string) {
 		t.Helper()
 		if err := cfg.Set(key, value); err != nil {
@@ -327,7 +327,7 @@ func TestSettings_RefineCredentialsAreIndependent(t *testing.T) {
 	set(ai.KeyOpenAIURL, "http://127.0.0.1:8000/v1")
 	set(ai.KeyOpenAIModel, "qwen2.5-vl")
 
-	got := newAISvc().Settings()
+	got := newAISvc(t).Settings()
 	if got.RefineOpenAIURL != "http://127.0.0.1:8001/v1" || got.RefineOpenAIModel != "qwen3-max" ||
 		got.RefineOpenAIAPIKey != "sk-refine" {
 		t.Fatalf("Settings 未读出整理端点凭据: %+v", got)
@@ -344,7 +344,7 @@ func TestSettings_RefineCredentialsAreIndependent(t *testing.T) {
 func TestAISettings_RejectsDiffThresholdAboveBound(t *testing.T) {
 	setupTestDB(t)
 
-	cfgSvc := newConfigSvc()
+	cfgSvc := newConfigSvc(t)
 	set := func(key, value string) {
 		t.Helper()
 		if err := cfgSvc.Set(key, value); err != nil {
@@ -354,7 +354,7 @@ func TestAISettings_RejectsDiffThresholdAboveBound(t *testing.T) {
 
 	for _, raw := range []string{"65", "1000"} {
 		seedRaw(t, "ai_frame_diff_threshold", raw)
-		if got := newAISvc().Settings(); got.DiffThreshold != 10 {
+		if got := newAISvc(t).Settings(); got.DiffThreshold != 10 {
 			t.Fatalf("DiffThreshold = %d for %q, want fallback 10 above the 64-bit bound", got.DiffThreshold, raw)
 		}
 	}
@@ -362,7 +362,7 @@ func TestAISettings_RejectsDiffThresholdAboveBound(t *testing.T) {
 	// The bound is inclusive: 64 is the largest distance two hashes can differ by.
 	set("ai_frame_diff_threshold", "64")
 
-	if got := newAISvc().Settings(); got.DiffThreshold != 64 {
+	if got := newAISvc(t).Settings(); got.DiffThreshold != 64 {
 		t.Fatalf("DiffThreshold = %d, want 64 (the bound is inclusive)", got.DiffThreshold)
 	}
 }
@@ -372,10 +372,10 @@ func TestSettings_SingleBatchQuery(t *testing.T) {
 
 	queries := 0
 	const cb = "test:count_settings_queries"
-	testDB.Callback().Query().Before("gorm:query").Register(cb, func(*gorm.DB) { queries++ })
-	t.Cleanup(func() { testDB.Callback().Query().Remove(cb) })
+	dbOf(t).Callback().Query().Before("gorm:query").Register(cb, func(*gorm.DB) { queries++ })
+	t.Cleanup(func() { dbOf(t).Callback().Query().Remove(cb) })
 
-	got := newAISvc().Settings()
+	got := newAISvc(t).Settings()
 	if got.Provider != ai.ProviderOllama {
 		t.Fatalf("Provider = %q, want the ollama default", got.Provider)
 	}

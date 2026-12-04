@@ -10,8 +10,8 @@ import (
 // The tag list is addressed by category_id on the wire; resolving it to a name
 // and back to an id inside the service is two lookups for one key.
 func TestAddTagStillRejectsDuplicateRoot(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.txt")
 
 	code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=tmp&description=")
 	if code != 409 || out["ok"] != false {
@@ -25,14 +25,14 @@ func TestAddTagStillRejectsDuplicateRoot(t *testing.T) {
 // all=1 returns the whole list in one response, which is what the autocomplete
 // needs; the default page stays capped.
 func TestListTagsAllReturnsEveryRow(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.txt")
 	var cat model.TagCategory
-	if err := testDB.First(&cat).Error; err != nil {
+	if err := db.First(&cat).Error; err != nil {
 		t.Fatalf("load category: %v", err)
 	}
 	for i := 0; i < 11; i++ {
-		mustCreate(t, testDB, &model.Tag{CategoryID: cat.CategoryID, TagName: "t" + string(rune('a'+i))})
+		mustCreate(t, db, &model.Tag{CategoryID: cat.CategoryID, TagName: "t" + string(rune('a'+i))})
 	}
 
 	_, paged := doRequest(t, r, "GET", "/api/tags?view=flat", "")
@@ -59,8 +59,8 @@ func pagedItems(out map[string]any) ([]any, bool) {
 // The flat tag list carries description and category so table inline editing
 // and autocomplete do not need per-row lookups.
 func TestListTagsFlatIncludesDescription(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.txt")
 	if code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=described&description=%E8%AF%B4%E6%98%8E"); code != 200 || out["ok"] != true {
 		t.Fatalf("add tag: %d %v", code, out)
 	}
@@ -85,8 +85,8 @@ func TestListTagsFlatIncludesDescription(t *testing.T) {
 // An omitted parent_tag_name keeps the current parent; an explicitly empty one
 // promotes the tag to a root. The tree response carries the description too.
 func TestUpdateTag_ClearsParentOnEmptyFormValue(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.txt")
 
 	if code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=parent&description=父"); code != 200 {
 		t.Fatalf("add parent: %d %v", code, out)
@@ -95,7 +95,7 @@ func TestUpdateTag_ClearsParentOnEmptyFormValue(t *testing.T) {
 		t.Fatalf("add child: %d %v", code, out)
 	}
 	var child model.Tag
-	if err := testDB.Where("tag_name = ?", "child").First(&child).Error; err != nil {
+	if err := db.Where("tag_name = ?", "child").First(&child).Error; err != nil {
 		t.Fatalf("load child: %v", err)
 	}
 	if child.ParentID == nil {
@@ -106,7 +106,7 @@ func TestUpdateTag_ClearsParentOnEmptyFormValue(t *testing.T) {
 	if code, out := doRequest(t, r, "PUT", fmt.Sprintf("/api/tags/%d", child.TagID), "tag_name=child&description=子"); code != 200 {
 		t.Fatalf("update without parent: %d %v", code, out)
 	}
-	if err := testDB.First(&child, child.TagID).Error; err != nil {
+	if err := db.First(&child, child.TagID).Error; err != nil {
 		t.Fatal(err)
 	}
 	if child.ParentID == nil {
@@ -117,7 +117,7 @@ func TestUpdateTag_ClearsParentOnEmptyFormValue(t *testing.T) {
 	if code, out := doRequest(t, r, "PUT", fmt.Sprintf("/api/tags/%d", child.TagID), "tag_name=child&description=子&parent_tag_name="); code != 200 {
 		t.Fatalf("update with empty parent: %d %v", code, out)
 	}
-	if err := testDB.First(&child, child.TagID).Error; err != nil {
+	if err := db.First(&child, child.TagID).Error; err != nil {
 		t.Fatal(err)
 	}
 	if child.ParentID != nil {

@@ -1,17 +1,11 @@
 package config_test
 
 import (
-	"context"
-	"strings"
-	"sync"
-	"testing"
-	"time"
-
 	"github.com/XingfenD/tag_file/internal/model"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"gorm.io/gorm"
-	gormLogger "gorm.io/gorm/logger"
+	"testing"
 )
 
 func valueOf(t *testing.T, db *gorm.DB, key string) string {
@@ -23,28 +17,9 @@ func valueOf(t *testing.T, db *gorm.DB, key string) string {
 	return cfg.ConfigValue
 }
 
-type insertCounter struct {
-	gormLogger.Interface
-	mu sync.Mutex
-	n  int
-}
-
-func (c *insertCounter) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
-	sql, _ := fc()
-	if strings.Contains(sql, "INSERT INTO `config`") {
-		c.mu.Lock()
-		c.n++
-		c.mu.Unlock()
-	}
-}
-
-func countInserts(t *testing.T, db *gorm.DB) *insertCounter {
+func countInserts(t *testing.T, db *gorm.DB) *testdb.SQLWatch {
 	t.Helper()
-	counter := &insertCounter{Interface: gormLogger.Default.LogMode(gormLogger.Silent)}
-	previous := db.Logger
-	db.Logger = counter
-	t.Cleanup(func() { db.Logger = previous })
-	return counter
+	return testdb.WatchSQL(t, db, "INSERT INTO `config`")
 }
 
 func TestSetMany_UpsertsEveryRowInOneStatement(t *testing.T) {
@@ -60,8 +35,8 @@ func TestSetMany_UpsertsEveryRowInOneStatement(t *testing.T) {
 	if err := repo.SetMany(map[string]string{"a": "1", "b": "2", "c": "3"}); err != nil {
 		t.Fatalf("SetMany: %v", err)
 	}
-	if inserts.n != 1 {
-		t.Errorf("INSERT 语句 %d 条, want 1", inserts.n)
+	if inserts.Count() != 1 {
+		t.Errorf("INSERT 语句 %d 条, want 1", inserts.Count())
 	}
 
 	var count int64
@@ -94,8 +69,8 @@ func TestSeedMissing_InsertsOnlyMissingInOneStatement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SeedMissing: %v", err)
 	}
-	if inserts.n != 1 {
-		t.Errorf("INSERT 语句 %d 条, want 1", inserts.n)
+	if inserts.Count() != 1 {
+		t.Errorf("INSERT 语句 %d 条, want 1", inserts.Count())
 	}
 
 	if got := valueOf(t, db, "a"); got != "keep" {

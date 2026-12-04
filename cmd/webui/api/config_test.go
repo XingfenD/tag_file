@@ -76,10 +76,10 @@ func failureMap(out map[string]any) map[string]string {
 }
 
 // dbConfigValue 直接读库，返回 (value, found)。
-func dbConfigValue(t *testing.T, key string) (string, bool) {
+func dbConfigValue(t *testing.T, db *gorm.DB, key string) (string, bool) {
 	t.Helper()
 	var cfg model.Config
-	err := testDB.Where("config_name = ?", key).First(&cfg).Error
+	err := db.Where("config_name = ?", key).First(&cfg).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return "", false
 	}
@@ -90,7 +90,7 @@ func dbConfigValue(t *testing.T, key string) (string, bool) {
 }
 
 func TestConfigSchemaShapeAndValues(t *testing.T) {
-	r := newTestEngine(t)
+	r, _ := newTestEngine(t)
 
 	code, out := doRequest(t, r, "GET", "/api/config/schema", "")
 	if code != 200 || out["ok"] != true {
@@ -198,10 +198,10 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 }
 
 func TestConfigSchemaMarksInvalidStored(t *testing.T) {
-	r := newTestEngine(t)
+	r, db := newTestEngine(t)
 
 	// 绕过服务校验，直接落一条非法存量值。
-	if err := testDB.Create(&model.Config{
+	if err := db.Create(&model.Config{
 		ConfigName:  "ollama_url",
 		ConfigValue: "no-scheme",
 	}).Error; err != nil {
@@ -229,7 +229,7 @@ func TestConfigSchemaMarksInvalidStored(t *testing.T) {
 }
 
 func TestConfigSchemaRuleCopy(t *testing.T) {
-	r := newTestEngine(t)
+	r, _ := newTestEngine(t)
 
 	_, out := doRequest(t, r, "GET", "/api/config/schema", "")
 	scan, ok := findBlock(listOf(out, "blocks"), "scan")
@@ -262,7 +262,7 @@ func TestConfigSchemaRuleCopy(t *testing.T) {
 }
 
 func TestSetGroupEndpointStrict(t *testing.T) {
-	r := newTestEngine(t)
+	r, db := newTestEngine(t)
 
 	invalidBody := "group=ai&ollama_url=http://127.0.0.1:11434&ollama_model=&ai_frame_interval=1&ai_frame_diff_threshold=10&ai_max_frames=201"
 	code, out := doRequest(t, r, "POST", "/api/config/group", invalidBody)
@@ -273,7 +273,7 @@ func TestSetGroupEndpointStrict(t *testing.T) {
 	if _, ok := fails["ai_max_frames"]; !ok {
 		t.Fatalf("failures missing ai_max_frames: %v", fails)
 	}
-	if _, found := dbConfigValue(t, "ollama_url"); found {
+	if _, found := dbConfigValue(t, db, "ollama_url"); found {
 		t.Fatal("ollama_url was written despite validation failure")
 	}
 
@@ -303,7 +303,7 @@ func TestSetGroupEndpointStrict(t *testing.T) {
 }
 
 func TestSetGroupRejectsRE2InvalidRegex(t *testing.T) {
-	r := newTestEngine(t)
+	r, _ := newTestEngine(t)
 
 	// JS 合法、Go RE2 非法的前瞻断言。
 	body := `group=scan&scan_exclude=["(?=a)"]`
@@ -336,9 +336,9 @@ func TestListConfigMasksSecret(t *testing.T) {
 			},
 		},
 	}
-	r := newTestEngineWithBlocks(t, block)
+	r, db := newTestEngineWithBlocks(t, block)
 
-	if err := testDB.Create(&model.Config{
+	if err := db.Create(&model.Config{
 		ConfigName:  "testsecret_key",
 		ConfigValue: "sk-1",
 	}).Error; err != nil {
@@ -393,7 +393,7 @@ func TestConfigSchemaMasksSecretDefault(t *testing.T) {
 		},
 	}
 
-	r := newTestEngineWithBlocks(t, block)
+	r, _ := newTestEngineWithBlocks(t, block)
 
 	// 原始响应体任何位置都不得出现默认值字符串。
 	w := httptest.NewRecorder()
@@ -461,7 +461,7 @@ func doMultipartRequest(t *testing.T, r *gin.Engine, method, target string, fiel
 }
 
 func TestSetGroupAcceptsMultipartForm(t *testing.T) {
-	r := newTestEngine(t)
+	r, db := newTestEngine(t)
 
 	code, out := doMultipartRequest(t, r, http.MethodPost, "/api/config/group", map[string]string{
 		"group":        "scan",
@@ -470,13 +470,13 @@ func TestSetGroupAcceptsMultipartForm(t *testing.T) {
 	if code != http.StatusOK || out["ok"] != true {
 		t.Fatalf("multipart group save: got %d %v, want 200 ok=true", code, out)
 	}
-	if got, ok := dbConfigValue(t, "scan_exclude"); !ok || got != `["^tmp"]` {
+	if got, ok := dbConfigValue(t, db, "scan_exclude"); !ok || got != `["^tmp"]` {
 		t.Fatalf("scan_exclude = %q (found=%v), want [\"^tmp\"]", got, ok)
 	}
 }
 
 func TestSetConfigGroupUnknownGroupIsBadRequest(t *testing.T) {
-	r := newTestEngine(t)
+	r, _ := newTestEngine(t)
 	code, out := doRequest(t, r, "POST", "/api/config/group", "group=no_such_group")
 	if code != 400 {
 		t.Fatalf("unknown group status = %d, want 400 (body %v)", code, out)

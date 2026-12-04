@@ -17,6 +17,7 @@ import (
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // findTreeNode walks the JSON tree returned by GET /api/files.
@@ -55,14 +56,14 @@ func wantInt(t *testing.T, node map[string]any, key string, want int) {
 // (computeDirStats): a directory's tag count is the sum of its subtree, its
 // file count every file underneath, and its done count only the finished ones.
 func TestFileTreeAggregatesSubtreeTotals(t *testing.T) {
-	r := newTestEngine(t)
+	r, db := newTestEngine(t)
 	seed := []model.File{
 		{FilePath: "dir1/dir2/a.mp4", FileName: "a.mp4", FileSize: 1, FileType: "video/mp4", TagCnt: 3, TagDone: true},
 		{FilePath: "dir1/b.mp4", FileName: "b.mp4", FileSize: 1, FileType: "video/mp4", TagCnt: 2},
 		{FilePath: "root.mp4", FileName: "root.mp4", FileSize: 1, FileType: "video/mp4", TagCnt: 1, TagDone: true},
 	}
 	for i := range seed {
-		mustCreate(t, testDB, &seed[i])
+		mustCreate(t, db, &seed[i])
 	}
 
 	code, out := doRequest(t, r, "GET", "/api/files", "")
@@ -106,7 +107,7 @@ func TestFileTreeAggregatesSubtreeTotals(t *testing.T) {
 // An empty workspace answers tree: [] rather than null: the file page renders
 // its empty state from the array, and a null tree reads as a load failure.
 func TestFileTreeEmptyWorkspaceReturnsEmptyArray(t *testing.T) {
-	r := newTestEngine(t)
+	r, _ := newTestEngine(t)
 
 	code, out := doRequest(t, r, "GET", "/api/files", "")
 	if code != 200 || out["ok"] != true {
@@ -124,9 +125,9 @@ func TestFileTreeEmptyWorkspaceReturnsEmptyArray(t *testing.T) {
 // The file tree carries each indexed file's id: the thumbnails in the tree
 // request /api/files/raw/<id>, and a name alone cannot address a duplicate.
 func TestFileTreeLeafCarriesFileID(t *testing.T) {
-	r := newTestEngine(t)
+	r, db := newTestEngine(t)
 	f := model.File{FilePath: "pics/a.jpg", FileName: "a.jpg", FileSize: 1, FileType: "image/jpeg"}
-	mustCreate(t, testDB, &f)
+	mustCreate(t, db, &f)
 
 	code, out := doRequest(t, r, "GET", "/api/files", "")
 	if code != 200 || out["ok"] != true {
@@ -145,7 +146,7 @@ func TestFileTreeLeafCarriesFileID(t *testing.T) {
 func TestExpandDirEmptyReturnsEmptyArrays(t *testing.T) {
 	// 空工作区必须是显式的临时目录：workspaceRoot 为空串时 "." 会解析到
 	// 进程工作目录（本包源码目录），列出一堆 .go 文件。
-	r, _ := newWorkspaceEngine(t)
+	r, _, _ := newWorkspaceEngine(t)
 
 	code, out := doRequest(t, r, "GET", "/api/files/expand?dir=.", "")
 	if code != 200 || out["ok"] != true {
@@ -159,10 +160,10 @@ func TestExpandDirEmptyReturnsEmptyArrays(t *testing.T) {
 // A failed group query is not an empty group list: the page would silently show
 // "no groups" for a file that has them.
 func TestFileDetailReportsGroupQueryFailure(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.txt")
 
-	if err := testDB.Migrator().DropTable(&model.TagGroup{}); err != nil {
+	if err := db.Migrator().DropTable(&model.TagGroup{}); err != nil {
 		t.Fatalf("drop tag_groups: %v", err)
 	}
 
@@ -175,8 +176,8 @@ func TestFileDetailReportsGroupQueryFailure(t *testing.T) {
 // Page parsing is uniform across the API: a malformed page falls back to page 1
 // instead of bouncing the client with a 400.
 func TestFileDetailClampsInvalidPage(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.txt")
 
 	for _, page := range []string{"abc", "0", "-2"} {
 		code, out := doRequest(t, r, "GET", "/api/files/detail/a.txt?page="+page, "")
@@ -195,8 +196,8 @@ func TestFileDetailClampsInvalidPage(t *testing.T) {
 // An unparseable group id must not silently fall back to the first group: the
 // response would claim a group the client never asked for.
 func TestFileDetailRejectsInvalidGroupID(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.txt")
 
 	for _, groupID := range []string{"abc", "0", "-1"} {
 		code, out := doRequest(t, r, "GET", "/api/files/detail/a.txt?group_id="+groupID, "")
@@ -210,9 +211,9 @@ func TestFileDetailRejectsInvalidGroupID(t *testing.T) {
 // rejected rows and other files' suggestions never leak in — ordered by id,
 // with the matched tag path resolved like the review page does.
 func TestFileDetailReturnsOnlyPendingSuggestionsOfTheFile(t *testing.T) {
-	r := newTestEngine(t)
-	fx := seedFixture(t, "dir/a.jpg")
-	other := seedSuggestionFile(t, "dir/b.jpg")
+	r, db := newTestEngine(t)
+	fx := seedFixture(t, db, "dir/a.jpg")
+	other := seedSuggestionFile(t, db, "dir/b.jpg")
 
 	matched := fx.TagID
 	first := model.AISuggestion{
@@ -221,11 +222,11 @@ func TestFileDetailReturnsOnlyPendingSuggestionsOfTheFile(t *testing.T) {
 		FinalCategoryName: "类型", FinalTagName: "人像", FinalValue: "半身",
 		MatchedTagID: &matched, ReviewStatus: aiSvc.ReviewPending,
 	}
-	mustCreate(t, testDB, &first)
-	seedSuggestion(t, fx.FileID, 1, aiSvc.ReviewPending, "风景")
-	seedSuggestion(t, fx.FileID, 1, aiSvc.ReviewApproved, "已通过")
-	seedSuggestion(t, fx.FileID, 1, aiSvc.ReviewRejected, "已拒绝")
-	seedSuggestion(t, other.FileID, 1, aiSvc.ReviewPending, "别的文件")
+	mustCreate(t, db, &first)
+	seedSuggestion(t, db, fx.FileID, 1, aiSvc.ReviewPending, "风景")
+	seedSuggestion(t, db, fx.FileID, 1, aiSvc.ReviewApproved, "已通过")
+	seedSuggestion(t, db, fx.FileID, 1, aiSvc.ReviewRejected, "已拒绝")
+	seedSuggestion(t, db, other.FileID, 1, aiSvc.ReviewPending, "别的文件")
 
 	code, out := doRequest(t, r, "GET", "/api/files/detail/dir/a.jpg", "")
 	if code != 200 || out["ok"] != true {
@@ -265,9 +266,9 @@ func TestFileDetailReturnsOnlyPendingSuggestionsOfTheFile(t *testing.T) {
 
 // A file without pending proposals answers with an empty array, never null.
 func TestFileDetailPendingSuggestionsIsAlwaysAnArray(t *testing.T) {
-	r := newTestEngine(t)
-	fx := seedFixture(t, "dir/plain.jpg")
-	seedSuggestion(t, fx.FileID, 1, aiSvc.ReviewApproved, "已通过")
+	r, db := newTestEngine(t)
+	fx := seedFixture(t, db, "dir/plain.jpg")
+	seedSuggestion(t, db, fx.FileID, 1, aiSvc.ReviewApproved, "已通过")
 
 	code, out := doRequest(t, r, "GET", "/api/files/detail/dir/plain.jpg", "")
 	if code != 200 || out["ok"] != true {
@@ -292,8 +293,8 @@ func escapePath(path string) string {
 func TestFileDetail_PathResolution(t *testing.T) {
 	for _, path := range []string{"a.txt", "sub/dir/a.txt", "含 空格.txt", "a%b.txt"} {
 		t.Run(path, func(t *testing.T) {
-			r := newTestEngine(t)
-			seedFixture(t, path)
+			r, db := newTestEngine(t)
+			seedFixture(t, db, path)
 			code, out := doRequest(t, r, "GET", "/api/files/detail/"+escapePath(path), "")
 			if code != 200 || out["ok"] != true {
 				t.Fatalf("got %d %v, want 200 ok=true", code, out)
@@ -308,7 +309,7 @@ func TestFileDetail_PathResolution(t *testing.T) {
 }
 
 func TestFileDetail_Unindexed(t *testing.T) {
-	r := newTestEngine(t)
+	r, _ := newTestEngine(t)
 	code, out := doRequest(t, r, "GET", "/api/files/detail/nope.txt", "")
 	if code != 404 || out["ok"] != false {
 		t.Fatalf("got %d %v, want 404 ok=false", code, out)
@@ -321,21 +322,21 @@ func TestFileDetail_Unindexed(t *testing.T) {
 
 // newWorkspaceEngine builds the API over an explicit workspace, the way the
 // binary does when --source points somewhere other than the process directory.
-func newWorkspaceEngine(t *testing.T) (*gin.Engine, string) {
+func newWorkspaceEngine(t *testing.T) (*gin.Engine, string, *gorm.DB) {
 	t.Helper()
 	ws := t.TempDir()
-	testDB = testdb.New(t)
-	a := app.New(testDB, app.WithWorkspace(ws, filepath.Join(ws, ".tagfile")))
+	db := testdb.New(t)
+	a := app.New(db, app.WithWorkspace(ws, filepath.Join(ws, ".tagfile")))
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	NewRouter(a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI).RegisterRoutes(r.Group("/api"))
-	return r, ws
+	return r, ws, db
 }
 
 // Raw preview reads the workspace file, not a file of the same name under the
 // process working directory.
 func TestFileRawServesFromTheWorkspace(t *testing.T) {
-	r, ws := newWorkspaceEngine(t)
+	r, ws, db := newWorkspaceEngine(t)
 	if err := os.MkdirAll(filepath.Join(ws, "media"), 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
@@ -343,7 +344,7 @@ func TestFileRawServesFromTheWorkspace(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 	f := model.File{FilePath: "media/a.txt", FileName: "a.txt", FileSize: 5, FileType: "text/plain"}
-	mustCreate(t, testDB, &f)
+	mustCreate(t, db, &f)
 
 	code, _ := doRawRequest(t, r, "/api/files/raw/1")
 	if code != 200 {
@@ -371,7 +372,7 @@ func newRequestWithBody(target, contentType string, body *bytes.Buffer) *http.Re
 
 // An uploaded file lands in the workspace, not in the process directory.
 func TestImportUploadWritesIntoTheWorkspace(t *testing.T) {
-	r, ws := newWorkspaceEngine(t)
+	r, ws, _ := newWorkspaceEngine(t)
 	t.Chdir(t.TempDir())
 
 	var body bytes.Buffer
@@ -400,7 +401,7 @@ func TestImportUploadWritesIntoTheWorkspace(t *testing.T) {
 // A blank upload filename is a client error, not a conflict, and must not leave
 // a staged file behind.
 func TestImportUploadRejectsBlankFilename(t *testing.T) {
-	r, ws := newWorkspaceEngine(t)
+	r, ws, _ := newWorkspaceEngine(t)
 
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
@@ -427,9 +428,9 @@ func TestImportUploadRejectsBlankFilename(t *testing.T) {
 }
 
 func TestRandomRoute_PrefersUndoneFiles(t *testing.T) {
-	r := newTestEngine(t)
-	f := seedFixture(t, "todo.txt")
-	mustCreate(t, testDB, &model.File{
+	r, db := newTestEngine(t)
+	f := seedFixture(t, db, "todo.txt")
+	mustCreate(t, db, &model.File{
 		FilePath: "done.txt", FileName: "done.txt", FileSize: 3, FileType: "text/plain", TagDone: true,
 	})
 
@@ -447,8 +448,8 @@ func TestRandomRoute_PrefersUndoneFiles(t *testing.T) {
 }
 
 func TestRandomRoute_RejectsUnknownScope(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "todo.txt")
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "todo.txt")
 
 	code, out := doRequest(t, r, "GET", "/api/files/random?scope=nonsense", "")
 	if code != 400 || out["ok"] != false {
@@ -457,52 +458,52 @@ func TestRandomRoute_RejectsUnknownScope(t *testing.T) {
 }
 
 func TestUntagFile_QueryParams(t *testing.T) {
-	r := newTestEngine(t)
-	f := seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	f := seedFixture(t, db, "a.txt")
 	target := fmt.Sprintf("/api/files/tag?file_path=%s&tag_id=%d", f.Path, f.TagID)
 	code, out := doRequest(t, r, "DELETE", target, "")
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
 	var n int64
-	testDB.Model(&model.TagGroupTag{}).Where("group_id = ?", f.DefaultGroup).Count(&n)
+	db.Model(&model.TagGroupTag{}).Where("group_id = ?", f.DefaultGroup).Count(&n)
 	if n != 0 {
 		t.Fatalf("tag association still present: %d", n)
 	}
 }
 
 func TestRemoveGroup_QueryParams(t *testing.T) {
-	r := newTestEngine(t)
-	f := seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	f := seedFixture(t, db, "a.txt")
 	target := fmt.Sprintf("/api/files/group/%d?file_path=%s", f.ExtraGroup, f.Path)
 	code, out := doRequest(t, r, "DELETE", target, "")
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
 	var n int64
-	testDB.Model(&model.TagGroup{}).Where("group_id = ?", f.ExtraGroup).Count(&n)
+	db.Model(&model.TagGroup{}).Where("group_id = ?", f.ExtraGroup).Count(&n)
 	if n != 0 {
 		t.Fatalf("group still present: %d", n)
 	}
 }
 
 func TestRemoveTagValue_QueryParams(t *testing.T) {
-	r := newTestEngine(t)
-	f := seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	f := seedFixture(t, db, "a.txt")
 	code, out := doRequest(t, r, "DELETE", "/api/tags/values?tag_name=tmp&value=v1", "")
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
 	var n int64
-	testDB.Model(&model.TagValue{}).Where("tag_id = ?", f.TagID).Count(&n)
+	db.Model(&model.TagValue{}).Where("tag_id = ?", f.TagID).Count(&n)
 	if n != 0 {
 		t.Fatalf("tag value still present: %d", n)
 	}
 }
 
 func TestDeleteEndpoints_MissingParams(t *testing.T) {
-	r := newTestEngine(t)
-	f := seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	f := seedFixture(t, db, "a.txt")
 	cases := []struct {
 		name   string
 		target string
@@ -522,10 +523,10 @@ func TestDeleteEndpoints_MissingParams(t *testing.T) {
 }
 
 func TestTagFile_PostStillWorks(t *testing.T) {
-	r := newTestEngine(t)
-	f := seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	f := seedFixture(t, db, "a.txt")
 	// TagFile 拒绝重复关联，先清掉 fixture 预置的那条，才能验证 POST 本身。
-	if err := testDB.Where("group_id = ?", f.DefaultGroup).Delete(&model.TagGroupTag{}).Error; err != nil {
+	if err := db.Where("group_id = ?", f.DefaultGroup).Delete(&model.TagGroupTag{}).Error; err != nil {
 		t.Fatal(err)
 	}
 	body := fmt.Sprintf("file_path=%s&tag_id=%d", f.Path, f.TagID)
@@ -536,10 +537,10 @@ func TestTagFile_PostStillWorks(t *testing.T) {
 }
 
 func TestUpdateTagValue_PutStillWorks(t *testing.T) {
-	r := newTestEngine(t)
-	f := seedFixture(t, "a.txt")
+	r, db := newTestEngine(t)
+	f := seedFixture(t, db, "a.txt")
 	var assoc model.TagGroupTag
-	if err := testDB.Where("group_id = ?", f.DefaultGroup).First(&assoc).Error; err != nil {
+	if err := db.Where("group_id = ?", f.DefaultGroup).First(&assoc).Error; err != nil {
 		t.Fatal(err)
 	}
 	body := fmt.Sprintf("id=%d&value=v2", assoc.ID)
@@ -548,7 +549,7 @@ func TestUpdateTagValue_PutStillWorks(t *testing.T) {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
 	var got model.TagGroupTag
-	if err := testDB.First(&got, assoc.ID).Error; err != nil {
+	if err := db.First(&got, assoc.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	if got.TagValue != "v2" {

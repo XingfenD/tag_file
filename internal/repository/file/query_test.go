@@ -1,35 +1,15 @@
 package file_test
 
 import (
-	"context"
-	"strings"
-	"sync"
-	"testing"
-	"time"
-
 	"github.com/XingfenD/tag_file/internal/model"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
-	gormLogger "gorm.io/gorm/logger"
+	"strings"
+	"testing"
 )
 
 // 排除掉全部候选后，随机池应直接回退到整个 scope 并标记 exhausted，而不是先
 // 对已知为空的集合发一次必然失败的查询。
-type limitCounter struct {
-	gormLogger.Interface
-	mu sync.Mutex
-	n  int
-}
-
-func (c *limitCounter) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
-	sql, _ := fc()
-	if strings.Contains(sql, "LIMIT 1") {
-		c.mu.Lock()
-		c.n++
-		c.mu.Unlock()
-	}
-}
-
 func TestRandom_ExhaustedPoolDrawsFromWholeScope(t *testing.T) {
 	db := testdb.New(t)
 	f := model.File{FilePath: "a.jpg", FileName: "a.jpg", FileSize: 1, FileType: "image/jpeg"}
@@ -38,10 +18,7 @@ func TestRandom_ExhaustedPoolDrawsFromWholeScope(t *testing.T) {
 	}
 	repo := repoFile.NewRepository(db)
 
-	counter := &limitCounter{Interface: gormLogger.Default.LogMode(gormLogger.Silent)}
-	previous := db.Logger
-	db.Logger = counter
-	t.Cleanup(func() { db.Logger = previous })
+	counter := testdb.WatchSQL(t, db, "LIMIT 1")
 
 	pick, pool, err := repo.Random().Exclude([]uint{f.FileID}).Exec()
 	if err != nil {
@@ -53,8 +30,8 @@ func TestRandom_ExhaustedPoolDrawsFromWholeScope(t *testing.T) {
 	if pool.Total != 1 || pool.Remaining != 0 || !pool.Exhausted {
 		t.Errorf("pool = %+v, want total=1 remaining=0 exhausted=true", pool)
 	}
-	if counter.n != 1 {
-		t.Errorf("LIMIT 1 查询 %d 次, want 1 (空池不该再发一次必败查询)", counter.n)
+	if counter.Count() != 1 {
+		t.Errorf("LIMIT 1 查询 %d 次, want 1 (空池不该再发一次必败查询)", counter.Count())
 	}
 }
 
@@ -111,21 +88,6 @@ func TestFindPathsUnder_SharedPrefixStaysInsideDirectory(t *testing.T) {
 	}
 }
 
-type sqlCapture struct {
-	gormLogger.Interface
-	mu   sync.Mutex
-	last string
-}
-
-func (c *sqlCapture) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
-	sql, _ := fc()
-	if strings.Contains(sql, "FROM `files`") {
-		c.mu.Lock()
-		c.last = sql
-		c.mu.Unlock()
-	}
-}
-
 // 目录前缀查询必须走 file_path 索引，否则整棵目录树都要全表扫描。
 func TestFindPathsUnder_UsesFilePathIndex(t *testing.T) {
 	db := testdb.New(t)
@@ -133,17 +95,12 @@ func TestFindPathsUnder_UsesFilePathIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := repoFile.NewRepository(db)
-	capture := &sqlCapture{Interface: gormLogger.Default.LogMode(gormLogger.Silent)}
-	previous := db.Logger
-	db.Logger = capture
-	t.Cleanup(func() { db.Logger = previous })
+	capture := testdb.WatchSQL(t, db, "FROM `files`")
 
 	if _, err := repo.FindPathsUnder("a/", true); err != nil {
 		t.Fatalf("FindPathsUnder: %v", err)
 	}
-	capture.mu.Lock()
-	sql := capture.last
-	capture.mu.Unlock()
+	sql := capture.Last()
 	if sql == "" {
 		t.Fatal("没有捕获到 files 查询")
 	}

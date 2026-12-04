@@ -2,22 +2,11 @@ package ai_test
 
 import (
 	"errors"
-	"image"
-	"mime"
-	"os"
-	"path/filepath"
-	"strings"
-	"sync"
-	"testing"
-	"time"
-
+	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
-	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
-	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
-	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 	"github.com/XingfenD/tag_file/internal/service/ai"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
@@ -28,53 +17,62 @@ import (
 	"github.com/XingfenD/tag_file/pkg/configschema"
 	"github.com/XingfenD/tag_file/pkg/imghash/imgtest"
 	"gorm.io/gorm"
+	"image"
+	"mime"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
 )
 
-// testDB is the database of the most recent setupTestDB. These tests never run
-// in parallel, so helpers that only carry *testing.T can reach the live handle
-// through it instead of threading a second parameter through every call.
-var testDB *gorm.DB
+// setupTestDB registers a fresh database for the current test, and dbOf reads
+// it back by walking the subtest name toward its nearest ancestor fixture.
+// Helpers that only carry *testing.T reach the live handle this way instead of
+// threading a second parameter through every call, and no test can see another
+// test's handle.
+var dbs sync.Map // test name -> *gorm.DB
 
 func setupTestDB(t *testing.T) {
 	t.Helper()
-	testDB = testdb.New(t)
+	db := testdb.New(t)
+	dbs.Store(t.Name(), db)
+	t.Cleanup(func() { dbs.Delete(t.Name()) })
 }
 
-func newConfigSvc() *configSvc.Service {
-	return configSvc.NewService(repoConfig.NewRepository(testDB), configschema.NewRegistry(ai.ConfigBlock()))
-}
-
-func newCategorySvc() *categorySvc.Service {
-	return categorySvc.NewService(repoCategory.NewRepository(testDB))
-}
-
-func newTagSvc() *tagSvc.Service {
-	return tagSvc.NewService(repoTag.NewRepository(testDB), newCategorySvc())
-}
-
-func newFileSvc() *fileSvc.Service {
-	fs, err := fileSvc.NewService(
-		repoFile.NewRepository(testDB),
-		newTagSvc(),
-		newConfigSvc(),
-		repoTagGroup.NewRepository(testDB),
-		"",
-		"",
-	)
-	if err != nil {
-		panic(err)
+func dbOf(t *testing.T) *gorm.DB {
+	t.Helper()
+	for name := t.Name(); name != ""; {
+		if v, ok := dbs.Load(name); ok {
+			return v.(*gorm.DB)
+		}
+		if i := strings.LastIndex(name, "/"); i >= 0 {
+			name = name[:i]
+		} else {
+			break
+		}
 	}
-	return fs
+	t.Fatal("no fixture database for this test; call setupTestDB first")
+	return nil
 }
 
-// newAISvc builds a fresh ai graph over the fixture database.
-func newAISvc() *ai.Service {
-	return ai.NewService(repoAI.NewRepository(testDB), newFileSvc(), newTagSvc(), newCategorySvc(), newConfigSvc())
-}
+// newConfigSvc and friends expose single services of the production graph;
+// each builds a fresh app.App over the fixture database, mirroring how the
+// binaries wire themselves.
+func newConfigSvc(t *testing.T) *configSvc.Service { return app.New(dbOf(t)).Config }
+
+func newCategorySvc(t *testing.T) *categorySvc.Service { return app.New(dbOf(t)).Category }
+
+func newTagSvc(t *testing.T) *tagSvc.Service { return app.New(dbOf(t)).Tag }
+
+func newFileSvc(t *testing.T) *fileSvc.Service { return app.New(dbOf(t)).File }
+
+func newAISvc(t *testing.T) *ai.Service { return app.New(dbOf(t)).AI }
 
 func seedFile(t *testing.T, path string) *model.File {
 	t.Helper()
-	f, err := repoFile.NewRepository(testDB).Create().
+	f, err := repoFile.NewRepository(dbOf(t)).Create().
 		SetPath(path).
 		SetName(filepath.Base(path)).
 		SetType(mime.TypeByExtension(filepath.Ext(path))).
@@ -87,7 +85,7 @@ func seedFile(t *testing.T, path string) *model.File {
 
 func TestAIModels_Migrate(t *testing.T) {
 	setupTestDB(t)
-	m := testDB.Migrator()
+	m := dbOf(t).Migrator()
 	if !m.HasTable(&model.AITask{}) || !m.HasTable(&model.AISuggestion{}) {
 		t.Fatal("expected ai_tasks and ai_suggestions tables")
 	}
@@ -101,12 +99,12 @@ func TestApproveRollsBackAssociationWhenReviewWriteFails(t *testing.T) {
 	captureLogs(t)
 
 	f := seedFile(t, "clothes/shirt.jpg")
-	if _, err := newCategorySvc().AddCategory("服饰", ""); err != nil {
+	if _, err := newCategorySvc(t).AddCategory("服饰", ""); err != nil {
 		t.Fatalf("seed category: %v", err)
 	}
 	id := seedSuggestion(t, f.FileID, "服饰", "衬衫", "白色")
 
-	if err := testDB.Callback().Update().Before("gorm:update").Register("test:fail_suggestions", func(tx *gorm.DB) {
+	if err := dbOf(t).Callback().Update().Before("gorm:update").Register("test:fail_suggestions", func(tx *gorm.DB) {
 		if tx.Statement.Table == "ai_suggestions" {
 			tx.AddError(errors.New("injected suggestion update failure"))
 		}
@@ -114,7 +112,7 @@ func TestApproveRollsBackAssociationWhenReviewWriteFails(t *testing.T) {
 		t.Fatalf("register callback: %v", err)
 	}
 
-	n, failures, err := newAISvc().Approve([]uint{id})
+	n, failures, err := newAISvc(t).Approve([]uint{id})
 	if err != nil {
 		t.Fatalf("Approve returned a batch error: %v", err)
 	}
@@ -126,21 +124,21 @@ func TestApproveRollsBackAssociationWhenReviewWriteFails(t *testing.T) {
 		t.Errorf("review_status = %q, want %q after rollback", got.ReviewStatus, ai.ReviewPending)
 	}
 	var assoc int64
-	if err := testDB.Model(&model.TagGroupTag{}).Where("file_id = ?", f.FileID).Count(&assoc).Error; err != nil {
+	if err := dbOf(t).Model(&model.TagGroupTag{}).Where("file_id = ?", f.FileID).Count(&assoc).Error; err != nil {
 		t.Fatalf("count associations: %v", err)
 	}
 	if assoc != 0 {
 		t.Errorf("association rows = %d after rollback, want 0", assoc)
 	}
 	var tags int64
-	if err := testDB.Model(&model.Tag{}).Where("tag_name = ?", "衬衫").Count(&tags).Error; err != nil {
+	if err := dbOf(t).Model(&model.Tag{}).Where("tag_name = ?", "衬衫").Count(&tags).Error; err != nil {
 		t.Fatalf("count tags: %v", err)
 	}
 	if tags != 0 {
 		t.Errorf("tag created for a rolled-back approval: %d rows", tags)
 	}
 
-	got, err := newFileSvc().FindByID(f.FileID)
+	got, err := newFileSvc(t).FindByID(f.FileID)
 	if err != nil || got == nil {
 		t.Fatalf("find file: %v", err)
 	}
@@ -158,7 +156,7 @@ func TestDeleteTask_RemovesTaskAndItsPendingOnly(t *testing.T) {
 	other := seedTask(t, file.FileID, ai.TaskDone)
 	seedSuggestions(t, other.TaskID, file.FileID, ai.ReviewPending, 1)
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	changes, cancel := svc.SubscribeChange()
 	defer cancel()
 	if err := svc.DeleteTask(failed.TaskID); err != nil {
@@ -188,7 +186,7 @@ func TestDeleteTask_QueuedAndStaleRunning(t *testing.T) {
 	queued := seedTask(t, file.FileID, ai.TaskQueued)
 	stalled := seedTask(t, file.FileID, ai.TaskRunning)
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	if err := svc.DeleteTask(queued.TaskID); err != nil {
 		t.Fatalf("删除排队任务: %v", err)
 	}
@@ -202,7 +200,7 @@ func TestDeleteTask_QueuedAndStaleRunning(t *testing.T) {
 
 func TestDeleteTask_Unknown(t *testing.T) {
 	setupTestDB(t)
-	if err := newAISvc().DeleteTask(999); !errors.Is(err, serr.NotFound) {
+	if err := newAISvc(t).DeleteTask(999); !errors.Is(err, serr.NotFound) {
 		t.Fatalf("DeleteTask(999) = %v, want serr.NotFound", err)
 	}
 }
@@ -214,7 +212,7 @@ func TestDeleteTask_StatusChangedRefused(t *testing.T) {
 	file := seedFile(t, "a.mp4")
 	task := seedTask(t, file.FileID, ai.TaskQueued)
 
-	repo := repoAI.NewRepository(testDB)
+	repo := repoAI.NewRepository(dbOf(t))
 	claimed, err := repo.ClaimNextQueued()
 	if err != nil || claimed == nil || claimed.TaskID != task.TaskID {
 		t.Fatalf("claim = %+v, %v", claimed, err)
@@ -236,7 +234,7 @@ func TestDeleteTask_RefusesLiveRunningTask(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc()
+	svc := newAISvc(t)
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 	hold := make(chan struct{})
@@ -479,7 +477,7 @@ func TestFileStatuses_AllTransitions(t *testing.T) {
 	// terminal review status.
 	seedSuggestions(t, approvedTask.TaskID, approved.FileID, ai.ReviewRejected, 2)
 
-	got, err := newAISvc().FileStatuses([]uint{
+	got, err := newAISvc(t).FileStatuses([]uint{
 		neverRun.FileID, queued.FileID, running.FileID,
 		failed.FileID, pendingReview.FileID, approved.FileID,
 	})
@@ -531,13 +529,13 @@ func TestFileStatuses_LatestTaskWins(t *testing.T) {
 	// error says nothing about the status.
 	truncated := seedFile(t, "d.jpg")
 	capped := seedTask(t, truncated.FileID, ai.TaskDone)
-	if err := repoAI.NewRepository(testDB).UpdateTask(capped).
+	if err := repoAI.NewRepository(dbOf(t)).UpdateTask(capped).
 		SetError("模型给出了 64 条建议, 超过单任务上限 50 条: 仅写入前 50 条, 丢弃其余 14 条").Exec(); err != nil {
 		t.Fatalf("record truncation: %v", err)
 	}
 	seedSuggestions(t, capped.TaskID, truncated.FileID, ai.ReviewPending, 3)
 
-	got, err := newAISvc().FileStatuses([]uint{
+	got, err := newAISvc(t).FileStatuses([]uint{
 		finished.FileID, broke.FileID, truncated.FileID,
 	})
 	if err != nil {
@@ -569,7 +567,7 @@ func TestFileStatus_EmptyFileID(t *testing.T) {
 	seedSuggestions(t, task.TaskID, known.FileID, ai.ReviewPending, 1)
 
 	// An id that has no task is simply absent from the map.
-	got, err := newAISvc().FileStatuses([]uint{999})
+	got, err := newAISvc(t).FileStatuses([]uint{999})
 	if err != nil {
 		t.Fatalf("FileStatuses for an unregistered file id: %v", err)
 	}
@@ -580,7 +578,7 @@ func TestFileStatus_EmptyFileID(t *testing.T) {
 	// The same answer through the batch entry point, including for an empty
 	// batch: an id that has no task is not in the map.
 	for _, ids := range [][]uint{nil, {}} {
-		empty, err := newAISvc().FileStatuses(ids)
+		empty, err := newAISvc(t).FileStatuses(ids)
 		if err != nil {
 			t.Fatalf("FileStatuses(%v): %v", ids, err)
 		}
@@ -594,7 +592,7 @@ func TestFileStatus_EmptyFileID(t *testing.T) {
 	}
 
 	// A file that does have a task gets its label through the batch entry too.
-	single, err := newAISvc().FileStatuses([]uint{known.FileID})
+	single, err := newAISvc(t).FileStatuses([]uint{known.FileID})
 	if err != nil {
 		t.Fatalf("FileStatuses: %v", err)
 	}
@@ -615,7 +613,7 @@ func TestFileStatuses_ScopedToRequestedFiles(t *testing.T) {
 	other := seedFile(t, "other.jpg")
 	seedTask(t, other.FileID, ai.TaskDone)
 
-	got, err := newAISvc().FileStatuses([]uint{requested.FileID})
+	got, err := newAISvc(t).FileStatuses([]uint{requested.FileID})
 	if err != nil {
 		t.Fatalf("FileStatuses: %v", err)
 	}
