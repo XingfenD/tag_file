@@ -26,6 +26,7 @@ document.addEventListener('alpine:init', function() {
       error: '',
       addCategoryID: '',
       addParent: '',
+      addParentReset: 0,
       addName: '',
       addDesc: '',
 
@@ -195,6 +196,9 @@ document.addEventListener('alpine:init', function() {
               this._initialized = true;
             }
           } else {
+            // A q search comes back flat even when view=tree was requested:
+            // render the view the response actually carries.
+            this.view = data.view || 'flat';
             var last = clampToLastPage(data.pagination, this.page);
             if (last) { this.page = last; return this.refresh(); }
             this.flatItems = data.items || [];
@@ -318,7 +322,10 @@ document.addEventListener('alpine:init', function() {
         if (!item.path || item.path === item.name) return '';
         var idx = item.path.lastIndexOf(' / ');
         if (idx === -1) return '';
-        return item.path.substring(0, idx);
+        var parentPath = item.path.substring(0, idx);
+        var sep = parentPath.lastIndexOf(' / ');
+        // The update API takes the parent's own name, not its full path.
+        return sep === -1 ? parentPath : parentPath.substring(sep + 3);
       },
 
       collapseAll: function() {
@@ -453,6 +460,7 @@ document.addEventListener('alpine:init', function() {
         var resp = await API.post('/api/tags', data);
         if (reportResult(resp, '标签已添加', '添加失败')) {
           this.addParent = '';
+          this.addParentReset++;
           this.addName = '';
           this.addDesc = '';
           this.refresh();

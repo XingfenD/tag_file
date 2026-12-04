@@ -450,7 +450,9 @@ document.addEventListener('alpine:init', function() {
             if (f.value != null && f.value !== '') payload[f.key] = f.value;
           } else {
             var wire = this.wireValue(f);
-            if (wire !== null) payload[f.key] = wire;
+            // A non-numeric Int must reach the server as the offending value so
+            // it is rejected as invalid, not silently dropped into "缺少字段".
+            payload[f.key] = wire === null ? String(f.value == null ? '' : f.value) : wire;
           }
         }
         g.saving = true;

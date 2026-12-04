@@ -1,3 +1,3 @@
 package constant
 
-const WebuiVersion = "6.7.12"
+const WebuiVersion = "6.7.13"

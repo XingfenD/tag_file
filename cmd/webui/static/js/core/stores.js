@@ -237,7 +237,7 @@ document.addEventListener('keydown', function(e) {
       var overlay = document.getElementById('form-modal');
       if (overlay && overlay.querySelector('.dropdown.active')) return;
       var t = e.target;
-      if (t && (t.classList.contains('tag-selected') || t.tagName === 'TEXTAREA')) return;
+      if (t && t.tagName === 'TEXTAREA') return;
       e.preventDefault();
       modal.save();
       return;

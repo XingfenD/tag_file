@@ -69,9 +69,17 @@ document.addEventListener('alpine:init', function() {
        must not corrupt values of remaining rows. */
     var rowVals = new WeakMap();
 
+    /* Alpine 3 把组件状态包成 Proxy：从 this.root 读回的 row 不一定是建行时的
+       原对象。值表必须以原对象为键，否则历史恢复后每个条件都读不到值。 */
+    function rawRow(row) {
+      return (typeof Alpine !== 'undefined' && typeof Alpine.raw === 'function') ? Alpine.raw(row) : row;
+    }
+    function valsOf(row) { return row ? rowVals.get(rawRow(row)) : null; }
+    function setVals(row, vals) { rowVals.set(rawRow(row), vals); }
+
     function newRow() {
       var row = { type: 'filename', op: 'contains' };
-      rowVals.set(row, {});
+      setVals(row, {});
       return row;
     }
     function newGroup() {
@@ -233,13 +241,13 @@ document.addEventListener('alpine:init', function() {
       },
       rowUnit: function(path) {
         var row = this.getRow(path);
-        var vals = row ? rowVals.get(row) : null;
+        var vals = row ? valsOf(row) : null;
         return String((vals && vals.unit) || '1048576');
       },
       /* 读回某行某字段的值：模板里的 tagSearch 需要首值（重渲染后保留已输入的标签）。 */
       rowField: function(path, field) {
         var row = this.getRow(path);
-        var vals = row ? rowVals.get(row) : null;
+        var vals = row ? valsOf(row) : null;
         return (vals && vals[field]) || '';
       },
       setRowField: function(path, field, v) {
@@ -249,15 +257,15 @@ document.addEventListener('alpine:init', function() {
           row.type = v;
           // 操作符集合随类型变：旧 op 不在新集合里会让 listbox 显示空标签
           row.op = (CONDITION_TYPES[v] || CONDITION_TYPES.filename).ops[0].v;
-          rowVals.set(row, {});
+          setVals(row, {});
           return;
         }
         if (field === 'op') {
           row.op = v;
           return;
         }
-        var vals = rowVals.get(row);
-        if (!vals) { vals = {}; rowVals.set(row, vals); }
+        var vals = valsOf(row);
+        if (!vals) { vals = {}; setVals(row, vals); }
         vals[field] = v;
       },
 
@@ -269,8 +277,8 @@ document.addEventListener('alpine:init', function() {
         var field = el.getAttribute('data-field');
         var row = this.getRow(path);
         if (!row) return;
-        var vals = rowVals.get(row);
-        if (!vals) { vals = {}; rowVals.set(row, vals); }
+        var vals = valsOf(row);
+        if (!vals) { vals = {}; setVals(row, vals); }
         vals[field] = el.value;
       },
 
@@ -278,8 +286,8 @@ document.addEventListener('alpine:init', function() {
       onRowTagPicked: function(path, field, name) {
         var row = this.getRow(path);
         if (!row) return;
-        var vals = rowVals.get(row);
-        if (!vals) { vals = {}; rowVals.set(row, vals); }
+        var vals = valsOf(row);
+        if (!vals) { vals = {}; setVals(row, vals); }
         vals[field] = name;
         var input = this.$el.querySelector('[data-path="' + path + '"][data-field="' + field + '"]');
         if (input && input.value !== name) input.value = name;
@@ -295,7 +303,7 @@ document.addEventListener('alpine:init', function() {
         }
         function rowHtml(row, path) {
           var type = row.type;
-          var vals = rowVals.get(row) || {};
+          var vals = valsOf(row) || {};
           var valHtml = '';
           switch (type) {
             case 'filename':
@@ -354,7 +362,7 @@ document.addEventListener('alpine:init', function() {
 
       /* ── Query building ── */
       condFromRow: function(row) {
-        var vals = rowVals.get(row) || {};
+        var vals = valsOf(row) || {};
         var cond = { type: row.type, op: row.op };
         switch (row.type) {
           case 'filename':
@@ -366,10 +374,12 @@ document.addEventListener('alpine:init', function() {
             cond.value = (vals.value || '').trim();
             break;
           case 'size':
-            /* 默认值与控件首屏一致：空数字视为 1，空单位视为 MB。 */
-            var num = parseFloat(vals.num !== undefined ? vals.num : '1');
+            /* 默认值与控件首屏一致：空数字视为 1，空单位视为 MB；0 是合法阈值。 */
+            var rawNum = vals.num !== undefined ? vals.num : '1';
+            var num = parseFloat(rawNum);
+            if (isNaN(num)) return null;
             var unit = parseInt(vals.unit || '1048576', 10) || 1048576;
-            cond.value = (num || 0) * unit;
+            cond.value = num * unit;
             break;
           case 'ext':
             cond.value = (vals.value || '').split(',').map(function(s) { return s.trim(); }).filter(Boolean);
@@ -379,7 +389,7 @@ document.addEventListener('alpine:init', function() {
             break;
         }
         if (row.type === 'tag_value' && !cond.tag) return null;
-        if (!cond.value || (Array.isArray(cond.value) && cond.value.length === 0)) return null;
+        if (row.type !== 'size' && (!cond.value || (Array.isArray(cond.value) && cond.value.length === 0))) return null;
         return cond;
       },
 
@@ -472,7 +482,7 @@ document.addEventListener('alpine:init', function() {
                 case 'ext': vals.value = Array.isArray(c.value) ? c.value.join(', ') : (c.value || ''); break;
                 case 'date': vals.value = c.value || ''; break;
               }
-              rowVals.set(row, vals);
+              setVals(row, vals);
             }
           });
         })(group, query);

@@ -88,6 +88,11 @@ test('size row uses the 1 MB default the controls show', () => {
 
   obj.setRowField(row.path, 'num', '5');
   assert.equal(obj.buildQuery().conditions[0].value, 5 * 1048576);
+
+  obj.setRowField(row.path, 'num', '0');
+  const zero = obj.buildQuery().conditions[0];
+  assert.ok(zero, 'size 0 must stay a condition');
+  assert.equal(zero.value, 0);
 });
 
 test('tag_value without a tag is dropped instead of querying an unnamed tag', () => {
@@ -204,4 +209,23 @@ test('renderBuilder destroys the replaced subtree before initializing the new on
   obj.renderBuilder('<div>fresh</div>');
   assert.deepEqual(order, ['destroy', 'init']);
   assert.equal(el.innerHTML, '<div>fresh</div>');
+});
+
+test('restored rows keep their values after Alpine proxies them', () => {
+  const rawOf = new WeakMap();
+  const proxify = (v) => {
+    if (!v || typeof v !== 'object') return v;
+    if (rawOf.has(v)) return v;
+    const p = new Proxy(v, {});
+    rawOf.set(p, v);
+    return p;
+  };
+  const obj = loadSearchPage({ Alpine: { raw: (r) => rawOf.get(r) || r } });
+  obj.doSearch = () => {};
+
+  obj.useHistory({ query: { logic: 'and', conditions: [{ type: 'filename', op: 'contains', value: 'log' }] } });
+  obj.root.conditions = obj.root.conditions.map(proxify);
+
+  const cond = obj.buildQuery().conditions[0];
+  assert.equal(cond.value, 'log', 'proxied rows must resolve to the same value entry');
 });

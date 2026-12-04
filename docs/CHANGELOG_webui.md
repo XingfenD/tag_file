@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.13] - 2026-12-04
+
+### Fixed / 修复
+
+- Video previews attach their element through PhotoSwipe 5's content API, search history survives Alpine proxies, tag-page searches switch to the flat view, tag edits send the parent name, zero-size conditions stay, group writes omit `group_id=0`, Shift+click selects ranges, modified tree clicks open a new tab, and invalid integers reach the config save.
+- 视频预览按 PhotoSwipe 5 的内容 API 挂载元素，搜索历史在 Alpine Proxy 下保留条件，标签页搜索切到平铺视图，标签编辑提交父标签名，0 大小条件保留，分组写省略 `group_id=0`，Shift+点击连选，修饰键点击文件树新开标签页，非法整数进入保存校验。
+
 ## [6.7.12] - 2026-12-04
 
 ### Changed / 变更

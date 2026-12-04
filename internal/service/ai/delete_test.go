@@ -1,16 +1,14 @@
 package ai_test
 
 import (
+	"errors"
 	"sync"
 	"testing"
-
-	"github.com/XingfenD/tag_file/internal/service/serr"
-
-	"errors"
 	"time"
 
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 func TestDeleteTask_RemovesTaskAndItsPendingOnly(t *testing.T) {

@@ -65,6 +65,11 @@ func TestSearchFilesWithTags_KeepsValuesInDefaultGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddTagByCategoryID: %v", err)
 	}
+	// The default group must exist: with no default group the batch lookup
+	// short-circuits before its SQL, and the test would not exercise the guard.
+	if err := a.File.TagFile(file.FilePath, tag.TagID, ""); err != nil {
+		t.Fatalf("TagFile (default group): %v", err)
+	}
 	group, err := a.File.CreateGroup(file.FilePath, "活动")
 	if err != nil {
 		t.Fatalf("CreateGroup: %v", err)
@@ -82,5 +87,13 @@ func TestSearchFilesWithTags_KeepsValuesInDefaultGroup(t *testing.T) {
 	}
 	if got := results[0].ValMap[tag.TagID]; len(got) != 0 {
 		t.Errorf("默认组 ValMap[%d] = %v, want 空（非默认组的值不得串入）", tag.TagID, got)
+	}
+
+	gotFile, _, valMap, err := a.File.GetFileInfo(file.FilePath)
+	if err != nil || gotFile == nil {
+		t.Fatalf("GetFileInfo: %v", err)
+	}
+	if values := valMap[tag.TagID]; len(values) != 0 {
+		t.Errorf("GetFileInfo ValMap[%d] = %v, want 空（非默认组的值不得串入）", tag.TagID, values)
 	}
 }

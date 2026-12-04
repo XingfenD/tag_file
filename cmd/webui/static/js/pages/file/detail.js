@@ -467,12 +467,9 @@ document.addEventListener('alpine:init', function() {
       quickAddRecent: async function(tag) {
         if (!tag || !tag.id) return;
         try {
-          var data = await API.post('/api/files/tag', {
-            file_path: this.filePath,
-            group_id: this.currentGroupID,
-            tag_id: tag.id,
-            tag_value: ''
-          });
+          var body = { file_path: this.filePath, tag_id: tag.id, tag_value: '' };
+          if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
+          var data = await API.post('/api/files/tag', body);
           if (!reportResult(data, '标签已添加', '')) return;
           this.rememberTag(tag);
           this.reloadGroupsAndTags();
@@ -495,12 +492,13 @@ document.addEventListener('alpine:init', function() {
       submitAddTag: async function() {
         if (!this.addTagSelectedId) { showToast('请从下拉列表中选择标签', 'error'); return; }
         try {
-          var data = await API.post('/api/files/tag', {
+          var body = {
             file_path: this.filePath,
-            group_id: this.currentGroupID,
             tag_id: this.addTagSelectedId,
             tag_value: this.addTagValue
-          });
+          };
+          if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
+          var data = await API.post('/api/files/tag', body);
           if (!reportResult(data, '标签已添加', '')) return;
           this.rememberTag({ id: this.addTagSelectedId, name: this.addTagSelectedName });
           this.addTagSelectedId = 0;
@@ -520,7 +518,7 @@ document.addEventListener('alpine:init', function() {
         params.set('file_path', self.filePath);
         params.set('tag_id', t.tag_id);
         params.set('tag_value', t.value || '');
-        params.set('group_id', self.currentGroupID);
+        if (self.currentGroupID > 0) params.set('group_id', self.currentGroupID);
         confirmDelete('确定删除该标签？', '/api/files/tag?' + params.toString(), {
           okMsg: '标签已删除', failMsg: '', onOk: function() { self.reloadGroupsAndTags(); }
         });

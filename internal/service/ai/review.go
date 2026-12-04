@@ -166,6 +166,21 @@ func (s *Service) approveSuggestion(suggestion *model.AISuggestion) error {
 // fileSuggestion is one row's way through the gate, in the order the effects
 // depend on: file → term → existing association → association → review record.
 func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
+	// Re-read inside the transaction: Final* is what gets filed, and a
+	// concurrent UpdateSuggestion between the batch gate and here would leave
+	// the suggestion and the tag disagreeing.
+	fresh, err := s.aiRepo.FindSuggestion(suggestion.SuggestionID)
+	if err != nil {
+		return fmt.Errorf("读取建议 %d 失败: %w", suggestion.SuggestionID, err)
+	}
+	if fresh == nil {
+		return serr.Conflictf("%s, 请刷新后重试", msgMissingSuggestion)
+	}
+	if fresh.ReviewStatus != ReviewPending {
+		return serr.Conflictf("%s, 请刷新后重试", msgAlreadyReviewed)
+	}
+	suggestion = fresh
+
 	file, err := s.fileSvc.FindByID(suggestion.FileID)
 	if err != nil {
 		return fmt.Errorf("读取文件 %d 失败: %w", suggestion.FileID, err)

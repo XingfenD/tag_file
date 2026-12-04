@@ -1,17 +1,15 @@
 package ai_test
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"testing"
 
-	"github.com/XingfenD/tag_file/internal/service/serr"
-
-	"errors"
-
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 func seedTask(t *testing.T, fileID uint, status string) *model.AITask {

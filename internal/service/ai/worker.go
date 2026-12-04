@@ -119,16 +119,15 @@ func (s *Service) runWorker(run *workerRun) {
 		}
 
 		var retry <-chan time.Time
-		task, err := s.aiRepo.ClaimNextQueued()
+		task, err := s.claimNextTask()
 		if err != nil {
 			log.Printf("[ai] 认领下一个识别任务失败: %v", err)
 			retry = time.After(claimRetryDelay)
 		}
 		if task != nil {
-			// The row is already "running"; mark it live before the broadcast
-			// so a subscriber reacting to the change cannot mistake it for a
-			// zombie and delete or re-queue the task under the worker.
-			s.setLiveTask(task.TaskID)
+			// The claim and the live marker were recorded together under the
+			// marker's mutex, so a concurrent delete/retry can never see the
+			// row "running" while the marker still reads 0.
 			s.notifyChange()
 			s.runTask(task)
 			continue
@@ -170,6 +169,20 @@ func (s *Service) runTask(task *model.AITask) {
 	// The task reached its terminal state; processTask's deferred failure
 	// write has already landed by this point.
 	s.notifyChange()
+}
+
+// claimNextTask claims the next queued row and records it as live under one
+// lock: DeleteTask/RetryTask read the marker under the same lock, so the window
+// between the status write and the marker is not observable to them.
+func (s *Service) claimNextTask() (*model.AITask, error) {
+	s.w.liveTaskMu.Lock()
+	defer s.w.liveTaskMu.Unlock()
+	task, err := s.aiRepo.ClaimNextQueued()
+	if err != nil || task == nil {
+		return task, err
+	}
+	s.w.liveTaskID = task.TaskID
+	return task, nil
 }
 
 // setLiveTask records (or clears, with 0) the task this process is recognising.

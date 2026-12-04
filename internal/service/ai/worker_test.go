@@ -11,13 +11,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"github.com/XingfenD/tag_file/internal/service/serr"
 	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 // The two seams of ports.go, faked: everything below drives the real pipeline
@@ -841,6 +840,7 @@ func TestWorker_OversizedSuggestionSetIsTruncatedAndReported(t *testing.T) {
 	waitFor(t, "超长答案的任务变成 done", func() bool { return statusOf(t, picture.FileID) == ai.TaskDone })
 	svc.StopWorker()
 
+	task := newestTask(t, picture.FileID)
 	// 50 is a literal here on purpose: it pins that the persisted set stays
 	// below the repository's 100-row batch boundary. Changing
 	// maxTaskSuggestions must be a deliberate decision that updates this test.
@@ -850,6 +850,9 @@ func TestWorker_OversizedSuggestionSetIsTruncatedAndReported(t *testing.T) {
 	}
 	if suggestions[0].TagName != "标签0" || suggestions[49].TagName != "标签49" {
 		t.Errorf("留下的不是模型顺序的前 50 条: 首=%q 尾=%q", suggestions[0].TagName, suggestions[49].TagName)
+	}
+	if !strings.Contains(task.Error, "10") {
+		t.Errorf("截断未报告丢弃条数: Error = %q", task.Error)
 	}
 	if got := client.callCount(); got != 1 {
 		t.Errorf("模型被调用 %d 次, want 1", got)
@@ -993,6 +996,10 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 
 	if got := pendingOf(t, movie.FileID); len(got) != 50 {
 		t.Fatalf("待审建议 %d 条, want 恰好 50 (合并去重后才截断)", len(got))
+	}
+	task := newestTask(t, movie.FileID)
+	if !strings.Contains(task.Error, "80") || !strings.Contains(task.Error, "30") {
+		t.Errorf("截断未按合并后的 80/30 报告: Error = %q", task.Error)
 	}
 }
 

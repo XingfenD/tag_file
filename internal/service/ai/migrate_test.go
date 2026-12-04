@@ -114,10 +114,10 @@ func TestMigrateFrameIntervalStorage(t *testing.T) {
 		}
 	})
 
-	// ParseFloat accepts these, but int64 is not a defined conversion for them:
-	// writing one would store a platform-dependent integer.
-	for _, raw := range []string{"NaN", "+Inf", "-Inf"} {
-		t.Run("non-finite "+raw+" kept as-is", func(t *testing.T) {
+	// ParseFloat accepts these, but the scaled value does not survive int64:
+	// NaN/Inf are undefined conversions and 1e308 overflows after scaling.
+	for _, raw := range []string{"NaN", "+Inf", "-Inf", "1e308"} {
+		t.Run("unscalable "+raw+" kept as-is", func(t *testing.T) {
 			db := testdb.New(t)
 			writeMigConfigRow(t, db, "ai_frame_interval", raw)
 

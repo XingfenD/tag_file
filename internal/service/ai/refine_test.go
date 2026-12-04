@@ -46,6 +46,7 @@ func (c *scriptedClient) Recognize(ctx context.Context, prompt string, imgs [][]
 	shouldPanic := c.panics[n]
 	err, hasErr := c.errs[n]
 	out, hasOut := c.outs[n]
+	fallback, fallbackErr := c.fallback, c.fallbackErr
 	c.mu.Unlock()
 
 	if shouldPanic {
@@ -68,7 +69,7 @@ func (c *scriptedClient) Recognize(ctx context.Context, prompt string, imgs [][]
 	if hasOut {
 		return out, nil
 	}
-	return c.fallback, c.fallbackErr
+	return fallback, fallbackErr
 }
 
 // setFallback swaps the default answer under the mutex: a live worker may read

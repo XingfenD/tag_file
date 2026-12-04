@@ -93,3 +93,10 @@ test('loadTagIndex asks the flat all-tags endpoint', async () => {
   assert.equal(calls, 1);
   assert.deepEqual(obj.tagIndex.map((t) => t.id), [1]);
 });
+
+test('the edit modal sends the parent tag name, not its full path', () => {
+  const { obj } = loadTagPage();
+  assert.equal(obj.parentOf({ path: 'A / B / C', name: 'C' }), 'B');
+  assert.equal(obj.parentOf({ path: 'A / C', name: 'C' }), 'A');
+  assert.equal(obj.parentOf({ path: 'C', name: 'C' }), '');
+});

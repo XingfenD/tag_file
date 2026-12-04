@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.0.7] - 2026-12-04
+
+### Fixed / 修复
+
+- The test scripted client reads its fallback under the lock, decimal migration rejects values that overflow after scaling, approval re-reads the suggestion inside its transaction, and a claim records its live marker under one lock.
+- 测试用脚本化 client 在锁内读取默认答案，小数迁移拒绝缩放后溢出的值，审核在事务内重读建议，任务认领与在飞标记同锁写入。
+
 ## [1.0.6] - 2026-12-04
 
 ### Changed / 变更
