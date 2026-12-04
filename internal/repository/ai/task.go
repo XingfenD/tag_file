@@ -116,13 +116,8 @@ func (op *TaskUpdateOperation) Exec() error {
 	return sharedrepo.Update(op.repo.db, op.task, op.cols)
 }
 
-// DeleteTask removes one task row, its raw frame outputs and its still-pending
-// suggestions in a single transaction. The delete is conditional on the status
-// the caller read: a queued row the worker claims between that read and this
-// write answers 0 rows instead of vanishing under a live run, and then the
-// frame outputs stay too — the worker may still be writing them. Approved/
-// rejected suggestions are review history and stay. Returns the number of task
-// rows deleted (0 or 1).
+// DeleteTask 单事务删任务行、帧原文与未审建议；删除以调用方读到的状态为条件——
+// 读后被 worker 认领的行返回 0 且不删原文（worker 可能仍在写）。已审建议留作历史。
 func (r *Repository) DeleteTask(id uint, status string) (int64, error) {
 	var affected int64
 	err := r.db.Transaction(func(tx *gorm.DB) error {

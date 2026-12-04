@@ -35,13 +35,9 @@ const promptRules = `输出要求:
 6. 现有标签库里确实没有合适的标签时, 可以提出新的分类名、标签名或取值, 但不要把已有标签换个说法再说一遍。
 7. 不要输出标签描述, 不要输出置信度, 不要输出父标签字段: 这三样都不参与入库。`
 
-// BuildPrompt renders the vision request's text half: the fixed head, the tag
-// library from renderPromptLibrary, and the fixed output rules. Its whole purpose
-// is reuse — a model that cannot see 「海滩」 invents 「沙滩」, and the review
-// queue fills up with synonyms.
-//
-// BuildPrompt is head + "\n\n" + library + "\n" + rules + "\n";
-// renderPromptLibrary owns everything between the two fixed parts.
+// BuildPrompt = 固定头部 + "\n\n" + 标签库 + "\n" + 输出规则 + "\n"，中间段全归
+// renderPromptLibrary。存在的意义是复用：模型看不见「海滩」就会自造「沙滩」，同义词
+// 会灌满审核队列。
 func (s *Service) BuildPrompt() (string, error) {
 	library, err := s.renderPromptLibrary()
 	if err != nil {
@@ -56,17 +52,9 @@ func (s *Service) BuildPrompt() (string, error) {
 	return b.String(), nil
 }
 
-// renderPromptLibrary renders the tag library section shared by the vision prompt
-// and the refine prompt: the existing categories, then the tag tree as
-// Parent / Child paths under their category with each tag's predefined values.
-// The segment starts at promptCategories and ends with the last tree line's
-// newline; the blank lines that separate the sections belong to it too, so both
-// callers only have to wrap it with their own head and rules.
-//
-// Everything is read once up front (all categories, the whole forest, all preset
-// values) so the rendering itself makes no database call. The errors are left
-// un-prefixed on purpose: each caller decides whether this is 「构建提示词」 or
-// 「构建整理提示词」.
+// renderPromptLibrary 渲染两个 prompt 共享的标签库段：分类清单 + 每个分类下的
+// Parent / Child 路径（附预置值）；段尾含分隔空行，调用方只包自己的头与规则。渲染前
+// 一次性读完全部数据（渲染期间零 DB 调用）；错误有意不加前缀，由调用方定措辞。
 func (s *Service) renderPromptLibrary() (string, error) {
 	categories, _, err := s.categorySvc.ListCategories(0, 0)
 	if err != nil {

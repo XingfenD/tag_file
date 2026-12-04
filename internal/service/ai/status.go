@@ -27,18 +27,9 @@ const (
 	AIStatusApproved = "approved"
 )
 
-// FileStatuses derives the display label of every requested file from the two
-// AI tables. The rule looks at the file's newest task, i.e. the one with the
-// largest task id (the autoincrement key orders a file's whole history):
-//
-//	no task at all               -> absent from the map (the UI reads 未识别)
-//	queued or running            -> AIStatusRunning
-//	failed                       -> AIStatusFailed
-//	done, pending proposals      -> AIStatusPending
-//	done, nothing left to review -> AIStatusApproved
-//
-// Both tables are read once and scoped to the requested ids; the reduction
-// happens in memory, so the cost does not grow with the size of either table.
+// FileStatuses 由两张 AI 表推导展示标签，判据是文件最新（max task id）的任务：
+// 无任务不进 map（UI 显示未识别）；queued/running → Running；failed → Failed；done
+// 且有待审 → Pending，否则 Approved。两表各一次批量读、限定请求 id，归并在内存完成。
 func (s *Service) FileStatuses(fileIDs []uint) (map[uint]string, error) {
 	statuses := make(map[uint]string, len(fileIDs))
 	if len(fileIDs) == 0 {

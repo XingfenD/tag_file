@@ -18,13 +18,8 @@ const (
 	SkipDone         = "done"
 )
 
-// SkippedFile is one rejected enqueue request and the user-facing reason for it.
-//
-// The json tags are the wire contract of `skipped` on POST /api/ai/tasks: the
-// HTTP handler marshals this struct as it is, and every other key that endpoint
-// emits is snake_case, so the tags live here rather than in a webui-local mirror
-// type. Renaming a field here renames
-// the JSON key.
+// SkippedFile 是 POST /api/ai/tasks 的 skipped 数组条目：json 标签即线协议（该端点
+// 其余键皆为 snake_case，故标签设在此处而非 webui 镜像类型），改字段名即改键名。
 type SkippedFile struct {
 	Path   string `json:"path"`
 	Code   string `json:"code"`
@@ -72,26 +67,17 @@ func (s *Service) EnqueueDir(dir string, recursive bool, force bool) (*EnqueueRe
 	return s.enqueue(items, force)
 }
 
-// RetryTask re-queues a failed task. A "running" task is retryable too, but only
-// when no live recognition owns it, which the database cannot show and Service's
-// in-process marker can. The old row is never rewritten: a new queued task is
-// created so the error stays visible in the history. A file that already has a
-// newer queued or running task gets nothing at all. Its pending suggestions are
-// cleared first, because a fresh run would otherwise pile a second copy of the
-// proposals on top of the ones nobody has reviewed yet.
+// RetryTask 重新入队失败任务。running 行只在无在飞识别时可重试（库里看不出来，靠
+// 进程内标记，见下）；旧行不改写——新建 queued 行让错误留在历史里。已有更新的
+// queued/running 任务则整条拒绝；先清待审建议，避免新一轮答案叠加。
 func (s *Service) RetryTask(taskID uint) error {
 	err := s.withTask(taskID, func(task *model.AITask) error {
 		switch task.Status {
 		case TaskFailed:
 		case TaskRunning:
-			// A running row says two contradictory things and only one of them can be
-			// told apart here: the worker is recognising this file right now, or a
-			// previous process's goroutine died with the process (or the failure write
-			// that was going to say so failed too). In the first case re-queuing costs a
-			// second model run for one file and deletes the proposals the live run is
-			// about to write; in the second the row is a lie with no control left for the
-			// reviewer, because a row nobody owns is never claimed again — claims take
-			// "queued" and the restart sweep only runs at StartWorker.
+			// running 行有两种数据库里无法区分的可能：本进程正在识别，或前进程连协程一起死了。
+			// 前者重发会多烧一次模型并删掉即将写入的建议；后者是没人认领的僵尸行（claim 只拿
+			// queued，清扫只在 StartWorker 跑），必须放行重发。
 			if s.liveTask() == task.TaskID {
 				return serr.Conflictf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
 			}
@@ -120,17 +106,9 @@ func (s *Service) RetryTask(taskID uint) error {
 	return nil
 }
 
-// enqueue applies the gate to a batch of candidates. It only creates queued
-// task rows and, when force re-queues a finished or failed file, clears that
-// file's stale pending suggestions first: no tag is created or attached and
-// File.TagDone is never touched here.
-//
-// The two snapshots below are read once for the whole batch, so N paths cost
-// two queries rather than 2N. Both snapshots and every insert happen under
-// s.enqueueMu (see service.go): the gate is a read-then-write with no database
-// guard behind it, so without the lock two overlapping batches could each
-// snapshot "no previous task" for the same never-recognised file and both queue
-// it.
+// enqueue 对候选批执行入队门：只建 queued 行；force 重发先清该文件过期待审建议，
+// 不建标签、不动 TagDone。两个快照整批只读一次（N 条路径 2 次查询），快照与插入
+// 都在 s.enqueueMu 下——门后没有数据库约束（见 service.go）。
 func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error) {
 	s.enqueueMu.Lock()
 	defer s.enqueueMu.Unlock()
@@ -156,12 +134,8 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 		}
 
 		if force {
-			// Force means "recognise this finished or failed file again", so an
-			// in-flight newest task is answered with the same skip as in the
-			// normal mode and nothing at all is mutated: a second queued row
-			// would cost a second model call and a second set of pending
-			// suggestions, and clearing the existing ones
-			// without replacing them would only lose work.
+			// force 意为“再次识别已完成/失败的文件”：最新任务仍在飞行时按普通模式同样 skip、
+			// 零改动——多插 queued 行会多一次模型调用和一批建议，只清旧的不补是新损失。
 			if task := latest[item.fileID]; task != nil && (task.Status == TaskQueued || task.Status == TaskRunning) {
 				result.Skipped = append(result.Skipped, SkippedFile{item.path, SkipQueued, "已在队列中"})
 				continue

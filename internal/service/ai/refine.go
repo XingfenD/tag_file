@@ -74,13 +74,9 @@ type batchLoss struct {
 	err           error
 }
 
-// recognizeRefineTask is stage two's second entry: the 只重新整理 task runs
-// over the source vision task's stored raw answers. No file is read, no frame
-// extracted, no vision call made — so the vision endpoint's config is not even
-// checked. A source row that is gone, or was never able to store a raw answer,
-// leaves nothing to refine; the refine endpoint's own checks happen where a
-// normal run's stage two meets them, and an endpoint switched off after
-// enqueue fails the task instead of falling back to single-stage.
+// recognizeRefineTask 是“只重新整理”的第二阶段入口：只读源任务已存的原文，不读文件、
+// 不抽帧、不调识图，连识图配置都不查；源行缺失或从未能存原文则无从整理。整理端点自身的
+// 检查照常走阶段二，入队后端点被关则任务失败（不静默退回单段）。
 func (s *Service) recognizeRefineTask(task *model.AITask) error {
 	source, err := s.aiRepo.FindTask(task.SourceTaskID)
 	if err != nil {
@@ -112,12 +108,9 @@ func (s *Service) recognizeRefineTask(task *model.AITask) error {
 	return s.refineStage(task, outputs, settings, make(frameLoss), frameCount)
 }
 
-// refineStage is stage two for both entries, over the raw answers read back
-// from the frame table. settings is the configuration the run executes under
-// (one Settings() read per task keeps the stages agreeing): off parses every
-// frame's text itself, reproducing the single-stage result; on hands the
-// batches to the refine endpoint. frameCount is the denominator of the frame
-// notes and the value written to FrameCount.
+// refineStage 是两个入口共用的阶段二，输入为帧表读回的原文；每任务只读一次 Settings()
+// 保证两段一致：off 逐帧自解析（复刻单段结果），on 把批次交给整理端点。frameCount 是
+// 帧注记的分母，也是写入 FrameCount 的值。
 func (s *Service) refineStage(task *model.AITask, outputs []model.AIFrameOutput, settings Settings, lost frameLoss, frameCount int) error {
 	if RefineEnabled(settings) {
 		return s.refineBatched(task, outputs, settings, lost, frameCount)
@@ -148,13 +141,9 @@ func (s *Service) refineDirect(task *model.AITask, outputs []model.AIFrameOutput
 	return s.finalizeSuggestions(task, merged, lost, nil, frameCount, false)
 }
 
-// refineBatched is the on-mode stage two: stored frames are cut into batches
-// of refineBatchSize, each batch becomes one text-only call (Recognize with
-// nil images) whose answer goes through the same ParseSuggestions. Partial
-// success is per batch: one bad batch drops that batch's tags and is named in
-// the Error with its frame span; every batch bad fails the task while the raw
-// answers stay intact in the table, cheaply recoverable through 重新整理. The
-// refine endpoint's model name is checked here, at execution time.
+// refineBatched 是 on 模式的阶段二：原文按 refineBatchSize 切批，每批一次纯文本调用，
+// 答案走同一个 ParseSuggestions。单批坏只丢该批标签并在 Error 点名帧区间，全批坏任务
+// 失败而原文留在表里（可再整理）；整理端点模型名在执行时检查。
 func (s *Service) refineBatched(task *model.AITask, outputs []model.AIFrameOutput, settings Settings, lost frameLoss, frameCount int) error {
 	if err := checkRefineModel(settings); err != nil {
 		return err
@@ -260,12 +249,9 @@ func (s *Service) finalizeSuggestions(task *model.AITask, merged []RawTag, lost 
 			frameIndexSpan(batch.first, batch.last), batch.failed, batch.total, batch.err))
 	}
 
-	// Bound the set before the expensive work, on the merged (cross-frame)
-	// count so one verbose frame cannot spend it early: buildSuggestions matches
-	// against the library read once, a model answer is bounded only by the
-	// client's body budget, and this runs on the one worker whose shutdown
-	// everyone waits for. Rows past the cap are never matched or written — the
-	// truncation note above names them.
+	// 裁剪发生在昂贵匹配之前、按跨帧合并后的计数（防单帧啰嗦答案提前耗尽配额）：模型
+	// 答案长度除 body 预算外没有上界，而这里跑在所有关停都要等的唯一 worker 上。超限行
+	// 不匹配也不写入，上方的截断注记点名它们。
 	if len(merged) > maxTaskSuggestions {
 		total := len(merged)
 		notes = append(notes, fmt.Sprintf("模型各帧合并后给出了 %d 条建议, 超过单任务上限 %d 条: 仅写入前 %d 条, 丢弃其余 %d 条",

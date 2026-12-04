@@ -21,16 +21,9 @@ import (
 // only ever sees what this test run created.
 const testTempPrefix = "videoframe-test-"
 
-// TestFFmpegExtractor_ExtractsFramesInTimeOrder drives Extract over a clip that
-// ffmpeg itself synthesises, so the happy path needs no checked-in media: a box
-// without ffmpeg skips, a box with it runs the real binary.
-//
-// The clip is a brightness ramp (each frame is one solid grey whose level grows
-// with its own timestamp) rather than testsrc, because the only ordering signal
-// testsrc offers is the printed frame counter, which no assertion can read
-// without OCR. Here the mean brightness of a frame *is* its position in time, so
-// the order Extract returns is checked arithmetically: were the frames read back
-// in the wrong order, or were the bytes truncated, the sequence stops growing.
+// TestFFmpegExtractor_ExtractsFramesInTimeOrder 用 ffmpeg 自合成短片走 happy path：不入库
+// 媒体，无 ffmpeg 的机器 skip。短片是亮度斜坡（每帧纯色、均值随时间戳增长），帧均值亮度
+// 就是它的时间位置，返回顺序可算术判定；testsrc 只有画面计数器，不 OCR 读不出。
 func TestFFmpegExtractor_ExtractsFramesInTimeOrder(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("no ffmpeg")
@@ -276,12 +269,10 @@ func TestFFmpegExtractor_AdaptiveIntervalCoversTail(t *testing.T) {
 	}
 	videoPath := filepath.Join(t.TempDir(), "ramp.mp4")
 	writeRampClip(t, videoPath)
-	// maxFrames=1 → 候选预算 10; 时长 6s 把 0.1s 拉伸到 0.6s, 候选铺满全片(无需薄化)。
-	// 这里不钉绝对时间戳和固定亮度窗口: select 的 gte(t-prev_selected_t,0.6) 在
-	// 10fps 的 PTS 上有浮点漂移, 且 mpeg4 存的是受限(limited)范围 Y, 解码拉伸成
-	// RGB 后存储亮度超过 229 就饱和到 255。拉伸计算本身由纯函数
-	// TestAdaptiveInterval 钉死; 本测试的职责是预算内的全片覆盖: 候选不止一两帧、
-	// 不超过预算、亮度随帧序严格递增(铺到全片且不乱序)、尾帧覆盖到后段。
+	// maxFrames=1 → 候选预算 10；6s 时长把 0.1s 拉伸到 0.6s，候选铺满全片（无需薄化）。
+	// 不钉绝对时间戳与固定亮度窗口：gte 在 10fps PTS 上有浮点漂移，mpeg4 受限范围 Y 解码
+	// 拉伸后高亮饱和到 255。钉的是预算内全片覆盖：候选不止一两张、≤预算、亮度随帧序严格
+	// 递增、尾帧到后段；拉伸计算由 TestAdaptiveInterval 单独把守。
 	extracted, err := videoframe.NewFFmpegExtractor().Extract(context.Background(), videoPath, videoframe.ExtractOptions{IntervalSeconds: 0.1, MaxFrames: 1})
 	if err != nil {
 		t.Fatalf("Extract: %v", err)

@@ -1,13 +1,6 @@
-// Package vlm holds minimal chat-completion clients for vision/language
-// models behind one transport contract: send a prompt plus zero or more
-// encoded images, get the model's raw text answer back. It speaks Ollama's
-// /api/chat, the OpenAI-compatible /chat/completions, and the Anthropic
-// /v1/messages wire formats.
-//
-// The package is deliberately unaware of what the answer means: no parsing, no
-// trimming, no validation. Callers decide that. Errors are neutral technical
-// values — sentinel errors and typed errors — so a service layer can word them
-// for its own users.
+// Package vlm 是 Ollama /api/chat、OpenAI 兼容 /chat/completions 与 Anthropic
+// /v1/messages 的最小 chat-completion 客户端，统一一条传输契约：送 prompt + 若干编码
+// 图像，取回模型原文。本包有意不解析/修剪/校验答案；错误保持中性技术值，由服务层措辞。
 package vlm
 
 import (

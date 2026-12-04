@@ -24,13 +24,9 @@ type RawTag struct {
 // pasting a runaway answer into the task log.
 const parseOutputLimit = 500
 
-// The budgets of the columns a parsed term lands in (internal/model/ai.go: the raw
-// and the Final* copies of each field share them). SQLite does not enforce a
-// declared size, so a model answer is bounded here or nowhere, and an unbounded one
-// parks a multi-KB "tag name" in the review queue — where the page renders it and
-// where 通过 would hand it to the tag service as a real tag name. Measured in runes:
-// Chinese names are the normal case here, and a byte cut would end the string inside
-// a character.
+// 列预算（internal/model/ai.go：raw 与 Final* 副本共用）：SQLite 不校验声明长度，
+// 模型答案不在这里夹紧就无处夹紧，几 KB 的“标签名”会进审核队列并被当作真标签名通过。
+// 按 rune 计：中文标签名是常态，按字节切会截出乱码。
 const (
 	nameBudget  = 100
 	valueBudget = 200
@@ -44,17 +40,10 @@ func clampRunes(text string, budget int) string {
 	return string(runes[:budget])
 }
 
-// ParseSuggestions turns whatever the model answered into suggestions.
-//
-// A vision model wraps its JSON in prose and code fences as often as it answers
-// with a bare object, so two tolerances are applied, in this order: standalone markdown
-// fence lines are dropped, then the first '{' to the last '}' is taken as the object.
-// A third tolerance answers one observed systematic model defect: elements of the
-// tags array written as ["category":…] instead of {"category":…}. It fires only on
-// a JSON *syntax* error (never a type error, so a legal string value is never
-// rewritten behind a different failure), rewrites the element-level brackets and
-// re-parses; anything still left is a failure the task records, because a run
-// that quietly yields zero suggestions looks identical to a run that found nothing.
+// ParseSuggestions 容忍模型输出的常见毛病，按序：先删独立的 markdown 围栏行，再取
+// 第一个 { 到最后一个 } 当对象；第三道容错只在 JSON 语法错误（非类型错误）时触发，
+// 把 ["category":…] 式的元素方括号改成对象再重解析。仍失败就记任务错误——悄悄产出
+// 零建议与“真没找到”在界面上无法区分。
 func ParseSuggestions(output string) ([]RawTag, error) {
 	text := stripFences(output)
 	start, end := strings.Index(text, "{"), strings.LastIndex(text, "}")
@@ -100,14 +89,9 @@ func ParseSuggestions(output string) ([]RawTag, error) {
 	return items, nil
 }
 
-// stripFences drops the lines that open or close a markdown code block: a line whose
-// trimmed text starts with ``` and carries no brace at all, with or without a language
-// tag. A line that has braces on it is kept even when it opens with a fence — small
-// models write the whole answer inline (```json {"tags":[…]} ```), and dropping such a
-// line would throw the JSON away instead of the fence, which the following brace slice
-// could then never recover. Dropping a brace-free fence line cannot move that window
-// either way, and it does not clean up the message either: the excerpt a failure
-// reports is cut from the original text, fence markers and all.
+// stripFences 只删不含花括号的围栏行：小模型会把整段答案内联（```json {"tags":…}），
+// 删这种带括号的行等于扔掉 JSON，后续花括号切片救不回来；删无括号行既不移动切片窗口，
+// 也不改变错误摘录引用的原文（围栏原样保留在报错里）。
 func stripFences(text string) string {
 	lines := strings.Split(text, "\n")
 	kept := lines[:0]

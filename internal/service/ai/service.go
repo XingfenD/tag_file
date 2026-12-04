@@ -14,14 +14,9 @@ import (
 	"github.com/XingfenD/tag_file/pkg/eventbus"
 )
 
-// Service is the vision auto-tagging service, recognising through whichever
-// provider the settings select (Ollama, OpenAI, Anthropic).
-//
-// Extractor, Client and RefineClient are the exported seams to the outside
-// world (frame extraction, the vision model, the stage-two refine model) so
-// tests can substitute fakes and `make test` runs without ffmpeg or a model
-// present. NewService leaves the clients nil: each path builds one per task
-// out of Settings(). See refine.go.
+// Service 是视觉自动打标服务，按设置选择识图/整理端点。
+// Extractor/Client/RefineClient 是可替换的外部依赖 seam（测试注入 fake，
+// 无需 ffmpeg 或模型）；NewService 留空，各路径按任务从 Settings() 现建。
 type Service struct {
 	aiRepo      *repoAI.Repository
 	fileSvc     *fileSvc.Service
@@ -38,17 +33,10 @@ type Service struct {
 	// task marker); see worker.go's workerCore.
 	w *workerCore
 
-	// enqueueMu serialises the snapshot-then-insert gate of the Enqueue*
-	// entry points and RetryTask. There is no database-level guard behind
-	// that gate: two concurrent callers that both snapshot before either
-	// inserts conclude "this file has no previous task" and queue it twice,
-	// costing two model runs and two sets of duplicate proposals. Held across
-	// a whole batch on purpose — a per-file lock would let a second caller's
-	// snapshot land between two rows of the first one's batch. The worker
-	// needs no part of this lock: its claim is guarded by a conditional DB update.
-	//
-	// A pointer because WithTx hands out a shallow copy of the service for one
-	// transaction, and the gate must stay shared across those copies.
+	// enqueueMu 串行化 Enqueue*/RetryTask 的“先快照后插入”门（库内无等价约束，
+	// 并发双方都会判定“无既往任务”而重复入队）；整批持锁，按文件加锁挡不住
+	// 快照插进别人批次空隙。worker 的认领有条件更新兜底，不走此锁。
+	// 用指针是为了 WithTx 的浅拷贝仍共享同一道门。
 	enqueueMu *sync.Mutex
 
 	// changeBus is the broadcast behind SubscribeChange; every mutation of
@@ -58,12 +46,8 @@ type Service struct {
 	changeBus *eventbus.Bus
 }
 
-// SubscribeChange registers one listener for "task or suggestion state changed".
-// The channel is buffered with room for exactly one signal and receives a
-// non-blocking send per mutation, so a burst of changes coalesces into one
-// wake-up: the subscriber's job is to re-read the current state, not to count
-// events. The returned cancel removes the subscription and must be called when
-// the subscriber goes away; calling it twice is safe.
+// SubscribeChange 注册“任务/建议状态变化”监听：通道容量 1 + 非阻塞发送，
+// 突发合并为一次唤醒（订阅方只需重读现状，不计数）；cancel 可重复调用。
 func (s *Service) SubscribeChange() (<-chan struct{}, func()) {
 	return s.changeBus.Subscribe()
 }

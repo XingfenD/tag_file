@@ -8,12 +8,8 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/ai"
 )
 
-// seedSuggestion inserts one pending suggestion in exactly the shape the recognition
-// pipeline writes it: the model's raw output and the effective Final* values hold
-// the same text, review_status is pending, nothing has been created in the tag
-// library. The task id stays 0 on purpose — the review gate reads the suggestion
-// and the file, never the task, so a review test does not have to stage a
-// recognition run to have something to review.
+// seedSuggestion 按识别管线写入的原样插一条待审建议：raw 与生效 Final* 同文本、pending、
+// 库中未建任何东西。task id 故意为 0——审核门只读建议与文件，从不读任务。
 func seedSuggestion(t *testing.T, fileID uint, category, tag, value string) uint {
 	t.Helper()
 	items := []model.AISuggestion{{
@@ -95,12 +91,9 @@ func libraryNames(t *testing.T, categoryName string) []string {
 	return names
 }
 
-// The approvals below drive the real file service, which logs 「find default group:
-// record not found」 for a file that has no default tag group yet, right before it
-// creates one (internal/service/file/tag.go:29-37) — the first tag of any
-// never-tagged file, manual tagging included. Each test that approves captures
-// the standard logger with the package's existing captureLogs helper rather
-// than letting that line into `go test` output.
+// 下述审批驱动真实 file service：无默认组的文件会先报 find default group: record not found
+// 再创建（internal/service/file/tag.go:29-37），属正常路径噪音，各测试用 captureLogs 收走，
+// 不让它漏进 go test 输出。
 
 func TestApprove_CreatesTagAndAssociatesValue(t *testing.T) {
 	setupTestDB(t)
@@ -191,14 +184,10 @@ func TestApprove_ReusesExistingTagAndDedupesAcrossFiles(t *testing.T) {
 	}
 }
 
-// TestApprove_DuplicatePendingRowsShareOneAssociation pins the alreadyTagged
-// pre-check's reason for existing: two pending rows for the SAME file resolving to
-// the same (tag, value) — what buildSuggestions produces for a repeated model term,
-// and what re-recognising an approved file produces for an already-filed pair. The
-// first approval files the association; the second must skip TagFile and STILL close
-// its own review row. A SetReview moved inside the !associated branch, or an early
-// exit there, leaves such rows pending forever behind 「文件已存在标签」 while every
-// other test stays green — this is the one that would not.
+// TestApprove_DuplicatePendingRowsShareOneAssociation 是 alreadyTagged 预检存在的理由：同文件
+// 两条 (tag,value) 相同的待审行（模型重复词、或对已通过文件重识别）先后审批——第一条入库，
+// 第二条跳过 TagFile 但必须收口自己的审核行。把 SetReview 挪进 !associated 分支或提前返回，
+// 这些行会永远卡在待审，而其他测试全绿。
 func TestApprove_DuplicatePendingRowsShareOneAssociation(t *testing.T) {
 	setupTestDB(t)
 	captureLogs(t)
@@ -384,17 +373,10 @@ func TestApprove_SameTagNameInOtherCategoryNeverBorrowsTag(t *testing.T) {
 	id := seedSuggestion(t, f.FileID, "动物", "猫", "橘色")
 	setFinal(t, id, "植物", "猫", "橘色")
 
-	// The outcome 「在 植物 下新建「猫」, 两条 TagID 不同」 is not
-	// reachable through the sanctioned creation path, and the assertion is
-	// therefore NOT pinned here. tagSvc.AddTag checks duplicates with
-	// the repository's ByParentAndName (internal/repository/tag/query.go), which filters
-	// on (parent_id IS NULL, tag_name) and not on category_id, so a root tag name is
-	// unique across the whole library and AddTag("植物", "猫") answers
-	// 「标签 '猫' 在此层级已存在」. Creating the tag around AddTag instead is forbidden
-	// (新标签创建必须走现有 tag service). What this test pins is the half that is
-	// real: the lookup is scoped to the reviewer's category, so approving under
-	// 植物 never silently borrows 动物's tag, and the refusal is reported as a
-	// failure that leaves everything where it was.
+	// 「在 植物 下新建「猫」且两条 TagID 不同」经合法路径不可达，故不钉此分支：AddTag 用
+	// ByParentAndName 按 (parent_id IS NULL, tag_name) 查重，根标签名全库唯一（产品决定），绕过
+	// AddTag 直接建标签被禁止。本测试钉可达的一半：查找限定在审阅者的分类内，植物下通过绝不
+	// 悄悄借用动物的标签；拒绝按 failure 上报且一切保持原状。
 	n, failures, err := newAISvc(t).Approve([]uint{id})
 	if err != nil {
 		t.Fatalf("Approve returned error: %v", err)

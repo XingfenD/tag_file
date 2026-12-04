@@ -7,12 +7,9 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
-// DeleteTask removes one task and its still-pending suggestions; reviewed
-// proposals stay as history. A queued row is deletable (that is a cancel), and
-// so is a running row no live recognition owns — the same stalled-row escape
-// hatch RetryTask offers. The repository delete is conditional on the status
-// read here, so a worker claim landing in between refuses the delete instead of
-// pulling the row out from under the run.
+// DeleteTask 删任务及其未审建议（已审的留作历史）；queued 可删即取消，无在飞识别的
+// zombie running 同样可删（与 RetryTask 同门）。repo 删除以先前读到的状态为条件：worker
+// 中途认领则拒绝删除，而不是从运行中的任务脚下抽走行。
 func (s *Service) DeleteTask(taskID uint) error {
 	err := s.withTask(taskID, func(task *model.AITask) error {
 		if task.Status == TaskRunning && s.liveTask() == task.TaskID {

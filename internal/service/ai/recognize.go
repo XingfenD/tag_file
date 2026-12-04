@@ -19,17 +19,9 @@ import (
 // truncated on the merged set and recorded on task.Error.
 const maxTaskSuggestions = 50
 
-// processTask turns one claimed task into pending suggestions, or into a
-// failed task carrying the reason. It owns the status column: every step of
-// the pipeline reports through it, so exactly one place stops a task from
-// being "running".
-//
-// Suggestions and the terminal status share one transaction, so the review
-// queue never holds half a set. The set is capped below the repository's
-// 100-row batch boundary so the proposal insert stays a single statement; an
-// answer larger than the cap is truncated, and the truncation is reported in
-// Error rather than dropped — a human reading a half answer is worse off than
-// one reading an error.
+// processTask 把一个已认领任务变成待审建议或带原因的 failed 任务，独占状态列——
+// 只有这一处让任务离开 "running"。建议与终态同事务（审核队列永不持有半套），上限低于
+// repo 的 100 行批量边界；超出截断并在 Error 报告，而不是丢进静默。
 func (s *Service) processTask(task *model.AITask) (err error) {
 	// The one place this task stops being "running". The recover sits inside
 	// the defer so a panic reaches the same terminal write an ordinary error
@@ -75,13 +67,9 @@ func (s *Service) recognize(task *model.AITask) error {
 	return s.recognizeVisionTask(task)
 }
 
-// recognizeVisionTask is the pinned step order of stage one, in one piece:
-// file → settings → client → frames → prompt(按整理开关分流) → 逐帧 model 一次
-// → 成功即落原文. Parsing, merging, capping and the terminal write belong to
-// stage two (refine.go), which reads the raw answers back from the table —
-// 「阶段二输入统一从库读」. Only the frameLoss ledger of frames whose answer
-// never reached the table stays in memory across the handoff, so the off-mode
-// notes can still name exactly the lost frames.
+// recognizeVisionTask 固定阶段一步骤：file → settings → client → frames → prompt
+// (按整理开关分流) → 逐帧 model 一次 → 成功即落原文；解析/合并/截断/终态写入归阶段二
+// （输入统一从库读回）。只有 frameLoss 跨交接留在内存，让 off 模式注记仍能点名丢帧。
 func (s *Service) recognizeVisionTask(task *model.AITask) error {
 	file, err := s.fileSvc.FindByID(task.FileID)
 	if err != nil {

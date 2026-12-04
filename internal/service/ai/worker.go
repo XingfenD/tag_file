@@ -31,15 +31,9 @@ type workerRun struct {
 	stopOnce sync.Once
 }
 
-// workerCore groups the worker lifecycle state: wakeBus is the "queue grew"
-// broadcast (exists from construction, so an enqueue can always poke it; the
-// worker subscribes per run and a publish with no subscriber is harmless
-// because a fresh run claims before it first waits), run is the current
-// workerRun guarded by workerMu, and liveTaskID marks the task this process's
-// goroutine is executing right now (0 when idle). The marker exists because a
-// "running" row left by a dead process is byte-identical to a live one, and
-// RetryTask must not re-queue the file the worker is busy with. Only the
-// worker writes a non-zero liveTaskID.
+// workerCore 收拢 worker 生命周期：wakeBus 是“队列变长”广播（构造即存在，无订阅者
+// 发布也安全）；run 是 workerMu 守护的当前 workerRun；liveTaskID 标出本进程正在跑的
+// 任务（空闲 0）——死进程遗留的 running 行与活行字节无差，RetryTask 靠它不误发在飞任务。
 type workerCore struct {
 	wakeBus  eventbus.Bus
 	workerMu sync.Mutex
@@ -53,12 +47,8 @@ func newWorkerCore() *workerCore {
 	return &workerCore{}
 }
 
-// StartWorker runs the restart sweep and launches the single recognition
-// goroutine. One Service runs one worker at a time: start→stop→start is
-// supported, and a second StartWorker while one is live is a no-op rather than
-// a leaked goroutine. The sweep and the slot installation happen under
-// workerMu, so a concurrent StartWorker cannot sweep a task the winner has
-// already installed and claimed.
+// StartWorker 先做重启清扫再启动单识别协程：支持 start→stop→start，活跃期间的重复
+// 启动是无害 no-op；清扫与槽位安装在同一把 workerMu 内，输家不会扫走赢家已认领的任务。
 func (s *Service) StartWorker() {
 	s.w.workerMu.Lock()
 	defer s.w.workerMu.Unlock()
@@ -77,14 +67,8 @@ func (s *Service) StartWorker() {
 	go s.runWorker(run)
 }
 
-// StopWorker signals the worker and waits for its goroutine to return, so
-// nothing touches the database afterwards. Idempotent per cycle, harmless
-// before any worker started, correct again after a start→stop→start pair.
-//
-// Shutdown stops at the task boundary: no new task is claimed once stop is
-// closed, queued rows stay queued for the next StartWorker, and an in-flight
-// task runs to its end with its suggestions kept — this pipeline never leaves
-// a half-written state behind.
+// StopWorker 唤醒并等待协程退出（每轮幂等、未启动时 harmless）；关停停在任务边界：
+// 关闭 stop 后不再认领，queued 行留给下次启动，在飞任务跑完且建议保留。
 func (s *Service) StopWorker() {
 	s.w.workerMu.Lock()
 	run := s.w.run
@@ -104,13 +88,9 @@ func (s *Service) StopWorker() {
 	s.w.workerMu.Unlock()
 }
 
-// runWorker is the concurrency story: one goroutine, one task at a time, in
-// claim (task_id) order. The vision model on the user's GPU is the scarcest
-// resource, so there is no pool and no per-task goroutine. The stop check
-// precedes each claim so shutdown lands at the task boundary; after a claim
-// error the retry timer keeps the queue moving without a wake signal, and a
-// processed task loops straight back to the claim instead of waiting on
-// wake-ups.
+// runWorker 单协程、一次一任务、按 claim（task_id）序——用户 GPU 上的模型是最稀缺
+// 资源，不建池；stop 检查在每次 claim 之前（关停落在任务边界），claim 失败靠定时器
+// 重试，处理完直接回到 claim 不等唤醒。
 func (s *Service) runWorker(run *workerRun) {
 	defer close(run.done)
 

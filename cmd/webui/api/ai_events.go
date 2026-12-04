@@ -13,14 +13,9 @@ import (
 // clients to refetch.
 var aiEventsHeartbeat = 10 * time.Second
 
-// HandleAIEvents is GET /api/ai/events: a Server-Sent Events stream that pushes
-// one `change` event whenever task or suggestion state mutates (enqueue, claim,
-// task end, suggestion edit/approve/reject). The event carries no payload the
-// client acts on — it means "re-read the lists" — because the paged list
-// endpoints remain the single source of truth for what the page shows.
-//
-// An initial event is sent on connect so a fresh or reconnected EventSource
-// resyncs immediately without waiting for the next mutation.
+// HandleAIEvents 是 GET /api/ai/events：SSE 流，任务/建议状态每次变化推一条无载荷
+// change 事件——语义是“重读列表”，分页接口仍是页面内容的唯一真源。连接时先推一条，
+// 让新连/重连立即同步。
 func (rt *Router) HandleAIEvents(c *gin.Context) {
 	c.Writer.Header().Set("Content-Type", "text/event-stream")
 	c.Writer.Header().Set("Cache-Control", "no-cache")

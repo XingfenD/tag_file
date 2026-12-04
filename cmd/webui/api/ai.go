@@ -68,15 +68,9 @@ type AISuggestionGroup struct {
 // Tasks
 // ---------------------------------------------------------------------------
 
-// HandleEnqueueAITasks responds to POST /api/ai/tasks.
-// Takes an explicit list of repeatable `paths`, or one `dir` (+ `recursive`),
-// plus `force`. Both forms are relative to the scan root, exactly like
-// File.FilePath and like `dir` on POST /api/files/scan; `.` means the root.
-// `paths` wins when both are sent: `dir` and `recursive` are then ignored, not
-// merged in, so a form that carries both must expect only its checked files.
-// A file that the gate refuses is reported in `skipped` — a list of
-// {path, code, reason} objects, serialized straight from ai.SkippedFile — so a
-// partially accepted batch is a success, not an error.
+// HandleEnqueueAITasks 响应 POST /api/ai/tasks：可重复的 paths，或 dir(+recursive)，
+// 加 force；两式均相对扫描根（`.` 为根）。同时提交时 paths 优先，dir 被忽略而非合并。
+// 被门拒绝的文件进 skipped（{path,code,reason}，直接序列化 ai.SkippedFile）——部分接受是成功而非错误。
 func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 	paths := c.PostFormArray("paths")
 	dir := c.PostForm("dir")
@@ -176,12 +170,8 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 			RefineStatus: task.RefineStatus,
 			HasRaw:       hasRaw,
 			CanRefine:    hasRaw && canRefine,
-			// .UTC() is load-bearing: created_at arrives zone-naive UTC (the
-			// column's CURRENT_TIMESTAMP default; GORM omits it from the INSERT)
-			// while GORM writes updated_at as a local offset-bearing time, so raw
-			// rendering would spell one instant "…Z" and the next "…+08:00" and
-			// break any string sort or duration diff. UTC() respells the instant
-			// without moving it.
+			// .UTC() 是承重结构：created_at 来自无时区列默认值，updated_at 却带本地偏移，
+			// 不重写会同一瞬间出现 Z 与 +08:00 两种拼法、破坏字符串排序与时长差；UTC() 只改拼法。
 			CreatedAt: task.CreatedAt.UTC().Format(time.RFC3339),
 			UpdatedAt: task.UpdatedAt.UTC().Format(time.RFC3339),
 		})

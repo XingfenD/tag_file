@@ -14,19 +14,10 @@ import (
 // there is nothing to convert.
 const migrationFrameIntervalFixedPoint = "ai_frame_interval_fixedpoint_v1"
 
-// MigrateFrameIntervalStorage applies the one-time ai_frame_interval data
-// migration through the config service. The converted row and its
-// data_migrations marker commit together, so a crash can neither double-convert
-// "10"→"100" nor leave a converted row unrecorded.
-//
-// legacyLedgerPath is read only for compatibility with databases whose previous
-// run used the external ledger file: when it already names this migration, the
-// transaction only backfills the marker and never recomputes the value.
-//
-// The write stays at the repository layer rather than going through
-// config.Service.Set: Set runs validateKnown, which could reject an out-of-range
-// legacy decimal and abort the migration. Migrate returns real errors;
-// app.Boot logs them and keeps starting.
+// MigrateFrameIntervalStorage 经 config service 执行一次性的 ai_frame_interval
+// 换算：值行与 data_migrations 标记同事务提交，崩溃既不会二次换算也不会漏记；
+// 旧外部 ledger 命中时只回填标记。绕过 Set 直写 repo，因为 validateKnown 会
+// 拒掉越界的旧小数值。
 func MigrateFrameIntervalStorage(configSvc *configSvc.Service, legacyLedgerPath string) error {
 	legacyApplied := false
 	if legacyLedgerPath != "" {

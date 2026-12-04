@@ -5,12 +5,8 @@ import (
 	"os"
 )
 
-// ExtractedFrames is what a FrameExtractor hands back: encoded frame files in
-// time order, as paths on disk rather than bytes in memory. A long video at a
-// short interval is far too many frames to keep decoded, so they stay in the
-// scratch directory and only the frames the filter finally selects are read
-// back; dir is the directory holding them, set by the extractor that created
-// it.
+// ExtractedFrames 是 FrameExtractor 的返回：时间序的已编码帧文件路径（不是内存字节）
+// 与创建它的临时目录 dir。高帧率长视频的解码帧放不下内存，只有过滤最终选中的帧才被读回。
 type ExtractedFrames struct {
 	Paths []string
 	dir   string

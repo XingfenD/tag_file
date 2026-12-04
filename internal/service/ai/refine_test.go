@@ -189,12 +189,9 @@ func frameOutputsOf(t *testing.T, taskID uint) []model.AIFrameOutput {
 	return outputs
 }
 
-// TestRecognize_OffModeRegression is the contract of the split: with the refine
-// endpoint off, a run where frame 1 answers valid JSON and frame 2 answers prose
-// must still land on done with frame 1's suggestion alone, the partial-failure
-// note carrying the failure ratio and first cause, and BOTH raw answers in the
-// frame table — the malformed one included, because storing it verbatim is the
-// point of the split.
+// TestRecognize_OffModeRegression 是拆分的契约：整理端点 off 时帧 1 答合法 JSON、帧 2 答散文，
+// 任务仍 done 且只落帧 1 的建议，部分失败注记带失败比例与首因；两帧原文（含坏帧）都进帧表——
+// 逐字存档正是拆分的意义。
 func TestRecognize_OffModeRegression(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -543,13 +540,9 @@ func TestRecognize_OnModeAllChunksFail(t *testing.T) {
 	}
 }
 
-// TestRecognize_OnModeRefineModelClearedAtExecution is the pipeline-side twin
-// of TestRecognize_RefineTaskEndpointOffAtExecution: refine on (openai + model)
-// when the task is enqueued, the model name cleared before the worker claims
-// it. recognize snapshots Settings once, so "cleared before stage two runs" is
-// achieved with the same StartWorker-after-config-flip ordering the off test
-// uses. The model check lands at refineBatched's head: stage one has already
-// archived every frame (those rows must survive), stage two never makes a call.
+// TestRecognize_OnModeRefineModelClearedAtExecution 是 EndpointOffAtExecution 的管线侧孪生：
+// 入队时整理 on，claim 前清空模型名——recognize 每任务只读一次 Settings，检查落在
+// refineBatched 头部：阶段一原文已全存且必须留存，阶段二零调用。
 func TestRecognize_OnModeRefineModelClearedAtExecution(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)

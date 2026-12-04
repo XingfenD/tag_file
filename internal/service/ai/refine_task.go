@@ -7,16 +7,10 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
-// RefineTask queues a 只重新整理 run for one finished task: a stage-two rerun
-// over the raw answers its vision source already stored, costing no GPU and no
-// frame extraction. It follows RetryTask's enqueue discipline (the old row is
-// never rewritten and pending suggestions are cleared first) with its own
-// guards: only done and failed rows qualify — a row this process is inside is
-// refused, and unlike a retry a stale running row is refused too, because a
-// stage-one death mid-frame leaves an unknown raw set that only a retry can
-// fix — the source must hold at least one stored raw answer, and the refine
-// endpoint must be on. These same facts are re-checked at execution time by
-// recognizeRefineTask; these enqueue texts are the ones the UI quotes.
+// RefineTask 为已结束任务入队“只重新整理”：只重算源任务已存原文的阶段二，不耗 GPU
+// 也不抽帧，沿用 RetryTask 的入队纪律（旧行不改、先清待审）。自有门槛：仅 done/failed
+// 可整理（僵尸 running 也拒绝——半死任务的原文集不完整，只有 retry 能救）、源至少存有一
+// 条原文、整理端点必须开启。执行期会再查同样三件事；这里的入队文案是 UI 引用的。
 func (s *Service) RefineTask(taskID uint) error {
 	err := s.withTask(taskID, func(task *model.AITask) error {
 		// The live check precedes the status set, as in RetryTask: a row the

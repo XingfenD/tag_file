@@ -15,13 +15,9 @@ const (
 	hashGridHeight = 8
 )
 
-// DHash returns the perceptual hash of one decoded image: the average
-// brightness of each rectangle in a 9x8 grid, reduced to "is this cell brighter
-// than the one to its right". Only the sign of a difference matters, so a
-// rescaled or slightly blurred frame keeps its hash — which is what makes it
-// usable for deduplicating video frames. Each cell averages its whole source
-// rectangle instead of sampling one point, diluting single-pixel impulses and
-// JPEG ringing; that stability gives the hamming threshold its meaning.
+// DHash 取 9x8 网格每格平均亮度与右邻比较（只留符号）得 64 位哈希：缩放与轻微模糊
+// 不改符号，故可给视频帧去重；每格按整块源区域求均值而非单点采样，稀释像素级毛刺与
+// JPEG 振铃，汉明阈值才有意义。
 func DHash(img image.Image) uint64 {
 	rect := img.Bounds()
 	width, height := rect.Dx(), rect.Dy()

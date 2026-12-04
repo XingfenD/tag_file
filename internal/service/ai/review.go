@@ -9,16 +9,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// Failure is one id of a batch review call that did not land, plus a
-// human-readable reason. The HTTP API serializes this struct verbatim into
-// the `failures` array of POST /api/ai/suggestions/approve and /reject, so the
-// json tags are those endpoints' wire contract. Code is the stable
-// machine-readable half; Msg stays human wording and may change.
-//
-// The error a batch call returns last describes the operation, not an item: it
-// is non-nil only when nothing about the batch can be told (a read that
-// failed, not a read that found nothing). Then the walk stops and everything
-// already landed is still reported — there is no transaction here.
+// Failure 是 approve/reject 信封 failures 数组的条目：json 标签即线协议，
+// Code 供机器分支，Msg 是可改的人类措辞。批次调用本身返回的 error 只描述
+// 整批不可用的操作失败；条目级失败只记 Failure，不中断、无事务回滚。
 type Failure struct {
 	ID   uint   `json:"id"`
 	Code string `json:"code"`
@@ -40,18 +33,9 @@ const (
 	msgAlreadyReviewed   = "建议已审核"
 )
 
-// UpdateSuggestion rewrites the effective (Final*) values of one pending
-// suggestion without touching what the model said: the raw
-// CategoryName/TagName/TagValue columns are written once by the recognition
-// pipeline and never again, so the comparison stays possible. An approved or
-// rejected row is not editable — its Final* values describe a real
-// association, and editing them would make the row lie about what was filed.
-//
-// Trimming happens here, at write time: what is stored is the single source of
-// truth for whitespace, and the pipeline's parser trims too, so no padded
-// string reaches the database. resolveOrCreateTag accordingly trims only
-// inside its emptiness guards and never rewrites the string it looks a tag up
-// or creates a tag under (see there).
+// UpdateSuggestion 只重写生效值（Final*）；raw 列由识别管线写一次后不再改动，
+// 供对比。已通过/已拒绝的行不可编辑——Final* 指向真实关联。空白在写入时
+// 修剪；resolveOrCreateTag 因此只在判空处 trim，不改写查建用的原串。
 func (s *Service) UpdateSuggestion(id uint, categoryName, tagName, tagValue string) error {
 	suggestion, err := s.aiRepo.FindSuggestion(id)
 	if err != nil {
@@ -79,17 +63,10 @@ func (s *Service) UpdateSuggestion(id uint, categoryName, tagName, tagValue stri
 	return nil
 }
 
-// Approve files a batch of suggestions into the tag library: create the term
-// if needed, associate the value with the file, close the review row as
-// approved.
-//
-// One bad id never drags the batch down: every per-item problem is collected
-// as a Failure and the walk continues, because the reviewer selected these
-// rows by hand and must be told which ones did not land.
-//
-// Re-running a half-finished batch is safe: approving an already-approved row
-// only reads it, and a row whose association already exists skips it (see
-// alreadyTagged), so File.TagCnt is never double-counted.
+// Approve 批量入库：按需要建标签、把值挂到文件、把审核行落成 approved。
+// 单条失败只记 Failure 不中断——审阅者是手选的行，必须逐条点名没落库的。
+// 重跑安全：已 approved 的行只读，已存在的关联跳过（见 alreadyTagged），
+// TagCnt 不会双计。
 func (s *Service) Approve(ids []uint) (int, []Failure, error) {
 	var (
 		approved int
@@ -230,29 +207,16 @@ func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 	return nil
 }
 
-// alreadyTagged reports whether the file's default tag group already holds this
-// exact (tag, value) pair. The check exists because TagFile answers "already
-// associated" with an error and only increments File.TagCnt on success:
-// without this pre-check, re-approving a suggestion that is still pending but
-// already filed would surface as a spurious failure instead of closing the
-// review row. It is deliberately not treated as the dedupe.
-//
-// It is scoped to the default group — the group TagFile writes into — rather
-// than all of the file's groups: a pair that exists only in some hand-made
-// group would otherwise skip TagFile and close the suggestion as approved
-// while the tag never reached the default group and TagCnt never moved.
+// alreadyTagged 判断默认组是否已持有该 (tag, value)：TagFile 对"已存在"报
+// 错误且只在成功时加 TagCnt，预检让半完成的重审批正常收口而非误报失败。
+// 判定只限 TagFile 写入的默认组，扩大到手工组会错关审核而标签没进默认组。
 func (s *Service) alreadyTagged(fileID, tagID uint, tagValue string) (bool, error) {
 	return s.fileSvc.HasTagValueInDefaultGroup(fileID, tagID, tagValue)
 }
 
-// resolveOrCreateTag turns the reviewer's effective category and term into a
-// real tag: reuse the tag of that name inside that category when one exists,
-// otherwise create one through tagSvc.AddTag — the one path enforcing the
-// service-layer uniqueness rules — as a root, with no description or parent.
-// The match is category-scoped (borrowing another category's same-named tag
-// would file the association under a taxonomy the reviewer did not choose) and
-// spans hierarchy levels, lowest id winning. A missing category is reported,
-// never auto-created, and nothing here touches the TagValue dictionary.
+// resolveOrCreateTag 在分类内复用同名标签（跨层级、取最小 id），没有就经
+// tagSvc.AddTag 建根标签——唯一强制服务层规则的路径。不跨分类借标签、
+// 分类缺失只报错不自动建、全程不碰 TagValue 字典。
 func (s *Service) resolveOrCreateTag(categoryName, tagName string) (*model.Tag, error) {
 	if strings.TrimSpace(categoryName) == "" {
 		return nil, fmt.Errorf("建议 %s 的生效分类为空, 请先在审核时补上分类", tagName)
@@ -273,14 +237,8 @@ func (s *Service) resolveOrCreateTag(categoryName, tagName string) (*model.Tag, 
 	if err == nil {
 		return tag, nil
 	}
-	// Somebody else filed the term between the lookup and the insert. Any
-	// AddTag error earns a category-scoped re-query rather than an
-	// error-string match on 「已存在」 (which would go stale the day the tag
-	// service reworded it): findTag can only return a row that actually is
-	// (categoryName, tagName), so a row that did land is reused, while every
-	// error that leaves no such row behind — a duplicate from another
-	// category, a broken read — lets the ORIGINAL AddTag error reach the
-	// reviewer.
+	// AddTag 失败一律在分类内重查：并发已写入就复用那行，不按「已存在」
+	// 措辞匹配（措辞一改即失效）；重查查不到行时上抛原始 AddTag 错误。
 	reused, findErr := s.findTag(categoryName, tagName)
 	if findErr == nil && reused != nil {
 		return reused, nil

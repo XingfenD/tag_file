@@ -23,14 +23,9 @@ const (
 	framePattern = framePrefix + "%04d" + frameSuffix
 )
 
-// Extract hands back candidate frame paths covering the whole video, in time
-// order, inside an ExtractedFrames whose scratch directory the caller now owns
-// (Cleanup deletes it). Two ffmpeg passes: the first decodes end to end writing
-// nothing, letting select pick candidates — the interval stretched by the
-// probed duration, plus the scene-change layer — and showinfo prints their
-// timestamps; the second fast-seeks each surviving timestamp and writes one
-// JPEG. The candidate budget is deliberately loose: callers filter and thin
-// the frames afterwards, which is what bounds their downstream work.
+// Extract 返回覆盖全视频的候选帧路径（时间序；scratch 目录移交调用方 Cleanup）。
+// 两遍 ffmpeg：第一遍只解码不落盘，select 按“探测时长拉宽的间隔 + 场景切换层”选候选，
+// showinfo 打印时间戳；第二遍按幸存时间戳 fast-seek 各写一张 JPEG。候选预算刻意宽松。
 func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts ExtractOptions) (extracted *ExtractedFrames, err error) {
 	opts = opts.withDefaults()
 
@@ -131,12 +126,9 @@ func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts Ex
 	return &ExtractedFrames{Paths: paths, dir: tmpDir}, nil
 }
 
-// extractCause names the reason a pass died before blaming ffmpeg. The caller's
-// deadline is checked first because the derived context reports its parent's
-// DeadlineExceeded too, and a caller-supplied deadline must not be reported as
-// the internal limit. Everything else a pass produced is already a StageError;
-// a killed -loglevel info run prints mostly progress noise, so the deadline and
-// cancellation branches pass no stderr.
+// extractCause 先归因真实中止、再归罪 ffmpeg：derived ctx 同样报父级 DeadlineExceeded，
+// 调用方期限必须排在前头免得被误报成内部限制；killed 的 info 日志多是进度噪音，期限与
+// 取消分支不附 stderr。其余失败本就是 StageError。
 func extractCause(callerCtx, ctx context.Context, limit time.Duration, err error) error {
 	if callerErr := callerCtx.Err(); errors.Is(callerErr, context.DeadlineExceeded) {
 		return fmt.Errorf("videoframe: caller deadline: %w", callerErr)
@@ -153,17 +145,10 @@ func extractCause(callerCtx, ctx context.Context, limit time.Duration, err error
 	return err
 }
 
-// candidateTimes runs the first ffmpeg pass — a full decode that writes no
-// frame files — and returns the timestamps of every frame the select filter
-// picked, in time order. The expression has three layers: isnan(prev_selected_t)
-// forces the very first frame, gte(t-prev_selected_t, interval) is the periodic
-// layer that also catches slow fades and long single takes, and gt(scene,
-// threshold) adds any frame whose scene score says a hard cut happened before
-// the next interval tick.
-//
-// The whole select='…',showinfo value stays ONE argument with the inner single
-// quotes intact: they are ffmpeg's expression escaping, keeping the commas
-// inside select() from being read as filter-chain separators.
+// candidateTimes 跑第一遍（全解码不写帧），返回 select 选中的时间戳（时间序）。表达式
+// 三层：isnan 强制首帧、gte(t-prev_selected_t,interval) 周期层（兜慢淡入与长镜头）、
+// gt(scene,threshold) 补间隔内的硬切。select='…',showinfo 保持单参数且内层单引号原样——
+// 那是 ffmpeg 的表达式转义，防 select() 内逗号被当滤镜链分隔。
 func candidateTimes(ctx context.Context, videoPath string, interval float64, opts ExtractOptions) ([]float64, error) {
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, "ffmpeg",

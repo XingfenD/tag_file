@@ -78,13 +78,9 @@ const suggestionsJSON = `{"tags":[{"category":"主体","tag":"猫","value":"橘�
 // review-facing noise at all.
 const matchedJSON = `{"tags":[{"category":"主体","tag":"猫","value":"橘色"}]}`
 
-// workerFixture gives one test its own scan root, a fresh database and a configured
-// model name.
-//
-// The chdir is what makes the pipeline testable at all: File.FilePath is relative to
-// the working directory (which is what processTask resolves it against, because the
-// WebUI chdirs into the scan root), so the media files the worker reads live in
-// a directory Go deletes again afterwards.
+// workerFixture 给每个测试独立 scan root、fresh 库与配好的模型名。chdir 是管线可测的前提：
+// File.FilePath 相对 cwd（processTask 就这样解析），worker 读的媒体必须活在 Go 事后清理的
+// 目录里。
 func workerFixture(t *testing.T) {
 	t.Helper()
 	t.Chdir(t.TempDir())
@@ -655,13 +651,9 @@ func TestWorker_StartStopStart(t *testing.T) {
 	svc.StopWorker()
 }
 
-// TestWorker_RebuildsClientFromSettingsPerTask exercises the one branch every
-// production task takes and no other test did: svc.Client stays nil, so
-// recognize builds the Ollama client from the current Settings() per task. The
-// proof is the address in the failure text — one dead loopback port, then a
-// config edit and a retry naming the new port and not the old one. That
-// is "a config edit applies without a restart" as an assertion. Both addresses
-// are loopback ports with nothing listening; no external network is involved.
+// TestWorker_RebuildsClientFromSettingsPerTask 钉生产每任务都走、此前无人测的分支：svc.Client
+// 为 nil 时 recognize 按当前 Settings() 现建客户端。证据是报错里的地址——先死端口，改配置
+// 重跑后只点名新端口；两端口均 loopback 且无监听。
 func TestWorker_RebuildsClientFromSettingsPerTask(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -725,12 +717,9 @@ func TestWorker_RebuildsClientFromSettingsPerTask(t *testing.T) {
 	}
 }
 
-// TestWorker_OversizedSuggestionSetIsTruncatedAndReported pins the cap that
-// keeps the all-or-nothing guarantee structural (recognize.go
-// maxTaskSuggestions): an answer larger than the cap persists exactly the
-// cap's worth — one batch, in model order — and says so in the task's Error.
-// The remainder is never written in a second un-transactional INSERT, and it
-// is never dropped in silence either.
+// TestWorker_OversizedSuggestionSetIsTruncatedAndReported 钉住 maxTaskSuggestions 让
+// all-or-nothing 保持结构性：超限答案恰好落一批（模型序）并写进 Error，既不补第二条
+// 非事务 INSERT，也不静默丢弃。
 func TestWorker_OversizedSuggestionSetIsTruncatedAndReported(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -934,12 +923,9 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 	}
 }
 
-// The invariant the whole feature rests on: a finished recognition leaves the tag
-// library and the file's own tags exactly as it found them. Every proposal the model
-// produced is sitting in the review queue instead, and only a human approval moves
-// one into the library. A regression that created a tag while building the
-// suggestions would otherwise pass every other test in this package, because they
-// assert what the queue holds and never what the library holds.
+// 整个功能赖以站立的不变量：一次完成的识别不改动标签库与文件自身的标签分毫——模型的所有
+// 提案都坐在审核队列里，只有人工通过才入库。若在构建建议时就建标签，其余只看队列不看库的
+// 测试会全部放行，本测试是那道哨兵。
 func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
