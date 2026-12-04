@@ -1,13 +1,70 @@
 package ai_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+var aiSchema = configschema.NewRegistry(ai.ConfigBlock())
+
+// ai 配置 Schema 的注册不变量（从 ConfigBlock 自身推导，不逐字段抄写）：
+// 注册表保留声明的全部键、每个键的默认值通过自身校验、secret 语义与
+// *_api_key 命名一致、ShowIf 指向已注册的键。
+func TestConfigBlockInvariants(t *testing.T) {
+	declared := ai.ConfigBlock()
+	b := aiSchema.BlockOf(declared.ID)
+	if b == nil {
+		t.Fatalf("注册表未保留块 %q", declared.ID)
+	}
+	if len(b.InputBoxDescriptorList) != len(declared.InputBoxDescriptorList) {
+		t.Fatalf("块内描述符数 = %d, 声明 %d", len(b.InputBoxDescriptorList), len(declared.InputBoxDescriptorList))
+	}
+	for _, d := range b.InputBoxDescriptorList {
+		t.Run(d.Key, func(t *testing.T) {
+			if d.Label == "" {
+				t.Error("Label 为空")
+			}
+			if err := configschema.Validate(*d, d.Default); err != nil {
+				t.Errorf("默认值 %q 未通过自身校验: %v", d.Default, err)
+			}
+			if secret := strings.HasSuffix(d.Key, "_api_key"); d.IsSecret() != secret {
+				t.Errorf("IsSecret() = %v, 与命名后缀 %q 不一致", d.IsSecret(), d.Key)
+			}
+			if d.ShowIf != nil {
+				if _, ok := aiSchema.Lookup(d.ShowIf.Key); !ok {
+					t.Errorf("ShowIf 指向未注册的键 %q", d.ShowIf.Key)
+				}
+			}
+		})
+	}
+}
+
+// 两个 provider 枚举必须经 oneof 拒绝集合外取值，整理组默认 off（新库
+// 安全态）；这是设置页写入路径依赖的两条契约，其余 schema 细节由
+// configschema 包的原语测试负责。
+func TestConfigBlockProviderEnums(t *testing.T) {
+	setupTestDB(t)
+
+	cfg := newConfigSvc()
+	for _, key := range []string{ai.KeyProvider, ai.KeyRefineProvider} {
+		if err := cfg.Set(key, "bogus"); err == nil {
+			t.Errorf("%s 接受了枚举外取值, oneof 未生效", key)
+		}
+	}
+	d, ok := aiSchema.Lookup(ai.KeyRefineProvider)
+	if !ok {
+		t.Fatal("ai_refine_provider 未注册")
+	}
+	if d.Default != ai.RefineOff {
+		t.Errorf("整理组 Default = %q, want %q", d.Default, ai.RefineOff)
+	}
+}
 
 // seedRaw writes a value straight into the config table, bypassing the
 // validating service. The read side must tolerate garbage that predates or
