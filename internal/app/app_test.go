@@ -10,9 +10,6 @@ func TestAppWiresOneInstanceEach(t *testing.T) {
 	db := testdb.New(t)
 
 	a := New(db)
-	if a.db != db {
-		t.Error("App must hold the db it was given")
-	}
 	for name, svc := range map[string]any{
 		"Category": a.Category,
 		"Tag":      a.Tag,

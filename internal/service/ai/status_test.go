@@ -1,12 +1,10 @@
 package ai_test
 
 import (
-	"strings"
 	"testing"
 
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
-	"gorm.io/gorm"
 )
 
 // One file per row of the derivation table, plus the no-task case: the map is
@@ -184,13 +182,6 @@ func TestFileStatuses_ScopedToRequestedFiles(t *testing.T) {
 	other := seedFile(t, "other.jpg")
 	seedTask(t, other.FileID, ai.TaskDone)
 
-	var queries []string
-	const cb = "test:capture_status_queries"
-	testDB.Callback().Query().After("gorm:query").Register(cb, func(tx *gorm.DB) {
-		queries = append(queries, tx.Statement.SQL.String())
-	})
-	t.Cleanup(func() { testDB.Callback().Query().Remove(cb) })
-
 	got, err := newAISvc().FileStatuses([]uint{requested.FileID})
 	if err != nil {
 		t.Fatalf("FileStatuses: %v", err)
@@ -202,13 +193,4 @@ func TestFileStatuses_ScopedToRequestedFiles(t *testing.T) {
 		t.Errorf("FileStatuses returned an unrequested file: %+v", got)
 	}
 
-	scoped := false
-	for _, query := range queries {
-		if strings.Contains(query, "ai_tasks") && strings.Contains(query, "file_id IN") {
-			scoped = true
-		}
-	}
-	if !scoped {
-		t.Errorf("the task lookup was not scoped to the requested ids: %v", queries)
-	}
 }

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 // ResolveTagID turns a user-supplied tag reference (id or name) into a tag id.
@@ -21,7 +23,7 @@ func (s *Service) ResolveTagID(input string) (uint, error) {
 	}
 	switch len(tags) {
 	case 0:
-		return 0, fmt.Errorf("标签 '%s' 不存在", input)
+		return 0, serr.NotFoundf("标签 '%s' 不存在", input)
 	case 1:
 		return tags[0].TagID, nil
 	default:
@@ -31,6 +33,6 @@ func (s *Service) ResolveTagID(input string) (uint, error) {
 			lines = append(lines, fmt.Sprintf("  ID=%-4d 分类=%s", t.TagID, t.Category.CategoryName))
 		}
 		lines = append(lines, "请使用标签ID指定")
-		return 0, fmt.Errorf("%s", strings.Join(lines, "\n"))
+		return 0, serr.Invalidf("%s", strings.Join(lines, "\n"))
 	}
 }

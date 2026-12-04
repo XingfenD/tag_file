@@ -1,10 +1,12 @@
 package tag_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
@@ -26,9 +28,9 @@ func TestResolveTagID(t *testing.T) {
 	if id, err := a.Tag.ResolveTagID("猫科"); err != nil || id != cat.TagID {
 		t.Errorf("unique name = (%d, %v), want (%d, nil)", id, err, cat.TagID)
 	}
-	// 未知名报错。
-	if _, err := a.Tag.ResolveTagID("不存在"); err == nil || !strings.Contains(err.Error(), "标签 '不存在' 不存在") {
-		t.Errorf("unknown = %v, want 「标签 '不存在' 不存在」", err)
+	// 未知名报 serr.NotFound。
+	if _, err := a.Tag.ResolveTagID("不存在"); !errors.Is(err, serr.NotFound) {
+		t.Errorf("unknown = %v, want serr.NotFound", err)
 	}
 
 	// 两个分类下各有一个同名嵌套标签 → 歧义枚举。

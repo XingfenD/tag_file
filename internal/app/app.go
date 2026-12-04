@@ -28,7 +28,6 @@ import (
 )
 
 type App struct {
-	db       *gorm.DB
 	Category *categorySvc.Service
 	Tag      *tagSvc.Service
 	Config   *configSvc.Service
@@ -82,7 +81,6 @@ func New(db *gorm.DB, opts ...Option) *App {
 	aiS := ai.NewService(aiRepo, fileS, tagS, categoryS, configS)
 
 	return &App{
-		db:       db,
 		Category: categoryS,
 		Tag:      tagS,
 		Config:   configS,

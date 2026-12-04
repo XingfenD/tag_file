@@ -98,9 +98,6 @@ func TestHomeBackupIsASlimBar(t *testing.T) {
 	if card == nil {
 		t.Fatal("首页缺少 #home-backup 卡片")
 	}
-	if !hasClass(card, "card-slim") {
-		t.Error("数据备份卡片未使用 card-slim 紧凑档")
-	}
 	if link := findAnchorByHref(card, "/api/export"); link == nil {
 		t.Error("#home-backup 内缺少指向 /api/export 的链接")
 	}

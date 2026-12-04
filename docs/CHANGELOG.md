@@ -6,8 +6,8 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Changed / 变更
 
-- Comments in the AI pipeline, storage and VLM packages state the current contracts, the in-package parse tests explain only why they need unexported access, and the AI tests share one scripted client instead of four overlapping fakes.
-- AI 管线、存储与 VLM 包的注释改为描述当前契约，包内解析测试只说明为何需要访问未导出方法，AI 测试合并为单一脚本化 client，去掉四套重叠 fake。
+- Comments in the AI pipeline, storage and VLM packages state the current contracts, the AI tests share one scripted client instead of four overlapping fakes, SQL-shape and verbatim-copy assertions are gone, and `ResolveTagID` reports `serr` kinds.
+- AI 管线、存储与 VLM 包的注释改为描述当前契约，AI 测试合并为单一脚本化 client，删除 SQL 形态与逐字文案断言，`ResolveTagID` 返回 `serr` 类型。
 
 ## [1.0.4] - 2026-12-04
 
