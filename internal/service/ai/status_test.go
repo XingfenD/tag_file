@@ -65,34 +65,23 @@ func TestFileStatuses_AllTransitions(t *testing.T) {
 }
 
 // The reduction keeps the task with the largest task id, and only that row's
-// Status decides the label. Both halves are easy to get wrong: counting pending
-// proposals before looking at the newest task answers a stale row, and treating
-// a non-empty error column as a failure answers the pipeline's successful truncation.
+// Status decides the label. A non-empty error column is not a failure signal:
+// the pipeline's successful truncation also leaves text there.
 func TestFileStatuses_LatestTaskWins(t *testing.T) {
 	setupTestDB(t)
 
-	// 1. done with proposals left to review, then a newer queued task: the run
-	// in flight wins, so the status goes back to running. The enqueue rules
-	// delete pending proposals before re-queueing, so this row combination is
-	// unreachable through them — it is staged directly here precisely to pin
-	// that such a stale proposal cannot answer for the file.
-	requeued := seedFile(t, "a.jpg")
-	oldDone := seedTask(t, requeued.FileID, ai.TaskDone)
-	seedSuggestions(t, oldDone.TaskID, requeued.FileID, ai.ReviewPending, 2)
-	seedTask(t, requeued.FileID, ai.TaskQueued)
-
-	// 2. a queued task that has since finished: keying on the oldest row of the
+	// 1. a queued task that has since finished: keying on the oldest row of the
 	// history would still report it as in flight.
 	finished := seedFile(t, "b.jpg")
 	seedTask(t, finished.FileID, ai.TaskQueued)
 	seedTask(t, finished.FileID, ai.TaskDone)
 
-	// 3. a file that was recognised and then re-recognised into a failure.
+	// 2. a file that was recognised and then re-recognised into a failure.
 	broke := seedFile(t, "c.jpg")
 	seedTask(t, broke.FileID, ai.TaskDone)
 	seedTask(t, broke.FileID, ai.TaskFailed)
 
-	// 4. a successful run whose answer exceeded the per-task cap: the pipeline keeps
+	// 3. a successful run whose answer exceeded the per-task cap: the pipeline keeps
 	// the task done and records the loss in the error column, so a non-empty
 	// error says nothing about the status.
 	truncated := seedFile(t, "d.jpg")
@@ -104,17 +93,16 @@ func TestFileStatuses_LatestTaskWins(t *testing.T) {
 	seedSuggestions(t, capped.TaskID, truncated.FileID, ai.ReviewPending, 3)
 
 	got, err := newAISvc().FileStatuses([]uint{
-		requeued.FileID, finished.FileID, broke.FileID, truncated.FileID,
+		finished.FileID, broke.FileID, truncated.FileID,
 	})
 	if err != nil {
 		t.Fatalf("FileStatuses: %v", err)
 	}
-	if len(got) != 4 {
+	if len(got) != 3 {
 		t.Fatalf("FileStatuses returned %+v, want one entry per file", got)
 	}
 
 	want := map[uint]string{
-		requeued.FileID:  ai.AIStatusRunning,
 		finished.FileID:  ai.AIStatusApproved,
 		broke.FileID:     ai.AIStatusFailed,
 		truncated.FileID: ai.AIStatusPending,

@@ -41,12 +41,20 @@ func seedSuggestions(t *testing.T, taskID, fileID uint, reviewStatus string, cou
 	}
 }
 
-// tasksOf loads every task of one file ordered by task_id.
+// tasksOf loads every task of one file ordered by task_id. The repository list
+// covers all files; the filter stays in the test because production never
+// queries tasks by file id.
 func tasksOf(t *testing.T, fileID uint) []model.AITask {
 	t.Helper()
-	tasks, _, err := repoAI.NewRepository(testDB).ListTasks().ByFileID(fileID).Exec()
+	all, _, err := repoAI.NewRepository(testDB).ListTasks().Exec()
 	if err != nil {
 		t.Fatalf("list tasks: %v", err)
+	}
+	var tasks []model.AITask
+	for _, task := range all {
+		if task.FileID == fileID {
+			tasks = append(tasks, task)
+		}
 	}
 	return tasks
 }

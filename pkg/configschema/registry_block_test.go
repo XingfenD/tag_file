@@ -9,7 +9,7 @@ import (
 )
 
 // 测试块 ID 与键用 testblk_ 前缀避免与生产块冲突；断言只看测试键的
-// 相对位置，不依赖注册表里的绝对内容。
+// 相对位置，不依赖注册表里的绝对内容。注册只走 NewRegistry，与生产装配同路径。
 
 // mustPanic 断言 fn 触发 panic，返回 panic 文案以便检查。
 func mustPanic(t *testing.T, fn func()) (msg string) {
@@ -36,11 +36,10 @@ func panicMessage(recovered any) string {
 	}
 }
 
-func TestRegisterBlockSelfCheck(t *testing.T) {
-	testReg := configschema.NewRegistry()
+func TestNewRegistrySelfCheck(t *testing.T) {
 	t.Run("坏描述符", func(t *testing.T) {
 		msg := mustPanic(t, func() {
-			testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
+			configschema.NewRegistry(configschema.ConfigBlockDescriptor{
 				ID:    "testblk_bad",
 				Title: "自检用",
 				Order: 900,
@@ -61,7 +60,7 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 
 	t.Run("默认值非法", func(t *testing.T) {
 		msg := mustPanic(t, func() {
-			testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
+			configschema.NewRegistry(configschema.ConfigBlockDescriptor{
 				ID:    "testblk_baddefault",
 				Title: "默认值自检用",
 				Order: 905,
@@ -85,7 +84,7 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 	})
 
 	t.Run("重复块", func(t *testing.T) {
-		testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
+		block := configschema.ConfigBlockDescriptor{
 			ID:    "testblk_dupblk",
 			Title: "重复块用",
 			Order: 901,
@@ -94,9 +93,9 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 				ValueType: configschema.ValueString,
 				Container: configschema.ContainerSingle,
 			}},
-		})
+		}
 		msg := mustPanic(t, func() {
-			testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
+			configschema.NewRegistry(block, configschema.ConfigBlockDescriptor{
 				ID:    "testblk_dupblk",
 				Title: "再次注册",
 				Order: 902,
@@ -108,27 +107,29 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 	})
 
 	t.Run("重复键", func(t *testing.T) {
-		testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
-			ID:    "testblk_dupkey_a",
-			Title: "重复键用 A",
-			Order: 903,
-			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
-				Key:       "testblk_dup_key",
-				ValueType: configschema.ValueString,
-				Container: configschema.ContainerSingle,
-			}},
-		})
 		msg := mustPanic(t, func() {
-			testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
-				ID:    "testblk_dupkey_b",
-				Title: "重复键用 B",
-				Order: 904,
-				InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
-					Key:       "testblk_dup_key",
-					ValueType: configschema.ValueString,
-					Container: configschema.ContainerSingle,
-				}},
-			})
+			configschema.NewRegistry(
+				configschema.ConfigBlockDescriptor{
+					ID:    "testblk_dupkey_a",
+					Title: "重复键用 A",
+					Order: 903,
+					InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
+						Key:       "testblk_dup_key",
+						ValueType: configschema.ValueString,
+						Container: configschema.ContainerSingle,
+					}},
+				},
+				configschema.ConfigBlockDescriptor{
+					ID:    "testblk_dupkey_b",
+					Title: "重复键用 B",
+					Order: 904,
+					InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
+						Key:       "testblk_dup_key",
+						ValueType: configschema.ValueString,
+						Container: configschema.ContainerSingle,
+					}},
+				},
+			)
 		})
 		if !strings.Contains(msg, "testblk_dup_key") {
 			t.Fatalf("panic 文案应包含键名，实际为 %q", msg)
@@ -140,8 +141,7 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 }
 
 func TestBlockRegistryOrdering(t *testing.T) {
-	testReg := configschema.NewRegistry()
-	// 故意先注册 Order 大的块（块间验证真的排序）；块内先写 Key 大的描述符
+	// 故意先传 Order 大的块（块间验证真的排序）；块内先写 Key 大的描述符
 	// （块内验证保持声明顺序，不按键名重排）。
 	beta := &configschema.InputBoxDescriptor{
 		Key:       "testblk_beta",
@@ -166,18 +166,20 @@ func TestBlockRegistryOrdering(t *testing.T) {
 			IntConstraint: &configschema.IntConstraintDescriptor{Min: configschema.Ptr(1.0), Max: configschema.Ptr(9.0)},
 		},
 	}
-	testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
-		ID:                     "testblk_b",
-		Title:                  "B 块",
-		Order:                  2,
-		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{beta},
-	})
-	testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
-		ID:                     "testblk_a",
-		Title:                  "A 块",
-		Order:                  1,
-		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{zeta, alpha},
-	})
+	testReg := configschema.NewRegistry(
+		configschema.ConfigBlockDescriptor{
+			ID:                     "testblk_b",
+			Title:                  "B 块",
+			Order:                  2,
+			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{beta},
+		},
+		configschema.ConfigBlockDescriptor{
+			ID:                     "testblk_a",
+			Title:                  "A 块",
+			Order:                  1,
+			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{zeta, alpha},
+		},
+	)
 
 	t.Run("Blocks 按 Order 升序", func(t *testing.T) {
 		blocks := testReg.Blocks()
@@ -199,28 +201,30 @@ func TestBlockRegistryOrdering(t *testing.T) {
 	})
 
 	t.Run("Blocks 同 Order 按 ID 升序", func(t *testing.T) {
-		// 故意先注册 ID 大的块，验证同 Order 时真的按 ID 决胜。
-		testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
-			ID:    "testblk_tie_b",
-			Title: "同序 B",
-			Order: 500,
-			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
-				Key:       "testblk_tie_b_key",
-				ValueType: configschema.ValueString,
-				Container: configschema.ContainerSingle,
-			}},
-		})
-		testReg.RegisterBlock(configschema.ConfigBlockDescriptor{
-			ID:    "testblk_tie_a",
-			Title: "同序 A",
-			Order: 500,
-			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
-				Key:       "testblk_tie_a_key",
-				ValueType: configschema.ValueString,
-				Container: configschema.ContainerSingle,
-			}},
-		})
-		blocks := testReg.Blocks()
+		// 故意先传 ID 大的块，验证同 Order 时真的按 ID 决胜。
+		tieReg := configschema.NewRegistry(
+			configschema.ConfigBlockDescriptor{
+				ID:    "testblk_tie_b",
+				Title: "同序 B",
+				Order: 500,
+				InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
+					Key:       "testblk_tie_b_key",
+					ValueType: configschema.ValueString,
+					Container: configschema.ContainerSingle,
+				}},
+			},
+			configschema.ConfigBlockDescriptor{
+				ID:    "testblk_tie_a",
+				Title: "同序 A",
+				Order: 500,
+				InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
+					Key:       "testblk_tie_a_key",
+					ValueType: configschema.ValueString,
+					Container: configschema.ContainerSingle,
+				}},
+			},
+		)
+		blocks := tieReg.Blocks()
 		posA, posB := -1, -1
 		for i, b := range blocks {
 			switch b.ID {

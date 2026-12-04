@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -135,8 +136,8 @@ func newestTask(t *testing.T, fileID uint) *model.AITask {
 // instead of failing the test, because the next poll resolves it.
 func statusOf(t *testing.T, fileID uint) string {
 	t.Helper()
-	tasks, _, err := repoAI.NewRepository(testDB).ListTasks().ByFileID(fileID).Exec()
-	if err != nil || len(tasks) == 0 {
+	tasks := tasksOf(t, fileID)
+	if len(tasks) == 0 {
 		return ""
 	}
 	return tasks[len(tasks)-1].Status
@@ -849,8 +850,8 @@ func TestWorker_OversizedSuggestionSetIsTruncatedAndReported(t *testing.T) {
 	if suggestions[0].TagName != "标签0" || suggestions[49].TagName != "标签49" {
 		t.Errorf("留下的不是模型顺序的前 50 条: 首=%q 尾=%q", suggestions[0].TagName, suggestions[49].TagName)
 	}
-	if !strings.Contains(task.Error, "10") {
-		t.Errorf("截断未报告丢弃条数: Error = %q", task.Error)
+	if nums := regexp.MustCompile(`\d+`).FindAllString(task.Error, -1); len(nums) == 0 || nums[len(nums)-1] != "10" {
+		t.Errorf("截断报告末尾应给出丢弃条数 10 (60 条超出上限 50): Error = %q", task.Error)
 	}
 	if got := client.callCount(); got != 1 {
 		t.Errorf("模型被调用 %d 次, want 1", got)
