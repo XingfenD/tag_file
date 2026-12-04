@@ -18,6 +18,8 @@ type frameExtractor struct {
 	inner videoframe.Extractor
 }
 
+var _ FrameExtractor = (*frameExtractor)(nil)
+
 // NewFFmpegExtractor returns the frame extractor the recognition pipeline uses
 // for video files. ffmpeg is an external dependency: when it is missing Extract
 // says so instead of pretending the video had no frames.

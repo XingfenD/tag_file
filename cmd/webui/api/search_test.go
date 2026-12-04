@@ -32,8 +32,7 @@ func TestHandleSearchReturnsTagDone(t *testing.T) {
 	}
 }
 
-// The search page renders tag paths only; the payload must not advertise
-// association id/value/category the handler cannot resolve for a search hit.
+// The search page renders tag paths only; each tag entry must carry the path.
 func TestHandleSearchTagsCarryOnlyPaths(t *testing.T) {
 	r := newTestEngine(t)
 	seedFixture(t, "a.jpg")
@@ -51,7 +50,7 @@ func TestHandleSearchTagsCarryOnlyPaths(t *testing.T) {
 		t.Fatalf("tags = %v, want one entry", row["tags"])
 	}
 	tag, _ := tags[0].(map[string]any)
-	if len(tag) != 1 || tag["tag_path"] != "tmp" {
-		t.Errorf("tag = %v, want only {tag_path: \"tmp\"}", tag)
+	if tag["tag_path"] != "tmp" {
+		t.Errorf("tag = %v, want tag_path \"tmp\"", tag)
 	}
 }

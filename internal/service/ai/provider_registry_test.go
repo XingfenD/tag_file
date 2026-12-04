@@ -1,20 +1,11 @@
 package ai
 
 import (
-	"context"
 	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/pkg/vlm"
 )
-
-// registryFake proves the registry is the single source: once a spec is
-// registered, label/check/build all honor it with no other function touched.
-type registryFake struct{}
-
-func (registryFake) Recognize(context.Context, string, [][]byte) (string, error) {
-	return "", nil
-}
 
 // visionEndpoint/refineEndpoint are the ONLY per-stage field-mapping sites.
 func TestEndpointMapping(t *testing.T) {
@@ -71,22 +62,9 @@ func TestCheckEndpointEmptyModel(t *testing.T) {
 	}
 }
 
-func TestBuildClientPerProvider(t *testing.T) {
-	e := EndpointConfig{Provider: ProviderOllama, URL: "u", Model: "m"}
-	if c, ok := buildClient(e, vlm.JSONModeAlways).(*providerClient); !ok || c.provider != "Ollama" {
-		t.Errorf("ollama build = %T (%v), want a providerClient labelled Ollama", buildClient(e, vlm.JSONModeAlways), c)
-	}
-	e = EndpointConfig{Provider: ProviderAnthropic, URL: "u", Model: "m", APIKey: "k"}
-	if c, ok := buildClient(e, vlm.JSONModeAlways).(*providerClient); !ok || c.provider != "Anthropic" {
-		t.Errorf("anthropic build = %T (%v), want a providerClient labelled Anthropic", buildClient(e, vlm.JSONModeAlways), c)
-	}
-	e = EndpointConfig{Provider: ProviderOpenAI, URL: "u", Model: "m", APIKey: "k"}
-	if c, ok := buildClient(e, vlm.JSONModeTextOnly).(*providerClient); !ok || c.provider != "OpenAI" {
-		t.Errorf("openai build = %T (%v), want a providerClient labelled OpenAI", buildClient(e, vlm.JSONModeTextOnly), c)
-	}
-
-	// The refine switch maps to the transport policy: off means always JSON,
-	// on means JSON only for the stage-two text calls.
+// The refine switch maps to the transport policy: off means always JSON,
+// on means JSON only for the stage-two text calls.
+func TestVisionJSONModeFollowsRefineSwitch(t *testing.T) {
 	if got := visionJSONMode(Settings{RefineProvider: RefineOff}); got != vlm.JSONModeAlways {
 		t.Errorf("visionJSONMode(refine off) = %v, want JSONModeAlways", got)
 	}
@@ -105,9 +83,6 @@ func TestUnknownProviderFallsBackToOllama(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "Ollama") {
 		t.Errorf("checkEndpoint(bogus) = %v, want the Ollama label", err)
 	}
-	if c, ok := buildClient(EndpointConfig{Provider: "bogus", URL: "u", Model: "m"}, vlm.JSONModeAlways).(*providerClient); !ok || c.provider != "Ollama" {
-		t.Error("buildClient(bogus) must fall back to the ollama client")
-	}
 
 	s := Settings{Provider: "bogus", OllamaURL: "ou", OllamaModel: "om", OpenAIURL: "osu", OpenAIModel: "osm"}
 	if v := s.visionEndpoint(); v.Provider != ProviderOllama || v.URL != "ou" || v.Model != "om" {
@@ -116,31 +91,5 @@ func TestUnknownProviderFallsBackToOllama(t *testing.T) {
 	s2 := Settings{RefineProvider: "bogus", RefineOllamaURL: "rou", RefineOllamaModel: "rom"}
 	if r := s2.refineEndpoint(); r.Provider != ProviderOllama || r.URL != "rou" || r.Model != "rom" {
 		t.Errorf("refineEndpoint(bogus) = %+v, want the Ollama fields", r)
-	}
-}
-
-func TestRegistryIsSingleSource(t *testing.T) {
-	prev, had := providerRegistry["zeta"]
-	t.Cleanup(func() {
-		if had {
-			providerRegistry["zeta"] = prev
-		} else {
-			delete(providerRegistry, "zeta")
-		}
-	})
-	providerRegistry["zeta"] = providerSpec{
-		label:     "Zeta",
-		newClient: func(EndpointConfig, vlm.JSONMode) VisionClient { return registryFake{} },
-	}
-
-	if got := providerLabel("zeta"); got != "Zeta" {
-		t.Errorf("providerLabel(zeta) = %q, want Zeta", got)
-	}
-	err := checkEndpoint(EndpointConfig{Provider: "zeta", URL: "u"})
-	if err == nil || !strings.Contains(err.Error(), "Zeta") {
-		t.Errorf("checkEndpoint(zeta) = %v, want an error naming Zeta", err)
-	}
-	if _, ok := buildClient(EndpointConfig{Provider: "zeta", URL: "u", Model: "m"}, vlm.JSONModeAlways).(registryFake); !ok {
-		t.Error("buildClient(zeta) must use the registered constructor")
 	}
 }

@@ -125,7 +125,7 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 	}
 
 	boxes := listOf(ai, "input_boxes")
-	// 键集合与顺序由 ai 包的注册表测试负责；这里只守 API 信封本身：
+	// 键集合由 ai 包的注册表不变量测试负责；这里只守 API 信封本身：
 	// 每个键都非空且不重复，否则前端的分槽布局会错位。
 	if len(boxes) == 0 {
 		t.Fatal("ai block has no input_boxes")
@@ -143,7 +143,7 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 	}
 
 	// required reflects whether empty fails validation (spot-check each shape;
-	// the full key list lives in internal/service/ai/config_schema_test.go).
+	// the full key list lives in internal/service/ai/config_test.go).
 	for key, wantReq := range map[string]bool{
 		"ai_provider":       true,
 		"ollama_url":        true,

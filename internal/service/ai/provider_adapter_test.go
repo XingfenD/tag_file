@@ -130,10 +130,11 @@ func TestProviderClient_WordsHTTPAndParseFailures(t *testing.T) {
 	if err == nil {
 		t.Fatalf("Recognize on a 500 answered %q, want an error", content)
 	}
-	for _, want := range []string{"OpenAI 返回状态码 500", "boom"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("error %q, want it to contain %q", err, want)
-		}
+	if !strings.Contains(err.Error(), "500") {
+		t.Errorf("error %q, want it to report the failing status code", err)
+	}
+	if !strings.Contains(err.Error(), "boom") {
+		t.Errorf("error %q, want the upstream body quoted", err)
 	}
 
 	htmlSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

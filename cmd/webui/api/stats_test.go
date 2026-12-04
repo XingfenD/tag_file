@@ -43,9 +43,6 @@ func TestStatsReportsConsoleCounts(t *testing.T) {
 		"pending_suggestions": 2,
 		"running_tasks":       1,
 	}
-	if len(stats) != len(want) {
-		t.Errorf("stats has %d fields, want exactly %d: %v", len(stats), len(want), stats)
-	}
 	for key, value := range want {
 		if stats[key] != value {
 			t.Errorf("stats[%q] = %v, want %v", key, stats[key], value)

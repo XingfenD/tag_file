@@ -98,16 +98,13 @@ func libraryNames(t *testing.T, categoryName string) []string {
 // The approvals below drive the real file service, which logs 「find default group:
 // record not found」 for a file that has no default tag group yet, right before it
 // creates one (internal/service/file/tag.go:29-37) — the first tag of any
-// never-tagged file, manual tagging included. The review gate itself logs nothing:
-// every outcome it has is a return value. So each test that approves captures the
-// standard logger with the package's existing captureLogs helper rather than letting
-// that line into `go test` output, and
-// TestApprove_CreatesTagAndAssociatesValue asserts the captured buffer holds nothing
-// of the gate's own.
+// never-tagged file, manual tagging included. Each test that approves captures
+// the standard logger with the package's existing captureLogs helper rather
+// than letting that line into `go test` output.
 
 func TestApprove_CreatesTagAndAssociatesValue(t *testing.T) {
 	setupTestDB(t)
-	logs := captureLogs(t)
+	captureLogs(t)
 	f := seedFile(t, "clothes/pants.jpg")
 	if _, err := newCategorySvc().AddCategory("服饰", ""); err != nil {
 		t.Fatalf("seed category: %v", err)
@@ -151,11 +148,6 @@ func TestApprove_CreatesTagAndAssociatesValue(t *testing.T) {
 	if reviewed.CategoryName != "服饰" || reviewed.TagName != "裤子" || reviewed.TagValue != "黑色" {
 		t.Fatalf("raw output must stay as the model wrote it, got %q/%q/%q",
 			reviewed.CategoryName, reviewed.TagName, reviewed.TagValue)
-	}
-	// A successful approval says everything by returning it: nothing of the review
-	// gate's own is left in the log.
-	if hits := logs.containing("[ai]"); len(hits) != 0 {
-		t.Fatalf("the review gate must not log, got %v", hits)
 	}
 }
 

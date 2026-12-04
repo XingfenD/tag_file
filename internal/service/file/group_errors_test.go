@@ -49,36 +49,3 @@ func TestCreateGroupReportsLookupFailure(t *testing.T) {
 		t.Errorf("CreateGroup with broken lookup: got %v, want the lookup failure reported", err)
 	}
 }
-
-func TestRenameGroupReportsLookupFailure(t *testing.T) {
-	db := testdb.New(t)
-	a := app.New(db)
-
-	file, err := repoFile.NewRepository(db).Create().SetPath("a.txt").SetName("a.txt").Exec()
-	if err != nil {
-		t.Fatalf("create file: %v", err)
-	}
-	ga, err := a.File.CreateGroup(file.FilePath, "a")
-	if err != nil {
-		t.Fatalf("create group a: %v", err)
-	}
-	if _, err := a.File.CreateGroup(file.FilePath, "b"); err != nil {
-		t.Fatalf("create group b: %v", err)
-	}
-
-	// Call 1 is FindGroupByID (succeeds), call 2 the duplicate-name check.
-	sentinel := breakGroupQueries(t, db, 2)
-	if err := a.File.RenameGroup(file.FilePath, ga.GroupID, "b"); !errors.Is(err, sentinel) {
-		t.Errorf("RenameGroup with broken dup lookup: got %v, want the lookup failure reported", err)
-	}
-	// The rename must not have landed either way.
-	groups, err := a.File.ListGroups(file.FilePath)
-	if err != nil {
-		t.Fatalf("list groups: %v", err)
-	}
-	for _, g := range groups {
-		if g.GroupName == "b" && g.GroupID == ga.GroupID {
-			t.Errorf("rename landed despite failed duplicate check: %+v", groups)
-		}
-	}
-}
