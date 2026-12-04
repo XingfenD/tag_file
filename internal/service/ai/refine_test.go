@@ -38,7 +38,7 @@ type scriptedClient struct {
 	windows     []callWindow
 }
 
-func (c *scriptedClient) Recognize(ctx context.Context, prompt string, imgs [][]byte) (string, error) {
+func (c *scriptedClient) Complete(ctx context.Context, prompt string, imgs [][]byte) (string, error) {
 	c.mu.Lock()
 	c.calls++
 	c.prompts = append(c.prompts, prompt)

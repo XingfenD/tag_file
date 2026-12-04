@@ -27,9 +27,9 @@ func NewFFmpegExtractor() FrameExtractor {
 	return &frameExtractor{inner: videoframe.NewFFmpegExtractor()}
 }
 
-// Extract pulls candidate frames out of one video and transfers ownership of
-// the scratch directory to the returned ExtractedFrames.
-func (e *frameExtractor) Extract(ctx context.Context, videoPath string, intervalSeconds float64, maxFrames int) (*ExtractedFrames, error) {
+// Extract pulls candidate frames out of one video; ownership of the scratch
+// directory rides on the returned videoframe result.
+func (e *frameExtractor) Extract(ctx context.Context, videoPath string, intervalSeconds float64, maxFrames int) (*videoframe.ExtractedFrames, error) {
 	// Kept apart from the context handed to the extractor: that one gains the
 	// extractor's own deadline, and only the caller's error may be blamed on
 	// the caller's limit.
@@ -46,7 +46,7 @@ func (e *frameExtractor) Extract(ctx context.Context, videoPath string, interval
 	if err != nil {
 		return nil, wrapExtractError(callerCtx, err)
 	}
-	return &ExtractedFrames{Paths: extracted.Paths, dir: extracted.Dir()}, nil
+	return extracted, nil
 }
 
 // wrapExtractError maps pkg/videoframe's neutral failures to the Chinese

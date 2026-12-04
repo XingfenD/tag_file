@@ -203,7 +203,7 @@ func (s *Service) refineBatched(task *model.AITask, outputs []model.AIFrameOutpu
 
 // refineBatch builds and sends one batch's text-only refine call.
 func (s *Service) refineBatch(ctx context.Context, client VisionClient, library string, batch []model.AIFrameOutput) (string, error) {
-	return client.Recognize(ctx, formatRefinePrompt(library, batch), nil)
+	return client.Complete(ctx, formatRefinePrompt(library, batch), nil)
 }
 
 // markRefinePending records that stage two has started. The column is a UI

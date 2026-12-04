@@ -18,6 +18,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/ai"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/pkg/imghash/imgtest"
+	"github.com/XingfenD/tag_file/pkg/videoframe"
 )
 
 // The two seams of ports.go, faked: everything below drives the real pipeline
@@ -29,7 +30,7 @@ type fakeExtractor struct {
 	err    error
 }
 
-func (f fakeExtractor) Extract(ctx context.Context, p string, iv float64, mx int) (*ai.ExtractedFrames, error) {
+func (f fakeExtractor) Extract(ctx context.Context, p string, iv float64, mx int) (*videoframe.ExtractedFrames, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -41,7 +42,7 @@ func (f fakeExtractor) Extract(ctx context.Context, p string, iv float64, mx int
 		}
 		paths = append(paths, path)
 	}
-	return &ai.ExtractedFrames{Paths: paths}, nil
+	return videoframe.NewExtractedFrames(paths, ""), nil
 }
 
 // tagsPayload 生成 count 条「主体/前缀i=值i」的合法答案。

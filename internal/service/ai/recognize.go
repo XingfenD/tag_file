@@ -117,7 +117,7 @@ func (s *Service) recognizeVisionTask(task *model.AITask) error {
 	lost := make(frameLoss)
 	stored := false
 	for i, frame := range frames {
-		output, err := client.Recognize(ctx, prompt, [][]byte{frame})
+		output, err := client.Complete(ctx, prompt, [][]byte{frame})
 		if err == nil {
 			record := model.AIFrameOutput{
 				TaskID:     task.TaskID,

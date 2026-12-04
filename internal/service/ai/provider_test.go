@@ -44,12 +44,12 @@ func TestProviderClients_MissingConfigWording(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.label, func(t *testing.T) {
-			_, err := c.new(srv.URL, "").Recognize(context.Background(), "p", [][]byte{{1}})
+			_, err := c.new(srv.URL, "").Complete(context.Background(), "p", [][]byte{{1}})
 			if err == nil || !strings.Contains(err.Error(), c.label) {
 				t.Errorf("empty model error = %v, want an error naming %q", err, c.label)
 			}
 
-			_, err = c.new("", "m").Recognize(context.Background(), "p", [][]byte{{1}})
+			_, err = c.new("", "m").Complete(context.Background(), "p", [][]byte{{1}})
 			if err == nil || !strings.Contains(err.Error(), c.label) {
 				t.Errorf("empty URL error = %v, want an error naming %q", err, c.label)
 			}
@@ -66,12 +66,12 @@ func TestProviderClients_MissingConfigWording(t *testing.T) {
 func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
 	client := buildClient(EndpointConfig{Provider: ProviderOllama, URL: "http://example.invalid", Model: ""}, vlm.JSONModeAlways)
 
-	if _, err := client.Recognize(context.Background(), "p", nil); !errors.Is(err, vlm.ErrMissingModel) {
+	if _, err := client.Complete(context.Background(), "p", nil); !errors.Is(err, vlm.ErrMissingModel) {
 		t.Errorf("missing model error = %v, want errors.Is(err, vlm.ErrMissingModel)", err)
 	}
 
 	client = buildClient(EndpointConfig{Provider: ProviderOllama, URL: "", Model: "m"}, vlm.JSONModeAlways)
-	if _, err := client.Recognize(context.Background(), "p", nil); !errors.Is(err, vlm.ErrMissingBaseURL) {
+	if _, err := client.Complete(context.Background(), "p", nil); !errors.Is(err, vlm.ErrMissingBaseURL) {
 		t.Errorf("missing base URL error = %v, want errors.Is(err, vlm.ErrMissingBaseURL)", err)
 	}
 
@@ -81,7 +81,7 @@ func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
 	}))
 	defer failSrv.Close()
 
-	_, err := buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: failSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
+	_, err := buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: failSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Complete(context.Background(), "p", nil)
 	var statusErr *vlm.HTTPStatusError
 	if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusBadGateway {
 		t.Errorf("status error = %v, want errors.As to reach *vlm.HTTPStatusError with status %d", err, http.StatusBadGateway)
@@ -92,7 +92,7 @@ func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
 	}))
 	defer emptySrv.Close()
 
-	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: emptySrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
+	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: emptySrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Complete(context.Background(), "p", nil)
 	if !errors.Is(err, vlm.ErrEmptyResponse) {
 		t.Errorf("empty answer error = %v, want errors.Is(err, vlm.ErrEmptyResponse)", err)
 	}
@@ -102,7 +102,7 @@ func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
 	}))
 	defer htmlSrv.Close()
 
-	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: htmlSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
+	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: htmlSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Complete(context.Background(), "p", nil)
 	var decodeErr *vlm.DecodeError
 	if !errors.As(err, &decodeErr) {
 		t.Errorf("decode error = %v, want errors.As to reach *vlm.DecodeError", err)
@@ -112,7 +112,7 @@ func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
 	closedURL := closedSrv.URL
 	closedSrv.Close()
 
-	_, err = buildClient(EndpointConfig{Provider: ProviderOllama, URL: closedURL, Model: "m"}, vlm.JSONModeAlways).Recognize(context.Background(), "p", nil)
+	_, err = buildClient(EndpointConfig{Provider: ProviderOllama, URL: closedURL, Model: "m"}, vlm.JSONModeAlways).Complete(context.Background(), "p", nil)
 	var opErr *vlm.OpError
 	if !errors.As(err, &opErr) || opErr.Op != vlm.OpSend {
 		t.Errorf("transport error = %v, want errors.As to reach *vlm.OpError with op %q", err, vlm.OpSend)
@@ -134,7 +134,7 @@ func TestProviderClient_DeadlineStaysAttributable(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 
-	_, err := buildClient(EndpointConfig{Provider: ProviderAnthropic, URL: srv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Recognize(ctx, "p", [][]byte{{1}})
+	_, err := buildClient(EndpointConfig{Provider: ProviderAnthropic, URL: srv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Complete(ctx, "p", [][]byte{{1}})
 	if err == nil {
 		t.Fatal("Recognize against a silent server returned no error")
 	}

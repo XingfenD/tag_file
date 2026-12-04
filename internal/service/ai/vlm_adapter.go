@@ -16,8 +16,8 @@ type providerClient struct {
 	inner    vlm.Client
 }
 
-// Recognize sends one prompt and its images through the configured provider.
-func (c *providerClient) Recognize(ctx context.Context, prompt string, images [][]byte) (string, error) {
+// Complete sends one prompt and its images through the configured provider.
+func (c *providerClient) Complete(ctx context.Context, prompt string, images [][]byte) (string, error) {
 	answer, err := c.inner.Complete(ctx, prompt, images)
 	if err != nil {
 		return "", wrapProviderError(c.provider, err)

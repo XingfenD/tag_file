@@ -123,14 +123,10 @@ type ExtractedFrames struct {
 	dir string
 }
 
-// Dir is the scratch directory holding Paths. It stays unexported on the
-// struct so only Cleanup removes it; this accessor exists for adapters that
-// need to transfer ownership to their own result type.
-func (e *ExtractedFrames) Dir() string {
-	if e == nil {
-		return ""
-	}
-	return e.dir
+// NewExtractedFrames wraps existing file paths with an owning scratch dir for
+// fakes and adapters; dir stays unexported so only Cleanup removes it.
+func NewExtractedFrames(paths []string, dir string) *ExtractedFrames {
+	return &ExtractedFrames{Paths: paths, dir: dir}
 }
 
 // Cleanup removes the scratch directory. It is nil-safe and idempotent.

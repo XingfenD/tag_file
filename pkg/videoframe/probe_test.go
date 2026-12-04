@@ -83,6 +83,9 @@ func TestExtractedFramesCleanupRemovesScratchDir(t *testing.T) {
 	if err := os.MkdirAll(scratch, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	var nilFrames *ExtractedFrames
+	nilFrames.Cleanup() // nil 接收者不得 panic
+
 	frames := &ExtractedFrames{Paths: []string{filepath.Join(scratch, "frame_0000.jpg")}, dir: scratch}
 	frames.Cleanup()
 	frames.Cleanup() // 幂等
