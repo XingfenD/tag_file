@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.3.0] - 2026-12-05
+
+### Changed / 变更
+
+- Approving a suggestion files the tag through one ON CONFLICT DO NOTHING insert (the unique group/tag/value index absorbs repeats), replacing the pre-check SELECT plus path re-lookup, so a single approve drops from 13 statements to about 6; TagCnt only moves when a row actually lands.
+- 审批入库改为一条 ON CONFLICT DO NOTHING 插入（组/标签/值唯一索引吸收重复），取代预检 SELECT 与按路径重查，单条审批从 13 条 SQL 降到约 6 条；TagCnt 只在真正落行时累加。
+
 ## [1.2.0] - 2026-12-04
 
 ### Changed / 变更

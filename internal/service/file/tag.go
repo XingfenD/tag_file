@@ -66,6 +66,28 @@ func (s *Service) ensureDefaultGroup(fileID uint) (*model.TagGroup, error) {
 	return group, nil
 }
 
+// EnsureTagInDefaultGroup files one (tag, value) onto the file's default
+// group, creating the group when it is missing. A repeat association is
+// absorbed by the unique index and returns added=false without touching the
+// denormalised File.TagCnt.
+func (s *Service) EnsureTagInDefaultGroup(fileID, tagID uint, tagValue string) (bool, error) {
+	group, err := s.ensureDefaultGroup(fileID)
+	if err != nil {
+		return false, err
+	}
+	added, err := s.tagGroupRepo.AddTagIdempotent(group.GroupID, fileID, tagID, tagValue)
+	if err != nil {
+		log.Printf("[file] EnsureTagInDefaultGroup: insert: %v", err)
+		return false, fmt.Errorf("关联标签失败: %w", err)
+	}
+	if added {
+		if err := s.fileRepo.IncrementTagCnt(fileID, 1); err != nil {
+			return false, fmt.Errorf("更新标签计数失败: %w", err)
+		}
+	}
+	return added, nil
+}
+
 func (s *Service) UntagFile(filePath string, tagID uint, tagValue string) error {
 	return s.fileRepo.Transaction(func(tx *gorm.DB) error {
 		return s.WithTx(tx).untagFile(filePath, tagID, tagValue)

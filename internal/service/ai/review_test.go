@@ -6,6 +6,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
 // seedSuggestion 按识别管线写入的原样插一条待审建议：raw 与生效 Final* 同文本、pending、
@@ -184,10 +185,11 @@ func TestApprove_ReusesExistingTagAndDedupesAcrossFiles(t *testing.T) {
 	}
 }
 
-// TestApprove_DuplicatePendingRowsShareOneAssociation 是 alreadyTagged 预检存在的理由：同文件
-// 两条 (tag,value) 相同的待审行（模型重复词、或对已通过文件重识别）先后审批——第一条入库，
-// 第二条跳过 TagFile 但必须收口自己的审核行。把 SetReview 挪进 !associated 分支或提前返回，
-// 这些行会永远卡在待审，而其他测试全绿。
+// TestApprove_DuplicatePendingRowsShareOneAssociation 锁住审批的幂等入库：同文件
+// 两条 (tag,value) 相同的待审行（模型重复词、或对已通过文件重识别）先后审批——第一条
+// 写入，第二条的 INSERT 被唯一索引吸收（RowsAffected=0，TagCnt 不再累加）但必须
+// 收口自己的审核行。
+// 把 SetReview 挪进 added 分支或提前返回，这些行会永远卡在待审，而其他测试全绿。
 func TestApprove_DuplicatePendingRowsShareOneAssociation(t *testing.T) {
 	setupTestDB(t)
 	captureLogs(t)
@@ -198,11 +200,20 @@ func TestApprove_DuplicatePendingRowsShareOneAssociation(t *testing.T) {
 	first := seedSuggestion(t, f.FileID, "服饰", "裤子", "黑色")
 	second := seedSuggestion(t, f.FileID, "服饰", "裤子", "黑色")
 
-	// One batch, both rows: the second item reaches the dedupe-skip branch inside
+	// One batch, both rows: the second item hits the absorbed conflict inside
 	// the same walk, and the batch must still count it as a success.
+	inserts := testdb.WatchSQL(t, dbOf(t), "INSERT INTO `tag_group_tags`")
+	tagCnts := testdb.WatchSQL(t, dbOf(t), "SET `tag_cnt`")
 	n, failures, err := newAISvc(t).Approve([]uint{first, second})
 	if err != nil || n != 2 || len(failures) != 0 {
 		t.Fatalf("Approve = (%d, %v, %v), want (2, [], nil)", n, failures, err)
+	}
+
+	// 每条审批各发一条 ON CONFLICT DO NOTHING 的 INSERT（不再有预检 SELECT），
+	// 但冲突那条 RowsAffected=0：tag_cnt 只加一次，落库只有一行（下方 fileTagState 锁行数）。
+	if inserts.Count() != 2 || tagCnts.Count() != 1 {
+		t.Fatalf("重复 (tag,value) 审批发出 %d 条关联 INSERT / %d 条 tag_cnt 更新, want 2/1",
+			inserts.Count(), tagCnts.Count())
 	}
 
 	// Exactly one association, and TagCnt agrees with it (fileTagState pins both).
@@ -211,8 +222,8 @@ func TestApprove_DuplicatePendingRowsShareOneAssociation(t *testing.T) {
 		t.Fatalf("file %s: expected one association with value 黑色, got %v", f.FilePath, assoc)
 	}
 
-	// That one association lives in the default group — the group TagFile writes
-	// into and the group alreadyTagged reads, so skip and write agree on it.
+	// That one association lives in the default group — the fast path always
+	// files there, never into a hand-made group.
 	groups, err := newFileSvc(t).ListGroups(f.FilePath)
 	if err != nil {
 		t.Fatalf("list groups of %s: %v", f.FilePath, err)

@@ -3,11 +3,24 @@ package taggroup
 import (
 	"github.com/XingfenD/tag_file/internal/model"
 	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
+	"gorm.io/gorm/clause"
 )
 
 func (r *Repository) AddTag(groupID uint, fileID uint, tagID uint, tagValue string) error {
 	t := model.TagGroupTag{GroupID: groupID, FileID: fileID, TagID: tagID, TagValue: tagValue}
 	return r.db.Create(&t).Error
+}
+
+// AddTagIdempotent inserts one association and reports whether the row
+// landed; a repeat of the unique (group_id, tag_id, tag_value) index is
+// absorbed by ON CONFLICT DO NOTHING instead of pre-checked with a SELECT.
+func (r *Repository) AddTagIdempotent(groupID, fileID, tagID uint, tagValue string) (bool, error) {
+	t := model.TagGroupTag{GroupID: groupID, FileID: fileID, TagID: tagID, TagValue: tagValue}
+	res := r.db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "group_id"}, {Name: "tag_id"}, {Name: "tag_value"}},
+		DoNothing: true,
+	}).Create(&t)
+	return res.RowsAffected == 1, res.Error
 }
 
 func (r *Repository) HasTagValue(groupID uint, tagID uint, tagValue string) (bool, error) {

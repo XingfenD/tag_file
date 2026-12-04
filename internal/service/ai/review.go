@@ -151,7 +151,7 @@ func (s *Service) approveSuggestion(suggestion *model.AISuggestion) error {
 }
 
 // fileSuggestion is one row's way through the gate, in the order the effects
-// depend on: file → term → existing association → association → review record.
+// depend on: file → term → association → review record.
 func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 	// Re-read inside the transaction: Final* is what gets filed, and a
 	// concurrent UpdateSuggestion between the batch gate and here would leave
@@ -182,17 +182,10 @@ func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 		return err
 	}
 
-	value := suggestion.FinalValue
-	associated, err := s.alreadyTagged(file.FileID, tag.TagID, value)
-	if err != nil {
-		return fmt.Errorf("检查 %s 的已有标签失败: %w", file.FilePath, err)
-	}
-	if !associated {
-		// TagFile owns the association and the redundant File.TagCnt counter, so
-		// neither is touched here. Its error is the reviewer's message.
-		if err := s.fileSvc.TagFile(file.FilePath, tag.TagID, value); err != nil {
-			return err
-		}
+	// The association rides the unique index: a repeat lands as added=false
+	// and leaves File.TagCnt alone, so re-approving needs no pre-check.
+	if _, err := s.fileSvc.EnsureTagInDefaultGroup(file.FileID, tag.TagID, suggestion.FinalValue); err != nil {
+		return err
 	}
 
 	affected, err := s.aiRepo.UpdateSuggestion(suggestion).SetReview(ReviewApproved, &tag.TagID).IfPending().Exec()
@@ -205,13 +198,6 @@ func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 		return serr.Conflictf("%s, 请刷新后重试", msgAlreadyReviewed)
 	}
 	return nil
-}
-
-// alreadyTagged 判断默认组是否已持有该 (tag, value)：TagFile 对"已存在"报
-// 错误且只在成功时加 TagCnt，预检让半完成的重审批正常收口而非误报失败。
-// 判定只限 TagFile 写入的默认组，扩大到手工组会错关审核而标签没进默认组。
-func (s *Service) alreadyTagged(fileID, tagID uint, tagValue string) (bool, error) {
-	return s.fileSvc.HasTagValueInDefaultGroup(fileID, tagID, tagValue)
 }
 
 // resolveOrCreateTag 在分类内复用同名标签（跨层级、取最小 id），没有就经

@@ -34,12 +34,13 @@ func (w *SQLWatch) Last() string {
 }
 
 // WatchSQL routes db's statement log through a watcher filtered by substr and
-// restores the previous logger when the test ends.
+// restores the previous logger when the test ends. Watches stack: a second
+// call keeps the first one counting, so one test can pin two statement kinds.
 func WatchSQL(t *testing.T, db *gorm.DB, substr string) *SQLWatch {
 	t.Helper()
 	w := &SQLWatch{}
 	previous := db.Logger
-	db.Logger = &watchLogger{Interface: logger.Default.LogMode(logger.Silent), substr: substr, w: w}
+	db.Logger = &watchLogger{Interface: previous, substr: substr, w: w}
 	t.Cleanup(func() { db.Logger = previous })
 	return w
 }
@@ -50,11 +51,12 @@ type watchLogger struct {
 	w      *SQLWatch
 }
 
-func (l *watchLogger) Trace(_ context.Context, begin time.Time, fc func() (string, int64), err error) {
+func (l *watchLogger) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
 	if sql, _ := fc(); strings.Contains(sql, l.substr) {
 		l.w.mu.Lock()
 		l.w.count++
 		l.w.last = sql
 		l.w.mu.Unlock()
 	}
+	l.Interface.Trace(ctx, begin, fc, err)
 }
