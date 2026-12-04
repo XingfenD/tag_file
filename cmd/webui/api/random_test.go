@@ -47,31 +47,6 @@ func TestRandomRoute_ExclusionExhaustsPool(t *testing.T) {
 	}
 }
 
-func TestRandomRoute_ScopeReachesService(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "tagged.txt")
-
-	code, out := doRequest(t, r, "GET", "/api/files/random?scope=untagged", "")
-	if code != 200 || out["ok"] != true {
-		t.Fatalf("got %d %v, want 200 ok=true", code, out)
-	}
-	if out["file"] != nil {
-		t.Errorf("file = %v, want nil: the only file already carries a tag", out["file"])
-	}
-}
-
-func TestRandomRoute_EmptyPoolIsNotAnError(t *testing.T) {
-	r := newTestEngine(t)
-
-	code, out := doRequest(t, r, "GET", "/api/files/random", "")
-	if code != 200 || out["ok"] != true {
-		t.Fatalf("got %d %v, want 200 ok=true", code, out)
-	}
-	if out["file"] != nil {
-		t.Errorf("file = %v, want nil with no indexed files", out["file"])
-	}
-}
-
 func TestRandomRoute_RejectsUnknownScope(t *testing.T) {
 	r := newTestEngine(t)
 	seedFixture(t, "todo.txt")

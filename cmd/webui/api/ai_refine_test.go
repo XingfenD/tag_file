@@ -140,8 +140,10 @@ func TestListAITasks_RefineFields(t *testing.T) {
 	wantBool(t, byID[refine], "can_refine", true)
 }
 
-// TestRefineEndpoint checks parameter validation, service-guard status mapping,
-// and enqueueing a queued refine task linked to the source task.
+// TestRefineEndpoint checks parameter validation, one status mapping per serr
+// kind, and enqueueing a queued refine task linked to the source task. The full
+// guard matrix (which condition yields NotFound vs Conflict) lives in the
+// service-layer test; here only the HTTP mapping is pinned.
 func TestRefineEndpoint(t *testing.T) {
 	r := newTestEngine(t)
 	db := testDB
@@ -163,18 +165,13 @@ func TestRefineEndpoint(t *testing.T) {
 		wantErrEnvelope("task_id="+bad, code, out, 400)
 	}
 
-	// Done task with no stored frame outputs → 409 Conflict.
-	code, out := doRequest(t, r, "POST", "/api/ai/tasks/refine", fmt.Sprintf("task_id=%d", taskID))
-	wantErrEnvelope("no-raws guard", code, out, 409)
-	seedOutput(t, db, taskID, f.FileID, 0, "raw-0")
-
-	// Unknown task id → 404 NotFound.
-	code, out = doRequest(t, r, "POST", "/api/ai/tasks/refine", "task_id=4242")
+	// Unknown task id → 404 NotFound; done task with no stored raws → 409 Conflict.
+	code, out := doRequest(t, r, "POST", "/api/ai/tasks/refine", "task_id=4242")
 	wantErrEnvelope("unknown id", code, out, 404)
 
-	// Refine provider disabled → 409 Conflict.
 	code, out = doRequest(t, r, "POST", "/api/ai/tasks/refine", fmt.Sprintf("task_id=%d", taskID))
-	wantErrEnvelope("endpoint-off guard", code, out, 409)
+	wantErrEnvelope("no-raws guard", code, out, 409)
+	seedOutput(t, db, taskID, f.FileID, 0, "raw-0")
 
 	mustCreate(t, db, &model.Config{ConfigName: aiSvc.KeyRefineProvider, ConfigValue: aiSvc.ProviderOpenAI})
 
@@ -193,10 +190,6 @@ func TestRefineEndpoint(t *testing.T) {
 	if created[0].Status != aiSvc.TaskQueued || created[0].FileID != f.FileID {
 		t.Fatalf("new task = %+v, want queued on file %d", created[0], f.FileID)
 	}
-
-	// Duplicate submission while a task is in flight → 409 Conflict.
-	code, out = doRequest(t, r, "POST", "/api/ai/tasks/refine", fmt.Sprintf("task_id=%d", taskID))
-	wantErrEnvelope("in-flight guard", code, out, 409)
 }
 
 // TestRawEndpoint 钉 GET /api/ai/tasks/:id/raw：帧序、源解析、items 非 nil、

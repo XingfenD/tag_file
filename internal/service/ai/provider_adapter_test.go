@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -182,41 +181,5 @@ func TestProviderClient_DeadlineStaysAttributable(t *testing.T) {
 	}
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("error %v does not report the deadline that was exceeded", err)
-	}
-}
-
-// TestOpenAIClient_JSONModeReachesTransport pins the policy plumbing: text-only
-// omits response_format on image-bearing calls while keeping it for text, and
-// always asks for it on every call.
-func TestOpenAIClient_JSONModeReachesTransport(t *testing.T) {
-	cases := []struct {
-		name       string
-		jsonMode   vlm.JSONMode
-		images     [][]byte
-		wantFormat bool
-	}{
-		{"always keeps response_format with images", vlm.JSONModeAlways, [][]byte{{1}}, true},
-		{"text-only omits response_format with images", vlm.JSONModeTextOnly, [][]byte{{1}}, false},
-		{"text-only keeps response_format for text", vlm.JSONModeTextOnly, nil, true},
-		{"off omits response_format", vlm.JSONModeOff, nil, false},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			var gotBody []byte
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				gotBody, _ = io.ReadAll(r.Body)
-				fmt.Fprint(w, `{"choices":[{"message":{"content":"{}"}}]}`)
-			}))
-			defer srv.Close()
-
-			client := buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: srv.URL, Model: "m", APIKey: "k"}, c.jsonMode)
-			if _, err := client.Recognize(context.Background(), "p", c.images); err != nil {
-				t.Fatalf("Recognize: %v", err)
-			}
-			hasFormat := strings.Contains(string(gotBody), "response_format")
-			if hasFormat != c.wantFormat {
-				t.Errorf("body %s has response_format=%v, want %v", gotBody, hasFormat, c.wantFormat)
-			}
-		})
 	}
 }

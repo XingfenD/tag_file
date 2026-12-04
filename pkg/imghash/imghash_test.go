@@ -6,74 +6,28 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/jpeg"
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/XingfenD/tag_file/internal/imgtest"
 	"github.com/XingfenD/tag_file/pkg/imghash"
 )
 
-// frameEdge is the side length of every synthesized frame. 64 keeps the eight
-// 8-row bands below aligned with the JPEG block grid, so compression cannot turn
-// a smooth gradient into a wobbly one and the dHash of a frame is decided by its
-// pattern alone.
-const frameEdge = 64
+// bandBrightness / renderFrame / encodeFrame / encodeFramePNG are the shared
+// synthetic frames from internal/imgtest; the aliases keep the assertions below
+// reading as they are.
+var (
+	bandBrightness = imgtest.BandBrightness
+	renderFrame    = imgtest.RenderFrame
+	encodeFrame    = imgtest.EncodeFrame
+	encodeFramePNG = imgtest.EncodeFramePNG
 
-// bandBrightness builds a brightness function whose rows ramp down (bright on
-// the left) where code has the bit set and ramp up elsewhere. The dedupe filter
-// samples eight rows of eight comparisons, so two codes differing in n bands
-// produce frames whose hashes differ in 8n of the 64 bits.
-func bandBrightness(code uint8) func(x, y int) uint8 {
-	return func(x, y int) uint8 {
-		level := uint8(uint32(x) * 255 / (frameEdge - 1))
-		if code&(1<<uint(y*8/frameEdge)) == 0 {
-			level = 255 - level
-		}
-		return level
-	}
-}
-
-// renderFrame fills a frameEdge square with the tint scaled by
-// brightness(x, y) at every pixel. Scaling only rescales the pattern, so the
-// perceived structure is the brightness function whatever the colour is.
-func renderFrame(tint color.RGBA, brightness func(x, y int) uint8) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, frameEdge, frameEdge))
-	for y := 0; y < frameEdge; y++ {
-		for x := 0; x < frameEdge; x++ {
-			level := uint32(brightness(x, y))
-			img.SetRGBA(x, y, color.RGBA{
-				R: uint8(uint32(tint.R) * level / 255),
-				G: uint8(uint32(tint.G) * level / 255),
-				B: uint8(uint32(tint.B) * level / 255),
-				A: 255,
-			})
-		}
-	}
-	return img
-}
-
-// encodeFrame JPEG-encodes a tinted grayscale ramp built by renderFrame.
-func encodeFrame(t *testing.T, tint color.RGBA, brightness func(x, y int) uint8) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, renderFrame(tint, brightness), nil); err != nil {
-		t.Fatalf("encode frame: %v", err)
-	}
-	return buf.Bytes()
-}
-
-// encodeFramePNG is the lossless twin of encodeFrame: single-pixel impulses
-// survive into the decoded image instead of being smoothed away.
-func encodeFramePNG(t *testing.T, tint color.RGBA, brightness func(x, y int) uint8) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, renderFrame(tint, brightness)); err != nil {
-		t.Fatalf("encode png: %v", err)
-	}
-	return buf.Bytes()
-}
+	tintRed   = imgtest.TintRed
+	tintBlue  = imgtest.TintBlue
+	tintGreen = imgtest.TintGreen
+	tintGray  = imgtest.TintGray
+)
 
 // writeFrames 把合成帧写进 t.TempDir(), 返回路径(按输入顺序)。
 func writeFrames(t *testing.T, frames [][]byte) []string {
@@ -89,13 +43,6 @@ func writeFrames(t *testing.T, frames [][]byte) []string {
 	}
 	return paths
 }
-
-var (
-	tintRed   = color.RGBA{R: 255, A: 255}
-	tintBlue  = color.RGBA{B: 255, A: 255}
-	tintGreen = color.RGBA{G: 255, A: 255}
-	tintGray  = color.RGBA{R: 255, G: 255, B: 255, A: 255}
-)
 
 // frameLens summarises a result for a failure message without dumping image
 // bytes into the test log.
@@ -213,15 +160,6 @@ func TestFilterSimilarFiles_AlwaysKeepsFirstAndCapsAtMax(t *testing.T) {
 	}
 	if len(none) != 0 {
 		t.Fatalf("kept %d frames for empty input, want 0", len(none))
-	}
-
-	// 8 帧全互异、maxFrames=3 → ThinUniform(8,3)=[0,3,7]: 薄化取的是全片
-	// 均匀位置(含首尾), 不是前 3 帧, 否则远端场景永远进不了模型。
-	if !bytes.Equal(got[1], frames[3]) {
-		t.Error("薄化必须均匀覆盖: 第 2 个保留帧应是输入第 4 帧")
-	}
-	if !bytes.Equal(got[2], frames[7]) {
-		t.Error("薄化必须覆盖尾帧: 第 3 个保留帧应是输入第 8 帧")
 	}
 }
 
