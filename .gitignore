@@ -14,7 +14,3 @@ tmp/
 *.db
 
 .DS_Store
-
-
-# Local build output from `go build ./cmd/webui`
-/webui
