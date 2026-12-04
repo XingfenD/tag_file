@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"os"
 	"path/filepath"
 	"testing"
@@ -272,5 +273,36 @@ func TestDHash_TinyImageIsDeterministic(t *testing.T) {
 	}
 	if d := imghash.Hamming(first, first); d != 0 {
 		t.Errorf("Hamming(first,first) = %d, want 0", d)
+	}
+}
+
+// 快路径（YCbCr 直读 Y 平面 / RGBA 直读 Pix）与慢路径必须对同一图产出逐位相同的
+// 哈希：类型分派只换读取方式，不许换亮度语义。JPEG 解码天然得到 *image.YCbCr，
+// draw 转成 *image.RGBA 后走另一条快路径，两路再各自与 At() 回退路对照。
+func TestDHash_FastPathsBitwiseMatchGeneric(t *testing.T) {
+	jpegBytes := imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b0001_1110))
+	decoded, _, err := image.Decode(bytes.NewReader(jpegBytes))
+	if err != nil {
+		t.Fatalf("decode jpeg: %v", err)
+	}
+	ycc, ok := decoded.(*image.YCbCr)
+	if !ok {
+		t.Fatalf("jpeg decoded to %T, want *image.YCbCr", decoded)
+	}
+
+	rgba := image.NewRGBA(ycc.Bounds())
+	draw.Draw(rgba, ycc.Bounds(), ycc, ycc.Bounds().Min, draw.Src)
+
+	atOnly := struct{ image.Image }{ycc}
+	atRGBA := struct{ image.Image }{rgba}
+
+	if h := imghash.DHash(ycc); h != imghash.DHash(atOnly) {
+		t.Errorf("YCbCr 快路径 %016x != At() 回退 %016x", h, imghash.DHash(atOnly))
+	}
+	if h := imghash.DHash(rgba); h != imghash.DHash(atRGBA) {
+		t.Errorf("RGBA 快路径 %016x != At() 回退 %016x", h, imghash.DHash(atRGBA))
+	}
+	if imghash.DHash(ycc) != imghash.DHash(rgba) {
+		t.Errorf("同图 YCbCr 路 %016x != RGBA 路 %016x", imghash.DHash(ycc), imghash.DHash(rgba))
 	}
 }
