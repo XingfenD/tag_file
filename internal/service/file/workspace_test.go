@@ -96,7 +96,7 @@ func setupWorkspace(t *testing.T) string {
 	t.Chdir(ws)
 	db := testdb.New(t)
 	a := app.New(db)
-	a.Boot(filepath.Join(t.TempDir(), "config_migrations"))
+	a.Boot()
 	g := &wsGraph{app: a, db: db}
 	wsGraphs.Store(t.Name(), g)
 	t.Cleanup(func() { wsGraphs.Delete(t.Name()) })

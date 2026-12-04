@@ -145,7 +145,7 @@ func TestSuggestDirs_WalksTheWorkspaceRootNotTheProcessCwd(t *testing.T) {
 	mkdir(t, filepath.Join(root, "photos", "2026"))
 
 	a := app.New(testdb.New(t), app.WithWorkspace(root, filepath.Join(root, ".tagfile")))
-	a.Boot(filepath.Join(t.TempDir(), "config_migrations"))
+	a.Boot()
 
 	got, err := a.File.SuggestDirs(0)
 	if err != nil {

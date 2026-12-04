@@ -79,8 +79,8 @@ const (
 // FrameIntervalShift is the fixed-point decimal shift for ai_frame_interval.
 // The stored wire is an integer n meaning n / 10^FrameIntervalShift seconds, so
 // Shift=1 turns the legacy seconds value "1" into the wire "10" (still 1.0s).
-// It lives here next to the key and default it scales: the declaration in
-// config_schema.go and MigrateFrameIntervalStorage both reference it.
+// It lives here next to the key and default it scales; the declaration in
+// config_schema.go references it.
 const FrameIntervalShift = 1
 
 // Numeric setting bounds shared by runtime fallback and configschema validation:

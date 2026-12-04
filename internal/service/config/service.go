@@ -131,12 +131,6 @@ func (s *Service) Get(key string) (*model.Config, error) {
 	return cfg, nil
 }
 
-// MigrateDecimalToFixedPoint runs a one-time decimal→fixed-point config
-// migration through the repository.
-func (s *Service) MigrateDecimalToFixedPoint(migrationID, key string, shift int, legacyApplied bool) error {
-	return s.configRepo.MigrateDecimalToFixedPoint(migrationID, key, shift, legacyApplied)
-}
-
 func (s *Service) List(offset, limit int) ([]model.Config, int64, error) {
 	list, total, err := s.configRepo.List().Offset(offset).Limit(limit).Exec()
 	if err != nil {

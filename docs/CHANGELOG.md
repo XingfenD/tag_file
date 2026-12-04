@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.4.0] - 2026-12-05
+
+### Removed / 移除
+
+- The startup ai_frame_interval migration chain is deleted (external ledger readers, config decimal→fixed-point rewriter, Boot's ledgerPath); upgraded databases without a data_migrations marker may see the value converted twice and need ai_frame_interval checked by hand.
+- 删除启动期 ai_frame_interval 迁移链路（外部 ledger 读取、config 小数→定点重写、Boot 的 ledgerPath 形参）；缺 data_migrations 标记的历史升级库可能被二次换算，需手动核对 ai_frame_interval。
+
 ## [1.3.0] - 2026-12-05
 
 ### Changed / 变更

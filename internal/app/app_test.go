@@ -55,16 +55,15 @@ func TestAppRegistriesAreIsolated(t *testing.T) {
 	}
 }
 
-// Boot is the best-effort startup sequence (migration → seed → repair). Two
-// runs over one fresh database must land exactly where one run lands: every
-// registered key seeded once, the fixed-point default in place, and each
-// data-migration marker written exactly once.
+// Boot is the best-effort startup sequence (seed → repair). Two runs over one
+// fresh database must land exactly where one run lands: every registered key
+// seeded once and the fixed-point default in place.
 func TestBootIdempotent(t *testing.T) {
 	db := testdb.New(t)
 	a := New(db)
 
 	for i := 0; i < 2; i++ {
-		a.Boot("")
+		a.Boot()
 	}
 
 	boxes := a.Registry.All()
@@ -89,7 +88,7 @@ func TestBootIdempotent(t *testing.T) {
 		t.Errorf("ai_frame_interval = %q, want %q", frame.ConfigValue, "10")
 	}
 
-	for _, id := range []string{"ai_frame_interval_fixedpoint_v1", "file_type_mime_repair_v1"} {
+	for _, id := range []string{"file_type_mime_repair_v1"} {
 		var count int64
 		if err := db.Model(&model.DataMigration{}).Where("id = ?", id).Count(&count).Error; err != nil {
 			t.Fatalf("count migration %s: %v", id, err)

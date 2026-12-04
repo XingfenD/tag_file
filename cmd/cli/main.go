@@ -46,7 +46,7 @@ func main() {
 	}
 
 	application := app.New(db)
-	application.Boot(bootstrap.LedgerPath())
+	application.Boot()
 	if err := newRootCmd(application).Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

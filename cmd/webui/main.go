@@ -94,7 +94,7 @@ var rootCmd = &cobra.Command{
 		}
 
 		a := app.New(db, app.WithWorkspace(root, metaDir))
-		a.Boot(bootstrap.LedgerPathAt(dbPath))
+		a.Boot()
 		cs, ts, fSvc, ss, cfs, es, aiService := a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI
 
 		s := handlers.NewServer(pages)

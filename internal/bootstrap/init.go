@@ -113,17 +113,6 @@ func writeVersionFile(dbPath string) error {
 	return os.WriteFile(filepath.Join(workspaceDir, "core_version"), []byte(constant.CoreVersion), 0644)
 }
 
-// LedgerPath is the legacy data-migration ledger written by earlier versions.
-// It is read once to backfill data_migrations and never written again.
-func LedgerPath() string {
-	return LedgerPathAt(DefaultDBPath)
-}
-
-// LedgerPathAt is the legacy ledger beside the database at dbPath.
-func LedgerPathAt(dbPath string) string {
-	return filepath.Join(filepath.Dir(dbPath), "config_migrations")
-}
-
 func InitDB() (*gorm.DB, error) {
 	return InitDBAt(DefaultDBPath)
 }

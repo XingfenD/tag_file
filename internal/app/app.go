@@ -110,14 +110,10 @@ func New(db *gorm.DB, opts ...Option) *App {
 }
 
 // Boot runs the best-effort startup hooks over an already-migrated database:
-// the frame-interval data migration, config default seeding, and stored
-// file-type repair. Each failure is logged and startup continues — none of
-// them can leave the database in a state worth refusing to serve over.
-// ledgerPath is the legacy external ledger, read only to backfill a marker.
-func (a *App) Boot(ledgerPath string) {
-	if err := ai.MigrateFrameIntervalStorage(a.Config, ledgerPath); err != nil {
-		log.Printf("[app] config migration failed, continuing startup: %v", err)
-	}
+// config default seeding and stored file-type repair. Each failure is logged
+// and startup continues — none of them can leave the database in a state
+// worth refusing to serve over.
+func (a *App) Boot() {
 	if err := a.Config.SeedDefaults(); err != nil {
 		log.Printf("[app] seed defaults failed, continuing startup: %v", err)
 	}
