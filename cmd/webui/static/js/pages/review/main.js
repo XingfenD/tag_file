@@ -215,14 +215,6 @@ document.addEventListener('alpine:init', function() {
         return meta ? meta.label : (status || '—');
       },
 
-      thumbIcon: function(name) {
-        return iconForName(name);
-      },
-
-      isImageThumb: function(id, name) {
-        return !!id && iconForName(name) === 'image';
-      },
-
       showTaskError: function(t) {
         Modal.show({
           title: '任务 #' + t.task_id + ' · ' + this.taskStatusLabel(t.status),

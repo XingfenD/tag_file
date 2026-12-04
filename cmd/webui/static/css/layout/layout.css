@@ -2,6 +2,9 @@
    TagFile — Layout: Sidebar, Cards, Page Shell
    ═══════════════════════════════════════════ */
 
+/* 响应式断点刻度（media query 读不了 var()，取值统一在这里说明）：
+   600 紧凑 / 768 移动边界（配 769 反向）/ 900 双栏网格 / 1100 宽屏堆叠。 */
+
 @layer layout {
   /* ── Sidebar ── */
   .sidebar {
@@ -484,7 +487,7 @@
   .sidebar-overlay { display: none; }
 
   /* 平板：轻收紧，侧栏仍是常驻双栏 */
-  @media (max-width: 1024px) {
+  @media (max-width: 1100px) {
     .main { padding: 20px 24px; }
     :root { --rail-default: 200px; }
   }

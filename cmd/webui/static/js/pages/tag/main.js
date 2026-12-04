@@ -38,12 +38,16 @@ document.addEventListener('alpine:init', function() {
         return '';
       },
 
+      /* 扁平索引在 tree 变化时重建（见 init 的 $watch），供父标签联想按键取用。 */
       allTags: function() {
-        if (this.tagIndex.length > 0) return this.tagIndex;
+        return this.tagIndex;
+      },
+
+      _flattenTree: function() {
         var result = [];
         var self = this;
         (function walk(items) {
-          items.forEach(function(item) {
+          (items || []).forEach(function(item) {
             result.push({
               name: item.tag.name,
               path: item.tag.path,
@@ -108,7 +112,10 @@ document.addEventListener('alpine:init', function() {
           'add-child': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.quickAddChild(n.name, n.cid); },
           'delete': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.deleteTag(n.id, n.name); }
         });
-        this.$watch('tree', () => this.afterTreeRender());
+        this.$watch('tree', () => {
+          this.tagIndex = this._flattenTree();
+          this.afterTreeRender();
+        });
         this.$watch('collapsed', () => this.afterTreeRender());
         this.$watch('valuesMap', () => this.afterTreeRender());
         this.loadInitial();
@@ -175,45 +182,52 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      refresh: async function() {
-        var params = 'view=' + this.view;
-        if (this.category) params += '&category_id=' + this.category;
-        if (this.query) params += '&q=' + encodeURIComponent(this.query);
-        if (this.view === 'flat') params += '&page=' + this.page;
-
-        try {
-          var data = await API.get('/api/tags?' + params);
-          if (!data.ok) { this.error = data.msg || '加载失败'; return; }
-          this.error = '';
-          if (data.view === 'tree') {
-            if (!this.category && !this.query) this.updateSideCounts(data.tree || []);
-            else this.reloadSideCounts();
-            this.tagIndex = [];
-            this.tree = data.tree || [];
-            this.flatItems = [];
-            if (!this._initialized) {
-              this.collapseAll();
-              this._initialized = true;
-            }
-          } else {
-            // A q search comes back flat even when view=tree was requested:
-            // render the view the response actually carries.
-            this.view = data.view || 'flat';
-            var last = clampToLastPage(data.pagination, this.page);
-            if (last) { this.page = last; return this.refresh(); }
-            this.flatItems = data.items || [];
-            this.pagination = data.pagination || {};
-            await this.loadTagIndex();
-          }
-          await this.loadValues();
-        } catch (err) {
-          console.error(err);
-          this.error = '网络请求失败';
+      /* 扁平视图的 q 一定回平铺、树视图无 q 回树，响应视图可在请求前定死。 */
+      refresh: function(silent) {
+        var effView = this.query ? 'flat' : this.view;
+        this.view = effView;
+        var self = this;
+        var spec = this._pageSpec || (this._pageSpec = {
+          fetch: function() {
+            var params = 'view=' + self.view;
+            if (self.category) params += '&category_id=' + self.category;
+            if (self.query) params += '&q=' + encodeURIComponent(self.query);
+            if (self.view === 'flat') params += '&page=' + self.page;
+            return API.get('/api/tags?' + params);
+          },
+          errKey: 'error',
+          netErrMsg: '网络请求失败',
+          after: function(s) { s._afterLoad(); }
+        });
+        if (effView === 'tree') {
+          spec.itemsKey = 'tree';
+          spec.dataKey = 'tree';
+          spec.clamp = false;
+        } else {
+          spec.itemsKey = 'flatItems';
+          spec.dataKey = 'items';
+          spec.clamp = true;
         }
+        return loadPaged(this, spec, silent);
       },
 
-      /* 平铺视图整份索引：编/删/改后 refresh 会重拉，父标签联想因此不会用旧树。
-         all=1 契约在 loadAllTags 里（view=flat），这里不手拼查询串。 */
+      _afterLoad: function() {
+        if (this.view === 'tree') {
+          if (!this.category && !this.query) this.updateSideCounts(this.tree || []);
+          else this.reloadSideCounts();
+          this.flatItems = [];
+          if (!this._initialized) {
+            this.collapseAll();
+            this._initialized = true;
+          }
+        } else {
+          this.loadTagIndex();
+        }
+        this.loadValues();
+      },
+
+      /* 平铺视图下树是空的，父标签联想改从整份索引接口取。
+         all=1 契约在 loadAllTagsSafe 里（view=flat），这里不手拼查询串。 */
       loadTagIndex: async function() {
         this.tagIndex = await API.loadAllTagsSafe();
       },
@@ -305,12 +319,12 @@ document.addEventListener('alpine:init', function() {
             '<span class="drag-handle" title="拖拽排序">' + iconHtml('grip') + '</span>' +
             '<span class="tag-tree-icon">' + iconHtml('tag') + '</span>' +
             '<span class="tag-tree-name">' + escHtml(t.name) + '</span>' +
-            '<span class="text-muted" style="font-size:11px">(' + escHtml(self.catName(t.cid)) + ')</span>' +
-            '<span class="text-muted" style="font-size:10px;font-family:var(--font-mono)">#' + t.id + '</span>' +
-            '<span class="tag-tree-values" data-tag-name="' + escHtml(t.name) + '" style="display:flex;gap:2px;flex-wrap:wrap">' + chips + '</span>' +
+            '<span class="text-muted tag-tree-cat">(' + escHtml(self.catName(t.cid)) + ')</span>' +
+            '<span class="text-muted tag-tree-id">#' + t.id + '</span>' +
+            '<span class="tag-tree-values" data-tag-name="' + escHtml(t.name) + '">' + chips + '</span>' +
             '<span class="tree-actions">' +
-            '<a href="#" data-action="edit" class="btn btn-default btn-xs" style="text-decoration:none">编辑</a>' +
-            '<a href="#" data-action="add-child" class="btn btn-primary btn-xs" style="text-decoration:none">+</a>' +
+            '<a href="#" data-action="edit" class="btn btn-default btn-xs">编辑</a>' +
+            '<a href="#" data-action="add-child" class="btn btn-primary btn-xs">+</a>' +
             '<button data-action="delete" class="btn btn-danger btn-xs">删除</button>' +
             '</span></div>' + children + '</li>';
         }

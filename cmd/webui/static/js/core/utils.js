@@ -384,11 +384,12 @@ function clampToLastPage(pagination, page) {
 }
 
 /* 分页加载器的 spec：{url|fetch, pageKey, itemsKey(状态键), dataKey(信封键,缺省 items),
-   pagKey, loadingKey, errMsg, warnMsg, after, clamp, stampKey, stampOf}。silent 轮询不翻 loading、
-   不弹 toast、reject 只 console.warn；越界时退到最后一页重取（items 与 pagination 必须同源）。
-   stampKey+stampOf(items, pagination) 是推送刷新的指纹去重：指纹（须覆盖渲染用到的全部字段
-   与分页位置）没变就跳过赋值与 after——相同字符串重复赋给 x-html 也会重建 DOM，
-   重复的推送/静默刷新落到空闲页面上必须一个节点都不动。 */
+   pagKey, loadingKey, errMsg, warnMsg, after, clamp, stampKey, stampOf, errKey, netErrMsg}。
+   silent 轮询不翻 loading、不弹 toast、reject 只 console.warn；越界时退到最后一页重取
+   （items 与 pagination 必须同源）。errKey 把失败写进页面状态键（错误横幅页用），
+   替代 toast/onError。stampKey+stampOf(items, pagination) 是推送刷新的指纹去重：指纹
+   （须覆盖渲染用到的全部字段与分页位置）没变就跳过赋值与 after——相同字符串重复赋给
+   x-html 也会重建 DOM，重复的推送/静默刷新落到空闲页面上必须一个节点都不动。 */
 async function loadPaged(self, spec, silent) {
   var pageKey = spec.pageKey || 'page';
   var itemsKey = spec.itemsKey || 'items';
@@ -407,9 +408,11 @@ async function loadPaged(self, spec, silent) {
     var d = await fetch(self);
     if (stale()) return;
     if (!d.ok) {
-      if (!silent) showToast(d.msg || errMsg, 'error');
+      if (spec.errKey) self[spec.errKey] = d.msg || errMsg;
+      else if (!silent) showToast(d.msg || errMsg, 'error');
       return;
     }
+    if (spec.errKey) self[spec.errKey] = '';
     if (spec.clamp !== false) {
       var last = clampToLastPage(d.pagination, self[pageKey]);
       if (last) {
@@ -431,6 +434,11 @@ async function loadPaged(self, spec, silent) {
     if (spec.after) spec.after(self);
   } catch (err) {
     if (stale()) return;
+    if (spec.errKey) {
+      self[spec.errKey] = spec.netErrMsg || errMsg;
+      console.error(err);
+      return;
+    }
     if (silent) { console.warn(spec.warnMsg || '[paged] 静默加载失败，下一次继续:', err); return; }
     API.onError(err);
   } finally {

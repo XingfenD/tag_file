@@ -1,0 +1,16 @@
+{{define "sugDiffCell"}}
+{{/* 用法：{{template "sugDiffCell" (dict "Label" "分类" "Final" "final_category_name" "Model" "category_name")}}
+    参数：Label=堆叠表的 data-label；Final/Model=审核建议行 s 上的字段名。
+    最终值为空渲染 —，与模型建议不同才附「原 …」。 */}}
+<td data-label="{{.Label}}">
+    <template x-if="!s.{{.Final}}"><span class="text-muted">—</span></template>
+    <template x-if="s.{{.Final}}">
+        <span>
+            <span x-text="s.{{.Final}}"></span>
+            <template x-if="s.{{.Final}} !== s.{{.Model}}">
+                <span class="text-muted fs-xs" :title="'模型建议: ' + (s.{{.Model}} || '')" x-text="'（原 ' + clip(s.{{.Model}} || '(空)', 20) + '）'"></span>
+            </template>
+        </span>
+    </template>
+</td>
+{{end}}

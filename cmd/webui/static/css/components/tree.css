@@ -220,6 +220,10 @@
   .tag-tree-row-main:hover .drag-handle { opacity: 1; }
   .tag-tree-row-main .tag-tree-icon { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--ink-muted); }
   .tag-tree-row-main .tag-tree-icon .icon { width: 14px; height: 14px; }
+  .tag-tree-row-main .tag-tree-cat { font-size: 11px; }
+  .tag-tree-row-main .tag-tree-id { font-size: 10px; font-family: var(--font-mono); }
+  .tag-tree-row-main .tag-tree-values { display: flex; gap: 2px; flex-wrap: wrap; }
+  .tag-tree-row-main .tree-actions .btn { text-decoration: none; }
   .tag-tree-row-main:hover { background: var(--accent-bg); }
 
   .tree-toggle {

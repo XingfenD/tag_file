@@ -169,8 +169,10 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* 详情抓取单源：越界页码自动回退到末页，applyDetail 负责首组自选与指纹记录。
-         seq/path 快照挡住迟到的旧文件响应：慢请求落在 navigateToFile 之后不能再落位。 */
-      fetchDetail: async function() {
+         seq/path 快照挡住迟到的旧文件响应：慢请求落在 navigateToFile 之后不能再落位。
+         silent 推送刷新额外做指纹去重：指纹没变一个节点都不动。 */
+      fetchDetail: async function(opts) {
+        var silent = !!(opts && opts.silent);
         var seq = this._reqSeq;
         var path = this.filePath;
         var data = await API.fileDetail(this.filePath, {
@@ -181,8 +183,9 @@ document.addEventListener('alpine:init', function() {
         if (!data.ok) return { err: data.msg || '文件不存在' };
         if (!data.detail) return { err: '' };
         var d = data.detail;
+        if (silent && detailStamp(d) === this.detailStamp) return { unchanged: true };
         var last = clampToLastPage(d.pagination, this.currentPage);
-        if (last) { this.currentPage = last; return this.fetchDetail(); }
+        if (last) { this.currentPage = last; return this.fetchDetail(opts); }
         this.applyDetail(d);
         return { detail: d };
       },
@@ -208,20 +211,8 @@ document.addEventListener('alpine:init', function() {
          不翻 loading、不弹 toast、不碰加标签表单——工作台正在被打字。 */
       silentRefresh: async function() {
         if (this.loading || !this.detail || !this.filePath) return;
-        var seq = this._reqSeq;
-        var path = this.filePath;
         try {
-          var data = await API.fileDetail(this.filePath, {
-            groupId: this.currentGroupID || 0,
-            page: this.currentPage || 1
-          });
-          if (seq !== this._reqSeq || path !== this.filePath) return;
-          if (!data.ok || !data.detail) return;
-          var d = data.detail;
-          if (detailStamp(d) === this.detailStamp) return;
-          var last = clampToLastPage(d.pagination, this.currentPage);
-          if (last) { this.currentPage = last; return this.silentRefresh(); }
-          this.applyDetail(d);
+          await this.fetchDetail({ silent: true });
         } catch (e) {
           console.warn('[detail] 静默刷新失败，下一次继续:', e);
         }

@@ -52,7 +52,7 @@
     outline: none; box-shadow: 0 0 0 3px var(--accent-glow);
   }
 
-  @media (max-width: 520px) {
+  @media (max-width: 600px) {
     .pagination { margin-top: 14px; }
     .page-jump { display: none; }
     .page-step { width: 28px; height: 28px; }

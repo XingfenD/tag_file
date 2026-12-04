@@ -142,10 +142,6 @@
   }
   .config-group-block-hint { font-size: var(--text-sm); color: var(--danger); }
 
-  @media (max-width: 720px) {
-    .config-field { grid-template-columns: 1fr; }
-  }
-
   /* ── 配置目录侧栏 ──
      左目录右卡片的两栏布局：左栏（筛选框 + 目录卡片）sticky 悬在滚动视口里
      （顶偏移让开吸顶标题），点条目滚到卡片，卡片带 scroll-margin-top 不被
@@ -203,6 +199,7 @@
   .config-nav-item .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .config-group { scroll-margin-top: var(--section-scroll-margin); }
   @media (max-width: 768px) {
+    .config-field { grid-template-columns: 1fr; }
     .config-layout { flex-direction: column; align-items: stretch; }
     .config-layout .config-rail { position: static; width: auto; max-height: none; }
     .config-layout .dir-sidebar { display: none; }

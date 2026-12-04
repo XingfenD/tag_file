@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.8.1] - 2026-12-04
+
+### Changed / 变更
+
+- The tag page loads through the shared paged loader with a cached flat tag index, review thumbnails and diff cells come from shared helpers, the detail page's silent refresh reuses the single fetch path, tree dots and tooltips share one status color table, and CSS breakpoints collapse onto one documented scale.
+- 标签页改走共享分页加载器并缓存扁平标签索引，审核页缩略图与差异单元格改由共享助手渲染，详情页静默刷新复用同一抓取路径，树的圆点与悬停气泡共用一张状态色表，CSS 断点合并为统一刻度。
+
 ## [6.8.0] - 2026-12-04
 
 ### Changed / 变更

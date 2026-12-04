@@ -11,6 +11,15 @@
 
 document.addEventListener('alpine:init', function() {
 
+  /* 状态 → 颜色单一映射：文件圆点、目录环心、悬停气泡共用。 */
+  var STATUS_COLOR = {
+    done: 'var(--success)',
+    pending: 'var(--warning)',
+    running: 'var(--accent)',
+    failed: 'var(--danger)',
+    unindexed: 'var(--ink-muted)'
+  };
+
   Alpine.data('directoryTree', function(cfg) {
     cfg = cfg || {};
     var nodes = [];        // 裸数组 = 唯一数据源（不进响应式图）
@@ -144,7 +153,7 @@ document.addEventListener('alpine:init', function() {
         var cls = 'tree-file' + (n.indexed ? '' : ' tree-unindexed');
         var nameHtml = n.indexed
           ? '<a href="' + fileDetailHref(n.path) + '">' + escHtml(n.name) + '</a>'
-          : '<span style="color:var(--ink-muted)">' + escHtml(n.name) + '</span>';
+          : '<span>' + escHtml(n.name) + '</span>';
         var icon = n.indexed ? fileThumbHtml(n.id, n.name, 'file-thumb-sm file-thumb-preview') : '';
         /* 勾选列只给已索引的 AI 媒体文件渲染复选框，其余文件不可入队。 */
         var pick = cfg.picks ? '<span class="tree-pick">' +
@@ -167,12 +176,12 @@ document.addEventListener('alpine:init', function() {
       fileStatusHtml: function(n) {
         var states = [];
         if (!n.indexed) {
-          states.push({ kind: 'unindexed', color: 'var(--ink-muted)', label: '未索引', hollow: true });
+          states.push({ kind: 'unindexed', color: STATUS_COLOR.unindexed, label: '未索引', hollow: true });
         } else {
-          if (n.tag_done) states.push({ kind: 'done', color: 'var(--success)', label: '已完成打标' });
-          if (n.ai_status === 'pending') states.push({ kind: 'pending', color: 'var(--warning)', label: '有待审 AI 建议' });
-          else if (n.ai_status === 'running') states.push({ kind: 'running', color: 'var(--accent)', label: 'AI 识别中', pulse: true });
-          else if (n.ai_status === 'failed') states.push({ kind: 'failed', color: 'var(--danger)', label: 'AI 识别失败' });
+          if (n.tag_done) states.push({ kind: 'done', color: STATUS_COLOR.done, label: '已完成打标' });
+          if (n.ai_status === 'pending') states.push({ kind: 'pending', color: STATUS_COLOR.pending, label: '有待审 AI 建议' });
+          else if (n.ai_status === 'running') states.push({ kind: 'running', color: STATUS_COLOR.running, label: 'AI 识别中', pulse: true });
+          else if (n.ai_status === 'failed') states.push({ kind: 'failed', color: STATUS_COLOR.failed, label: 'AI 识别失败' });
         }
         var tagCnt = n.indexed ? (Number(n.tag_cnt) || 0) : 0;
         if (states.length === 0 && tagCnt === 0) return '';
@@ -230,9 +239,9 @@ document.addEventListener('alpine:init', function() {
         var pct = total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0;
         var allDone = total > 0 && done >= total;
         var coreStates = [];
-        if (ai.failed > 0) coreStates.push({ color: 'var(--danger)' });
-        if (ai.running > 0) coreStates.push({ color: 'var(--accent)', pulse: true });
-        if (ai.pending > 0) coreStates.push({ color: 'var(--warning)' });
+        if (ai.failed > 0) coreStates.push({ color: STATUS_COLOR.failed });
+        if (ai.running > 0) coreStates.push({ color: STATUS_COLOR.running, pulse: true });
+        if (ai.pending > 0) coreStates.push({ color: STATUS_COLOR.pending });
 
         var coreHtml = '';
         if (coreStates.length === 1) {
@@ -597,14 +606,6 @@ document.addEventListener('alpine:init', function() {
     return !!(c && c.dataset.lazyHtml === '1');
   }
 
-  var TREE_TIP_COLORS = {
-    done: 'var(--success)',
-    pending: 'var(--warning)',
-    running: 'var(--accent)',
-    failed: 'var(--danger)',
-    unindexed: 'var(--ink-muted)'
-  };
-
   var tipEl = null;
   function ensureTreeTip() {
     if (tipEl) return tipEl;
@@ -627,8 +628,8 @@ document.addEventListener('alpine:init', function() {
       var dot = '';
       if (kind === 'unindexed') {
         dot = '<span class="tree-tip-dot tree-tip-dot-hollow"></span>';
-      } else if (TREE_TIP_COLORS[kind]) {
-        dot = '<span class="tree-tip-dot" style="background:' + TREE_TIP_COLORS[kind] + '"></span>';
+      } else if (STATUS_COLOR[kind]) {
+        dot = '<span class="tree-tip-dot" style="background:' + STATUS_COLOR[kind] + '"></span>';
       } else if (kind === 'tags') {
         dot = '<span class="tree-tip-hash">#</span>';
       }

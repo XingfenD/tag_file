@@ -103,15 +103,6 @@
 }
 
 /* ── Reduced motion ── */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0ms !important;
-    transition-duration: 0.01ms !important;
-  }
-  .card, .stat-card, .page-header, .page-title { opacity: 1; animation: none; }
-}
-
 /* ── Reduced transparency: solid panels, no frost, no grain ── */
 @media (prefers-reduced-transparency: reduce) {
   :root {
