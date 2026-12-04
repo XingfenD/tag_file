@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.2.0] - 2026-12-04
+
+### Changed / 变更
+
+- Rename now shares the upload's bare-filename rule, so backslash- or NUL-containing names are rejected on every platform, and workspace containment has a single relInside check; the file service's repeated path/group lookup boilerplate collapses into mustFile/ownedGroup helpers.
+- 重命名与上传共用同一套“纯文件名”校验，含反斜杠或 NUL 的名字在任何平台都被拒绝；工作区越界判定收敛为单一 relInside；文件服务中重复的路径查档/组归属样板收进 mustFile/ownedGroup 助手。
+
 ## [1.1.1] - 2026-12-04
 
 ### Changed / 变更

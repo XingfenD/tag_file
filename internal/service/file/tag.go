@@ -27,13 +27,9 @@ func (s *Service) TagFile(filePath string, tagID uint, tagValue string) error {
 }
 
 func (s *Service) tagFile(filePath string, tagID uint, tagValue string) error {
-	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
+	file, err := s.mustFile(filePath)
 	if err != nil {
-		log.Printf("[file] TagFile: find file: %v", err)
-		return fmt.Errorf("查询文件失败: %w", err)
-	}
-	if file == nil {
-		return serr.NotFoundf("文件 '%s' 未注册，请先 scan", filePath)
+		return err
 	}
 
 	tag, err := s.tagSvc.FindByID(tagID)
@@ -87,13 +83,9 @@ func (s *Service) UntagFile(filePath string, tagID uint, tagValue string) error 
 }
 
 func (s *Service) untagFile(filePath string, tagID uint, tagValue string) error {
-	file, err := s.fileRepo.Find().ByPath(filePath).Exec()
+	file, err := s.mustFile(filePath)
 	if err != nil {
-		log.Printf("[file] UntagFile: find file: %v", err)
-		return fmt.Errorf("查询文件失败: %w", err)
-	}
-	if file == nil {
-		return serr.NotFoundf("文件 '%s' 未注册", filePath)
+		return err
 	}
 
 	tag, err := s.tagSvc.FindByID(tagID)

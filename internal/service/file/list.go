@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 func (s *Service) FindByPath(path string) (*model.File, error) {
@@ -44,13 +43,9 @@ func (s *Service) IsIndexed(path string) (bool, error) {
 }
 
 func (s *Service) GetFileInfo(path string) (*model.File, []model.Tag, map[uint][]string, error) {
-	file, err := s.fileRepo.Find().ByPath(path).Exec()
+	file, err := s.mustFile(path)
 	if err != nil {
-		log.Printf("[file] GetFileInfo: find file: %v", err)
-		return nil, nil, nil, fmt.Errorf("查询文件失败: %w", err)
-	}
-	if file == nil {
-		return nil, nil, nil, serr.NotFoundf("文件 '%s' 未注册", path)
+		return nil, nil, nil, err
 	}
 	group, err := s.tagGroupRepo.FindDefaultGroup(file.FileID)
 	if err != nil {
@@ -73,12 +68,9 @@ func (s *Service) GetFileInfo(path string) (*model.File, []model.Tag, map[uint][
 }
 
 func (s *Service) ListFileTags(path string, offset, limit int) ([]model.TagGroupTag, int64, error) {
-	file, err := s.fileRepo.Find().ByPath(path).Exec()
+	file, err := s.mustFile(path)
 	if err != nil {
-		return nil, 0, fmt.Errorf("查询文件失败: %w", err)
-	}
-	if file == nil {
-		return nil, 0, serr.NotFoundf("文件 '%s' 未注册", path)
+		return nil, 0, err
 	}
 	return s.tagGroupRepo.GetFileTags(file.FileID, offset, limit)
 }

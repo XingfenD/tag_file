@@ -41,13 +41,11 @@ func (s *Service) createIndexedFile(name, relPath, fileType string, size int64) 
 // name (O_EXCL: an existing name conflicts instead of overwriting) and indexes
 // it. Any failure after staging removes the file, so no orphan is left behind.
 func (s *Service) ImportUploaded(filename string, r io.Reader) (*model.File, error) {
-	name := filepath.Base(filename)
-	// 上传名必须只是一个文件名：空串、"."、".."、路径分隔符都会让 Join 落到
-	// 工作区目录之外或目录本身；NUL 会穿透到 syscall 变成 500。
-	if filename == "" || name == "." || name == ".." || filename != name ||
-		strings.ContainsAny(filename, `/\`) || strings.ContainsRune(filename, 0) {
-		return nil, serr.Invalidf("文件名不合法: %q", filename)
+	// 上传名必须只是一个文件名：路径分隔符会让 Join 落到工作区外，NUL 会穿透到 syscall。
+	if err := checkBareName(filename); err != nil {
+		return nil, err
 	}
+	name := filepath.Base(filename)
 	if r == nil {
 		return nil, serr.Invalidf("上传内容为空")
 	}
@@ -119,8 +117,8 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 
 	cwd := s.workspaceRoot
 
-	if strings.HasPrefix(absPath, cwd+string(filepath.Separator)) {
-		relPath, _ := filepath.Rel(cwd, absPath)
+	if rel, inside := relInside(cwd, absPath, false); inside {
+		relPath := rel
 		existing, _ := s.fileRepo.Find().ByPath(relPath).Exec()
 		if existing != nil {
 			return nil, serr.Conflictf("文件 '%s' 已在当前目录", relPath)

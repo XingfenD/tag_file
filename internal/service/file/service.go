@@ -6,7 +6,6 @@ import (
 	"log"
 	"path/filepath"
 	"regexp"
-	"strings"
 
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
@@ -121,8 +120,7 @@ func (s *Service) walkRoot(dir string) (root, base string, err error) {
 	if err != nil {
 		return "", "", fmt.Errorf("解析目录路径失败: %w", err)
 	}
-	rel, err := filepath.Rel(base, root)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if _, inside := relInside(base, root, true); !inside {
 		return "", "", fmt.Errorf("目录 %s 不在工作目录 %s 内", dir, base)
 	}
 	return root, base, nil
