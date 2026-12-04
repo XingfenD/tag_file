@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
@@ -10,7 +9,8 @@ import (
 
 // The query builder's row skeletons are rendered once by the templates and
 // cloned by search/main.js. The clone contract is the pair of template ids plus
-// the placeholder tokens the script replaces.
+// the placeholder tokens the script replaces; both live in attributes of the
+// parsed prototype, not in serialized markup.
 func TestSearchPageRendersQueryBuilderPrototypes(t *testing.T) {
 	doc := parseHTML(t, "search", renderPageContent(t, "search"))
 
@@ -30,15 +30,29 @@ func TestSearchPageRendersQueryBuilderPrototypes(t *testing.T) {
 		if tpl.Data != "template" {
 			t.Errorf("#%s is <%s>, want a <template>", tc.id, tpl.Data)
 		}
-		var buf bytes.Buffer
-		if err := html.Render(&buf, tpl); err != nil {
-			t.Fatalf("render #%s: %v", tc.id, err)
-		}
-		out := buf.String()
+		attrs := attributeText(tpl)
 		for _, token := range tc.tokens {
-			if !strings.Contains(out, token) {
-				t.Errorf("#%s is missing %q: %s", tc.id, token, out)
+			if !strings.Contains(attrs, token) {
+				t.Errorf("#%s is missing %q in its attributes:\n%s", tc.id, token, attrs)
 			}
 		}
 	}
+}
+
+// attributeText joins every attribute value inside one prototype; the tokens
+// are replacement targets carried in those values.
+func attributeText(node *html.Node) string {
+	var b strings.Builder
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		for _, attr := range n.Attr {
+			b.WriteString(attr.Val)
+			b.WriteByte('\n')
+		}
+		for child := n.FirstChild; child != nil; child = child.NextSibling {
+			walk(child)
+		}
+	}
+	walk(node)
+	return b.String()
 }

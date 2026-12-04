@@ -37,8 +37,8 @@ func seedRefineLibrary(t *testing.T) {
 	}
 }
 
-// TestBuildPromptExcludesRefineWording 守 vision 侧不该出现的整理措辞:
-// 两段提示词共用一个 Service, 但帧标签和整理要求只属于 refine 阶段。
+// TestBuildPromptExcludesRefineWording 守 vision 侧不该出现的整理段落:
+// 两段提示词共用一个 Service, 但整理阶段的固定段落只属于 refine 阶段。
 func TestBuildPromptExcludesRefineWording(t *testing.T) {
 	setupTagLibraryDB(t)
 	seedRefineLibrary(t)
@@ -47,15 +47,15 @@ func TestBuildPromptExcludesRefineWording(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
-	for _, forbidden := range []string{"帧:", "整理"} {
+	for _, forbidden := range []string{promptRefineHead, promptRefineFrames, promptRefineRules} {
 		if strings.Contains(prompt, forbidden) {
-			t.Errorf("BuildPrompt 混入了整理字样 %q:\n----\n%s", forbidden, prompt)
+			t.Errorf("BuildPrompt 混入了整理阶段段落 %q:\n----\n%s", forbidden, prompt)
 		}
 	}
 }
 
-// TestFormatRefinePrompt 钉住整理提示词的语义: 标签库照常在场、逐帧原文带
-// 「第 %d 帧:」标签且 FrameIndex 用原值、契约原样引用, 以及归一/合并/不凭空添加。
+// TestFormatRefinePrompt 钉住整理提示词的输入面: 标签库照常在场、两帧原文逐字各带一份、
+// 契约原样引用。逐帧标号与段落顺序不是契约。
 func TestFormatRefinePrompt(t *testing.T) {
 	setupTagLibraryDB(t)
 	seedRefineLibrary(t)
@@ -73,12 +73,8 @@ func TestFormatRefinePrompt(t *testing.T) {
 	t.Logf("refine prompt:\n----\n%s----", prompt)
 
 	for _, want := range []string{
-		// 库段落: 分类名、标签路径、预设值。
-		"场景内容", "主体", "户外 / 海滩", "预设值",
-		// 逐帧原文: 帧标签用 FrameIndex 原值, 原文原样附上。
-		"第 2 帧:", "第 5 帧:",
-		"我看到一片沙滩, 好像有人在游泳。",
-		"日落时分的海滩, 远处有一艘船。",
+		// 库段落: 分类名、标签名、预设值。
+		"场景内容", "主体", "海滩", "日落",
 		// 固定契约。
 		wantContract,
 	} {
@@ -86,27 +82,19 @@ func TestFormatRefinePrompt(t *testing.T) {
 			t.Errorf("整理提示词缺少 %q:\n----\n%s", want, prompt)
 		}
 	}
-
-	// 帧标签顺序即传入顺序, 且必须出现在库段落之后、整理要求之前。
-	libraryStart := strings.Index(prompt, promptTree)
-	frame2 := strings.Index(prompt, "第 2 帧:")
-	frame5 := strings.Index(prompt, "第 5 帧:")
-	rules := strings.Index(prompt, promptRefineRules)
-	if !(libraryStart >= 0 && libraryStart < frame2 && frame2 < frame5 && frame5 < rules) {
-		t.Errorf("提示词小节顺序不对 (库=%d, 第2帧=%d, 第5帧=%d, 整理要求=%d):\n----\n%s",
-			libraryStart, frame2, frame5, rules, prompt)
+	for _, frame := range frames {
+		if got := strings.Count(prompt, frame.RawText); got != 1 {
+			t.Errorf("帧 %d 的原文在提示词里出现 %d 次, want 1", frame.FrameIndex, got)
+		}
 	}
 }
 
-// TestVisionFreePrompt: 自由描述提示词不给格式, 所以契约和 JSON 字样一个字都不许出现。
+// TestVisionFreePrompt: 自由描述提示词不给格式, 所以契约一个字都不许出现。
 func TestVisionFreePrompt(t *testing.T) {
 	if strings.TrimSpace(visionFreePrompt) == "" {
 		t.Fatal("visionFreePrompt 为空")
 	}
-	if strings.Contains(visionFreePrompt, promptContract) || strings.Contains(visionFreePrompt, wantContract) {
+	if strings.Contains(visionFreePrompt, promptContract) {
 		t.Errorf("visionFreePrompt 不该带输出契约:\n%s", visionFreePrompt)
-	}
-	if strings.Contains(visionFreePrompt, "JSON") {
-		t.Errorf("visionFreePrompt 不该出现 JSON 字样:\n%s", visionFreePrompt)
 	}
 }

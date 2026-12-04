@@ -9,9 +9,10 @@ import (
 
 	"github.com/XingfenD/tag_file/cmd/webui/handlers"
 	"github.com/gin-gonic/gin"
+	"golang.org/x/net/html"
 )
 
-// GET / 渲染首页。
+// GET / 渲染首页, 页面根上挂着 homePage 组件。
 func TestHomeRouteRenders(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	base, err := template.New("base").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/base.html")
@@ -31,7 +32,29 @@ func TestHomeRouteRenders(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("GET / status = %d, want 200", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "homePage()") {
-		t.Error("GET / did not render the home page content")
+
+	doc, err := html.Parse(strings.NewReader(w.Body.String()))
+	if err != nil {
+		t.Fatalf("parse GET / body: %v", err)
 	}
+	if !hasComponent(doc, "homePage(") {
+		t.Error("GET / did not wire the home page root (no x-data with homePage)")
+	}
+}
+
+// hasComponent reports whether any element's x-data mounts the named component.
+func hasComponent(doc *html.Node, component string) bool {
+	if doc.Type == html.ElementNode {
+		for _, attr := range doc.Attr {
+			if attr.Key == "x-data" && strings.Contains(attr.Val, component) {
+				return true
+			}
+		}
+	}
+	for child := doc.FirstChild; child != nil; child = child.NextSibling {
+		if hasComponent(child, component) {
+			return true
+		}
+	}
+	return false
 }

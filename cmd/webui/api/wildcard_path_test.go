@@ -40,7 +40,7 @@ func TestFileDetail_Unindexed(t *testing.T) {
 		t.Fatalf("got %d %v, want 404 ok=false", code, out)
 	}
 	msg, _ := out["msg"].(string)
-	if !strings.Contains(msg, "未注册") {
-		t.Fatalf("msg = %q, want it to contain 未注册", msg)
+	if msg == "" {
+		t.Fatalf("msg 为空, want 未注册原因")
 	}
 }

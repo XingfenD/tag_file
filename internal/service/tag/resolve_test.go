@@ -47,16 +47,19 @@ func TestResolveTagID(t *testing.T) {
 		t.Fatalf("ambiguous name = %v, want serr.Invalid", err)
 	}
 	msg := err.Error()
-	for _, want := range []string{"标签 '暖色' 存在多个匹配:", "分类=动物", "分类=颜色", "请使用标签ID指定"} {
-		if !strings.Contains(msg, want) {
-			t.Errorf("ambiguous error %q, want 含 %q", msg, want)
+	for _, category := range []string{"动物", "颜色"} {
+		if !strings.Contains(msg, category) {
+			t.Errorf("ambiguous error %q, want 列出分类 %q", msg, category)
 		}
 	}
+	// 每个候选都要带可复制的 ID, 用户才能改用标签ID消歧。
+	linesWithID := 0
 	for _, line := range strings.Split(msg, "\n") {
-		if strings.Contains(line, "分类=动物") || strings.Contains(line, "分类=颜色") {
-			if !strings.Contains(line, "ID=") {
-				t.Errorf("listing line %q missing ID=", line)
-			}
+		if strings.Contains(line, "ID=") {
+			linesWithID++
 		}
+	}
+	if linesWithID != 2 {
+		t.Errorf("ambiguous error %q 列出 %d 个带 ID 的候选, want 2", msg, linesWithID)
 	}
 }

@@ -288,14 +288,14 @@ func TestSetGroupSkipsUntouchedSecret(t *testing.T) {
 		t.Fatalf("label 应仍为 v，实际为 %q", got)
 	}
 
-	// 对照组：只提交 secret、省略非 secret 字段，应报「缺少字段」。
+	// 对照组：只提交 secret、省略非 secret 字段，应报字段缺失。
 	err := svc.SetGroup("testsecret_group", map[string]string{"testsecret_key": "sk-2"})
 	var verrs configSvc.ValidationErrors
 	if !errors.As(err, &verrs) {
 		t.Fatalf("省略非 secret 字段应返回 ValidationErrors，实际为 %T: %v", err, err)
 	}
-	if verrs["testsecret_label"] != "缺少字段" {
-		t.Fatalf("testsecret_label 应为「缺少字段」，实际为 %q", verrs["testsecret_label"])
+	if _, ok := verrs["testsecret_label"]; !ok {
+		t.Fatalf("testsecret_label 应出现在失败字段里，实际为 %v", verrs)
 	}
 }
 

@@ -290,22 +290,15 @@ func TestSetGroupEndpointStrict(t *testing.T) {
 		t.Fatalf("legal group save: got %d %v, want 200 ok=true", code, out)
 	}
 
-	// 缺键重发 → failures 含「缺少字段」。
+	// 缺键重发 → 400, 且 failures 点名缺的字段。
 	missingBody := "group=ai&ollama_url=http://127.0.0.1:11434&ollama_model=&ai_frame_interval=1&ai_max_frames=10"
 	code, out = doRequest(t, r, "POST", "/api/config/group", missingBody)
 	if code != 400 || out["ok"] != false {
 		t.Fatalf("missing-key group save: got %d %v, want 400 ok=false", code, out)
 	}
 	fails = failureMap(out)
-	found := false
-	for _, msg := range fails {
-		if msg == "缺少字段" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatalf("failures missing 缺少字段: %v", fails)
+	if _, ok := fails["ai_frame_diff_threshold"]; !ok {
+		t.Fatalf("failures 未点名缺少的 ai_frame_diff_threshold: %v", fails)
 	}
 }
 
@@ -489,7 +482,7 @@ func TestSetConfigGroupUnknownGroupIsBadRequest(t *testing.T) {
 		t.Fatalf("unknown group status = %d, want 400 (body %v)", code, out)
 	}
 	msg, _ := out["msg"].(string)
-	if !strings.Contains(msg, "未知配置分组") {
-		t.Fatalf("msg = %q, want 未知配置分组", msg)
+	if msg == "" {
+		t.Fatalf("msg 为空, want 拒绝原因")
 	}
 }

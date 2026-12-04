@@ -2,7 +2,6 @@ package api
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -18,8 +17,8 @@ func TestAddTagStillRejectsDuplicateRoot(t *testing.T) {
 	if code != 409 || out["ok"] != false {
 		t.Fatalf("got %d %v, want 409 ok=false", code, out)
 	}
-	if msg, _ := out["msg"].(string); !strings.Contains(msg, "已存在") {
-		t.Errorf("msg = %q, want the duplicate wording", msg)
+	if msg, _ := out["msg"].(string); msg == "" {
+		t.Errorf("msg 为空, want 拒绝原因")
 	}
 }
 

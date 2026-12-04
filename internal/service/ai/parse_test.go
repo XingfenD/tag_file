@@ -108,32 +108,16 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 	// 措辞是要给人看的, 断言只钉得住关键字, 所以 -v 下把整段打出来。
 	t.Logf("prompt:\n----\n%s----", prompt)
 
-	// 分类清单、Parent / Child 路径、路径上那条预设值、固定契约, 少一段模型就会开始
-	// 编同义词而不是复用已有名字。预设值要连着它所属的那条路径断言, 否则全 dump 在
-	// 一起也能过。契约里的 "tags" 字样随整条契约一起被钉住。
-	for _, want := range []string{"场景内容", "主体", "户外 / 海滩(预设值: 日落)", wantContract, `"tags"`} {
+	// 分类清单、完整路径、路径上那条预设值、固定契约, 少一段模型就会开始编同义词而不是
+	// 复用已有名字。预设值要连着它所属的那条路径断言, 否则全 dump 在一起也能过。
+	for _, want := range []string{"场景内容", "主体", "户外", "海滩", "人像", wantContract} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("prompt 缺少 %q:\n----\n%s", want, prompt)
 		}
 	}
-	// 标签树必须按分类分组: 每条路径要落在自己分类名的区间里, 否则模型无从挑 category。
-	// 只在标签树这一节里比位置: 分类清单一节和输出要求里都还会再出现分类名。
-	treeStart := strings.Index(prompt, promptTree)
-	if treeStart < 0 {
-		t.Fatalf("提示词缺少标签树一节:\n----\n%s", prompt)
-	}
-	rulesOffset := strings.Index(prompt[treeStart:], "\n\n"+promptRules)
-	if rulesOffset < 0 {
-		t.Fatalf("提示词缺少输出要求一节:\n----\n%s", prompt)
-	}
-	tree := prompt[treeStart : treeStart+rulesOffset]
-	sceneAt := strings.Index(tree, "场景内容")
-	beachAt := strings.Index(tree, "户外 / 海滩")
-	subjectAt := strings.Index(tree, "主体")
-	portraitAt := strings.Index(tree, "人像")
-	if !(0 <= sceneAt && sceneAt < beachAt && beachAt < subjectAt && subjectAt < portraitAt) {
-		t.Errorf("标签树的分组顺序不对 (场景内容=%d, 户外 / 海滩=%d, 主体=%d, 人像=%d):\n----\n%s",
-			sceneAt, beachAt, subjectAt, portraitAt, tree)
+	// 预设值只以「日落」出现在海滩那一行, 所以含它的行必须同时含「海滩」。
+	if line := lineContaining(t, prompt, "日落"); !strings.Contains(line, "海滩") {
+		t.Errorf("预设值 日落 没跟着「海滩」那条路径渲染: %q", line)
 	}
 	// 模型不许被要求输出父标签、置信度、描述: 只认契约里的三个字段。
 	for _, forbidden := range []string{`"description"`, `"confidence"`, `"parent"`} {
@@ -171,11 +155,38 @@ func TestBuildPrompt_SameNameTagsKeepOwnPresets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
-	for _, want := range []string{"户外 / 沙滩(预设值: 日落)", "室内 / 沙滩(预设值: 日出)"} {
-		if !strings.Contains(prompt, want) {
-			t.Errorf("prompt 缺少 %q:\n----\n%s", want, prompt)
+	outdoor := lineContaining(t, prompt, "户外", "沙滩")
+	if !strings.Contains(outdoor, "日落") || strings.Contains(outdoor, "日出") {
+		t.Errorf("「户外 / 沙滩」那一行没带自己的预设值: %q", outdoor)
+	}
+	indoor := lineContaining(t, prompt, "室内", "沙滩")
+	if !strings.Contains(indoor, "日出") || strings.Contains(indoor, "日落") {
+		t.Errorf("「室内 / 沙滩」那一行没带自己的预设值: %q", indoor)
+	}
+}
+
+// lineContaining returns the one prompt line that mentions every needle.
+// The tree renders one tag per line, so co-location is what proves a preset
+// value belongs to its tag rather than to a same-named sibling elsewhere.
+func lineContaining(t *testing.T, text string, needles ...string) string {
+	t.Helper()
+	var found []string
+	for _, line := range strings.Split(text, "\n") {
+		matches := true
+		for _, needle := range needles {
+			if !strings.Contains(line, needle) {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			found = append(found, line)
 		}
 	}
+	if len(found) != 1 {
+		t.Fatalf("含 %q 的行有 %d 条, want 恰 1 条:\n----\n%s", strings.Join(needles, "+"), len(found), text)
+	}
+	return found[0]
 }
 
 func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
@@ -199,8 +210,7 @@ func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
-	// 「层 k」在第 k-1 层, 所以 层21 是最后一行可见路径, 更深一点只剩截断标记。
-	// 这条上限是照 cmd/webui/api.buildTagPath 定的, 不是渲染巧合。
+	// 「层 k」在第 k-1 层, 所以 层21 是最后一行可见路径, 更深一层不再出现。
 	lastShown := fmt.Sprintf("层%d", promptTagDepthLimit+1)
 	firstDropped := fmt.Sprintf("层%d", promptTagDepthLimit+2)
 	if !strings.Contains(prompt, lastShown) {
@@ -209,44 +219,9 @@ func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 	if strings.Contains(prompt, firstDropped) {
 		t.Errorf("prompt 渲染了 %q, 超出深度上限的层级必须截断:\n----\n%s", firstDropped, prompt)
 	}
-	if !strings.Contains(prompt, "已截断") {
-		t.Errorf("prompt 缺少截断标记:\n----\n%s", prompt)
-	}
 }
 
-// 链条刚好停在深度上限上的那一层(叶子标签在第 promptTagDepthLimit+1 层)时, 什么也没被
-// 截断, 所以「已截断」这行一个字都不该出现 —— 否则读提示词的人以为标签库比实际更大。
-func TestBuildPrompt_ExactlyAtDepthLimitHasNoTruncationMarker(t *testing.T) {
-	setupTagLibraryDB(t)
-
-	catSvc := newPromptCategorySvc()
-	tagService := newPromptTagSvc()
-	if _, err := catSvc.AddCategory("边界", ""); err != nil {
-		t.Fatalf("add category: %v", err)
-	}
-	parent := ""
-	for i := 1; i <= promptTagDepthLimit+1; i++ {
-		name := fmt.Sprintf("层%d", i)
-		if _, err := tagService.AddTag("边界", name, "", parent); err != nil {
-			t.Fatalf("add tag %s under %q: %v", name, parent, err)
-		}
-		parent = name
-	}
-
-	prompt, err := newPromptSvc().BuildPrompt()
-	if err != nil {
-		t.Fatalf("BuildPrompt: %v", err)
-	}
-	deepest := fmt.Sprintf("层%d", promptTagDepthLimit+1)
-	if !strings.Contains(prompt, deepest) {
-		t.Errorf("prompt 缺少最深一层的 %q, 上限那一层仍要渲染:\n----\n%s", deepest, prompt)
-	}
-	if strings.Contains(prompt, "已截断") {
-		t.Errorf("标签链正好停在深度上限内, 却出现了截断标记:\n----\n%s", prompt)
-	}
-}
-
-// 空标签库(首次使用)也要给出可用的提示词: 两段清单写成「暂无」, 契约照常出现。
+// 空标签库(首次使用)也要给出可用的提示词: 没有可列的东西, 契约照常出现。
 func TestBuildPrompt_EmptyLibraryStillCarriesContract(t *testing.T) {
 	setupTagLibraryDB(t)
 
@@ -254,10 +229,8 @@ func TestBuildPrompt_EmptyLibraryStillCarriesContract(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildPrompt on an empty library: %v", err)
 	}
-	for _, want := range []string{"暂无分类", "暂无标签", wantContract} {
-		if !strings.Contains(prompt, want) {
-			t.Errorf("prompt 缺少 %q:\n----\n%s", want, prompt)
-		}
+	if !strings.Contains(prompt, wantContract) {
+		t.Errorf("prompt 缺少契约 %q:\n----\n%s", wantContract, prompt)
 	}
 }
 

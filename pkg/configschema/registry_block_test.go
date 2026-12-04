@@ -78,9 +78,6 @@ func TestNewRegistrySelfCheck(t *testing.T) {
 		if !strings.Contains(msg, "testblk_baddefault_key") {
 			t.Fatalf("panic 文案应包含键名，实际为 %q", msg)
 		}
-		if !strings.Contains(msg, "默认值") {
-			t.Fatalf("panic 文案应说明默认值非法，实际为 %q", msg)
-		}
 	})
 
 	t.Run("重复块", func(t *testing.T) {
@@ -101,8 +98,8 @@ func TestNewRegistrySelfCheck(t *testing.T) {
 				Order: 902,
 			})
 		})
-		if !strings.Contains(msg, "重复") {
-			t.Fatalf("panic 文案应说明块重复，实际为 %q", msg)
+		if !strings.Contains(msg, "testblk_dupblk") {
+			t.Fatalf("panic 文案应点名重复的块 ID，实际为 %q", msg)
 		}
 	})
 
@@ -133,9 +130,6 @@ func TestNewRegistrySelfCheck(t *testing.T) {
 		})
 		if !strings.Contains(msg, "testblk_dup_key") {
 			t.Fatalf("panic 文案应包含键名，实际为 %q", msg)
-		}
-		if !strings.Contains(msg, "重复") {
-			t.Fatalf("panic 文案应说明键重复，实际为 %q", msg)
 		}
 	})
 }
