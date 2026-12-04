@@ -2,16 +2,18 @@
    TagFile — 随机推荐流水线（fileDetailPage 的 recommend 模式 mixin）
    职责：抽题范围（recScope）、已见持久化（sessionStorage tagfile_recommend_seen）、
    流水线主按钮（doneAndNext：先标记完成再抽下一个）。
-   契约：以 Object.getOwnPropertyDescriptors 挂进 detail.js 的工厂返回值，
-   方法体内依赖宿主共享面——loading、error、detail、filePath、currentGroupID、
-   currentPage、load()、mirrorFileField()。
+   契约：buildRecommendMixin() 每页实例调用一次（getter 与可变默认随之独立），
+   经 Object.defineProperties 挂进 detail.js 的工厂返回值；方法体内依赖宿主
+   共享面——loading、error、detail、filePath、currentGroupID、currentPage、
+   load()、mirrorFileField()。
    加载契约：file_detail.html 必须先于 pages/file/detail.js 加载本文件。
    ═══════════════════════════════════════════ */
 
 /* Same cap as maxRandomExclude on the server. */
 var RECOMMEND_SEEN_CAP = 500;
 
-var recommendMixin = {
+function buildRecommendMixin() {
+return {
   recScope: 'todo',
   recSeen: [],
   recTotal: 0,
@@ -104,3 +106,4 @@ var recommendMixin = {
     }
   },
 };
+}

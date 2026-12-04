@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════
    TagFile — File Detail Workbench (Alpine.js)
    流水线：推荐 → 看内容 → 打标 → 完成并下一个；
-   推荐阶段的状态与抽题逻辑在 pages/file/recommend.js（recommendMixin）。
+   推荐阶段的状态与抽题逻辑在 pages/file/recommend.js（buildRecommendMixin）。
    也支持从 URL / 目录侧栏直接打开某个文件。
    ═══════════════════════════════════════════ */
 
@@ -120,8 +120,9 @@ document.addEventListener('alpine:init', function() {
         this.currentPage = 1;
         this._reqSeq = (this._reqSeq || 0) + 1;
         history.pushState({ filePath: newPath }, '', '/files/detail/' + encodePath(newPath));
-        /* loading 翻 true 让工作台整块重挂载：文件名的 inlineEdit 只在 init 读一次
-           value，不重挂载就会顶着上一个文件的名字。 */
+        /* loading 翻 true 让工作台整块重挂载，一次性复位所有子组件的本地态
+           （输入草稿、下拉开合、滚动位置）；数据层的陈旧值另有 inlineEdit 的
+           effect 与 _reqSeq 序号各自兜底。 */
         this.loading = true;
         this.load();
       },
@@ -570,9 +571,7 @@ document.addEventListener('alpine:init', function() {
       }
     };
     if (isRecommend) {
-      Object.defineProperties(page, Object.getOwnPropertyDescriptors(recommendMixin));
-      /* mixin 是模块级字面量，recSeen 的 [] 只求值一次；挂载即重绑，实例间不共享可变默认。 */
-      page.recSeen = [];
+      Object.defineProperties(page, Object.getOwnPropertyDescriptors(buildRecommendMixin()));
     }
     return page;
   });

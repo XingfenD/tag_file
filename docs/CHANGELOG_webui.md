@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.12.0] - 2026-12-04
+
+### Changed / 变更
+
+- Inline-edit cells take their value through a live getter and follow host changes via Alpine effect; the recommend page state now comes from a per-instance factory; tree tooltips carry structured JSON instead of a pipe/colon mini-format, so labels containing those characters can no longer break them.
+- 行内编辑单元格改经活 getter 取值并用 Alpine effect 跟随宿主变化；推荐页状态改由每实例工厂构建；文件树悬停气泡改用 JSON 结构传递，文案含竖线或冒号不再破坏渲染。
+
 ## [6.11.0] - 2026-12-04
 
 ### Changed / 变更

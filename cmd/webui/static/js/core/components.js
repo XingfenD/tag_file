@@ -125,7 +125,7 @@ document.addEventListener('alpine:init', function() {
 
   /* ── Inline Edit ──
      用法见 templates/partials/inline_edit.html（inlineEditCell partial，四处行内编辑单元格单源）。
-     裸写骨架：<span x-data="inlineEdit({ value: t.name, onSave: (v) => rename(v) })">
+     裸写骨架：<span x-data="inlineEdit({ value: () => t.name, onSave: (v) => rename(v) })">
        <input x-ref="input" x-model="value" class="inline-edit-input" :class="{editing: editing}"
               readonly="readonly" :readonly="!editing"
               @click="enter" @blur="editing && save()"
@@ -139,8 +139,15 @@ document.addEventListener('alpine:init', function() {
       original: '',
       editing: false,
       init: function() {
-        this.value = cfg.value || '';
+        var self = this;
+        this.value = cfg.value ? cfg.value() : '';
         this.original = this.value;
+        /* 宿主数据变化（如详情页切换文件）同步进来；编辑中的本地输入不被打断。 */
+        this.effect(function() {
+          if (self.editing) return;
+          var v = cfg.value ? cfg.value() : '';
+          if (v !== self.value) { self.value = v; self.original = v; }
+        });
       },
       get display() {
         return this.value || (cfg.emptyText || '');

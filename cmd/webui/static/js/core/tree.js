@@ -204,15 +204,15 @@ document.addEventListener('alpine:init', function() {
         var inner = tagCnt > 0 ? '<span class="tree-tag-num">' + tagCnt + '</span>' : '';
         var dotHtml = '<span class="' + dCls + '"' + dStyle + '>' + inner + '</span>';
 
-        var tipParts = states.map(function(it) { return it.kind + ':' + it.label; });
+        var tipRows = states.map(function(it) { return { kind: it.kind, text: it.label }; });
         var labels = states.map(function(it) { return it.label; });
         if (tagCnt > 0) {
-          tipParts.push('tags:已贴 ' + tagCnt + ' 个标签');
+          tipRows.push({ kind: 'tags', text: '已贴 ' + tagCnt + ' 个标签' });
           labels.push('已贴 ' + tagCnt + ' 个标签');
         }
         var labelText = labels.join(' · ');
         return '<span class="tree-ind" tabindex="0" role="img" aria-label="' + escHtml(labelText) +
-          '" data-tree-tip="' + escHtml(tipParts.join('|')) + '">' + dotHtml + '</span>';
+          '" data-tree-tip="' + escHtml(JSON.stringify(tipRows)) + '">' + dotHtml + '</span>';
       },
 
       /* ── 目录聚合状态（15px 环形进度点 + 轻等宽比例）──
@@ -224,18 +224,6 @@ document.addEventListener('alpine:init', function() {
         var done = Math.max(0, Number(n.done_count) || 0);
         var tagCnt = Math.max(0, Number(n.tag_cnt) || 0);
         var ai = precomputedAi;
-        if (!ai) {
-          ai = { pending: 0, running: 0, failed: 0 };
-          (function walk(list) {
-            (list || []).forEach(function(c) {
-              if (c.is_dir) { walk(c.children); return; }
-              if (!c.indexed) return;
-              if (c.ai_status === 'pending') ai.pending++;
-              else if (c.ai_status === 'running') ai.running++;
-              else if (c.ai_status === 'failed') ai.failed++;
-            });
-          })(n.children);
-        }
         var pct = total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0;
         var allDone = total > 0 && done >= total;
         var coreStates = [];
@@ -258,37 +246,36 @@ document.addEventListener('alpine:init', function() {
             ';--core-c3:' + coreStates[2].color + '"></span>';
         }
 
-        var ringHtml = '<span class="tree-dir-ring' + (allDone ? ' is-done' : '') +
-          '" style="--pct:' + pct + '%">' + coreHtml + '</span>';
+        var ringHtml = '<span class="tree-dir-ring" style="--pct:' + pct + '%">' + coreHtml + '</span>';
         var ratioHtml = hasFiles
           ? '<span class="tree-dir-ratio' + (allDone ? ' is-done' : '') + '">' + done + '/' + total + '</span>'
           : '';
 
-        var tipParts = [];
+        var tipRows = [];
         var labels = [];
         if (hasFiles) {
           var doneText = '已完成 ' + done + ' / ' + total + ' 个文件';
-          tipParts.push('done:' + doneText);
+          tipRows.push({ kind: 'done', text: doneText });
           labels.push(doneText);
         }
         if (ai.pending > 0) {
-          tipParts.push('pending:' + ai.pending + ' 个文件有待审 AI 建议');
+          tipRows.push({ kind: 'pending', text: ai.pending + ' 个文件有待审 AI 建议' });
           labels.push(ai.pending + ' 个待审');
         }
         if (ai.running > 0) {
-          tipParts.push('running:' + ai.running + ' 个文件正在 AI 识别');
+          tipRows.push({ kind: 'running', text: ai.running + ' 个文件正在 AI 识别' });
           labels.push(ai.running + ' 个识别中');
         }
         if (ai.failed > 0) {
-          tipParts.push('failed:' + ai.failed + ' 个文件识别失败');
+          tipRows.push({ kind: 'failed', text: ai.failed + ' 个文件识别失败' });
           labels.push(ai.failed + ' 个失败');
         }
         if (tagCnt > 0) {
-          tipParts.push('tags:累计 ' + tagCnt + ' 个标签');
+          tipRows.push({ kind: 'tags', text: '累计 ' + tagCnt + ' 个标签' });
           labels.push('累计 ' + tagCnt + ' 个标签');
         }
         return ratioHtml + '<span class="tree-ind tree-dir-ind" role="img" aria-label="' + escHtml(labels.join(' · ')) +
-          '" data-tree-tip="' + escHtml(tipParts.join('|')) + '">' + ringHtml + '</span>';
+          '" data-tree-tip="' + escHtml(JSON.stringify(tipRows)) + '">' + ringHtml + '</span>';
       },
 
       isAiMedia: function(name) {
@@ -621,10 +608,11 @@ document.addEventListener('alpine:init', function() {
     var raw = target.getAttribute('data-tree-tip');
     if (!raw) return;
     var el = ensureTreeTip();
-    var rows = raw.split('|').map(function(part) {
-      var idx = part.indexOf(':');
-      var kind = idx >= 0 ? part.slice(0, idx) : '';
-      var text = idx >= 0 ? part.slice(idx + 1) : part;
+    var parsed;
+    try { parsed = JSON.parse(raw); } catch (e) { return; }
+    var rows = parsed.map(function(item) {
+      var kind = item.kind;
+      var text = item.text;
       var dot = '';
       if (kind === 'unindexed') {
         dot = '<span class="tree-tip-dot tree-tip-dot-hollow"></span>';
