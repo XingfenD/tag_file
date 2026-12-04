@@ -145,16 +145,7 @@ func TestProviderClient_DeadlineStaysAttributable(t *testing.T) {
 
 // visionEndpoint/refineEndpoint are the ONLY per-stage field-mapping sites.
 func TestEndpointMapping(t *testing.T) {
-	s := Settings{
-		Provider:  ProviderOpenAI,
-		OllamaURL: "ou", OllamaModel: "om",
-		OpenAIURL: "osu", OpenAIModel: "osm", OpenAIAPIKey: "osk",
-		AnthropicURL: "anu", AnthropicModel: "anm", AnthropicAPIKey: "ank",
-		RefineProvider:  ProviderAnthropic,
-		RefineOllamaURL: "rou", RefineOllamaModel: "rom",
-		RefineOpenAIURL: "rosu", RefineOpenAIModel: "rosm", RefineOpenAIAPIKey: "rosk",
-		RefineAnthropicURL: "ranu", RefineAnthropicModel: "ranm", RefineAnthropicAPIKey: "rank",
-	}
+	s := Settings{Vision: StageConfig{Provider: ProviderOpenAI, Ollama: Endpoint{URL: "ou", Model: "om"}, OpenAI: Endpoint{URL: "osu", Model: "osm", APIKey: "osk"}, Anthropic: Endpoint{URL: "anu", Model: "anm", APIKey: "ank"}}, Refine: StageConfig{Provider: ProviderAnthropic, Ollama: Endpoint{URL: "rou", Model: "rom"}, OpenAI: Endpoint{URL: "rosu", Model: "rosm", APIKey: "rosk"}, Anthropic: Endpoint{URL: "ranu", Model: "ranm", APIKey: "rank",}}}
 
 	cases := []struct {
 		provider                          string
@@ -166,12 +157,12 @@ func TestEndpointMapping(t *testing.T) {
 		{ProviderAnthropic, "anu", "anm", "ank", "ranu", "ranm", "rank"},
 	}
 	for _, c := range cases {
-		s.Provider = c.provider
+		s.Vision.Provider = c.provider
 		v := s.visionEndpoint()
 		if v.Provider != c.provider || v.URL != c.url || v.Model != c.model || v.APIKey != c.key {
 			t.Errorf("visionEndpoint(%q) = %+v, want url=%q model=%q key=%q", c.provider, v, c.url, c.model, c.key)
 		}
-		s.RefineProvider = c.provider
+		s.Refine.Provider = c.provider
 		r := s.refineEndpoint()
 		if r.Provider != c.provider || r.URL != c.refineURL || r.Model != c.refineModel || r.APIKey != c.refineKey {
 			t.Errorf("refineEndpoint(%q) = %+v, want url=%q model=%q key=%q", c.provider, r, c.refineURL, c.refineModel, c.refineKey)
@@ -192,7 +183,7 @@ func TestCheckEndpointEmptyModel(t *testing.T) {
 
 	// The refine stage names the refine endpoint in its error, matching the
 	// wording the review pipeline surfaces.
-	s := Settings{RefineProvider: ProviderOpenAI}
+	s := Settings{Refine: StageConfig{Provider: ProviderOpenAI}}
 	if err := checkEndpoint(s.refineEndpoint()); err == nil {
 		t.Error("refine endpoint with an empty model must return an error")
 	}
@@ -201,10 +192,10 @@ func TestCheckEndpointEmptyModel(t *testing.T) {
 // The refine switch maps to the transport policy: off means always JSON,
 // on means JSON only for the stage-two text calls.
 func TestVisionJSONModeFollowsRefineSwitch(t *testing.T) {
-	if got := visionJSONMode(Settings{RefineProvider: RefineOff}); got != vlm.JSONModeAlways {
+	if got := visionJSONMode(Settings{Refine: StageConfig{Provider: RefineOff}}); got != vlm.JSONModeAlways {
 		t.Errorf("visionJSONMode(refine off) = %v, want JSONModeAlways", got)
 	}
-	if got := visionJSONMode(Settings{RefineProvider: ProviderOllama}); got != vlm.JSONModeTextOnly {
+	if got := visionJSONMode(Settings{Refine: StageConfig{Provider: ProviderOllama}}); got != vlm.JSONModeTextOnly {
 		t.Errorf("visionJSONMode(refine on) = %v, want JSONModeTextOnly", got)
 	}
 }
@@ -220,11 +211,11 @@ func TestUnknownProviderFallsBackToOllama(t *testing.T) {
 		t.Errorf("checkEndpoint(bogus) = %v, want the Ollama label", err)
 	}
 
-	s := Settings{Provider: "bogus", OllamaURL: "ou", OllamaModel: "om", OpenAIURL: "osu", OpenAIModel: "osm"}
+	s := Settings{Vision: StageConfig{Provider: "bogus", Ollama: Endpoint{URL: "ou", Model: "om"}, OpenAI: Endpoint{URL: "osu", Model: "osm"}}}
 	if v := s.visionEndpoint(); v.Provider != ProviderOllama || v.URL != "ou" || v.Model != "om" {
 		t.Errorf("visionEndpoint(bogus) = %+v, want the Ollama fields", v)
 	}
-	s2 := Settings{RefineProvider: "bogus", RefineOllamaURL: "rou", RefineOllamaModel: "rom"}
+	s2 := Settings{Refine: StageConfig{Provider: "bogus", Ollama: Endpoint{URL: "rou", Model: "rom"}}}
 	if r := s2.refineEndpoint(); r.Provider != ProviderOllama || r.URL != "rou" || r.Model != "rom" {
 		t.Errorf("refineEndpoint(bogus) = %+v, want the Ollama fields", r)
 	}

@@ -106,74 +106,65 @@ func mustParseInt(raw string) int {
 	return value
 }
 
+// Endpoint is one provider's connection triple inside a stage.
+type Endpoint struct {
+	URL    string
+	Model  string
+	APIKey string
+}
+
+// StageConfig is one pipeline stage's closed enum plus its per-provider
+// endpoints; the vision and refine stages share the shape.
+type StageConfig struct {
+	Provider  string
+	Ollama    Endpoint
+	OpenAI    Endpoint
+	Anthropic Endpoint
+}
+
 // Settings is the user-facing configuration snapshot of one recognition run.
 type Settings struct {
-	Provider string
-
-	OllamaURL   string
-	OllamaModel string
-
-	OpenAIURL    string
-	OpenAIModel  string
-	OpenAIAPIKey string
-
-	AnthropicURL    string
-	AnthropicModel  string
-	AnthropicAPIKey string
-
-	RefineProvider string
-
-	RefineOllamaURL   string
-	RefineOllamaModel string
-
-	RefineOpenAIURL    string
-	RefineOpenAIModel  string
-	RefineOpenAIAPIKey string
-
-	RefineAnthropicURL    string
-	RefineAnthropicModel  string
-	RefineAnthropicAPIKey string
+	Vision StageConfig
+	Refine StageConfig
 
 	FrameInterval float64
 	DiffThreshold int
 	MaxFrames     int
 }
 
-// providerFields is one provider's three endpoint fields, already read out of
-// Settings. Keys are the Provider* constants.
-type providerFields struct {
-	URL, Model, APIKey string
-}
-
-// endpointFrom resolves the active provider from a per-provider field map.
-// Unknown values land on Ollama, mirroring the closed read-side enums; stage
-// only prefixes the empty-model error, so the vision stage passes "".
-func endpointFrom(provider, stage string, fields map[string]providerFields) EndpointConfig {
-	if f, ok := fields[provider]; ok {
-		return EndpointConfig{Provider: provider, URL: f.URL, Model: f.Model, APIKey: f.APIKey, stage: stage}
+// endpoint resolves the stage's active provider through pick.
+func (sc StageConfig) endpoint(stage string) EndpointConfig {
+	provider := sc.Provider
+	if provider != ProviderOpenAI && provider != ProviderAnthropic {
+		provider = ProviderOllama
 	}
-	f := fields[ProviderOllama]
-	return EndpointConfig{Provider: ProviderOllama, URL: f.URL, Model: f.Model, stage: stage}
+	e := sc.pick()
+	return EndpointConfig{Provider: provider, URL: e.URL, Model: e.Model, APIKey: e.APIKey, stage: stage}
 }
 
-// visionEndpoint gathers the active vision provider's flat fields.
+// pick returns the endpoint addressed by Provider; unknown values land on
+// Ollama, mirroring the closed read-side enums. stage only prefixes the
+// empty-model error, so the vision stage passes "".
+func (sc StageConfig) pick() Endpoint {
+	switch sc.Provider {
+	case ProviderOpenAI:
+		return sc.OpenAI
+	case ProviderAnthropic:
+		return sc.Anthropic
+	}
+	return sc.Ollama
+}
+
+// visionEndpoint gathers the active vision provider's endpoint.
 func (s Settings) visionEndpoint() EndpointConfig {
-	return endpointFrom(s.Provider, "", map[string]providerFields{
-		ProviderOllama:    {URL: s.OllamaURL, Model: s.OllamaModel},
-		ProviderOpenAI:    {URL: s.OpenAIURL, Model: s.OpenAIModel, APIKey: s.OpenAIAPIKey},
-		ProviderAnthropic: {URL: s.AnthropicURL, Model: s.AnthropicModel, APIKey: s.AnthropicAPIKey},
-	})
+	return s.Vision.endpoint("")
 }
 
-// refineEndpoint gathers the configured refine provider's flat fields. An off
-// provider maps onto the Ollama fields like any unknown value; the off guard
+// refineEndpoint gathers the configured refine provider's endpoint. An off
+// provider maps onto the Ollama endpoint like any unknown value; the off guard
 // lives at RefineEnabled/checkRefineModel, never here.
 func (s Settings) refineEndpoint() EndpointConfig {
-	return endpointFrom(s.RefineProvider, "整理端点的", map[string]providerFields{
-		ProviderOllama:    {URL: s.RefineOllamaURL, Model: s.RefineOllamaModel},
-		ProviderOpenAI:    {URL: s.RefineOpenAIURL, Model: s.RefineOpenAIModel, APIKey: s.RefineOpenAIAPIKey},
-		ProviderAnthropic: {URL: s.RefineAnthropicURL, Model: s.RefineAnthropicModel, APIKey: s.RefineAnthropicAPIKey},
-	})
+	return s.Refine.endpoint("整理端点的")
 }
 
 // Settings reads one snapshot of the config table and never fails: a missing
@@ -184,31 +175,34 @@ func (s Settings) refineEndpoint() EndpointConfig {
 func (s *Service) Settings() Settings {
 	values := s.configValues()
 	return Settings{
-		Provider: providerSetting(values),
-
-		OllamaURL:   stringSetting(values, KeyOllamaURL, DefaultOllamaURL),
-		OllamaModel: stringSetting(values, KeyOllamaModel, DefaultOllamaModel),
-
-		OpenAIURL:    stringSetting(values, KeyOpenAIURL, DefaultOpenAIURL),
-		OpenAIModel:  stringSetting(values, KeyOpenAIModel, DefaultOpenAIModel),
-		OpenAIAPIKey: stringSetting(values, KeyOpenAIAPIKey, DefaultOpenAIAPIKey),
-
-		AnthropicURL:    stringSetting(values, KeyAnthropicURL, DefaultAnthropicURL),
-		AnthropicModel:  stringSetting(values, KeyAnthropicModel, DefaultAnthropicModel),
-		AnthropicAPIKey: stringSetting(values, KeyAnthropicAPIKey, DefaultAnthropicAPIKey),
-
-		RefineProvider: refineProviderSetting(values),
-
-		RefineOllamaURL:   stringSetting(values, KeyRefineOllamaURL, DefaultOllamaURL),
-		RefineOllamaModel: stringSetting(values, KeyRefineOllamaModel, DefaultOllamaModel),
-
-		RefineOpenAIURL:    stringSetting(values, KeyRefineOpenAIURL, DefaultOpenAIURL),
-		RefineOpenAIModel:  stringSetting(values, KeyRefineOpenAIModel, DefaultOpenAIModel),
-		RefineOpenAIAPIKey: stringSetting(values, KeyRefineOpenAIAPIKey, DefaultOpenAIAPIKey),
-
-		RefineAnthropicURL:    stringSetting(values, KeyRefineAnthropicURL, DefaultAnthropicURL),
-		RefineAnthropicModel:  stringSetting(values, KeyRefineAnthropicModel, DefaultAnthropicModel),
-		RefineAnthropicAPIKey: stringSetting(values, KeyRefineAnthropicAPIKey, DefaultAnthropicAPIKey),
+		Vision: StageConfig{
+			Provider: providerSetting(values),
+			Ollama:   Endpoint{URL: stringSetting(values, KeyOllamaURL, DefaultOllamaURL), Model: stringSetting(values, KeyOllamaModel, DefaultOllamaModel)},
+			OpenAI: Endpoint{
+				URL:    stringSetting(values, KeyOpenAIURL, DefaultOpenAIURL),
+				Model:  stringSetting(values, KeyOpenAIModel, DefaultOpenAIModel),
+				APIKey: stringSetting(values, KeyOpenAIAPIKey, DefaultOpenAIAPIKey),
+			},
+			Anthropic: Endpoint{
+				URL:    stringSetting(values, KeyAnthropicURL, DefaultAnthropicURL),
+				Model:  stringSetting(values, KeyAnthropicModel, DefaultAnthropicModel),
+				APIKey: stringSetting(values, KeyAnthropicAPIKey, DefaultAnthropicAPIKey),
+			},
+		},
+		Refine: StageConfig{
+			Provider: refineProviderSetting(values),
+			Ollama:   Endpoint{URL: stringSetting(values, KeyRefineOllamaURL, DefaultOllamaURL), Model: stringSetting(values, KeyRefineOllamaModel, DefaultOllamaModel)},
+			OpenAI: Endpoint{
+				URL:    stringSetting(values, KeyRefineOpenAIURL, DefaultOpenAIURL),
+				Model:  stringSetting(values, KeyRefineOpenAIModel, DefaultOpenAIModel),
+				APIKey: stringSetting(values, KeyRefineOpenAIAPIKey, DefaultOpenAIAPIKey),
+			},
+			Anthropic: Endpoint{
+				URL:    stringSetting(values, KeyRefineAnthropicURL, DefaultAnthropicURL),
+				Model:  stringSetting(values, KeyRefineAnthropicModel, DefaultAnthropicModel),
+				APIKey: stringSetting(values, KeyRefineAnthropicAPIKey, DefaultAnthropicAPIKey),
+			},
+		},
 
 		FrameInterval: shiftedIntSetting(values, KeyFrameInterval, defaultFrameInterval, FrameIntervalShift),
 		DiffThreshold: intSetting(values, KeyDiffThreshold, defaultDiffThreshold, MaxDiffThreshold),
@@ -260,13 +254,13 @@ func refineProviderSetting(values map[string]string) string {
 // RefineEnabled is the stage-two switch: a non-off provider means an endpoint
 // was chosen, because the read side keeps the enum closed.
 func RefineEnabled(settings Settings) bool {
-	return settings.RefineProvider != RefineOff
+	return settings.Refine.Provider != RefineOff
 }
 
 // checkRefineModel 镜像 checkProviderModel，管整理端点：off 无模型可要求；
 // 已选端点的模型名为空是配置错误，任务必须报错而不是静默回落单段。
 func checkRefineModel(settings Settings) error {
-	if settings.RefineProvider == RefineOff {
+	if settings.Refine.Provider == RefineOff {
 		return nil
 	}
 	return checkEndpoint(settings.refineEndpoint())

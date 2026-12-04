@@ -83,11 +83,11 @@ func TestAISettings_DefaultsWhenUnset(t *testing.T) {
 	setupTestDB(t)
 
 	got := newAISvc(t).Settings()
-	if got.OllamaURL != "http://127.0.0.1:11434" {
-		t.Fatalf("OllamaURL = %q, want default http://127.0.0.1:11434", got.OllamaURL)
+	if got.Vision.Ollama.URL != "http://127.0.0.1:11434" {
+		t.Fatalf("OllamaURL = %q, want default http://127.0.0.1:11434", got.Vision.Ollama.URL)
 	}
-	if got.OllamaModel != "" {
-		t.Fatalf("OllamaModel = %q, want empty (means not configured)", got.OllamaModel)
+	if got.Vision.Ollama.Model != "" {
+		t.Fatalf("OllamaModel = %q, want empty (means not configured)", got.Vision.Ollama.Model)
 	}
 	if got.FrameInterval != 1 {
 		t.Fatalf("FrameInterval = %v, want default 1", got.FrameInterval)
@@ -98,16 +98,16 @@ func TestAISettings_DefaultsWhenUnset(t *testing.T) {
 	if got.MaxFrames != 10 {
 		t.Fatalf("MaxFrames = %d, want default 10", got.MaxFrames)
 	}
-	if got.Provider != ai.ProviderOllama {
-		t.Fatalf("Provider = %q, want default ollama", got.Provider)
+	if got.Vision.Provider != ai.ProviderOllama {
+		t.Fatalf("Provider = %q, want default ollama", got.Vision.Provider)
 	}
-	if got.OpenAIURL != "https://api.openai.com/v1" {
-		t.Fatalf("OpenAIURL = %q, want default https://api.openai.com/v1", got.OpenAIURL)
+	if got.Vision.OpenAI.URL != "https://api.openai.com/v1" {
+		t.Fatalf("OpenAIURL = %q, want default https://api.openai.com/v1", got.Vision.OpenAI.URL)
 	}
-	if got.AnthropicURL != "https://api.anthropic.com" {
-		t.Fatalf("AnthropicURL = %q, want default https://api.anthropic.com", got.AnthropicURL)
+	if got.Vision.Anthropic.URL != "https://api.anthropic.com" {
+		t.Fatalf("AnthropicURL = %q, want default https://api.anthropic.com", got.Vision.Anthropic.URL)
 	}
-	if got.OpenAIModel != "" || got.AnthropicModel != "" || got.OpenAIAPIKey != "" || got.AnthropicAPIKey != "" {
+	if got.Vision.OpenAI.Model != "" || got.Vision.Anthropic.Model != "" || got.Vision.OpenAI.APIKey != "" || got.Vision.Anthropic.APIKey != "" {
 		t.Fatalf("未配置的模型/密钥应为空串, got %+v", got)
 	}
 }
@@ -119,7 +119,7 @@ func TestAISettings_ProviderFallsBackOnUnknown(t *testing.T) {
 
 	for _, raw := range []string{"bogus", "", "Ollama", "OPENAI"} {
 		seedRaw(t, ai.KeyProvider, raw)
-		if got := newAISvc(t).Settings().Provider; got != ai.ProviderOllama {
+		if got := newAISvc(t).Settings().Vision.Provider; got != ai.ProviderOllama {
 			t.Fatalf("Provider for wire %q = %q, want fallback ollama", raw, got)
 		}
 	}
@@ -130,7 +130,7 @@ func TestAISettings_ProviderFallsBackOnUnknown(t *testing.T) {
 		if err := cfg.Set(ai.KeyProvider, p); err != nil {
 			t.Fatalf("set ai_provider=%s: %v", p, err)
 		}
-		if got := newAISvc(t).Settings().Provider; got != p {
+		if got := newAISvc(t).Settings().Vision.Provider; got != p {
 			t.Fatalf("Provider = %q, want %q", got, p)
 		}
 	}
@@ -152,8 +152,8 @@ func TestAISettings_ReadsProviderCredentials(t *testing.T) {
 	set(ai.KeyOpenAIAPIKey, "sk-local")
 
 	got := newAISvc(t).Settings()
-	if got.Provider != ai.ProviderOpenAI || got.OpenAIURL != "http://127.0.0.1:8000/v1" ||
-		got.OpenAIModel != "qwen2.5-vl" || got.OpenAIAPIKey != "sk-local" {
+	if got.Vision.Provider != ai.ProviderOpenAI || got.Vision.OpenAI.URL != "http://127.0.0.1:8000/v1" ||
+		got.Vision.OpenAI.Model != "qwen2.5-vl" || got.Vision.OpenAI.APIKey != "sk-local" {
 		t.Fatalf("Settings 未读出 openai 凭据: %+v", got)
 	}
 }
@@ -185,8 +185,8 @@ func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 	if got.DiffThreshold != 10 {
 		t.Fatalf("DiffThreshold = %d, want fallback 10 on unparseable value", got.DiffThreshold)
 	}
-	if got.OllamaModel != "qwen2.5vl:7b" {
-		t.Fatalf("OllamaModel = %q, want qwen2.5vl:7b", got.OllamaModel)
+	if got.Vision.Ollama.Model != "qwen2.5vl:7b" {
+		t.Fatalf("OllamaModel = %q, want qwen2.5vl:7b", got.Vision.Ollama.Model)
 	}
 }
 
@@ -262,23 +262,23 @@ func TestSettings_RefineDefaults(t *testing.T) {
 
 	got := newAISvc(t).Settings()
 
-	if got.Provider != ai.ProviderOllama {
-		t.Fatalf("Provider = %q, want default ollama (识图组不受新增枚举影响)", got.Provider)
+	if got.Vision.Provider != ai.ProviderOllama {
+		t.Fatalf("Provider = %q, want default ollama (识图组不受新增枚举影响)", got.Vision.Provider)
 	}
-	if got.RefineProvider != ai.RefineOff {
-		t.Fatalf("RefineProvider = %q, want default off", got.RefineProvider)
+	if got.Refine.Provider != ai.RefineOff {
+		t.Fatalf("RefineProvider = %q, want default off", got.Refine.Provider)
 	}
-	if got.RefineOllamaURL != "http://127.0.0.1:11434" {
-		t.Fatalf("RefineOllamaURL = %q, want default http://127.0.0.1:11434", got.RefineOllamaURL)
+	if got.Refine.Ollama.URL != "http://127.0.0.1:11434" {
+		t.Fatalf("RefineOllamaURL = %q, want default http://127.0.0.1:11434", got.Refine.Ollama.URL)
 	}
-	if got.RefineOpenAIURL != "https://api.openai.com/v1" {
-		t.Fatalf("RefineOpenAIURL = %q, want default https://api.openai.com/v1", got.RefineOpenAIURL)
+	if got.Refine.OpenAI.URL != "https://api.openai.com/v1" {
+		t.Fatalf("RefineOpenAIURL = %q, want default https://api.openai.com/v1", got.Refine.OpenAI.URL)
 	}
-	if got.RefineAnthropicURL != "https://api.anthropic.com" {
-		t.Fatalf("RefineAnthropicURL = %q, want default https://api.anthropic.com", got.RefineAnthropicURL)
+	if got.Refine.Anthropic.URL != "https://api.anthropic.com" {
+		t.Fatalf("RefineAnthropicURL = %q, want default https://api.anthropic.com", got.Refine.Anthropic.URL)
 	}
-	if got.RefineOllamaModel != "" || got.RefineOpenAIModel != "" || got.RefineAnthropicModel != "" ||
-		got.RefineOpenAIAPIKey != "" || got.RefineAnthropicAPIKey != "" {
+	if got.Refine.Ollama.Model != "" || got.Refine.OpenAI.Model != "" || got.Refine.Anthropic.Model != "" ||
+		got.Refine.OpenAI.APIKey != "" || got.Refine.Anthropic.APIKey != "" {
 		t.Fatalf("未配置的整理模型/密钥应为空串, got %+v", got)
 	}
 }
@@ -291,7 +291,7 @@ func TestSettings_RefineProviderFallback(t *testing.T) {
 
 	for _, raw := range []string{"bogus", "", "Off", "OPENAI"} {
 		seedRaw(t, ai.KeyRefineProvider, raw)
-		if got := newAISvc(t).Settings().RefineProvider; got != ai.RefineOff {
+		if got := newAISvc(t).Settings().Refine.Provider; got != ai.RefineOff {
 			t.Fatalf("RefineProvider for wire %q = %q, want fallback off", raw, got)
 		}
 	}
@@ -302,7 +302,7 @@ func TestSettings_RefineProviderFallback(t *testing.T) {
 		if err := cfg.Set(ai.KeyRefineProvider, p); err != nil {
 			t.Fatalf("set ai_refine_provider=%s: %v", p, err)
 		}
-		if got := newAISvc(t).Settings().RefineProvider; got != p {
+		if got := newAISvc(t).Settings().Refine.Provider; got != p {
 			t.Fatalf("RefineProvider = %q, want %q", got, p)
 		}
 	}
@@ -328,11 +328,11 @@ func TestSettings_RefineCredentialsAreIndependent(t *testing.T) {
 	set(ai.KeyOpenAIModel, "qwen2.5-vl")
 
 	got := newAISvc(t).Settings()
-	if got.RefineOpenAIURL != "http://127.0.0.1:8001/v1" || got.RefineOpenAIModel != "qwen3-max" ||
-		got.RefineOpenAIAPIKey != "sk-refine" {
+	if got.Refine.OpenAI.URL != "http://127.0.0.1:8001/v1" || got.Refine.OpenAI.Model != "qwen3-max" ||
+		got.Refine.OpenAI.APIKey != "sk-refine" {
 		t.Fatalf("Settings 未读出整理端点凭据: %+v", got)
 	}
-	if got.OpenAIURL != "http://127.0.0.1:8000/v1" || got.OpenAIModel != "qwen2.5-vl" {
+	if got.Vision.OpenAI.URL != "http://127.0.0.1:8000/v1" || got.Vision.OpenAI.Model != "qwen2.5-vl" {
 		t.Fatalf("识图凭据被整理组写串: %+v", got)
 	}
 }
@@ -376,8 +376,8 @@ func TestSettings_SingleBatchQuery(t *testing.T) {
 	t.Cleanup(func() { dbOf(t).Callback().Query().Remove(cb) })
 
 	got := newAISvc(t).Settings()
-	if got.Provider != ai.ProviderOllama {
-		t.Fatalf("Provider = %q, want the ollama default", got.Provider)
+	if got.Vision.Provider != ai.ProviderOllama {
+		t.Fatalf("Provider = %q, want the ollama default", got.Vision.Provider)
 	}
 	if queries > 2 {
 		t.Fatalf("Settings issued %d queries, want at most 2 (one batch read)", queries)
