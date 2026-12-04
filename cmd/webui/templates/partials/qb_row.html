@@ -1,7 +1,7 @@
 {{define "qbRow"}}
 {{/* 搜索构建器的一行条件：类型 + 操作 + 类型相关的取值控件 + 删除。
      循环变量固定名为 row，且只在 x-for="row in …" 的作用域里展开：
-     取值直接落在响应式的 row 上，行不再需要路径寻址或事件委托。 */}}
+     取值直接落在响应式的 row 上，行自身即定位依据，无需事件委托。 */}}
 <div class="qb-row">
     {{template "selectMenuField" (dict "DataExpr" "options: () => typeOptions(), value: () => row.type, onChange: v => setRowType(row, v)" "OuterClass" "qb-type" "KeyExpr" "o.value")}}
     {{/* 操作集合随行类型变，而 Alpine 的追踪跨不到 opsOf(row) 里的字段读取：

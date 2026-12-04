@@ -8,9 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// HandleSetConfigGroup responds to POST /api/config/group.
-// Whole-group save: every form key except group goes to the service, which
-// reports unknown keys itself — the HTTP layer does not filter by block.
+// HandleSetConfigGroup 整组保存：除 group 外的所有表单键透传给 service，未知键由它自行报告——HTTP 层不按块过滤。
 func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 	group := c.PostForm("group")
 	if group == "" {
@@ -63,9 +61,7 @@ type fieldFailure struct {
 	Msg string `json:"msg"`
 }
 
-// HandleConfigSchema responds to GET /api/config/schema.
-// The service projects blocks, current values, redaction state and rules in
-// one pass; the HTTP layer only wraps the response.
+// HandleConfigSchema：service 一次投影出块、现值、脱敏态与规则，HTTP 层只包信封。
 func (rt *Router) HandleConfigSchema(c *gin.Context) {
 	blocks, err := rt.ConfigSvc.SchemaView()
 	if err != nil {

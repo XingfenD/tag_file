@@ -26,10 +26,7 @@ type TagTreeItem struct {
 	Children []*TagTreeItem `json:"children,omitempty"`
 }
 
-// HandleListTags responds to GET /api/tags.
-// Supports ?category_id=X&q=X&view=tree|flat&page=N.
-// If view=tree, returns tree JSON. If q is set, forces flat view with search.
-// If flat, returns paginated list with full tag paths.
+// HandleListTags supports ?category_id=&q=&view=tree|flat&page=N；q 强制平铺搜索，平铺分页返回完整标签路径。
 func (rt *Router) HandleListTags(c *gin.Context) {
 	categoryIDStr := c.Query("category_id")
 	q := c.Query("q")
@@ -171,8 +168,6 @@ func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTre
 	return items
 }
 
-// HandleAddTag responds to POST /api/tags.
-// Reads category_id, tag_name, description, parent_tag_name from form data.
 func (rt *Router) HandleAddTag(c *gin.Context) {
 	tagName := c.PostForm("tag_name")
 	desc := c.PostForm("description")
@@ -200,8 +195,6 @@ func (rt *Router) HandleAddTag(c *gin.Context) {
 	respondOK(c, "标签 «"+tagName+"» 已添加")
 }
 
-// HandleUpdateTag responds to PUT /api/tags/:id.
-// Reads tag_name, description, parent_tag_name from form data.
 func (rt *Router) HandleUpdateTag(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的ID")
 	if !ok {
@@ -223,8 +216,6 @@ func (rt *Router) HandleUpdateTag(c *gin.Context) {
 	respondOK(c, "标签 «"+name+"» 已更新")
 }
 
-// HandleRemoveTag responds to DELETE /api/tags/:id.
-// Verifies the tag exists, then removes it by ID.
 func (rt *Router) HandleRemoveTag(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的ID")
 	if !ok {
@@ -254,7 +245,6 @@ type tagValueItem struct {
 	Value string `json:"value"`
 }
 
-// HandleListTagValues responds to GET /api/tags/values?tag_name=X.
 func (rt *Router) HandleListTagValues(c *gin.Context) {
 	tagName := c.Query("tag_name")
 	if tagName == "" {
@@ -275,9 +265,7 @@ func (rt *Router) HandleListTagValues(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"values": items})
 }
 
-// HandleListTagValuesBatch responds to GET /api/tags/values/batch?ids=1,2,3.
-// Values are keyed by tag id: nested tag names repeat across parents, so a name
-// key could not say which tag a preset belongs to.
+// HandleListTagValuesBatch 以 tag id 为键返回：嵌套标签名跨父级重复，按名字无法定位预置值属于哪条。
 func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
 	idsParam := c.Query("ids")
 	if idsParam == "" {
@@ -312,8 +300,6 @@ func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"values": valuesMap})
 }
 
-// HandleAddTagValue responds to POST /api/tags/values.
-// Reads tag_name and value from form data.
 func (rt *Router) HandleAddTagValue(c *gin.Context) {
 	tagName := c.PostForm("tag_name")
 	val := c.PostForm("value")
@@ -328,8 +314,6 @@ func (rt *Router) HandleAddTagValue(c *gin.Context) {
 	respondOK(c, "值 «"+val+"» 已添加")
 }
 
-// HandleRemoveTagValue responds to DELETE /api/tags/values.
-// Reads tag_name and value from the URL query.
 func (rt *Router) HandleRemoveTagValue(c *gin.Context) {
 	tagName := c.Query("tag_name")
 	val := c.Query("value")

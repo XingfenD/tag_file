@@ -21,8 +21,7 @@ type SearchTagItem struct {
 	Path string `json:"tag_path"`
 }
 
-// HandleSearch responds to POST /api/search.
-// Accepts query (JSON string of SearchQuery), page, page_size.
+// HandleSearch accepts query (JSON of SearchQuery), page, page_size.
 func (rt *Router) HandleSearch(c *gin.Context) {
 	queryStr := c.PostForm("query")
 	if queryStr == "" {

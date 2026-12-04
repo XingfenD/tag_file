@@ -9,8 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// HandleExport responds to GET /api/export.
-// Streams a SQL dump of the database as an attachment.
+// HandleExport streams a SQL dump as an attachment.
 func (rt *Router) HandleExport(c *gin.Context) {
 	var buf bytes.Buffer
 	if err := rt.ExportSvc.ExportToSQL(&buf); err != nil {

@@ -2,8 +2,7 @@ package api
 
 import "github.com/gin-gonic/gin"
 
-// HandleTagFile responds to POST /api/files/tag.
-// Tags a file. If group_id is provided, tags to that group instead of default.
+// HandleTagFile 打标；group_id 指定时挂到该组而非默认组。
 func (rt *Router) HandleTagFile(c *gin.Context) {
 	filePath := c.PostForm("file_path")
 	tagValue := c.PostForm("tag_value")
@@ -36,8 +35,7 @@ func (rt *Router) HandleTagFile(c *gin.Context) {
 	respondOK(c, "标签已添加")
 }
 
-// HandleUntagFile responds to DELETE /api/files/tag.
-// Removes a tag from a file. If group_id is provided, removes from that group.
+// HandleUntagFile 去标；group_id 选择非默认组，其余定位参数走 query。
 func (rt *Router) HandleUntagFile(c *gin.Context) {
 	filePath := c.Query("file_path")
 	tagValue := c.Query("tag_value")
@@ -70,10 +68,7 @@ func (rt *Router) HandleUntagFile(c *gin.Context) {
 	respondOK(c, "标签已移除")
 }
 
-// HandleUpdateTagValue responds to PUT /api/files/tag. It rewrites the value text
-// stored on one file-tag association (TagGroupTag.TagValue); the tag's predefined
-// value dictionary (TagValue rows) is untouched, so editing here neither adds nor
-// removes dictionary entries.
+// HandleUpdateTagValue 重写单条文件-标签关联的值文本（TagGroupTag.TagValue）；标签的预置值字典（TagValue 行）不受影响。
 func (rt *Router) HandleUpdateTagValue(c *gin.Context) {
 	ftID, ok := parseUintForm(c, "id", "无效的ID")
 	if !ok {

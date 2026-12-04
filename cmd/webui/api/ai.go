@@ -101,9 +101,7 @@ func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 	})
 }
 
-// HandleListAITasks responds to GET /api/ai/tasks.
-// Supports ?status=X&page=N; an empty status lists every task. Ordered by
-// task id, i.e. submission order.
+// HandleListAITasks supports ?status=X&page=N；status 空则列全部，按 task id（提交序）排。
 func (rt *Router) HandleListAITasks(c *gin.Context) {
 	status := c.Query("status")
 	tasks, pg, err := loadPaged(parsePage(c), aiTaskPageSize, func(offset, limit int) ([]model.AITask, int64, error) {
@@ -183,8 +181,7 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	})
 }
 
-// HandleRetryAITask responds to POST /api/ai/tasks/retry. Eligibility and
-// refusals live in ai.Service.RetryTask; its error text is the response.
+// HandleRetryAITask：可重试条件与拒绝文案都住在 ai.Service.RetryTask，其错误文本即响应。
 func (rt *Router) HandleRetryAITask(c *gin.Context) {
 	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
 	if !ok {
@@ -197,8 +194,7 @@ func (rt *Router) HandleRetryAITask(c *gin.Context) {
 	respondOK(c, "任务已重新加入队列")
 }
 
-// HandleRefineAITask responds to POST /api/ai/tasks/refine. Eligibility and
-// refusals live in ai.Service.RefineTask; its error text is the response.
+// HandleRefineAITask：门槛与拒绝住在 ai.Service.RefineTask，其错误文本即响应。
 func (rt *Router) HandleRefineAITask(c *gin.Context) {
 	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
 	if !ok {
@@ -219,11 +215,7 @@ type AITaskRawItem struct {
 	RawText    string `json:"raw_text"`
 }
 
-// HandleAITaskRaw responds to GET /api/ai/tasks/:id/raw.
-// Returns the first pass verbatim in frame order; a refine run stores no raws
-// of its own and is served through the same rawSourceID resolution has_raw and
-// RefineTask use, so the list never advertises a raw this endpoint lacks. An
-// unknown id is the service-side wording, not an empty list.
+// HandleAITaskRaw 按帧序原样返回首 pass 答案；整理任务自存无原文，与 has_raw 走同一条 rawSourceID 解析。
 func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的任务ID")
 	if !ok {
@@ -253,9 +245,7 @@ func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"items": items})
 }
 
-// HandleDeleteAITask responds to DELETE /api/ai/tasks/:id.
-// Removes the task and its still-pending suggestions; reviewed proposals stay.
-// A live running task is refused by the service, a stalled one is deletable.
+// HandleDeleteAITask 删任务及其待审建议，已审的留下；在飞 running 由 service 拒绝，僵尸行可删。
 func (rt *Router) HandleDeleteAITask(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的任务ID")
 	if !ok {
@@ -272,11 +262,7 @@ func (rt *Router) HandleDeleteAITask(c *gin.Context) {
 // Suggestions
 // ---------------------------------------------------------------------------
 
-// HandleListAISuggestions responds to GET /api/ai/suggestions.
-// The page unit is a file: the response carries `groups` ordered by each
-// file's earliest matching proposal. ?status=X defaults to pending (the review
-// queue), ?file_id=M must be a real id when present, and ?match=all|reuse|new
-// filters proposals.
+// HandleListAISuggestions 以文件为分页单位，groups 按每文件最早命中建议排序；?status=X 缺省 pending。
 func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 	status := c.Query("status")
 	if status == "" {
@@ -418,9 +404,7 @@ func suggestionPagination(page int, total int64, pages [][]aiSvc.SuggestionFileS
 	}
 }
 
-// HandleUpdateAISuggestion responds to PUT /api/ai/suggestions/:id.
-// Rewrites the three effective values of a pending proposal. Only a pending row
-// is editable; an approved or rejected one is refused by the service.
+// HandleUpdateAISuggestion 重写待审行的三个生效值；已通过/拒绝的行由 service 拒绝编辑。
 func (rt *Router) HandleUpdateAISuggestion(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的建议ID")
 	if !ok {
@@ -434,10 +418,7 @@ func (rt *Router) HandleUpdateAISuggestion(c *gin.Context) {
 	respondOK(c, "建议已更新")
 }
 
-// HandleApproveAISuggestions responds to POST /api/ai/suggestions/approve.
-// Files the selected proposals: missing terms are created, the value is
-// associated with the file. One bad id does not drag the batch down, it comes
-// back in `failures` as a list of {id, msg} objects (ai.Failure as it is).
+// HandleApproveAISuggestions 把选中提案入库：缺的标签按需创建、值挂到文件；单条失败进 failures 不拖垮整批。
 func (rt *Router) HandleApproveAISuggestions(c *gin.Context) {
 	ids, ok := parseIDSlice(c, "ids")
 	if !ok {
@@ -454,9 +435,7 @@ func (rt *Router) HandleApproveAISuggestions(c *gin.Context) {
 	})
 }
 
-// HandleRejectAISuggestions responds to POST /api/ai/suggestions/reject.
-// Closes the selected proposals without touching the tag library; `failures`
-// has the same {id, msg} shape as the approve response.
+// HandleRejectAISuggestions 关闭选中提案且不碰标签库；failures 形状与 approve 一致。
 func (rt *Router) HandleRejectAISuggestions(c *gin.Context) {
 	ids, ok := parseIDSlice(c, "ids")
 	if !ok {

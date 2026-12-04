@@ -12,8 +12,7 @@ type CategoryItem struct {
 	Desc string `json:"desc"`
 }
 
-// HandleListCategories responds to GET /api/categories.
-// Supports ?q=<search>&page=N and ?all=1 (unpaged full list).
+// HandleListCategories supports ?q=&page=N and ?all=1 (unpaged full list).
 func (rt *Router) HandleListCategories(c *gin.Context) {
 	q := c.Query("q")
 	if c.Query("all") == "1" && q == "" {
@@ -75,8 +74,6 @@ func (rt *Router) listCategories(q string, page, pageSize int) ([]CategoryItem, 
 	return items, pg, nil
 }
 
-// HandleAddCategory responds to POST /api/categories.
-// Reads name and description from form data.
 func (rt *Router) HandleAddCategory(c *gin.Context) {
 	name := c.PostForm("name")
 	desc := c.PostForm("description")
@@ -88,8 +85,6 @@ func (rt *Router) HandleAddCategory(c *gin.Context) {
 	respondOK(c, "分类 «"+cat.CategoryName+"» 已添加")
 }
 
-// HandleUpdateCategory responds to PUT /api/categories/:id.
-// Reads name and description from form data.
 func (rt *Router) HandleUpdateCategory(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的ID")
 	if !ok {
@@ -107,8 +102,7 @@ func (rt *Router) HandleUpdateCategory(c *gin.Context) {
 	respondOK(c, "分类 «"+name+"» 已更新")
 }
 
-// HandleRemoveCategory responds to DELETE /api/categories/:id.
-// Looks up the category name by ID, then removes it by name.
+// HandleRemoveCategory looks up the name by id and deletes by name (removal API is name-keyed).
 func (rt *Router) HandleRemoveCategory(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的ID")
 	if !ok {

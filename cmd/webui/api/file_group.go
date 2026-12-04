@@ -12,8 +12,6 @@ type GroupItem struct {
 	TagCount  int64  `json:"tag_count"`
 }
 
-// HandleAddGroup responds to POST /api/files/group.
-// Creates a new tag group for a file.
 func (rt *Router) HandleAddGroup(c *gin.Context) {
 	filePath := c.PostForm("file_path")
 	groupName := c.PostForm("group_name")
@@ -29,8 +27,7 @@ func (rt *Router) HandleAddGroup(c *gin.Context) {
 	respondOK(c, "标签组 «"+group.GroupName+"» 已创建")
 }
 
-// HandleRemoveGroup responds to DELETE /api/files/group/:id.
-// Deletes a tag group. File path comes from the URL query.
+// HandleRemoveGroup 删除标签组；file_path 走 URL query（DELETE 无请求体）。
 func (rt *Router) HandleRemoveGroup(c *gin.Context) {
 	filePath := c.Query("file_path")
 	if filePath == "" {
@@ -48,8 +45,7 @@ func (rt *Router) HandleRemoveGroup(c *gin.Context) {
 	respondOK(c, "标签组已删除")
 }
 
-// HandleRenameGroup responds to PUT /api/files/group/:id.
-// Renames a tag group. File path and new name come from form data.
+// HandleRenameGroup 从表单读 file_path 与新名。
 func (rt *Router) HandleRenameGroup(c *gin.Context) {
 	filePath := c.PostForm("file_path")
 	newName := c.PostForm("group_name")

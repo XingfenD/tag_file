@@ -250,8 +250,8 @@ document.addEventListener('alpine:init', function() {
         return r ? r.widget : '';
       },
 
-      /* 行控件：DynamicArray 的项共用同一组指令；渲染/行为指令按后端约束
-         只出现在 Single，这里只剩 Int 行→number、String 行→input。 */
+      /* 行控件：DynamicArray 的项共用同一组指令；后端约束把渲染/行为指令
+         限定在 Single，因此行内按类型回退：Int→number、String→input。 */
       rowWidget: function(f, i) {
         var w = this.widgetFromRules(f.rules);
         if (w) return w;

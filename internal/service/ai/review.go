@@ -33,7 +33,7 @@ const (
 	msgAlreadyReviewed   = "建议已审核"
 )
 
-// UpdateSuggestion 只重写生效值（Final*）；raw 列由识别管线写一次后不再改动，
+// UpdateSuggestion 只重写生效值（Final*）；raw 列由识别管线一次性写入、此后从不改写，
 // 供对比。已通过/已拒绝的行不可编辑——Final* 指向真实关联。空白在写入时
 // 修剪；resolveOrCreateTag 因此只在判空处 trim，不改写查建用的原串。
 func (s *Service) UpdateSuggestion(id uint, categoryName, tagName, tagValue string) error {

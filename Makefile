@@ -14,7 +14,7 @@ build-webui:
 test:
 	go test ./... -count=1
 
-# 一次跑完全部验证门：Go 侧与前端侧都不靠人记得单独执行。
+# 一次跑完全部验证（Go 侧 + 前端侧）。
 check:
 	go vet ./...
 	go test ./... -count=1

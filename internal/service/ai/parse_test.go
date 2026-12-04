@@ -230,7 +230,7 @@ func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
-	// 「层 k」在第 k-1 层, 所以 层21 是最后一行可见路径, 更深一层不再出现。
+	// 「层 k」在第 k-1 层, 所以 层21 是最后一行可见路径, 更深一层不会出现在页面上。
 	lastShown := fmt.Sprintf("层%d", promptTagDepthLimit+1)
 	firstDropped := fmt.Sprintf("层%d", promptTagDepthLimit+2)
 	if !strings.Contains(prompt, lastShown) {

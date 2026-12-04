@@ -4,7 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// HandleStats responds to GET /api/stats with aggregate console counts.
+// HandleStats returns the home console aggregate counts in one read.
 func (rt *Router) HandleStats(c *gin.Context) {
 	files, done, err := rt.FileSvc.CountFiles()
 	if err != nil {

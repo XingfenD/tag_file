@@ -96,8 +96,7 @@ func wildcardPathParam(c *gin.Context) string {
 	return raw
 }
 
-// HandleFileRandom responds to GET /api/files/random?scope=todo&exclude=1,2,3.
-// Draws one indexed file for tagging, skipping the ids already shown.
+// HandleFileRandom 抽一个待打标文件（?scope=&exclude=），跳过已给过的 id。
 func (rt *Router) HandleFileRandom(c *gin.Context) {
 	pick, err := rt.FileSvc.RandomFile(c.Query("scope"), parseIDList(c.Query("exclude"), maxRandomExclude))
 	if err != nil {
@@ -118,8 +117,7 @@ func (rt *Router) HandleFileRandom(c *gin.Context) {
 	})
 }
 
-// HandleFileDetail responds to GET /api/files/detail/*path.
-// Returns full file detail including groups and tags.
+// HandleFileDetail returns the detail row with its groups and tags.
 func (rt *Router) HandleFileDetail(c *gin.Context) {
 	filePath := wildcardPathParam(c)
 	if filePath == "" {
@@ -239,8 +237,6 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"detail": detail})
 }
 
-// HandleFileRaw responds to GET /api/files/raw/:id.
-// Serves the file content.
 func (rt *Router) HandleFileRaw(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的文件ID")
 	if !ok {
@@ -259,7 +255,6 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 	c.File(rt.FileSvc.ResolveAbsPath(f.FilePath))
 }
 
-// HandleScanFiles responds to POST /api/files/scan.
 func (rt *Router) HandleScanFiles(c *gin.Context) {
 	dir := c.PostForm("dir")
 	if dir == "" {
@@ -274,8 +269,7 @@ func (rt *Router) HandleScanFiles(c *gin.Context) {
 	respondOK(c, msg)
 }
 
-// HandleImportFile responds to POST /api/files/import.
-// Accepts a file upload or a path string.
+// HandleImportFile accepts a multipart upload or a workspace-relative path string.
 func (rt *Router) HandleImportFile(c *gin.Context) {
 	upload, header, upErr := c.Request.FormFile("file")
 	if upErr == nil {
@@ -302,8 +296,7 @@ func (rt *Router) HandleImportFile(c *gin.Context) {
 	respondOK(c, "文件 «"+file.FileName+"» 已导入")
 }
 
-// HandleFileDone responds to POST /api/files/done.
-// Marks a file as tagging-done (or unmarks it when done=false).
+// HandleFileDone sets or clears tag_done (done=false).
 func (rt *Router) HandleFileDone(c *gin.Context) {
 	filePath := c.PostForm("file_path")
 	if filePath == "" {
@@ -322,8 +315,7 @@ func (rt *Router) HandleFileDone(c *gin.Context) {
 	}
 }
 
-// HandleRenameFile responds to PUT /api/files/rename.
-// Renames a file on disk and updates the index.
+// HandleRenameFile renames on disk and updates the index.
 func (rt *Router) HandleRenameFile(c *gin.Context) {
 	filePath := c.PostForm("file_path")
 	newName := c.PostForm("new_name")

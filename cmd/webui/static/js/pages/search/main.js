@@ -42,8 +42,8 @@ function nextNodeId() {
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('searchPage', function() {
-    /* 取值住在行对象上：x-model 直接绑到 row.value，按键不再触发整棵树的
-       字符串重渲染，也不需要按行的旁路值表。 */
+    /* 取值住在行对象上：x-model 直接绑到 row.value，按键只重渲染该行，
+       没有按行的旁路值表。 */
     function newRow() {
       return {
         qbid: nextNodeId(),
@@ -118,8 +118,8 @@ document.addEventListener('alpine:init', function() {
         this.root.conditions.push(newGroup());
       },
 
-      /* 删除按稳定 id 定位：模板里传回来的行对象可能已是 Alpine 代理，
-         与建行之前的原对象不再相等。 */
+      /* 删除按稳定 id 定位：模板传回的行对象可能是 Alpine 代理，
+         与建行时的原对象引用比较会失败。 */
       removeRow: function(node) {
         var top = this.root.conditions;
         for (var i = 0; i < top.length; i++) {

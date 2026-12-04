@@ -53,8 +53,7 @@ func computeDirStats(node *FileTreeNode) (files, done int) {
 	return files, done
 }
 
-// HandleFileTree responds to GET /api/files.
-// Builds the file tree from the database (no filesystem scan).
+// HandleFileTree builds the tree from the database, never the filesystem.
 func (rt *Router) HandleFileTree(c *gin.Context) {
 	treeNodes, err := rt.FileSvc.BuildTreeFromDB()
 	if err != nil {
@@ -115,10 +114,7 @@ func convertTreeNodes(nodes []*fileSvc.TreeNode, aiStatus map[uint]string) []*Fi
 	return result
 }
 
-// HandleListDirs responds to GET /api/files/dirs.
-// Returns the workspace-relative directory candidates for the review page's
-// directory typeahead, already pruned by scan_exclude so a configured-away
-// subtree is never suggested.
+// HandleListDirs 返回审核页目录联想候选（工作区相对路径），已按 scan_exclude 剪枝——被排除的子树不得出现在建议里。
 func (rt *Router) HandleListDirs(c *gin.Context) {
 	dirs, err := rt.FileSvc.SuggestDirs(0)
 	if err != nil {
@@ -128,9 +124,7 @@ func (rt *Router) HandleListDirs(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"dirs": dirs})
 }
 
-// HandleExpandDir responds to GET /api/files/expand?dir=xxx.
-// Returns the unindexed files in a directory (single-level read); the tree
-// already renders indexed rows from the full listing.
+// HandleExpandDir 返回 ?dir= 下一层未入库文件（单层读取）；已入库行由整树列表负责渲染。
 func (rt *Router) HandleExpandDir(c *gin.Context) {
 	dir := c.Query("dir")
 	if dir == "" {

@@ -68,7 +68,7 @@ func (s *Service) StartWorker() {
 }
 
 // StopWorker 唤醒并等待协程退出（每轮幂等、未启动时 harmless）；关停停在任务边界：
-// 关闭 stop 后不再认领，queued 行留给下次启动，在飞任务跑完且建议保留。
+// 关闭 stop 后停止认领，queued 行留给下次启动，在飞任务跑完且建议保留。
 func (s *Service) StopWorker() {
 	s.w.workerMu.Lock()
 	run := s.w.run
