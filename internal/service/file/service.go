@@ -22,7 +22,7 @@ type Service struct {
 	tagGroupRepo *repoTagGroup.Repository
 
 	// workspaceRoot is the directory stored file_path values are relative to;
-	// metaDir holds scan/diff state. Both are injected so the service never
+	// metaDir holds the scan checkpoint. Both are injected so the service never
 	// reads the process working directory at call time.
 	workspaceRoot string
 	metaDir       string
@@ -68,19 +68,19 @@ func (s *Service) ResolveAbsPath(storedPath string) string {
 	return filepath.Join(s.workspaceRoot, storedPath)
 }
 
-func (s *Service) loadExcludePatterns() ([]*regexp.Regexp, error) {
+func (s *Service) loadExcludePatterns() []*regexp.Regexp {
 	cfg, err := s.configSvc.Find("scan_exclude")
 	if err != nil {
 		log.Printf("[file] loadExcludePatterns: get config: %v", err)
-		return nil, nil
+		return nil
 	}
 	if cfg == nil {
-		return nil, nil
+		return nil
 	}
 	var patterns []string
 	if err := json.Unmarshal([]byte(cfg.ConfigValue), &patterns); err != nil {
 		log.Printf("[file] loadExcludePatterns: unmarshal: %v", err)
-		return nil, nil
+		return nil
 	}
 	var res []*regexp.Regexp
 	for _, p := range patterns {
@@ -91,7 +91,7 @@ func (s *Service) loadExcludePatterns() ([]*regexp.Regexp, error) {
 		}
 		res = append(res, r)
 	}
-	return res, nil
+	return res
 }
 
 func matchExclude(patterns []*regexp.Regexp, name string) bool {

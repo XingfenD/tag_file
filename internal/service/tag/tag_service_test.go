@@ -84,7 +84,7 @@ func TestUpdateTag_UnknownIsNotFound(t *testing.T) {
 	}
 }
 
-// 描述应当可以被清空；nil 表示本次不改描述。
+// 描述应当可以被清空；nil 表示本次不改描述，旧值必须原样保留。
 func TestUpdateTag_ClearsDescription(t *testing.T) {
 	a := app.New(testdb.New(t))
 	a.Category.AddCategory("类型", "")
@@ -93,16 +93,20 @@ func TestUpdateTag_ClearsDescription(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	kept, err := a.Tag.UpdateTag(tag.TagID, "", nil, nil)
+	if err != nil {
+		t.Fatalf("UpdateTag(nil desc): %v", err)
+	}
+	if kept.Description != "旧描述" {
+		t.Fatalf("Description = %q, want 旧描述 (nil must keep it)", kept.Description)
+	}
+
 	got, err := a.Tag.UpdateTag(tag.TagID, "", strPtr(""), nil)
 	if err != nil {
 		t.Fatalf("UpdateTag: %v", err)
 	}
 	if got.Description != "" {
 		t.Fatalf("Description = %q, want empty", got.Description)
-	}
-
-	if _, err := a.Tag.UpdateTag(tag.TagID, "", nil, nil); err != nil {
-		t.Fatalf("UpdateTag(nil desc): %v", err)
 	}
 }
 

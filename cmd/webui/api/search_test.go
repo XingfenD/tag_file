@@ -7,9 +7,8 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 )
 
-// TestHandleSearchReturnsTagDone pins the file DTO's完成标记: the search list is
-// rendered by the same row component as other file lists, which reads tag_done
-// to draw the status dot.
+// TestHandleSearchReturnsTagDone pins that the search response carries the
+// file's completion flag: clients render it without a second detail request.
 func TestHandleSearchReturnsTagDone(t *testing.T) {
 	r := newTestEngine(t)
 	mustCreate(t, testDB, &model.File{

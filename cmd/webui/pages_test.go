@@ -70,17 +70,13 @@ func TestNavRendersFromRegistry(t *testing.T) {
 		t.Fatal("rendered base has no .sidebar element")
 	}
 	navHrefs := map[string]string{}
-	navTitles := map[string]bool{}
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
 		if n.Type == html.ElementNode && n.Data == "a" {
-			var href, title string
+			var href string
 			for _, a := range n.Attr {
-				switch a.Key {
-				case "href":
+				if a.Key == "href" {
 					href = a.Val
-				case "title":
-					title = a.Val
 				}
 			}
 			if href != "" {
@@ -96,9 +92,6 @@ func TestNavRendersFromRegistry(t *testing.T) {
 				}
 				collect(n)
 				navHrefs[href] = strings.TrimSpace(text.String())
-			}
-			if title != "" {
-				navTitles[title] = true
 			}
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {

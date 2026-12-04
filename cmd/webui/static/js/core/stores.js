@@ -1,5 +1,5 @@
 /* Alpine.js Shared Stores (Toast / Confirm / Form Modal).
-   Loaded with defer before Alpine so alpine:init registers all stores first. */
+   Loaded before Alpine so alpine:init registers all stores first. */
 
 /* Toast 图标：sprite 里的描边图标，stroke 取 currentColor（即各类型的语义色）。
    常量字符串不掺任何用户输入，模板用 x-html 渲染是安全的。 */

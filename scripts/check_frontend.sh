@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 前端静态检查：JS 语法 + JS↔模板双向引用一致性 + partial 定义引用检查 + 运行时 vendor 资产。
 # 语法：node --check 逐文件（vendor 除外）。
-# 引用：模板引用的 /static/js/*.js 必须存在；static/js 下（vendor 除外）每个文件必须恰好被一个模板加载。
+# 引用：模板引用的 /static/js/*.js 必须存在；static/js 下（vendor 除外）每个文件必须至少被一个模板加载。
 #       partials 下每个 {{define}} 必须被其他模板调用。
 # 资源：vendor 下的运行时静态文件必须存在且非空。
 set -u

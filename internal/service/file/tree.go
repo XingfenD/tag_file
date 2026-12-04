@@ -121,7 +121,7 @@ func (s *Service) ExpandDir(dir string) (*DirContents, error) {
 		return nil, fmt.Errorf("读取目录失败: %w", err)
 	}
 
-	excludePatterns, _ := s.loadExcludePatterns()
+	excludePatterns := s.loadExcludePatterns()
 
 	var unindexed []UnindexedFile
 	for _, e := range entries {

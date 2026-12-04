@@ -99,20 +99,6 @@ func TestSetUnknownKeyPassthrough(t *testing.T) {
 	}
 }
 
-func TestUpdateValidatesKnownKey(t *testing.T) {
-	svc, db := newTestService(t)
-
-	if err := svc.Set("ai_max_frames", "10"); err != nil {
-		t.Fatalf("seed ai_max_frames: %v", err)
-	}
-	if err := svc.Update("ai_max_frames", "abc"); err == nil {
-		t.Fatalf("Update(ai_max_frames, abc) 应返回错误")
-	}
-	if got := rowValue(t, db, "ai_max_frames"); got != "10" {
-		t.Fatalf("非法 Update 后库值应仍为 10，实际为 %q", got)
-	}
-}
-
 func TestDeleteGuardsKnownKey(t *testing.T) {
 	svc, db := newTestService(t)
 

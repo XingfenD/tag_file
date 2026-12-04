@@ -160,22 +160,6 @@ func (s *Service) Delete(key string) error {
 	return s.configRepo.Delete(key)
 }
 
-func (s *Service) Update(key string, value string) error {
-	cfg, err := s.configRepo.Get(key)
-	if err != nil {
-		log.Printf("[config] Update: get: %v", err)
-		return fmt.Errorf("查询配置失败: %w", err)
-	}
-	if cfg == nil {
-		return fmt.Errorf("配置 '%s' 不存在", key)
-	}
-	if err := s.validateKnown(key, value); err != nil {
-		return err
-	}
-	cfg.ConfigValue = value
-	return s.configRepo.Update(cfg).SetValue(value).Exec()
-}
-
 // validateKnown checks a registered key's descriptor; unknown keys are unrestricted.
 func (s *Service) validateKnown(key string, value string) error {
 	d, ok := s.reg.Lookup(key)

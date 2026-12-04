@@ -35,8 +35,6 @@ var (
 	addr   string
 )
 
-// partialTemplates 是页面渲染共用的 partial 清单：main.go 与测试都读这一份，
-// 新增 partial 只改这里，两边不会各说各话。
 // partialTemplates is every file under templates/partials; main.go and the
 // template tests both read it, so a new partial needs no second registration.
 var partialTemplates = globPartials()

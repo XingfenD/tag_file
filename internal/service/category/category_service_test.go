@@ -60,12 +60,20 @@ func TestRemoveCategory_UnknownIsNotFound(t *testing.T) {
 	}
 }
 
-// 描述应当可以被清空：传空串而不是「不传」时写入空值。
+// 描述应当可以被清空：传空串写入空值；nil 表示不改，旧值必须保留。
 func TestUpdateCategory_ClearsDescription(t *testing.T) {
 	a := app.New(testdb.New(t))
 	cat, err := a.Category.AddCategory("类型", "旧描述")
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	kept, err := a.Category.UpdateCategory(cat.CategoryID, "", nil)
+	if err != nil {
+		t.Fatalf("UpdateCategory(nil desc): %v", err)
+	}
+	if kept.Description != "旧描述" {
+		t.Fatalf("Description = %q, want 旧描述 (nil must keep it)", kept.Description)
 	}
 
 	got, err := a.Category.UpdateCategory(cat.CategoryID, "", strPtr(""))

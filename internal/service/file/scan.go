@@ -36,13 +36,7 @@ type DiffResult struct {
 	FilesFound     int
 	FilesUnindexed int
 	Unindexed      []string
-	AllFiles       []DiffFileEntry
 	Errors         []string
-}
-
-type DiffFileEntry struct {
-	Path    string
-	Indexed bool
 }
 
 func (s *Service) buildFileModel(fullPath string, base string, info fs.FileInfo) (*model.File, string, error) {
@@ -115,7 +109,7 @@ func (s *Service) ScanDirectoryOptions(dir string, full bool) (*ScanResult, erro
 	result := &ScanResult{Root: root}
 	var newFiles []model.File
 
-	excludePatterns, _ := s.loadExcludePatterns()
+	excludePatterns := s.loadExcludePatterns()
 
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {

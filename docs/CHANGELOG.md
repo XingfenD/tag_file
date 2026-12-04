@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.0.4] - 2026-12-04
+
+### Changed / 变更
+
+- Unused config, file and tag repository operations are gone, the scan-exclude loader dropped its always-nil error, and the tiny-image hash and description-preservation tests now fail when the guard they name is removed.
+- 删除无调用的配置/文件/标签仓储操作，扫描排除项加载去掉永远为 nil 的 error，极小图哈希与描述保留测试在移除对应防护时会真正失败。
+
 ## [1.0.3] - 2026-12-04
 
 ### Fixed / 修复

@@ -24,7 +24,7 @@ func (s *Service) SuggestDirs(limit int) ([]string, error) {
 		return nil, fmt.Errorf("读取目录失败: 未配置工作目录")
 	}
 
-	excludePatterns, _ := s.loadExcludePatterns()
+	excludePatterns := s.loadExcludePatterns()
 	dirs := make([]string, 0, limit)
 	err := filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {

@@ -40,11 +40,6 @@ func (op *FindOperation) ByName(name string) *FindOperation {
 	return op
 }
 
-func (op *FindOperation) ByCategory(catID uint) *FindOperation {
-	op.catID = &catID
-	return op
-}
-
 func (op *FindOperation) Preload(rel string) *FindOperation {
 	op.preload = append(op.preload, rel)
 	return op

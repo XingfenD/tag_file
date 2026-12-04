@@ -261,7 +261,7 @@ func (r *Repository) CountFiles() (total, done int64, err error) {
 	return row.Total, row.Done, err
 }
 
-// FindIDsByPaths resolves a batch of paths to their file ids in one query.
+// FindIDsByPaths resolves a batch of paths to their file ids in chunks of 500.
 // Paths that are not indexed simply do not appear in the result.
 func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {
 	index := make(map[string]uint, len(paths))

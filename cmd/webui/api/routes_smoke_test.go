@@ -49,7 +49,6 @@ func TestAllRoutes_RespondWithEnvelope(t *testing.T) {
 		{"GET", "/api/files/expand?dir=.", "", false},
 		{"GET", "/api/files/random", "", false},
 		{"GET", "/api/files/detail/" + f.Path, "", false},
-		{"GET", "/api/files/groups/" + f.Path, "", false},
 		{"POST", "/api/files/done", "file_path=" + f.Path + "&done=true", false},
 		{"POST", "/api/files/tag", fmt.Sprintf("file_path=%s&tag_id=%d", f.Path, f.TagID), false},
 		{"PUT", "/api/files/tag", fmt.Sprintf("id=%d&value=v1", assoc.ID), false},

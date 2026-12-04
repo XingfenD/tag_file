@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.10] - 2026-12-04
+
+### Changed / 变更
+
+- The orphan tag-group JSON route and its tests are gone, and comments about command items, store load order and the search completion flag now match the code.
+- 删除无调用的标签组 JSON 路由及其测试，命令面板、store 加载顺序与搜索完成标记的注释改为与代码一致。
+
 ## [6.7.9] - 2026-12-04
 
 ### Fixed / 修复

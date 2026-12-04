@@ -23,7 +23,7 @@ func (s *Service) DiffUnindexed(dir string, recursive bool) (*DiffResult, error)
 
 	result := &DiffResult{Root: root}
 
-	excludePatterns, _ := s.loadExcludePatterns()
+	excludePatterns := s.loadExcludePatterns()
 
 	walkFn := func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -48,7 +48,6 @@ func (s *Service) DiffUnindexed(dir string, recursive bool) (*DiffResult, error)
 			return nil
 		}
 		isIndexed := indexed[relPath]
-		result.AllFiles = append(result.AllFiles, DiffFileEntry{Path: relPath, Indexed: isIndexed})
 		if !isIndexed {
 			result.Unindexed = append(result.Unindexed, relPath)
 			result.FilesUnindexed++

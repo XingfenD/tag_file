@@ -48,8 +48,8 @@ type options struct {
 }
 
 // WithWorkspace makes the graph work against an explicit workspace instead of
-// the process working directory: stored paths resolve there, and scan/diff
-// state lives in metaDir (the .tagfile directory by default).
+// the process working directory: stored paths resolve there, and the scan
+// checkpoint lives in metaDir (the .tagfile directory by default).
 func WithWorkspace(workspaceRoot, metaDir string) Option {
 	return func(o *options) {
 		o.workspaceRoot = workspaceRoot
