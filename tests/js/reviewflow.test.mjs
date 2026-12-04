@@ -47,7 +47,7 @@ test('setSugFilter resets page, clears selection and fetches with match param', 
 
   assert.equal(obj.sugPage, 1);
   assert.deepEqual(Array.from(obj.selected), []);
-  assert.equal(urls[0], '/api/ai/suggestions?group_by=file&page=1&match=reuse');
+  assert.equal(urls[0], '/api/ai/suggestions?page=1&match=reuse');
 });
 
 test('setSugFilter clears the previous page before the new response lands', () => {
@@ -179,7 +179,7 @@ test('grouped suggestion load flattens groups, drops empty groups and prunes sta
 
   await obj.loadSuggestions(false);
 
-  assert.equal(urls[0], '/api/ai/suggestions?group_by=file&page=1');
+  assert.equal(urls[0], '/api/ai/suggestions?page=1');
   assert.deepEqual(Array.from(obj.sugGroups, (g) => g.file_id), [1, 2, 3]);
   assert.deepEqual(Array.from(obj.suggestions, (s) => s.suggestion_id), [1, 2]);
   assert.deepEqual(Array.from(obj.visibleGroups(), (g) => g.file_id), [1, 2]); // 空组不渲染

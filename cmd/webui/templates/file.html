@@ -8,7 +8,6 @@
         <h3 class="card-title">文件列表</h3>
         <div class="segmented" id="tree-filter">
             <button type="button" :class="{active: treeFilter === 'all'}" @click="setTreeFilter('all')">全部</button>
-            <button type="button" :class="{active: treeFilter === 'unindexed'}" @click="setTreeFilter('unindexed')">未索引</button>
             <button type="button" :class="{active: treeFilter === 'indexed'}" @click="setTreeFilter('indexed')">已索引</button>
             <button type="button" :class="{active: treeFilter === 'ai'}" @click="setTreeFilter('ai')">AI 状态</button>
         </div>

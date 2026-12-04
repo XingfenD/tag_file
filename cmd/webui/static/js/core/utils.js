@@ -299,10 +299,10 @@ function rangeIds(ids, from, to) {
   return ids.slice(a, b + 1);
 }
 
-/* 文件树快捷过滤：all / unindexed / indexed / ai（有 AI 状态的已索引文件）。 */
+/* 文件树快捷过滤：indexed（已入库文件）/ ai（有 AI 状态的已索引文件），
+   其余一律放行。懒展开的未索引行不经此过滤，恒显示。 */
 function treeNodeMatches(n, filter) {
   if (!n) return false;
-  if (filter === 'unindexed') return !n.indexed;
   if (filter === 'indexed') return !!n.indexed;
   if (filter === 'ai') return !!n.indexed && !!n.ai_status;
   return true;
@@ -415,12 +415,9 @@ async function loadPaged(self, spec, silent) {
     if (spec.errKey) self[spec.errKey] = '';
     if (spec.clamp !== false) {
       var last = clampToLastPage(d.pagination, self[pageKey]);
-      if (last) {
-        /* 服务端 loadPaged 已按夹回的页码补齐行数据；这里同步本地页号
-           再取一次，覆盖翻页与删除并发时状态页号落在响应之外的窗口。 */
-        self[pageKey] = last;
-        return await loadPaged(self, spec, silent);
-      }
+      /* 后端 loadPaged 越界时已按夹回的页码读回数据，响应里的 rows 就是
+         末页内容；这里只把本地页号对齐，不再重发请求。 */
+      if (last) self[pageKey] = last;
     }
     var items = d[dataKey] || [];
     var pagination = d.pagination || {};

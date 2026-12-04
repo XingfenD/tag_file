@@ -184,8 +184,9 @@ document.addEventListener('alpine:init', function() {
         if (!data.detail) return { err: '' };
         var d = data.detail;
         if (silent && detailStamp(d) === this.detailStamp) return { unchanged: true };
+        /* 后端已按夹回的页码返回末页行数据，这里只对齐本地页号。 */
         var last = clampToLastPage(d.pagination, this.currentPage);
-        if (last) { this.currentPage = last; return this.fetchDetail(opts); }
+        if (last) this.currentPage = last;
         this.applyDetail(d);
         return { detail: d };
       },

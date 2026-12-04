@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.11.0] - 2026-12-04
+
+### Changed / 变更
+
+- The file tree drops the dead 「未索引」 filter (the DB-built tree never yields unindexed leaves), out-of-range page responses are consumed directly without a second request, and the review list stops sending the ignored `group_by` parameter.
+- 文件列表移除点了只会清空的「未索引」筛选（数据库建树里不存在未索引叶子）；翻页越界直接用后端已夹回的末页数据，不再二次请求；审核列表不再发送后端忽略的 `group_by` 参数。
+
 ## [6.10.0] - 2026-12-04
 
 ### Fixed / 修复

@@ -16,13 +16,12 @@ test('clampToLastPage returns last page only when out of range', () => {
   assert.equal(s.clampToLastPage({}, 1), null);
 });
 
-test('loadPaged re-fetches the last page when the requested one fell off', async () => {
+test('loadPaged clamps the local page onto the backend answer without refetching', async () => {
   const urls = [];
   const s = loadCore(['utils.js'], {
     API: {
       get: async (u) => {
         urls.push(u);
-        if (urls.length === 1) return { ok: true, items: [], pagination: { page: 2, total_pages: 2 } };
         return { ok: true, items: ['尾巴行'], pagination: { page: 2, total_pages: 2 } };
       },
       onError: () => {},
@@ -30,8 +29,8 @@ test('loadPaged re-fetches the last page when the requested one fell off', async
   });
   const self = { page: 3, items: [], pagination: {}, loading: false };
   await s.loadPaged(self, { url: '/api/x' }, false);
-  assert.equal(urls.length, 2);
-  assert.equal(urlParts(urls[1]).get('page'), '2');
+  assert.equal(urls.length, 1);
+  assert.equal(urlParts(urls[0]).get('page'), '3');
   assert.deepEqual(self.items, ['尾巴行']);
   assert.equal(self.page, 2);
 });

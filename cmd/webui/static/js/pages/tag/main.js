@@ -262,6 +262,9 @@ document.addEventListener('alpine:init', function() {
       switchView: function(view) {
         this.view = view;
         this.page = 1;
+        /* 平铺视图不渲染树；留着旧树会让 loadValues 把上一版全库 id 发给
+           values/batch。回到树视图时 refresh 会整棵重载。 */
+        if (view !== 'tree') this.tree = [];
         this.refresh();
       },
 

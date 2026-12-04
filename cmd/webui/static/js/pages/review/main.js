@@ -15,7 +15,7 @@ document.addEventListener('alpine:init', function() {
     },
     suggestions: {
       fetch: function(s) {
-        var url = '/api/ai/suggestions?group_by=file&page=' + s.sugPage;
+        var url = '/api/ai/suggestions?page=' + s.sugPage;
         if (s.sugFilter === 'reuse' || s.sugFilter === 'new') url += '&match=' + s.sugFilter;
         return API.get(url);
       },
