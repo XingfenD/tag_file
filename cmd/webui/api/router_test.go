@@ -28,11 +28,7 @@ func newTestEngine(t *testing.T) *gin.Engine {
 func newTestEngineWithBlocks(t *testing.T, blocks ...configschema.ConfigBlockDescriptor) *gin.Engine {
 	t.Helper()
 	testDB = testdb.New(t)
-	a := app.New(testDB)
-	for _, b := range blocks {
-		a.Registry.RegisterBlock(b)
-	}
-	return newEngine(a)
+	return newEngine(app.New(testDB, app.WithSchemaBlocks(blocks...)))
 }
 
 func newEngine(a *app.App) *gin.Engine {

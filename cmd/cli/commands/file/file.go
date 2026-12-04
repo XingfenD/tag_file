@@ -3,7 +3,7 @@ package file
 import (
 	"fmt"
 	"os"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/XingfenD/tag_file/cmd/cli/commands/util"
@@ -233,12 +233,11 @@ func NewCmd(a *app.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if indexed {
-				fmt.Printf("已索引: %s\n", args[0])
-				return nil
+			if !indexed {
+				fmt.Printf("未索引: %s\n", args[0])
+				os.Exit(1)
 			}
-			fmt.Printf("未索引: %s\n", args[0])
-			os.Exit(1)
+			fmt.Printf("已索引: %s\n", args[0])
 			return nil
 		},
 	}
@@ -466,8 +465,8 @@ func printTree(result *svcfile.DiffResult) {
 		}
 		cur.count++
 	}
-	var walk func(n *dirNode, prefix string, isLast bool, showRoot bool)
-	walk = func(n *dirNode, prefix string, isLast bool, showRoot bool) {
+	var walk func(n *dirNode, prefix string, showRoot bool)
+	walk = func(n *dirNode, prefix string, showRoot bool) {
 		if showRoot {
 			fmt.Printf("%s\n", n.path)
 		}
@@ -475,7 +474,7 @@ func printTree(result *svcfile.DiffResult) {
 		for k := range n.subs {
 			keys = append(keys, k)
 		}
-		sort.Strings(keys)
+		slices.Sort(keys)
 		for i, k := range keys {
 			child := n.subs[k]
 			last := i == len(keys)-1
@@ -489,12 +488,12 @@ func printTree(result *svcfile.DiffResult) {
 				fmt.Printf("%s%s%s\n", prefix, branch, k)
 			} else {
 				fmt.Printf("%s%s%s/ (%d)\n", prefix, branch, k, child.count)
-				walk(child, prefix+nextPrefix, last, false)
+				walk(child, prefix+nextPrefix, false)
 			}
 		}
 	}
 	if len(root.subs) == 0 {
 		return
 	}
-	walk(root, "", true, true)
+	walk(root, "", true)
 }

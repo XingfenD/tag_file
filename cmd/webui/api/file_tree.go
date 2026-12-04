@@ -28,7 +28,6 @@ type DirEntry struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
 	Size int64  `json:"size"`
-	Type string `json:"type"`
 }
 
 // computeDirStats fills TagCnt (subtree tag count), FileCount (every file in
@@ -130,7 +129,8 @@ func (rt *Router) HandleListDirs(c *gin.Context) {
 }
 
 // HandleExpandDir responds to GET /api/files/expand?dir=xxx.
-// Returns indexed and unindexed files in a directory (single-level read).
+// Returns the unindexed files in a directory (single-level read); the tree
+// already renders indexed rows from the full listing.
 func (rt *Router) HandleExpandDir(c *gin.Context) {
 	dir := c.Query("dir")
 	if dir == "" {
@@ -143,37 +143,16 @@ func (rt *Router) HandleExpandDir(c *gin.Context) {
 		return
 	}
 
-	// One batched read for the whole listing; FileStatuses costs nothing when
-	// the directory holds no indexed file.
-	ids := make([]uint, 0, len(contents.Indexed))
-	for _, f := range contents.Indexed {
-		ids = append(ids, f.FileID)
-	}
-	aiStatus, err := rt.AISvc.FileStatuses(ids)
-	if err != nil {
-		respondServiceErr(c, err)
-		return
-	}
-
-	indexed := make([]FileItem, 0, len(contents.Indexed))
-	for _, f := range contents.Indexed {
-		item := fileItemOf(f)
-		item.AIStatus = aiStatus[f.FileID]
-		indexed = append(indexed, item)
-	}
-
 	unindexed := make([]DirEntry, 0, len(contents.Unindexed))
 	for _, u := range contents.Unindexed {
 		unindexed = append(unindexed, DirEntry{
 			Name: u.Name,
 			Path: u.Path,
 			Size: u.Size,
-			Type: u.Type,
 		})
 	}
 
 	respondOK(c, "ok", map[string]any{
-		"indexed":   indexed,
 		"unindexed": unindexed,
 	})
 }

@@ -34,8 +34,8 @@
             <thead><tr><th>组名</th><th>标签数</th><th>类型</th><th class="col-w-80">操作</th></tr></thead>
             <tbody>
                 <template x-for="g in groups" :key="g.id">
-                    <tr :id="'g-' + g.id">
-                        <td class="g-name fw-500" data-label="组名">
+                    <tr>
+                        <td class="fw-500" data-label="组名">
                             {{template "inlineEditCell" (dict "Value" "g.name" "OnSave" "(v) => renameGroup(g, v)")}}
                             <span class="badge badge-red ml-sm" x-show="g.is_default">默认</span>
                         </td>

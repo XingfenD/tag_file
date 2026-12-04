@@ -62,9 +62,8 @@ func (r *Repository) DeleteGroup(groupID uint) error {
 
 // DefaultGroupPair maps file_id -> default group.
 type DefaultGroupPair struct {
-	FileID    uint
-	GroupID   uint
-	GroupName string
+	FileID  uint
+	GroupID uint
 }
 
 // FindDefaultGroupsBatch loads default groups for multiple files in a single query.
@@ -74,7 +73,7 @@ func (r *Repository) FindDefaultGroupsBatch(fileIDs []uint) ([]DefaultGroupPair,
 	}
 	var rows []DefaultGroupPair
 	err := r.db.Table("tag_groups").
-		Select("file_id, group_id, group_name").
+		Select("file_id, group_id").
 		Where("file_id IN (?) AND is_default = ?", fileIDs, true).
 		Find(&rows).Error
 	return rows, err

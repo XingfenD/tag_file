@@ -196,7 +196,7 @@
                                     </template>
                                     {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Hint" "在上方搜索并添加标签" "Show" "(!detail.tags || detail.tags.length === 0)")}}
                                     <template x-for="t in detail.tags" :key="t.id">
-                                        <div class="ft-row" :id="'ft-' + t.id">
+                                        <div class="ft-row">
                                             <div class="ft-row-main">
                                                 <span class="ft-path" x-text="t.tag_path"></span>
                                                 <button type="button" class="ft-remove" title="删除标签" @click="removeFileTag(t)">{{template "icon" (dict "Name" "close")}}</button>

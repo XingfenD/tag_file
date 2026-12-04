@@ -7,8 +7,6 @@ type Tag struct {
 	TagName     string      `gorm:"column:tag_name;size:100;not null;index" json:"tag_name"`
 	Description string      `gorm:"column:description;type:text" json:"description"`
 	Category    TagCategory `gorm:"foreignKey:CategoryID;references:CategoryID" json:"category"`
-	Parent      *Tag        `gorm:"foreignKey:ParentID;references:TagID" json:"parent,omitempty"`
-	Children    []Tag       `gorm:"foreignKey:ParentID" json:"children,omitempty"`
 }
 
 func (Tag) TableName() string {

@@ -39,7 +39,7 @@ func TestListAISuggestionsGroupsByFile(t *testing.T) {
 	seedSuggestion(t, b.FileID, 1, "pending", "b2")
 	seedSuggestion(t, 999, 1, "pending", "ghost")
 
-	code, out := doRequest(t, r, "GET", "/api/ai/suggestions?group_by=file", "")
+	code, out := doRequest(t, r, "GET", "/api/ai/suggestions", "")
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
@@ -60,21 +60,12 @@ func TestListAISuggestionsGroupsByFile(t *testing.T) {
 		t.Fatalf("ghost file_path = %q, want empty", ghost["file_path"])
 	}
 	pg := out["pagination"].(map[string]any)
-	if pg["total"] != float64(4) || pg["page_size"] != float64(10) {
-		t.Fatalf("pagination = %v, want total 4 page_size 10", pg)
-	}
-
-	// 平铺模式必须保持兼容：items 仍在，groups 不出现。
-	_, flat := doRequest(t, r, "GET", "/api/ai/suggestions?status=pending", "")
-	if _, grouped := flat["groups"]; grouped {
-		t.Fatalf("flat response unexpectedly has groups: %v", flat)
-	}
-	if items, ok := flat["items"].([]any); !ok || len(items) != 4 {
-		t.Fatalf("flat items = %v, want 4 pending rows", flat["items"])
+	if pg["total"] != float64(4) {
+		t.Fatalf("pagination = %v, want total 4", pg)
 	}
 
 	// 空页也必须是数组，前端才能稳定判断 groups.length。
-	_, empty := doRequest(t, r, "GET", "/api/ai/suggestions?group_by=file&status=rejected", "")
+	_, empty := doRequest(t, r, "GET", "/api/ai/suggestions?status=rejected", "")
 	if groups, ok := empty["groups"].([]any); !ok || len(groups) != 0 {
 		t.Fatalf("empty groups = %v, want []", empty["groups"])
 	}
@@ -99,7 +90,7 @@ func TestListAISuggestionsFiltersByMatch(t *testing.T) {
 
 	assertGroups := func(query string, wantFiles []model.File, wantTotal float64) {
 		t.Helper()
-		code, out := doRequest(t, r, "GET", "/api/ai/suggestions?group_by=file&"+query, "")
+		code, out := doRequest(t, r, "GET", "/api/ai/suggestions?"+query, "")
 		if code != 200 || out["ok"] != true {
 			t.Fatalf("%s: got %d %v", query, code, out)
 		}
@@ -123,14 +114,9 @@ func TestListAISuggestionsFiltersByMatch(t *testing.T) {
 	assertGroups("match=new", []model.File{d, e}, 2)
 	assertGroups("match=all", []model.File{c, d, e}, 4)
 
-	code, out := doRequest(t, r, "GET", "/api/ai/suggestions?group_by=file&match=bogus", "")
+	code, out := doRequest(t, r, "GET", "/api/ai/suggestions?match=bogus", "")
 	if code != 400 || out["ok"] != false {
 		t.Fatalf("invalid match: got %d %v, want 400 ok=false", code, out)
-	}
-
-	_, flat := doRequest(t, r, "GET", "/api/ai/suggestions?match=reuse", "")
-	if items, ok := flat["items"].([]any); !ok || len(items) != 2 {
-		t.Fatalf("flat reuse items = %v, want 2 matched rows", flat["items"])
 	}
 }
 
@@ -143,7 +129,7 @@ func TestListAISuggestionsPagesBySuggestionBudget(t *testing.T) {
 		files = append(files, f)
 	}
 
-	_, p1 := doRequest(t, r, "GET", "/api/ai/suggestions?group_by=file&page=1", "")
+	_, p1 := doRequest(t, r, "GET", "/api/ai/suggestions?page=1", "")
 	groups1 := p1["groups"].([]any)
 	pg1 := p1["pagination"].(map[string]any)
 	if len(groups1) != 10 || pg1["total"] != float64(11) || pg1["total_pages"] != float64(2) || pg1["has_next"] != true {
@@ -156,7 +142,7 @@ func TestListAISuggestionsPagesBySuggestionBudget(t *testing.T) {
 		}
 	}
 
-	_, p2 := doRequest(t, r, "GET", "/api/ai/suggestions?group_by=file&page=2", "")
+	_, p2 := doRequest(t, r, "GET", "/api/ai/suggestions?page=2", "")
 	groups2 := p2["groups"].([]any)
 	pg2 := p2["pagination"].(map[string]any)
 	if len(groups2) != 1 || pg2["has_prev"] != true {
@@ -198,11 +184,11 @@ func TestListAISuggestionsKeepsFilesWhole(t *testing.T) {
 		{files[3], 1},
 	}
 	for i, want := range wantPerPage {
-		_, out := doRequest(t, r, "GET", fmt.Sprintf("/api/ai/suggestions?group_by=file&page=%d", i+1), "")
+		_, out := doRequest(t, r, "GET", fmt.Sprintf("/api/ai/suggestions?page=%d", i+1), "")
 		groups := out["groups"].([]any)
 		pg := out["pagination"].(map[string]any)
-		if pg["total"] != float64(25) || pg["total_pages"] != float64(4) || pg["page_size"] != float64(10) {
-			t.Fatalf("page %d pagination = %v; want total 25, 4 pages, size 10", i+1, pg)
+		if pg["total"] != float64(25) || pg["total_pages"] != float64(4) {
+			t.Fatalf("page %d pagination = %v; want total 25, 4 pages", i+1, pg)
 		}
 		if len(groups) != 1 {
 			t.Fatalf("page %d groups = %d, want 1 whole file", i+1, len(groups))
@@ -215,7 +201,7 @@ func TestListAISuggestionsKeepsFilesWhole(t *testing.T) {
 	}
 
 	// 越界页夹回最后一页，不返回空组。
-	_, out := doRequest(t, r, "GET", "/api/ai/suggestions?group_by=file&page=99", "")
+	_, out := doRequest(t, r, "GET", "/api/ai/suggestions?page=99", "")
 	pg := out["pagination"].(map[string]any)
 	groups := out["groups"].([]any)
 	if pg["page"] != float64(4) || len(groups) != 1 {

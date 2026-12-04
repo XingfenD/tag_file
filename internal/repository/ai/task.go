@@ -28,7 +28,6 @@ func (r *Repository) FindTask(id uint) (*model.AITask, error) {
 type TaskListOperation struct {
 	repo   *Repository
 	status string
-	fileID uint
 	offset int
 	limit  int
 }
@@ -39,11 +38,6 @@ func (r *Repository) ListTasks() *TaskListOperation {
 
 func (op *TaskListOperation) ByStatus(status string) *TaskListOperation {
 	op.status = status
-	return op
-}
-
-func (op *TaskListOperation) ByFileID(fileID uint) *TaskListOperation {
-	op.fileID = fileID
 	return op
 }
 
@@ -64,9 +58,6 @@ func (op *TaskListOperation) Exec() ([]model.AITask, int64, error) {
 	if op.status != "" {
 		cq = cq.Where("status = ?", op.status)
 	}
-	if op.fileID > 0 {
-		cq = cq.Where("file_id = ?", op.fileID)
-	}
 	var total int64
 	if err := cq.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -75,9 +66,6 @@ func (op *TaskListOperation) Exec() ([]model.AITask, int64, error) {
 	q := op.repo.db.Model(&model.AITask{})
 	if op.status != "" {
 		q = q.Where("status = ?", op.status)
-	}
-	if op.fileID > 0 {
-		q = q.Where("file_id = ?", op.fileID)
 	}
 	q = q.Order("task_id")
 	if op.limit > 0 {

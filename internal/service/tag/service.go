@@ -219,18 +219,14 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, 
 	}
 
 	if newName != "" || parentChanged {
-		checkName := tag.TagName
-		if newName != "" {
-			checkName = newName
-		}
-		existing, err := s.tagRepo.Find().ByParentAndName(tag.ParentID, checkName).All()
+		existing, err := s.tagRepo.Find().ByParentAndName(tag.ParentID, tag.TagName).All()
 		if err != nil {
 			log.Printf("[tag] UpdateTag: check dup: %v", err)
 			return nil, fmt.Errorf("查询标签失败: %w", err)
 		}
 		for _, t := range existing {
 			if t.TagID != tagID {
-				return nil, serr.Conflictf("标签 '%s' 在此层级已存在", checkName)
+				return nil, serr.Conflictf("标签 '%s' 在此层级已存在", tag.TagName)
 			}
 		}
 	}

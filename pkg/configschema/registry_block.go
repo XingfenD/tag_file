@@ -3,14 +3,11 @@ package configschema
 import (
 	"fmt"
 	"sort"
-	"sync"
 )
 
-// Registry holds config blocks for one composition root. It is explicit: callers
-// pass it to the services that read the schema, so block registration does not
-// depend on package init order.
+// Registry holds config blocks for one composition root. It is built once by
+// NewRegistry and read-only afterwards, so concurrent readers need no lock.
 type Registry struct {
-	mu     sync.Mutex
 	blocks map[string]ConfigBlockDescriptor
 	fields map[string]*InputBoxDescriptor
 }
@@ -21,21 +18,15 @@ func NewRegistry(blocks ...ConfigBlockDescriptor) *Registry {
 		fields: map[string]*InputBoxDescriptor{},
 	}
 	for _, b := range blocks {
-		r.RegisterBlock(b)
+		r.registerBlock(b)
 	}
 	return r
 }
 
-// RegisterBlock registers one block and self-checks every descriptor. Duplicate
+// registerBlock registers one block and self-checks every descriptor. Duplicate
 // ids, duplicate keys, invalid descriptors and invalid defaults are code errors,
 // so they panic at composition time rather than silently overwrite at runtime.
-func (r *Registry) RegisterBlock(b ConfigBlockDescriptor) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.registerLocked(b)
-}
-
-func (r *Registry) registerLocked(b ConfigBlockDescriptor) {
+func (r *Registry) registerBlock(b ConfigBlockDescriptor) {
 	if _, ok := r.blocks[b.ID]; ok {
 		panic(fmt.Sprintf("schema: 配置块 %q 重复注册", b.ID))
 	}
@@ -81,8 +72,6 @@ func (r *Registry) registerLocked(b ConfigBlockDescriptor) {
 // Lookup finds a descriptor by config key. The pointer is owned by the registry;
 // callers must treat it as read-only.
 func (r *Registry) Lookup(key string) (*InputBoxDescriptor, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	d, ok := r.fields[key]
 	return d, ok
 }
@@ -90,9 +79,6 @@ func (r *Registry) Lookup(key string) (*InputBoxDescriptor, bool) {
 // Blocks returns every block ordered by Order, then ID; descriptors inside a
 // block keep declaration order, which is the settings page layout order.
 func (r *Registry) Blocks() []ConfigBlockDescriptor {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
 	blocks := make([]ConfigBlockDescriptor, 0, len(r.blocks))
 	for _, b := range r.blocks {
 		blocks = append(blocks, copyBlock(b))
@@ -108,9 +94,6 @@ func (r *Registry) Blocks() []ConfigBlockDescriptor {
 
 // BlockOf returns a copy of one block, or nil when unknown.
 func (r *Registry) BlockOf(id string) *ConfigBlockDescriptor {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
 	b, ok := r.blocks[id]
 	if !ok {
 		return nil
@@ -121,9 +104,6 @@ func (r *Registry) BlockOf(id string) *ConfigBlockDescriptor {
 
 // All returns every descriptor ordered by key, for seeding.
 func (r *Registry) All() []*InputBoxDescriptor {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
 	boxes := make([]*InputBoxDescriptor, 0, len(r.fields))
 	for _, d := range r.fields {
 		boxes = append(boxes, d)

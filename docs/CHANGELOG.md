@@ -2,6 +2,18 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.0.9] - 2026-12-04
+
+### Removed / 删除
+
+- Dropped unreachable code paths: task listing `ByFileID`, `Tag.Parent`/`Tag.Children` GORM associations, `DefaultGroupPair.GroupName`, the never-set `vlm` HTTP client, the exported `Registry.RegisterBlock` (and its mutex, since registries are built once), and the unused `ai.Service.ListSuggestions`.
+- 删除不可达代码：任务列表 `ByFileID`、`Tag.Parent`/`Tag.Children` GORM 关联、`DefaultGroupPair.GroupName`、从未被赋值的 `vlm` HTTP 客户端、导出的 `Registry.RegisterBlock`（注册表只在装配期构建，连带去锁），以及无调用方的 `ai.Service.ListSuggestions`。
+
+### Changed / 变更
+
+- Fixture schema blocks now reach a registry through `app.WithSchemaBlocks` at construction, `UpdateTag` drops its no-op name re-check, and the CLI drops the dead `isLast` parameter and post-exit return.
+- 测试夹具配置块改为经 `app.WithSchemaBlocks` 在装配期注入，`UpdateTag` 去掉空操作的重复名检查，CLI 移除无用的 `isLast` 参数与退出后的死返回值。
+
 ## [1.0.8] - 2026-12-04
 
 ### Fixed / 修复

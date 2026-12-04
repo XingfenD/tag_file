@@ -2,6 +2,18 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.15] - 2026-12-04
+
+### Removed / 删除
+
+- The suggestions endpoint always answers with file groups (the flat `items` branch had no caller), the expand API drops its unread `indexed` payload and `type` field, `Pagination` loses its unread `page_size`/`start`/`end`, and dead modal field branches, template id/class hooks and config CSS selectors are gone.
+- 建议接口固定按文件分组返回（平铺 `items` 分支无调用方）；目录展开接口去掉无人读取的 `indexed` 与 `type`；`Pagination` 删除无人消费的 `page_size`/`start`/`end`；清理模态框死分支、模板死钩子与配置页死 CSS。
+
+### Changed / 变更
+
+- `RegisterBlock` is no longer part of the schema registry API, so WebUI tests inject fixture blocks via `app.WithSchemaBlocks`.
+- 配置注册表不再导出 `RegisterBlock`，WebUI 测试改经 `app.WithSchemaBlocks` 注入夹具配置块。
+
 ## [6.7.14] - 2026-12-04
 
 ### Fixed / 修复

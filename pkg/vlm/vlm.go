@@ -118,7 +118,6 @@ func (e *OpError) Unwrap() error { return e.Err }
 type clientConfig struct {
 	timeout          time.Duration
 	maxTokens        int
-	httpClient       *http.Client
 	jsonMode         JSONMode
 	anthropicVersion string
 }
@@ -143,11 +142,6 @@ func newClientConfig(opts []Option) clientConfig {
 		if opt != nil {
 			opt(&cfg)
 		}
-	}
-	if cfg.httpClient == nil {
-		// The per-call context carries the deadline; a client-level timeout
-		// would be a second, racing source of truth.
-		cfg.httpClient = &http.Client{}
 	}
 	return cfg
 }
@@ -186,7 +180,7 @@ func completeJSON(ctx context.Context, cfg clientConfig, baseURL, model, path st
 	ctx, cancel := context.WithTimeout(ctx, cfg.timeout)
 	defer cancel()
 
-	data, err := postJSON(ctx, cfg.httpClient, baseURL+path, body, headers, provider)
+	data, err := postJSON(ctx, baseURL+path, body, headers, provider)
 	if err != nil {
 		return err
 	}
@@ -195,8 +189,9 @@ func completeJSON(ctx context.Context, cfg clientConfig, baseURL, model, path st
 
 // postJSON sends one JSON POST and returns the body of a 2xx answer.
 // Content-Type is set here; headers carries provider-specific extras (auth).
-// The caller wraps ctx with its own deadline before calling.
-func postJSON(ctx context.Context, httpClient *http.Client, url string, body []byte, headers map[string]string, provider string) ([]byte, error) {
+// The caller wraps ctx with its own deadline before calling; the default
+// client has no timeout of its own, so ctx stays the single deadline source.
+func postJSON(ctx context.Context, url string, body []byte, headers map[string]string, provider string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, &OpError{Provider: provider, Op: OpCreate, Err: err}
@@ -205,7 +200,7 @@ func postJSON(ctx context.Context, httpClient *http.Client, url string, body []b
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := httpClient.Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, &OpError{Provider: provider, Op: OpSend, Err: err}
 	}

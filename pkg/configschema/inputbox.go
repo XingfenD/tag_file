@@ -82,7 +82,7 @@ func (d *InputBoxDescriptor) IsSecret() bool {
 		d.Constraint.StringConstraint.Secret
 }
 
-// validateDescriptor 检查描述符自身是否合法（先于值校验），供 RegisterBlock 启动期自检。
+// validateDescriptor 检查描述符自身是否合法（先于值校验），供注册期自检。
 func validateDescriptor(d InputBoxDescriptor) error {
 	switch d.ValueType {
 	case ValueInt, ValueString:

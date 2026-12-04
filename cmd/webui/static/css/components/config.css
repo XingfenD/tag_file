@@ -114,16 +114,10 @@
   .config-field-control input[type="text"],
   .config-field-control input[type="password"],
   .config-field-control input[type="number"],
-  .config-field-control textarea,
   .config-field-control .select-menu {
     width: 100%;
   }
-  .config-field-control input[type="checkbox"] {
-    /* 尺寸/指针样式已入 forms.css 全局规则；这里只留控制列的对位 margin */
-    margin-top: 8px;
-  }
   .config-field-invalid input,
-  .config-field-invalid textarea,
   .config-field-invalid .select-menu-trigger {
     border-color: var(--danger) !important;
   }

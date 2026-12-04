@@ -21,15 +21,12 @@ import (
 // Pagination holds pagination metadata for list endpoints.
 type Pagination struct {
 	Page       int   `json:"page"`
-	PageSize   int   `json:"page_size"`
 	Total      int64 `json:"total"`
 	TotalPages int   `json:"total_pages"`
 	HasPrev    bool  `json:"has_prev"`
 	HasNext    bool  `json:"has_next"`
 	PrevPage   int   `json:"prev_page"`
 	NextPage   int   `json:"next_page"`
-	Start      int   `json:"start"`
-	End        int   `json:"end"`
 }
 
 // Router holds service dependencies and registers API routes.
@@ -253,33 +250,17 @@ func computePagination(total int64, page, pageSize int) Pagination {
 	if int(total)%pageSize > 0 {
 		totalPages++
 	}
-	if total > 0 && totalPages < 1 {
-		totalPages = 1
-	}
 	if page > totalPages && totalPages > 0 {
 		page = totalPages
 	}
 
-	offset := (page - 1) * pageSize
-	start, end := 0, 0
-	if total > 0 {
-		start = offset + 1
-		end = offset + pageSize
-		if end > int(total) {
-			end = int(total)
-		}
-	}
-
 	return Pagination{
 		Page:       page,
-		PageSize:   pageSize,
 		Total:      total,
 		TotalPages: totalPages,
 		HasPrev:    page > 1,
 		HasNext:    page < totalPages,
 		PrevPage:   page - 1,
 		NextPage:   page + 1,
-		Start:      start,
-		End:        end,
 	}
 }

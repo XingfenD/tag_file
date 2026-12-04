@@ -44,6 +44,7 @@ type Option func(*options)
 type options struct {
 	workspaceRoot string
 	metaDir       string
+	schemaBlocks  []configschema.ConfigBlockDescriptor
 }
 
 // WithWorkspace makes the graph work against an explicit workspace instead of
@@ -53,6 +54,15 @@ func WithWorkspace(workspaceRoot, metaDir string) Option {
 	return func(o *options) {
 		o.workspaceRoot = workspaceRoot
 		o.metaDir = metaDir
+	}
+}
+
+// WithSchemaBlocks adds extra config blocks to the registry built for this App.
+// The registry is immutable after New, so blocks must be supplied at
+// construction; tests use this to compose fixture blocks with the production ones.
+func WithSchemaBlocks(blocks ...configschema.ConfigBlockDescriptor) Option {
+	return func(o *options) {
+		o.schemaBlocks = append(o.schemaBlocks, blocks...)
 	}
 }
 
@@ -70,7 +80,8 @@ func New(db *gorm.DB, opts ...Option) *App {
 	tagGroupRepo := repoTagGroup.NewRepository(db)
 	aiRepo := repoAI.NewRepository(db)
 
-	reg := configschema.NewRegistry(fileSvc.ConfigBlock(), ai.ConfigBlock())
+	blocks := append([]configschema.ConfigBlockDescriptor{fileSvc.ConfigBlock(), ai.ConfigBlock()}, o.schemaBlocks...)
+	reg := configschema.NewRegistry(blocks...)
 
 	configS := configSvc.NewService(configRepo, reg)
 	categoryS := categorySvc.NewService(categoryRepo)
