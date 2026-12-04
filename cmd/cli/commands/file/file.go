@@ -292,7 +292,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "新增标签组",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			group, err := a.File.AddGroup(args[0], args[1])
+			group, err := a.File.CreateGroup(args[0], args[1])
 			if err != nil {
 				return err
 			}

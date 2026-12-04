@@ -242,11 +242,6 @@ func (s *Service) RenameGroup(filePath string, groupID uint, newName string) err
 	return s.tagGroupRepo.UpdateGroup(group).SetName(newName).Exec()
 }
 
-// AddGroup creates a named tag group for an indexed file.
-func (s *Service) AddGroup(filePath string, groupName string) (*model.TagGroup, error) {
-	return s.CreateGroup(filePath, groupName)
-}
-
 // findNamedGroup resolves both the file and its named group, so callers do not
 // look the file up a second time through the ID-based path.
 func (s *Service) findNamedGroup(filePath string, groupName string) (*model.File, *model.TagGroup, error) {

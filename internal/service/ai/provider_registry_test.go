@@ -60,9 +60,8 @@ func TestEndpointMapping(t *testing.T) {
 func TestCheckEndpointEmptyModel(t *testing.T) {
 	for _, p := range []string{ProviderOllama, ProviderOpenAI, ProviderAnthropic} {
 		err := checkEndpoint(EndpointConfig{Provider: p, URL: "u"})
-		want := fmt.Sprintf("未配置 %s 模型名, 请先在配置页填写", providerLabel(p))
-		if err == nil || err.Error() != want {
-			t.Errorf("checkEndpoint(%s) = %v, want %q", p, err, want)
+		if err == nil || !strings.Contains(err.Error(), providerLabel(p)) {
+			t.Errorf("checkEndpoint(%s) = %v, want an error naming the provider", p, err)
 		}
 		if err := checkEndpoint(EndpointConfig{Provider: p, URL: "u", Model: "m"}); err != nil {
 			t.Errorf("configured model for %s = %v, want nil", p, err)

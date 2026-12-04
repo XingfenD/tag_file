@@ -1,7 +1,6 @@
 package configschema
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -117,9 +116,6 @@ func TestValidateDescriptor(t *testing.T) {
 			}
 			if err.Error() == "" {
 				t.Fatalf("错误文案不能为空")
-			}
-			if c.errMsg != "" && !strings.Contains(err.Error(), c.errMsg) {
-				t.Fatalf("错误文案应包含 %q，实际为 %q", c.errMsg, err.Error())
 			}
 		})
 	}

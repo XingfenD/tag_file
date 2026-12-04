@@ -141,11 +141,11 @@ func TestGroupByName_CRUDAndTagCnt(t *testing.T) {
 	mustRow(t, db, &tag)
 
 	// Missing file returns serr.NotFound.
-	if _, err := a.File.AddGroup("missing.jpg", "g1"); !errors.Is(err, serr.NotFound) {
+	if _, err := a.File.CreateGroup("missing.jpg", "g1"); !errors.Is(err, serr.NotFound) {
 		t.Fatalf("AddGroup(missing) = %v, want serr.NotFound", err)
 	}
 
-	g, err := a.File.AddGroup("pic.jpg", "前景")
+	g, err := a.File.CreateGroup("pic.jpg", "前景")
 	if err != nil {
 		t.Fatalf("AddGroup: %v", err)
 	}
