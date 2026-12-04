@@ -7,13 +7,14 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
 )
 
-// scriptedClient is the refine-stage twin of perFrameClient with one thing the
+// scriptedClient is the scripted fake for both stages with one thing the
 // worker_test.go fakes do not record: the prompt of every call. The two-stage
 // tests need to see what the vision model and the refine model were each handed
 // (free prompt vs library + frame texts), and chunking tests need per-call
@@ -23,27 +24,60 @@ type scriptedClient struct {
 	mu          sync.Mutex
 	outs        map[int]string // 1-based 调用序号 → 答案
 	errs        map[int]error  // 1-based 调用序号 → 错误, 优先于 outs
+	panics      map[int]bool   // 1-based 调用序号 → 在返回前 panic
 	fallback    string
 	fallbackErr error // 未逐调用指定时: 每次调用的默认错误
+	dwell       time.Duration
+	hold        chan struct{} // 非 nil 时, 第 holdFrom 次及之后的调用阻塞到它关闭
+	holdFrom    int
 	calls       int
 	prompts     []string
 	imgCounts   []int
+	windows     []callWindow
 }
 
 func (c *scriptedClient) Recognize(ctx context.Context, prompt string, imgs [][]byte) (string, error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.calls++
 	c.prompts = append(c.prompts, prompt)
 	c.imgCounts = append(c.imgCounts, len(imgs))
+	index := len(c.windows)
+	c.windows = append(c.windows, callWindow{start: time.Now(), prompt: prompt})
 	n := c.calls
-	if err, ok := c.errs[n]; ok {
+	shouldPanic := c.panics[n]
+	err, hasErr := c.errs[n]
+	out, hasOut := c.outs[n]
+	c.mu.Unlock()
+
+	if shouldPanic {
+		panic("故意炸一下")
+	}
+	if c.dwell > 0 {
+		time.Sleep(c.dwell)
+	}
+	if c.hold != nil && index >= c.holdFrom {
+		<-c.hold
+	}
+
+	c.mu.Lock()
+	c.windows[index].end = time.Now()
+	c.mu.Unlock()
+
+	if hasErr {
 		return "", err
 	}
-	if out, ok := c.outs[n]; ok {
+	if hasOut {
 		return out, nil
 	}
 	return c.fallback, c.fallbackErr
+}
+
+// setFallback swaps the default answer under the mutex: a live worker may read
+// it between polls.
+func (c *scriptedClient) setFallback(out string, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.fallback, c.fallbackErr = out, err
 }
 
 func (c *scriptedClient) callCount() int {
@@ -62,6 +96,14 @@ func (c *scriptedClient) recordedImageCounts() []int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return append([]int(nil), c.imgCounts...)
+}
+
+// recordedWindows copies the call windows out under the mutex so the caller can
+// inspect them while the worker is still running.
+func (c *scriptedClient) recordedWindows() []callWindow {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]callWindow(nil), c.windows...)
 }
 
 // enableRefine switches the second stage on through the config table itself,
@@ -163,7 +205,7 @@ func TestRecognize_OffModeRegression(t *testing.T) {
 		encodeFrame(t, tintRed, bandBrightness(0b0000_1111)),
 		encodeFrame(t, tintBlue, bandBrightness(0b1111_0000)),
 	}}
-	svc.Client = &perFrameClient{outs: map[int]string{1: matchedJSON, 2: malformed}}
+	svc.Client = &scriptedClient{outs: map[int]string{1: matchedJSON, 2: malformed}}
 
 	movie := registerMedia(t, "v.mp4", []byte("dummy video content"))
 	if _, err := svc.EnqueuePaths([]string{"v.mp4"}, false); err != nil {

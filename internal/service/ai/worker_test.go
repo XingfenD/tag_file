@@ -42,96 +42,6 @@ func (f fakeExtractor) Extract(ctx context.Context, p string, iv float64, mx int
 	return &ai.ExtractedFrames{Paths: paths}, nil
 }
 
-type fakeClient struct {
-	mu    sync.Mutex
-	out   string
-	err   error
-	calls int
-}
-
-// Recognize reads and counts under one mutex: the failure/retry test changes the
-// answer while the worker is still live, so every field of this fake needs the same
-// happens-edge as its counter rather than the goroutine-exit ordering the reads
-// happen to get when a test polls after StopWorker.
-func (f *fakeClient) Recognize(ctx context.Context, p string, imgs [][]byte) (string, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.calls++
-	return f.out, f.err
-}
-
-// setResult swaps the answer under the same mutex.
-func (f *fakeClient) setResult(out string, err error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.out, f.err = out, err
-}
-
-// callCount reads the counter under the same mutex.
-func (f *fakeClient) callCount() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.calls
-}
-
-// panicOnceClient panics inside the calls it is told to panic on and answers the
-// rest normally: one worker lifetime then contains both the broken task and the
-// one that has to run after it.
-type panicOnceClient struct {
-	mu      sync.Mutex
-	out     string
-	panicOn map[int]bool
-	calls   int
-}
-
-func (f *panicOnceClient) Recognize(ctx context.Context, p string, imgs [][]byte) (string, error) {
-	f.mu.Lock()
-	f.calls++
-	round := f.calls
-	f.mu.Unlock()
-	if f.panicOn[round] {
-		panic("故意炸一下")
-	}
-	return f.out, nil
-}
-
-// perFrameClient 按调用序号给不同答案/错误, 模拟逐帧识别里某一帧坏掉。
-type perFrameClient struct {
-	mu        sync.Mutex
-	outs      map[int]string // 1-based 调用序号 → 答案; 缺省用 fallback
-	errs      map[int]error
-	fallback  string
-	calls     int
-	imgCounts []int // 每次调用收到的图片数, 钉住「一次只喂一帧」
-}
-
-func (f *perFrameClient) Recognize(ctx context.Context, p string, imgs [][]byte) (string, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.calls++
-	f.imgCounts = append(f.imgCounts, len(imgs))
-	n := f.calls
-	if err, ok := f.errs[n]; ok {
-		return "", err
-	}
-	if out, ok := f.outs[n]; ok {
-		return out, nil
-	}
-	return f.fallback, nil
-}
-
-func (f *perFrameClient) callCount() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.calls
-}
-
-func (f *perFrameClient) imageCounts() []int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return append([]int(nil), f.imgCounts...)
-}
-
 // tagsPayload 生成 count 条「主体/前缀i=值i」的合法答案。
 func tagsPayload(prefix string, count int) string {
 	var b strings.Builder
@@ -307,53 +217,6 @@ type callWindow struct {
 	prompt string
 }
 
-// intervalClient is the fake of the sequential test: it keeps the worker inside
-// Recognize for a measurable while and records the window, so a second concurrent
-// worker would leave overlapping windows behind. It needs its own mutex because
-// its windows are inspected while the worker is still running, and it records
-// the prompt, which is how that test sees the prompt builder was actually called.
-//
-// hold gates one chosen call: from the holdFrom-th invocation on, Recognize blocks
-// until the channel is closed, which is how the test gets a task provably in flight
-// at the moment it stops the worker.
-type intervalClient struct {
-	mu       sync.Mutex
-	out      string
-	dwell    time.Duration
-	hold     chan struct{}
-	holdFrom int
-	calls    []callWindow
-}
-
-func (c *intervalClient) Recognize(ctx context.Context, prompt string, imgs [][]byte) (string, error) {
-	c.mu.Lock()
-	// The slot is remembered by index rather than as "the last one", so a call that
-	// overlaps another still closes its own window: an interleaved run has to show up
-	// as overlapping windows, which is the whole point of this fake.
-	index := len(c.calls)
-	c.calls = append(c.calls, callWindow{start: time.Now(), prompt: prompt})
-	c.mu.Unlock()
-
-	time.Sleep(c.dwell)
-
-	if c.hold != nil && index >= c.holdFrom {
-		<-c.hold
-	}
-
-	c.mu.Lock()
-	c.calls[index].end = time.Now()
-	c.mu.Unlock()
-	return c.out, nil
-}
-
-// recorded copies the windows out of the mutex so the caller can inspect them
-// while the worker is still running.
-func (c *intervalClient) recorded() []callWindow {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return append([]callWindow(nil), c.calls...)
-}
-
 func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 	workerFixture(t)
 	logs := captureLogs(t)
@@ -367,7 +230,7 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 	// Three frames, two of them byte-identical: the task's frame count is what the
 	// dedupe filter kept, so it proves both Extract and FilterSimilarFrames ran.
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{frameRed, frameRed, frameBlue}}
-	client := &fakeClient{out: suggestionsJSON}
+	client := &scriptedClient{fallback: suggestionsJSON}
 	svc.Client = client
 
 	picture := registerMedia(t, "a.jpg", frameRed)
@@ -452,7 +315,7 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 	// down still has to be able to stop — and wait for — the pair started
 	// later, which surfaces as a hung test binary when it cannot.
 	svc.StopWorker()
-	client := &fakeClient{err: errors.New("模型不可达")}
+	client := &scriptedClient{fallbackErr: errors.New("模型不可达")}
 	svc.Client = client
 	svc.Extractor = fakeExtractor{}
 
@@ -482,7 +345,7 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 
 	// 抽帧失败同样只留下失败原因: 视频分支的另一半。
 	movie := registerMedia(t, "b.mp4", []byte("dummy video content"))
-	client.setResult(matchedJSON, nil)
+	client.setFallback(matchedJSON, nil)
 	svc.Extractor = fakeExtractor{err: errors.New("抽不出帧")}
 	if _, err := svc.EnqueuePaths([]string{"b.mp4"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
@@ -527,7 +390,7 @@ func TestWorker_RestartMarksRunningFailedAndResumesQueued(t *testing.T) {
 	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
-	client := &fakeClient{out: matchedJSON}
+	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
 
 	// 上一次进程被杀时留下的现场: 一条卡在 running 的、一条还没轮到的。
@@ -574,7 +437,7 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	// gate and its release then fails fast instead of hanging the binary for a
 	// task that will never be let go.
 	defer releaseHold()
-	client := &intervalClient{out: matchedJSON, dwell: dwell, hold: hold, holdFrom: 3}
+	client := &scriptedClient{fallback: matchedJSON, dwell: dwell, hold: hold, holdFrom: 3}
 	svc.Client = client
 
 	files := make([]*model.File, 0, 3)
@@ -602,7 +465,7 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	})
 	elapsed := time.Since(begun)
 
-	calls := client.recorded()
+	calls := client.recordedWindows()
 	if len(calls) != 3 {
 		t.Fatalf("模型被调用 %d 次, want 3", len(calls))
 	}
@@ -630,7 +493,7 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	if _, err := svc.EnqueuePaths([]string{"d.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
-	waitFor(t, "第四个任务进到 Recognize 里", func() bool { return len(client.recorded()) == 4 })
+	waitFor(t, "第四个任务进到 Recognize 里", func() bool { return len(client.recordedWindows()) == 4 })
 
 	stopped := make(chan struct{})
 	go func() {
@@ -671,7 +534,7 @@ func TestWorker_EmptyModelConfigFails(t *testing.T) {
 	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
-	client := &fakeClient{out: matchedJSON}
+	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
 
 	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
@@ -729,11 +592,11 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	hold := make(chan struct{})
 	releaseHold := sync.OnceFunc(func() { close(hold) })
 	defer releaseHold() // same fast-fail ordering as TestWorker_SequentialNotConcurrent
-	client := &intervalClient{out: matchedJSON, hold: hold, holdFrom: 0}
+	client := &scriptedClient{fallback: matchedJSON, hold: hold, holdFrom: 0}
 	svc.Client = client
 
 	svc.StartWorker()
-	waitFor(t, "第一个任务进到 Recognize 里", func() bool { return len(client.recorded()) == 1 })
+	waitFor(t, "第一个任务进到 Recognize 里", func() bool { return len(client.recordedWindows()) == 1 })
 
 	stopped := make(chan struct{})
 	go func() {
@@ -766,7 +629,7 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 			t.Errorf("%s 的未认领任务留下 %d 条待审建议, want 0", file.FilePath, got)
 		}
 	}
-	if got := len(client.recorded()); got != 1 {
+	if got := len(client.recordedWindows()); got != 1 {
 		t.Errorf("模型被调用 %d 次, want 1 (关停后不该再认领新任务)", got)
 	}
 
@@ -776,7 +639,7 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 		return statusOf(t, waiting1.FileID) == ai.TaskDone && statusOf(t, waiting2.FileID) == ai.TaskDone
 	})
 	svc.StopWorker()
-	if got := len(client.recorded()); got != 3 {
+	if got := len(client.recordedWindows()); got != 3 {
 		t.Errorf("两轮总共调用 %d 次, want 3", got)
 	}
 }
@@ -793,7 +656,7 @@ func TestWorker_StartStopStart(t *testing.T) {
 	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
-	client := &fakeClient{out: matchedJSON}
+	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
 
 	first := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
@@ -853,7 +716,7 @@ func TestWorker_SecondStartDoesNotLeak(t *testing.T) {
 	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
-	client := &fakeClient{out: matchedJSON}
+	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
 
 	svc.StartWorker()
@@ -965,7 +828,7 @@ func TestWorker_OversizedSuggestionSetIsTruncatedAndReported(t *testing.T) {
 	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
-	client := &fakeClient{out: payload}
+	client := &scriptedClient{fallback: payload}
 	svc.Client = client
 
 	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
@@ -1008,7 +871,7 @@ func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
 	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := threeFrameVideo(t, svc)
-	client := &perFrameClient{fallback: matchedJSON}
+	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
 
 	if _, err := svc.EnqueuePaths([]string{"v.mp4"}, false); err != nil {
@@ -1022,7 +885,7 @@ func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
 		t.Errorf("模型被调用 %d 次, want 3 (三帧各一次)", got)
 	}
 	// 逐帧喂图的直接证据: 每次调用只收到一张图。
-	counts := client.imageCounts()
+	counts := client.recordedImageCounts()
 	if len(counts) != 3 {
 		t.Fatalf("记录了 %d 次调用的图片数, want 3", len(counts))
 	}
@@ -1051,7 +914,7 @@ func TestWorker_PartialFrameFailureStillDone(t *testing.T) {
 	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := threeFrameVideo(t, svc)
-	client := &perFrameClient{fallback: matchedJSON, errs: map[int]error{2: errors.New("模型抽风")}}
+	client := &scriptedClient{fallback: matchedJSON, errs: map[int]error{2: errors.New("模型抽风")}}
 	svc.Client = client
 
 	if _, err := svc.EnqueuePaths([]string{"v.mp4"}, false); err != nil {
@@ -1085,7 +948,7 @@ func TestWorker_AllFramesFail(t *testing.T) {
 	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := threeFrameVideo(t, svc)
-	svc.Client = &fakeClient{err: errors.New("模型不可达")}
+	svc.Client = &scriptedClient{fallbackErr: errors.New("模型不可达")}
 
 	if _, err := svc.EnqueuePaths([]string{"v.mp4"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
@@ -1121,7 +984,7 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 		encodeFrame(t, tintBlue, bandBrightness(0b1111_0000)),
 	}}
 	movie := registerMedia(t, "v.mp4", []byte("dummy video content"))
-	client := &perFrameClient{outs: map[int]string{1: tagsPayload("A", 40), 2: tagsPayload("B", 40)}}
+	client := &scriptedClient{outs: map[int]string{1: tagsPayload("A", 40), 2: tagsPayload("B", 40)}}
 	svc.Client = client
 
 	if _, err := svc.EnqueuePaths([]string{"v.mp4"}, false); err != nil {
@@ -1151,7 +1014,7 @@ func TestWorker_BadJSONOnOneFrameIsolated(t *testing.T) {
 	svc := newAISvc()
 	defer svc.StopWorker()
 	movie := threeFrameVideo(t, svc)
-	client := &perFrameClient{fallback: matchedJSON, outs: map[int]string{2: "这不是 JSON"}}
+	client := &scriptedClient{fallback: matchedJSON, outs: map[int]string{2: "这不是 JSON"}}
 	svc.Client = client
 
 	if _, err := svc.EnqueuePaths([]string{"v.mp4"}, false); err != nil {
@@ -1188,7 +1051,7 @@ func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 	svc.Extractor = fakeExtractor{}
 	// suggestionsJSON names 主体/猫 (in the library) and 材质/皮革 (invented): the two
 	// ways a stray write could appear — reusing a real tag, or creating a new one.
-	svc.Client = &fakeClient{out: suggestionsJSON}
+	svc.Client = &scriptedClient{fallback: suggestionsJSON}
 
 	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
 	if _, err := svc.EnqueuePaths([]string{"a.jpg"}, false); err != nil {
@@ -1284,7 +1147,7 @@ func TestWorker_PanicFailsTaskAndKeepsWorkerAlive(t *testing.T) {
 	svc := newAISvc()
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
-	svc.Client = &panicOnceClient{out: matchedJSON, panicOn: map[int]bool{1: true}}
+	svc.Client = &scriptedClient{fallback: matchedJSON, panics: map[int]bool{1: true}}
 
 	broken := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
 	next := registerMedia(t, "b.jpg", encodeFrame(t, tintBlue, bandBrightness(0b1111_0000)))
@@ -1373,9 +1236,9 @@ func TestRetryTask_RefusesLiveRunningTask(t *testing.T) {
 	release := sync.OnceFunc(func() { close(hold) })
 	defer release()
 	// The first call is the one parked inside Recognize, which is how the test gets a
-	// task provably in flight at the moment it retries it: intervalClient records its
+	// task provably in flight at the moment it retries it: scriptedClient records its
 	// window on entry, so a recorded call means the recognition is under way.
-	client := &intervalClient{out: matchedJSON, hold: hold, holdFrom: 0}
+	client := &scriptedClient{fallback: matchedJSON, hold: hold, holdFrom: 0}
 	svc.Client = client
 
 	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
@@ -1383,7 +1246,7 @@ func TestRetryTask_RefusesLiveRunningTask(t *testing.T) {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
 	svc.StartWorker()
-	waitFor(t, "任务进到识别里", func() bool { return len(client.recorded()) == 1 })
+	waitFor(t, "任务进到识别里", func() bool { return len(client.recordedWindows()) == 1 })
 
 	task := newestTask(t, picture.FileID)
 	if task.Status != ai.TaskRunning {
@@ -1452,7 +1315,7 @@ func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 			svc := newAISvc()
 			defer svc.StopWorker()
 			svc.Extractor = fakeExtractor{}
-			client := &fakeClient{out: matchedJSON}
+			client := &scriptedClient{fallback: matchedJSON}
 			svc.Client = client
 
 			picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))

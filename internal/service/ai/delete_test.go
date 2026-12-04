@@ -104,7 +104,7 @@ func TestDeleteTask_RefusesLiveRunningTask(t *testing.T) {
 	hold := make(chan struct{})
 	release := sync.OnceFunc(func() { close(hold) })
 	defer release()
-	client := &intervalClient{out: matchedJSON, hold: hold, holdFrom: 0}
+	client := &scriptedClient{fallback: matchedJSON, hold: hold, holdFrom: 0}
 	svc.Client = client
 
 	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
@@ -112,7 +112,7 @@ func TestDeleteTask_RefusesLiveRunningTask(t *testing.T) {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
 	svc.StartWorker()
-	waitFor(t, "任务进到识别里", func() bool { return len(client.recorded()) == 1 })
+	waitFor(t, "任务进到识别里", func() bool { return len(client.recordedWindows()) == 1 })
 
 	task := newestTask(t, picture.FileID)
 	err := svc.DeleteTask(task.TaskID)
