@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadCore } from './helpers.mjs';
+import { loadCore, mountAlpine } from './helpers.mjs';
 // 按参数名读 URL，不耦合查询串的拼接顺序。
 function urlParts(raw) {
   const u = new URL(raw, 'http://local');
@@ -81,10 +81,10 @@ test('silent loadPaged stays quiet on a failed envelope too', async () => {
 
 test('pagedList clearSearch resets query/page and goToPage keeps query', async () => {
   const urls = [];
-  const s = loadCore(['utils.js'], {
-    API: { get: async (u) => { urls.push(u); return { ok: true, items: [], pagination: {} }; }, onError: () => {} },
+  const { obj: self } = mountAlpine(['pages/category/main.js'], 'categoryPage', {
+    core: ['utils.js'],
+    stubs: { API: { get: async (u) => { urls.push(u); return { ok: true, items: [], pagination: {} }; }, onError: () => {} } },
   });
-  const self = s.pagedList({ url: (p) => '/api/c?page=' + p.page + (p.q ? '&q=' + encodeURIComponent(p.q) : '') });
   self.q = '旧词';
   self.queryInput = '旧词';
   self.page = 4;
@@ -92,29 +92,29 @@ test('pagedList clearSearch resets query/page and goToPage keeps query', async (
   assert.equal(self.q, '');
   assert.equal(self.queryInput, '');
   assert.equal(self.page, 1);
-  assert.equal(urlParts(urls[0]).path, '/api/c');
+  assert.equal(urlParts(urls[0]).path, '/api/categories');
   assert.equal(urlParts(urls[0]).get('page'), '1');
   assert.equal(urlParts(urls[0]).get('q'), null);
   self.q = '尾巴';
   await new Promise(r => { self.goToPage(3); setTimeout(r, 0); });
   assert.equal(self.page, 3);
-  assert.equal(urlParts(urls[1]).path, '/api/c');
+  assert.equal(urlParts(urls[1]).path, '/api/categories');
   assert.equal(urlParts(urls[1]).get('page'), '3');
   assert.equal(urlParts(urls[1]).get('q'), '尾巴');
 });
 
 test('pagedList.doSearch trims query, resets page and refreshes', async () => {
   const urls = [];
-  const s = loadCore(['utils.js'], {
-    API: { get: async (u) => { urls.push(u); return { ok: true, items: [], pagination: {} }; }, onError: () => {} },
+  const { obj: self } = mountAlpine(['pages/category/main.js'], 'categoryPage', {
+    core: ['utils.js'],
+    stubs: { API: { get: async (u) => { urls.push(u); return { ok: true, items: [], pagination: {} }; }, onError: () => {} } },
   });
-  const self = Object.assign(s.pagedList({ url: (p) => '/api/c?page=' + p.page + (p.q ? '&q=' + encodeURIComponent(p.q) : '') }), {});
   self.queryInput = '  尾巴  ';
   self.page = 5;
   await new Promise(r => { self.doSearch(); setTimeout(r, 0); });
   assert.equal(self.q, '尾巴');
   assert.equal(self.page, 1);
-  assert.equal(urlParts(urls[0]).path, '/api/c');
+  assert.equal(urlParts(urls[0]).path, '/api/categories');
   assert.equal(urlParts(urls[0]).get('page'), '1');
   assert.equal(urlParts(urls[0]).get('q'), '尾巴');
 });
@@ -232,25 +232,6 @@ function fakeRoot() {
     fire: (evt, e) => listeners[evt](e),
   };
 }
-const elWith = (action) => ({ getAttribute: (k) => (k === 'data-action' ? action : null) });
-
-test('delegate dispatches by data-action and ignores misses', () => {
-  const s = loadCore(['utils.js']);
-  const root = fakeRoot();
-  const hits = [];
-  s.delegate(root, 'click', {
-    retry: (el, e) => hits.push(['retry', el, e]),
-  });
-  const e1 = { target: { closest: () => elWith('retry') }, preventDefault: () => {} };
-  root.fire('click', e1);
-  assert.equal(hits.length, 1);
-  assert.equal(hits[0][1].getAttribute('data-action'), 'retry');
-  assert.equal(hits[0][2], e1);
-  root.fire('click', { target: { closest: () => null } });
-  root.fire('click', { target: { closest: () => elWith('nope') }, preventDefault: () => {} });
-  assert.equal(hits.length, 1);
-});
-
 test('createSelection single-sources toggle/toggleAll/prune/allSelected', () => {
   const s = loadCore(['utils.js']);
   const bag = Object.assign({ suggestions: [] }, s.createSelection('selected'));

@@ -3,6 +3,18 @@
    State, CRUD, Tree/Flat Views, SortableJS Drag
    ═══════════════════════════════════════════ */
 
+/* ── 事件委托单源（data-action 方言）──
+   root 上监听 evtName，命中 [data-action] 且表里有对应 handler 才调用。
+   只覆盖单 data-action 场景；复合选择器与 once-bound 特例保持各页自写。 */
+function delegate(root, evtName, handlers) {
+  root.addEventListener(evtName, function(e) {
+    var el = e.target.closest('[data-action]');
+    if (!el) return;
+    var fn = handlers[el.getAttribute('data-action')];
+    if (fn) fn(el, e);
+  });
+}
+
 document.addEventListener('alpine:init', function() {
   Alpine.data('tagPage', function() {
     return {

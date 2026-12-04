@@ -99,3 +99,30 @@ test('the edit modal sends the parent tag name, not its full path', () => {
   assert.equal(obj.parentOf({ path: 'A / C', name: 'C' }), 'A');
   assert.equal(obj.parentOf({ path: 'C', name: 'C' }), '');
 });
+
+/* ── 事件委托单源（住在 pages/tag/main.js）── */
+const fakeRoot = () => {
+  const listeners = {};
+  return {
+    addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
+    fire: (evt, e) => (listeners[evt] || []).forEach((fn) => fn(e)),
+  };
+};
+const elWith = (action) => ({ getAttribute: (k) => (k === 'data-action' ? action : null) });
+
+test('delegate dispatches by data-action and ignores misses', () => {
+  const { sandbox } = loadTagPage();
+  const root = fakeRoot();
+  const hits = [];
+  sandbox.delegate(root, 'click', {
+    retry: (el, e) => hits.push(['retry', el, e]),
+  });
+  const e1 = { target: { closest: () => elWith('retry') }, preventDefault: () => {} };
+  root.fire('click', e1);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0][1].getAttribute('data-action'), 'retry');
+  assert.equal(hits[0][2], e1);
+  root.fire('click', { target: { closest: () => null } });
+  root.fire('click', { target: { closest: () => elWith('nope') }, preventDefault: () => {} });
+  assert.equal(hits.length, 1);
+});

@@ -5,6 +5,19 @@
    也支持从 URL / 目录侧栏直接打开某个文件。
    ═══════════════════════════════════════════ */
 
+/* 秒数 → m:ss / h:mm:ss；非数值（元数据未就绪）返回空串。 */
+function formatDuration(totalSeconds) {
+  var n = Number(totalSeconds);
+  if (!isFinite(n) || n < 0) return '';
+  n = Math.floor(n);
+  var h = Math.floor(n / 3600);
+  var m = Math.floor((n % 3600) / 60);
+  var s = n % 60;
+  var ss = (s < 10 ? '0' : '') + s;
+  if (h > 0) return h + ':' + (m < 10 ? '0' : '') + m + ':' + ss;
+  return m + ':' + ss;
+}
+
 document.addEventListener('alpine:init', function() {
 
   /* 推送刷新的指纹去重（loadPaged stampOf 的详情版）：指纹覆盖工作台渲染读到的

@@ -3,6 +3,21 @@
    Query Builder + Results + History
    ═══════════════════════════════════════════ */
 
+/* 搜索页状态 ↔ URL 片段：JSON + encodeURIComponent，刷新/分享都能还原。 */
+function encodeSearchState(state) {
+  return encodeURIComponent(JSON.stringify(state));
+}
+
+function decodeSearchState(token) {
+  if (!token) return null;
+  try {
+    var state = JSON.parse(decodeURIComponent(token));
+    return state && state.query ? state : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 var CONDITION_TYPES = {
     filename:  {label: '文件名',   ops: [{v:'contains',l:'包含'},{v:'not_contains',l:'不包含'},{v:'equals',l:'等于'}]},
     tag:       {label: '标签',     ops: [{v:'has',l:'包含'},{v:'not_has',l:'不包含'}]},

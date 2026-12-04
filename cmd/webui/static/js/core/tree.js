@@ -9,6 +9,15 @@
    响应式边界：树节点保存在闭包裸数组中，x-html 仅依赖 renderToken 与 cfg.sort()，
    refreshFileRow 就地更新单行 outerHTML，不重绘整棵树也不丢失懒加载行。 */
 
+/* 文件树快捷过滤：indexed（已入库文件）/ ai（有 AI 状态的已索引文件），
+   其余一律放行。懒展开的未索引行不经此过滤，恒显示。 */
+function treeNodeMatches(n, filter) {
+  if (!n) return false;
+  if (filter === 'indexed') return !!n.indexed;
+  if (filter === 'ai') return !!n.indexed && !!n.ai_status;
+  return true;
+}
+
 document.addEventListener('alpine:init', function() {
 
   /* 状态 → 颜色单一映射：文件圆点、目录环心、悬停气泡共用。 */

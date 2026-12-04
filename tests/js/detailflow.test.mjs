@@ -32,7 +32,8 @@ test('adjacentPath steps and wraps, and a stale current starts at the first row'
 });
 
 test('formatDuration renders seconds, minutes and hours', () => {
-  const s = loadCore(['utils.js'], {});
+  const { sandbox } = loadDetailPage();
+  const s = sandbox;
   assert.equal(s.formatDuration(0), '0:00');
   assert.equal(s.formatDuration(75), '1:15');
   assert.equal(s.formatDuration(3725), '1:02:05');

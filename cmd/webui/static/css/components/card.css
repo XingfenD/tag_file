@@ -196,3 +196,9 @@
   .workflow-hint { font-size: var(--text-xs); color: var(--ink-muted); }
   .workflow-card .badge { position: absolute; top: 12px; right: 12px; }
 }
+
+/* ── Toolbar（页面/卡片头部的动作行）── */
+@layer components {
+  .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .toolbar-fill { flex: 1; min-width: 0; }
+}

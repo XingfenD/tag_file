@@ -9,19 +9,6 @@ function escHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
-/* 秒数 → m:ss / h:mm:ss；非数值（元数据未就绪）返回空串。 */
-function formatDuration(totalSeconds) {
-  var n = Number(totalSeconds);
-  if (!isFinite(n) || n < 0) return '';
-  n = Math.floor(n);
-  var h = Math.floor(n / 3600);
-  var m = Math.floor((n % 3600) / 60);
-  var s = n % 60;
-  var ss = (s < 10 ? '0' : '') + s;
-  if (h > 0) return h + ':' + (m < 10 ? '0' : '') + m + ':' + ss;
-  return m + ':' + ss;
-}
-
 /* 相邻路径：dir 序（DOM 顺序）里按 delta 走一步，两端回绕；当前路径不在
    列表里时从第一行开始，保证快捷键任何时候都有落点。 */
 function adjacentPath(paths, current, delta) {
@@ -275,18 +262,6 @@ function readSortState(prefix, defaults) {
   };
 }
 
-/* ── 事件委托单源（data-action 方言）──
-   root 上监听 evtName，命中 [data-action] 且表里有对应 handler 才调用。
-   只覆盖单 data-action 场景；复合选择器与 once-bound 特例保持各页自写。 */
-function delegate(root, evtName, handlers) {
-  root.addEventListener(evtName, function(e) {
-    var el = e.target.closest('[data-action]');
-    if (!el) return;
-    var fn = handlers[el.getAttribute('data-action')];
-    if (fn) fn(el, e);
-  });
-}
-
 /* 可见 id 序列里 from..to 的闭区间（方向无关）；任一端不在列表时退化为
    单点，两端都缺则为空——Shift 连选只按当前页的可见顺序解释。 */
 function rangeIds(ids, from, to) {
@@ -297,30 +272,6 @@ function rangeIds(ids, from, to) {
   if (a === -1) return [];
   if (a > b) { var t = a; a = b; b = t; }
   return ids.slice(a, b + 1);
-}
-
-/* 文件树快捷过滤：indexed（已入库文件）/ ai（有 AI 状态的已索引文件），
-   其余一律放行。懒展开的未索引行不经此过滤，恒显示。 */
-function treeNodeMatches(n, filter) {
-  if (!n) return false;
-  if (filter === 'indexed') return !!n.indexed;
-  if (filter === 'ai') return !!n.indexed && !!n.ai_status;
-  return true;
-}
-
-/* 搜索页状态 ↔ URL 片段：JSON + encodeURIComponent，刷新/分享都能还原。 */
-function encodeSearchState(state) {
-  return encodeURIComponent(JSON.stringify(state));
-}
-
-function decodeSearchState(token) {
-  if (!token) return null;
-  try {
-    var state = JSON.parse(decodeURIComponent(token));
-    return state && state.query ? state : null;
-  } catch (e) {
-    return null;
-  }
 }
 
 function createSelection(key) {
@@ -445,36 +396,3 @@ async function loadPaged(self, spec, silent) {
   }
 }
 
-/* 标准分页页状态（searchForm/pager partial 方言：queryInput/doSearch/goToPage/pagination）。
-   页面用 Object.assign(pagedList({...}), {页面私有}) 组合。 */
-function pagedList(cfg) {
-  var spec = {
-    fetch: function(s) { return API.get(cfg.url(s)); },
-    errMsg: cfg.errMsg || '加载失败',
-    after: cfg.after,
-  };
-  return {
-    q: '',
-    queryInput: '',
-    page: 1,
-    items: [],
-    pagination: {},
-    loading: true,
-    refresh: async function(silent) { return loadPaged(this, spec, silent); },
-    doSearch: function() {
-      this.q = (this.queryInput || '').trim();
-      this.page = 1;
-      this.refresh();
-    },
-    clearSearch: function() {
-      this.q = '';
-      this.queryInput = '';
-      this.page = 1;
-      this.refresh();
-    },
-    goToPage: function(page) {
-      this.page = page;
-      this.refresh();
-    },
-  };
-}
