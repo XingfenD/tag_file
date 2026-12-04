@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"html/template"
 	"io/fs"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -174,8 +173,7 @@ type commandItem struct {
 	Href  string `json:"href"`
 }
 
-// decodeCommandItems 把注入的 JS 对象数组补成 JSON 后解码: 键名是标识符,
-// 值由 html/template 做过 JS 转义。
+// decodeCommandItems 从注入脚本里取出 JSON 数组字面量直接解码。
 func decodeCommandItems(t *testing.T, script string) []commandItem {
 	t.Helper()
 	start := strings.Index(script, "[")
@@ -183,13 +181,9 @@ func decodeCommandItems(t *testing.T, script string) []commandItem {
 	if start < 0 || end <= start {
 		t.Fatalf("注入内容里没有数组字面量: %s", script)
 	}
-	literal := strings.ReplaceAll(script[start:end+1], `\/`, "/")
-	literal = jsBareKeys.ReplaceAllString(literal, `$1"$2":`)
 	var items []commandItem
-	if err := json.Unmarshal([]byte(literal), &items); err != nil {
-		t.Fatalf("解码 TAGFILE_COMMAND_ITEMS 失败: %v\n%s", err, literal)
+	if err := json.Unmarshal([]byte(script[start:end+1]), &items); err != nil {
+		t.Fatalf("解码 TAGFILE_COMMAND_ITEMS 失败: %v\n%s", err, script[start:end+1])
 	}
 	return items
 }
-
-var jsBareKeys = regexp.MustCompile(`([{,])\s*([A-Za-z_][A-Za-z0-9_]*)\s*:`)
