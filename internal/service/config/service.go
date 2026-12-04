@@ -172,7 +172,6 @@ func (s *Service) validateKnown(key string, value string) error {
 	return nil
 }
 
-// Count returns the number of config rows.
 func (s *Service) Count() (int64, error) {
 	n, err := s.configRepo.Count()
 	if err != nil {

@@ -30,7 +30,6 @@ func (c *SearchCondition) IsGroup() bool {
 	return c.Logic != "" || c.Conditions != nil
 }
 
-// validateQuery checks a SearchQuery for structural validity.
 func validateQuery(q *SearchQuery) error {
 	if q.Logic != "and" && q.Logic != "or" {
 		return fmt.Errorf("logic 必须是 and 或 or")

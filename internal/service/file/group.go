@@ -272,7 +272,6 @@ func (s *Service) findNamedGroup(filePath string, groupName string) (*model.File
 	return file, group, nil
 }
 
-// RemoveGroup deletes a named non-default group from an indexed file.
 func (s *Service) RemoveGroup(filePath string, groupName string) error {
 	_, group, err := s.findNamedGroup(filePath, groupName)
 	if err != nil {
@@ -281,7 +280,6 @@ func (s *Service) RemoveGroup(filePath string, groupName string) error {
 	return s.deleteGroup(group)
 }
 
-// TagFileByGroupName adds a tag to a named group of an indexed file.
 func (s *Service) TagFileByGroupName(filePath string, groupName string, tagID uint, tagValue string) error {
 	return s.fileRepo.Transaction(func(tx *gorm.DB) error {
 		svc := s.WithTx(tx)

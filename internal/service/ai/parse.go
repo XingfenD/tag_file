@@ -36,7 +36,6 @@ const (
 	valueBudget = 200
 )
 
-// clampRunes keeps the first budget characters of text.
 func clampRunes(text string, budget int) string {
 	runes := []rune(text)
 	if len(runes) <= budget {

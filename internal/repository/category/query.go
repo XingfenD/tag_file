@@ -114,7 +114,6 @@ func (r *Repository) HasTags(categoryID uint) (bool, error) {
 	return count > 0, err
 }
 
-// Count returns the number of category rows.
 func (r *Repository) Count() (int64, error) {
 	var n int64
 	err := r.db.Model(&model.TagCategory{}).Count(&n).Error

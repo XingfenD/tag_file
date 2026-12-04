@@ -62,6 +62,8 @@ func (op *FindOperation) Exec() (*model.Tag, error) {
 	return &tag, err
 }
 
+// All applies the accumulated filters and returns every matching row; with no
+// filter set it is the whole tag table (the prompt's tag forest reads it that way).
 func (op *FindOperation) All() ([]model.Tag, error) {
 	q := op.repo.db
 	for _, p := range op.preload {
@@ -85,6 +87,10 @@ func (op *FindOperation) All() ([]model.Tag, error) {
 	return tags, err
 }
 
+// ByParentAndName is the root-tag uniqueness gate: with a nil parentID it matches
+// root tags across ALL categories, because root tag names are globally unique (a
+// deliberate product rule, not an oversight) — never narrow it with catID. Nested
+// tags are the exception: they are scoped to their parent.
 func (op *FindOperation) ByParentAndName(parentID *uint, name string) *FindOperation {
 	op.pID = parentID
 	op.name = &name
@@ -220,7 +226,6 @@ func (r *Repository) FindByCategoryName(categoryName, tagName string) (*model.Ta
 	return &tag, nil
 }
 
-// Count returns the number of tag rows.
 func (r *Repository) Count() (int64, error) {
 	var n int64
 	err := r.db.Model(&model.Tag{}).Count(&n).Error

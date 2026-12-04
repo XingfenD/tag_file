@@ -260,7 +260,6 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 }
 
 // HandleScanFiles responds to POST /api/files/scan.
-// Scans the given directory for new files.
 func (rt *Router) HandleScanFiles(c *gin.Context) {
 	dir := c.PostForm("dir")
 	if dir == "" {

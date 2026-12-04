@@ -31,8 +31,8 @@ type SkippedFile struct {
 	Reason string `json:"reason"`
 }
 
-// EnqueueResult reports one batch. Queued holds the ids of the newly created
-// tasks, in request order, so a caller can poll them right away.
+// Queued holds the ids of the newly created tasks, in request order, so a caller
+// can poll them right away.
 type EnqueueResult struct {
 	Queued  []uint
 	Skipped []SkippedFile

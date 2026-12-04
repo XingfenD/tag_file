@@ -40,7 +40,6 @@ type Router struct {
 	AISvc       *aiSvc.Service
 }
 
-// NewRouter creates a new API router with the given service dependencies.
 func NewRouter(
 	cs *categorySvc.Service,
 	ts *tagSvc.Service,

@@ -41,7 +41,6 @@ func (s *Service) PendingSuggestionCount() (int64, error) {
 	return n, nil
 }
 
-// RunningTaskCount is how many recognitions are live right now.
 func (s *Service) RunningTaskCount() (int64, error) {
 	n, err := s.aiRepo.CountTasksByStatus(TaskRunning)
 	if err != nil {
@@ -50,7 +49,6 @@ func (s *Service) RunningTaskCount() (int64, error) {
 	return n, nil
 }
 
-// PendingCountByFiles returns the pending suggestion count for the given files.
 func (s *Service) PendingCountByFiles(fileIDs []uint) (map[uint]int64, error) {
 	return s.aiRepo.CountPendingByFiles(fileIDs)
 }

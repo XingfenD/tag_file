@@ -42,7 +42,6 @@ func (op *ListOperation) Exec() ([]model.Config, int64, error) {
 		op.repo.db.Model(&model.Config{}), op.repo.db, "config_name", op.offset, op.limit)
 }
 
-// Count returns the number of config rows.
 func (r *Repository) Count() (int64, error) {
 	var n int64
 	err := r.db.Model(&model.Config{}).Count(&n).Error

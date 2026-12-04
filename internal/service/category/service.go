@@ -129,7 +129,6 @@ func (s *Service) SearchCategories(keyword string, offset, limit int) ([]model.T
 	return s.categoryRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
 }
 
-// CountCategories returns the number of category rows.
 func (s *Service) CountCategories() (int64, error) {
 	n, err := s.categoryRepo.Count()
 	if err != nil {

@@ -1,7 +1,6 @@
 {{define "content"}}
 <div class="detail-layout split-layout workbench-layout" x-data="tagPage()">
     <div class="page-header page-header--rail"><h2 class="page-title">标签管理</h2></div>
-    <!-- Left: Category Filter Sidebar -->
     <aside class="panel dir-sidebar">
         <div class="dir-header">
             <h4>
@@ -24,9 +23,7 @@
     <div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
          title="拖动调节分类栏宽度，双击恢复默认"></div>
 
-    <!-- Right: Content Area -->
     <div class="panel tag-content-panel split-main">
-        <!-- Controls -->
         <div class="flex-between mb-md">
             <div class="segmented" id="view-toggle">
                 <button id="view-tree-btn" :class="{active: view === 'tree'}" @click="switchView('tree')">树形</button>
@@ -49,17 +46,14 @@
             </div>
         </div>
 
-        <!-- Content -->
         <div id="tag-list-wrap">
             {{template "empty" (dict "Text" "加载中..." "Icon" "tag" "Show" "loading")}}
             {{template "empty" (dict "TextExpr" "error" "Show" "!loading && error")}}
             {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Show" "!loading && !error && view === 'tree' && tree.length === 0")}}
             {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Show" "!loading && !error && view === 'flat' && flatItems.length === 0")}}
 
-            <!-- Tree View -->
             <ul class="tree-root" x-show="!loading && !error && view === 'tree'" x-html="treeHtml()"></ul>
 
-            <!-- Flat View -->
             <template x-if="!loading && !error && view === 'flat'">
                 <div>
                     <div class="table-wrap">

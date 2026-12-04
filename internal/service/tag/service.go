@@ -244,7 +244,6 @@ func (s *Service) ListTagTree(categoryName string) ([]TagTreeNode, error) {
 		return nil, err
 	}
 
-	// Build parent→children map in one pass, no more DB calls
 	childrenMap := make(map[uint][]model.Tag)
 	var roots []model.Tag
 	for i := range allTags {
@@ -383,7 +382,6 @@ func (s *Service) ListTagValuesBatch(tagIDs []uint) (map[uint][]model.TagValue, 
 	return s.tagRepo.ListValuesByTagIDs(tagIDs)
 }
 
-// CountTags returns the number of tag rows.
 func (s *Service) CountTags() (int64, error) {
 	n, err := s.tagRepo.Count()
 	if err != nil {

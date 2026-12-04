@@ -70,8 +70,10 @@ func (rt *Router) HandleUntagFile(c *gin.Context) {
 	respondOK(c, "标签已移除")
 }
 
-// HandleUpdateTagValue responds to PUT /api/files/tag.
-// Updates the value of a file-tag association by its ID.
+// HandleUpdateTagValue responds to PUT /api/files/tag. It rewrites the value text
+// stored on one file-tag association (TagGroupTag.TagValue); the tag's predefined
+// value dictionary (TagValue rows) is untouched, so editing here neither adds nor
+// removes dictionary entries.
 func (rt *Router) HandleUpdateTagValue(c *gin.Context) {
 	ftID, ok := parseUintForm(c, "id", "无效的ID")
 	if !ok {
