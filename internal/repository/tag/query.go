@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -132,28 +133,15 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 
 func (op *ListOperation) Exec() ([]model.Tag, int64, error) {
 	cq := op.repo.db.Model(&model.Tag{})
-	if op.catID > 0 {
-		cq = cq.Where("category_id = ?", op.catID)
-	}
-	var total int64
-	if err := cq.Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-
-	q := op.repo.db
+	q := op.repo.db.Model(&model.Tag{})
 	if !op.plain {
 		q = q.Preload("Category")
 	}
 	if op.catID > 0 {
+		cq = cq.Where("category_id = ?", op.catID)
 		q = q.Where("category_id = ?", op.catID)
 	}
-	q = q.Order("tag_id")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	var tags []model.Tag
-	err := q.Find(&tags).Error
-	return tags, total, err
+	return sharedrepo.Page[model.Tag](cq, q, "tag_id", op.offset, op.limit)
 }
 
 type SearchOperation struct {
@@ -184,17 +172,9 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 
 func (op *SearchOperation) Exec() ([]model.Tag, int64, error) {
 	pattern := "%" + op.keyword + "%"
-	var total int64
-	if err := op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ?", pattern).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-	var tags []model.Tag
-	q := op.repo.db.Preload("Category").Where("tag_name LIKE ?", pattern).Order("tag_id")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	err := q.Find(&tags).Error
-	return tags, total, err
+	cq := op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ?", pattern)
+	q := op.repo.db.Model(&model.Tag{}).Preload("Category").Where("tag_name LIKE ?", pattern)
+	return sharedrepo.Page[model.Tag](cq, q, "tag_id", op.offset, op.limit)
 }
 
 // GetDescendantIDs uses a recursive CTE to find all descendant tag IDs (including the root).

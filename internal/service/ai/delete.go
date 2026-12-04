@@ -32,7 +32,7 @@ func (s *Service) DeleteTask(taskID uint) error {
 	}
 	// A delete can remove the row an idle worker was about to claim; poke the
 	// queue so the next queued task is picked up without another enqueue.
-	s.notifyWake()
+	s.w.wakeBus.Publish()
 	s.notifyChange()
 	return nil
 }

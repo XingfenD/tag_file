@@ -27,6 +27,9 @@ func (s *Service) DiffUnindexed(dir string, recursive bool) (*DiffResult, error)
 
 	walkFn := func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
+			// A directory the walk cannot enter is a finding, not a silent
+			// gap: it lands in Errors and the walk continues.
+			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", path, err))
 			return nil
 		}
 		if d.IsDir() {
@@ -56,7 +59,9 @@ func (s *Service) DiffUnindexed(dir string, recursive bool) (*DiffResult, error)
 	}
 
 	if recursive {
-		filepath.WalkDir(root, walkFn)
+		if walkErr := filepath.WalkDir(root, walkFn); walkErr != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", root, walkErr))
+		}
 	} else {
 		entries, err := os.ReadDir(root)
 		if err != nil {

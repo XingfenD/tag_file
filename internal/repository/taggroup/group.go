@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -192,8 +193,5 @@ func (op *GroupUpdateOperation) SetName(v string) *GroupUpdateOperation {
 }
 
 func (op *GroupUpdateOperation) Exec() error {
-	if len(op.cols) == 0 {
-		return op.repo.db.Save(op.group).Error
-	}
-	return op.repo.db.Model(op.group).Select(op.cols).Updates(*op.group).Error
+	return sharedrepo.Update(op.repo.db, op.group, op.cols)
 }

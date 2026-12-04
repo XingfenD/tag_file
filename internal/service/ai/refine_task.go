@@ -73,7 +73,7 @@ func (s *Service) RefineTask(taskID uint) error {
 	if err != nil {
 		return err
 	}
-	s.notifyWake()
+	s.w.wakeBus.Publish()
 	s.notifyChange()
 	return nil
 }

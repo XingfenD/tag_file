@@ -1,16 +1,23 @@
-package file_test
+package search_test
 
 import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
+	"github.com/XingfenD/tag_file/internal/service/search"
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
-// TestSearchFilesWithTags_FillsValMap pins the field the CLI search output
-// reads: each matched tag carries its applied values, not just its name.
-func TestSearchFilesWithTags_FillsValMap(t *testing.T) {
+func filenameQuery(keyword string) search.SearchQuery {
+	return search.SearchQuery{Logic: "and", Conditions: []search.SearchCondition{
+		{Type: "filename", Op: "contains", Value: keyword},
+	}}
+}
+
+// TestSearchByQuery_FillsValMap pins the field the CLI search output reads:
+// each matched tag carries its applied values, not just its name.
+func TestSearchByQuery_FillsValMap(t *testing.T) {
 	db := testdb.New(t)
 	a := app.New(db)
 
@@ -30,9 +37,9 @@ func TestSearchFilesWithTags_FillsValMap(t *testing.T) {
 		t.Fatalf("TagFile: %v", err)
 	}
 
-	results, err := a.File.SearchFilesWithTags("cat")
+	results, err := a.Search.SearchByQuery(filenameQuery("cat"))
 	if err != nil {
-		t.Fatalf("SearchFilesWithTags: %v", err)
+		t.Fatalf("SearchByQuery: %v", err)
 	}
 	if len(results) != 1 {
 		t.Fatalf("匹配 %d 个文件, want 1", len(results))
@@ -46,10 +53,10 @@ func TestSearchFilesWithTags_FillsValMap(t *testing.T) {
 	}
 }
 
-// TestSearchFilesWithTags_KeepsValuesInDefaultGroup pins the isolation the
-// listing needs: a value belongs to a group, so a tag the default group left
-// empty must not borrow the value from another group.
-func TestSearchFilesWithTags_KeepsValuesInDefaultGroup(t *testing.T) {
+// TestSearchByQuery_KeepsValuesInDefaultGroup pins the isolation the listing
+// needs: a value belongs to a group, so a tag the default group left empty
+// must not borrow the value from another group.
+func TestSearchByQuery_KeepsValuesInDefaultGroup(t *testing.T) {
 	db := testdb.New(t)
 	a := app.New(db)
 
@@ -78,9 +85,9 @@ func TestSearchFilesWithTags_KeepsValuesInDefaultGroup(t *testing.T) {
 		t.Fatalf("TagFileToGroup: %v", err)
 	}
 
-	results, err := a.File.SearchFilesWithTags("cat")
+	results, err := a.Search.SearchByQuery(filenameQuery("cat"))
 	if err != nil {
-		t.Fatalf("SearchFilesWithTags: %v", err)
+		t.Fatalf("SearchByQuery: %v", err)
 	}
 	if len(results) != 1 {
 		t.Fatalf("匹配 %d 个文件, want 1", len(results))
@@ -89,8 +96,8 @@ func TestSearchFilesWithTags_KeepsValuesInDefaultGroup(t *testing.T) {
 		t.Errorf("默认组 ValMap[%d] = %v, want 空（非默认组的值不得串入）", tag.TagID, got)
 	}
 
-	gotFile, _, valMap, err := a.File.GetFileInfo(file.FilePath)
-	if err != nil || gotFile == nil {
+	_, _, valMap, err := a.File.GetFileInfo(file.FilePath)
+	if err != nil {
 		t.Fatalf("GetFileInfo: %v", err)
 	}
 	if values := valMap[tag.TagID]; len(values) != 0 {

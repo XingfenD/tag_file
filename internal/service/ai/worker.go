@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/pkg/eventbus"
 )
 
 // restartInterruptReason is the Error text of every task a previous process
@@ -30,15 +31,17 @@ type workerRun struct {
 	stopOnce sync.Once
 }
 
-// workerCore groups the worker lifecycle state: wake is the buffered "queue
-// grew" signal (exists from construction, so an enqueue can always poke it),
-// run is the current workerRun guarded by workerMu, and liveTaskID marks the
-// task this process's goroutine is executing right now (0 when idle). The
-// marker exists because a "running" row left by a dead process is
-// byte-identical to a live one, and RetryTask must not re-queue the file the
-// worker is busy with. Only the worker writes a non-zero liveTaskID.
+// workerCore groups the worker lifecycle state: wakeBus is the "queue grew"
+// broadcast (exists from construction, so an enqueue can always poke it; the
+// worker subscribes per run and a publish with no subscriber is harmless
+// because a fresh run claims before it first waits), run is the current
+// workerRun guarded by workerMu, and liveTaskID marks the task this process's
+// goroutine is executing right now (0 when idle). The marker exists because a
+// "running" row left by a dead process is byte-identical to a live one, and
+// RetryTask must not re-queue the file the worker is busy with. Only the
+// worker writes a non-zero liveTaskID.
 type workerCore struct {
-	wake     chan struct{}
+	wakeBus  eventbus.Bus
 	workerMu sync.Mutex
 	run      *workerRun
 
@@ -47,7 +50,7 @@ type workerCore struct {
 }
 
 func newWorkerCore() *workerCore {
-	return &workerCore{wake: make(chan struct{}, 1)}
+	return &workerCore{}
 }
 
 // StartWorker runs the restart sweep and launches the single recognition
@@ -111,6 +114,9 @@ func (s *Service) StopWorker() {
 func (s *Service) runWorker(run *workerRun) {
 	defer close(run.done)
 
+	wake, cancelWake := s.w.wakeBus.Subscribe()
+	defer cancelWake()
+
 	for {
 		select {
 		case <-run.stop:
@@ -139,7 +145,7 @@ func (s *Service) runWorker(run *workerRun) {
 		select {
 		case <-run.stop:
 			return
-		case <-s.w.wake:
+		case <-wake:
 		case <-retry:
 		}
 	}
@@ -197,14 +203,4 @@ func (s *Service) liveTask() uint {
 	s.w.liveTaskMu.Lock()
 	defer s.w.liveTaskMu.Unlock()
 	return s.w.liveTaskID
-}
-
-// notifyWake tells the worker that the queue grew. The send never blocks: a
-// full buffer already means "there is unclaimed work", so no enqueue is ever
-// delayed by the worker being busy.
-func (s *Service) notifyWake() {
-	select {
-	case s.w.wake <- struct{}{}:
-	default:
-	}
 }

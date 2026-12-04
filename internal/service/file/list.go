@@ -9,12 +9,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
-type FileWithTags struct {
-	File   model.File
-	Tags   []model.Tag
-	ValMap map[uint][]string
-}
-
 func (s *Service) FindByPath(path string) (*model.File, error) {
 	return s.fileRepo.Find().ByPath(path).Exec()
 }
@@ -87,61 +81,6 @@ func (s *Service) ListFileTags(path string, offset, limit int) ([]model.TagGroup
 		return nil, 0, serr.NotFoundf("文件 '%s' 未注册", path)
 	}
 	return s.tagGroupRepo.GetFileTags(file.FileID, offset, limit)
-}
-
-func (s *Service) SearchFilesWithTags(keyword string) ([]FileWithTags, error) {
-	files, _, err := s.SearchFiles(keyword, 0, 0)
-	if err != nil {
-		return nil, err
-	}
-	if len(files) == 0 {
-		return nil, nil
-	}
-
-	fileIDs := make([]uint, len(files))
-	for i, f := range files {
-		fileIDs[i] = f.FileID
-	}
-
-	groups, err := s.tagGroupRepo.FindDefaultGroupsBatch(fileIDs)
-	if err != nil {
-		log.Printf("[file] SearchFilesWithTags: batch default groups: %v", err)
-		result := make([]FileWithTags, len(files))
-		for i, f := range files {
-			result[i] = FileWithTags{File: f}
-		}
-		return result, nil
-	}
-
-	groupIDs := make([]uint, 0, len(groups))
-	fileGroupMap := make(map[uint]uint)
-	for _, g := range groups {
-		groupIDs = append(groupIDs, g.GroupID)
-		fileGroupMap[g.FileID] = g.GroupID
-	}
-
-	tagsByGroup := make(map[uint][]model.Tag)
-	if len(groupIDs) > 0 {
-		tagsByGroup, err = s.tagGroupRepo.TagsByGroupIDs(groupIDs)
-		if err != nil {
-			log.Printf("[file] SearchFilesWithTags: batch tags: %v", err)
-		}
-	}
-
-	valuesByFile, err := s.tagGroupRepo.FileTagValuesByFileGroup(fileIDs, fileGroupMap)
-	if err != nil {
-		log.Printf("[file] SearchFilesWithTags: batch tag values: %v", err)
-		valuesByFile = nil
-	}
-
-	result := make([]FileWithTags, len(files))
-	for i, f := range files {
-		result[i] = FileWithTags{File: f, ValMap: valuesByFile[f.FileID]}
-		if gid, ok := fileGroupMap[f.FileID]; ok {
-			result[i].Tags = tagsByGroup[gid]
-		}
-	}
-	return result, nil
 }
 
 // CountFiles reports the indexed total and the done subset.

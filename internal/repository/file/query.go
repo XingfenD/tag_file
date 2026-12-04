@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -75,7 +76,7 @@ func (r *Repository) ListByDir(dir string) ([]model.File, error) {
 			Order("file_path").Find(&files).Error
 		return files, err
 	}
-	prefix := escapeLike(dir)
+	prefix := sharedrepo.EscapeLike(dir)
 	if len(prefix) > 0 && prefix[len(prefix)-1] != '/' {
 		prefix += "/"
 	}
@@ -99,17 +100,8 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 }
 
 func (op *ListOperation) Exec() ([]model.File, int64, error) {
-	var total int64
-	if err := op.repo.db.Model(&model.File{}).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-	var files []model.File
-	q := op.repo.db.Order("file_path")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	err := q.Find(&files).Error
-	return files, total, err
+	return sharedrepo.Page[model.File](
+		op.repo.db.Model(&model.File{}), op.repo.db, "file_path", op.offset, op.limit)
 }
 
 type SearchOperation struct {
@@ -140,17 +132,11 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 
 func (op *SearchOperation) Exec() ([]model.File, int64, error) {
 	pattern := "%" + op.keyword + "%"
-	var total int64
-	if err := op.repo.db.Model(&model.File{}).Where("file_name LIKE ? OR file_path LIKE ?", pattern, pattern).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-	var files []model.File
-	q := op.repo.db.Where("file_name LIKE ? OR file_path LIKE ?", pattern, pattern).Order("file_path")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	err := q.Find(&files).Error
-	return files, total, err
+	like := "file_name LIKE ? OR file_path LIKE ?"
+	return sharedrepo.Page[model.File](
+		op.repo.db.Model(&model.File{}).Where(like, pattern, pattern),
+		op.repo.db.Where(like, pattern, pattern),
+		"file_path", op.offset, op.limit)
 }
 
 // RandomPool describes the candidate set a random pick was drawn from.
@@ -315,9 +301,4 @@ func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File
 	var files []model.File
 	err := q.Order("file_path").Find(&files).Error
 	return files, err
-}
-
-// escapeLike neutralises the LIKE metacharacters in a literal path segment.
-func escapeLike(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

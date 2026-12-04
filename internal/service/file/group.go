@@ -54,7 +54,10 @@ func (s *Service) CreateGroup(filePath string, groupName string) (*model.TagGrou
 		return nil, serr.NotFoundf("文件 '%s' 未注册", filePath)
 	}
 
-	existing, _ := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
+	existing, err := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
+	if err != nil {
+		return nil, fmt.Errorf("查询标签组失败: %w", err)
+	}
 	if existing != nil {
 		return nil, serr.Conflictf("标签组 '%s' 已存在", groupName)
 	}
@@ -65,12 +68,11 @@ func (s *Service) CreateGroup(filePath string, groupName string) (*model.TagGrou
 		IsDefault: false,
 	}
 	if err := s.tagGroupRepo.CreateGroup(group); err != nil {
-		// Handle race condition: unique constraint violation
-		existing, findErr := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
-		if findErr == nil && existing != nil {
-			return nil, serr.Conflictf("标签组 '%s' 已存在", groupName)
-		}
-		return nil, fmt.Errorf("创建标签组失败: %w", err)
+		return nil, serr.OnCreateRace(func() (bool, error) {
+			existing, findErr := s.tagGroupRepo.FindGroupByName(file.FileID, groupName)
+			return existing != nil, findErr
+		}, serr.Conflictf("标签组 '%s' 已存在", groupName), err,
+			func(e error) error { return fmt.Errorf("创建标签组失败: %w", e) })
 	}
 	return group, nil
 }
@@ -239,7 +241,10 @@ func (s *Service) RenameGroup(filePath string, groupID uint, newName string) err
 		return serr.Conflictf("标签组不属于该文件")
 	}
 
-	existing, _ := s.tagGroupRepo.FindGroupByName(file.FileID, newName)
+	existing, err := s.tagGroupRepo.FindGroupByName(file.FileID, newName)
+	if err != nil {
+		return fmt.Errorf("查询标签组失败: %w", err)
+	}
 	if existing != nil && existing.GroupID != groupID {
 		return serr.Conflictf("标签组 '%s' 已存在", newName)
 	}

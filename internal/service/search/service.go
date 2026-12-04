@@ -10,10 +10,12 @@ import (
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 )
 
-// TagGroupReader supplies the default group and applied tags for files.
+// TagGroupReader supplies the default group, applied tags and applied tag
+// values for files.
 type TagGroupReader interface {
 	DefaultGroupIDs(fileIDs []uint) (map[uint]uint, error)
 	TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, error)
+	FileTagValuesByFileGroup(fileIDs []uint, groupIDByFile map[uint]uint) (map[uint]map[uint][]string, error)
 }
 
 type Service struct {
@@ -31,8 +33,9 @@ func NewService(searchRepo *repoSearch.Repository, tagSvc *tagSvc.Service, group
 }
 
 type FileWithTags struct {
-	File model.File
-	Tags []model.Tag
+	File   model.File
+	Tags   []model.Tag
+	ValMap map[uint][]string
 }
 
 // loadTagsForFiles batch-loads default groups and tags for a list of files.
@@ -59,13 +62,18 @@ func (s *Service) loadTagsForFiles(files []model.File) ([]FileWithTags, error) {
 		}
 	}
 
+	valuesByFile, err := s.groups.FileTagValuesByFileGroup(fileIDs, groupIDs)
+	if err != nil {
+		log.Printf("[search] loadTagsForFiles: batch tag values: %v", err)
+	}
+
 	result := make([]FileWithTags, 0, len(files))
 	for _, f := range files {
 		groupID, ok := groupIDs[f.FileID]
 		if !ok {
 			result = append(result, FileWithTags{File: f})
 		} else {
-			result = append(result, FileWithTags{File: f, Tags: tagsByGroup[groupID]})
+			result = append(result, FileWithTags{File: f, Tags: tagsByGroup[groupID], ValMap: valuesByFile[f.FileID]})
 		}
 	}
 	return result, nil

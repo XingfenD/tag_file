@@ -2,6 +2,18 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.1.0] - 2026-12-04
+
+### Changed / 变更
+
+- Shared repository helpers (`repo.Page`/`repo.Update`/`repo.EscapeLike`), `FileWithTags` converged into the search service with applied tag values, worker wake-ups moved onto `pkg/eventbus`, the workspace root is resolved inside `NewService`, `ExtractOptions` shrank to the knobs callers set, and duplicated tag-write and unique-race paths were unified.
+- 仓储层共享 `repo.Page`/`repo.Update`/`repo.EscapeLike`；`FileWithTags` 收敛到搜索服务并带上标签值；worker 唤醒改用 `pkg/eventbus`；工作区根改由 `NewService` 解析；`ExtractOptions` 收缩为调用方实际设置的旋钮；重复的打标写入与唯一约束竞态处理合并。
+
+### Fixed / 修复
+
+- Tag-group duplicate checks and the recursive diff walk no longer swallow errors: a failed lookup aborts the write, and directories the walk cannot enter are reported in the diff result.
+- 标签组重名检查与递归 diff 扫描不再吞掉错误：查询失败即中止写入，无法进入的目录会计入 diff 结果。
+
 ## [1.0.9] - 2026-12-04
 
 ### Removed / 删除

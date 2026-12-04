@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -69,17 +70,8 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 }
 
 func (op *ListOperation) Exec() ([]model.TagCategory, int64, error) {
-	var total int64
-	if err := op.repo.db.Model(&model.TagCategory{}).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-	var cats []model.TagCategory
-	q := op.repo.db.Order("category_id")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	err := q.Find(&cats).Error
-	return cats, total, err
+	return sharedrepo.Page[model.TagCategory](
+		op.repo.db.Model(&model.TagCategory{}), op.repo.db, "category_id", op.offset, op.limit)
 }
 
 type SearchOperation struct {
@@ -110,17 +102,10 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 
 func (op *SearchOperation) Exec() ([]model.TagCategory, int64, error) {
 	pattern := "%" + op.keyword + "%"
-	var total int64
-	if err := op.repo.db.Model(&model.TagCategory{}).Where("category_name LIKE ?", pattern).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-	var cats []model.TagCategory
-	q := op.repo.db.Where("category_name LIKE ?", pattern).Order("category_id")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	err := q.Find(&cats).Error
-	return cats, total, err
+	return sharedrepo.Page[model.TagCategory](
+		op.repo.db.Model(&model.TagCategory{}).Where("category_name LIKE ?", pattern),
+		op.repo.db.Where("category_name LIKE ?", pattern),
+		"category_id", op.offset, op.limit)
 }
 
 func (r *Repository) HasTags(categoryID uint) (bool, error) {

@@ -2,6 +2,7 @@ package file
 
 import (
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -92,10 +93,7 @@ func (op *UpdateOperation) SetTagDone(v bool) *UpdateOperation {
 }
 
 func (op *UpdateOperation) Exec() error {
-	if len(op.cols) == 0 {
-		return op.repo.db.Save(op.file).Error
-	}
-	return op.repo.db.Model(op.file).Select(op.cols).Updates(*op.file).Error
+	return sharedrepo.Update(op.repo.db, op.file, op.cols)
 }
 
 func (r *Repository) IncrementTagCnt(fileID uint, delta int) error {

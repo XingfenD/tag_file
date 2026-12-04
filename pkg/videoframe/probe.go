@@ -26,7 +26,7 @@ func probeDuration(ctx context.Context, videoPath string, opts ExtractOptions) f
 		return 0
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, opts.ProbeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, DefaultProbeTimeout)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, "ffprobe",

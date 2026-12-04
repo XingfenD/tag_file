@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -37,17 +38,8 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 }
 
 func (op *ListOperation) Exec() ([]model.Config, int64, error) {
-	var total int64
-	if err := op.repo.db.Model(&model.Config{}).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-	var cfgs []model.Config
-	q := op.repo.db.Order("config_name")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	err := q.Find(&cfgs).Error
-	return cfgs, total, err
+	return sharedrepo.Page[model.Config](
+		op.repo.db.Model(&model.Config{}), op.repo.db, "config_name", op.offset, op.limit)
 }
 
 // Count returns the number of config rows.

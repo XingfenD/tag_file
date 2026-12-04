@@ -20,9 +20,6 @@ func (s *Service) SuggestDirs(limit int) ([]string, error) {
 		limit = defaultDirSuggestionLimit
 	}
 	base := s.workspaceRoot
-	if base == "" {
-		return nil, fmt.Errorf("读取目录失败: 未配置工作目录")
-	}
 
 	excludePatterns := s.loadExcludePatterns()
 	dirs := make([]string, 0, limit)

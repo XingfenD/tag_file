@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -111,9 +112,9 @@ func (r *Repository) buildLeaf(n FilterNode) (*gorm.DB, error) {
 	case "filename":
 		switch n.Op {
 		case "contains":
-			return db.Where("file_name LIKE ? ESCAPE '\\'", "%"+escapeLike(n.StrVal)+"%"), nil
+			return db.Where("file_name LIKE ? ESCAPE '\\'", "%"+sharedrepo.EscapeLike(n.StrVal)+"%"), nil
 		case "not_contains":
-			return db.Where("file_name NOT LIKE ? ESCAPE '\\'", "%"+escapeLike(n.StrVal)+"%"), nil
+			return db.Where("file_name NOT LIKE ? ESCAPE '\\'", "%"+sharedrepo.EscapeLike(n.StrVal)+"%"), nil
 		case "equals":
 			return db.Where("file_name = ?", n.StrVal), nil
 		}
@@ -168,7 +169,7 @@ func (r *Repository) buildLeaf(n FilterNode) (*gorm.DB, error) {
 			for _, ext := range n.StrSlice {
 				ext = strings.ToLower(strings.TrimPrefix(ext, "."))
 				likes = append(likes, "LOWER(file_name) LIKE ? ESCAPE '\\'")
-				args = append(args, "%."+escapeLike(ext))
+				args = append(args, "%."+sharedrepo.EscapeLike(ext))
 			}
 			expr := strings.Join(likes, " OR ")
 			if n.Op == "in" {
@@ -200,8 +201,4 @@ func tagAbsenceClause(db *gorm.DB, op string) *gorm.DB {
 		return db.Where("1 = 0")
 	}
 	return db.Where("1 = 1")
-}
-
-func escapeLike(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

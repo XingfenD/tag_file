@@ -196,7 +196,7 @@ func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 	}
 
 	value := suggestion.FinalValue
-	associated, err := s.alreadyTagged(file.FilePath, tag.TagID, value)
+	associated, err := s.alreadyTagged(file.FileID, tag.TagID, value)
 	if err != nil {
 		return fmt.Errorf("检查 %s 的已有标签失败: %w", file.FilePath, err)
 	}
@@ -231,37 +231,8 @@ func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 // than all of the file's groups: a pair that exists only in some hand-made
 // group would otherwise skip TagFile and close the suggestion as approved
 // while the tag never reached the default group and TagCnt never moved.
-func (s *Service) alreadyTagged(filePath string, tagID uint, tagValue string) (bool, error) {
-	groups, err := s.fileSvc.ListGroups(filePath)
-	if err != nil {
-		return false, err
-	}
-	var groupID uint
-	for _, group := range groups {
-		if group.IsDefault {
-			groupID = group.GroupID
-			break
-		}
-	}
-	// groupID doubles as the "found" flag: TagGroup.GroupID is an autoincrement
-	// key starting at 1, so 0 can only mean "no default group in this list" —
-	// do not "simplify" the loop into a range check against that sentinel.
-	if groupID == 0 {
-		// No default group yet means the file cannot have been tagged in one;
-		// TagFile creates the group lazily, so this is not an error.
-		return false, nil
-	}
-
-	assoc, _, err := s.fileSvc.ListFileTagsByGroup(filePath, groupID, 0, 0)
-	if err != nil {
-		return false, err
-	}
-	for _, item := range assoc {
-		if item.TagID == tagID && item.TagValue == tagValue {
-			return true, nil
-		}
-	}
-	return false, nil
+func (s *Service) alreadyTagged(fileID, tagID uint, tagValue string) (bool, error) {
+	return s.fileSvc.HasTagValueInDefaultGroup(fileID, tagID, tagValue)
 }
 
 // resolveOrCreateTag turns the reviewer's effective category and term into a

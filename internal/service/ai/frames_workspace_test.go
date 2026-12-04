@@ -33,7 +33,7 @@ func TestLoadFramesResolvesAgainstTheWorkspace(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	db := testdb.New(t)
-	fs := fileSvc.NewService(
+	fs, err := fileSvc.NewService(
 		repoFile.NewRepository(db),
 		tagSvc.NewService(repoTag.NewRepository(db), categorySvc.NewService(repoCategory.NewRepository(db))),
 		configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry(ConfigBlock())),
@@ -41,6 +41,9 @@ func TestLoadFramesResolvesAgainstTheWorkspace(t *testing.T) {
 		ws,
 		filepath.Join(ws, ".tagfile"),
 	)
+	if err != nil {
+		t.Fatalf("new file service: %v", err)
+	}
 	s := &Service{fileSvc: fs}
 
 	frames, err := s.loadFrames(context.Background(), &model.File{FilePath: "pics/a.jpg"}, Settings{})

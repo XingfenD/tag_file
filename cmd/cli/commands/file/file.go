@@ -9,6 +9,7 @@ import (
 	"github.com/XingfenD/tag_file/cmd/cli/commands/util"
 	"github.com/XingfenD/tag_file/internal/app"
 	svcfile "github.com/XingfenD/tag_file/internal/service/file"
+	svcsearch "github.com/XingfenD/tag_file/internal/service/search"
 	"github.com/spf13/cobra"
 )
 
@@ -384,7 +385,9 @@ func NewCmd(a *app.App) *cobra.Command {
 		Long:  `在已注册文件中按文件名关键词搜索。`,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			results, err := a.File.SearchFilesWithTags(args[0])
+			results, err := a.Search.SearchByQuery(svcsearch.SearchQuery{Logic: "and", Conditions: []svcsearch.SearchCondition{
+				{Type: "filename", Op: "contains", Value: args[0]},
+			}})
 			if err != nil {
 				return err
 			}

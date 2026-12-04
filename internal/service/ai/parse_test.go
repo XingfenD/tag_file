@@ -43,13 +43,28 @@ func newPromptTagSvc() *tagSvc.Service {
 	return tagSvc.NewService(repoTag.NewRepository(promptTestDB), newPromptCategorySvc())
 }
 
+func mustFileSvc(db *gorm.DB, configS *configSvc.Service) *fileSvc.Service {
+	fs, err := fileSvc.NewService(
+		repoFile.NewRepository(db),
+		newPromptTagSvc(),
+		configS,
+		repoTagGroup.NewRepository(db),
+		"",
+		"",
+	)
+	if err != nil {
+		panic(err)
+	}
+	return fs
+}
+
 // newPromptSvc wires a fresh Service against promptTestDB.
 func newPromptSvc() *Service {
 	db := promptTestDB
 	configS := configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry(ConfigBlock()))
 	return NewService(
 		repoAI.NewRepository(db),
-		fileSvc.NewService(repoFile.NewRepository(db), newPromptTagSvc(), configS, repoTagGroup.NewRepository(db), "", ""),
+		mustFileSvc(db, configS),
 		newPromptTagSvc(),
 		newPromptCategorySvc(),
 		configS,

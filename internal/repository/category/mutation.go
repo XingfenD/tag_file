@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 )
 
 type CreateOperation struct {
@@ -60,10 +61,7 @@ func (op *UpdateOperation) SetDescription(v string) *UpdateOperation {
 }
 
 func (op *UpdateOperation) Exec() error {
-	if len(op.cols) == 0 {
-		return op.repo.db.Save(op.cat).Error
-	}
-	return op.repo.db.Model(op.cat).Select(op.cols).Updates(*op.cat).Error
+	return sharedrepo.Update(op.repo.db, op.cat, op.cols)
 }
 
 type DeleteOperation struct {

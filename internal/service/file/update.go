@@ -72,10 +72,3 @@ func (s *Service) SetFileTagDone(path string, done bool) (*model.File, error) {
 	}
 	return file, nil
 }
-
-func (s *Service) SearchFiles(keyword string, offset, limit int) ([]model.File, int64, error) {
-	if keyword == "" {
-		return nil, 0, fmt.Errorf("搜索关键词不能为空")
-	}
-	return s.fileRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
-}

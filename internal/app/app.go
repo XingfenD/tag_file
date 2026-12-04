@@ -86,7 +86,13 @@ func New(db *gorm.DB, opts ...Option) *App {
 	configS := configSvc.NewService(configRepo, reg)
 	categoryS := categorySvc.NewService(categoryRepo)
 	tagS := tagSvc.NewService(tagRepo, categoryS)
-	fileS := fileSvc.NewService(fileRepo, tagS, configS, tagGroupRepo, o.workspaceRoot, o.metaDir)
+	// An unresolvable workspace root is a composition failure no caller can
+	// recover from (the process cwd is gone or --source cannot be made
+	// absolute), so New is the fatal point rather than every service call.
+	fileS, fileErr := fileSvc.NewService(fileRepo, tagS, configS, tagGroupRepo, o.workspaceRoot, o.metaDir)
+	if fileErr != nil {
+		panic(fileErr)
+	}
 	searchS := searchSvc.NewService(searchRepo, tagS, fileS)
 	exportS := exportSvc.NewService(repoExport.NewRepository(db))
 	aiS := ai.NewService(aiRepo, fileS, tagS, categoryS, configS)

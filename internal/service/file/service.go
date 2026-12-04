@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -35,14 +34,16 @@ func NewService(
 	tagGroupRepo *repoTagGroup.Repository,
 	workspaceRoot string,
 	metaDir string,
-) *Service {
-	if workspaceRoot == "" {
-		workspaceRoot, _ = os.Getwd()
-	}
+) (*Service, error) {
+	// Abs also resolves the empty default through the process working
+	// directory; a failure here means no stored path can ever be resolved, so
+	// the invariant "workspaceRoot is a non-empty absolute path" holds for
+	// every constructed service and no call site re-checks it.
 	abs, err := filepath.Abs(workspaceRoot)
-	if err == nil {
-		workspaceRoot = abs
+	if err != nil {
+		return nil, fmt.Errorf("解析工作目录失败: %w", err)
 	}
+	workspaceRoot = abs
 	if metaDir == "" {
 		metaDir = filepath.Join(workspaceRoot, ".tagfile")
 	}
@@ -53,7 +54,7 @@ func NewService(
 		tagGroupRepo:  tagGroupRepo,
 		workspaceRoot: workspaceRoot,
 		metaDir:       metaDir,
-	}
+	}, nil
 }
 
 // WorkspaceRoot is the directory stored paths are relative to.
@@ -112,9 +113,6 @@ func (s *Service) walkRoot(dir string) (root, base string, err error) {
 		dir = "."
 	}
 	base = s.workspaceRoot
-	if base == "" {
-		return "", "", fmt.Errorf("解析工作目录失败: 未配置工作目录")
-	}
 	root = dir
 	if !filepath.IsAbs(root) {
 		root = filepath.Join(base, root)

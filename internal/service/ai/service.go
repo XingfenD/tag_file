@@ -68,7 +68,7 @@ func (s *Service) SubscribeChange() (<-chan struct{}, func()) {
 	return s.changeBus.Subscribe()
 }
 
-// notifyChange pokes every subscriber. Like notifyWake, the send never blocks:
+// notifyChange pokes every subscriber. The send never blocks:
 // a full buffer already means "there is a change you have not looked at", so no
 // mutation is ever delayed by a slow or stalled listener.
 func (s *Service) notifyChange() {

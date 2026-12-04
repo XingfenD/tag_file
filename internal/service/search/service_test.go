@@ -23,7 +23,7 @@ import (
 )
 
 func newFileService(db *gorm.DB, tagS *tagSvc.Service) *fileSvc.Service {
-	return fileSvc.NewService(
+	fs, err := fileSvc.NewService(
 		repoFile.NewRepository(db),
 		tagS,
 		configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry()),
@@ -31,6 +31,10 @@ func newFileService(db *gorm.DB, tagS *tagSvc.Service) *fileSvc.Service {
 		"",
 		"",
 	)
+	if err != nil {
+		panic(err)
+	}
+	return fs
 }
 
 func newSearchService(db *gorm.DB) *search.Service {

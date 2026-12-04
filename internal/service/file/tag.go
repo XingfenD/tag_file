@@ -48,26 +48,7 @@ func (s *Service) tagFile(filePath string, tagID uint, tagValue string) error {
 	if err != nil {
 		return err
 	}
-
-	has, err := s.tagGroupRepo.HasTagValue(group.GroupID, tag.TagID, tagValue)
-	if err != nil {
-		log.Printf("[file] TagFile: check tag: %v", err)
-		return fmt.Errorf("查询关联失败: %w", err)
-	}
-	if has {
-		if tagValue != "" {
-			return serr.Conflictf("文件已存在标签 '%s:%s'", tag.TagName, tagValue)
-		}
-		return serr.Conflictf("文件已存在标签 '%s'", tag.TagName)
-	}
-
-	if err := s.tagGroupRepo.AddTag(group.GroupID, file.FileID, tag.TagID, tagValue); err != nil {
-		return err
-	}
-	if err := s.fileRepo.IncrementTagCnt(file.FileID, 1); err != nil {
-		return fmt.Errorf("更新标签计数失败: %w", err)
-	}
-	return nil
+	return s.tagResolved(file, group, tag, tagValue)
 }
 
 // ensureDefaultGroup returns the file's default group, creating it when the
@@ -130,23 +111,7 @@ func (s *Service) untagFile(filePath string, tagID uint, tagValue string) error 
 	if group == nil {
 		return serr.NotFoundf("默认标签组不存在")
 	}
-
-	has, err := s.tagGroupRepo.HasTagValue(group.GroupID, tag.TagID, tagValue)
-	if err != nil {
-		log.Printf("[file] UntagFile: check tag: %v", err)
-		return fmt.Errorf("查询关联失败: %w", err)
-	}
-	if !has {
-		return serr.NotFoundf("文件不存在标签 '%s'", tag.TagName)
-	}
-
-	if err := s.tagGroupRepo.RemoveTag(group.GroupID, tag.TagID, tagValue); err != nil {
-		return err
-	}
-	if err := s.fileRepo.IncrementTagCnt(file.FileID, -1); err != nil {
-		return fmt.Errorf("更新标签计数失败: %w", err)
-	}
-	return nil
+	return s.untagResolved(file, group, tag, tagValue)
 }
 
 func (s *Service) UpdateTagValue(ftID uint, val string) error {

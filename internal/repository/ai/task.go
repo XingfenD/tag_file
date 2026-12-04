@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -112,10 +113,7 @@ func (op *TaskUpdateOperation) SetRefineStatus(v string) *TaskUpdateOperation {
 
 // Exec writes only the columns whose setters were called.
 func (op *TaskUpdateOperation) Exec() error {
-	if len(op.cols) == 0 {
-		return op.repo.db.Save(op.task).Error
-	}
-	return op.repo.db.Model(op.task).Select(op.cols).Updates(*op.task).Error
+	return sharedrepo.Update(op.repo.db, op.task, op.cols)
 }
 
 // DeleteTask removes one task row, its raw frame outputs and its still-pending

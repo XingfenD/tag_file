@@ -44,11 +44,11 @@ func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts Ex
 	// a shorter caller deadline also surfaces as DeadlineExceeded on the
 	// derived context, and that run must not be blamed on the internal limit.
 	callerCtx := ctx
-	limit := extractTimeout(duration, opts.TimeoutFloor, opts.TimeoutCap)
+	limit := extractTimeout(duration, DefaultTimeoutFloor, DefaultTimeoutCap)
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 
-	times, err := candidateTimes(ctx, videoPath, adaptiveInterval(opts.IntervalSeconds, duration, opts.MaxFrames, opts.CandidateMultiplier), opts)
+	times, err := candidateTimes(ctx, videoPath, adaptiveInterval(opts.IntervalSeconds, duration, opts.MaxFrames, DefaultCandidateMultiplier), opts)
 	if err != nil {
 		return nil, extractCause(callerCtx, ctx, limit, err)
 	}
@@ -56,7 +56,7 @@ func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts Ex
 	// Spend the candidate budget over the whole video: when the scan produced
 	// more candidates, ThinUniform keeps the first and the last and samples the
 	// rest evenly, so thinning never drops coverage at either end.
-	if budget := opts.MaxFrames * opts.CandidateMultiplier; len(times) > budget {
+	if budget := opts.MaxFrames * DefaultCandidateMultiplier; len(times) > budget {
 		idx := imghash.ThinUniform(len(times), budget)
 		thinned := make([]float64, len(idx))
 		for i, j := range idx {
@@ -90,7 +90,7 @@ func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts Ex
 			"-ss", strconv.FormatFloat(ts, 'f', -1, 64),
 			"-i", videoPath,
 			"-frames:v", "1",
-			"-vf", fmt.Sprintf("scale='min(%d,iw)':-2", opts.MaxWidth),
+			"-vf", fmt.Sprintf("scale='min(%d,iw)':-2", DefaultMaxWidth),
 			"-q:v", "2",
 			outPath,
 		)
@@ -172,7 +172,7 @@ func candidateTimes(ctx context.Context, videoPath string, interval float64, opt
 		"-an", "-sn", "-dn",
 		"-vf", fmt.Sprintf("select='isnan(prev_selected_t)+gte(t-prev_selected_t,%s)+gt(scene,%s)',showinfo",
 			strconv.FormatFloat(interval, 'f', -1, 64),
-			strconv.FormatFloat(opts.SceneCutThreshold, 'f', -1, 64)),
+			strconv.FormatFloat(DefaultSceneCutThreshold, 'f', -1, 64)),
 		"-f", "null", "-",
 	)
 	cmd.Stderr = &stderr

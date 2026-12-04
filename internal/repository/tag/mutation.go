@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -79,10 +80,7 @@ func (op *UpdateOperation) SetParentID(v *uint) *UpdateOperation {
 }
 
 func (op *UpdateOperation) Exec() error {
-	if len(op.cols) == 0 {
-		return op.repo.db.Save(op.tag).Error
-	}
-	return op.repo.db.Model(op.tag).Select(op.cols).Updates(*op.tag).Error
+	return sharedrepo.Update(op.repo.db, op.tag, op.cols)
 }
 
 type DeleteOperation struct {

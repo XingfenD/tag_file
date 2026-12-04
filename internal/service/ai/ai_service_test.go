@@ -45,7 +45,7 @@ func newTagSvc() *tagSvc.Service {
 }
 
 func newFileSvc() *fileSvc.Service {
-	return fileSvc.NewService(
+	fs, err := fileSvc.NewService(
 		repoFile.NewRepository(testDB),
 		newTagSvc(),
 		newConfigSvc(),
@@ -53,6 +53,10 @@ func newFileSvc() *fileSvc.Service {
 		"",
 		"",
 	)
+	if err != nil {
+		panic(err)
+	}
+	return fs
 }
 
 // newAISvc builds a fresh ai graph over the fixture database.

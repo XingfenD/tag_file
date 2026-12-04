@@ -104,7 +104,7 @@ func (s *Service) RetryTask(taskID uint) error {
 	if err != nil {
 		return err
 	}
-	s.notifyWake()
+	s.w.wakeBus.Publish()
 	s.notifyChange()
 	return nil
 }
@@ -193,7 +193,7 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 	if len(result.Queued) > 0 {
 		// One poke for the whole batch: the worker re-reads the queue and finds
 		// every row this call just created.
-		s.notifyWake()
+		s.w.wakeBus.Publish()
 		s.notifyChange()
 	}
 	return result, nil

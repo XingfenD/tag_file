@@ -64,13 +64,7 @@ func TestParseCandidateTimes(t *testing.T) {
 func TestExtractOptionsDefaults(t *testing.T) {
 	got := ExtractOptions{}.withDefaults()
 	if got.IntervalSeconds != DefaultIntervalSeconds ||
-		got.SceneCutThreshold != DefaultSceneCutThreshold ||
 		got.MaxFrames != DefaultMaxFrames ||
-		got.MaxWidth != DefaultMaxWidth ||
-		got.CandidateMultiplier != DefaultCandidateMultiplier ||
-		got.TimeoutFloor != DefaultTimeoutFloor ||
-		got.TimeoutCap != DefaultTimeoutCap ||
-		got.ProbeTimeout != DefaultProbeTimeout ||
 		got.TempDirPrefix != DefaultTempDirPrefix {
 		t.Errorf("withDefaults() = %+v, want the package defaults", got)
 	}
