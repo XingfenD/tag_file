@@ -1,15 +1,6 @@
 {{define "content"}}
 <div class="page-header"><h2 class="page-title">标签搜索</h2></div>
 
-{{/* 构建器行的原型：search/main.js 克隆并按 __TOKEN__ 替换参数，结构只在
-     partials 里定义一次。模板内容惰性，Alpine 只处理克隆出来的节点。 */}}
-<template id="qb-proto-tagsearch">
-    {{template "tagSearchField" (dict "Bare" 1 "OuterClass" "qb-tagwrap" "DataExpr" "tags: () => allTags, value: () => rowField('__PATH__', '__FIELD__')" "OnPicked" "onRowTagPicked('__PATH__', '__FIELD__', $event.detail.name)" "InputClass" "__INPUT_CLASS__" "Placeholder" "__PLACEHOLDER__" "DataPath" "__PATH__" "DataField" "__FIELD__" "OnInput" "render" "KeyPrefix" "qb")}}
-</template>
-<template id="qb-proto-selectmenu">
-    {{template "selectMenuField" (dict "DataExpr" "__CFG_EXPR__" "OuterClass" "__WIDTH_CLASS__" "DataPath" "__PATH__" "DataField" "__FIELD__" "KeyExpr" "o.value")}}
-</template>
-
 <div class="split-layout page-layout" x-data="searchPage()">
     {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
         (dict "ID" "search-conditions" "Label" "搜索条件")
@@ -18,9 +9,35 @@
 
 <div class="card" id="search-conditions" data-section>
     <h3 class="card-title">搜索条件</h3>
-    <div id="query-builder"></div>
+    {{/* 分组树只到两层（根 → 分组 → 行）：根上的条目要么是行要么是分组，
+         分组里只放行。alpine:init 时恢复出的更深层分组由 useHistory 上提。 */}}
+    <div id="query-builder">
+        <template x-for="node in root.conditions" :key="node.qbid">
+            <div>
+                <template x-if="isGroup(node)">
+                    <div class="qb-group">
+                        <div class="qb-header">
+                            <button type="button" class="btn btn-xs btn-ghost qb-logic-toggle"
+                                    @click="toggleLogic(node)" x-text="(node.logic || 'and').toUpperCase()"></button>
+                            <div class="qb-actions">
+                                <button type="button" class="btn btn-xs btn-default" @click="addRow(node)">+ 条件</button>
+                                <button type="button" class="btn btn-xs btn-ghost" @click="removeRow(node)"
+                                        aria-label="删除分组">{{template "icon" (dict "Name" "close")}}</button>
+                            </div>
+                        </div>
+                        <template x-for="row in node.conditions" :key="row.qbid">
+                            <div>{{template "qbRow"}}</div>
+                        </template>
+                    </div>
+                </template>
+                <template x-if="!isGroup(node)">
+                    <div x-data="{ row: node }">{{template "qbRow"}}</div>
+                </template>
+            </div>
+        </template>
+    </div>
     <div class="mt-sm flex-row gap-2">
-        <button class="btn btn-default" id="add-condition-btn" @click="addRowTo(root, '')">+ 添加条件</button>
+        <button class="btn btn-default" id="add-condition-btn" @click="addRow(root)">+ 添加条件</button>
         <button class="btn btn-default" id="add-group-btn" @click="addTopGroup()">+ 添加分组</button>
         <button class="btn btn-primary" id="search-btn" :disabled="searching" x-text="searching ? '搜索中...' : '搜索'" @click="doSearch(1)"></button>
     </div>

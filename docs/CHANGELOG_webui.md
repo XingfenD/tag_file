@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.9.0] - 2026-12-04
+
+### Changed / 变更
+
+- The search query builder renders its rows with Alpine `x-for` over the row objects instead of cloning `<template>` prototypes and replacing `__TOKEN__` placeholders, so condition values live on the rows, keystrokes no longer rebuild the whole tree, and the destroy/init plus path-delegation machinery is gone.
+- 搜索条件构建器改为用 Alpine `x-for` 直接绑定行对象，不再克隆 `<template>` 原型并替换 `__TOKEN__` 占位符：取值存在行上，按键不重绘整棵树，配套的 destroy/init 与按路径事件委托一并删除。
+
 ## [6.8.1] - 2026-12-04
 
 ### Changed / 变更

@@ -17,6 +17,9 @@
   .qb-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .qb-actions { display: flex; gap: 4px; }
   .qb-sep { color: var(--ink-muted); }
+  /* 一行里「标签 : 取值」「数值 + 单位」这类成对控件：x-if 只允许一个根元素，
+     所以成对控件包在这个 inline flex 容器里，视觉上仍与行的其余部分同间距。 */
+  .qb-inline { display: inline-flex; gap: 4px; align-items: center; }
   /* 标签补全的下拉需要定位上下文（dropdown 绝对定位挂在它下面） */
   .qb-tagwrap { position: relative; display: inline-block; }
 
