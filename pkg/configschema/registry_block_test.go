@@ -1,10 +1,11 @@
 package configschema_test
 
 import (
-	"github.com/XingfenD/tag_file/pkg/configschema"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
 // 测试块 ID 与键用 testblk_ 前缀避免与生产块冲突；断言只看测试键的

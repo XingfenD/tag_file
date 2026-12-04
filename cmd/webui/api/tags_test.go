@@ -146,5 +146,3 @@ func treeHasDescription(nodes []any, want string) bool {
 	}
 	return false
 }
-
-// Tree rendering must stay O(1) in tag-table queries regardless of tag count.

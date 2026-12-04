@@ -125,8 +125,6 @@
   .sort-select .select-menu-caret .icon { width: 9px; height: 9px; }
   .sort-select .select-menu-trigger:focus { border-color: var(--accent); color: var(--ink); }
 
-  input.tag-selected { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
-
   /* ── Checkbox 全局单源 ──
      通用 input 样式（padding 7×10、glass 背景、blur）不适用于复选框：
      统一为 16px 方形，去掉内边距与背景模糊。勾选态自绘（appearance:none +

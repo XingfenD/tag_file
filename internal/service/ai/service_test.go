@@ -601,8 +601,8 @@ func TestFileStatus_EmptyFileID(t *testing.T) {
 	}
 }
 
-// FileStatuses is asked for a page of files at a time; both reads must be
-// scoped to those ids instead of scanning every task and suggestion row.
+// FileStatuses returns one label per requested file; rows of files that were
+// not asked about must never leak into the result.
 func TestFileStatuses_ScopedToRequestedFiles(t *testing.T) {
 	setupTestDB(t)
 

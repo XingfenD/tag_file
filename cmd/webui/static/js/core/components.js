@@ -294,7 +294,7 @@ document.addEventListener('alpine:init', function() {
      键盘与 ARIA 走 combobox+listbox 的 activedescendant 模式：焦点始终在 trigger，
      ↑/↓/Home/End 移动 highlight，Enter/Space 选中，Esc/外点/Tab 关闭，单字符 type-ahead。
      id 在工厂闭包里分配固定序号，避免 Alpine $id 每次求值变化导致 ARIA 指针失配；
-     search 构建器通过模板原型（selectMenuRowHtml）复用同一骨架。 */
+     search 构建器经 partials/select_menu.html 的 selectMenuField 复用同一骨架。 */
   var selectMenuSeq = 0;
   Alpine.data('selectMenu', function(cfg) {
     cfg = cfg || {};

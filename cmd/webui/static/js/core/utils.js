@@ -416,8 +416,8 @@ async function loadPaged(self, spec, silent) {
     if (spec.clamp !== false) {
       var last = clampToLastPage(d.pagination, self[pageKey]);
       if (last) {
-        // pagination.page 是夹回来的值，items 却是按越界 offset 取的：
-        // 以 JS 状态为准，退到最后一页重取，别让翻页停在空白页上。
+        /* 服务端 loadPaged 已按夹回的页码补齐行数据；这里同步本地页号
+           再取一次，覆盖翻页与删除并发时状态页号落在响应之外的窗口。 */
         self[pageKey] = last;
         return await loadPaged(self, spec, silent);
       }

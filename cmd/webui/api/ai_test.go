@@ -183,9 +183,7 @@ func wantStr(t *testing.T, m map[string]any, key, want string) {
 
 // TestListAITasks_RefineFields 钉住列表信封的四个字段：source_task_id/refine_status
 // 逐行透传，has_raw 走源解析（重整理任务按源任务判定），can_refine 是 has_raw 与
-// 服务器侧整理端点开关的合取——off 时必须为 false，配置端点+模型后重取才翻 true，
-// 且照旧没有原文的行保持 false。并且整页只付一次 ai_frame_outputs 聚合读——
-// 计数器就是无 N+1 的断言。
+// 服务器侧整理端点开关的合取。
 func TestListAITasks_RefineFields(t *testing.T) {
 	r, db := newTestEngine(t)
 

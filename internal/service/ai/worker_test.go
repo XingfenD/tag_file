@@ -131,9 +131,8 @@ func newestTask(t *testing.T, fileID uint) *model.AITask {
 	return &tasks[len(tasks)-1]
 }
 
-// statusOf is the polling variant of newestTask: an unreadable row (a read that
-// races the worker's write reports SQLITE_BUSY) is reported as "no task yet"
-// instead of failing the test, because the next poll resolves it.
+// statusOf is the polling variant of newestTask: it returns the latest task's
+// status, or "" while the file has no task row yet.
 func statusOf(t *testing.T, fileID uint) string {
 	t.Helper()
 	tasks := tasksOf(t, fileID)

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -48,7 +49,7 @@ func TestFFmpegExtractor_ExtractsFramesInTimeOrder(t *testing.T) {
 	t.Cleanup(func() {
 		after := scratchDirs(t)
 		for _, dir := range after {
-			if !containsString(before, dir) {
+			if !slices.Contains(before, dir) {
 				t.Errorf("Extract left %s behind", filepath.Join(os.TempDir(), dir))
 			}
 		}
@@ -192,15 +193,6 @@ func scratchDirs(t *testing.T) []string {
 		}
 	}
 	return names
-}
-
-func containsString(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
 }
 
 // meanLevel is the Rec.601 luma average of a decoded frame, i.e. how bright it
