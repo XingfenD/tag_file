@@ -1,6 +1,7 @@
 package file
 
 import (
+	"errors"
 	"fmt"
 	"log"
 
@@ -149,12 +150,12 @@ func (s *Service) resolveGroupTarget(filePath string, groupID uint, tagID uint) 
 	}
 
 	tag, err := s.tagSvc.FindByID(tagID)
+	if errors.Is(err, serr.NotFound) {
+		return nil, nil, nil, err
+	}
 	if err != nil {
 		log.Printf("[file] resolveGroupTarget: find tag: %v", err)
 		return nil, nil, nil, fmt.Errorf("查询标签失败: %w", err)
-	}
-	if tag == nil {
-		return nil, nil, nil, serr.NotFoundf("标签 %d 不存在", tagID)
 	}
 	return file, group, tag, nil
 }
@@ -289,10 +290,7 @@ func (s *Service) TagFileByGroupName(filePath string, groupName string, tagID ui
 		}
 		tag, err := svc.tagSvc.FindByID(tagID)
 		if err != nil {
-			return fmt.Errorf("查询标签失败: %w", err)
-		}
-		if tag == nil {
-			return serr.NotFoundf("标签 %d 不存在", tagID)
+			return err
 		}
 		return svc.tagResolved(file, group, tag, tagValue)
 	})
@@ -308,10 +306,7 @@ func (s *Service) UntagFileByGroupName(filePath string, groupName string, tagID 
 		}
 		tag, err := svc.tagSvc.FindByID(tagID)
 		if err != nil {
-			return fmt.Errorf("查询标签失败: %w", err)
-		}
-		if tag == nil {
-			return serr.NotFoundf("标签 %d 不存在", tagID)
+			return err
 		}
 		return svc.untagResolved(file, group, tag, tagValue)
 	})

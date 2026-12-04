@@ -1,6 +1,7 @@
 package file
 
 import (
+	"errors"
 	"fmt"
 	"log"
 
@@ -36,12 +37,12 @@ func (s *Service) tagFile(filePath string, tagID uint, tagValue string) error {
 	}
 
 	tag, err := s.tagSvc.FindByID(tagID)
+	if errors.Is(err, serr.NotFound) {
+		return err
+	}
 	if err != nil {
 		log.Printf("[file] TagFile: find tag: %v", err)
 		return fmt.Errorf("查询标签失败: %w", err)
-	}
-	if tag == nil {
-		return serr.NotFoundf("标签 %d 不存在", tagID)
 	}
 
 	group, err := s.ensureDefaultGroup(file.FileID)
@@ -96,12 +97,12 @@ func (s *Service) untagFile(filePath string, tagID uint, tagValue string) error 
 	}
 
 	tag, err := s.tagSvc.FindByID(tagID)
+	if errors.Is(err, serr.NotFound) {
+		return err
+	}
 	if err != nil {
 		log.Printf("[file] UntagFile: find tag: %v", err)
 		return fmt.Errorf("查询标签失败: %w", err)
-	}
-	if tag == nil {
-		return serr.NotFoundf("标签 %d 不存在", tagID)
 	}
 
 	group, err := s.tagGroupRepo.FindDefaultGroup(file.FileID)

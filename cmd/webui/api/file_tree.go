@@ -30,29 +30,6 @@ type DirEntry struct {
 	Size int64  `json:"size"`
 }
 
-// computeDirStats fills TagCnt (subtree tag count), FileCount (every file in
-// the subtree) and DoneCount (files marked tagging-done) for every directory
-// in one post-order pass. A file leaf contributes its own count.
-func computeDirStats(node *FileTreeNode) (files, done int) {
-	if !node.IsDir {
-		if node.TagDone {
-			return 1, 1
-		}
-		return 1, 0
-	}
-	tagCnt := 0
-	for _, c := range node.Children {
-		f, d := computeDirStats(c)
-		files += f
-		done += d
-		tagCnt += c.TagCnt
-	}
-	node.TagCnt = tagCnt
-	node.FileCount = files
-	node.DoneCount = done
-	return files, done
-}
-
 // HandleFileTree builds the tree from the database, never the filesystem.
 func (rt *Router) HandleFileTree(c *gin.Context) {
 	treeNodes, err := rt.FileSvc.BuildTreeFromDB()
@@ -61,44 +38,41 @@ func (rt *Router) HandleFileTree(c *gin.Context) {
 		return
 	}
 
-	ids := make([]uint, 0, len(treeNodes))
-	var collect func(nodes []*fileSvc.TreeNode)
-	collect = func(nodes []*fileSvc.TreeNode) {
-		for _, n := range nodes {
-			if n.IsDir {
-				collect(n.Children)
-			} else {
-				ids = append(ids, n.FileID)
-			}
-		}
+	// One recursion converts service rows to wire nodes, collects the file
+	// leaves (for the batch status read) and folds the subtree counts back up.
+	var leaves []*FileTreeNode
+	tree := convertTreeNodes(treeNodes, &leaves)
+	if tree == nil {
+		// 空工作区回 []：页面用数组判空态，null 会被当成加载失败。
+		tree = []*FileTreeNode{}
 	}
-	collect(treeNodes)
 
+	ids := make([]uint, 0, len(leaves))
+	for _, leaf := range leaves {
+		ids = append(ids, leaf.ID)
+	}
 	aiStatus, err := rt.AISvc.FileStatuses(ids)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-
-	tree := convertTreeNodes(treeNodes, aiStatus)
-	if tree == nil {
-		// 空工作区回 []：页面用数组判空态，null 会被当成加载失败。
-		tree = []*FileTreeNode{}
-	}
-	for _, n := range tree {
-		computeDirStats(n)
+	for _, leaf := range leaves {
+		leaf.AIStatus = aiStatus[leaf.ID]
 	}
 
 	respondOK(c, "ok", map[string]any{"tree": tree})
 }
 
-func convertTreeNodes(nodes []*fileSvc.TreeNode, aiStatus map[uint]string) []*FileTreeNode {
+// convertTreeNodes converts one service tree level, appending every file leaf
+// it builds to leaves; directory nodes get their subtree rollup
+// (tag counts, file and done totals) folded from children in the same pass.
+func convertTreeNodes(nodes []*fileSvc.TreeNode, leaves *[]*FileTreeNode) []*FileTreeNode {
 	if nodes == nil {
 		return nil
 	}
 	result := make([]*FileTreeNode, len(nodes))
 	for i, n := range nodes {
-		result[i] = &FileTreeNode{
+		node := &FileTreeNode{
 			ID:       n.FileID,
 			Name:     n.Name,
 			Path:     n.Path,
@@ -106,10 +80,35 @@ func convertTreeNodes(nodes []*fileSvc.TreeNode, aiStatus map[uint]string) []*Fi
 			Indexed:  !n.IsDir,
 			TagCnt:   n.TagCnt,
 			TagDone:  n.TagDone,
-			AIStatus: aiStatus[n.FileID],
 			FileSize: n.FileSize,
-			Children: convertTreeNodes(n.Children, aiStatus),
 		}
+		if n.IsDir {
+			files, done, tagCnt := 0, 0, 0
+			node.Children = convertTreeNodes(n.Children, leaves)
+			for _, child := range node.Children {
+				// Leaves carry their own tag count but no rollup fields; the
+				// wire contract keeps file_count/done_count dir-only.
+				if child.IsDir {
+					files += child.FileCount
+					done += child.DoneCount
+				} else {
+					files++
+					if child.TagDone {
+						done++
+					}
+				}
+				tagCnt += child.TagCnt
+			}
+			if len(node.Children) == 0 {
+				node.Children = nil
+			}
+			node.TagCnt = tagCnt
+			node.FileCount = files
+			node.DoneCount = done
+		} else {
+			*leaves = append(*leaves, node)
+		}
+		result[i] = node
 	}
 	return result
 }

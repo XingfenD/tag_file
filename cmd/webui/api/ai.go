@@ -226,10 +226,6 @@ func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	if task == nil {
-		respondNotFound(c, fmt.Sprintf("识别任务 %d 不存在", id))
-		return
-	}
 	outputs, err := rt.AISvc.ListFrameOutputs(aiSvc.RawSourceID(task))
 	if err != nil {
 		respondServiceErr(c, err)
@@ -393,15 +389,7 @@ func suggestionPagination(page int, total int64, pages [][]aiSvc.SuggestionFileS
 	} else if page > totalPages {
 		page = totalPages
 	}
-	return Pagination{
-		Page:       page,
-		Total:      total,
-		TotalPages: totalPages,
-		HasPrev:    page > 1,
-		HasNext:    page < totalPages,
-		PrevPage:   page - 1,
-		NextPage:   page + 1,
-	}
+	return newPagination(page, total, totalPages)
 }
 
 // HandleUpdateAISuggestion 重写待审行的三个生效值；已通过/拒绝的行由 service 拒绝编辑。

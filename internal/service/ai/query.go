@@ -5,6 +5,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 // SuggestionFileSummary 是分组审核页一个文件的命中建议数。
@@ -45,8 +46,16 @@ func (s *Service) PendingCountByFiles(fileIDs []uint) (map[uint]int64, error) {
 	return s.aiRepo.CountPendingByFiles(fileIDs)
 }
 
+// FindTask answers serr.NotFound when the task row is gone.
 func (s *Service) FindTask(taskID uint) (*model.AITask, error) {
-	return s.aiRepo.FindTask(taskID)
+	task, err := s.aiRepo.FindTask(taskID)
+	if err != nil {
+		return nil, err
+	}
+	if task == nil {
+		return nil, serr.NotFoundf("识别任务 %d 不存在", taskID)
+	}
+	return task, nil
 }
 
 func (s *Service) ListFrameOutputs(taskID uint) ([]model.AIFrameOutput, error) {

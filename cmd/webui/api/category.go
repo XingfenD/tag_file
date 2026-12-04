@@ -91,10 +91,7 @@ func (rt *Router) HandleUpdateCategory(c *gin.Context) {
 		return
 	}
 	name := c.PostForm("name")
-	var desc *string
-	if v, ok := c.GetPostForm("description"); ok {
-		desc = &v
-	}
+	desc := optionalFormPtr(c, "description")
 	if _, err := rt.CategorySvc.UpdateCategory(id, name, desc); err != nil {
 		respondServiceErr(c, err)
 		return
@@ -112,10 +109,6 @@ func (rt *Router) HandleRemoveCategory(c *gin.Context) {
 	cat, err := rt.CategorySvc.FindByID(id)
 	if err != nil {
 		respondServiceErr(c, err)
-		return
-	}
-	if cat == nil {
-		respondNotFound(c, "分类不存在")
 		return
 	}
 	if err := rt.CategorySvc.RemoveCategory(cat.CategoryName); err != nil {

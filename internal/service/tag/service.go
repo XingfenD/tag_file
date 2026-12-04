@@ -299,8 +299,16 @@ func (s *Service) RemoveTagByID(id uint) error {
 	return s.tagRepo.Delete().ByID(id).Exec()
 }
 
+// FindByID answers serr.NotFound（带 id 的中文文案）当标签不存在。
 func (s *Service) FindByID(id uint) (*model.Tag, error) {
-	return s.tagRepo.Find().ByID(id).Exec()
+	tag, err := s.tagRepo.Find().ByID(id).Exec()
+	if err != nil {
+		return nil, err
+	}
+	if tag == nil {
+		return nil, serr.NotFoundf("标签 %d 不存在", id)
+	}
+	return tag, nil
 }
 
 func (s *Service) SearchTags(keyword string, offset, limit int) ([]model.Tag, int64, error) {

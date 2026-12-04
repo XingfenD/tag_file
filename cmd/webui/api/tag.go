@@ -2,8 +2,6 @@ package api
 
 import (
 	"sort"
-	"strconv"
-	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
@@ -49,10 +47,6 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		cat, err := rt.CategorySvc.FindByID(cid)
 		if err != nil {
 			respondServiceErr(c, err)
-			return
-		}
-		if cat == nil {
-			respondNotFound(c, "分类不存在")
 			return
 		}
 		categoryID = cat.CategoryID
@@ -183,10 +177,6 @@ func (rt *Router) HandleAddTag(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	if cat == nil {
-		respondNotFound(c, "分类不存在")
-		return
-	}
 
 	if _, err := rt.TagSvc.AddTagByCategoryID(cat.CategoryID, tagName, desc, parentTagName); err != nil {
 		respondServiceErr(c, err)
@@ -201,14 +191,8 @@ func (rt *Router) HandleUpdateTag(c *gin.Context) {
 		return
 	}
 	name := c.PostForm("tag_name")
-	var desc *string
-	if v, ok := c.GetPostForm("description"); ok {
-		desc = &v
-	}
-	var parentName *string
-	if v, ok := c.GetPostForm("parent_tag_name"); ok {
-		parentName = &v
-	}
+	desc := optionalFormPtr(c, "description")
+	parentName := optionalFormPtr(c, "parent_tag_name")
 	if _, err := rt.TagSvc.UpdateTag(id, name, desc, parentName); err != nil {
 		respondServiceErr(c, err)
 		return
@@ -225,10 +209,6 @@ func (rt *Router) HandleRemoveTag(c *gin.Context) {
 	tag, err := rt.TagSvc.FindByID(id)
 	if err != nil {
 		respondServiceErr(c, err)
-		return
-	}
-	if tag == nil {
-		respondNotFound(c, "标签不存在")
 		return
 	}
 	if err := rt.TagSvc.RemoveTagByID(id); err != nil {
@@ -267,19 +247,9 @@ func (rt *Router) HandleListTagValues(c *gin.Context) {
 
 // HandleListTagValuesBatch 以 tag id 为键返回：嵌套标签名跨父级重复，按名字无法定位预置值属于哪条。
 func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
-	idsParam := c.Query("ids")
-	if idsParam == "" {
-		respondErr(c, "缺少 ids 参数")
+	ids, ok := parseIDQuery(c, "ids", "缺少 ids 参数", "ids 必须是逗号分隔的正整数标签 ID")
+	if !ok {
 		return
-	}
-	var ids []uint
-	for _, part := range strings.Split(idsParam, ",") {
-		id, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64)
-		if err != nil || id == 0 {
-			respondErr(c, "ids 必须是逗号分隔的正整数标签 ID")
-			return
-		}
-		ids = append(ids, uint(id))
 	}
 
 	result, err := rt.TagSvc.ListTagValuesBatch(ids)

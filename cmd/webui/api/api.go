@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
@@ -190,6 +191,36 @@ func respondStatus(c *gin.Context, msg string, ok bool, status int, extra ...map
 	c.JSON(status, resp)
 }
 
+// parseIDQuery reads a required comma-separated id query parameter; a blank
+// value answers emptyMsg, a non-positive or malformed entry answers badMsg.
+func parseIDQuery(c *gin.Context, key, emptyMsg, badMsg string) ([]uint, bool) {
+	raw := c.Query(key)
+	if raw == "" {
+		respondErr(c, emptyMsg)
+		return nil, false
+	}
+	parts := strings.Split(raw, ",")
+	ids := make([]uint, 0, len(parts))
+	for _, part := range parts {
+		n, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64)
+		if err != nil || n == 0 {
+			respondErr(c, badMsg)
+			return nil, false
+		}
+		ids = append(ids, uint(n))
+	}
+	return ids, true
+}
+
+// optionalFormPtr reads a form field whose presence (not emptiness) marks
+// the caller's intent; it returns nil when the key is absent.
+func optionalFormPtr(c *gin.Context, name string) *string {
+	if v, ok := c.GetPostForm(name); ok {
+		return &v
+	}
+	return nil
+}
+
 // parseUintParam reads a required uint path parameter, answering with errMsg
 // and reporting false when it is missing or malformed.
 func parseUintParam(c *gin.Context, name, errMsg string) (uint, bool) {
@@ -289,7 +320,11 @@ func computePagination(total int64, page, pageSize int) Pagination {
 	if page > totalPages && totalPages > 0 {
 		page = totalPages
 	}
+	return newPagination(page, total, totalPages)
+}
 
+// newPagination assembles the envelope fields shared by every pager source.
+func newPagination(page int, total int64, totalPages int) Pagination {
 	return Pagination{
 		Page:       page,
 		Total:      total,

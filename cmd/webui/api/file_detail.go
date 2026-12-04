@@ -8,6 +8,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
+	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
 	"github.com/gin-gonic/gin"
 )
@@ -47,6 +48,36 @@ func fileItemOf(f model.File) FileItem {
 		TagCnt:  f.TagCnt,
 		TagDone: f.TagDone,
 	}
+}
+
+// fileTagItemsOf maps stored associations to their wire rows; tagPath comes
+// from the batch path lookup keyed by tag id.
+func fileTagItemsOf(fileTags []model.TagGroupTag, paths map[uint]string) []FileTagItem {
+	items := make([]FileTagItem, 0, len(fileTags))
+	for _, ft := range fileTags {
+		items = append(items, FileTagItem{
+			ID:       ft.ID,
+			TagID:    ft.Tag.TagID,
+			TagName:  ft.Tag.TagName,
+			TagPath:  paths[ft.Tag.TagID],
+			Value:    ft.TagValue,
+			Category: ft.Tag.Category.CategoryName,
+		})
+	}
+	return items
+}
+
+func groupItemsOf(groupsWithCounts []fileSvc.GroupWithCount) []GroupItem {
+	items := make([]GroupItem, 0, len(groupsWithCounts))
+	for _, gc := range groupsWithCounts {
+		items = append(items, GroupItem{
+			ID:        gc.Group.GroupID,
+			Name:      gc.Group.GroupName,
+			IsDefault: gc.Group.IsDefault,
+			TagCount:  gc.TagCount,
+		})
+	}
+	return items
 }
 
 // FileDetailData is the full detail response for a single file.
@@ -175,29 +206,8 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	}
 	paths := rt.TagSvc.TagPathsByIDs(fileTagIDs)
 
-	tagItems := make([]FileTagItem, 0, len(fileTags))
-	for _, ft := range fileTags {
-		tagPath := paths[ft.Tag.TagID]
-		tagItems = append(tagItems, FileTagItem{
-			ID:       ft.ID,
-			TagID:    ft.Tag.TagID,
-			TagName:  ft.Tag.TagName,
-			TagPath:  tagPath,
-			Value:    ft.TagValue,
-			Category: ft.Tag.Category.CategoryName,
-		})
-	}
-
-	// Group items with tag counts
-	groupItems := make([]GroupItem, 0, len(groupsWithCounts))
-	for _, gc := range groupsWithCounts {
-		groupItems = append(groupItems, GroupItem{
-			ID:        gc.Group.GroupID,
-			Name:      gc.Group.GroupName,
-			IsDefault: gc.Group.IsDefault,
-			TagCount:  gc.TagCount,
-		})
-	}
+	tagItems := fileTagItemsOf(fileTags, paths)
+	groupItems := groupItemsOf(groupsWithCounts)
 
 	mediaType := mediamime.MediaKind(file.FileType)
 	videoPlayable := mediamime.IsPlayableVideo(file.FileType)
@@ -220,12 +230,10 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		return
 	}
 
+	fileItem := fileItemOf(*file)
+	fileItem.AIStatus = aiStatus[file.FileID]
 	detail := FileDetailData{
-		File: func() FileItem {
-			item := fileItemOf(*file)
-			item.AIStatus = aiStatus[file.FileID]
-			return item
-		}(),
+		File:               fileItem,
 		MediaType:          mediaType,
 		VideoPlayable:      videoPlayable,
 		Groups:             groupItems,

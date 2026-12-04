@@ -118,8 +118,17 @@ func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription
 	return category, nil
 }
 
+// FindByID answers serr.NotFound when the category does not exist, so callers
+// never branch on a nil sentinel.
 func (s *Service) FindByID(id uint) (*model.TagCategory, error) {
-	return s.categoryRepo.Find().ByID(id).Exec()
+	cat, err := s.categoryRepo.Find().ByID(id).Exec()
+	if err != nil {
+		return nil, err
+	}
+	if cat == nil {
+		return nil, serr.NotFoundf("分类不存在")
+	}
+	return cat, nil
 }
 
 func (s *Service) SearchCategories(keyword string, offset, limit int) ([]model.TagCategory, int64, error) {
