@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"sort"
@@ -278,14 +279,6 @@ func schemaInputBoxView(d *configschema.InputBoxDescriptor, stored map[string]st
 		showIf = &SchemaConditionView{Key: d.ShowIf.Key, Equals: d.ShowIf.Equals}
 	}
 
-	// required means the empty wire form is invalid: "" for Single, "[]" for a
-	// container ("" is not a valid container value and would mark every optional
-	// list required). A secret has no validate rule, so it stays optional.
-	emptyProbe := ""
-	if d.Container != configschema.ContainerSingle {
-		emptyProbe = "[]"
-	}
-
 	rs := configschema.RulesOf(*d)
 	return SchemaInputBoxView{
 		Key:           d.Key,
@@ -293,7 +286,7 @@ func schemaInputBoxView(d *configschema.InputBoxDescriptor, stored map[string]st
 		Description:   d.Description,
 		ValueType:     string(d.ValueType),
 		Container:     string(d.Container),
-		Required:      configschema.Validate(*d, emptyProbe) != nil,
+		Required:      ruleSetRequired(d, rs),
 		Default:       defaultValue,
 		Unit:          d.Unit,
 		ShowIf:        showIf,
@@ -303,6 +296,40 @@ func schemaInputBoxView(d *configschema.InputBoxDescriptor, stored map[string]st
 		Invalid:       invalid,
 		InvalidReason: invalidReason,
 	}
+}
+
+// ruleSetRequired judges emptiness from the rule set alone: the empty wire is
+// a missing value only when some validate rule rejects it — the non-empty
+// rule, the int wire ("" never parses) or an enum without an empty candidate.
+// A container legitimately stores "[]" (an empty list is a value), so empty
+// is never missing there.
+func ruleSetRequired(d *configschema.InputBoxDescriptor, rs configschema.RuleSet) bool {
+	if d.Container != configschema.ContainerSingle {
+		return false
+	}
+	for _, r := range rs.Rules {
+		switch r.Kind {
+		case configschema.RuleRequired, configschema.RuleInt:
+			return true
+		case configschema.RuleOneOf:
+			var opts []struct {
+				Value string `json:"value"`
+			}
+			if err := json.Unmarshal([]byte(r.Params["options"]), &opts); err != nil {
+				continue
+			}
+			emptyAllowed := false
+			for _, o := range opts {
+				if o.Value == "" {
+					emptyAllowed = true
+				}
+			}
+			if !emptyAllowed {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func schemaRuleViews(rules []configschema.Rule) []SchemaRuleView {
