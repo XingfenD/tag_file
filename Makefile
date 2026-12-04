@@ -1,4 +1,4 @@
-.PHONY: all build build-webui test clean install run run-webui setup demo completion fe-check fe-test
+.PHONY: all build build-webui test check clean install run run-webui setup demo completion fe-check fe-test
 
 BINARY_NAME := tagfile.out
 WEBUI_NAME := tagfile-webui.out
@@ -13,6 +13,13 @@ build-webui:
 
 test:
 	go test ./... -count=1
+
+# 一次跑完全部验证门：Go 侧与前端侧都不靠人记得单独执行。
+check:
+	go vet ./...
+	go test ./... -count=1
+	bash scripts/check_frontend.sh
+	node --test tests/js/*.test.mjs
 
 fe-check:
 	bash scripts/check_frontend.sh

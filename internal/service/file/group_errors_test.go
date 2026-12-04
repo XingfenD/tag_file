@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
-	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/model"
+	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"gorm.io/gorm"
 )

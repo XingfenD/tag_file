@@ -6,6 +6,8 @@
 .superpowers/
 temp/
 tmp/
+dist/
+.kscc/
 
 *.exe
 *.out
