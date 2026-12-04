@@ -1,7 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { loadCore, mountAlpine } from './helpers.mjs';
-
 function loadReviewPage(extra = {}) {
   return mountAlpine('pages/review/main.js', 'reviewPage', { core: ['utils.js'], stubs: extra });
 }
@@ -211,4 +210,3 @@ test('submitReview handles single-row and batch approve/reject', async () => {
   assert.deepEqual(calls[0].ids, ['3', '4']);
   assert.deepEqual(Array.from(obj.selected), []);
 });
-

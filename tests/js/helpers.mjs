@@ -32,8 +32,10 @@ export function loadPage(files, stubs = {}) {
 }
 
 /* 挂载一个或多个脚本并实例化指定 Alpine.data 组件（relPaths 支持单文件或数组）。
-   支持 Alpine.data / Alpine.store / Alpine.effect，返回 { obj, sandbox, stores, factories }。 */
-export function mountAlpine(relPaths, componentName, { core = [], stubs = {}, args = [] } = {}) {
+   支持 Alpine.data / Alpine.store / Alpine.effect，返回 { obj, sandbox, stores, factories }。
+   opts.props 在 init 之前合并进实例（$el、$dispatch 等）；opts.initialize
+   调用 obj.init()。 */
+export function mountAlpine(relPaths, componentName, { core = [], stubs = {}, args = [], props = null, initialize = false } = {}) {
   const paths = Array.isArray(relPaths) ? relPaths : [relPaths];
   const initListeners = [];
   const factories = {};
@@ -78,5 +80,7 @@ export function mountAlpine(relPaths, componentName, { core = [], stubs = {}, ar
     throw new Error(`Alpine component ${componentName} not registered by ${paths.join(', ')}`);
   }
   const obj = factory ? factory.apply(Object.create(null), args) : null;
+  if (obj && props) Object.assign(obj, props);
+  if (obj && initialize && typeof obj.init === 'function') obj.init();
   return { obj, sandbox, stores, factories };
 }

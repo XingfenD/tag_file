@@ -1,7 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { mountAlpine } from './helpers.mjs';
-
 function loadHomePage(stats, opts = {}) {
   const calls = [];
   const { obj, sandbox } = mountAlpine('pages/home/main.js', 'homePage', {

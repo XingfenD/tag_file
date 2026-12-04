@@ -1,6 +1,144 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadCore } from './helpers.mjs';
+import test from 'node:test';
+import { loadCore, mountAlpine } from './helpers.mjs';
+function withFetch(status, envelope) {
+  const toasts = [];
+  const body = () => new Response(JSON.stringify(envelope), {
+    status, headers: { 'Content-Type': 'application/json' },
+  });
+  const s = loadCore(['api.js', 'utils.js'], {
+    fetch: async () => body(),
+    Response,
+    showToast: (m, t) => toasts.push([m, t]),
+  });
+  return { s, toasts };
+}
+
+test('enqueueAi: non-2xx failure envelope returns null and toasts server msg', async () => {
+  const { s, toasts } = withFetch(400, { ok: false, msg: '目录不存在' });
+  const d = await s.API.enqueueAi(new URLSearchParams([['paths', 'x.mp4']]));
+  assert.equal(d, null);
+  assert.deepEqual(toasts, [['目录不存在', 'error']]);
+});
+
+test('fileDetail assembles query from provided opts only', async () => {
+  const urls = [];
+  const s = loadCore(['api.js', 'utils.js'], {
+    fetch: async (u) => { urls.push(u); return new Response(JSON.stringify({ ok: true, detail: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } }); },
+    Response,
+  });
+  await s.API.fileDetail('sub/中 a.mp4', { groupId: 2, page: 3, sort: 'size', order: 'desc' });
+  assert.equal(urls[0], '/api/files/detail/sub/%E4%B8%AD%20a.mp4?group_id=2&page=3');
+  await s.API.fileDetail('x.mp4', {});
+  assert.equal(urls[1], '/api/files/detail/x.mp4');
+  await s.API.fileDetail('y.mp4', { page: 2 });
+  assert.equal(urls[2], '/api/files/detail/y.mp4?page=2');
+  // group_id=0 表示“服务端自选默认组”，不上线；后端把 0 当非法 ID 拒绝
+  await s.API.fileDetail('z.mp4', { groupId: 0 });
+  assert.equal(urls[3], '/api/files/detail/z.mp4');
+});
+
+test('enqueueAi: ok envelope passes through untouched (queued/skipped intact)', async () => {
+  const env = { ok: true, msg: '已加入队列 1 个', queued: 1, skipped: [{ path: 'y.mp4', reason: '已识别' }] };
+  const { s, toasts } = withFetch(200, env);
+  const d = await s.API.enqueueAi(new URLSearchParams([['paths', 'x.mp4'], ['force', 'true']]));
+  assert.deepEqual(d, env);
+  assert.deepEqual(toasts, []);
+});
+
+test('loadAllTags fetches the whole list in one request', async () => {
+  const urls = [];
+  const s = loadCore(['api.js', 'utils.js'], {
+    fetch: async (u) => {
+      urls.push(u);
+      return new Response(JSON.stringify({
+        ok: true,
+        view: 'flat',
+        items: [{ id: 1, name: '标签', path: '类型/标签', cid: 2 }],
+        pagination: { page: 1, total: 1 },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    },
+    Response,
+  });
+
+  const all = await s.API.loadAllTags();
+  assert.equal(urls.length, 1);
+  assert.equal(urls[0], '/api/tags?view=flat&all=1');
+  assert.deepEqual(structuredClone(all), [{ name: '标签', path: '类型/标签', cat: '', cid: 2, id: 1 }]);
+});
+
+test('mutation methods fall back to a failure envelope on non-JSON responses', async () => {
+  const s = loadCore(['api.js', 'utils.js'], {
+    fetch: async () => new Response('Bad Gateway', { status: 502, headers: { 'Content-Type': 'text/plain' } }),
+    Response,
+  });
+  const d = await s.API.post('/api/categories', { name: 'x' });
+  assert.deepEqual(structuredClone(d), { ok: false, msg: 'HTTP 502' });
+});
+
+function configGroup(stored, cfg, opts = {}) {
+  return mountAlpine(['core/components.js'], 'configGroup', {
+    core: ['utils.js'],
+    stubs: {
+      localStorage: { getItem: () => stored, setItem: () => {} },
+      location: { hash: opts.hash || '' },
+    },
+    args: [cfg],
+    props: opts.domId ? { $el: { id: opts.domId } } : null,
+    initialize: true,
+  }).obj;
+}
+
+test('configGroup falls back to startCollapsed when nothing is stored', () => {
+  assert.equal(configGroup(null, { id: 'home-scan', startCollapsed: true }).collapsed, true);
+  assert.equal(configGroup(null, { id: 'home-scan' }).collapsed, false);
+});
+
+test('configGroup lets a stored choice win over startCollapsed', () => {
+  assert.equal(configGroup('{"home-scan":false}', { id: 'home-scan', startCollapsed: true }).collapsed, false);
+  assert.equal(configGroup('{"home-scan":true}', { id: 'home-scan', startCollapsed: false }).collapsed, true);
+});
+
+test('configGroup expands on a matching #hash without overwriting the stored choice', () => {
+  const group = configGroup('{"home-scan":true}', { id: 'home-scan', startCollapsed: true },
+    { hash: '#home-scan', domId: 'home-scan' });
+  assert.equal(group.collapsed, false);
+});
+
+test('configGroup leaves other #hash targets collapsed', () => {
+  const group = configGroup('{"home-scan":true}', { id: 'home-scan', startCollapsed: true },
+    { hash: '#ai-sug-card', domId: 'home-scan' });
+  assert.equal(group.collapsed, true);
+});
+
+// 锚点里写的是卡片的 DOM id（ai-enqueue-card、config-card-<id>），存储键用的是
+// 另一个 id；按存储键判断会让跨页链接落在折叠条上。
+test('configGroup matches the #hash against the element id, not the storage id', () => {
+  const group = configGroup('{"ai-enqueue":true}', { id: 'ai-enqueue', startCollapsed: true },
+    { hash: '#ai-enqueue-card', domId: 'ai-enqueue-card' });
+  assert.equal(group.collapsed, false);
+});
+
+test('configGroup.expand opens the group and persists the choice', () => {
+  const written = [];
+  const group = mountAlpine(['core/components.js'], 'configGroup', {
+    core: ['utils.js'],
+    stubs: {
+      localStorage: {
+        getItem: () => '{"home-scan":true}',
+        setItem: (key, value) => written.push([key, value]),
+      },
+    },
+    args: [{ id: 'home-scan', key: 'tagfile_home_scan_collapsed', startCollapsed: true }],
+    initialize: true,
+  }).obj;
+  assert.equal(group.collapsed, true);
+
+  group.expand();
+
+  assert.equal(group.collapsed, false);
+  assert.deepEqual(written, [['tagfile_home_scan_collapsed', '{"home-scan":false}']]);
+});
 
 /* subscribeEvents：有 EventSource 走推送、没有才轮询兜底，unsubscribe 收口两条资源。
    沙箱注入假 EventSource（记录构造/监听/关闭）与假 interval 计时器。 */

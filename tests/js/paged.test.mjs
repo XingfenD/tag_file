@@ -1,7 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { loadCore } from './helpers.mjs';
-
 // 按参数名读 URL，不耦合查询串的拼接顺序。
 function urlParts(raw) {
   const u = new URL(raw, 'http://local');
@@ -184,4 +183,91 @@ test('specs without stampKey keep assigning unconditionally (backward compatible
   const first = self.items;
   await s.loadPaged(self, { url: '/api/x' }, true);
   assert.notEqual(self.items, first);
+});
+
+test('decodePath returns the raw value for malformed URIs', () => {
+  const s = loadCore(['utils.js']);
+  assert.equal(s.decodePath('%E0%A4%A'), '%E0%A4%A');
+  assert.equal(s.decodePath('a%20b'), 'a b');
+});
+
+test('pathFromLocation strips the route prefix and decodes', () => {
+  const s = loadCore(['utils.js'], {
+    window: { location: { pathname: '/files/groups/%E4%B8%AD%20a.mp4' } },
+  });
+  assert.equal(s.pathFromLocation('/files/groups/'), '中 a.mp4');
+});
+
+test('fileDetailHref builds the encoded detail URL', () => {
+  const s = loadCore(['utils.js']);
+  assert.equal(s.fileDetailHref('sub/中 a.mp4'), '/files/detail/sub/%E4%B8%AD%20a.mp4');
+});
+
+test('readStoredJSON falls back on missing key, bad JSON and null', () => {
+  const s = loadCore(['utils.js']);
+  const mk = (v) => ({ getItem: () => v });
+  assert.deepEqual(Array.from(s.readStoredJSON(mk(null), 'k', ['fb'])), ['fb']);
+  assert.deepEqual(Array.from(s.readStoredJSON(mk(''), 'k', ['fb'])), ['fb']);
+  assert.deepEqual(Array.from(s.readStoredJSON(mk('not json'), 'k', ['fb'])), ['fb']);
+  assert.deepEqual(Array.from(s.readStoredJSON(mk('null'), 'k', ['fb'])), ['fb']);
+  assert.equal(s.readStoredJSON(mk('{"a":1}'), 'k', {}).a, 1);
+});
+
+test('readSortState mirrors the sortControls key schema', () => {
+  const store = {};
+  const s = loadCore(['utils.js'], {
+    sessionStorage: { getItem: (k) => (k in store ? store[k] : null) },
+  });
+  let st = s.readSortState('tagfile_tree', { field: 'name', order: 'asc' });
+  assert.deepEqual({ ...st }, { field: 'name', order: 'asc' });
+  store['tagfile_tree_sort_field'] = 'size';
+  store['tagfile_tree_sort_order'] = 'desc';
+  st = s.readSortState('tagfile_tree', { field: 'name', order: 'asc' });
+  assert.deepEqual({ ...st }, { field: 'size', order: 'desc' });
+});
+
+function fakeRoot() {
+  const listeners = {};
+  return {
+    addEventListener: (evt, fn) => { listeners[evt] = fn; },
+    fire: (evt, e) => listeners[evt](e),
+  };
+}
+const elWith = (action) => ({ getAttribute: (k) => (k === 'data-action' ? action : null) });
+
+test('delegate dispatches by data-action and ignores misses', () => {
+  const s = loadCore(['utils.js']);
+  const root = fakeRoot();
+  const hits = [];
+  s.delegate(root, 'click', {
+    retry: (el, e) => hits.push(['retry', el, e]),
+  });
+  const e1 = { target: { closest: () => elWith('retry') }, preventDefault: () => {} };
+  root.fire('click', e1);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0][1].getAttribute('data-action'), 'retry');
+  assert.equal(hits[0][2], e1);
+  root.fire('click', { target: { closest: () => null } });
+  root.fire('click', { target: { closest: () => elWith('nope') }, preventDefault: () => {} });
+  assert.equal(hits.length, 1);
+});
+
+test('createSelection single-sources toggle/toggleAll/prune/allSelected', () => {
+  const s = loadCore(['utils.js']);
+  const bag = Object.assign({ suggestions: [] }, s.createSelection('selected'));
+  const sel = () => Array.from(bag.selected); // 沙箱内生成的数组跨 realm，归一后再比结构
+  bag.toggle(1, true);
+  bag.toggle(2, true);
+  assert.deepEqual(sel(), [1, 2]);
+  bag.toggle(1, false);
+  assert.deepEqual(sel(), [2]);
+  bag.toggleAll([1, 2, 3], true);
+  assert.deepEqual(sel(), [1, 2, 3]);
+  assert.equal(bag.allSelected([1, 2, 3]), true);
+  assert.equal(bag.allSelected([1, 2]), false);
+  assert.equal(bag.allSelected([]), false);
+  bag.prune([2, 3]);
+  assert.deepEqual(sel(), [2, 3]);
+  bag.toggleAll([2, 3], false);
+  assert.deepEqual(sel(), []);
 });

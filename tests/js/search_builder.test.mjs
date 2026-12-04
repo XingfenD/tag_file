@@ -1,7 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { mountAlpine } from './helpers.mjs';
-
 /* 构建器的行骨架现在住 templates/partials/qb_row.html，由 Alpine 的 x-for 直接
    绑定行对象；main.js 侧只剩结构与查询逻辑，所以这里只测这些：行的默认值、
    类型切换、按稳定 id 删除、查询投影，以及历史恢复。 */

@@ -1,7 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { mountAlpine } from './helpers.mjs';
-
 function loadTagPage(extra = {}) {
   const timers = [];
   const { obj, sandbox } = mountAlpine('pages/tag/main.js', 'tagPage', {

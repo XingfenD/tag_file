@@ -1,7 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { mountAlpine } from './helpers.mjs';
-
 function mount() {
   return mountAlpine('pages/config/main.js', 'configPage').obj;
 }
