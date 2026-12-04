@@ -1,6 +1,7 @@
 package tag_test
 
 import (
+	"slices"
 	"sort"
 	"testing"
 
@@ -102,3 +103,67 @@ func TestDelete_WithoutSelectorReturnsError(t *testing.T) {
 		t.Fatal("Delete().ExecCount() with no selector must return an error, not panic")
 	}
 }
+
+// 分页读取必须按显示路径（"父 / 子"）全局排序，而不是插入序：第 2 页的首行
+// 路径不得排在第 1 页末行之前；父行被删的孤儿标签按自身名字参与排序，
+// 不允许从列表里消失。
+func TestListOrderedByDisplayPathAcrossPages(t *testing.T) {
+	db := testdb.New(t)
+	cat := model.TagCategory{CategoryName: "A"}
+	if err := db.Create(&cat).Error; err != nil {
+		t.Fatal(err)
+	}
+	// 插入序刻意与路径序相反：zebra 先建，alpha 后建，子标签挂在 alpha 下。
+	zebra := model.Tag{CategoryID: cat.CategoryID, TagName: "zebra"}
+	if err := db.Create(&zebra).Error; err != nil {
+		t.Fatal(err)
+	}
+	alpha := model.Tag{CategoryID: cat.CategoryID, TagName: "alpha"}
+	if err := db.Create(&alpha).Error; err != nil {
+		t.Fatal(err)
+	}
+	beta := model.Tag{CategoryID: cat.CategoryID, TagName: "beta"}
+	if err := db.Create(&beta).Error; err != nil {
+		t.Fatal(err)
+	}
+	// 孤儿：parent 指向不存在的行。
+	orphan := model.Tag{CategoryID: cat.CategoryID, TagName: "orphan", ParentID: uintp(999999)}
+	if err := db.Create(&orphan).Error; err != nil {
+		t.Fatal(err)
+	}
+	deep := model.Tag{CategoryID: cat.CategoryID, TagName: "deep", ParentID: &beta.TagID}
+	if err := db.Create(&deep).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	repo := repoTag.NewRepository(db)
+	first, total, err := repo.List().Plain().Offset(0).Limit(3).Exec()
+	if err != nil {
+		t.Fatalf("list page 1: %v", err)
+	}
+	if total != 5 {
+		t.Fatalf("total = %d, want 5 (孤儿也必须在列)", total)
+	}
+	second, _, err := repo.List().Plain().Offset(3).Limit(3).Exec()
+	if err != nil {
+		t.Fatalf("list page 2: %v", err)
+	}
+	// model.Tag 无 path 字段，跨页序列按 (父名 / )自身名 断言：deep 必须紧跟
+	// 其父 beta 之后、orphan 之前——插入序里 deep 排最后。
+	want := []string{"alpha", "beta", "beta / deep", "orphan", "zebra"}
+	nameOf := map[uint]string{
+		alpha.TagID: "alpha", beta.TagID: "beta", deep.TagID: "beta / deep",
+		orphan.TagID: "orphan", zebra.TagID: "zebra",
+	}
+	got := make([]string, 0, len(want))
+	for _, page := range [][]model.Tag{first, second} {
+		for _, tag := range page {
+			got = append(got, nameOf[tag.TagID])
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("跨页路径序列 = %v, want %v", got, want)
+	}
+}
+
+func uintp(v uint) *uint { return &v }

@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.10.0] - 2026-12-04
+
+### Fixed / 修复
+
+- The flat tag list and tag search now page over the recursive display path in SQL, so rows stay globally ordered across pages instead of being sorted within each tag_id page only.
+- 标签平铺列表与标签搜索改为在 SQL 里按递归显示路径排序分页，跨页全局有序，不再出现按插入 id 分页后仅页内排序的错序。
+
 ## [6.9.0] - 2026-12-04
 
 ### Changed / 变更

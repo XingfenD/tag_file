@@ -146,3 +146,48 @@ func treeHasDescription(nodes []any, want string) bool {
 	}
 	return false
 }
+
+// 平铺分页跨页必须是全局路径序：插入序刻意倒置，第 1 页应装满路径小的
+// 标签，第 2 页首个路径不得比第 1 页末个更小。
+func TestListTagsFlatPagesFollowGlobalPathOrder(t *testing.T) {
+	r, db := newTestEngine(t)
+	cat := model.TagCategory{CategoryName: "颜色"}
+	mustCreate(t, db, &cat)
+	// 先插 z 组 8 个，再插 a 组 4 个（含一个嵌套子标签），pageSize=10。
+	var lastZ model.Tag
+	for _, name := range []string{"zebra1", "zebra2", "zebra3", "zebra4", "zebra5", "zebra6", "zebra7", "zebra8"} {
+		lastZ = model.Tag{CategoryID: cat.CategoryID, TagName: name}
+		mustCreate(t, db, &lastZ)
+	}
+	alpha := model.Tag{CategoryID: cat.CategoryID, TagName: "alpha"}
+	mustCreate(t, db, &alpha)
+	for _, name := range []string{"beta", "gamma", "delta"} {
+		mustCreate(t, db, &model.Tag{CategoryID: cat.CategoryID, TagName: name})
+	}
+	mustCreate(t, db, &model.Tag{CategoryID: cat.CategoryID, TagName: "aa-child", ParentID: &alpha.TagID})
+
+	pagePaths := func(page string) []string {
+		code, out := doRequest(t, r, "GET", "/api/tags?category_id="+fmt.Sprint(cat.CategoryID)+"&view=flat&page="+page, "")
+		if code != 200 || out["ok"] != true {
+			t.Fatalf("page %s: got %d %v", page, code, out)
+		}
+		items, _ := out["items"].([]any)
+		paths := make([]string, 0, len(items))
+		for _, it := range items {
+			m, _ := it.(map[string]any)
+			path, _ := m["path"].(string)
+			paths = append(paths, path)
+		}
+		return paths
+	}
+	p1, p2 := pagePaths("1"), pagePaths("2")
+	if len(p1) != 10 || len(p2) != 3 {
+		t.Fatalf("页长 = %d/%d, want 10/3", len(p1), len(p2))
+	}
+	if p1[0] != "alpha" || p1[1] != "alpha / aa-child" {
+		t.Errorf("第 1 页开头 = %v, want alpha、alpha / aa-child (插入序是 z 优先)", p1[:2])
+	}
+	if p1[len(p1)-1] >= p2[0] {
+		t.Errorf("跨页失序: 页1末=%q 页2首=%q", p1[len(p1)-1], p2[0])
+	}
+}

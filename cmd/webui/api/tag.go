@@ -1,7 +1,6 @@
 package api
 
 import (
-	"sort"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
@@ -128,10 +127,6 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 			Desc:     t.Description,
 		}
 	}
-	sort.Slice(tagItems, func(i, j int) bool {
-		return tagItems[i].Path < tagItems[j].Path
-	})
-
 	respondOK(c, "ok", map[string]any{
 		"view":       "flat",
 		"items":      tagItems,

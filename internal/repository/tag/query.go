@@ -137,9 +137,29 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 	return op
 }
 
+// tagPathOrderSub materialises each tag's display path ("父 / 子") in a
+// recursive CTE so paged reads can ORDER BY the path itself instead of the
+// insertion id. Roots anchor the walk; a tag whose parent row is gone falls
+// back to its own name (matching TagPathsByIDs), and a LEFT JOIN keeps rows a
+// parent cycle could hide from the recursion.
+const tagPathOrderSub = `(
+	SELECT tags.*, COALESCE(tp.path, tags.tag_name) AS path
+	FROM tags
+	LEFT JOIN (
+		WITH RECURSIVE tp(tag_id, path) AS (
+			SELECT tag_id, tag_name FROM tags
+			WHERE parent_id IS NULL OR parent_id NOT IN (SELECT tag_id FROM tags)
+			UNION ALL
+			SELECT t.tag_id, tp.path || ' / ' || t.tag_name
+			FROM tags t JOIN tp ON t.parent_id = tp.tag_id
+		)
+		SELECT tag_id, path FROM tp
+	) tp ON tp.tag_id = tags.tag_id
+) AS tags`
+
 func (op *ListOperation) Exec() ([]model.Tag, int64, error) {
 	cq := op.repo.db.Model(&model.Tag{})
-	q := op.repo.db.Model(&model.Tag{})
+	q := op.repo.db.Model(&model.Tag{}).Table(tagPathOrderSub)
 	if !op.plain {
 		q = q.Preload("Category")
 	}
@@ -147,7 +167,7 @@ func (op *ListOperation) Exec() ([]model.Tag, int64, error) {
 		cq = cq.Where("category_id = ?", op.catID)
 		q = q.Where("category_id = ?", op.catID)
 	}
-	return sharedrepo.Page[model.Tag](cq, q, "tag_id", op.offset, op.limit)
+	return sharedrepo.Page[model.Tag](cq, q, "path", op.offset, op.limit)
 }
 
 type SearchOperation struct {
@@ -179,8 +199,8 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 func (op *SearchOperation) Exec() ([]model.Tag, int64, error) {
 	pattern := "%" + op.keyword + "%"
 	cq := op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ?", pattern)
-	q := op.repo.db.Model(&model.Tag{}).Preload("Category").Where("tag_name LIKE ?", pattern)
-	return sharedrepo.Page[model.Tag](cq, q, "tag_id", op.offset, op.limit)
+	q := op.repo.db.Model(&model.Tag{}).Table(tagPathOrderSub).Preload("Category").Where("tags.tag_name LIKE ?", pattern)
+	return sharedrepo.Page[model.Tag](cq, q, "path", op.offset, op.limit)
 }
 
 // GetDescendantIDs uses a recursive CTE to find all descendant tag IDs (including the root).
