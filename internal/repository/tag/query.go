@@ -207,6 +207,9 @@ func (r *Repository) GetDescendantIDs(tagID uint) ([]uint, error) {
 	return r.GetDescendantIDsMulti([]uint{tagID})
 }
 
+// GetDescendantIDsMulti returns every descendant id of the given roots,
+// including the roots themselves. UNION (not UNION ALL) dedupes overlapping
+// roots and makes a parent cycle terminate.
 func (r *Repository) GetDescendantIDsMulti(tagIDs []uint) ([]uint, error) {
 	if len(tagIDs) == 0 {
 		return nil, nil
@@ -215,7 +218,7 @@ func (r *Repository) GetDescendantIDsMulti(tagIDs []uint) ([]uint, error) {
 	err := r.db.Raw(`
 		WITH RECURSIVE descendants(id) AS (
 			SELECT tag_id FROM tags WHERE tag_id IN ?
-			UNION ALL
+			UNION
 			SELECT t.tag_id FROM tags t INNER JOIN descendants d ON t.parent_id = d.id
 		)
 		SELECT id FROM descendants

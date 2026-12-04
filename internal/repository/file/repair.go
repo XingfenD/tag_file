@@ -24,7 +24,9 @@ func (r *Repository) RepairNonMIMETypes(resolve func(path string) string) error 
 		}
 
 		var files []model.File
-		if err := tx.Where("file_type NOT LIKE ?", "%/%").Find(&files).Error; err != nil {
+		// NULL is not a MIME type either: "NOT LIKE" evaluates to NULL for it, so
+		// the IS NULL arm is what keeps such rows from being marked as reviewed.
+		if err := tx.Where("file_type IS NULL OR file_type NOT LIKE ?", "%/%").Find(&files).Error; err != nil {
 			return err
 		}
 		fixed := 0

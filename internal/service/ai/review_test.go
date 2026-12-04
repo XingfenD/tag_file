@@ -52,7 +52,7 @@ func suggestionOf(t *testing.T, id uint) *model.AISuggestion {
 func setFinal(t *testing.T, id uint, category, tag, value string) {
 	t.Helper()
 	suggestion := suggestionOf(t, id)
-	if err := repoAI.NewRepository(testDB).UpdateSuggestion(suggestion).SetFinal(category, tag, value).Exec(); err != nil {
+	if _, err := repoAI.NewRepository(testDB).UpdateSuggestion(suggestion).SetFinal(category, tag, value).Exec(); err != nil {
 		t.Fatalf("set final: %v", err)
 	}
 }

@@ -117,7 +117,9 @@ func validateURL(v string) error {
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return errors.New("取值必须以 http:// 或 https:// 开头")
 	}
-	if u.Host == "" {
+	// Host keeps the port, so "http://:8080" passes a Host check; only
+	// Hostname tells an empty host apart.
+	if u.Hostname() == "" {
 		return errors.New("取值必须包含主机名")
 	}
 	return nil

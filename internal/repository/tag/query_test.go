@@ -1,6 +1,7 @@
 package tag_test
 
 import (
+	"sort"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -57,6 +58,37 @@ func TestByParentAndName_ScopesRootGloballyAndChildrenToParent(t *testing.T) {
 
 	if _, err := repo.Find().ByID(rootA.TagID).Exec(); err != nil {
 		t.Fatalf("ByID: %v", err)
+	}
+}
+
+// Overlapping roots must not yield an id twice: callers feed the result into
+// "tag_id IN (...)" clauses and into tag counting.
+func TestGetDescendantIDsMultiDedupesOverlappingRoots(t *testing.T) {
+	db := testdb.New(t)
+	repo := repoTag.NewRepository(db)
+
+	cat := model.TagCategory{CategoryName: "动物"}
+	if err := db.Create(&cat).Error; err != nil {
+		t.Fatal(err)
+	}
+	parent := model.Tag{CategoryID: cat.CategoryID, TagName: "猫"}
+	if err := db.Create(&parent).Error; err != nil {
+		t.Fatal(err)
+	}
+	child := model.Tag{CategoryID: cat.CategoryID, TagName: "橘猫", ParentID: &parent.TagID}
+	if err := db.Create(&child).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	ids, err := repo.GetDescendantIDsMulti([]uint{parent.TagID, child.TagID})
+	if err != nil {
+		t.Fatalf("GetDescendantIDsMulti: %v", err)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	want := []uint{parent.TagID, child.TagID}
+	sort.Slice(want, func(i, j int) bool { return want[i] < want[j] })
+	if len(ids) != len(want) || ids[0] != want[0] || ids[1] != want[1] {
+		t.Errorf("ids = %v, want %v", ids, want)
 	}
 }
 

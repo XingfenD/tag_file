@@ -114,6 +114,22 @@ func TestMigrateFrameIntervalStorage(t *testing.T) {
 		}
 	})
 
+	// ParseFloat accepts these, but int64 is not a defined conversion for them:
+	// writing one would store a platform-dependent integer.
+	for _, raw := range []string{"NaN", "+Inf", "-Inf"} {
+		t.Run("non-finite "+raw+" kept as-is", func(t *testing.T) {
+			db := testdb.New(t)
+			writeMigConfigRow(t, db, "ai_frame_interval", raw)
+
+			if err := migrateFrameInterval(t, db, ""); err != nil {
+				t.Fatalf("migrate: %v", err)
+			}
+			if got := readMigConfigValue(t, db, "ai_frame_interval"); got != raw {
+				t.Errorf("ai_frame_interval = %q, want %q (non-finite values are kept)", got, raw)
+			}
+		})
+	}
+
 	t.Run("fresh db records the marker and a seeded default survives reruns", func(t *testing.T) {
 		db := testdb.New(t)
 

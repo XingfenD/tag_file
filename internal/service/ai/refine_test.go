@@ -630,6 +630,37 @@ func TestRecognize_RefineTaskSkipsVision(t *testing.T) {
 	}
 }
 
+// TestRecognize_RefineTaskDerivesFrameCount: a source row whose FrameCount was
+// never written (stage one failed after storing raws) must not make the rerun
+// report zero frames.
+func TestRecognize_RefineTaskDerivesFrameCount(t *testing.T) {
+	workerFixture(t)
+	captureLogs(t)
+	seedTagLibrary(t)
+	enableRefine(t)
+
+	file := seedFile(t, "a.jpg")
+	source := seedTask(t, file.FileID, ai.TaskDone)
+	seedSourceFrames(t, source.TaskID, file.FileID, "第 1 帧", "第 2 帧", "第 3 帧")
+
+	svc := newAISvc()
+	defer svc.StopWorker()
+	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
+
+	refine := seedRefineTask(t, file.FileID, source.TaskID)
+	svc.StartWorker()
+	waitFor(t, "重整理任务变成 done", func() bool { return statusOf(t, file.FileID) == ai.TaskDone })
+	svc.StopWorker()
+
+	task := newestTask(t, file.FileID)
+	if task.TaskID != refine.TaskID {
+		t.Fatalf("完成的是任务 %d, want 重整理任务 %d", task.TaskID, refine.TaskID)
+	}
+	if task.FrameCount != 3 {
+		t.Errorf("FrameCount = %d, want 3 (源任务缺值时按原文行数补齐)", task.FrameCount)
+	}
+}
+
 // TestRecognize_RefineTaskSourceGone: a re-refine task whose source row is
 // gone (deleted, or never existed) fails naming the missing raws — the state
 // the two-stage design promises when the source was deleted out from under the queue.

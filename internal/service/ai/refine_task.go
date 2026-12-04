@@ -5,7 +5,6 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/serr"
-	"gorm.io/gorm"
 )
 
 // RefineTask queues a 只重新整理 run for one finished task: a stage-two rerun
@@ -68,17 +67,8 @@ func (s *Service) RefineTask(taskID uint) error {
 		// 「最新任务拥有待审集合」: the fresh run would otherwise pile a second
 		// copy of the proposals on unreviewed ones. This stays behind every
 		// refusal above — a rejected click deletes nothing.
-		return s.aiRepo.Transaction(func(tx *gorm.DB) error {
-			repo := s.aiRepo.WithTx(tx)
-			if _, err := repo.DeletePendingByFile(task.FileID); err != nil {
-				return fmt.Errorf("清理待审建议失败: %w", err)
-			}
-			refine := &model.AITask{FileID: task.FileID, Status: TaskQueued, SourceTaskID: sourceID}
-			if err := repo.CreateTask(refine); err != nil {
-				return fmt.Errorf("创建识别任务失败: %w", err)
-			}
-			return nil
-		})
+		_, err = s.queueTaskClearingPending(task.FileID, sourceID)
+		return err
 	})
 	if err != nil {
 		return err

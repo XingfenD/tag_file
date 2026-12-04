@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.0.3] - 2026-12-04
+
+### Fixed / 修复
+
+- The MIME repair also rewrites NULL file types, the decimal migration and ffprobe reject non-finite numbers, tag descendants dedupe overlapping roots, URL validation requires a hostname, suggestion review writes are conditional on the pending state, force-enqueue/finalize/retry share one clear-and-create transaction, a refine rerun derives a missing frame count from its stored raws, and import no longer loops on stat errors or deletes an open file.
+- MIME 修复同时重写 NULL 文件类型，小数迁移与 ffprobe 拒绝非有限数，标签后代对重叠根去重，URL 校验要求主机名，建议审核写入带 pending 条件，强制入队/收尾/重试共用同一事务，重新整理按原文行数补齐缺失帧数，导入不再因 stat 错误死循环，也不再删除仍打开的文件。
+
 ## [1.0.2] - 2026-12-04
 
 ### Fixed / 修复

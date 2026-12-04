@@ -56,8 +56,14 @@ func (s *Service) UpdateSuggestion(id uint, categoryName, tagName, tagValue stri
 	categoryName = strings.TrimSpace(categoryName)
 	tagName = strings.TrimSpace(tagName)
 	tagValue = strings.TrimSpace(tagValue)
-	if err := s.aiRepo.UpdateSuggestion(suggestion).SetFinal(categoryName, tagName, tagValue).Exec(); err != nil {
+	// The check above is only the friendly path; IfPending makes the write
+	// itself refuse a row another reviewer closed in between.
+	affected, err := s.aiRepo.UpdateSuggestion(suggestion).SetFinal(categoryName, tagName, tagValue).IfPending().Exec()
+	if err != nil {
 		return fmt.Errorf("更新建议 %d 失败: %w", id, err)
+	}
+	if affected == 0 {
+		return serr.Conflictf("建议 %d 已审核, 不能再修改生效值", id)
 	}
 	s.notifyChange()
 	return nil
@@ -119,8 +125,13 @@ func (s *Service) Reject(ids []uint) (int, []Failure, error) {
 		}
 		// approved_tag_id is written as NULL on purpose: the row records that a
 		// human said no, not which tag they said no to.
-		if err := s.aiRepo.UpdateSuggestion(suggestion).SetReview(ReviewRejected, nil).Exec(); err != nil {
+		affected, err := s.aiRepo.UpdateSuggestion(suggestion).SetReview(ReviewRejected, nil).IfPending().Exec()
+		if err != nil {
 			failures = append(failures, Failure{ID: id, Msg: fmt.Sprintf("写入审核结果失败: %v", err)})
+			continue
+		}
+		if affected == 0 {
+			failures = append(failures, Failure{ID: id, Msg: msgAlreadyReviewed})
 			continue
 		}
 		rejected++
@@ -182,8 +193,14 @@ func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 		}
 	}
 
-	if err := s.aiRepo.UpdateSuggestion(suggestion).SetReview(ReviewApproved, &tag.TagID).Exec(); err != nil {
+	affected, err := s.aiRepo.UpdateSuggestion(suggestion).SetReview(ReviewApproved, &tag.TagID).IfPending().Exec()
+	if err != nil {
 		return fmt.Errorf("写入审核结果失败: %w", err)
+	}
+	if affected == 0 {
+		// Another reviewer closed this row between the gate and the write: the
+		// transaction rolls the filing back instead of approving twice.
+		return serr.Conflictf("%s, 请刷新后重试", msgAlreadyReviewed)
 	}
 	return nil
 }

@@ -45,13 +45,24 @@ func (s *Service) processTask(task *model.AITask) (err error) {
 		if err == nil {
 			return
 		}
-		if updateErr := s.aiRepo.UpdateTask(task).SetStatus(TaskFailed).SetError(err.Error()).Exec(); updateErr != nil {
+		if updateErr := s.failTask(task, err); updateErr != nil {
 			// The row stays "running", which RetryTask accepts for a running row
 			// no live worker owns — that is the user's way out of this state.
 			log.Printf("[ai] 任务 %d 置为失败时写库出错: %v", task.TaskID, updateErr)
 		}
 	}()
 	return s.recognize(task)
+}
+
+// failTask writes a task's terminal failure. A frame count already known when
+// frames were loaded rides along: a run that failed in stage two must not look
+// like it never saw a frame, or a later refine rerun would inherit 0.
+func (s *Service) failTask(task *model.AITask, cause error) error {
+	update := s.aiRepo.UpdateTask(task).SetStatus(TaskFailed).SetError(cause.Error())
+	if task.FrameCount > 0 {
+		update = update.SetFrameCount(task.FrameCount)
+	}
+	return update.Exec()
 }
 
 // recognize dispatches the two entries of the split pipeline: a normal task
@@ -101,6 +112,9 @@ func (s *Service) recognizeVisionTask(task *model.AITask) error {
 	if err != nil {
 		return err
 	}
+	// Recorded before recognition so a mid-run failure still persists how many
+	// frames existed; see failTask.
+	task.FrameCount = len(frames)
 	// 提示词分流: 整理开启时识图只管描述(格式与库对齐随整理提示词走), 关闭时
 	// 仍用 BuildPrompt 原文 —— 与单段管线一字不差是 off 兼容的一部分。
 	prompt := visionFreePrompt

@@ -39,7 +39,7 @@ func (r *Repository) MigrateDecimalToFixedPoint(migrationID, key string, shift i
 			return fmt.Errorf("read %s row: %w", key, err)
 		default:
 			value, perr := strconv.ParseFloat(cfg.ConfigValue, 64)
-			if perr != nil {
+			if perr != nil || math.IsNaN(value) || math.IsInf(value, 0) {
 				log.Printf("[config] migration %s: %q is not a legacy decimal, keeping as-is", migrationID, cfg.ConfigValue)
 			} else {
 				scaled := int64(math.Round(value * math.Pow(10, float64(shift))))

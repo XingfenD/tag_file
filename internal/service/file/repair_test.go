@@ -76,6 +76,35 @@ func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 	}
 }
 
+// A NULL file_type never satisfies "NOT LIKE", so the repair scan must include
+// it explicitly; otherwise the marker is recorded while the row stays NULL.
+func TestRepairFileTypesRewritesNullType(t *testing.T) {
+	db := testdb.New(t)
+	a := app.New(db)
+	repo := repoFile.NewRepository(db)
+
+	if err := db.Table("files").Create(map[string]any{
+		"file_path": "vid/legacy.mp4",
+		"file_name": "legacy.mp4",
+		"file_size": int64(1),
+		"file_type": nil,
+	}).Error; err != nil {
+		t.Fatalf("seed null type: %v", err)
+	}
+
+	if err := a.File.RepairFileTypes(); err != nil {
+		t.Fatalf("repair: %v", err)
+	}
+
+	file, err := repo.Find().ByPath("vid/legacy.mp4").Exec()
+	if err != nil || file == nil {
+		t.Fatalf("find repaired file: %v", err)
+	}
+	if file.FileType != "video/mp4" {
+		t.Errorf("file_type = %q, want video/mp4", file.FileType)
+	}
+}
+
 func leaf(p string) string {
 	for i := len(p) - 1; i >= 0; i-- {
 		if p[i] == '/' {

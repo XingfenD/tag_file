@@ -129,8 +129,14 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 	destPath := filepath.Join(cwd, destName)
 	counter := 1
 	for {
-		if _, err := os.Stat(destPath); os.IsNotExist(err) {
+		if _, statErr := os.Stat(destPath); statErr == nil {
+			// Taken: try the next suffix.
+		} else if os.IsNotExist(statErr) {
 			break
+		} else {
+			// Any other stat failure (permissions, a broken mount) would make
+			// this loop spin forever on the same path.
+			return nil, fmt.Errorf("检查目标文件失败: %w", statErr)
 		}
 		ext := filepath.Ext(destName)
 		base := strings.TrimSuffix(destName, ext)
@@ -150,12 +156,15 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 		log.Printf("[file] ImportFile: create dest: %v", err)
 		return nil, fmt.Errorf("创建目标文件失败: %w", err)
 	}
-	defer dest.Close()
-
+	// Close before removing or recording: Windows cannot delete an open file.
 	if _, err := dest.ReadFrom(src); err != nil {
-		log.Printf("[file] ImportFile: copy: %v", err)
+		dest.Close()
 		os.Remove(destPath)
 		return nil, fmt.Errorf("复制文件失败: %w", err)
+	}
+	if err := dest.Close(); err != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("写入目标文件失败: %w", err)
 	}
 
 	relPath, _ := filepath.Rel(cwd, destPath)

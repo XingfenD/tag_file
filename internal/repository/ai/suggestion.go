@@ -164,9 +164,10 @@ func (r *Repository) ListSuggestionsByFileIDs(status, match string, fileIDs []ui
 }
 
 type SuggestionUpdateOperation struct {
-	repo       *Repository
-	suggestion *model.AISuggestion
-	cols       []string
+	repo        *Repository
+	suggestion  *model.AISuggestion
+	cols        []string
+	onlyPending bool
 }
 
 func (r *Repository) UpdateSuggestion(s *model.AISuggestion) *SuggestionUpdateOperation {
@@ -194,12 +195,28 @@ func (op *SuggestionUpdateOperation) SetReview(status string, approvedTagID *uin
 	return op
 }
 
-// Exec writes only the columns whose setters were called.
-func (op *SuggestionUpdateOperation) Exec() error {
+// IfPending restricts the write to a row still awaiting review. Two reviewers
+// (or a review racing an approve) can pass the service's in-memory check at the
+// same time; the conditional write is what decides who actually lands.
+func (op *SuggestionUpdateOperation) IfPending() *SuggestionUpdateOperation {
+	op.onlyPending = true
+	return op
+}
+
+// Exec writes only the columns whose setters were called and reports how many
+// rows changed. A conditional update (IfPending) answers 0 when the row was
+// closed by someone else first.
+func (op *SuggestionUpdateOperation) Exec() (int64, error) {
 	if len(op.cols) == 0 {
-		return op.repo.db.Save(op.suggestion).Error
+		res := op.repo.db.Save(op.suggestion)
+		return res.RowsAffected, res.Error
 	}
-	return op.repo.db.Model(op.suggestion).Select(op.cols).Updates(*op.suggestion).Error
+	q := op.repo.db.Model(op.suggestion).Select(op.cols)
+	if op.onlyPending {
+		q = q.Where("review_status = ?", "pending")
+	}
+	res := q.Updates(*op.suggestion)
+	return res.RowsAffected, res.Error
 }
 
 // DeletePendingByFile removes the not yet reviewed suggestions of one file

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"gorm.io/gorm"
 )
 
 // refineBatchSize is how many stored frames go into one refine call. The
@@ -102,8 +103,13 @@ func (s *Service) recognizeRefineTask(task *model.AITask) error {
 		return errors.New("整理端点未开启")
 	}
 	// 阶段二从库读到什么就认什么: 源任务当年的传输失败帧没有行, 本趟无从得知,
-	// 簿记从零开始; FrameCount 沿用源值(本任务没有喂过任何帧)。
-	return s.refineStage(task, outputs, settings, make(frameLoss), source.FrameCount)
+	// 簿记从零开始; FrameCount 沿用源值(本任务没有喂过任何帧), 源值缺失时按
+	// 实际读到的原文行数补齐, 避免把完成任务的帧数写成 0。
+	frameCount := source.FrameCount
+	if frameCount == 0 {
+		frameCount = len(outputs)
+	}
+	return s.refineStage(task, outputs, settings, make(frameLoss), frameCount)
 }
 
 // refineStage is stage two for both entries, over the raw answers read back
@@ -272,19 +278,26 @@ func (s *Service) finalizeSuggestions(task *model.AITask, merged []RawTag, lost 
 	if err != nil {
 		return s.endFailure(task, refined, err)
 	}
-	if err := s.aiRepo.CreateSuggestions(suggestions); err != nil {
-		return s.endFailure(task, refined, fmt.Errorf("写入 %d 条待审建议失败: %w", len(suggestions), err))
-	}
 
-	update := s.aiRepo.UpdateTask(task).SetStatus(TaskDone).SetFrameCount(frameCount)
-	if refined {
-		// off 模式不碰这列: 它已经停在该模式唯一的取值 '' 上。
-		update = update.SetRefineStatus(RefineDone)
-	}
-	if len(notes) > 0 {
-		update = update.SetError(strings.Join(notes, "；"))
-	}
-	if err := update.Exec(); err != nil {
+	// Proposals and the done marker commit together: a done row with no
+	// proposals, or proposals under a row that still reads failed, would lie
+	// about the run.
+	err = s.aiRepo.Transaction(func(tx *gorm.DB) error {
+		repo := s.aiRepo.WithTx(tx)
+		if err := repo.CreateSuggestions(suggestions); err != nil {
+			return fmt.Errorf("写入 %d 条待审建议失败: %w", len(suggestions), err)
+		}
+		update := repo.UpdateTask(task).SetStatus(TaskDone).SetFrameCount(frameCount)
+		if refined {
+			// off 模式不碰这列: 它已经停在该模式唯一的取值 '' 上。
+			update = update.SetRefineStatus(RefineDone)
+		}
+		if len(notes) > 0 {
+			update = update.SetError(strings.Join(notes, "；"))
+		}
+		return update.Exec()
+	})
+	if err != nil {
 		return s.endFailure(task, refined, err)
 	}
 	return nil

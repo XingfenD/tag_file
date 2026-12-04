@@ -6,6 +6,23 @@ import (
 	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
+// Host keeps the port, so a port-only authority still has a non-empty Host and
+// must be refused on its empty hostname.
+func TestValidateURLRequiresHostname(t *testing.T) {
+	d := configschema.InputBoxDescriptor{
+		ValueType: configschema.ValueString,
+		Container: configschema.ContainerSingle,
+		Constraint: configschema.InputBoxConstraintDescriptor{
+			StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL},
+		},
+	}
+	for _, v := range []string{"http://:8080", "https://:443/path"} {
+		if err := configschema.Validate(d, v); err == nil {
+			t.Errorf("Validate(%q) = nil, want a missing-hostname error", v)
+		}
+	}
+}
+
 func TestValidate(t *testing.T) {
 	cases := []struct {
 		name   string

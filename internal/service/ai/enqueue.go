@@ -98,17 +98,8 @@ func (s *Service) RetryTask(taskID uint) error {
 			return serr.Conflictf("该文件已有进行中的识别任务 %d,请勿重复提交", inFlight.TaskID)
 		}
 		// 清理待审与建新任务必须同生同死: 只清不建会让待审列表凭空少一批。
-		return s.aiRepo.Transaction(func(tx *gorm.DB) error {
-			repo := s.aiRepo.WithTx(tx)
-			if _, err := repo.DeletePendingByFile(task.FileID); err != nil {
-				return fmt.Errorf("清理待审建议失败: %w", err)
-			}
-			retry := &model.AITask{FileID: task.FileID, Status: TaskQueued}
-			if err := repo.CreateTask(retry); err != nil {
-				return fmt.Errorf("创建识别任务失败: %w", err)
-			}
-			return nil
-		})
+		_, err = s.queueTaskClearingPending(task.FileID, 0)
+		return err
 	})
 	if err != nil {
 		return err
@@ -164,9 +155,6 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 				result.Skipped = append(result.Skipped, SkippedFile{item.path, "已在队列中"})
 				continue
 			}
-			if _, err := s.aiRepo.DeletePendingByFile(item.fileID); err != nil {
-				return nil, fmt.Errorf("清理待审建议失败: %w", err)
-			}
 		} else {
 			// A pending proposal is the more specific complaint, so it answers
 			// before the status of the task that produced it.
@@ -186,7 +174,13 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 		}
 
 		task := &model.AITask{FileID: item.fileID, Status: TaskQueued}
-		if err := s.aiRepo.CreateTask(task); err != nil {
+		if force {
+			// The proposal clear and its replacement task commit together.
+			var err error
+			if task, err = s.queueTaskClearingPending(item.fileID, 0); err != nil {
+				return nil, err
+			}
+		} else if err := s.aiRepo.CreateTask(task); err != nil {
 			return nil, fmt.Errorf("创建识别任务失败: %w", err)
 		}
 		result.Queued = append(result.Queued, task.TaskID)
@@ -203,6 +197,28 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 		s.notifyChange()
 	}
 	return result, nil
+}
+
+// queueTaskClearingPending inserts one queued task for fileID and clears that
+// file's unreviewed proposals in the same transaction: a clear that landed
+// without its replacement task would silently drop the pending set. A zero
+// sourceTaskID means a normal vision run rather than a stage-two rerun.
+func (s *Service) queueTaskClearingPending(fileID, sourceTaskID uint) (*model.AITask, error) {
+	task := &model.AITask{FileID: fileID, Status: TaskQueued, SourceTaskID: sourceTaskID}
+	err := s.aiRepo.Transaction(func(tx *gorm.DB) error {
+		repo := s.aiRepo.WithTx(tx)
+		if _, err := repo.DeletePendingByFile(fileID); err != nil {
+			return fmt.Errorf("清理待审建议失败: %w", err)
+		}
+		if err := repo.CreateTask(task); err != nil {
+			return fmt.Errorf("创建识别任务失败: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return task, nil
 }
 
 // latestTasks reads the newest task per file; the grouping is the database's
