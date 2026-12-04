@@ -2,15 +2,14 @@ package file_test
 
 import (
 	"context"
-	"strings"
-	"sync"
-	"testing"
-	"time"
-
 	"github.com/XingfenD/tag_file/internal/model"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	gormLogger "gorm.io/gorm/logger"
+	"strings"
+	"sync"
+	"testing"
+	"time"
 )
 
 // 排除掉全部候选后，随机池应直接回退到整个 scope 并标记 exhausted，而不是先
@@ -168,5 +167,36 @@ func TestFind_WithoutSelectorReturnsError(t *testing.T) {
 
 	if _, err := repo.Find().Exec(); err == nil {
 		t.Fatal("Find().Exec() with no selector must return an error, not panic")
+	}
+}
+
+// TagCnt 是展示用的非负计数：多减一次不能把它压成负数。
+func TestIncrementTagCnt_ClampsAtZero(t *testing.T) {
+	db := testdb.New(t)
+	f := model.File{FilePath: "a.jpg", FileName: "a.jpg", TagCnt: 1}
+	if err := db.Create(&f).Error; err != nil {
+		t.Fatal(err)
+	}
+	repo := repoFile.NewRepository(db)
+
+	if err := repo.IncrementTagCnt(f.FileID, -5); err != nil {
+		t.Fatalf("IncrementTagCnt: %v", err)
+	}
+	var got model.File
+	if err := db.First(&got, f.FileID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got.TagCnt != 0 {
+		t.Errorf("TagCnt = %d, want 0", got.TagCnt)
+	}
+
+	if err := repo.IncrementTagCnt(f.FileID, 2); err != nil {
+		t.Fatalf("IncrementTagCnt(+2): %v", err)
+	}
+	if err := db.First(&got, f.FileID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got.TagCnt != 2 {
+		t.Errorf("TagCnt = %d, want 2", got.TagCnt)
 	}
 }

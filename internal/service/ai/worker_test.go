@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/XingfenD/tag_file/pkg/imghash/imgtest"
 	"log"
 	"net"
 	"os"
@@ -61,9 +62,9 @@ func tagsPayload(prefix string, count int) string {
 func threeFrameVideo(t *testing.T, svc *ai.Service) *model.File {
 	t.Helper()
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
-		encodeFrame(t, tintRed, bandBrightness(0b0000_1111)),
-		encodeFrame(t, tintBlue, bandBrightness(0b1111_0000)),
-		encodeFrame(t, tintGreen, bandBrightness(0b0011_0011)),
+		imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)),
+		imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)),
+		imgtest.EncodeFrame(t, imgtest.TintGreen, imgtest.BandBrightness(0b0011_0011)),
 	}}
 	return registerMedia(t, "v.mp4", []byte("dummy video content"))
 }
@@ -221,8 +222,8 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 	logs := captureLogs(t)
 	matched := seedTagLibrary(t)
 
-	frameRed := encodeFrame(t, tintRed, bandBrightness(0b0000_1111))
-	frameBlue := encodeFrame(t, tintBlue, bandBrightness(0b1111_0000))
+	frameRed := imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111))
+	frameBlue := imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000))
 
 	svc := newAISvc()
 	defer svc.StopWorker()
@@ -318,7 +319,7 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 	svc.Client = client
 	svc.Extractor = fakeExtractor{}
 
-	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
+	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	result, err := svc.EnqueuePaths([]string{"a.jpg"}, false)
 	if err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
@@ -393,8 +394,8 @@ func TestWorker_RestartMarksRunningFailedAndResumesQueued(t *testing.T) {
 	svc.Client = client
 
 	// 上一次进程被杀时留下的现场: 一条卡在 running 的、一条还没轮到的。
-	interrupted := registerMedia(t, "old.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
-	resumed := registerMedia(t, "new.jpg", encodeFrame(t, tintBlue, bandBrightness(0b1111_0000)))
+	interrupted := registerMedia(t, "old.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
+	resumed := registerMedia(t, "new.jpg", imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)))
 	stuck := seedTask(t, interrupted.FileID, ai.TaskRunning)
 	queued := seedTask(t, resumed.FileID, ai.TaskQueued)
 
@@ -442,7 +443,7 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	files := make([]*model.File, 0, 3)
 	paths := []string{"a.jpg", "b.jpg", "c.jpg"}
 	for _, path := range paths {
-		files = append(files, registerMedia(t, path, encodeFrame(t, tintGreen, bandBrightness(0b0011_0011))))
+		files = append(files, registerMedia(t, path, imgtest.EncodeFrame(t, imgtest.TintGreen, imgtest.BandBrightness(0b0011_0011))))
 	}
 	result, err := svc.EnqueuePaths(paths, false)
 	if err != nil {
@@ -483,7 +484,7 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	// 关停语义: StopWorker 必须等到 goroutine 真的退出。第四个文件的识别被 hold 卡在
 	// Recognize 里, 于是「还没退出」是可以确定性观察的 —— worker 只在 hold 上阻塞,
 	// 别处都不会。
-	last := registerMedia(t, "d.jpg", encodeFrame(t, tintGray, bandBrightness(0b1010_1010)))
+	last := registerMedia(t, "d.jpg", imgtest.EncodeFrame(t, imgtest.TintGray, imgtest.BandBrightness(0b1010_1010)))
 	if _, err := svc.EnqueuePaths([]string{"d.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
@@ -531,7 +532,7 @@ func TestWorker_EmptyModelConfigFails(t *testing.T) {
 	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
 
-	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
+	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	if _, err := svc.EnqueuePaths([]string{"a.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
@@ -569,7 +570,7 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	defer svc.StopWorker()
 	svc.Extractor = fakeExtractor{}
 
-	frame := encodeFrame(t, tintGreen, bandBrightness(0b0011_0011))
+	frame := imgtest.EncodeFrame(t, imgtest.TintGreen, imgtest.BandBrightness(0b0011_0011))
 	inFlight := registerMedia(t, "a.jpg", frame)
 	waiting1 := registerMedia(t, "b.jpg", frame)
 	waiting2 := registerMedia(t, "c.jpg", frame)
@@ -654,7 +655,7 @@ func TestWorker_StartStopStart(t *testing.T) {
 	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
 
-	first := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
+	first := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	if _, err := svc.EnqueuePaths([]string{"a.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
@@ -667,7 +668,7 @@ func TestWorker_StartStopStart(t *testing.T) {
 
 	// 第二轮: 同一个 Service 重新 start, 新 worker 消费新入队的行, 新的一对
 	// stop/done 也真的停得下来。
-	second := registerMedia(t, "b.jpg", encodeFrame(t, tintBlue, bandBrightness(0b1111_0000)))
+	second := registerMedia(t, "b.jpg", imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)))
 	if _, err := svc.EnqueuePaths([]string{"b.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
@@ -722,7 +723,7 @@ func TestWorker_RebuildsClientFromSettingsPerTask(t *testing.T) {
 		t.Fatalf("set ollama_url: %v", err)
 	}
 
-	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
+	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	result, err := svc.EnqueuePaths([]string{"a.jpg"}, false)
 	if err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
@@ -791,7 +792,7 @@ func TestWorker_OversizedSuggestionSetIsTruncatedAndReported(t *testing.T) {
 	client := &scriptedClient{fallback: payload}
 	svc.Client = client
 
-	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
+	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	if _, err := svc.EnqueuePaths([]string{"a.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
@@ -941,8 +942,8 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 	defer svc.StopWorker()
 	// 不用 threeFrameVideo: 这个测试钉的是两帧 × 40 条, 帧数不能被 helper 钉死成三。
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
-		encodeFrame(t, tintRed, bandBrightness(0b0000_1111)),
-		encodeFrame(t, tintBlue, bandBrightness(0b1111_0000)),
+		imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)),
+		imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)),
 	}}
 	movie := registerMedia(t, "v.mp4", []byte("dummy video content"))
 	client := &scriptedClient{outs: map[int]string{1: tagsPayload("A", 40), 2: tagsPayload("B", 40)}}
@@ -1011,7 +1012,7 @@ func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 	// ways a stray write could appear — reusing a real tag, or creating a new one.
 	svc.Client = &scriptedClient{fallback: suggestionsJSON}
 
-	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
+	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	if _, err := svc.EnqueuePaths([]string{"a.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
@@ -1107,8 +1108,8 @@ func TestWorker_PanicFailsTaskAndKeepsWorkerAlive(t *testing.T) {
 	svc.Extractor = fakeExtractor{}
 	svc.Client = &scriptedClient{fallback: matchedJSON, panics: map[int]bool{1: true}}
 
-	broken := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
-	next := registerMedia(t, "b.jpg", encodeFrame(t, tintBlue, bandBrightness(0b1111_0000)))
+	broken := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
+	next := registerMedia(t, "b.jpg", imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)))
 	if _, err := svc.EnqueuePaths([]string{"a.jpg", "b.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
@@ -1141,8 +1142,8 @@ func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	stalled := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
-	queuedFile := registerMedia(t, "b.jpg", encodeFrame(t, tintBlue, bandBrightness(0b1111_0000)))
+	stalled := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
+	queuedFile := registerMedia(t, "b.jpg", imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)))
 	stuck := seedTask(t, stalled.FileID, ai.TaskRunning)
 	queued := seedTask(t, queuedFile.FileID, ai.TaskQueued)
 	seedSuggestions(t, stuck.TaskID, stalled.FileID, ai.ReviewPending, 2)
@@ -1196,7 +1197,7 @@ func TestRetryTask_RefusesLiveRunningTask(t *testing.T) {
 	client := &scriptedClient{fallback: matchedJSON, hold: hold, holdFrom: 0}
 	svc.Client = client
 
-	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
+	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	if _, err := svc.EnqueuePaths([]string{"a.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
 	}
@@ -1273,7 +1274,7 @@ func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 			client := &scriptedClient{fallback: matchedJSON}
 			svc.Client = client
 
-			picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
+			picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 			if _, err := svc.EnqueuePaths([]string{"a.jpg"}, false); err != nil {
 				t.Fatalf("EnqueuePaths: %v", err)
 			}
@@ -1319,7 +1320,7 @@ func TestWorker_ProviderDispatchFollowsConfig(t *testing.T) {
 		}
 	}
 
-	picture := registerMedia(t, "a.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
+	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	result, err := svc.EnqueuePaths([]string{"a.jpg"}, false)
 	if err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)

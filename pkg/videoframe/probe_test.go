@@ -2,6 +2,8 @@ package videoframe
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -72,5 +74,19 @@ func TestExtractOptionsDefaults(t *testing.T) {
 	given := ExtractOptions{IntervalSeconds: 2, MaxFrames: 3, TempDirPrefix: "x-"}
 	if got := given.withDefaults(); got.IntervalSeconds != 2 || got.MaxFrames != 3 || got.TempDirPrefix != "x-" {
 		t.Errorf("withDefaults() changed explicit values: %+v", got)
+	}
+}
+
+// dir is unexported, so the real removal path can only be exercised in-package.
+func TestExtractedFramesCleanupRemovesScratchDir(t *testing.T) {
+	scratch := filepath.Join(t.TempDir(), "videoframe-scratch")
+	if err := os.MkdirAll(scratch, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	frames := &ExtractedFrames{Paths: []string{filepath.Join(scratch, "frame_0000.jpg")}, dir: scratch}
+	frames.Cleanup()
+	frames.Cleanup() // 幂等
+	if _, err := os.Stat(scratch); !os.IsNotExist(err) {
+		t.Fatalf("Cleanup 没有删掉 %s", scratch)
 	}
 }
