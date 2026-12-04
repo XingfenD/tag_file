@@ -227,8 +227,6 @@ document.addEventListener('alpine:init', function() {
             });
           })(n.children);
         }
-        if (!hasFiles && tagCnt === 0 && !ai.pending && !ai.running && !ai.failed) return '';
-
         var pct = total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0;
         var allDone = total > 0 && done >= total;
         var coreStates = [];

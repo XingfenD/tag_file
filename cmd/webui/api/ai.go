@@ -121,6 +121,17 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 		return
 	}
 	pg := computePagination(total, page, aiTaskPageSize)
+	if pg.Page != page {
+		// Answer the last page with its rows instead of an empty page the client
+		// would immediately request again.
+		page = pg.Page
+		tasks, total, err = rt.AISvc.ListTasks(c.Query("status"), (page-1)*aiTaskPageSize, aiTaskPageSize)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+		pg = computePagination(total, page, aiTaskPageSize)
+	}
 
 	fileIDs := make([]uint, 0, len(tasks))
 	for i := range tasks {
@@ -375,6 +386,17 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 		return
 	}
 	pg := computePagination(total, page, aiSuggestionPageSize)
+	if pg.Page != page {
+		// Answer the last page with its rows instead of an empty page the client
+		// would immediately request again.
+		page = pg.Page
+		suggestions, total, err = rt.AISvc.ListSuggestions(status, fileID, match, (page-1)*aiSuggestionPageSize, aiSuggestionPageSize)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+		pg = computePagination(total, page, aiSuggestionPageSize)
+	}
 
 	items, err := rt.suggestionItems(suggestions)
 	if err != nil {

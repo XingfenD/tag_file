@@ -203,14 +203,6 @@ func TestAISuggestionRepo_ListAndCountPending(t *testing.T) {
 		t.Fatalf("expected 2 pending rows and total 2, got %d rows, total %d", len(pending), total)
 	}
 
-	byTask, taskTotal, err := repo.ListSuggestions().ByTaskID(taskID).Exec()
-	if err != nil {
-		t.Fatalf("list by task: %v", err)
-	}
-	if len(byTask) != 4 || taskTotal != 4 {
-		t.Fatalf("expected 4 rows for task %d, got %d rows, total %d", taskID, len(byTask), taskTotal)
-	}
-
 	page, pageTotal, err := repo.ListSuggestions().ByStatus("pending").ByFileID(fileA).Offset(1).Limit(1).Exec()
 	if err != nil {
 		t.Fatalf("list page: %v", err)
@@ -491,7 +483,7 @@ func TestDeleteTask_CascadesFrameOutputs(t *testing.T) {
 	if len(left) != 0 {
 		t.Fatalf("expected frame outputs cascaded away, got %d rows", len(left))
 	}
-	remaining, total, err := repo.ListSuggestions().ByTaskID(task.TaskID).Exec()
+	remaining, total, err := repo.ListSuggestions().ByFileID(task.FileID).Exec()
 	if err != nil {
 		t.Fatalf("list suggestions after delete: %v", err)
 	}

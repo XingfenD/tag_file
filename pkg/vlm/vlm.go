@@ -132,15 +132,6 @@ func WithJSONMode(mode JSONMode) Option {
 	return func(c *clientConfig) { c.jsonMode = mode }
 }
 
-// WithAnthropicVersion overrides the anthropic-version header.
-func WithAnthropicVersion(version string) Option {
-	return func(c *clientConfig) {
-		if version != "" {
-			c.anthropicVersion = version
-		}
-	}
-}
-
 func newClientConfig(opts []Option) clientConfig {
 	cfg := clientConfig{
 		timeout:          DefaultTimeout,

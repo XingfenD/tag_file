@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.0.6] - 2026-12-04
+
+### Changed / 变更
+
+- In-flight task lookup filters in SQL instead of loading the file's history, one-of rules render from their options without a JSON round-trip, and unused suggestion/task filters and the VLM version option are gone.
+- 在飞任务查询改为 SQL 过滤而非加载整段历史，枚举规则直接从 options 渲染不再 JSON 往返，删除无调用的建议/任务过滤与 VLM 版本选项。
+
 ## [1.0.5] - 2026-12-04
 
 ### Changed / 变更

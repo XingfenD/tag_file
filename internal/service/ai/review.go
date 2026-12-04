@@ -10,7 +10,7 @@ import (
 )
 
 // Failure is one id of a batch review call that did not land, plus a
-// human-readable reason. The WebUI API serializes this struct verbatim into
+// human-readable reason. The HTTP API serializes this struct verbatim into
 // the `failures` array of POST /api/ai/suggestions/approve and /reject, so the
 // json tags are those endpoints' wire contract.
 //

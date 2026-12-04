@@ -2,9 +2,9 @@ package ai
 
 import "github.com/XingfenD/tag_file/pkg/configschema"
 
-// 本文件把 AI 识别用到的 21 个配置键登记进块注册表，供设置页
+// 本文件把 AI 识别用到的 21 个配置键登记进块注册表，供 schema 消费方
 // 与写入校验读取。默认值与边界都引用 config.go 里的常量：注册表只做声明，
-// 取值语义仍住在消费方，因此设置页展示的默认值和 Settings 的回落值不可能不一致。
+// 取值语义仍住在消费方，因此展示的默认值和 Settings 的回落值不可能不一致。
 // ai_provider 是封闭枚举，per-provider 的地址/模型/密钥按它条件显隐；
 // 整理端点组（ai_refine_*）声明在识图组之后、抽帧字段之前，枚举 off 为首项
 // 与默认值，其条件字段挂 ai_refine_provider——与识图组互不干扰；

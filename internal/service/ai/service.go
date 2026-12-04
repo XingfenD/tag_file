@@ -52,8 +52,8 @@ type Service struct {
 	enqueueMu *sync.Mutex
 
 	// changeBus is the broadcast behind SubscribeChange; every mutation of
-	// task or suggestion state calls notifyChange, which the WebUI's SSE
-	// endpoint turns into pushed refreshes. A pointer so WithTx's shallow copy
+	// task or suggestion state calls notifyChange, which subscribers turn into
+	// pushed refreshes. A pointer so WithTx's shallow copy
 	// of the service still publishes to the same subscribers.
 	changeBus *eventbus.Bus
 }
@@ -63,7 +63,7 @@ type Service struct {
 // non-blocking send per mutation, so a burst of changes coalesces into one
 // wake-up: the subscriber's job is to re-read the current state, not to count
 // events. The returned cancel removes the subscription and must be called when
-// the listener goes away (an SSE connection closing); calling it twice is safe.
+// the subscriber goes away; calling it twice is safe.
 func (s *Service) SubscribeChange() (<-chan struct{}, func()) {
 	return s.changeBus.Subscribe()
 }

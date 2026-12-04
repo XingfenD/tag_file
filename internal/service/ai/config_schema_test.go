@@ -82,9 +82,6 @@ func TestRegisterAIBlock(t *testing.T) {
 	if b == nil {
 		t.Fatal(`aiSchema.BlockOf("ai") 未找到块`)
 	}
-	if b.Title != "AI 识别" {
-		t.Errorf("Title = %q, want %q", b.Title, "AI 识别")
-	}
 	if b.Order != 2 {
 		t.Errorf("Order = %d, want 2", b.Order)
 	}
@@ -260,9 +257,6 @@ func TestRegisterAIFieldBounds(t *testing.T) {
 		}
 		if c.Shift != 1 {
 			t.Errorf("Shift = %d, want 1", c.Shift)
-		}
-		if d.Unit != "秒" {
-			t.Errorf("Unit = %q, want %q", d.Unit, "秒")
 		}
 	})
 

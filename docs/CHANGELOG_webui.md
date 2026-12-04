@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.12] - 2026-12-04
+
+### Changed / 变更
+
+- Paginated endpoints answer an out-of-range page with the last page's rows in the same response, and the SQL-shape tests, unused helpers and stale comments are gone.
+- 分页接口在页码越界时直接返回末页数据，删除 SQL 形态测试、无调用辅助函数与失实注释。
+
 ## [6.7.11] - 2026-12-04
 
 ### Changed / 变更

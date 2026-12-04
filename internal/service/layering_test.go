@@ -13,8 +13,8 @@ import (
 )
 
 // serviceRepoAllow lists the only foreign repositories a service package may
-// import. A service normally owns exactly one repository; file/taggroup is the
-// exception because taggroup.Service was retired onto file.Service.
+// import. A service normally owns exactly one repository; file owns taggroup
+// because the tag-group operations live on file.Service.
 var serviceRepoAllow = map[string]map[string]bool{
 	"file": {"taggroup": true},
 }

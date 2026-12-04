@@ -179,6 +179,17 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		}
 	}
 	pg := computePagination(ftTotal, page, pageSize)
+	if selectedGroupID > 0 && pg.Page != page {
+		// Answer the last page with its rows instead of an empty page the client
+		// would immediately request again.
+		page = pg.Page
+		fileTags, ftTotal, err = rt.FileSvc.ListFileTagsByGroup(filePath, selectedGroupID, (page-1)*pageSize, pageSize)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+		pg = computePagination(ftTotal, page, pageSize)
+	}
 
 	fileTagIDs := make([]uint, 0, len(fileTags))
 	for _, ft := range fileTags {

@@ -14,12 +14,11 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/ai"
 )
 
-// scriptedClient is the scripted fake for both stages with one thing the
-// worker_test.go fakes do not record: the prompt of every call. The two-stage
-// tests need to see what the vision model and the refine model were each handed
-// (free prompt vs library + frame texts), and chunking tests need per-call
-// answers AND per-call prompts at once, so this fake lives here rather than
-// changing the shared fakes' behavior.
+// scriptedClient is the shared fake for both stages: it records the prompt,
+// image count and time window of every call, and can return per-call answers
+// or errors, hold a call, or panic. The two-stage tests need to see what each
+// model was handed; the worker tests use the same type for ordering and
+// lifecycle checks.
 type scriptedClient struct {
 	mu          sync.Mutex
 	outs        map[int]string // 1-based 调用序号 → 答案
@@ -512,8 +511,10 @@ func TestRecognize_OnModeChunkPartialFailure(t *testing.T) {
 		t.Fatalf("待审建议 %d 条, want 2 (第 1 批照常入库)", len(suggestions))
 	}
 	task := newestTask(t, movie.FileID)
-	if !strings.Contains(task.Error, "第 21-30 帧整理失败(1/2 批), 首条原因: 整理端点超时") {
-		t.Errorf("Error = %q, want 写明第 2 批(帧 21-30)整理失败(1/2 批)及原因", task.Error)
+	for _, want := range []string{"21-30", "1/2", "整理端点超时"} {
+		if !strings.Contains(task.Error, want) {
+			t.Errorf("Error = %q, want it to mention %q", task.Error, want)
+		}
 	}
 	if task.RefineStatus != ai.RefineDone {
 		t.Errorf("RefineStatus = %q, want %q (部分成功仍是完成)", task.RefineStatus, ai.RefineDone)

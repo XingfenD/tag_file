@@ -384,7 +384,7 @@ func TestApprove_MissingCategoryFailsWithoutSideEffects(t *testing.T) {
 	}
 }
 
-func TestApprove_SameTagNameInOtherCategoryCreatesSeparateTag(t *testing.T) {
+func TestApprove_SameTagNameInOtherCategoryNeverBorrowsTag(t *testing.T) {
 	// What this case pins is the refusal — a same-named tag under a second
 	// category cannot be created at all, so the test proves that another
 	// category's tag is never borrowed.
@@ -406,7 +406,7 @@ func TestApprove_SameTagNameInOtherCategoryCreatesSeparateTag(t *testing.T) {
 	// The outcome 「在 植物 下新建「猫」, 两条 TagID 不同」 is not
 	// reachable through the sanctioned creation path, and the assertion is
 	// therefore NOT pinned here. tagSvc.AddTag checks duplicates with
-	// the repository's ByParentAndName (internal/repository/tag/find.go), which filters
+	// the repository's ByParentAndName (internal/repository/tag/query.go), which filters
 	// on (parent_id IS NULL, tag_name) and not on category_id, so a root tag name is
 	// unique across the whole library and AddTag("植物", "猫") answers
 	// 「标签 '猫' 在此层级已存在」. Creating the tag around AddTag instead is forbidden

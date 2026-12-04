@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// RuleKind 是下发给前端的指令原语集合。
+// RuleKind 是规则指令的原语集合。
 type RuleKind string
 
 const (
@@ -28,7 +28,7 @@ const (
 	RoleBehavior RuleRole = "behavior"
 )
 
-// Rule 是下发给前端的一条指令，供设置页渲染控件与本地预校验使用。
+// Rule 是一条规则指令，供消费方渲染控件与本地预校验使用。
 type Rule struct {
 	Kind    RuleKind
 	Role    RuleRole
@@ -38,7 +38,7 @@ type Rule struct {
 	Widget  string
 }
 
-// RuleSet 是一个输入框分解出的前端指令集合。
+// RuleSet 是一个输入框分解出的规则集合。
 type RuleSet struct {
 	Rules []Rule
 }
@@ -50,7 +50,7 @@ type ruleDef struct {
 	Widget  string
 }
 
-// ruleDefs 是原语的文案与渲染元数据单源，前端协议与服务端 Validate 共用这些文案模板。
+// ruleDefs 是原语的文案与渲染元数据单源，schema 契约与服务端 Validate 共用这些文案模板。
 var ruleDefs = map[RuleKind]ruleDef{
 	RuleRequired: {Role: RoleValidate, Message: "取值不能为空"},
 	RuleInt:      {Role: RoleValidate, Message: "取值必须是整数"},
@@ -61,7 +61,7 @@ var ruleDefs = map[RuleKind]ruleDef{
 	RuleSecret:   {Role: RoleBehavior, Hint: "已设置，留空不修改", Widget: "password"},
 }
 
-// RulesOf 把类型化描述符投影为前端指令集，输出顺序稳定。
+// RulesOf 把类型化描述符投影为规则集，输出顺序稳定。
 func RulesOf(d InputBoxDescriptor) RuleSet {
 	switch d.ValueType {
 	case ValueInt:
@@ -99,7 +99,7 @@ func stringRulesOf(c *StringConstraintDescriptor) []Rule {
 		rules = append(rules, makeRule(RuleSecret, nil))
 	}
 	if len(c.Options) > 0 {
-		rules = append(rules, makeRule(RuleOneOf, oneOfParams(c.Options)))
+		rules = append(rules, oneOfRule(c.Options))
 	}
 	return rules
 }
@@ -138,6 +138,20 @@ func oneOfParams(options []Option) map[string]string {
 	return map[string]string{"options": string(data)}
 }
 
+// oneOfRule renders the candidates from the options themselves; Params keeps
+// the JSON form because that is what the schema exposes to clients.
+func oneOfRule(options []Option) Rule {
+	def := ruleDefs[RuleOneOf]
+	return Rule{
+		Kind:    RuleOneOf,
+		Role:    def.Role,
+		Params:  oneOfParams(options),
+		Hint:    def.Hint,
+		Message: strings.ReplaceAll(def.Message, "{{candidates}}", joinOptionValues(options)),
+		Widget:  def.Widget,
+	}
+}
+
 func makeRule(kind RuleKind, params map[string]string) Rule {
 	def := ruleDefs[kind]
 	return Rule{
@@ -157,9 +171,6 @@ func renderMessage(def ruleDef, params map[string]string) string {
 	}
 	if strings.Contains(msg, "{{range}}") {
 		msg = strings.ReplaceAll(msg, "{{range}}", describeRuleRange(params))
-	}
-	if strings.Contains(msg, "{{candidates}}") {
-		msg = strings.ReplaceAll(msg, "{{candidates}}", joinCandidates(params["options"]))
 	}
 	return msg
 }
@@ -201,21 +212,6 @@ func formatRange(min string, hasMin, minExclusive bool, max string, hasMax, maxE
 	default:
 		return "任意值"
 	}
-}
-
-func joinCandidates(optionsJSON string) string {
-	if optionsJSON == "" {
-		return ""
-	}
-	var opts []optionParam
-	if err := json.Unmarshal([]byte(optionsJSON), &opts); err != nil {
-		return ""
-	}
-	values := make([]string, 0, len(opts))
-	for _, o := range opts {
-		values = append(values, o.Value)
-	}
-	return strings.Join(values, "、")
 }
 
 func joinOptionValues(options []Option) string {

@@ -49,7 +49,7 @@ while IFS= read -r -d '' f; do
 done < <(find "$webui/templates/partials" -name '*.html' -print0)
 
 echo '── 5/5 runtime vendor assets ──'
-# PhotoSwipe 走运行时动态 import，1/2/3 步都看不见这两个文件；删了或清空
+# PhotoSwipe 走运行时动态 import，1/2/3 步都看不见这三个文件；删了或清空
 # 只有用户点开大图才会发现。
 for v in photoswipe.esm.min.js photoswipe-lightbox.esm.min.js photoswipe.css; do
   if [ ! -s "$webui/static/vendor/$v" ]; then

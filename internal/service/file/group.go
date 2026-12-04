@@ -94,11 +94,16 @@ func (s *Service) DeleteGroup(filePath string, groupID uint) error {
 	if group.FileID != file.FileID {
 		return serr.Conflictf("标签组不属于该文件")
 	}
+	return s.deleteGroup(group)
+}
+
+// deleteGroup removes an already resolved, owned group; the default group is
+// the one no call may delete.
+func (s *Service) deleteGroup(group *model.TagGroup) error {
 	if group.IsDefault {
 		return serr.Conflictf("不能删除默认标签组")
 	}
-
-	return s.tagGroupRepo.DeleteGroup(groupID)
+	return s.tagGroupRepo.DeleteGroup(group.GroupID)
 }
 
 func (s *Service) ListFileTagsByGroup(filePath string, groupID uint, offset, limit int) ([]model.TagGroupTag, int64, error) {
@@ -268,7 +273,7 @@ func (s *Service) RemoveGroup(filePath string, groupName string) error {
 	if err != nil {
 		return err
 	}
-	return s.DeleteGroup(filePath, group.GroupID)
+	return s.deleteGroup(group)
 }
 
 // TagFileByGroupName adds a tag to a named group of an indexed file.

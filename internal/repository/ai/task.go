@@ -192,6 +192,24 @@ func (r *Repository) ClaimNextQueued() (*model.AITask, error) {
 	}
 }
 
+// NewestInFlightTask returns the newest queued or running task of one file
+// newer than sinceID, or (nil, nil) when none exists. The filter runs in the
+// database so a file with a long task history is not loaded to answer it.
+func (r *Repository) NewestInFlightTask(fileID, sinceID uint) (*model.AITask, error) {
+	var task model.AITask
+	err := r.db.
+		Where("file_id = ? AND task_id > ? AND status IN ?", fileID, sinceID, []string{"queued", "running"}).
+		Order("task_id DESC").
+		First(&task).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &task, nil
+}
+
 // FailRunning marks every running task failed with the given reason (restart
 // sweep) and returns the number of affected rows.
 func (r *Repository) FailRunning(reason string) (int64, error) {

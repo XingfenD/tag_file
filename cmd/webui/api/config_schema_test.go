@@ -376,9 +376,6 @@ func TestListConfigMasksSecret(t *testing.T) {
 	if secretRule["role"] != "behavior" || secretRule["widget"] != "password" {
 		t.Fatalf("secret rule role/widget = %v/%v, want behavior/password", secretRule["role"], secretRule["widget"])
 	}
-	if secretRule["hint"] != "已设置，留空不修改" {
-		t.Fatalf("secret rule hint = %v, want 已设置，留空不修改", secretRule["hint"])
-	}
 }
 
 // TestConfigSchemaMasksSecretDefault 钉住 secret 键的非空默认值同样不回传：
@@ -438,10 +435,8 @@ func TestConfigSchemaMasksSecretDefault(t *testing.T) {
 	if !ok {
 		t.Fatalf("secret input box rules missing secret: %v", f["rules"])
 	}
-	if secretRule["role"] != "behavior" || secretRule["widget"] != "password" ||
-		secretRule["hint"] != "已设置，留空不修改" {
-		t.Fatalf("secret rule role/widget/hint = %v/%v/%v, want behavior/password/已设置，留空不修改",
-			secretRule["role"], secretRule["widget"], secretRule["hint"])
+	if secretRule["role"] != "behavior" || secretRule["widget"] != "password" {
+		t.Fatalf("secret rule role/widget = %v/%v, want behavior/password", secretRule["role"], secretRule["widget"])
 	}
 }
 

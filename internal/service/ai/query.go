@@ -11,8 +11,8 @@ import (
 // review page.
 type SuggestionFileSummary = repoAI.SuggestionFileSummary
 
-// Read-only pass-throughs for the WebUI API layer so cmd/webui/ never
-// imports internal/repository/ai directly.
+// Read-only pass-throughs for the HTTP API layer so handlers never import
+// internal/repository/ai directly.
 
 // ListTasks returns one page of recognition tasks ordered by task id plus the
 // filtered total; status "" lists every task, limit 0 means unlimited.

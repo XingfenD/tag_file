@@ -11,7 +11,7 @@ import (
 // SkippedFile is one rejected enqueue request and the user-facing reason for it.
 //
 // The json tags are the wire contract of `skipped` on POST /api/ai/tasks: the
-// WebUI handler marshals this struct as it is, and every other key that endpoint
+// HTTP handler marshals this struct as it is, and every other key that endpoint
 // emits is snake_case, so the tags live here rather than in a webui-local mirror
 // type. Renaming a field here renames
 // the JSON key.
@@ -240,16 +240,9 @@ func (s *Service) latestTasks() (map[uint]*model.AITask, error) {
 // needs this per file, so it goes through the by-file builder instead of the
 // whole-table read the batch path uses.
 func (s *Service) inFlightTask(fileID, sinceID uint) (*model.AITask, error) {
-	tasks, _, err := s.aiRepo.ListTasks().ByFileID(fileID).Exec()
+	task, err := s.aiRepo.NewestInFlightTask(fileID, sinceID)
 	if err != nil {
 		return nil, fmt.Errorf("查询识别任务失败: %w", err)
 	}
-	var newest *model.AITask
-	for i := range tasks {
-		// Rows come back ordered by task id, so the last match is the newest.
-		if task := &tasks[i]; task.TaskID > sinceID && (task.Status == TaskQueued || task.Status == TaskRunning) {
-			newest = task
-		}
-	}
-	return newest, nil
+	return task, nil
 }

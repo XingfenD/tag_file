@@ -95,14 +95,17 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	var total int64
 	var err error
 
-	switch {
-	case q != "":
-		tags, total, err = rt.TagSvc.SearchTags(q, (page-1)*pageSize, pageSize)
-	case unpaged:
-		tags, total, err = rt.TagSvc.ListTagsByCategoryID(categoryID, 0, 0)
-	default:
-		tags, total, err = rt.TagSvc.ListTagsByCategoryID(categoryID, (page-1)*pageSize, pageSize)
+	load := func(page int) ([]model.Tag, int64, error) {
+		switch {
+		case q != "":
+			return rt.TagSvc.SearchTags(q, (page-1)*pageSize, pageSize)
+		case unpaged:
+			return rt.TagSvc.ListTagsByCategoryID(categoryID, 0, 0)
+		default:
+			return rt.TagSvc.ListTagsByCategoryID(categoryID, (page-1)*pageSize, pageSize)
+		}
 	}
+	tags, total, err = load(page)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
@@ -113,6 +116,16 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		pg = computePagination(total, 1, int(total))
 	} else {
 		pg = computePagination(total, page, pageSize)
+		if pg.Page != page {
+			// Answer the last page with its rows instead of an empty page the
+			// client would immediately request again.
+			tags, total, err = load(pg.Page)
+			if err != nil {
+				respondServiceErr(c, err)
+				return
+			}
+			pg = computePagination(total, pg.Page, pageSize)
+		}
 	}
 
 	tagIDs := make([]uint, len(tags))

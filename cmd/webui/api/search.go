@@ -46,6 +46,18 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 	}
 
 	pg := computePagination(total, page, pageSize)
+	if pg.Page != page {
+		// Answer the last page with its rows instead of an empty page the client
+		// would immediately request again.
+		page = pg.Page
+		offset = (page - 1) * pageSize
+		pageResults, total, err = rt.SearchSvc.SearchByQueryPaged(query, offset, pageSize)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+		pg = computePagination(total, page, pageSize)
+	}
 
 	var allTagIDs []uint
 	for _, r := range pageResults {

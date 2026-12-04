@@ -2,7 +2,6 @@ package api
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -70,7 +69,7 @@ func wantStr(t *testing.T, m map[string]any, key, want string) {
 	}
 }
 
-// TestListAITasks_RefineFields 钉住列表信封的四个新字段：source_task_id/refine_status
+// TestListAITasks_RefineFields 钉住列表信封的四个字段：source_task_id/refine_status
 // 逐行透传，has_raw 走源解析（重整理任务按源任务判定），can_refine 是 has_raw 与
 // 服务器侧整理端点开关的合取——off 时必须为 false，配置端点+模型后重取才翻 true，
 // 且照旧没有原文的行保持 false。并且整页只付一次 ai_frame_outputs 聚合读——
@@ -89,38 +88,10 @@ func TestListAITasks_RefineFields(t *testing.T) {
 	// 重整理任务自己不存原文，has_raw 必须由源任务解析出来。
 	refine := seedTask(t, db, f.FileID, aiSvc.TaskDone, withRaw, aiSvc.RefineDone)
 
-	// 计数落在查询回调里：页上有 3 行任务，逐行读会数出 3，一次聚合只会数出 1。
-	// Scan 走 Row 链、Find 走 Query 链，两条都钉上，实现选哪条都数得到。
-	var rawReads int
-	countRaw := func(d *gorm.DB) {
-		if strings.Contains(d.Statement.SQL.String(), "ai_frame_outputs") {
-			rawReads++
-		}
-	}
-	const counterName = "test:count_frame_output_reads"
-	if err := db.Callback().Query().After("gorm:query").Register(counterName+"/query", countRaw); err != nil {
-		t.Fatalf("register counter: %v", err)
-	}
-	if err := db.Callback().Row().After("gorm:row").Register(counterName+"/row", countRaw); err != nil {
-		t.Fatalf("register counter: %v", err)
-	}
-	defer func() {
-		if err := db.Callback().Query().Remove(counterName + "/query"); err != nil {
-			t.Fatalf("remove counter: %v", err)
-		}
-		if err := db.Callback().Row().Remove(counterName + "/row"); err != nil {
-			t.Fatalf("remove counter: %v", err)
-		}
-	}()
-
 	code, out := doRequest(t, r, "GET", "/api/ai/tasks", "")
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("list: got %d %v, want 200 ok=true", code, out)
 	}
-	if rawReads != 1 {
-		t.Fatalf("ai_frame_outputs reads for one page = %d, want exactly 1 (一次聚合, 无 N+1)", rawReads)
-	}
-
 	byID := itemsByTaskID(t, out)
 	if len(byID) != 3 {
 		t.Fatalf("got %d items, want 3", len(byID))

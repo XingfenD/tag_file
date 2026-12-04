@@ -225,7 +225,7 @@ func (s *Service) markRefinePending(task *model.AITask) {
 		log.Printf("[ai] 任务 %d 整理状态置 pending 时写库出错: %v", task.TaskID, err)
 		return
 	}
-	// 阶段二可能长时间只跑前端不可见的文本整理，状态变化要立刻推送。
+	// 阶段二可能长时间只跑用户不可见的文本整理，状态变化要立刻推送。
 	s.notifyChange()
 }
 

@@ -21,7 +21,7 @@ const (
 	ContainerDynamicArray ContainerType = "DynamicArray" // 变长：单值约束作用于每个元素
 )
 
-// ConfigBlockDescriptor 是设置页的一个配置块，注册以块为单位。
+// ConfigBlockDescriptor 是一个配置块，注册以块为单位。
 type ConfigBlockDescriptor struct {
 	ID                     string
 	Title                  string

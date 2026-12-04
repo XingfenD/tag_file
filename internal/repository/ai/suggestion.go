@@ -48,7 +48,6 @@ type SuggestionListOperation struct {
 	repo   *Repository
 	status string
 	fileID uint
-	taskID uint
 	match  string
 	offset int
 	limit  int
@@ -75,11 +74,6 @@ func (op *SuggestionListOperation) ByMatch(match string) *SuggestionListOperatio
 	return op
 }
 
-func (op *SuggestionListOperation) ByTaskID(taskID uint) *SuggestionListOperation {
-	op.taskID = taskID
-	return op
-}
-
 func (op *SuggestionListOperation) Offset(n int) *SuggestionListOperation {
 	op.offset = n
 	return op
@@ -98,9 +92,6 @@ func (op *SuggestionListOperation) apply(q *gorm.DB) *gorm.DB {
 	}
 	if op.fileID > 0 {
 		q = q.Where("ai_suggestions.file_id = ?", op.fileID)
-	}
-	if op.taskID > 0 {
-		q = q.Where("ai_suggestions.task_id = ?", op.taskID)
 	}
 	switch op.match {
 	case "reuse":

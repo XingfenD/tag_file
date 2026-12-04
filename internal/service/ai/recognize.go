@@ -24,18 +24,17 @@ const maxTaskSuggestions = 50
 // the pipeline reports through it, so exactly one place stops a task from
 // being "running".
 //
-// Suggestions are written once, at the end, capped below the repository's
-// un-transactional 100-row batch boundary so the proposal write is a single
-// statement. The review queue therefore never holds half a set: the worst
-// case is a whole set plus a task that still reads "failed" because the
-// status write after the insert went wrong. An answer larger than the cap is
-// truncated, and the truncation is reported in Error rather than dropped — a
-// human reading a half answer is worse off than one reading an error.
+// Suggestions and the terminal status share one transaction, so the review
+// queue never holds half a set. The set is capped below the repository's
+// 100-row batch boundary so the proposal insert stays a single statement; an
+// answer larger than the cap is truncated, and the truncation is reported in
+// Error rather than dropped — a human reading a half answer is worse off than
+// one reading an error.
 func (s *Service) processTask(task *model.AITask) (err error) {
 	// The one place this task stops being "running". The recover sits inside
 	// the defer so a panic reaches the same terminal write an ordinary error
 	// does: a row left "running" claims work nobody is doing, and an
-	// unrecovered panic would take the whole WebUI down. Reason for the
+	// unrecovered panic would take the whole process down. Reason for the
 	// reviewer, stack for the operator.
 	defer func() {
 		if p := recover(); p != nil {

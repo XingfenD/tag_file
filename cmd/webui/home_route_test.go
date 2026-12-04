@@ -31,7 +31,7 @@ func TestHomeRouteRenders(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("GET / status = %d, want 200", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "首页") || !strings.Contains(body, "homePage()") {
+	if body := w.Body.String(); !strings.Contains(body, "homePage()") {
 		t.Error("GET / did not render the home page content")
 	}
 }
