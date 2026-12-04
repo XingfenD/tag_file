@@ -38,15 +38,10 @@
                     DynamicArray 可增删。 */}}
                 <template x-for="(row, i) in f.rows" :key="i">
                     <div class="config-list-row">
-                        <template x-if="rowWidget(f, i) === 'number'">
-                            <!-- 同字段 number：不设 min/max/step，理由同上 -->
-                            <input type="number" x-model="f.rows[i]" :disabled="!schemaLoaded"
-                                   :class="{'config-row-invalid': rowInvalid(f, i)}" @input="touch(f)">
-                        </template>
-                        <template x-if="rowWidget(f, i) !== 'number'">
-                            <input type="text" x-model="f.rows[i]" :disabled="!schemaLoaded"
-                                   :class="{'config-row-invalid': rowInvalid(f, i)}" @input="touch(f)">
-                        </template>
+                        <!-- 同字段 number：不设 min/max/step，理由同上 -->
+                        <input :type="rowWidget(f, i) === 'number' ? 'number' : 'text'"
+                               x-model="f.rows[i]" :disabled="!schemaLoaded"
+                               :class="{'config-row-invalid': rowInvalid(f, i)}" @input="touch(f)">
                         <button type="button" class="btn btn-ghost btn-sm"
                                 @click="removeRow(f, i)" :disabled="!schemaLoaded">{{template "icon" (dict "Name" "close")}}</button>
                     </div>
