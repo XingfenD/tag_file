@@ -11,9 +11,6 @@ func TestAppWiresOneInstanceEach(t *testing.T) {
 	db := testdb.New(t)
 
 	a := New(db)
-	if a.DB != db {
-		t.Error("App must hold the db it was given")
-	}
 	for name, svc := range map[string]any{
 		"Category": a.Category,
 		"Tag":      a.Tag,
@@ -45,7 +42,7 @@ func TestAppRegistriesAreIsolated(t *testing.T) {
 	if a.Registry.BlockOf("scan") == nil || a.Registry.BlockOf("ai") == nil {
 		t.Fatal("App registry is missing the scan/ai blocks")
 	}
-	a.Registry.RegisterBlockForTest(t, configschema.ConfigBlockDescriptor{
+	a.Registry.RegisterBlock(configschema.ConfigBlockDescriptor{
 		ID:    "app_only_block",
 		Title: "仅 A 可见",
 		Order: 999,

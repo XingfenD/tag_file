@@ -45,7 +45,7 @@ func TestRepository_SearchFilesAndPaged(t *testing.T) {
 
 	repo := repoSearch.NewRepository(db)
 
-	// Nested OR + tag_value + LIKE escaping.
+	// OR group with a tag_value leaf and a date leaf.
 	got, err := repo.SearchFiles(repoSearch.FilterGroup{
 		Logic: "or",
 		Nodes: []repoSearch.FilterNode{

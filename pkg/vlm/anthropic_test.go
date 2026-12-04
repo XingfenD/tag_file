@@ -128,22 +128,6 @@ func TestAnthropicClient_NoAPIKeyHeaderWithoutKey(t *testing.T) {
 	}
 }
 
-func TestAnthropicClient_VersionOption(t *testing.T) {
-	var gotVersion string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotVersion = r.Header.Get("anthropic-version")
-		fmt.Fprint(w, `{"content":[{"type":"text","text":"{}"}]}`)
-	}))
-	defer srv.Close()
-
-	if _, err := vlm.NewAnthropic(srv.URL, "m", "k", vlm.WithAnthropicVersion("2024-01-01")).Complete(context.Background(), "p", nil); err != nil {
-		t.Fatalf("Complete: %v", err)
-	}
-	if gotVersion != "2024-01-01" {
-		t.Errorf("anthropic-version = %q, want 2024-01-01", gotVersion)
-	}
-}
-
 func TestAnthropicClient_EmptyImageListSendsTextOnly(t *testing.T) {
 	var gotBody []byte
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

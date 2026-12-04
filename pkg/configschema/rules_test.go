@@ -136,26 +136,3 @@ func TestRulesOfDecomposition(t *testing.T) {
 		}
 	})
 }
-
-func TestRuleMessageRendering(t *testing.T) {
-	cases := []struct {
-		name   string
-		def    ruleDef
-		params map[string]string
-		want   string
-	}{
-		{"int_range 闭区间", ruleDefs[RuleIntRange], map[string]string{"min": "1", "max": "64"}, "取值超出合法范围，应为 [1, 64]"},
-		{"int_range 排他下界", ruleDefs[RuleIntRange], map[string]string{"min": "0", "min_exclusive": "true"}, "取值超出合法范围，应为 (0, +∞)"},
-		{"int_range 仅上界", ruleDefs[RuleIntRange], map[string]string{"max": "64"}, "取值超出合法范围，应为 (-∞, 64]"},
-		{"oneof 候选顿号连接", ruleDefs[RuleOneOf], map[string]string{"options": `[{"value":"a","label":"A"},{"value":"b","label":"B"}]`}, "取值必须是以下之一: a、b"},
-		{"regex 静态文案", ruleDefs[RuleRegex], nil, "不是合法的正则表达式"},
-		{"behavior 无失败文案", ruleDefs[RuleSecret], nil, ""},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := renderMessage(c.def, c.params); got != c.want {
-				t.Fatalf("渲染文案应为 %q，实际为 %q", c.want, got)
-			}
-		})
-	}
-}

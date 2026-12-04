@@ -1,8 +1,7 @@
 /* ═══════════════════════════════════════════
    TagFile — File Tree Page (Alpine.js)
    树的全部机制住在 core/tree.js 的 directoryTree 组件里（模板 #file-tree
-   挂载）；本页只留扫描 / 导入 / 批量识别勾选这些页面职责，以及供组件闭包
-   读取的排序状态。组件实例经 $el.querySelector('#file-tree') + Alpine.$data 取
+   挂载）；本页只留批量识别勾选这类页面职责，以及供组件闭包读取的排序状态。组件实例经 $el.querySelector('#file-tree') + Alpine.$data 取
    （x-ref 注册在最近的 x-data 上，页面拿不到嵌套组件）。
    ═══════════════════════════════════════════ */
 
@@ -27,10 +26,11 @@ document.addEventListener('alpine:init', function() {
         this.sortOrder = st.order;
       },
 
-      /* sortControls 组件的 onChange 落点：镜像回页面属性供组件闭包读取。
-         存储写入与 orderLabelHtml 文案都由组件负责。 */
+      /* 过滤控件的落点：directoryTree 的 filter 闭包读 treeFilter。 */
       setTreeFilter: function(f) { this.treeFilter = f; },
 
+      /* sortControls 组件的 onChange 落点：镜像回页面属性供组件闭包读取。
+         存储写入与 orderLabelHtml 文案都由组件负责。 */
       applySort: function(field, order) {
         this.sortField = field;
         this.sortOrder = order;

@@ -44,9 +44,18 @@ func backupDBIfNeeded(dbPath string) (needsWrite bool, err error) {
 		info, statErr := os.Stat(dbPath)
 		switch {
 		case statErr == nil && info.Mode().IsRegular():
-			if err := copyFile(dbPath, backupPath(dbPath, prev)); err != nil {
+			backup := backupPath(dbPath, prev)
+			if err := copyFile(dbPath, backup); err != nil {
 				return false, err
 			}
+			// WAL mode keeps recent commits in the sidecar until a checkpoint;
+			// a backup without it can silently lose them.
+			for _, suffix := range []string{"-wal", "-shm"} {
+				if err := copyIfExists(dbPath+suffix, backup+suffix); err != nil {
+					return false, err
+				}
+			}
+			log.Printf("[bootstrap] DB backed up: %s", backup)
 		case statErr != nil && !os.IsNotExist(statErr):
 			return false, fmt.Errorf("stat db for backup: %w", statErr)
 		}
@@ -72,12 +81,28 @@ func copyFile(srcPath, dstPath string) error {
 	if err != nil {
 		return fmt.Errorf("create backup: %w", err)
 	}
-	defer dst.Close()
 	if _, err := io.Copy(dst, src); err != nil {
+		dst.Close()
 		return fmt.Errorf("copy db to backup: %w", err)
 	}
-	log.Printf("[bootstrap] DB backed up: %s", dstPath)
+	// Close is where buffered writes and the flush to disk report failure; a
+	// backup that did not close cleanly must not be reported as good.
+	if err := dst.Close(); err != nil {
+		return fmt.Errorf("close backup: %w", err)
+	}
 	return nil
+}
+
+// copyIfExists copies a sidecar file when it is there; a missing -wal/-shm is
+// the normal, fully checkpointed case rather than a backup failure.
+func copyIfExists(srcPath, dstPath string) error {
+	if _, err := os.Stat(srcPath); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("stat %s for backup: %w", srcPath, err)
+	}
+	return copyFile(srcPath, dstPath)
 }
 
 func writeVersionFile(dbPath string) error {

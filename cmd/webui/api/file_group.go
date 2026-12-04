@@ -12,33 +12,6 @@ type GroupItem struct {
 	TagCount  int64  `json:"tag_count"`
 }
 
-// HandleFileGroups responds to GET /api/files/groups/*path.
-func (rt *Router) HandleFileGroups(c *gin.Context) {
-	filePath := wildcardPathParam(c)
-	if filePath == "" {
-		respondErr(c, "无效的文件路径")
-		return
-	}
-
-	groupsWithCounts, err := rt.FileSvc.ListGroupsWithCounts(filePath)
-	if err != nil {
-		respondServiceErr(c, err)
-		return
-	}
-
-	groupItems := make([]GroupItem, 0, len(groupsWithCounts))
-	for _, gc := range groupsWithCounts {
-		groupItems = append(groupItems, GroupItem{
-			ID:        gc.Group.GroupID,
-			Name:      gc.Group.GroupName,
-			IsDefault: gc.Group.IsDefault,
-			TagCount:  gc.TagCount,
-		})
-	}
-
-	respondOK(c, "ok", map[string]any{"groups": groupItems})
-}
-
 // HandleAddGroup responds to POST /api/files/group.
 // Creates a new tag group for a file.
 func (rt *Router) HandleAddGroup(c *gin.Context) {

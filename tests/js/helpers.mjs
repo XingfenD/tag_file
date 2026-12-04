@@ -51,7 +51,7 @@ export function mountAlpine(relPaths, componentName, { core = [], stubs = {}, ar
   const extraListener = stubs.document && stubs.document.addEventListener;
   doc.addEventListener = (evt, fn) => {
     addListener(evt, fn);
-    if (extraListener) extraListener(evt, fn);
+    if (extraListener && evt !== 'alpine:init') extraListener(evt, fn);
   };
   const alpine = {
     data: (name, fn) => { factories[name] = fn; },

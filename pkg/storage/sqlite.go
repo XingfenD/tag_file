@@ -9,7 +9,7 @@ import (
 	"gorm.io/gorm/logger"
 )
 
-// dsnPragmas enables busy_timeout for concurrent worker/HTTP writes and WAL so
+// dsnPragmas enables busy_timeout for concurrent writers and WAL so
 // readers do not block the writer. The pool stays unlimited because a single
 // connection would deadlock a transaction that issues another query on *gorm.DB.
 const dsnPragmas = "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"

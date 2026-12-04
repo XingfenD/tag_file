@@ -12,7 +12,7 @@ func NewCmd(a *app.App) *cobra.Command {
 	configCmd := &cobra.Command{
 		Use:   "config",
 		Short: "管理配置项",
-		Long:  `管理 tagfile 的全局配置项，如 import_dir 等。`,
+		Long:  `管理 tagfile 的全局配置项，如 scan_exclude 等。`,
 		Run: func(cmd *cobra.Command, args []string) {
 			cmd.Help()
 		},

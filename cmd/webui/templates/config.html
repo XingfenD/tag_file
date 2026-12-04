@@ -19,7 +19,7 @@
         <nav class="config-nav">
             <template x-for="g in blocks" :key="'nav-' + g.id">
                 <a href="#" class="config-nav-item" :class="{active: activeNav === 'config-card-' + g.id}"
-                   @click.prevent="jumpTo('config-card-' + g.id)">
+                   x-show="groupVisible(g)" @click.prevent="jumpTo('config-card-' + g.id)">
                     <span class="nav-name" x-text="g.title"></span>
                     <span class="nav-dirty" x-show="groupDirty(g)" x-cloak title="有未保存的修改"></span>
                     <span class="badge badge-red" x-show="groupInvalidCount(g) > 0" x-cloak x-text="groupInvalidCount(g)"></span>

@@ -18,18 +18,18 @@ func NewService(repo *repoExport.Repository) *Service {
 }
 
 func (s *Service) ExportToSQL(w io.Writer) error {
-	return s.repo.WithSnapshot(func(tx *repoExport.Repository) error {
+	return s.repo.WithSnapshot(func(repo *repoExport.Repository) error {
 		if _, err := io.WriteString(w, "BEGIN TRANSACTION;\n\n"); err != nil {
 			return err
 		}
 
-		tables, err := tx.TableNames()
+		tables, err := repo.TableNames()
 		if err != nil {
 			return fmt.Errorf("读取表列表失败: %w", err)
 		}
 
 		for _, name := range tables {
-			ddl, err := tx.CreateTableSQL(name)
+			ddl, err := repo.CreateTableSQL(name)
 			if err != nil {
 				return err
 			}
@@ -39,7 +39,7 @@ func (s *Service) ExportToSQL(w io.Writer) error {
 				}
 			}
 			colList := ""
-			if err := tx.DumpTableRows(name, func(cols []string, vals []any) error {
+			if err := repo.DumpTableRows(name, func(cols []string, vals []any) error {
 				if colList == "" {
 					colList = strings.Join(quoteCols(cols), ", ")
 				}
@@ -63,7 +63,7 @@ func formatInsert(table, colList string, vals []any) string {
 	for i, v := range vals {
 		parts[i] = formatValue(v)
 	}
-	return fmt.Sprintf("INSERT INTO %q (%s) VALUES (%s);\n", table, colList, strings.Join(parts, ", "))
+	return fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s);\n", repoExport.QuoteIdent(table), colList, strings.Join(parts, ", "))
 }
 
 func formatValue(v any) string {
@@ -93,7 +93,7 @@ func escapeString(s string) string {
 func quoteCols(cols []string) []string {
 	out := make([]string, len(cols))
 	for i, c := range cols {
-		out[i] = fmt.Sprintf("%q", c)
+		out[i] = repoExport.QuoteIdent(c)
 	}
 	return out
 }

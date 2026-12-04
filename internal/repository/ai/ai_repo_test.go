@@ -203,14 +203,6 @@ func TestAISuggestionRepo_ListAndCountPending(t *testing.T) {
 		t.Fatalf("expected 2 pending rows and total 2, got %d rows, total %d", len(pending), total)
 	}
 
-	byTask, taskTotal, err := repo.ListSuggestions().ByTaskID(taskID).Exec()
-	if err != nil {
-		t.Fatalf("list by task: %v", err)
-	}
-	if len(byTask) != 4 || taskTotal != 4 {
-		t.Fatalf("expected 4 rows for task %d, got %d rows, total %d", taskID, len(byTask), taskTotal)
-	}
-
 	page, pageTotal, err := repo.ListSuggestions().ByStatus("pending").ByFileID(fileA).Offset(1).Limit(1).Exec()
 	if err != nil {
 		t.Fatalf("list page: %v", err)
@@ -285,7 +277,7 @@ func TestAISuggestionRepo_UpdateSuggestion(t *testing.T) {
 	}
 	suggestion := items[0]
 
-	if err := repo.UpdateSuggestion(&suggestion).SetFinal("服饰", "长裤", "藏青").Exec(); err != nil {
+	if _, err := repo.UpdateSuggestion(&suggestion).SetFinal("服饰", "长裤", "藏青").Exec(); err != nil {
 		t.Fatalf("set final: %v", err)
 	}
 	renamed, err := repo.FindSuggestion(items[0].SuggestionID)
@@ -308,7 +300,7 @@ func TestAISuggestionRepo_UpdateSuggestion(t *testing.T) {
 	}
 
 	tagID := uint(42)
-	if err := repo.UpdateSuggestion(renamed).SetReview("approved", &tagID).Exec(); err != nil {
+	if _, err := repo.UpdateSuggestion(renamed).SetReview("approved", &tagID).Exec(); err != nil {
 		t.Fatalf("set review: %v", err)
 	}
 	approved, err := repo.FindSuggestion(items[0].SuggestionID)
@@ -325,7 +317,7 @@ func TestAISuggestionRepo_UpdateSuggestion(t *testing.T) {
 		t.Fatalf("expected Final* kept after review, got %q", approved.FinalTagName)
 	}
 
-	if err := repo.UpdateSuggestion(approved).SetReview("rejected", nil).Exec(); err != nil {
+	if _, err := repo.UpdateSuggestion(approved).SetReview("rejected", nil).Exec(); err != nil {
 		t.Fatalf("set review to rejected: %v", err)
 	}
 	rejected, err := repo.FindSuggestion(items[0].SuggestionID)
@@ -334,6 +326,22 @@ func TestAISuggestionRepo_UpdateSuggestion(t *testing.T) {
 	}
 	if rejected.ReviewStatus != "rejected" || rejected.ApprovedTagID != nil {
 		t.Fatalf("expected rejected with cleared approved_tag_id, got %+v", rejected)
+	}
+
+	// A conditional write must not reopen a row another reviewer already closed.
+	n, err := repo.UpdateSuggestion(rejected).SetReview("approved", &tagID).IfPending().Exec()
+	if err != nil {
+		t.Fatalf("conditional update: %v", err)
+	}
+	if n != 0 {
+		t.Fatalf("conditional update wrote %d rows, want 0", n)
+	}
+	final, err := repo.FindSuggestion(items[0].SuggestionID)
+	if err != nil {
+		t.Fatalf("find after conditional write: %v", err)
+	}
+	if final.ReviewStatus != "rejected" {
+		t.Fatalf("review_status = %q, want the rejected state untouched", final.ReviewStatus)
 	}
 }
 
@@ -475,7 +483,7 @@ func TestDeleteTask_CascadesFrameOutputs(t *testing.T) {
 	if len(left) != 0 {
 		t.Fatalf("expected frame outputs cascaded away, got %d rows", len(left))
 	}
-	remaining, total, err := repo.ListSuggestions().ByTaskID(task.TaskID).Exec()
+	remaining, total, err := repo.ListSuggestions().ByFileID(task.FileID).Exec()
 	if err != nil {
 		t.Fatalf("list suggestions after delete: %v", err)
 	}

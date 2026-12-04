@@ -23,7 +23,7 @@ func NewCmd(a *app.App) *cobra.Command {
 	tagAddCmd := &cobra.Command{
 		Use:   "add <分类项> <标签名>",
 		Short: "新增标签",
-		Long:  `在指定分类项下新增一个标签，标签名在同分类项下唯一。--parent 可指定父标签。`,
+		Long:  `在指定分类项下新增一个标签：根标签名全局唯一，嵌套标签在父级下唯一。--parent 可指定父标签。`,
 		Args:  cobra.ExactArgs(2),
 		Run: func(cmd *cobra.Command, args []string) {
 			categoryName := args[0]
@@ -67,12 +67,16 @@ func NewCmd(a *app.App) *cobra.Command {
 			}
 			newName, _ := cmd.Flags().GetString("name")
 			newDesc, _ := cmd.Flags().GetString("desc")
+			var newDescPtr *string
+			if cmd.Flags().Changed("desc") {
+				newDescPtr = &newDesc
+			}
 			newParent, _ := cmd.Flags().GetString("parent")
 			var newParentPtr *string
 			if cmd.Flags().Changed("parent") {
 				newParentPtr = &newParent
 			}
-			tag, err := a.Tag.UpdateTag(uint(id), newName, newDesc, newParentPtr)
+			tag, err := a.Tag.UpdateTag(uint(id), newName, newDescPtr, newParentPtr)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "错误:", err)
 				os.Exit(1)

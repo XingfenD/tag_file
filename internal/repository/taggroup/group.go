@@ -11,11 +11,18 @@ func (r *Repository) CreateGroup(group *model.TagGroup) error {
 	return r.db.Create(group).Error
 }
 
+// groupInsertChunk keeps one statement under SQLite's bound-variable limit.
+const groupInsertChunk = 500
+
 func (r *Repository) CreateGroupsBatch(groups []model.TagGroup) error {
-	if len(groups) == 0 {
-		return nil
+	for start := 0; start < len(groups); start += groupInsertChunk {
+		end := min(start+groupInsertChunk, len(groups))
+		chunk := groups[start:end]
+		if err := r.db.Create(&chunk).Error; err != nil {
+			return err
+		}
 	}
-	return r.db.Create(&groups).Error
+	return nil
 }
 
 // DeleteGroup removes the group together with its tag associations, and takes
@@ -74,7 +81,8 @@ func (r *Repository) FindDefaultGroupsBatch(fileIDs []uint) ([]DefaultGroupPair,
 }
 
 // TagsByGroupIDs loads tags for multiple groups in a single query.
-// Returns map[groupID] -> []Tag.
+// Returns map[groupID] -> []Tag. A tag applied with several values appears
+// once per group: the association rows differ, the tag does not.
 func (r *Repository) TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, error) {
 	if len(groupIDs) == 0 {
 		return nil, nil
@@ -88,6 +96,7 @@ func (r *Repository) TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, erro
 		Select("tag_group_tags.group_id, tags.*").
 		Joins("JOIN tag_group_tags ON tag_group_tags.tag_id = tags.tag_id").
 		Where("tag_group_tags.group_id IN (?)", groupIDs).
+		Group("tag_group_tags.group_id, tags.tag_id").
 		Preload("Category").
 		Find(&rows).Error
 	if err != nil {
@@ -180,12 +189,6 @@ func (r *Repository) UpdateGroup(group *model.TagGroup) *GroupUpdateOperation {
 func (op *GroupUpdateOperation) SetName(v string) *GroupUpdateOperation {
 	op.cols = append(op.cols, "group_name")
 	op.group.GroupName = v
-	return op
-}
-
-func (op *GroupUpdateOperation) SetDescription(v string) *GroupUpdateOperation {
-	op.cols = append(op.cols, "description")
-	op.group.Description = v
 	return op
 }
 

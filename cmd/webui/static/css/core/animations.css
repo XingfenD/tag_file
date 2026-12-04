@@ -59,6 +59,8 @@
   .stat-card:nth-child(2) { animation-delay: 0.12s; }
   .stat-card:nth-child(3) { animation-delay: 0.19s; }
   .stat-card:nth-child(4) { animation-delay: 0.26s; }
+  .stat-card:nth-child(5) { animation-delay: 0.33s; }
+  .stat-card:nth-child(6) { animation-delay: 0.4s; }
 
   /* ── Page Title Fade ── */
   /* 只做透明度入场：位移与尺寸由滚动进度实时插值，动画不能锁住这两项。 */

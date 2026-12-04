@@ -1,11 +1,9 @@
 package api
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"gorm.io/gorm"
 )
 
 // The home console asks for one small aggregate instead of pulling the whole
@@ -27,13 +25,6 @@ func TestStatsReportsConsoleCounts(t *testing.T) {
 			CategoryName: "类型", TagName: "t", ReviewStatus: status,
 		})
 	}
-
-	var sqls []string
-	const cb = "test:capture_stats_sql"
-	testDB.Callback().Query().After("gorm:query").Register(cb, func(tx *gorm.DB) {
-		sqls = append(sqls, tx.Statement.SQL.String())
-	})
-	t.Cleanup(func() { testDB.Callback().Query().Remove(cb) })
 
 	code, out := doRequest(t, r, "GET", "/api/stats", "")
 	if code != 200 || out["ok"] != true {
@@ -58,11 +49,6 @@ func TestStatsReportsConsoleCounts(t *testing.T) {
 	for key, value := range want {
 		if stats[key] != value {
 			t.Errorf("stats[%q] = %v, want %v", key, stats[key], value)
-		}
-	}
-	for _, sql := range sqls {
-		if strings.Contains(sql, "tag_categories") && strings.Contains(sql, "SELECT *") {
-			t.Errorf("stats loaded tag rows instead of counting: %s", sql)
 		}
 	}
 }

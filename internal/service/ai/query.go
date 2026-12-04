@@ -11,8 +11,8 @@ import (
 // review page.
 type SuggestionFileSummary = repoAI.SuggestionFileSummary
 
-// Read-only pass-throughs for the WebUI API layer so cmd/webui/ never
-// imports internal/repository/ai directly.
+// Read-only pass-throughs for the HTTP API layer so handlers never import
+// internal/repository/ai directly.
 
 // ListTasks returns one page of recognition tasks ordered by task id plus the
 // filtered total; status "" lists every task, limit 0 means unlimited.
@@ -55,12 +55,6 @@ func (s *Service) RunningTaskCount() (int64, error) {
 		return 0, fmt.Errorf("统计运行中任务失败: %w", err)
 	}
 	return n, nil
-}
-
-// PendingCountByFile returns the count of still-pending suggestions per file
-// (a file with none is absent from the map).
-func (s *Service) PendingCountByFile() (map[uint]int64, error) {
-	return s.aiRepo.CountPendingByFile()
 }
 
 // PendingCountByFiles returns the pending suggestion count for the given files.

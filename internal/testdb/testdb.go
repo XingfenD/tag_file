@@ -11,7 +11,9 @@ import (
 
 // New opens an isolated, fully migrated SQLite database for one test. Each call
 // returns its own *gorm.DB backed by a file under t.TempDir(), closed
-// automatically at test cleanup, so tests share no process state.
+// automatically at test cleanup. Services built
+// on top of it hold their own db handle, so tests can run in parallel without
+// sharing process state.
 func New(t *testing.T) *gorm.DB {
 	t.Helper()
 

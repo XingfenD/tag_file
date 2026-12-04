@@ -30,6 +30,9 @@ func (op *FindOperation) ByPath(path string) *FindOperation {
 }
 
 func (op *FindOperation) Exec() (*model.File, error) {
+	if op.id == nil && op.path == nil {
+		return nil, errors.New("Find: ID 或路径未设置")
+	}
 	q := op.repo.db
 	if op.id != nil {
 		var file model.File
@@ -210,10 +213,18 @@ func (op *RandomOperation) Exec() (*model.File, *RandomPool, error) {
 	}
 
 	var file model.File
-	err := q.Order("RANDOM()").Take(&file).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	var err error
+	if pool.Remaining == 0 {
+		// Nothing survives the exclusion: draw from the whole scope directly
+		// instead of paying for a query that cannot match.
 		pool.Exhausted = pool.Total > 0
 		err = op.base().Order("RANDOM()").Take(&file).Error
+	} else {
+		err = q.Order("RANDOM()").Take(&file).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			pool.Exhausted = pool.Total > 0
+			err = op.base().Order("RANDOM()").Take(&file).Error
+		}
 	}
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, &pool, nil
@@ -250,7 +261,7 @@ func (r *Repository) CountFiles() (total, done int64, err error) {
 	return row.Total, row.Done, err
 }
 
-// FindIDsByPaths resolves a batch of paths to their file ids in one query.
+// FindIDsByPaths resolves a batch of paths to their file ids in chunks of 500.
 // Paths that are not indexed simply do not appear in the result.
 func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {
 	index := make(map[string]uint, len(paths))
@@ -282,17 +293,24 @@ func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {
 
 // FindPathsUnder lists the files under prefix (workspace-relative, trailing
 // slash: "" is the workspace root) in one query. recursive=false keeps the
-// direct children only. The comparison goes through substr/instr rather than
-// LIKE so a directory name containing % or _ stays exact.
+// direct children only. The range comparison stays byte-exact, so a directory
+// name containing % or _ needs no escaping.
 func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File, error) {
-	// substr/instr index by character, so the prefix length handed to them is
-	// its rune count; a byte length breaks every non-ASCII directory name.
-	n := utf8.RuneCountInString(prefix)
-	q := r.db.Model(&model.File{}).
-		Select("file_id, file_path").
-		Where("substr(file_path, 1, ?) = ?", n, prefix)
+	if prefix != "" && !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
+	}
+	q := r.db.Model(&model.File{}).Select("file_id, file_path")
+	if prefix != "" {
+		// Half-open range [prefix, upper): every path that starts with the
+		// slash-terminated prefix sorts inside it, and nothing else does.
+		// Bumping the trailing '/' to '0' keeps the bound byte-exact.
+		upper := prefix[:len(prefix)-1] + string(prefix[len(prefix)-1]+1)
+		q = q.Where("file_path >= ? AND file_path < ?", prefix, upper)
+	}
 	if !recursive {
-		q = q.Where("instr(substr(file_path, ?), '/') = 0", n+1)
+		// substr counts characters, so the prefix length handed to it is its
+		// rune count; a byte length breaks every non-ASCII directory name.
+		q = q.Where("instr(substr(file_path, ?), '/') = 0", utf8.RuneCountInString(prefix)+1)
 	}
 	var files []model.File
 	err := q.Order("file_path").Find(&files).Error

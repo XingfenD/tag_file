@@ -35,7 +35,7 @@ func (v ValidationErrors) Error() string {
 
 func NewService(configRepo *repoConfig.Repository, reg *configschema.Registry) *Service {
 	if reg == nil {
-		panic("config: nil schema registry")
+		reg = configschema.NewRegistry()
 	}
 	return &Service{
 		configRepo: configRepo,
@@ -53,7 +53,7 @@ func (s *Service) GroupTitle(group string) string {
 
 func (s *Service) Set(key string, value string) error {
 	if key == "" {
-		return fmt.Errorf("配置键不能为空")
+		return serr.Invalidf("配置键不能为空")
 	}
 	if err := s.validateKnown(key, value); err != nil {
 		return err
@@ -72,14 +72,21 @@ func (s *Service) SetGroup(group string, values map[string]string) error {
 		return serr.Invalidf("未知配置分组 '%s'", group)
 	}
 
+	// Work on a copy: validation may fail, and a failed save must leave the
+	// caller's map exactly as it was.
+	vals := make(map[string]string, len(values))
+	for k, v := range values {
+		vals[k] = v
+	}
+
 	verrs := ValidationErrors{}
 	known := make(map[string]struct{}, len(block.InputBoxDescriptorList))
 	for _, f := range block.InputBoxDescriptorList {
 		known[f.Key] = struct{}{}
-		value, ok := values[f.Key]
+		value, ok := vals[f.Key]
 		if f.IsSecret() && (!ok || value == "") {
 			// 空密钥绝不进 SetMany：显式提交的空串只是客户端占位，不是「清空」指令。
-			delete(values, f.Key)
+			delete(vals, f.Key)
 			continue
 		}
 		if !ok {
@@ -90,7 +97,7 @@ func (s *Service) SetGroup(group string, values map[string]string) error {
 			verrs[f.Key] = err.Error()
 		}
 	}
-	for key := range values {
+	for key := range vals {
 		if _, ok := known[key]; !ok {
 			verrs[key] = "不属于该分组"
 		}
@@ -98,19 +105,35 @@ func (s *Service) SetGroup(group string, values map[string]string) error {
 	if len(verrs) > 0 {
 		return verrs
 	}
-	return s.configRepo.SetMany(values)
+	return s.configRepo.SetMany(vals)
+}
+
+// Find returns the config row, or (nil, nil) when the key is absent. Callers
+// that treat a missing key as "no setting" use this instead of Get.
+func (s *Service) Find(key string) (*model.Config, error) {
+	cfg, err := s.configRepo.Get(key)
+	if err != nil {
+		log.Printf("[config] Find: %v", err)
+		return nil, fmt.Errorf("查询配置失败: %w", err)
+	}
+	return cfg, nil
 }
 
 func (s *Service) Get(key string) (*model.Config, error) {
-	cfg, err := s.configRepo.Get(key)
+	cfg, err := s.Find(key)
 	if err != nil {
-		log.Printf("[config] Get: %v", err)
-		return nil, fmt.Errorf("查询配置失败: %w", err)
+		return nil, err
 	}
 	if cfg == nil {
-		return nil, fmt.Errorf("配置 '%s' 不存在", key)
+		return nil, serr.NotFoundf("配置 '%s' 不存在", key)
 	}
 	return cfg, nil
+}
+
+// MigrateDecimalToFixedPoint runs a one-time decimal→fixed-point config
+// migration through the repository.
+func (s *Service) MigrateDecimalToFixedPoint(migrationID, key string, shift int, legacyApplied bool) error {
+	return s.configRepo.MigrateDecimalToFixedPoint(migrationID, key, shift, legacyApplied)
 }
 
 func (s *Service) List(offset, limit int) ([]model.Config, int64, error) {
@@ -137,22 +160,6 @@ func (s *Service) Delete(key string) error {
 	return s.configRepo.Delete(key)
 }
 
-func (s *Service) Update(key string, value string) error {
-	cfg, err := s.configRepo.Get(key)
-	if err != nil {
-		log.Printf("[config] Update: get: %v", err)
-		return fmt.Errorf("查询配置失败: %w", err)
-	}
-	if cfg == nil {
-		return fmt.Errorf("配置 '%s' 不存在", key)
-	}
-	if err := s.validateKnown(key, value); err != nil {
-		return err
-	}
-	cfg.ConfigValue = value
-	return s.configRepo.Update(cfg).SetValue(value).Exec()
-}
-
 // validateKnown checks a registered key's descriptor; unknown keys are unrestricted.
 func (s *Service) validateKnown(key string, value string) error {
 	d, ok := s.reg.Lookup(key)
@@ -160,16 +167,9 @@ func (s *Service) validateKnown(key string, value string) error {
 		return nil
 	}
 	if err := configschema.Validate(*d, value); err != nil {
-		return fmt.Errorf("配置 %s 不合法: %w", key, err)
+		return serr.Invalidf("配置 %s 不合法: %v", key, err)
 	}
 	return nil
-}
-
-func (s *Service) SearchConfigs(keyword string, offset, limit int) ([]model.Config, int64, error) {
-	if keyword == "" {
-		return nil, 0, fmt.Errorf("搜索关键词不能为空")
-	}
-	return s.configRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
 }
 
 // Count returns the number of config rows.
@@ -193,22 +193,20 @@ type SchemaBlockView struct {
 }
 
 type SchemaInputBoxView struct {
-	Key             string               `json:"key"`
-	Label           string               `json:"label"`
-	Description     string               `json:"description"`
-	ValueType       string               `json:"value_type"`
-	Container       string               `json:"container"`
-	Required        bool                 `json:"required"`
-	Default         string               `json:"default"`
-	Unit            string               `json:"unit"`
-	ShowIf          *SchemaConditionView `json:"show_if"`
-	Rules           []SchemaRuleView     `json:"rules"`
-	PositionalRules [][]SchemaRuleView   `json:"positional_rules"`
-	ContainerRules  []SchemaRuleView     `json:"container_rules"`
-	Value           string               `json:"value"`
-	HasValue        bool                 `json:"has_value"`
-	Invalid         bool                 `json:"invalid"`
-	InvalidReason   string               `json:"invalid_reason"`
+	Key           string               `json:"key"`
+	Label         string               `json:"label"`
+	Description   string               `json:"description"`
+	ValueType     string               `json:"value_type"`
+	Container     string               `json:"container"`
+	Required      bool                 `json:"required"`
+	Default       string               `json:"default"`
+	Unit          string               `json:"unit"`
+	ShowIf        *SchemaConditionView `json:"show_if"`
+	Rules         []SchemaRuleView     `json:"rules"`
+	Value         string               `json:"value"`
+	HasValue      bool                 `json:"has_value"`
+	Invalid       bool                 `json:"invalid"`
+	InvalidReason string               `json:"invalid_reason"`
 }
 
 type SchemaRuleView struct {
@@ -291,22 +289,20 @@ func schemaInputBoxView(d *configschema.InputBoxDescriptor, stored map[string]st
 
 	rs := configschema.RulesOf(*d)
 	return SchemaInputBoxView{
-		Key:             d.Key,
-		Label:           d.Label,
-		Description:     d.Description,
-		ValueType:       string(d.ValueType),
-		Container:       string(d.Container),
-		Required:        configschema.Validate(*d, emptyProbe) != nil,
-		Default:         defaultValue,
-		Unit:            d.Unit,
-		ShowIf:          showIf,
-		Rules:           schemaRuleViews(rs.Rules),
-		PositionalRules: [][]SchemaRuleView{},
-		ContainerRules:  []SchemaRuleView{},
-		Value:           value,
-		HasValue:        hasValue,
-		Invalid:         invalid,
-		InvalidReason:   invalidReason,
+		Key:           d.Key,
+		Label:         d.Label,
+		Description:   d.Description,
+		ValueType:     string(d.ValueType),
+		Container:     string(d.Container),
+		Required:      configschema.Validate(*d, emptyProbe) != nil,
+		Default:       defaultValue,
+		Unit:          d.Unit,
+		ShowIf:        showIf,
+		Rules:         schemaRuleViews(rs.Rules),
+		Value:         value,
+		HasValue:      hasValue,
+		Invalid:       invalid,
+		InvalidReason: invalidReason,
 	}
 }
 

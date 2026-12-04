@@ -52,10 +52,17 @@ func newWorkerCore() *workerCore {
 
 // StartWorker runs the restart sweep and launches the single recognition
 // goroutine. One Service runs one worker at a time: start→stop→start is
-// supported, but starting again without stopping leaks the older goroutine —
-// keeping one live run per Service is the caller's job. The sweep runs before
-// the goroutine so a claimed task can never meet a row a dead process owns.
+// supported, and a second StartWorker while one is live is a no-op rather than
+// a leaked goroutine. The sweep and the slot installation happen under
+// workerMu, so a concurrent StartWorker cannot sweep a task the winner has
+// already installed and claimed.
 func (s *Service) StartWorker() {
+	s.w.workerMu.Lock()
+	defer s.w.workerMu.Unlock()
+	if s.w.run != nil {
+		return
+	}
+
 	if _, err := s.aiRepo.FailRunning(restartInterruptReason); err != nil {
 		// A failed sweep must not cost this process its queue: the stale rows
 		// stay "running" (visible, retryable by hand) and consumption continues.
@@ -63,9 +70,7 @@ func (s *Service) StartWorker() {
 	}
 
 	run := &workerRun{stop: make(chan struct{}), done: make(chan struct{})}
-	s.w.workerMu.Lock()
 	s.w.run = run
-	s.w.workerMu.Unlock()
 	go s.runWorker(run)
 }
 
@@ -86,6 +91,14 @@ func (s *Service) StopWorker() {
 	}
 	run.stopOnce.Do(func() { close(run.stop) })
 	<-run.done
+
+	// Clearing under the lock makes the next StartWorker see a free slot
+	// while a concurrent second StartWorker still sees the live run.
+	s.w.workerMu.Lock()
+	if s.w.run == run {
+		s.w.run = nil
+	}
+	s.w.workerMu.Unlock()
 }
 
 // runWorker is the concurrency story: one goroutine, one task at a time, in
@@ -106,14 +119,15 @@ func (s *Service) runWorker(run *workerRun) {
 		}
 
 		var retry <-chan time.Time
-		task, err := s.aiRepo.ClaimNextQueued()
+		task, err := s.claimNextTask()
 		if err != nil {
 			log.Printf("[ai] 认领下一个识别任务失败: %v", err)
 			retry = time.After(claimRetryDelay)
 		}
 		if task != nil {
-			// The claim just moved the row queued→running; subscribers (the
-			// review page's SSE stream) re-read on this signal.
+			// The claim and the live marker were recorded together under the
+			// marker's mutex, so a concurrent delete/retry can never see the
+			// row "running" while the marker still reads 0.
 			s.notifyChange()
 			s.runTask(task)
 			continue
@@ -132,11 +146,10 @@ func (s *Service) runWorker(run *workerRun) {
 }
 
 // runTask recognizes one claimed task and owns the invariants around it: the
-// live-task marker (cleared by defer, so neither an error nor a panic leaves
-// it behind), the operator's log line for a task that did not end "done", and
-// a last-resort recover.
+// live-task marker (already set by the claim path, cleared by defer so neither
+// an error nor a panic leaves it behind), the operator's log line for a task
+// that did not end "done", and a last-resort recover.
 func (s *Service) runTask(task *model.AITask) {
-	s.setLiveTask(task.TaskID)
 	defer s.setLiveTask(0)
 
 	// Reaching here means a panic escaped processTask's own failure write;
@@ -156,6 +169,20 @@ func (s *Service) runTask(task *model.AITask) {
 	// The task reached its terminal state; processTask's deferred failure
 	// write has already landed by this point.
 	s.notifyChange()
+}
+
+// claimNextTask claims the next queued row and records it as live under one
+// lock: DeleteTask/RetryTask read the marker under the same lock, so the window
+// between the status write and the marker is not observable to them.
+func (s *Service) claimNextTask() (*model.AITask, error) {
+	s.w.liveTaskMu.Lock()
+	defer s.w.liveTaskMu.Unlock()
+	task, err := s.aiRepo.ClaimNextQueued()
+	if err != nil || task == nil {
+		return task, err
+	}
+	s.w.liveTaskID = task.TaskID
+	return task, nil
 }
 
 // setLiveTask records (or clears, with 0) the task this process is recognising.

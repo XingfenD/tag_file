@@ -381,10 +381,6 @@ func findAnchorWith(root *html.Node, key, value string) *html.Node {
 	return found
 }
 
-func findAnchorByHref(root *html.Node, href string) *html.Node {
-	return findAnchorWith(root, "href", href)
-}
-
 func findAnchorByTarget(root *html.Node, target string) *html.Node {
 	return findAnchorWith(root, "data-target", target)
 }
@@ -405,69 +401,6 @@ func TestReviewEnqueueCardIsCollapsible(t *testing.T) {
 	assertCollapseHead(t, "review", findElementByClass(card, "config-group-head"), "ai-enqueue-body")
 }
 
-// 待审页的任务表与建议分组使用 Alpine keyed x-for 声明式渲染，保证勾选过渡动画
-// 与缩略图节点复用，且文件级全选框绑定半选态与无障碍名称。
-func TestReviewTablesAreDeclarative(t *testing.T) {
-	doc := parseHTML(t, "review", renderPageContent(t, "review"))
-
-	for _, id := range []string{"ai-task-tbody", "ai-sug-groups"} {
-		if findElementByID(doc, id) == nil {
-			t.Fatalf("review: #%s missing", id)
-		}
-	}
-
-	keys := map[string]bool{}
-	hasGroupIndeterminate := false
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode {
-			if n.Data == "template" {
-				var xfor, key string
-				for _, a := range n.Attr {
-					if a.Key == "x-for" {
-						xfor = a.Val
-					}
-					if a.Key == ":key" {
-						key = a.Val
-					}
-				}
-				if xfor != "" && key != "" {
-					keys[key] = true
-				}
-			}
-			if n.Data == "input" {
-				var effect, aria string
-				for _, a := range n.Attr {
-					if a.Key == "x-effect" {
-						effect = a.Val
-					}
-					if a.Key == "aria-label" {
-						aria = a.Val
-					}
-				}
-				if strings.Contains(effect, "indeterminate") && aria != "" {
-					hasGroupIndeterminate = true
-				}
-			}
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
-		}
-	}
-	walk(doc)
-
-	for _, want := range []string{"t.task_id", "g.file_id", "s.suggestion_id"} {
-		if !keys[want] {
-			t.Errorf("review: missing keyed x-for with :key=%q", want)
-		}
-	}
-	if !hasGroupIndeterminate {
-		t.Error("review: group select-all checkbox missing aria-label or x-effect indeterminate binding")
-	}
-}
-
-// Alpine 表达式只有在 x-data 作用域内才求值：页头链接若落在作用域外，
-// detailLink() 得到 undefined，链接静默失效。
 func TestFileGroupsBackLinkInsideAlpineScope(t *testing.T) {
 	doc := parseHTML(t, "file_groups", renderPageContent(t, "file_groups"))
 

@@ -27,10 +27,7 @@ document.addEventListener('alpine:init', function() {
           var detailData = await API.fileDetail(this.filePath);
           if (detailData.ok && detailData.detail) {
             this.fileName = detailData.detail.file.name;
-          }
-          var data = await API.get('/api/files/groups/' + encodePath(this.filePath));
-          if (data.ok && data.groups) {
-            this.groups = data.groups;
+            this.groups = detailData.detail.groups || [];
             this.error = '';
           } else {
             this.groups = [];

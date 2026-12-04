@@ -157,16 +157,9 @@ func (rt *Router) HandleExpandDir(c *gin.Context) {
 
 	indexed := make([]FileItem, 0, len(contents.Indexed))
 	for _, f := range contents.Indexed {
-		indexed = append(indexed, FileItem{
-			ID:       f.FileID,
-			Path:     f.FilePath,
-			Name:     f.FileName,
-			Size:     f.FileSize,
-			Type:     f.FileType,
-			TagCnt:   f.TagCnt,
-			TagDone:  f.TagDone,
-			AIStatus: aiStatus[f.FileID],
-		})
+		item := fileItemOf(f)
+		item.AIStatus = aiStatus[f.FileID]
+		indexed = append(indexed, item)
 	}
 
 	unindexed := make([]DirEntry, 0, len(contents.Unindexed))

@@ -36,6 +36,24 @@ type FileTagItem struct {
 	Category string `json:"category"`
 }
 
+// fileItemOf is the single mapping from a stored file to its wire shape.
+func fileItemOf(f model.File) FileItem {
+	return FileItem{
+		ID:      f.FileID,
+		Path:    f.FilePath,
+		Name:    f.FileName,
+		Size:    f.FileSize,
+		Type:    f.FileType,
+		TagCnt:  f.TagCnt,
+		TagDone: f.TagDone,
+	}
+}
+
+// fileTagItemOf maps one applied tag plus its resolved path.
+func fileTagItemOf(t model.Tag, path string) FileTagItem {
+	return FileTagItem{TagID: t.TagID, TagName: t.TagName, TagPath: path}
+}
+
 // FileDetailData is the full detail response for a single file.
 // PendingSuggestions is always an array (empty when the file has none), so
 // the workbench can branch on length alone.
@@ -98,15 +116,7 @@ func (rt *Router) HandleFileRandom(c *gin.Context) {
 
 	f := pick.File
 	respondOK(c, "ok", map[string]any{
-		"file": FileItem{
-			ID:      f.FileID,
-			Path:    f.FilePath,
-			Name:    f.FileName,
-			Size:    f.FileSize,
-			Type:    f.FileType,
-			TagCnt:  f.TagCnt,
-			TagDone: f.TagDone,
-		},
+		"file":       fileItemOf(*f),
 		"pool_total": pick.Total,
 		"remaining":  pick.Remaining,
 		"exhausted":  pick.Exhausted,
@@ -138,7 +148,11 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	selectedGroupID, _ := optionalUintQuery(c, "group_id")
+	selectedGroupID, ok := optionalUintQuery(c, "group_id")
+	if !ok {
+		respondErr(c, "无效的标签组 ID")
+		return
+	}
 	if selectedGroupID == 0 && len(groupsWithCounts) > 0 {
 		selectedGroupID = groupsWithCounts[0].Group.GroupID
 	}
@@ -165,6 +179,17 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		}
 	}
 	pg := computePagination(ftTotal, page, pageSize)
+	if selectedGroupID > 0 && pg.Page != page {
+		// Answer the last page with its rows instead of an empty page the client
+		// would immediately request again.
+		page = pg.Page
+		fileTags, ftTotal, err = rt.FileSvc.ListFileTagsByGroup(filePath, selectedGroupID, (page-1)*pageSize, pageSize)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+		pg = computePagination(ftTotal, page, pageSize)
+	}
 
 	fileTagIDs := make([]uint, 0, len(fileTags))
 	for _, ft := range fileTags {
@@ -218,16 +243,11 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	}
 
 	detail := FileDetailData{
-		File: FileItem{
-			ID:       file.FileID,
-			Path:     file.FilePath,
-			Name:     file.FileName,
-			Size:     file.FileSize,
-			Type:     file.FileType,
-			TagCnt:   file.TagCnt,
-			TagDone:  file.TagDone,
-			AIStatus: aiStatus[file.FileID],
-		},
+		File: func() FileItem {
+			item := fileItemOf(*file)
+			item.AIStatus = aiStatus[file.FileID]
+			return item
+		}(),
 		MediaType:          mediaType,
 		VideoPlayable:      videoPlayable,
 		Groups:             groupItems,

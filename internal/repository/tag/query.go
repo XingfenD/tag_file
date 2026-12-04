@@ -17,15 +17,6 @@ type FindOperation struct {
 	preload      []string
 }
 
-func (r *Repository) FindByIDs(ids []uint) ([]model.Tag, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	var tags []model.Tag
-	err := r.db.Where("tag_id IN (?)", ids).Find(&tags).Error
-	return tags, err
-}
-
 func (r *Repository) FindByNames(names []string) ([]model.Tag, error) {
 	if len(names) == 0 {
 		return nil, nil
@@ -46,17 +37,6 @@ func (op *FindOperation) ByID(id uint) *FindOperation {
 
 func (op *FindOperation) ByName(name string) *FindOperation {
 	op.name = &name
-	return op
-}
-
-func (op *FindOperation) ByCategory(catID uint) *FindOperation {
-	op.catID = &catID
-	return op
-}
-
-func (op *FindOperation) ByParent(parentID *uint) *FindOperation {
-	op.pID = parentID
-	op.filterParent = true
 	return op
 }
 
@@ -222,35 +202,9 @@ func (r *Repository) GetDescendantIDs(tagID uint) ([]uint, error) {
 	return r.GetDescendantIDsMulti([]uint{tagID})
 }
 
-// GetDescendantIDsMultiMap returns a map of tagID -> []descendantIDs for each input tag ID.
-func (r *Repository) GetDescendantIDsMultiMap(tagIDs []uint) (map[uint][]uint, error) {
-	if len(tagIDs) == 0 {
-		return nil, nil
-	}
-	type row struct {
-		RootID uint `gorm:"column:root_id"`
-		TagID  uint `gorm:"column:tag_id"`
-	}
-	var rows []row
-	err := r.db.Raw(`
-		WITH RECURSIVE descendants(root_id, tag_id) AS (
-			SELECT tag_id, tag_id FROM tags WHERE tag_id IN ?
-			UNION ALL
-			SELECT d.root_id, t.tag_id FROM tags t INNER JOIN descendants d ON t.parent_id = d.tag_id
-		)
-		SELECT root_id, tag_id FROM descendants
-	`, tagIDs).Scan(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-	m := make(map[uint][]uint)
-	for _, r := range rows {
-		m[r.RootID] = append(m[r.RootID], r.TagID)
-	}
-	return m, nil
-}
-
-// GetDescendantIDsMulti uses a recursive CTE for multiple root tag IDs.
+// GetDescendantIDsMulti returns every descendant id of the given roots,
+// including the roots themselves. UNION (not UNION ALL) dedupes overlapping
+// roots and makes a parent cycle terminate.
 func (r *Repository) GetDescendantIDsMulti(tagIDs []uint) ([]uint, error) {
 	if len(tagIDs) == 0 {
 		return nil, nil
@@ -259,7 +213,7 @@ func (r *Repository) GetDescendantIDsMulti(tagIDs []uint) ([]uint, error) {
 	err := r.db.Raw(`
 		WITH RECURSIVE descendants(id) AS (
 			SELECT tag_id FROM tags WHERE tag_id IN ?
-			UNION ALL
+			UNION
 			SELECT t.tag_id FROM tags t INNER JOIN descendants d ON t.parent_id = d.id
 		)
 		SELECT id FROM descendants

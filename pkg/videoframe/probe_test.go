@@ -1,6 +1,7 @@
 package videoframe
 
 import (
+	"math"
 	"testing"
 	"time"
 )
@@ -32,6 +33,9 @@ func TestExtractTimeout(t *testing.T) {
 		{30, 120 * time.Second}, // 60s < floor
 		{300, 600 * time.Second},
 		{100000, 30 * time.Minute}, // 封顶
+		{math.NaN(), 120 * time.Second},
+		{math.Inf(1), 30 * time.Minute},
+		{math.Inf(-1), 120 * time.Second},
 	}
 	for _, c := range cases {
 		if got := extractTimeout(c.duration, DefaultTimeoutFloor, DefaultTimeoutCap); got != c.want {

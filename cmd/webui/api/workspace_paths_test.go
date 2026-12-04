@@ -92,3 +92,32 @@ func TestImportUploadWritesIntoTheWorkspace(t *testing.T) {
 		t.Error("uploaded file landed in the process working directory")
 	}
 }
+
+// A blank upload filename is a client error, not a conflict, and must not leave
+// a staged file behind.
+func TestImportUploadRejectsBlankFilename(t *testing.T) {
+	r, ws := newWorkspaceEngine(t)
+
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	part, err := mw.CreateFormFile("file", "")
+	if err != nil {
+		t.Fatalf("form file: %v", err)
+	}
+	if _, err := part.Write([]byte("x")); err != nil {
+		t.Fatalf("write part: %v", err)
+	}
+	mw.Close()
+
+	code, msg := doRequestRaw(t, r, newRequestWithBody("/api/files/import", mw.FormDataContentType(), &body))
+	if code != http.StatusBadRequest {
+		t.Fatalf("import status = %d body=%s, want 400", code, msg)
+	}
+	entries, err := os.ReadDir(ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("blank upload left files behind: %v", entries)
+	}
+}

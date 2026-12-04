@@ -2,24 +2,12 @@
    TagFile — Config Page (Alpine.js, 通用指令执行器)
    ═══════════════════════════════════════════
 
-   页面只是 /api/config/schema 下发指令（rules）的通用执行器：
-   - 控件取指令的 widget（无则按结构默认），「哪种约束用哪种控件」
-     的后端语义映射只住在后端 ruleDefs，JS 零副本；
-   - 字段用法说明走 description 的 ⓘ 气泡，占位/校验文案一律用下发
-     的 hint/message，无中文文案副本；
-   - 本地 ruleCheckers 只认识指令原语 kind，逐条镜像后端 validate
-     语义；未知 kind 优雅降级（本地放行，信任服务端 invalid_reason
-     与整组保存的 failures）；
-   - render/behavior 指令只驱动 UX（password/select/留空不提交），
-     校验语义永远只在服务端独立成立；
-   - 必填/选填标志读后端下发的 required 布尔（空值是否非法），前端不
-     自行推导；条件字段按 show_if 序位分槽（buildLayout），切换控制键
-     时字段原位互换、空槽整槽收起，其余项位置不动。 */
+   页面是 /api/config/schema 下发规则的通用执行器：控件、文案、校验都读服务端
+   指令，本地 ruleCheckers 只镜像指令原语的校验语义，未知 kind 放行并由服务端
+   拒绝。条件字段按 show_if 序位分槽，切换控制键时原位互换。 */
 
-/* 本地可执行的 validate 指令注册表。值级指令收到存储
-   形态串（Int 已换算回整数，边界在显示单位判定）；容器级指令
-   （item_count / fixed_arity）收到行数组。失败文案不在此处——显示
-   下发的 rule.message。 */
+/* 本地可执行的 validate 指令注册表。值级指令收到存储形态串（Int 已换算
+   回整数，边界在显示单位判定）；失败文案不在此处——显示下发的 rule.message。 */
 var ruleCheckers = {
   required:     function (v, p) { return v !== ''; },
   int:          function (v, p) { return /^-?\d+$/.test(v); },
@@ -55,14 +43,7 @@ var ruleCheckers = {
     try { opts = JSON.parse(p.options || '[]'); } catch (e) { return true; }
     for (var i = 0; i < opts.length; i++) if (opts[i] && opts[i].value === v) return true;
     return false;
-  },
-  bool:         function (v, p) { return v === 'true' || v === 'false'; },
-  item_count:   function (rows, p) {
-    if (p.min_items !== undefined && rows.length < Number(p.min_items)) return false;
-    if (p.max_items !== undefined && rows.length > Number(p.max_items)) return false;
-    return true;
-  },
-  fixed_arity:  function (rows, p) { return rows.length === Number(p.n); }
+  }
 };
 
 /* 指令组读取侧单源：findRule 回首个匹配规则或 null，六个扫描器共用一次遍历。 */
@@ -237,7 +218,6 @@ document.addEventListener('alpine:init', function() {
           value_type: f.value_type, container: f.container,
           required: !!f.required,
           rules: f.rules || [],
-          container_rules: f.container_rules || [],
           value: f.value == null ? '' : f.value,
           has_value: !!f.has_value,
           invalid: !!f.invalid,
@@ -270,18 +250,13 @@ document.addEventListener('alpine:init', function() {
         return r ? r.widget : '';
       },
 
-      /* 行控件：去掉容器后按行指令组推导（渲染/行为指令按后端约束
-         只出现在 Single，此处结构默认兜底），Int 行→number、String 行→input。 */
+      /* 行控件：DynamicArray 的项共用同一组指令；渲染/行为指令按后端约束
+         只出现在 Single，这里只剩 Int 行→number、String 行→input。 */
       rowWidget: function(f, i) {
-        var w = this.widgetFromRules(this.rowRules(f, i));
+        var w = this.widgetFromRules(f.rules);
         if (w) return w;
         if (f.value_type === 'Int') return 'number';
         return 'input';
-      },
-
-      /* DynamicArray 的每一行共用同一组指令。 */
-      rowRules: function(f, i) {
-        return f.rules;
       },
 
       shiftOfRules: function(rules) {
@@ -358,7 +333,7 @@ document.addEventListener('alpine:init', function() {
         } catch (e) { rows = []; }
         if (f.value_type === 'Int') {
           for (var i = 0; i < rows.length; i++) {
-            rows[i] = this.storedToDisplay(rows[i], this.shiftOfRules(this.rowRules(f, i)));
+            rows[i] = this.storedToDisplay(rows[i], f.shift);
           }
         }
         return rows;
@@ -398,29 +373,13 @@ document.addEventListener('alpine:init', function() {
         return '';
       },
 
-      /* 容器级校验（item_count / fixed_arity）：作用于保存形态的行集 */
-      containerError: function(f, rows) {
-        for (var i = 0; i < f.container_rules.length; i++) {
-          var r = f.container_rules[i];
-          if (r.role !== 'validate') continue;
-          var checker = ruleCheckers[r.kind];
-          if (!checker) continue;
-          if (!checker(rows, r.params || {})) return r.message || '';
-        }
-        return '';
-      },
-
-      /* 镜像服务端管线：DynamicArray 过滤空行（保存形态）后跑容器级 +
-         逐项（统一指令组）；Array 恰好 N 行跑容器级 + 逐位指令组。
-         项级失败拼「第 N 项」（1-based，与服务端逐字一致）。 */
+      /* 镜像服务端管线：DynamicArray 过滤空行（保存形态）后逐项跑统一
+         指令组。项级失败拼「第 N 项」（1-based，与服务端逐字一致）。 */
       fieldError: function(f) {
         if (f.container === 'Single') return this.rulesError(f, f.rules, f.value);
-        var rows = f.rows || [];
-        var kept = f.container === 'DynamicArray' ? keptRows(f) : rows;
-        var err = this.containerError(f, kept);
-        if (err) return err;
+        var kept = keptRows(f);
         for (var i = 0; i < kept.length; i++) {
-          err = this.rulesError(f, this.rowRules(f, i), kept[i]);
+          var err = this.rulesError(f, f.rules, kept[i]);
           if (err) return '第 ' + (i + 1) + ' 项' + err;
         }
         return '';
@@ -432,7 +391,7 @@ document.addEventListener('alpine:init', function() {
         if (i >= rows.length) return false;
         if (f.container === 'DynamicArray' &&
             String(rows[i] == null ? '' : rows[i]).trim() === '') return false;
-        return this.rulesError(f, this.rowRules(f, i), rows[i]) !== '';
+        return this.rulesError(f, f.rules, rows[i]) !== '';
       },
 
       fieldInvalid: function(f) {
@@ -456,11 +415,6 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── 字段编辑 ── */
-      setBool: function(f, e) { f.value = e.target.checked ? 'true' : 'false'; this.touch(f); },
-      setBoolRow: function(f, i, e) {
-        f.rows[i] = e.target.checked ? 'true' : 'false';
-        this.touch(f);
-      },
       addRow: function(f) { f.rows.push(''); this.touch(f); },
       removeRow: function(f, i) { f.rows.splice(i, 1); this.touch(f); },
 
@@ -496,7 +450,9 @@ document.addEventListener('alpine:init', function() {
             if (f.value != null && f.value !== '') payload[f.key] = f.value;
           } else {
             var wire = this.wireValue(f);
-            if (wire !== null) payload[f.key] = wire;
+            // A non-numeric Int must reach the server as the offending value so
+            // it is rejected as invalid, not silently dropped into "缺少字段".
+            payload[f.key] = wire === null ? String(f.value == null ? '' : f.value) : wire;
           }
         }
         g.saving = true;
@@ -531,8 +487,8 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         var toWire = function(display) {
           if (f.value_type !== 'Int') return display == null ? '' : String(display);
-          var w = self.intToWire(display, self.shiftOfRules(f.rules));
-          // NaN/Inf 无法转成 wire 整数；兜底发原串，服务端拒存并回填原因。
+          var w = self.intToWire(display, f.shift);
+          // NaN/Inf：本地 int 校验已拦；兜底发原串，服务端拒存并回填原因
           return w === null ? String(display == null ? '' : display) : w;
         };
         return JSON.stringify(keptRows(f).map(toWire));

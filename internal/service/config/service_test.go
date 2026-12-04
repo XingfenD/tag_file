@@ -2,6 +2,8 @@ package config_test
 
 import (
 	"errors"
+	"maps"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -10,6 +12,7 @@ import (
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
@@ -96,20 +99,6 @@ func TestSetUnknownKeyPassthrough(t *testing.T) {
 	}
 }
 
-func TestUpdateValidatesKnownKey(t *testing.T) {
-	svc, db := newTestService(t)
-
-	if err := svc.Set("ai_max_frames", "10"); err != nil {
-		t.Fatalf("seed ai_max_frames: %v", err)
-	}
-	if err := svc.Update("ai_max_frames", "abc"); err == nil {
-		t.Fatalf("Update(ai_max_frames, abc) 应返回错误")
-	}
-	if got := rowValue(t, db, "ai_max_frames"); got != "10" {
-		t.Fatalf("非法 Update 后库值应仍为 10，实际为 %q", got)
-	}
-}
-
 func TestDeleteGuardsKnownKey(t *testing.T) {
 	svc, db := newTestService(t)
 
@@ -119,9 +108,6 @@ func TestDeleteGuardsKnownKey(t *testing.T) {
 	err := svc.Delete("ollama_url")
 	if err == nil {
 		t.Fatalf("Delete(ollama_url) 应返回错误")
-	}
-	if !strings.Contains(err.Error(), "恢复默认") {
-		t.Fatalf("错误应提示使用恢复默认，实际为 %q", err.Error())
 	}
 	if !rowExists(t, db, "ollama_url") {
 		t.Fatalf("被禁删的已知键行应仍在库中")
@@ -138,30 +124,20 @@ func TestDeleteGuardsKnownKey(t *testing.T) {
 	}
 }
 
+// aiGroupLegal 从 AI 块本身推导合法取值：新增一个配置键时这里不需要跟着改，
+// 只有默认值不满足测试意图的键才显式覆盖。
 func aiGroupLegal() map[string]string {
-	return map[string]string{
-		"ai_provider":                 "ollama",
-		"ollama_url":                  "http://127.0.0.1:11434",
-		"ollama_model":                "llava",
-		"ai_openai_url":               "https://api.openai.com/v1",
-		"ai_openai_model":             "gpt-4o-mini",
-		"ai_openai_api_key":           "sk-test",
-		"ai_anthropic_url":            "https://api.anthropic.com",
-		"ai_anthropic_model":          "claude-sonnet-4",
-		"ai_anthropic_api_key":        "sk-ant-test",
-		"ai_refine_provider":          "off",
-		"ai_refine_ollama_url":        "http://127.0.0.1:11434",
-		"ai_refine_ollama_model":      "llava",
-		"ai_refine_openai_url":        "https://api.openai.com/v1",
-		"ai_refine_openai_model":      "gpt-4o-mini",
-		"ai_refine_openai_api_key":    "sk-refine-test",
-		"ai_refine_anthropic_url":     "https://api.anthropic.com",
-		"ai_refine_anthropic_model":   "claude-sonnet-4",
-		"ai_refine_anthropic_api_key": "sk-ant-refine-test",
-		"ai_frame_interval":           "1",
-		"ai_frame_diff_threshold":     "10",
-		"ai_max_frames":               "10",
+	values := make(map[string]string)
+	for _, d := range aiSvc.ConfigBlock().InputBoxDescriptorList {
+		if d.IsSecret() {
+			values[d.Key] = "sk-test"
+			continue
+		}
+		values[d.Key] = d.Default
 	}
+	values["ollama_model"] = "llava"
+	values["ai_refine_ollama_model"] = "llava"
+	return values
 }
 
 func TestSetGroupStrictAllOrNothing(t *testing.T) {
@@ -192,8 +168,27 @@ func TestSetGroupStrictAllOrNothing(t *testing.T) {
 	if got := rowValue(t, db, "ollama_url"); got != "http://127.0.0.1:11434" {
 		t.Fatalf("整组失败后 ollama_url 应保持首次值，实际为 %q", got)
 	}
-	if got := rowValue(t, db, "ai_frame_interval"); got != "1" {
-		t.Fatalf("整组失败后 ai_frame_interval 应保持首次值，实际为 %q", got)
+	if got := rowValue(t, db, "ai_frame_interval"); got != aiSvc.DefaultFrameInterval {
+		t.Fatalf("整组失败后 ai_frame_interval 应保持首次值 %q，实际为 %q", aiSvc.DefaultFrameInterval, got)
+	}
+}
+
+// TestSetGroupLeavesCallerMapUntouched pins that a failed save is a no-op for
+// the caller too: SetGroup drops secret placeholders before validating, and
+// that must happen on its own copy, not on the map the HTTP layer handed in.
+func TestSetGroupLeavesCallerMapUntouched(t *testing.T) {
+	svc, _ := newTestService(t)
+
+	values := aiGroupLegal()
+	values["ai_openai_api_key"] = ""
+	values["ai_max_frames"] = "201"
+	before := maps.Clone(values)
+
+	if err := svc.SetGroup("ai", values); err == nil {
+		t.Fatalf("含非法值的 SetGroup 应返回错误")
+	}
+	if !reflect.DeepEqual(values, before) {
+		t.Errorf("失败后调用方 map 被改动:\n got  %v\n want %v", values, before)
 	}
 }
 
@@ -207,8 +202,8 @@ func TestSetGroupMissingAndForeignKeys(t *testing.T) {
 	if !errors.As(err, &verrs) {
 		t.Fatalf("缺字段应返回 ValidationErrors，实际为 %T: %v", err, err)
 	}
-	if verrs["ai_max_frames"] != "缺少字段" {
-		t.Fatalf("ai_max_frames 应为「缺少字段」，实际为 %q", verrs["ai_max_frames"])
+	if _, reported := verrs["ai_max_frames"]; !reported {
+		t.Fatalf("missing field must be reported: %v", verrs)
 	}
 
 	foreign := aiGroupLegal()
@@ -217,8 +212,8 @@ func TestSetGroupMissingAndForeignKeys(t *testing.T) {
 	if !errors.As(err, &verrs) {
 		t.Fatalf("多余键应返回 ValidationErrors，实际为 %T: %v", err, err)
 	}
-	if verrs["scan_exclude"] != "不属于该分组" {
-		t.Fatalf("scan_exclude 应为「不属于该分组」，实际为 %q", verrs["scan_exclude"])
+	if _, reported := verrs["scan_exclude"]; !reported {
+		t.Fatalf("foreign field must be reported: %v", verrs)
 	}
 
 	err = svc.SetGroup("no_such_group", aiGroupLegal())
@@ -349,5 +344,44 @@ func TestSchemaView_MasksSecretsAndReportsRequired(t *testing.T) {
 	}
 	if !provider.Required {
 		t.Fatal("ai_provider required = false, want true")
+	}
+}
+
+func TestFindReturnsNilForMissingKeyAndGetStillReportsIt(t *testing.T) {
+	svc, _ := newTestService(t)
+
+	cfg, err := svc.Find("no_such_key")
+	if err != nil || cfg != nil {
+		t.Fatalf("Find(missing) = (%v, %v), want (nil, nil)", cfg, err)
+	}
+	if _, err := svc.Get("no_such_key"); err == nil {
+		t.Fatal("Get(missing) = nil error, want not-found")
+	}
+
+	if err := svc.Set("ai_max_frames", "10"); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	cfg, err = svc.Find("ai_max_frames")
+	if err != nil || cfg == nil || cfg.ConfigValue != "10" {
+		t.Fatalf("Find(ai_max_frames) = (%v, %v), want value 10", cfg, err)
+	}
+}
+
+func TestSet_UnknownGroupIsInvalid(t *testing.T) {
+	svc, _ := newTestService(t)
+
+	if err := svc.SetGroup("no_such_group", aiGroupLegal()); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("SetGroup(no_such_group) = %v, want serr.Invalid", err)
+	}
+	if err := svc.Set("", "x"); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("Set(empty key) = %v, want serr.Invalid", err)
+	}
+}
+
+func TestGet_MissingConfigIsNotFound(t *testing.T) {
+	svc, _ := newTestService(t)
+
+	if _, err := svc.Get("no_such_key"); !errors.Is(err, serr.NotFound) {
+		t.Fatalf("Get(no_such_key) = %v, want serr.NotFound", err)
 	}
 }

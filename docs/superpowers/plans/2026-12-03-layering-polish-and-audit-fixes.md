@@ -1,6 +1,6 @@
 # 审计收口缺陷修复与分层泄漏 / 依赖错位 / 实体穿透治理 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 先修完 `fix/audit-cleanup` 审计发现的 4 个合并前阻塞缺陷与 Task 7/8 遗留测试/注释瑕疵，再系统性消除仓库中残留的分层泄漏（Service 直连 DB/SQL、`model` 混入查询、HTTP 层落盘与领域算法）、依赖顺序错位（`pkg/storage` 全局单例、`bootstrap` 先写版本后迁移、`configschema` 靠 `init()` 隐式导包）以及 Service 跨领域直插别人 Repository 的实体穿透问题。
 
@@ -44,20 +44,20 @@
   - `mediamime.TypeByExtension(path string) string` 按 `fallback[ext] → mime.TypeByExtension(ext) → ext` 顺序解析。
   - `refineBatched` 在 `markRefinePending(task)` 之前执行 `renderPromptLibrary()`（或出错时调用 `s.failRefine(task, ...)`），保证终态失败任务绝不残留 `refine_status = "pending"`。
 
-- [ ] **Step 1: 为 `refineBatched` 提示词构建失败编写失败测试**
+- [x] **Step 1: 为 `refineBatched` 提示词构建失败编写失败测试**
   - `internal/service/ai/refine_test.go`：新增 `TestRefineBatched_PromptLibraryErrorDoesNotLeavePending`，在开启两阶段整理且阶段一产出原文后，制造标签库查询失败（如关闭/破坏测试用 tags 表或注入失败的 DB 场景），验证任务最终 `Status == TaskFailed` 且 `RefineStatus != "pending"`。
   - 确认现有 `pkg/mediamime/mime_test.go:35` 在当前代码上复现 FAIL（`clip.webm → audio/webm`）。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
   - Run: `go test -count=1 ./pkg/mediamime && go test -count=1 ./internal/service/ai -run TestRefineBatched_PromptLibraryErrorDoesNotLeavePending`
   - Expected: 两者均 FAIL。
 
-- [ ] **Step 3: 实现修复并更正 Changelog**
+- [x] **Step 3: 实现修复并更正 Changelog**
   - `pkg/mediamime/mime.go:31-42`：将 `if t, ok := fallback[ext]; ok { return t }` 移到 `mime.TypeByExtension(ext)` 之前；同步更新函数注释（与第 5 行包注释保持一致）及 `mime_test.go:11-12` 注释。
   - `internal/service/ai/refine.go:152-166`：将 `library, err := s.renderPromptLibrary()` 移至 `s.markRefinePending(task)` 之前（或在 `err != nil` 时返回 `s.failRefine(task, fmt.Errorf("构建整理提示词: %w", err))`）。
   - `docs/CHANGELOG.md:9-10`：将 Ollama 两阶段描述更正为英文 `Ollama omits forced JSON during stage-1 vision recognition when two-stage refine is enabled`、中文 `开启两阶段整理时，Ollama 在阶段一识图不再强制 JSON（阶段二纯文本整理仍强制 JSON）`，并补提 CLI `tag list` 分类列预加载修复。
 
-- [ ] **Step 4: 验证并提交**
+- [x] **Step 4: 验证并提交**
   - Run: `go test -shuffle=on -count=1 ./pkg/mediamime ./internal/service/ai`
   - Expected: 全部 PASS。
   - Commit: `git commit -m "fix(mediamime,ai): prioritize media fallback MIME, fix refine pending leak, and correct changelog"`
@@ -96,11 +96,11 @@
   - `pkg/configschema/registry_block_test.go` 全部使用 `RegisterBlockForTest`，支持 `go test -count=2 ./pkg/configschema`。
   - `tests/js/helpers.mjs` 保留并转发 `stubs.document.addEventListener`，`autocomplete.test.mjs` 迁移至 `mountAlpine`。
 
-- [ ] **Step 1: 编写失败测试（监听器零泄漏 + `registry_block_test` 可重复执行）**
+- [x] **Step 1: 编写失败测试（监听器零泄漏 + `registry_block_test` 可重复执行）**
   - `tests/js/autocomplete.test.mjs` 或 `tests/js/selectmenu.test.mjs`：新增测试，反复创建 5 个 `tagSearch` 和 5 个 `selectMenu` 实例而不调用 `destroy()`（模拟 `x-html` 替换），断言 `window.addEventListener` 监听计数为 `0`。
   - 验证 `go test -count=2 ./pkg/configschema` 当前 FAIL（重复 `RegisterBlock` panic）。
 
-- [ ] **Step 2: 实现前端监听器修复、测试收口与注释清理**
+- [x] **Step 2: 实现前端监听器修复、测试收口与注释清理**
   - `cmd/webui/static/js/core/components.js` + `partials/select_menu.html` + `core/stores.js`：
     - 移除 `tagSearch.init`/`destroy` 和 `selectMenu.init`/`destroy` 中全部 `window.addEventListener('tagfile:escape', ...)` 绑定及重复的 `var self = this;`；移除 `partials/select_menu.html:15` 的 `@keydown.escape.window="close()"`（避免 `x-html` 替换时留下孤儿 window 监听）。
     - `stores.js` 保留全局唯一的 `document` `keydown` `Escape` 监听：不再 `dispatchEvent('tagfile:escape')`，改为查询当前仍挂载在 DOM 中的活跃下拉宿主（`document.querySelectorAll('.dropdown.active, .select-menu-panel')` 向上取最近的 `[x-data]`，若 `Alpine.$data(host)` 存在 `close` 函数则调用 `close()`），实现全站仅 1 个全局监听、100% 免疫 `x-html` 泄漏。
@@ -111,7 +111,7 @@
     - `utils.js:188-190`（把 `reportAiFailures` 注释移回函数上方；精简 L390-395 去掉 `防闪烁闸` 与过期 SSE 保活说法）、`events.js:14`（改为取最小间隔）、`tree.js:495`（改为单次 600ms 复查）、`config/main.js:1-17,229,287,536,544`（删矛盾占位行与已删 schema 特性注释、`本地保存门`）、`detail.js:10-12`（去 `防闪烁闸`）、`tag/main.js:424`（去历史对比）。
     - `config.css:155-156`（删孤儿注释）、`forms.css:42,50-53`、`variables.css:70-74`、`api/config_schema_test.go:330,389`、`imghash_test.go:149,167`、`repair_test.go:14`、`delete_test.go:72`、`paged.test.mjs:120`、`enqueue.go:49-51`、`recognize.go:116`、`vlm_adapter.go:40`、`frames.go:51`。
 
-- [ ] **Step 3: 验证并提交**
+- [x] **Step 3: 验证并提交**
   - Run: `go test -shuffle=on -count=2 ./... && make fe-test && make fe-check`
   - Expected: 全部 PASS（包括 `-count=2` 与 `pkg/mediamime`）。
   - Commit: `git commit -m "fix(webui,tests): eliminate x-html escape listener leak, make configschema tests repeatable, and finish comment cleanup"`
@@ -135,22 +135,22 @@
   - 执行顺序严格为：① 若存在旧版本且 `dbPath` 存在则先备份 DB → ② `db, err := storage.Open(dbPath)` → ③ `model.Migrate(db)` → ④ 全部成功后再写入 `.tagfile/core_version`。
   - `pkg/storage` 不再持有任何进程级可变全局状态。
 
-- [ ] **Step 1: 编写失败测试**
+- [x] **Step 1: 编写失败测试**
   - `internal/bootstrap/init_test.go`：
     - 更新现有用例接收 `db, err := bootstrap.InitDBAt(dbPath)` 并验证返回非空可用 `*gorm.DB`。
     - 新增 `TestInitDBAt_DoesNotBumpVersionWhenOpenOrMigrateFails`：写入旧版本 `core_version`（如 `"0.16.0"`）并将 `dbPath` 设为目录（使 `storage.Open` 失败），验证 `InitDBAt` 返回错误且 `core_version` 仍保持 `"0.16.0"`。
     - 新增 `TestInitDBAt_MissingDBFileWithOldVersionDoesNotFailBackup`：仅存在旧 `core_version` 但无 `.db` 文件时，`InitDBAt` 正常建库并写入当前版本，不因 `os.Open(dbPath)` ENOENT 报错。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
   - Run: `go test -count=1 ./internal/bootstrap`
   - Expected: 编译/测试 FAIL。
 
-- [ ] **Step 3: 实现重构**
+- [x] **Step 3: 实现重构**
   - `internal/bootstrap/init.go`：拆出 `backupDBIfNeeded(dbPath string) (needsWrite bool, err error)`（仅在旧库文件实际存在时执行备份，不写 `core_version`）与 `writeVersionFile(dbPath string) error`；`InitDBAt` 按「备份 → `storage.Open` → `model.Migrate` → 写 `core_version`」执行并返回 `(db, nil)`，任一步失败关闭已打开的句柄并返回错误。
   - `cmd/cli/main.go` & `cmd/webui/main.go`：移除 `pkg/storage` 导入，直接使用 `db, err := bootstrap.InitDB()` / `bootstrap.InitDBAt(dbPath)` 传给 `app.New(db, ...)`。
   - `pkg/storage/sqlite.go` & `sqlite_test.go`：删除全局 `db`、`InitDB`、`GetDB` 及其全局测试，保留 `Open` 的 WAL 与 `busy_timeout` 测试。
 
-- [ ] **Step 4: 验证并提交**
+- [x] **Step 4: 验证并提交**
   - Run: `go test -shuffle=on -count=1 ./pkg/storage ./internal/bootstrap ./cmd/cli/... ./cmd/webui/...`
   - Expected: 全部 PASS。
   - Commit: `git commit -m "refactor(bootstrap,storage): return *gorm.DB from InitDBAt, drop global db, and write core_version after migrate"`
@@ -176,20 +176,20 @@
   - `internal/repository/migration` 提供 `Applied(tx *gorm.DB, id string) (bool, error)` 与 `Mark(tx *gorm.DB, id string) error`（供 `file.RepairFileTypes` 与 `ai.MigrateFrameIntervalStorage` 在各自事务内调用）。
   - `internal/model/migration.go` 仅含纯结构体 `DataMigration`（不再 import `gorm.io/gorm/clause` 或执行查询）。
 
-- [ ] **Step 1: 编写失败测试**
+- [x] **Step 1: 编写失败测试**
   - `internal/service/file/group_test.go`：验证调用 `FindGroupByName` / `FindGroupByID` / `FindDefaultGroup` 查询不存在记录时返回 `(nil, nil)`，且 `file.Service.DeleteGroup` / `RenameGroup` / `TagFileByGroupName` 在 DB 故障时不把真错误伪装成 `serr.NotFound`。
   - `internal/repository/migration/repo_test.go`：测试 `Applied` / `Mark` 的首次未应用、标记后已应用、重复标记幂等不报错。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
   - Run: `go test -count=1 ./internal/repository/migration ./internal/service/file`
   - Expected: FAIL。
 
-- [ ] **Step 3: 实现统一契约与迁移仓储抽离**
+- [x] **Step 3: 实现统一契约与迁移仓储抽离**
   - `internal/repository/taggroup/group.go:101-126`：3 个 `Find*` 方法对 `errors.Is(err, gorm.ErrRecordNotFound)` 返回 `(nil, nil)`。
   - `internal/service/file/group.go` & `tag.go`：移除对 `gorm.ErrRecordNotFound` 的直接判断；所有 `FindGroupByID`/`FindGroupByName`/`FindDefaultGroup` 调用统一按 `if err != nil { return ... }` 与 `if group == nil { return serr.NotFoundf(...) }` 分流，避免把真实 DB 错误吞成 404。
   - 新建 `internal/repository/migration/repo.go` 实现 `Applied` / `Mark`；精简 `internal/model/migration.go` 只保留 `type DataMigration struct`；更新 `internal/service/file/repair.go` 与 `internal/service/ai/migrate.go` 改调 `repoMigration.Applied` / `repoMigration.Mark`。
 
-- [ ] **Step 4: 验证并提交**
+- [x] **Step 4: 验证并提交**
   - Run: `go test -shuffle=on -count=1 ./internal/repository/... ./internal/service/file ./internal/service/ai`
   - Expected: 全部 PASS。
   - Commit: `git commit -m "refactor(repo,model): align taggroup not-found contract to (nil, nil) and move migration queries out of internal/model"`
@@ -215,22 +215,22 @@
   - `ai.Service.ListPendingSuggestionsGrouped(page, budget int)`（或 `ai.PackSuggestionGroups` + `ai.RawSourceID(task)` 导出供 HTTP 层复用）。
   - `config.Service.SchemaView() ([]SchemaBlockView, error)` 与 `config.Service.SetGroup`（校验失败包装为 `serr.Invalid` 或保持 `ValidationErrors`，并允许传入仅含该分组键的清洗表或直接过滤路由参数 `group` 后交给 `SetGroup`）。
 
-- [ ] **Step 1: 为下沉后的领域方法编写单元测试**
+- [x] **Step 1: 为下沉后的领域方法编写单元测试**
   - `pkg/mediamime/mime_test.go`：新增 `TestIsPlayableVideo`（覆盖 `video/mp4`、`video/webm`、`video/x-matroska`、`image/jpeg`）。
   - `internal/service/file/import_workspace_test.go`：新增 `TestImportUploaded_StagesIndexesAndCleansUpOnConflictOrError`（验证正常上传入库、同名返回 `serr.Conflict`、入库失败清理磁盘孤儿文件）。
   - `internal/service/config/service_test.go`：新增 `TestSchemaView_MasksSecretsAndReportsRequired`。
 
-- [ ] **Step 2: 运行新测试确认失败**
+- [x] **Step 2: 运行新测试确认失败**
   - Run: `go test -count=1 ./pkg/mediamime ./internal/service/file ./internal/service/config`
   - Expected: 编译/测试 FAIL。
 
-- [ ] **Step 3: 下沉实现并瘦身 HTTP Handler**
+- [x] **Step 3: 下沉实现并瘦身 HTTP Handler**
   - `pkg/mediamime/mime.go`：新增 `IsPlayableVideo(mimeType string) bool`；`cmd/webui/api/file_detail.go` 删除本地 `playableVideoTypes`/`isPlayableVideo`，改调 `mediamime.IsPlayableVideo`。
   - `internal/service/file/import.go` & `service.go`：新增 `ImportUploaded(filename string, r io.Reader)` 与 `ResolveAbsPath(storedPath string)`；`cmd/webui/api/file_detail.go` 删除 `"os"` 导入，`HandleImportFile` 直接调 `rt.FileSvc.ImportUploaded(header.Filename, upload)`，`HandleFileRaw` 直接调 `rt.FileSvc.ResolveAbsPath(f.FilePath)`。
   - `internal/service/ai/`：将 `rawSourceID` 导出为 `ai.RawSourceID(task *model.AITask) uint`，将 `packSuggestionFiles` 下沉到 `internal/service/ai/`；`cmd/webui/api/ai.go` 改为纯 DTO 转换与响应编排。
   - `internal/service/config/service.go`：把 `buildSchemaInputBox` 脱敏/必填探测/规则投影下沉为 `SchemaView()`；`cmd/webui/api/config.go` 不再直接 import `pkg/configschema`，仅负责 HTTP 参数解析和响应映射（删 `group` 表单路由键后把其余键值交给 `ConfigSvc.SetGroup`，使服务层“未知键校验”重新可达）。
 
-- [ ] **Step 4: 验证并提交**
+- [x] **Step 4: 验证并提交**
   - Run: `go test -shuffle=on -count=1 ./pkg/mediamime ./internal/service/... ./cmd/webui/api/...`
   - Expected: 全部 PASS；`grep '"os"' cmd/webui/api/file_detail.go` 与 `grep 'pkg/configschema' cmd/webui/api/config.go` 均无命中。
   - Commit: `git commit -m "refactor(webui,service): push upload IO, playable MIME, suggestion packing, and config schema projection down to service/pkg"`
@@ -254,21 +254,21 @@
   - `configschema.NewRegistry(blocks ...ConfigBlockDescriptor) *configschema.Registry`（提供 `All()`、`BlockOf(id)`、`FieldOf(key)`、`RegisterBlock(b)`，完全实例隔离，测试无需再改进程级全局变量）。
   - `configSvc.NewService(configRepo *repoConfig.Repository, reg *configschema.Registry) *Service`。
 
-- [ ] **Step 1: 编写实例隔离注册表测试**
+- [x] **Step 1: 编写实例隔离注册表测试**
   - `pkg/configschema/registry_block_test.go`：新增 `TestRegistry_IsolatedInstances`，验证两个独立 `NewRegistry(...)` 互不干扰，且无需 `t.Cleanup` 还原全局状态。
   - `internal/service/config/seed_test.go`：验证仅用显式传入的 `configschema.NewRegistry(file.ConfigBlock(), ai.ConfigBlock())` 即可独立完成 `SeedDefaults()` 与 `SetGroup()`，零隐式 `init()` 副作用。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
   - Run: `go test -count=1 ./pkg/configschema ./internal/service/config`
   - Expected: 编译/测试 FAIL。
 
-- [ ] **Step 3: 消除 `init()` 并改为组合根显式装配**
+- [x] **Step 3: 消除 `init()` 并改为组合根显式装配**
   - `pkg/configschema/registry_block.go`：抽出 `type Registry struct` 与 `NewRegistry(blocks ...ConfigBlockDescriptor) *Registry`；将 `All`/`BlockOf`/`FieldOf`/`RegisterBlock` 实现为 `*Registry` 方法（若无外部调用全局函数，可直接淘汰全局 `blkBlocks`/`blkFields` 与 `RegisterBlockForTest` 补丁）。
   - `internal/service/file/config_schema.go` & `internal/service/ai/config_schema.go`：去掉 `func init()`，改为导出纯函数 `ConfigBlock() configschema.ConfigBlockDescriptor`。
   - `internal/service/config/service.go` & `seed.go`：`Service` 持有 `reg *configschema.Registry`，`SeedDefaults` / `SetGroup` / `Set` / `SchemaView` 全部从 `s.reg` 读取。
   - `internal/app/app.go`：`reg := configschema.NewRegistry(fileSvc.ConfigBlock(), ai.ConfigBlock())`，传入 `configSvc.NewService(configRepo, reg)`；同步更新相关单测。
 
-- [ ] **Step 4: 验证并提交**
+- [x] **Step 4: 验证并提交**
   - Run: `go test -shuffle=on -count=2 ./...`
   - Expected: 全部 PASS；`grep -rn 'func init()' internal/` 返回 0 命中。
   - Commit: `git commit -m "refactor(configschema,app): replace init() global block registration with explicit Registry injection"`
@@ -293,14 +293,14 @@
   - `export.NewService(exportRepo *repoExport.Repository) *Service`（零 `gorm.io/gorm` / `database/sql` 导入）。
   - `service/file` 不再 import `internal/repository/config`；`service/tag` 不再 import `internal/repository/category`；`service/search` 不再 import `internal/repository/tag`。
 
-- [ ] **Step 1: 为 `internal/repository/export` 编写单元测试**
+- [x] **Step 1: 为 `internal/repository/export` 编写单元测试**
   - `internal/repository/export/repo_test.go`：验证列出非 `sqlite_*` 表、返回建表 DDL、遍历行数据与快照一致性，且顺带验证 `export.Service.ExportToSQL` 正确转义带单引号字符串（修复原先 `formatValue` `default` 分支未转义单引号的边界）。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
   - Run: `go test -count=1 ./internal/repository/export ./internal/service/export`
   - Expected: 编译/测试 FAIL。
 
-- [ ] **Step 3: 实现 `export` 仓储拆分与 Service 跨领域依赖收口**
+- [x] **Step 3: 实现 `export` 仓储拆分与 Service 跨领域依赖收口**
   - 新建 `internal/repository/export/repo.go` 接管 `sqlite_master` 与表数据读取；`internal/service/export/service.go` 只负责 SQL 格式化输出并去掉 `gorm`/`database/sql` 导入（同步修复 `formatValue` 对 `time.Time` 与 `default` 字符串的单引号转义）。
   - 收口 Service 跨领域穿透：
     - `service/file`：将 `configRepo` 字段替换为 `configSvc *configSvc.Service`，`loadExcludePatterns` 改为调 `s.configSvc.Get("scan_exclude")`。
@@ -308,7 +308,7 @@
     - `service/search`：在 `tag.Service` 暴露 `ResolveNameWithDescendants(name string) ([]uint, error)`，`search.Service` 移除 `tagRepo` 直接依赖。
   - 更新 `internal/app/app.go` 与各测试构造函数调用。
 
-- [ ] **Step 4: 更新 Changelog（与版本号，如新版本）并跑全量门禁**
+- [x] **Step 4: 更新 Changelog（与版本号，如新版本）并跑全量门禁**
   - 更新 `docs/CHANGELOG.md` 与 `docs/CHANGELOG_webui.md`（遵循 `AGENTS.md`：英文一行紧接中文一行）。
   - Run: `go test -shuffle=on -count=2 ./... && make fe-test && make fe-check && make build && make build-webui`
   - Expected: 全部 PASS，且 `go list -f '{{.ImportPath}} => {{.Imports}}' ./internal/service/...` 确认：

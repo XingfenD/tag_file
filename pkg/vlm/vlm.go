@@ -37,7 +37,7 @@ const (
 	// something that is not the model service.
 	bodyLimit = 4 << 20
 	// bodySnippetRunes is how much of a failed response body is quoted in an
-	// error, enough for the service's own explanation without pasting a page.
+	// error, enough to keep the upstream's explanation without pasting a page.
 	bodySnippetRunes = 200
 )
 
@@ -126,47 +126,10 @@ type clientConfig struct {
 // Option customises one client at construction.
 type Option func(*clientConfig)
 
-// WithTimeout sets the per-call deadline. Zero or negative keeps the default.
-func WithTimeout(d time.Duration) Option {
-	return func(c *clientConfig) {
-		if d > 0 {
-			c.timeout = d
-		}
-	}
-}
-
-// WithMaxTokens sets the answer length ceiling. Zero or negative keeps the
-// default.
-func WithMaxTokens(n int) Option {
-	return func(c *clientConfig) {
-		if n > 0 {
-			c.maxTokens = n
-		}
-	}
-}
-
-// WithHTTPClient replaces the HTTP client, for tests or for a tuned transport.
-func WithHTTPClient(client *http.Client) Option {
-	return func(c *clientConfig) {
-		if client != nil {
-			c.httpClient = client
-		}
-	}
-}
-
 // WithJSONMode selects when JSON output is requested. The default is
 // JSONModeAlways.
 func WithJSONMode(mode JSONMode) Option {
 	return func(c *clientConfig) { c.jsonMode = mode }
-}
-
-// WithAnthropicVersion overrides the anthropic-version header.
-func WithAnthropicVersion(version string) Option {
-	return func(c *clientConfig) {
-		if version != "" {
-			c.anthropicVersion = version
-		}
-	}
 }
 
 func newClientConfig(opts []Option) clientConfig {
@@ -182,7 +145,9 @@ func newClientConfig(opts []Option) clientConfig {
 		}
 	}
 	if cfg.httpClient == nil {
-		cfg.httpClient = &http.Client{Timeout: cfg.timeout}
+		// The per-call context carries the deadline; a client-level timeout
+		// would be a second, racing source of truth.
+		cfg.httpClient = &http.Client{}
 	}
 	return cfg
 }

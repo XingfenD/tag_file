@@ -7,43 +7,77 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
 )
 
-// scriptedClient is the refine-stage twin of perFrameClient with one thing the
-// worker_test.go fakes do not record: the prompt of every call. The two-stage
-// tests need to see what the vision model and the refine model were each handed
-// (free prompt vs library + frame texts), and chunking tests need per-call
-// answers AND per-call prompts at once, so this fake lives here rather than
-// changing the shared fakes' behavior.
+// scriptedClient is the shared fake for both stages: it records the prompt,
+// image count and time window of every call, and can return per-call answers
+// or errors, hold a call, or panic. The two-stage tests need to see what each
+// model was handed; the worker tests use the same type for ordering and
+// lifecycle checks.
 type scriptedClient struct {
 	mu          sync.Mutex
 	outs        map[int]string // 1-based 调用序号 → 答案
 	errs        map[int]error  // 1-based 调用序号 → 错误, 优先于 outs
+	panics      map[int]bool   // 1-based 调用序号 → 在返回前 panic
 	fallback    string
 	fallbackErr error // 未逐调用指定时: 每次调用的默认错误
+	dwell       time.Duration
+	hold        chan struct{} // 非 nil 时, 第 holdFrom 次及之后的调用阻塞到它关闭
+	holdFrom    int
 	calls       int
 	prompts     []string
 	imgCounts   []int
+	windows     []callWindow
 }
 
 func (c *scriptedClient) Recognize(ctx context.Context, prompt string, imgs [][]byte) (string, error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.calls++
 	c.prompts = append(c.prompts, prompt)
 	c.imgCounts = append(c.imgCounts, len(imgs))
+	index := len(c.windows)
+	c.windows = append(c.windows, callWindow{start: time.Now(), prompt: prompt})
 	n := c.calls
-	if err, ok := c.errs[n]; ok {
+	shouldPanic := c.panics[n]
+	err, hasErr := c.errs[n]
+	out, hasOut := c.outs[n]
+	fallback, fallbackErr := c.fallback, c.fallbackErr
+	c.mu.Unlock()
+
+	if shouldPanic {
+		panic("故意炸一下")
+	}
+	if c.dwell > 0 {
+		time.Sleep(c.dwell)
+	}
+	if c.hold != nil && index >= c.holdFrom {
+		<-c.hold
+	}
+
+	c.mu.Lock()
+	c.windows[index].end = time.Now()
+	c.mu.Unlock()
+
+	if hasErr {
 		return "", err
 	}
-	if out, ok := c.outs[n]; ok {
+	if hasOut {
 		return out, nil
 	}
-	return c.fallback, c.fallbackErr
+	return fallback, fallbackErr
+}
+
+// setFallback swaps the default answer under the mutex: a live worker may read
+// it between polls.
+func (c *scriptedClient) setFallback(out string, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.fallback, c.fallbackErr = out, err
 }
 
 func (c *scriptedClient) callCount() int {
@@ -62,6 +96,14 @@ func (c *scriptedClient) recordedImageCounts() []int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return append([]int(nil), c.imgCounts...)
+}
+
+// recordedWindows copies the call windows out under the mutex so the caller can
+// inspect them while the worker is still running.
+func (c *scriptedClient) recordedWindows() []callWindow {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]callWindow(nil), c.windows...)
 }
 
 // enableRefine switches the second stage on through the config table itself,
@@ -163,7 +205,7 @@ func TestRecognize_OffModeRegression(t *testing.T) {
 		encodeFrame(t, tintRed, bandBrightness(0b0000_1111)),
 		encodeFrame(t, tintBlue, bandBrightness(0b1111_0000)),
 	}}
-	svc.Client = &perFrameClient{outs: map[int]string{1: matchedJSON, 2: malformed}}
+	svc.Client = &scriptedClient{outs: map[int]string{1: matchedJSON, 2: malformed}}
 
 	movie := registerMedia(t, "v.mp4", []byte("dummy video content"))
 	if _, err := svc.EnqueuePaths([]string{"v.mp4"}, false); err != nil {
@@ -473,8 +515,10 @@ func TestRecognize_OnModeChunkPartialFailure(t *testing.T) {
 		t.Fatalf("待审建议 %d 条, want 2 (第 1 批照常入库)", len(suggestions))
 	}
 	task := newestTask(t, movie.FileID)
-	if !strings.Contains(task.Error, "第 21、30 帧整理失败(1/2), 首条原因: 整理端点超时") {
-		t.Errorf("Error = %q, want 写明第 2 批(帧 21、30)整理失败(1/2)及原因", task.Error)
+	for _, want := range []string{"21-30", "1/2", "整理端点超时"} {
+		if !strings.Contains(task.Error, want) {
+			t.Errorf("Error = %q, want it to mention %q", task.Error, want)
+		}
 	}
 	if task.RefineStatus != ai.RefineDone {
 		t.Errorf("RefineStatus = %q, want %q (部分成功仍是完成)", task.RefineStatus, ai.RefineDone)
@@ -609,12 +653,13 @@ func TestRecognize_RefineTaskSkipsVision(t *testing.T) {
 	if task.TaskID != refine.TaskID {
 		t.Fatalf("完成的是任务 %d, want 重整理任务 %d", task.TaskID, refine.TaskID)
 	}
-	if got := pendingOf(t, file.FileID); len(got) != 2 {
-		t.Errorf("待审建议 %d 条, want 2 (整理输出两条, 属于重整理任务自己)", len(got))
-		for _, item := range got {
-			if item.TaskID != refine.TaskID {
-				t.Errorf("建议 %s/%s 的 TaskID = %d, want %d", item.CategoryName, item.TagName, item.TaskID, refine.TaskID)
-			}
+	got := pendingOf(t, file.FileID)
+	if len(got) != 2 {
+		t.Fatalf("待审建议 %d 条, want 2 (整理输出两条, 属于重整理任务自己)", len(got))
+	}
+	for _, item := range got {
+		if item.TaskID != refine.TaskID {
+			t.Errorf("建议 %s/%s 的 TaskID = %d, want %d", item.CategoryName, item.TagName, item.TaskID, refine.TaskID)
 		}
 	}
 	if task.FrameCount != 7 {
@@ -629,6 +674,37 @@ func TestRecognize_RefineTaskSkipsVision(t *testing.T) {
 	// 原文属于源任务, 重整理任务不复制行。
 	if got := len(frameOutputsOf(t, refine.TaskID)); got != 0 {
 		t.Errorf("重整理任务自己名下有 %d 行原文, want 0", got)
+	}
+}
+
+// TestRecognize_RefineTaskDerivesFrameCount: a source row whose FrameCount was
+// never written (stage one failed after storing raws) must not make the rerun
+// report zero frames.
+func TestRecognize_RefineTaskDerivesFrameCount(t *testing.T) {
+	workerFixture(t)
+	captureLogs(t)
+	seedTagLibrary(t)
+	enableRefine(t)
+
+	file := seedFile(t, "a.jpg")
+	source := seedTask(t, file.FileID, ai.TaskDone)
+	seedSourceFrames(t, source.TaskID, file.FileID, "第 1 帧", "第 2 帧", "第 3 帧")
+
+	svc := newAISvc()
+	defer svc.StopWorker()
+	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
+
+	refine := seedRefineTask(t, file.FileID, source.TaskID)
+	svc.StartWorker()
+	waitFor(t, "重整理任务变成 done", func() bool { return statusOf(t, file.FileID) == ai.TaskDone })
+	svc.StopWorker()
+
+	task := newestTask(t, file.FileID)
+	if task.TaskID != refine.TaskID {
+		t.Fatalf("完成的是任务 %d, want 重整理任务 %d", task.TaskID, refine.TaskID)
+	}
+	if task.FrameCount != 3 {
+		t.Errorf("FrameCount = %d, want 3 (源任务缺值时按原文行数补齐)", task.FrameCount)
 	}
 }
 

@@ -8,7 +8,7 @@ import (
 
 // SearchQuery is the top-level structured query.
 type SearchQuery struct {
-	Logic      string            `json:"logic"`       // "and" / "or"
+	Logic      string            `json:"logic"` // "and" / "or"
 	Conditions []SearchCondition `json:"conditions"`
 }
 

@@ -5,12 +5,13 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/serr"
+	"gorm.io/gorm"
 )
 
 // SkippedFile is one rejected enqueue request and the user-facing reason for it.
 //
 // The json tags are the wire contract of `skipped` on POST /api/ai/tasks: the
-// WebUI handler marshals this struct as it is, and every other key that endpoint
+// HTTP handler marshals this struct as it is, and every other key that endpoint
 // emits is snake_case, so the tags live here rather than in a webui-local mirror
 // type. Renaming a field here renames
 // the JSON key.
@@ -68,52 +69,40 @@ func (s *Service) EnqueueDir(dir string, recursive bool, force bool) (*EnqueueRe
 // cleared first, because a fresh run would otherwise pile a second copy of the
 // proposals on top of the ones nobody has reviewed yet.
 func (s *Service) RetryTask(taskID uint) error {
-	// Same critical section as enqueue: this method reads the file's newest
-	// in-flight task and then inserts, so a concurrent enqueue of the same file
-	// would otherwise land a second queued row behind it.
-	s.enqueueMu.Lock()
-	defer s.enqueueMu.Unlock()
-
-	task, err := s.aiRepo.FindTask(taskID)
-	if err != nil {
-		return fmt.Errorf("查询识别任务失败: %w", err)
-	}
-	if task == nil {
-		return serr.NotFoundf("识别任务 %d 不存在", taskID)
-	}
-	switch task.Status {
-	case TaskFailed:
-	case TaskRunning:
-		// A running row says two contradictory things and only one of them can be
-		// told apart here: the worker is recognising this file right now, or a
-		// previous process's goroutine died with the process (or the failure write
-		// that was going to say so failed too). In the first case re-queuing costs a
-		// second model run for one file and deletes the proposals the live run is
-		// about to write; in the second the row is a lie with no control left for the
-		// reviewer, because a row nobody owns is never claimed again — claims take
-		// "queued" and the restart sweep only runs at StartWorker.
-		if s.liveTask() == task.TaskID {
-			return serr.Conflictf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
+	err := s.withTask(taskID, func(task *model.AITask) error {
+		switch task.Status {
+		case TaskFailed:
+		case TaskRunning:
+			// A running row says two contradictory things and only one of them can be
+			// told apart here: the worker is recognising this file right now, or a
+			// previous process's goroutine died with the process (or the failure write
+			// that was going to say so failed too). In the first case re-queuing costs a
+			// second model run for one file and deletes the proposals the live run is
+			// about to write; in the second the row is a lie with no control left for the
+			// reviewer, because a row nobody owns is never claimed again — claims take
+			// "queued" and the restart sweep only runs at StartWorker.
+			if s.liveTask() == task.TaskID {
+				return serr.Conflictf("识别任务 %d 正在执行中, 请等待它结束", task.TaskID)
+			}
+		default:
+			return serr.Conflictf("仅失败或中断的任务可重试,当前状态 '%s'", task.Status)
 		}
-	default:
-		return serr.Conflictf("仅失败或中断的任务可重试,当前状态 '%s'", task.Status)
-	}
-	// The old row is never rewritten, so without this guard a second click
-	// would queue the same file again while the first retry is still waiting
-	// for the worker.
-	inFlight, err := s.inFlightTask(task.FileID, task.TaskID)
+		// The old row is never rewritten, so without this guard a second click
+		// would queue the same file again while the first retry is still waiting
+		// for the worker.
+		inFlight, err := s.inFlightTask(task.FileID, task.TaskID)
+		if err != nil {
+			return err
+		}
+		if inFlight != nil {
+			return serr.Conflictf("该文件已有进行中的识别任务 %d,请勿重复提交", inFlight.TaskID)
+		}
+		// 清理待审与建新任务必须同生同死: 只清不建会让待审列表凭空少一批。
+		_, err = s.queueTaskClearingPending(task.FileID, 0)
+		return err
+	})
 	if err != nil {
 		return err
-	}
-	if inFlight != nil {
-		return serr.Conflictf("该文件已有进行中的识别任务 %d,请勿重复提交", inFlight.TaskID)
-	}
-	if _, err := s.aiRepo.DeletePendingByFile(task.FileID); err != nil {
-		return fmt.Errorf("清理待审建议失败: %w", err)
-	}
-	retry := &model.AITask{FileID: task.FileID, Status: TaskQueued}
-	if err := s.aiRepo.CreateTask(retry); err != nil {
-		return fmt.Errorf("创建识别任务失败: %w", err)
 	}
 	s.notifyWake()
 	s.notifyChange()
@@ -166,9 +155,6 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 				result.Skipped = append(result.Skipped, SkippedFile{item.path, "已在队列中"})
 				continue
 			}
-			if _, err := s.aiRepo.DeletePendingByFile(item.fileID); err != nil {
-				return nil, fmt.Errorf("清理待审建议失败: %w", err)
-			}
 		} else {
 			// A pending proposal is the more specific complaint, so it answers
 			// before the status of the task that produced it.
@@ -188,7 +174,13 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 		}
 
 		task := &model.AITask{FileID: item.fileID, Status: TaskQueued}
-		if err := s.aiRepo.CreateTask(task); err != nil {
+		if force {
+			// The proposal clear and its replacement task commit together.
+			var err error
+			if task, err = s.queueTaskClearingPending(item.fileID, 0); err != nil {
+				return nil, err
+			}
+		} else if err := s.aiRepo.CreateTask(task); err != nil {
 			return nil, fmt.Errorf("创建识别任务失败: %w", err)
 		}
 		result.Queued = append(result.Queued, task.TaskID)
@@ -205,6 +197,28 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 		s.notifyChange()
 	}
 	return result, nil
+}
+
+// queueTaskClearingPending inserts one queued task for fileID and clears that
+// file's unreviewed proposals in the same transaction: a clear that landed
+// without its replacement task would silently drop the pending set. A zero
+// sourceTaskID means a normal vision run rather than a stage-two rerun.
+func (s *Service) queueTaskClearingPending(fileID, sourceTaskID uint) (*model.AITask, error) {
+	task := &model.AITask{FileID: fileID, Status: TaskQueued, SourceTaskID: sourceTaskID}
+	err := s.aiRepo.Transaction(func(tx *gorm.DB) error {
+		repo := s.aiRepo.WithTx(tx)
+		if _, err := repo.DeletePendingByFile(fileID); err != nil {
+			return fmt.Errorf("清理待审建议失败: %w", err)
+		}
+		if err := repo.CreateTask(task); err != nil {
+			return fmt.Errorf("创建识别任务失败: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return task, nil
 }
 
 // latestTasks reads the newest task per file; the grouping is the database's
@@ -226,16 +240,9 @@ func (s *Service) latestTasks() (map[uint]*model.AITask, error) {
 // needs this per file, so it goes through the by-file builder instead of the
 // whole-table read the batch path uses.
 func (s *Service) inFlightTask(fileID, sinceID uint) (*model.AITask, error) {
-	tasks, _, err := s.aiRepo.ListTasks().ByFileID(fileID).Exec()
+	task, err := s.aiRepo.NewestInFlightTask(fileID, sinceID)
 	if err != nil {
 		return nil, fmt.Errorf("查询识别任务失败: %w", err)
 	}
-	var newest *model.AITask
-	for i := range tasks {
-		// Rows come back ordered by task id, so the last match is the newest.
-		if task := &tasks[i]; task.TaskID > sinceID && (task.Status == TaskQueued || task.Status == TaskRunning) {
-			newest = task
-		}
-	}
-	return newest, nil
+	return task, nil
 }

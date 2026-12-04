@@ -22,8 +22,7 @@ func mustRow(t *testing.T, db *gorm.DB, v any) {
 // File.TagCnt is a denormalised count of tag_group_tags rows; dropping a group
 // has to take its rows out of the counter as well.
 func TestDeleteGroup_DecrementsFileTagCnt(t *testing.T) {
-	a := app.New(testdb.New(t))
-	db := a.DB
+	a, db := newTestApp(t)
 
 	f := model.File{FilePath: "a.jpg", FileName: "a.jpg", TagCnt: 4}
 	mustRow(t, db, &f)
@@ -73,8 +72,7 @@ func TestDeleteGroup_DecrementsFileTagCnt(t *testing.T) {
 // file being tagged; otherwise a write lands in another file's group while the
 // counter is bumped on this one.
 func TestTagFileToGroup_RejectsForeignGroup(t *testing.T) {
-	a := app.New(testdb.New(t))
-	db := a.DB
+	a, db := newTestApp(t)
 
 	fileA := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
 	fileB := model.File{FilePath: "b.jpg", FileName: "b.jpg"}
@@ -131,8 +129,7 @@ func TestTagFileToGroup_RejectsForeignGroup(t *testing.T) {
 }
 
 func TestGroupByName_CRUDAndTagCnt(t *testing.T) {
-	a := app.New(testdb.New(t))
-	db := a.DB
+	a, db := newTestApp(t)
 
 	f := model.File{FilePath: "pic.jpg", FileName: "pic.jpg"}
 	mustRow(t, db, &f)
@@ -144,11 +141,11 @@ func TestGroupByName_CRUDAndTagCnt(t *testing.T) {
 	mustRow(t, db, &tag)
 
 	// Missing file returns serr.NotFound.
-	if _, err := a.File.AddGroup("missing.jpg", "g1"); !errors.Is(err, serr.NotFound) {
+	if _, err := a.File.CreateGroup("missing.jpg", "g1"); !errors.Is(err, serr.NotFound) {
 		t.Fatalf("AddGroup(missing) = %v, want serr.NotFound", err)
 	}
 
-	g, err := a.File.AddGroup("pic.jpg", "前景")
+	g, err := a.File.CreateGroup("pic.jpg", "前景")
 	if err != nil {
 		t.Fatalf("AddGroup: %v", err)
 	}
@@ -218,9 +215,9 @@ func TestTagGroupFind_NotFoundReturnsNilNil(t *testing.T) {
 }
 
 func TestTagFileByGroupName_MissingGroupIsNotFound(t *testing.T) {
-	a := app.New(testdb.New(t))
+	a, db := newTestApp(t)
 	f := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
-	mustRow(t, a.DB, &f)
+	mustRow(t, db, &f)
 
 	err := a.File.TagFileByGroupName("a.jpg", "missing", 1, "")
 	if !errors.Is(err, serr.NotFound) {
@@ -247,13 +244,13 @@ func TestGroupMutations_DBErrorIsNotNotFound(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			a := app.New(testdb.New(t))
+			a, db := newTestApp(t)
 			f := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
-			mustRow(t, a.DB, &f)
+			mustRow(t, db, &f)
 			group := model.TagGroup{FileID: f.FileID, GroupName: "g"}
-			mustRow(t, a.DB, &group)
+			mustRow(t, db, &group)
 
-			if err := a.DB.Migrator().DropTable(&model.TagGroup{}); err != nil {
+			if err := db.Migrator().DropTable(&model.TagGroup{}); err != nil {
 				t.Fatalf("drop tag_groups: %v", err)
 			}
 
@@ -265,5 +262,39 @@ func TestGroupMutations_DBErrorIsNotNotFound(t *testing.T) {
 				t.Fatalf("DB error disguised as NotFound: %v", err)
 			}
 		})
+	}
+}
+
+// 按组名打标签只写一行关联、只加一次计数；包装层与按 ID 的路径必须同义。
+func TestTagFileByGroupName_AddsOneRowAndCountsOnce(t *testing.T) {
+	a, db := newTestApp(t)
+
+	f := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
+	mustRow(t, db, &f)
+	cat := model.TagCategory{CategoryName: "类型"}
+	mustRow(t, db, &cat)
+	tag := model.Tag{CategoryID: cat.CategoryID, TagName: "猫"}
+	mustRow(t, db, &tag)
+
+	if _, err := a.File.CreateGroup("a.jpg", "extra"); err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	if err := a.File.TagFileByGroupName("a.jpg", "extra", tag.TagID, "橘色"); err != nil {
+		t.Fatalf("TagFileByGroupName: %v", err)
+	}
+
+	var rows []model.TagGroupTag
+	if err := db.Where("file_id = ? AND tag_id = ?", f.FileID, tag.TagID).Find(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].TagValue != "橘色" {
+		t.Errorf("关联 = %+v, want 一行「猫:橘色」", rows)
+	}
+	var got model.File
+	if err := db.First(&got, f.FileID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got.TagCnt != 1 {
+		t.Errorf("TagCnt = %d, want 1", got.TagCnt)
 	}
 }

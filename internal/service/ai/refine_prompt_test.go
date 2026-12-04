@@ -54,9 +54,9 @@ func TestBuildPromptExcludesRefineWording(t *testing.T) {
 	}
 }
 
-// TestBuildRefinePrompt 钉住整理提示词的语义: 标签库照常在场、逐帧原文带
+// TestFormatRefinePrompt 钉住整理提示词的语义: 标签库照常在场、逐帧原文带
 // 「第 %d 帧:」标签且 FrameIndex 用原值、契约原样引用, 以及归一/合并/不凭空添加。
-func TestBuildRefinePrompt(t *testing.T) {
+func TestFormatRefinePrompt(t *testing.T) {
 	setupTagLibraryDB(t)
 	seedRefineLibrary(t)
 
@@ -65,10 +65,11 @@ func TestBuildRefinePrompt(t *testing.T) {
 		{FrameIndex: 5, RawText: "日落时分的海滩, 远处有一艘船。"},
 	}
 
-	prompt, err := newPromptSvc().BuildRefinePrompt(frames)
+	library, err := newPromptSvc().renderPromptLibrary()
 	if err != nil {
-		t.Fatalf("BuildRefinePrompt: %v", err)
+		t.Fatalf("renderPromptLibrary: %v", err)
 	}
+	prompt := formatRefinePrompt(library, frames)
 	t.Logf("refine prompt:\n----\n%s----", prompt)
 
 	for _, want := range []string{

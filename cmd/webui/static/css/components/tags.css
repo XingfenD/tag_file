@@ -4,8 +4,6 @@
 
 @layer components {
   /* ── Tags & Badges ── */
-  .tags { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
-
   .tag {
     display: inline-flex; align-items: center; gap: 3px;
     padding: 2px 9px;

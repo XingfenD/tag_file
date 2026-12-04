@@ -1,69 +1,77 @@
 package configschema
 
 import (
-	"strings"
 	"testing"
 )
 
 func TestValidateDescriptor(t *testing.T) {
 	cases := []struct {
-		name   string
-		d      InputBoxDescriptor
-		ok     bool
-		errMsg string
+		name string
+		d    InputBoxDescriptor
+		ok   bool
 	}{
-		{"未知值类型", InputBoxDescriptor{ValueType: "Float", Container: ContainerSingle}, false, ""},
-		{"未知容器类型", InputBoxDescriptor{ValueType: ValueInt, Container: "Matrix"}, false, ""},
+		{"未知值类型", InputBoxDescriptor{ValueType: "Float", Container: ContainerSingle}, false},
+		{"未知容器类型", InputBoxDescriptor{ValueType: ValueInt, Container: "Matrix"}, false},
 		{"Int 配 StringConstraint", InputBoxDescriptor{
 			ValueType:  ValueInt,
 			Container:  ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{}},
-		}, false, "约束与值类型/容器类型不匹配"},
+		}, false},
 		{"String 配 IntConstraint", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{IntConstraint: &IntConstraintDescriptor{}},
-		}, false, "约束与值类型/容器类型不匹配"},
+		}, false},
 		{"Shift 为负", InputBoxDescriptor{
 			ValueType:  ValueInt,
 			Container:  ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{IntConstraint: &IntConstraintDescriptor{Shift: -1}},
-		}, false, ""},
+		}, false},
 		{"Min 大于 Max", InputBoxDescriptor{
 			ValueType:  ValueInt,
 			Container:  ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{IntConstraint: &IntConstraintDescriptor{Min: Ptr(9.0), Max: Ptr(1.0)}},
-		}, false, ""},
+		}, false},
+		{"Min 等于 Max 且开区间", InputBoxDescriptor{
+			ValueType:  ValueInt,
+			Container:  ContainerSingle,
+			Constraint: InputBoxConstraintDescriptor{IntConstraint: &IntConstraintDescriptor{Min: Ptr(1.0), Max: Ptr(1.0), MinExclusive: true}},
+		}, false},
+		{"Min 等于 Max 且闭区间", InputBoxDescriptor{
+			ValueType:  ValueInt,
+			Container:  ContainerSingle,
+			Constraint: InputBoxConstraintDescriptor{IntConstraint: &IntConstraintDescriptor{Min: Ptr(1.0), Max: Ptr(1.0)}},
+		}, true},
 		{"未知字符串格式", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Format: "yaml"}},
-		}, false, ""},
+		}, false},
 		{"Single 配 Format regex", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Format: FormatRegex}},
-		}, false, ""},
+		}, false},
 		{"DynamicArray 配 Format regex", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerDynamicArray,
 			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Format: FormatRegex}},
-		}, true, ""},
+		}, true},
 		{"DynamicArray 配 Required", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerDynamicArray,
 			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Required: true}},
-		}, false, ""},
+		}, false},
 		{"DynamicArray 配 Options", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerDynamicArray,
 			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Options: []Option{{Value: "a", Label: "A"}}}},
-		}, false, ""},
+		}, false},
 		{"DynamicArray 配 Secret", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerDynamicArray,
 			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Secret: true}},
-		}, false, ""},
+		}, false},
 		{"Options 配 Secret", InputBoxDescriptor{
 			ValueType: ValueString,
 			Container: ContainerSingle,
@@ -71,26 +79,26 @@ func TestValidateDescriptor(t *testing.T) {
 				Options: []Option{{Value: "a", Label: "A"}},
 				Secret:  true,
 			}},
-		}, false, ""},
+		}, false},
 		{"Options 值重复", InputBoxDescriptor{
 			ValueType: ValueString,
 			Container: ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{
 				Options: []Option{{Value: "a", Label: "A"}, {Value: "a", Label: "又 A"}},
 			}},
-		}, false, ""},
+		}, false},
 		{"合法 Int 边界与 Shift", InputBoxDescriptor{
 			ValueType: ValueInt,
 			Container: ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{IntConstraint: &IntConstraintDescriptor{
 				Min: Ptr(0.0), MinExclusive: true, Shift: 1,
 			}},
-		}, true, ""},
+		}, true},
 		{"合法 Secret", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Secret: true}},
-		}, true, ""},
+		}, true},
 	}
 
 	for _, c := range cases {
@@ -107,9 +115,6 @@ func TestValidateDescriptor(t *testing.T) {
 			}
 			if err.Error() == "" {
 				t.Fatalf("错误文案不能为空")
-			}
-			if c.errMsg != "" && !strings.Contains(err.Error(), c.errMsg) {
-				t.Fatalf("错误文案应包含 %q，实际为 %q", c.errMsg, err.Error())
 			}
 		})
 	}

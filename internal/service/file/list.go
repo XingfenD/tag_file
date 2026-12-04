@@ -71,7 +71,7 @@ func (s *Service) GetFileInfo(path string) (*model.File, []model.Tag, map[uint][
 		log.Printf("[file] GetFileInfo: get tags: %v", err)
 		return file, nil, nil, nil
 	}
-	valMap, err := s.tagGroupRepo.GetAllFileTagValues(file.FileID)
+	valMap, err := s.tagGroupRepo.GetFileTagValues(file.FileID, group.GroupID)
 	if err != nil {
 		valMap = make(map[uint][]string)
 	}
@@ -128,9 +128,15 @@ func (s *Service) SearchFilesWithTags(keyword string) ([]FileWithTags, error) {
 		}
 	}
 
+	valuesByFile, err := s.tagGroupRepo.FileTagValuesByFileGroup(fileIDs, fileGroupMap)
+	if err != nil {
+		log.Printf("[file] SearchFilesWithTags: batch tag values: %v", err)
+		valuesByFile = nil
+	}
+
 	result := make([]FileWithTags, len(files))
 	for i, f := range files {
-		result[i] = FileWithTags{File: f}
+		result[i] = FileWithTags{File: f, ValMap: valuesByFile[f.FileID]}
 		if gid, ok := fileGroupMap[f.FileID]; ok {
 			result[i].Tags = tagsByGroup[gid]
 		}
@@ -148,14 +154,13 @@ func (s *Service) CountFiles() (total, done int64, err error) {
 	return total, done, nil
 }
 
-// FindIDsByPaths resolves a batch of workspace paths to file ids without
-// reading the table.
+// FindIDsByPaths resolves a batch of workspace paths to file ids in chunks of 500.
 func (s *Service) FindIDsByPaths(paths []string) (map[string]uint, error) {
 	return s.fileRepo.FindIDsByPaths(paths)
 }
 
 // ListPathsUnder returns the indexed files under one directory (direct children
-// only when recursive is false) without reading the table.
+// only when recursive is false).
 func (s *Service) ListPathsUnder(dir string, recursive bool) ([]model.File, error) {
 	prefix := strings.Trim(dir, "/")
 	if prefix == "." {

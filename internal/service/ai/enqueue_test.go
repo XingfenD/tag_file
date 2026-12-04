@@ -1,6 +1,7 @@
 package ai_test
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 func seedTask(t *testing.T, fileID uint, status string) *model.AITask {
@@ -549,8 +551,8 @@ func TestRetryTask_SkipsWhenFileAlreadyInFlight(t *testing.T) {
 	if err == nil {
 		t.Fatal("retrying while a newer queued task exists must return an error")
 	}
-	if !strings.Contains(err.Error(), "已有进行中的识别任务") {
-		t.Errorf("retry error = %q, want it to name the in-flight task", err)
+	if !errors.Is(err, serr.Conflict) {
+		t.Errorf("retry error = %v, want serr.Conflict", err)
 	}
 	if got := tasksOf(t, target.FileID); len(got) != 2 {
 		t.Errorf("tasks = %d, want no second queued row from the repeated click", len(got))
@@ -673,5 +675,30 @@ func TestEnqueueDir_ConcurrentWithRetryQueuesOnce(t *testing.T) {
 	// row plus one queued row is the point: not five.
 	if got := tasksOf(t, target.FileID); len(got) != 2 {
 		t.Errorf("task rows = %d, want the failed row plus exactly one queued row", len(got))
+	}
+}
+
+// 重试要先清掉待审建议再建新任务；建任务失败时那条删除必须一起回滚，否则
+// 用户的待审列表会在没有任何新任务的情况下被清空。
+func TestRetryTask_KeepsPendingSuggestionsWhenCreateFails(t *testing.T) {
+	setupTestDB(t)
+
+	file := seedFile(t, "a.jpg")
+	failed := seedTask(t, file.FileID, ai.TaskFailed)
+	seedSuggestions(t, failed.TaskID, file.FileID, ai.ReviewPending, 2)
+
+	if err := testDB.Exec(`CREATE TRIGGER fail_task_insert BEFORE INSERT ON ai_tasks
+		BEGIN SELECT RAISE(ABORT, 'boom'); END;`).Error; err != nil {
+		t.Fatalf("create trigger: %v", err)
+	}
+
+	if err := newAISvc().RetryTask(failed.TaskID); err == nil {
+		t.Fatal("RetryTask 应返回建任务失败的错误")
+	}
+	if got := countSuggestions(t, file.FileID, ai.ReviewPending); got != 2 {
+		t.Errorf("待审建议 %d 条, want 2 (建任务失败必须回滚清理)", got)
+	}
+	if got := tasksOf(t, file.FileID); len(got) != 1 {
+		t.Errorf("任务 %d 条, want 1 (只有原始失败行)", len(got))
 	}
 }

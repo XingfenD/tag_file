@@ -66,6 +66,21 @@ func (rt *Router) listCategories(q string, page, pageSize int) ([]CategoryItem, 
 		updatedPg = computePagination(total, 1, int(total))
 	} else {
 		updatedPg = computePagination(total, page, pageSize)
+		if updatedPg.Page != page {
+			// Answer the last page with its rows instead of an empty page the
+			// client would immediately request again.
+			page = updatedPg.Page
+			offset = (page - 1) * pageSize
+			if q != "" {
+				categories, total, err = rt.CategorySvc.SearchCategories(q, offset, pageSize)
+			} else {
+				categories, total, err = rt.CategorySvc.ListCategories(offset, pageSize)
+			}
+			if err != nil {
+				return nil, Pagination{}, err
+			}
+			updatedPg = computePagination(total, page, pageSize)
+		}
 	}
 
 	items := make([]CategoryItem, len(categories))
@@ -106,7 +121,10 @@ func (rt *Router) HandleUpdateCategory(c *gin.Context) {
 		return
 	}
 	name := c.PostForm("name")
-	desc := c.PostForm("description")
+	var desc *string
+	if v, ok := c.GetPostForm("description"); ok {
+		desc = &v
+	}
 	if _, err := rt.CategorySvc.UpdateCategory(id, name, desc); err != nil {
 		respondServiceErr(c, err)
 		return

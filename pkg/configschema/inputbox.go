@@ -21,7 +21,7 @@ const (
 	ContainerDynamicArray ContainerType = "DynamicArray" // 变长：单值约束作用于每个元素
 )
 
-// ConfigBlockDescriptor 是设置页的一个配置块，注册以块为单位。
+// ConfigBlockDescriptor 是一个配置块，注册以块为单位。
 type ConfigBlockDescriptor struct {
 	ID                     string
 	Title                  string
@@ -66,7 +66,7 @@ const (
 
 // StringConstraintDescriptor 是 string 值的约束；Required/Options/Secret 仅 Single 可用。
 type StringConstraintDescriptor struct {
-	Required bool     // 空串非法（仅 Single）
+	Required bool // 空串非法（仅 Single）
 	Format   StringFormat
 	Options  []Option // 非空表示枚举（仅 Single）
 	Secret   bool     // 掩码 + 留空不覆盖（仅 Single）
@@ -121,8 +121,14 @@ func validateIntConstraint(c *IntConstraintDescriptor) error {
 	if c.Shift < 0 {
 		return fmt.Errorf("小数位偏移 Shift 不能为负: %d", c.Shift)
 	}
-	if c.Min != nil && c.Max != nil && *c.Min > *c.Max {
-		return fmt.Errorf("取值下界 %v 大于上界 %v", *c.Min, *c.Max)
+	if c.Min != nil && c.Max != nil {
+		if *c.Min > *c.Max {
+			return fmt.Errorf("取值下界 %v 大于上界 %v", *c.Min, *c.Max)
+		}
+		// 端点相等且任一端开区间时区间里一个值也没有，输入框将永远无法通过校验。
+		if *c.Min == *c.Max && (c.MinExclusive || c.MaxExclusive) {
+			return fmt.Errorf("取值区间为空: 下界与上界同为 %v 且含开区间", *c.Min)
+		}
 	}
 	return nil
 }

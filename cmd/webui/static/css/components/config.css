@@ -62,8 +62,8 @@
        内壳 config-group-inner 承担 overflow 裁剪。border-top 留在外层
        （收拢后仅剩 1px 线，由 opacity 一起隐去），内壳的 padding-top
        必须同步过渡归零——border-box 的项会被 padding 夹住，14px 的
-       静态内边距会让收起态留下 15px 幽灵高度。reduced-motion 下整段
-       过渡关闭（见文件尾）。 */
+       静态内边距会让收起态留下 15px 幽灵高度。reduced-motion 的全局覆盖
+       在 core/animations.css。 */
     display: grid;
     grid-template-rows: 1fr;
     margin-top: 10px;

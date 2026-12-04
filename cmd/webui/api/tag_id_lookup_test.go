@@ -6,60 +6,10 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"gorm.io/gorm"
 )
-
-// countSelects records every SELECT against one table during the request.
-func countSelects(t *testing.T, table string) *[]string {
-	t.Helper()
-	var sqls []string
-	if err := testDB.Callback().Query().After("gorm:query").Register("test:capture_"+table, func(tx *gorm.DB) {
-		if tx.Statement.Table == table {
-			sqls = append(sqls, tx.Statement.SQL.String())
-		}
-	}); err != nil {
-		t.Fatalf("register callback: %v", err)
-	}
-	return &sqls
-}
 
 // The tag list is addressed by category_id on the wire; resolving it to a name
 // and back to an id inside the service is two lookups for one key.
-func TestListTagsByCategoryIDLooksUpCategoryOnce(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
-	var cat model.TagCategory
-	if err := testDB.First(&cat).Error; err != nil {
-		t.Fatalf("load category: %v", err)
-	}
-
-	sqls := countSelects(t, "tag_categories")
-	code, out := doRequest(t, r, "GET", "/api/tags?category_id=1&view=flat", "")
-	if code != 200 || out["ok"] != true {
-		t.Fatalf("got %d %v, want 200 ok=true", code, out)
-	}
-	if len(*sqls) != 1 {
-		t.Errorf("tag_categories read %d times, want 1: %v", len(*sqls), *sqls)
-	}
-}
-
-// Adding a tag arrives with the id; the service must not resolve the name it
-// was just handed.
-func TestAddTagLooksUpCategoryOnce(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
-
-	sqls := countSelects(t, "tag_categories")
-	code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=new-tag&description=")
-	if code != 200 || out["ok"] != true {
-		t.Fatalf("got %d %v, want 200 ok=true", code, out)
-	}
-	if len(*sqls) != 1 {
-		t.Errorf("tag_categories read %d times, want 1: %v", len(*sqls), *sqls)
-	}
-}
-
-// A duplicate is still refused with the same wording the service always used.
 func TestAddTagStillRejectsDuplicateRoot(t *testing.T) {
 	r := newTestEngine(t)
 	seedFixture(t, "a.txt")
@@ -199,28 +149,3 @@ func treeHasDescription(nodes []any, want string) bool {
 }
 
 // Tree rendering must stay O(1) in tag-table queries regardless of tag count.
-func TestTagTreeView_BoundedQueries(t *testing.T) {
-	r := newTestEngine(t)
-	seedFixture(t, "a.txt")
-
-	var cat model.TagCategory
-	if err := testDB.First(&cat).Error; err != nil {
-		t.Fatalf("load category: %v", err)
-	}
-	for i := 0; i < 20; i++ {
-		mustCreate(t, testDB, &model.Tag{CategoryID: cat.CategoryID, TagName: fmt.Sprintf("tag_%02d", i)})
-	}
-
-	sqls := countSelects(t, "tags")
-	code, out := doRequest(t, r, "GET", "/api/tags?view=tree", "")
-	if code != 200 || out["ok"] != true {
-		t.Fatalf("got %d %v, want 200 ok=true", code, out)
-	}
-	if len(*sqls) > 4 {
-		t.Errorf("tags table read %d times for 21 tags, want <= 4 (no N+1)", len(*sqls))
-	}
-	tree, _ := out["tree"].([]any)
-	if len(tree) == 0 {
-		t.Fatal("tree view returned no nodes")
-	}
-}

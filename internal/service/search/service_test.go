@@ -1,19 +1,42 @@
 package search_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
+	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
+	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoSearch "github.com/XingfenD/tag_file/internal/repository/search"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
+	configSvc "github.com/XingfenD/tag_file/internal/service/config"
+	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/service/search"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
+
+func newFileService(db *gorm.DB, tagS *tagSvc.Service) *fileSvc.Service {
+	return fileSvc.NewService(
+		repoFile.NewRepository(db),
+		tagS,
+		configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry()),
+		repoTagGroup.NewRepository(db),
+		"",
+		"",
+	)
+}
+
+func newSearchService(db *gorm.DB) *search.Service {
+	tagS := newTagService(db)
+	return search.NewService(repoSearch.NewRepository(db), tagS, newFileService(db, tagS))
+}
 
 func newTagService(db *gorm.DB) *tagSvc.Service {
 	return tagSvc.NewService(repoTag.NewRepository(db), categorySvc.NewService(repoCategory.NewRepository(db)))
@@ -39,7 +62,7 @@ func setupSearchDB(t *testing.T) *search.Service {
 	must(t, db, &group)
 	must(t, db, &model.TagGroupTag{GroupID: group.GroupID, FileID: tagged.FileID, TagID: tag.TagID})
 
-	return search.NewService(repoSearch.NewRepository(db), newTagService(db), repoTagGroup.NewRepository(db))
+	return newSearchService(db)
 }
 
 func must(t *testing.T, db *gorm.DB, v any) {
@@ -277,7 +300,7 @@ func TestSearchByQuery_EscapesLikeWildcards(t *testing.T) {
 	must(t, db, &model.File{FilePath: "a_b.jpg", FileName: "a_b.jpg", FileSize: 10, FileType: "image/jpeg"})
 	must(t, db, &model.File{FilePath: "axb.jpg", FileName: "axb.jpg", FileSize: 10, FileType: "image/jpeg"})
 	must(t, db, &model.File{FilePath: "100%done.txt", FileName: "100%done.txt", FileSize: 10, FileType: "text/plain"})
-	svc := search.NewService(repoSearch.NewRepository(db), newTagService(db), repoTagGroup.NewRepository(db))
+	svc := newSearchService(db)
 
 	got, err := svc.SearchByQuery(search.SearchQuery{
 		Logic: "and",
@@ -303,5 +326,35 @@ func TestSearchByQuery_EscapesLikeWildcards(t *testing.T) {
 	}
 	if paths := resultPaths(t, got); len(paths) != 1 || paths[0] != "100%done.txt" {
 		t.Fatalf("percent search = %v, want [100%%done.txt]", paths)
+	}
+}
+
+func TestSearchByQuery_InvalidStructureIsInvalidError(t *testing.T) {
+	svc := setupSearchDB(t)
+
+	_, _, err := svc.SearchByQueryPaged(search.SearchQuery{Logic: "xor"}, 0, 10)
+	if !errors.Is(err, serr.Invalid) {
+		t.Fatalf("invalid logic = %v, want serr.Invalid", err)
+	}
+}
+
+// 数据库故障不是客户端错误：把仓储/服务层的查询失败统一裹成 serr.Invalid 会让
+// 真实故障在 WebUI 上变成 400。
+func TestSearchByQuery_InfraFailureIsNotInvalid(t *testing.T) {
+	db := testdb.New(t)
+	svc := newSearchService(db)
+	if err := db.Migrator().DropTable(&model.Tag{}); err != nil {
+		t.Fatalf("drop tags: %v", err)
+	}
+
+	_, _, err := svc.SearchByQueryPaged(search.SearchQuery{
+		Logic:      "and",
+		Conditions: []search.SearchCondition{{Type: "tag", Op: "has", Value: "猫"}},
+	}, 0, 10)
+	if err == nil {
+		t.Fatal("tags 表缺失时应返回错误")
+	}
+	if errors.Is(err, serr.Invalid) {
+		t.Fatalf("数据库故障被当成客户端错误: %v", err)
 	}
 }

@@ -70,17 +70,13 @@ func TestNavRendersFromRegistry(t *testing.T) {
 		t.Fatal("rendered base has no .sidebar element")
 	}
 	navHrefs := map[string]string{}
-	navTitles := map[string]bool{}
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
 		if n.Type == html.ElementNode && n.Data == "a" {
-			var href, title string
+			var href string
 			for _, a := range n.Attr {
-				switch a.Key {
-				case "href":
+				if a.Key == "href" {
 					href = a.Val
-				case "title":
-					title = a.Val
 				}
 			}
 			if href != "" {
@@ -96,9 +92,6 @@ func TestNavRendersFromRegistry(t *testing.T) {
 				}
 				collect(n)
 				navHrefs[href] = strings.TrimSpace(text.String())
-			}
-			if title != "" {
-				navTitles[title] = true
 			}
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -118,11 +111,44 @@ func TestNavRendersFromRegistry(t *testing.T) {
 		}
 	}
 	for _, p := range handlers.Pages {
-		if p.ShowInNav || p.NavLabel == "" {
-			continue
+		if !p.ShowInNav && p.NavLabel != "" {
+			t.Errorf("page %q is hidden from nav but carries label %q", p.Name, p.NavLabel)
 		}
-		if navTitles[p.NavLabel] {
-			t.Errorf("page %q is not a nav entry but rendered title %q", p.Name, p.NavLabel)
+	}
+}
+
+// 命令面板的入口清单由服务端从 handlers.Pages 注入；页面里不能再抄一份。
+func TestBaseInjectsCommandItemsFromNav(t *testing.T) {
+	body := renderBase(t)
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+
+	var script string
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if script != "" {
+			return
+		}
+		if n.Type == html.ElementNode && n.Data == "script" && n.FirstChild != nil &&
+			strings.Contains(n.FirstChild.Data, "TAGFILE_COMMAND_ITEMS") {
+			script = n.FirstChild.Data
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	if script == "" {
+		t.Fatal("base.html 没有注入 TAGFILE_COMMAND_ITEMS")
+	}
+
+	normalized := strings.ReplaceAll(script, `\/`, "/")
+	for _, p := range handlers.Nav() {
+		if !strings.Contains(normalized, `href: "`+p.Route+`"`) {
+			t.Errorf("注入清单缺少 %q 的路由 %q", p.NavLabel, p.Route)
 		}
 	}
 }

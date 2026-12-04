@@ -2,6 +2,55 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.13] - 2026-12-04
+
+### Fixed / 修复
+
+- Video previews attach their element through PhotoSwipe 5's content API, search history survives Alpine proxies, tag-page searches switch to the flat view, tag edits send the parent name, zero-size conditions stay, group writes omit `group_id=0`, Shift+click selects ranges, modified tree clicks open a new tab, and invalid integers reach the config save.
+- 视频预览按 PhotoSwipe 5 的内容 API 挂载元素，搜索历史在 Alpine Proxy 下保留条件，标签页搜索切到平铺视图，标签编辑提交父标签名，0 大小条件保留，分组写省略 `group_id=0`，Shift+点击连选，修饰键点击文件树新开标签页，非法整数进入保存校验。
+
+## [6.7.12] - 2026-12-04
+
+### Changed / 变更
+
+- Paginated endpoints answer an out-of-range page with the last page's rows in the same response, and the SQL-shape tests, unused helpers and stale comments are gone.
+- 分页接口在页码越界时直接返回末页数据，删除 SQL 形态测试、无调用辅助函数与失实注释。
+
+## [6.7.11] - 2026-12-04
+
+### Changed / 变更
+
+- Template tests that scanned internal Alpine bindings are gone, the query-builder prototype test and the backup card class assertion are gone, and the step-file test asserts navigation instead of restating its own selector.
+- 删除扫描 Alpine 内部绑定的模板测试，删除查询构建器原型测试与备份卡片类名断言，文件步进测试改为断言实际跳转而非复述选择器。
+
+## [6.7.10] - 2026-12-04
+
+### Changed / 变更
+
+- The orphan tag-group JSON route and its tests are gone, and comments about command items, store load order and the search completion flag now match the code.
+- 删除无调用的标签组 JSON 路由及其测试，命令面板、store 加载顺序与搜索完成标记的注释改为与代码一致。
+
+## [6.7.9] - 2026-12-04
+
+### Fixed / 修复
+
+- File detail and recommend pages load their first group without sending `group_id=0`, the flat tag view reloads its index from the flat endpoint, tag-value rows fill the tag field, size conditions honour the 1 MB default, and narrow stat cards override the desktop padding.
+- 文件详情与推荐页首次加载不再发送 `group_id=0`，平铺标签视图从扁平接口重拉索引，标签值条件写回标签字段，大小条件遵循 1 MB 默认值，窄屏统计卡片覆盖桌面内边距。
+
+## [6.7.8] - 2026-12-04
+
+### Changed / 变更
+
+- The command palette reads the nav list injected from `handlers.Pages`, file DTO mapping is shared, partial templates load from a glob, and the groups page no longer issues a second request.
+- 命令面板改读从 `handlers.Pages` 注入的导航清单，文件 DTO 映射单点化，partial 模板按 glob 加载，标签组页面不再发第二次请求。
+
+## [6.7.7] - 2026-12-03
+
+### Fixed / 修复
+
+- The flat tag view's parent autocomplete uses a freshly loaded full index, expanding a collapsed node re-attaches drag handles, search rows carry `tag_done`, an unparseable `group_id` is a client error, and all six stat cards stagger their entrance.
+- 平铺标签视图的父标签联想改用重新拉取的完整索引，展开折叠节点后重新挂载拖拽句柄，搜索结果行带上 `tag_done`，非法 `group_id` 返回客户端错误，六张统计卡片全部参与入场错峰。
+
 ## [6.7.6] - 2026-12-03
 
 ### Fixed / 修复
@@ -14,6 +63,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 - Search rows tear down replaced Alpine subtrees before re-rendering, so dropdown escape listeners no longer accumulate.
 - 搜索条件行重绘前先销毁被替换的 Alpine 子树，下拉框的 Esc 监听器不再累积。
+
+- Escape closes an open dropdown before the modal/palette/confirm behind it, multipart config saves keep their fields, and the settings page drops its retired Bool/Array branches and always-empty positional/container rule fields.
+- Escape 先只关下拉、再管弹窗/命令面板/确认框，multipart 配置保存不再丢字段，设置页移除已下线的 Bool/Array 分支与恒空的 positional/container 规则字段。
 
 ### Changed / 变更
 

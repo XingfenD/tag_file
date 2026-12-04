@@ -26,12 +26,6 @@ func (r *Repository) ListValues(tagID uint) ([]model.TagValue, error) {
 	return vals, err
 }
 
-func (r *Repository) HasValues(tagID uint) (bool, error) {
-	var count int64
-	err := r.db.Model(&model.TagValue{}).Where("tag_id = ?", tagID).Count(&count).Error
-	return count > 0, err
-}
-
 func (r *Repository) ListValuesByTagIDs(tagIDs []uint) (map[uint][]model.TagValue, error) {
 	if len(tagIDs) == 0 {
 		return nil, nil

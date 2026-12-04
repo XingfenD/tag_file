@@ -117,7 +117,7 @@ test('pagedList.doSearch trims query, resets page and refreshes', async () => {
   assert.equal(urlParts(urls[0]).get('q'), '尾巴');
 });
 
-/* ── stampKey/stampOf 指纹去重（SSE 保活落到空闲页必须零重画） ── */
+/* ── stampKey/stampOf 指纹去重（重复刷新落到空闲页必须零重画） ── */
 const stampSpec = (get, after) => ({
   url: '/api/x',
   fetch: get,
@@ -136,7 +136,7 @@ test('stamp guard skips assignment and after when data is unchanged', async () =
   const firstItems = self.items, firstPag = self.pagination;
   assert.equal(afters, 1);
   assert.equal(self.stamp, '1|2|a,b');
-  // 第二次返回内容相同的新数组：引用必须原封不动（x-html 重赋值即重建 DOM）。
+  // 第二次返回内容相同的新数组：引用必须原封不动（相同字符串重复赋值即重建 DOM）。
   await s.loadPaged(self, spec, true);
   assert.equal(self.items, firstItems);
   assert.equal(self.pagination, firstPag);

@@ -21,18 +21,20 @@ var MediaViewer = (function() {
         showHideAnimationType: 'zoom'
       });
       lb.on('contentLoad', function(e) {
-        /* 5.4.4 的载荷是 {content, isLazy}：条目数据在 content.data 上，没有 e.item。 */
-        var item = e.content && e.content.data;
+        /* 5.4.4 的载荷是 {content, isLazy}：条目数据在 content.data 上，没有
+           e.item / e.success。preventDefault 后由这里提供 content.element，默认
+           的 <div> 就不会再创建。 */
+        var content = e.content;
+        var item = content && content.data;
         if (!item || item.type !== 'video') return;
+        e.preventDefault();
         var video = document.createElement('video');
         video.className = 'pswp__video';
         video.controls = true;
         video.autoplay = true;
         video.playsInline = true;
         video.src = item.src;
-        e.content.element.innerHTML = '';
-        e.content.element.appendChild(video);
-        e.success();
+        content.element = video;
       });
       psLightbox = lb;
       return lb;

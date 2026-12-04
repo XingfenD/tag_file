@@ -9,7 +9,7 @@ document.addEventListener('alpine:init', function() {
 
   /* 推送刷新的指纹去重（loadPaged stampOf 的详情版）：指纹覆盖工作台渲染读到的
      全部字段——文件身份/状态、媒体能力、组、待审建议、当前页标签、分页位置。
-     SSE 保活落到空闲页面时指纹不变，不重画任何节点。 */
+     重复的推送/静默刷新落到空闲页面时指纹不变，不重画任何节点。 */
   function detailStamp(d) {
     var f = d.file || {};
     var parts = [
@@ -334,7 +334,7 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      /* ai_status 与 tag_done 独立；徽章样式和文案统一由 core/utils.js 的 AI_STATUS_META 提供。 */
+      /* ai_status 与 tag_done 独立；徽章样式和文案统一由 core/utils.js 的 aiStatusMeta 提供。 */
       aiActionLabel: function() {
         var s = (this.detail && this.detail.file && this.detail.file.ai_status) || '';
         return (!s || s === 'failed') ? 'AI 识别' : '重新识别';
@@ -467,12 +467,9 @@ document.addEventListener('alpine:init', function() {
       quickAddRecent: async function(tag) {
         if (!tag || !tag.id) return;
         try {
-          var data = await API.post('/api/files/tag', {
-            file_path: this.filePath,
-            group_id: this.currentGroupID,
-            tag_id: tag.id,
-            tag_value: ''
-          });
+          var body = { file_path: this.filePath, tag_id: tag.id, tag_value: '' };
+          if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
+          var data = await API.post('/api/files/tag', body);
           if (!reportResult(data, '标签已添加', '')) return;
           this.rememberTag(tag);
           this.reloadGroupsAndTags();
@@ -495,12 +492,13 @@ document.addEventListener('alpine:init', function() {
       submitAddTag: async function() {
         if (!this.addTagSelectedId) { showToast('请从下拉列表中选择标签', 'error'); return; }
         try {
-          var data = await API.post('/api/files/tag', {
+          var body = {
             file_path: this.filePath,
-            group_id: this.currentGroupID,
             tag_id: this.addTagSelectedId,
             tag_value: this.addTagValue
-          });
+          };
+          if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
+          var data = await API.post('/api/files/tag', body);
           if (!reportResult(data, '标签已添加', '')) return;
           this.rememberTag({ id: this.addTagSelectedId, name: this.addTagSelectedName });
           this.addTagSelectedId = 0;
@@ -520,7 +518,7 @@ document.addEventListener('alpine:init', function() {
         params.set('file_path', self.filePath);
         params.set('tag_id', t.tag_id);
         params.set('tag_value', t.value || '');
-        params.set('group_id', self.currentGroupID);
+        if (self.currentGroupID > 0) params.set('group_id', self.currentGroupID);
         confirmDelete('确定删除该标签？', '/api/files/tag?' + params.toString(), {
           okMsg: '标签已删除', failMsg: '', onOk: function() { self.reloadGroupsAndTags(); }
         });

@@ -10,7 +10,8 @@ import (
 )
 
 func TestTagPathsByIDs(t *testing.T) {
-	a := app.New(testdb.New(t))
+	db := testdb.New(t)
+	a := app.New(db)
 	a.Category.AddCategory("动物", "")
 
 	cat, err := a.Tag.AddTag("动物", "猫科", "", "")
@@ -27,7 +28,7 @@ func TestTagPathsByIDs(t *testing.T) {
 	}
 	// 悬空父指针：AddTag 要求父存在，只能经仓储直落。
 	dangling := lonely.TagID + 1000
-	if err := a.DB.Model(&model.Tag{}).Where("tag_id = ?", lonely.TagID).
+	if err := db.Model(&model.Tag{}).Where("tag_id = ?", lonely.TagID).
 		Update("parent_id", dangling).Error; err != nil {
 		t.Fatalf("orphan parent: %v", err)
 	}
@@ -44,7 +45,7 @@ func TestTagPathsByIDs(t *testing.T) {
 		prev = name
 	}
 	var deepest model.Tag
-	if err := a.DB.Where("tag_name = ?", deepNames[24]).First(&deepest).Error; err != nil {
+	if err := db.Where("tag_name = ?", deepNames[24]).First(&deepest).Error; err != nil {
 		t.Fatalf("read deepest: %v", err)
 	}
 

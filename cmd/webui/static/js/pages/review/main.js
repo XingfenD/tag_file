@@ -70,6 +70,7 @@ document.addEventListener('alpine:init', function() {
       /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
       sugFilter: 'all',
       lastToggledId: 0,
+      shiftHeld: false,
 
       /* ── Lifecycle ── */
       init: function() {
@@ -350,6 +351,7 @@ document.addEventListener('alpine:init', function() {
           sel.toggle.call(this, id, checked);
         }
         this.lastToggledId = id;
+        this.shiftHeld = false;
       },
 
       toggleAll: function(checked) { sel.toggleAll.call(this, this.sugIds(), checked); },

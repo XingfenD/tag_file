@@ -69,9 +69,17 @@ document.addEventListener('alpine:init', function() {
        must not corrupt values of remaining rows. */
     var rowVals = new WeakMap();
 
+    /* Alpine 3 把组件状态包成 Proxy：从 this.root 读回的 row 不一定是建行时的
+       原对象。值表必须以原对象为键，否则历史恢复后每个条件都读不到值。 */
+    function rawRow(row) {
+      return (typeof Alpine !== 'undefined' && typeof Alpine.raw === 'function') ? Alpine.raw(row) : row;
+    }
+    function valsOf(row) { return row ? rowVals.get(rawRow(row)) : null; }
+    function setVals(row, vals) { rowVals.set(rawRow(row), vals); }
+
     function newRow() {
       var row = { type: 'filename', op: 'contains' };
-      rowVals.set(row, {});
+      setVals(row, {});
       return row;
     }
     function newGroup() {
@@ -90,7 +98,7 @@ document.addEventListener('alpine:init', function() {
 
       init: function() {
         var self = this;
-        /* 事件委托单源 delegate（x-html 生成的行没有 Alpine 作用域）；
+        /* 事件委托单源 delegate（手工 innerHTML 生成的行没有 Alpine 作用域）；
            onBuilderInput 是复合选择器方言（data-path+data-field），不在此列 */
         delegate(this.$el, 'click', {
           'toggle-logic': function(el, e) {
@@ -135,7 +143,7 @@ document.addEventListener('alpine:init', function() {
         this.restoreFromUrl();
       },
 
-      /* x-html 替换子树时不会触发子组件 destroy；先 destroyTree 摘掉窗口/文档
+      /* innerHTML 替换子树时不会触发子组件 destroy；先 destroyTree 摘掉窗口/文档
          监听器，再写 innerHTML 并重新 initTree，避免增删条件累积监听器。 */
       renderBuilder: function(html) {
         var el = document.getElementById('query-builder');
@@ -209,7 +217,7 @@ document.addEventListener('alpine:init', function() {
         this.root.conditions.push(newGroup());
       },
 
-      /* ── selectMenu 的选项/取值/写回（x-html 行没有 Alpine 行作用域，靠 path 闭包）── */
+      /* ── selectMenu 的选项/取值/写回（innerHTML 行没有 Alpine 行作用域，靠 path 闭包）── */
       typeOptions: function() {
         return Object.keys(CONDITION_TYPES).map(function(k) {
           return { value: k, label: CONDITION_TYPES[k].label };
@@ -233,8 +241,14 @@ document.addEventListener('alpine:init', function() {
       },
       rowUnit: function(path) {
         var row = this.getRow(path);
-        var vals = row ? rowVals.get(row) : null;
+        var vals = row ? valsOf(row) : null;
         return String((vals && vals.unit) || '1048576');
+      },
+      /* 读回某行某字段的值：模板里的 tagSearch 需要首值（重渲染后保留已输入的标签）。 */
+      rowField: function(path, field) {
+        var row = this.getRow(path);
+        var vals = row ? valsOf(row) : null;
+        return (vals && vals[field]) || '';
       },
       setRowField: function(path, field, v) {
         var row = this.getRow(path);
@@ -243,15 +257,15 @@ document.addEventListener('alpine:init', function() {
           row.type = v;
           // 操作符集合随类型变：旧 op 不在新集合里会让 listbox 显示空标签
           row.op = (CONDITION_TYPES[v] || CONDITION_TYPES.filename).ops[0].v;
-          rowVals.set(row, {});
+          setVals(row, {});
           return;
         }
         if (field === 'op') {
           row.op = v;
           return;
         }
-        var vals = rowVals.get(row);
-        if (!vals) { vals = {}; rowVals.set(row, vals); }
+        var vals = valsOf(row);
+        if (!vals) { vals = {}; setVals(row, vals); }
         vals[field] = v;
       },
 
@@ -263,22 +277,23 @@ document.addEventListener('alpine:init', function() {
         var field = el.getAttribute('data-field');
         var row = this.getRow(path);
         if (!row) return;
-        var vals = rowVals.get(row);
-        if (!vals) { vals = {}; rowVals.set(row, vals); }
+        var vals = valsOf(row);
+        if (!vals) { vals = {}; setVals(row, vals); }
         vals[field] = el.value;
       },
 
-      onRowTagPicked: function(path, name) {
+      /* 联想选中写回该行的指定字段：tag 行是 value，tag_value 行是 tag。 */
+      onRowTagPicked: function(path, field, name) {
         var row = this.getRow(path);
         if (!row) return;
-        var vals = rowVals.get(row);
-        if (!vals) { vals = {}; rowVals.set(row, vals); }
-        vals.value = name;
-        var input = this.$el.querySelector('[data-path="' + path + '"][data-field="value"]');
+        var vals = valsOf(row);
+        if (!vals) { vals = {}; setVals(row, vals); }
+        vals[field] = name;
+        var input = this.$el.querySelector('[data-path="' + path + '"][data-field="' + field + '"]');
         if (input && input.value !== name) input.value = name;
       },
 
-      /* ── Render builder (x-html, recursive groups) ──
+      /* ── Render builder (innerHTML, recursive groups) ──
          行骨架由 tagSearchRowHtml/selectMenuRowHtml 克隆模板原型产出。 */
       get builderHtml() {
         /* cfgExpr = selectMenu 构造参整串（options/value 活 getter + onChange 写回行）。 */
@@ -288,7 +303,7 @@ document.addEventListener('alpine:init', function() {
         }
         function rowHtml(row, path) {
           var type = row.type;
-          var vals = rowVals.get(row) || {};
+          var vals = valsOf(row) || {};
           var valHtml = '';
           switch (type) {
             case 'filename':
@@ -347,7 +362,7 @@ document.addEventListener('alpine:init', function() {
 
       /* ── Query building ── */
       condFromRow: function(row) {
-        var vals = rowVals.get(row) || {};
+        var vals = valsOf(row) || {};
         var cond = { type: row.type, op: row.op };
         switch (row.type) {
           case 'filename':
@@ -359,7 +374,12 @@ document.addEventListener('alpine:init', function() {
             cond.value = (vals.value || '').trim();
             break;
           case 'size':
-            cond.value = (parseFloat(vals.num) || 0) * (parseInt(vals.unit) || 1);
+            /* 默认值与控件首屏一致：空数字视为 1，空单位视为 MB；0 是合法阈值。 */
+            var rawNum = vals.num !== undefined ? vals.num : '1';
+            var num = parseFloat(rawNum);
+            if (isNaN(num)) return null;
+            var unit = parseInt(vals.unit || '1048576', 10) || 1048576;
+            cond.value = num * unit;
             break;
           case 'ext':
             cond.value = (vals.value || '').split(',').map(function(s) { return s.trim(); }).filter(Boolean);
@@ -368,7 +388,8 @@ document.addEventListener('alpine:init', function() {
             cond.value = vals.value || '';
             break;
         }
-        if (!cond.value || (Array.isArray(cond.value) && cond.value.length === 0)) return null;
+        if (row.type === 'tag_value' && !cond.tag) return null;
+        if (row.type !== 'size' && (!cond.value || (Array.isArray(cond.value) && cond.value.length === 0))) return null;
         return cond;
       },
 
@@ -461,7 +482,7 @@ document.addEventListener('alpine:init', function() {
                 case 'ext': vals.value = Array.isArray(c.value) ? c.value.join(', ') : (c.value || ''); break;
                 case 'date': vals.value = c.value || ''; break;
               }
-              rowVals.set(row, vals);
+              setVals(row, vals);
             }
           });
         })(group, query);

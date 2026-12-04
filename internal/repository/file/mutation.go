@@ -85,12 +85,6 @@ func (op *UpdateOperation) SetFileName(v string) *UpdateOperation {
 	return op
 }
 
-func (op *UpdateOperation) SetFileSize(v int64) *UpdateOperation {
-	op.cols = append(op.cols, "file_size")
-	op.file.FileSize = v
-	return op
-}
-
 func (op *UpdateOperation) SetTagDone(v bool) *UpdateOperation {
 	op.cols = append(op.cols, "tag_done")
 	op.file.TagDone = v
@@ -107,22 +101,4 @@ func (op *UpdateOperation) Exec() error {
 func (r *Repository) IncrementTagCnt(fileID uint, delta int) error {
 	return r.db.Model(&model.File{}).Where("file_id = ?", fileID).
 		UpdateColumn("tag_cnt", gorm.Expr("MAX(tag_cnt + ?, 0)", delta)).Error
-}
-
-type DeleteOperation struct {
-	repo *Repository
-	id   *uint
-}
-
-func (r *Repository) Delete() *DeleteOperation {
-	return &DeleteOperation{repo: r}
-}
-
-func (op *DeleteOperation) ByID(id uint) *DeleteOperation {
-	op.id = &id
-	return op
-}
-
-func (op *DeleteOperation) Exec() error {
-	return op.repo.db.Delete(&model.File{}, *op.id).Error
 }

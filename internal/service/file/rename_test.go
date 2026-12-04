@@ -37,7 +37,7 @@ func TestRenameFile_RejectsPathSeparators(t *testing.T) {
 	}
 
 	var got model.File
-	if err := wsApp.DB.First(&got, f.FileID).Error; err != nil {
+	if err := wsDB.First(&got, f.FileID).Error; err != nil {
 		t.Fatalf("reload file: %v", err)
 	}
 	if got.FilePath != "a.txt" || got.FileName != "a.txt" {
@@ -59,8 +59,8 @@ func TestRenameFile_RejectsPathSeparators(t *testing.T) {
 	}
 }
 
-// Files copied in from outside the workspace used to land without a default
-// group, which made them permanently un-untaggable.
+// A file copied in from outside the workspace must get a default group;
+// without one it can never be untagged.
 func TestImportFile_OutsideCopy_GetsDefaultGroup(t *testing.T) {
 	ws := setupWorkspace(t)
 

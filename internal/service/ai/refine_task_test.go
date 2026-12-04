@@ -76,13 +76,13 @@ func TestRefineTask_Guards(t *testing.T) {
 	hold := make(chan struct{})
 	release := sync.OnceFunc(func() { close(hold) })
 	defer release()
-	client := &intervalClient{out: matchedJSON, hold: hold, holdFrom: 0}
+	client := &scriptedClient{fallback: matchedJSON, hold: hold, holdFrom: 0}
 	svc.Client = client
 
 	picture := registerMedia(t, "live.jpg", encodeFrame(t, tintRed, bandBrightness(0b0000_1111)))
 	live := seedTask(t, picture.FileID, ai.TaskQueued)
 	svc.StartWorker()
-	waitFor(t, "任务进到识别里", func() bool { return len(client.recorded()) == 1 })
+	waitFor(t, "任务进到识别里", func() bool { return len(client.recordedWindows()) == 1 })
 
 	if task := newestTask(t, picture.FileID); task.TaskID != live.TaskID || task.Status != ai.TaskRunning {
 		t.Fatalf("live task = %+v, want %d running", task, live.TaskID)

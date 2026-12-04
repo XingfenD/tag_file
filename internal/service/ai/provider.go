@@ -63,24 +63,6 @@ var providerRegistry = map[string]providerSpec{
 	},
 }
 
-// NewOpenAIClient constructs an OpenAI-compatible client from endpoint fields;
-// see vlm.NewOpenAI for the transport's auth and JSON-mode behaviour.
-func NewOpenAIClient(baseURL, model, apiKey string, jsonMode vlm.JSONMode) VisionClient {
-	return buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: baseURL, Model: model, APIKey: apiKey}, jsonMode)
-}
-
-// NewAnthropicClient constructs an Anthropic Messages client from endpoint
-// fields; see vlm.NewAnthropic for the transport details.
-func NewAnthropicClient(baseURL, model, apiKey string) VisionClient {
-	return buildClient(EndpointConfig{Provider: ProviderAnthropic, URL: baseURL, Model: model, APIKey: apiKey}, vlm.JSONModeAlways)
-}
-
-// NewOllamaClient constructs an Ollama client from endpoint fields; see
-// vlm.NewOllama for the transport details.
-func NewOllamaClient(baseURL, model string) VisionClient {
-	return buildClient(EndpointConfig{Provider: ProviderOllama, URL: baseURL, Model: model}, vlm.JSONModeAlways)
-}
-
 // resolveSpec is the ONLY fallback-to-ollama site: an unknown provider value
 // lands on the Ollama entry, mirroring the closed read-side enums.
 func resolveSpec(provider string) providerSpec {

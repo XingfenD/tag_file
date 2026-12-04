@@ -299,9 +299,6 @@ function rangeIds(ids, from, to) {
   return ids.slice(a, b + 1);
 }
 
-/* 多选集行为包（filter/concat 惯用式单源）：方法都按 this[key] 读写，
-   宿主（Alpine 代理对象）用 .call(this,...) 转调保证响应性；初始键值供宿主直接铺进 state。 */
-
 /* 文件树快捷过滤：all / unindexed / indexed / ai（有 AI 状态的已索引文件）。 */
 function treeNodeMatches(n, filter) {
   if (!n) return false;
@@ -386,12 +383,12 @@ function clampToLastPage(pagination, page) {
   return page > 1 && pages > 0 && page > pages ? pages : null;
 }
 
-/* review loadList 的泛化：spec {url|fetch, pageKey, itemsKey(状态键), dataKey(信封键,缺省 items),
+/* 分页加载器的 spec：{url|fetch, pageKey, itemsKey(状态键), dataKey(信封键,缺省 items),
    pagKey, loadingKey, errMsg, warnMsg, after, clamp, stampKey, stampOf}。silent 轮询不翻 loading、
    不弹 toast、reject 只 console.warn；越界时退到最后一页重取（items 与 pagination 必须同源）。
    stampKey+stampOf(items, pagination) 是推送刷新的指纹去重：指纹（须覆盖渲染用到的全部字段
-   与分页位置）没变就跳过赋值与 after——x-html 对相同字符串重新赋值也会重建 DOM，
-   SSE 保活事件落到空闲页面上必须一个节点都不动。 */
+   与分页位置）没变就跳过赋值与 after——相同字符串重复赋给 x-html 也会重建 DOM，
+   重复的推送/静默刷新落到空闲页面上必须一个节点都不动。 */
 async function loadPaged(self, spec, silent) {
   var pageKey = spec.pageKey || 'page';
   var itemsKey = spec.itemsKey || 'items';

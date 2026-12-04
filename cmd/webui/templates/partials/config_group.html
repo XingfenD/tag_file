@@ -2,7 +2,7 @@
 {{/* 用法：<template x-for="g in blocks" :key="g.id">{{template "config_group"}}</template>
     需要调用方的 Alpine 作用域提供别名 g（配置块）以及 schemaLoaded / fieldVisible /
     slotVisible / fieldInvalid / fieldErrorText / rowWidget / rowInvalid / touch /
-    setBool / setBoolRow / addRow / removeRow / secretHint / groupInvalidCount /
+    addRow / removeRow / secretHint / groupInvalidCount /
     saveGroup / resetGroup；槽条目别名 entry 由本块 x-for 提供，输入框行别名 f
     由槽内 x-for 提供。g.layout 把同 show_if.key 的条件字段按序位分槽，
     切换控制键时字段原位互换；当前取值在某槽没有候选字段时整槽收起

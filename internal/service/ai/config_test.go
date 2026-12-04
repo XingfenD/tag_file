@@ -112,8 +112,7 @@ func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 		}
 	}
 	set("ai_max_frames", "25")
-	// 定点数 wire：整数 5 = 0.5 秒（Shift=1）。读侧只认整数，小数只存在于
-	// 显示层；旧存量小数 "0.5" 已由启动迁移（MigrateFrameIntervalStorage）转换为 "5"。
+	// 定点数 wire：整数 5 = 0.5 秒（Shift=1）。读侧只认整数，小数只存在于显示层。
 	seedRaw(t, "ai_frame_interval", "5")
 	seedRaw(t, "ai_frame_diff_threshold", "not-a-number")
 	set("ollama_model", "qwen2.5vl:7b")
@@ -134,7 +133,7 @@ func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 	}
 }
 
-// 迁移前的旧存量小数 wire（如 "0.5"）在定点数读侧不是整数，必须当成解析
+// 旧格式小数 wire（如 "0.5"）在定点数读侧不是整数，必须当成解析
 // 失败，回落默认值 1.0——绝不 panic、也绝不读出 0.5 或 5.0；"0" 非正数同样
 // 回落（0 会让抽帧失去意义）。
 func TestAISettings_LegacyDecimalWireFallsBackToDefault(t *testing.T) {

@@ -139,40 +139,41 @@ type Settings struct {
 	MaxFrames     int
 }
 
-// visionEndpoint gathers the active vision provider's flat fields into one
-// EndpointConfig. This switch and refineEndpoint are the only per-stage
-// field mappings; unknown provider values land on the Ollama fields,
-// mirroring providerSetting's closed-enum fallback.
-func (s Settings) visionEndpoint() EndpointConfig {
-	e := EndpointConfig{Provider: s.Provider}
-	switch s.Provider {
-	case ProviderOpenAI:
-		e.URL, e.Model, e.APIKey = s.OpenAIURL, s.OpenAIModel, s.OpenAIAPIKey
-	case ProviderAnthropic:
-		e.URL, e.Model, e.APIKey = s.AnthropicURL, s.AnthropicModel, s.AnthropicAPIKey
-	default:
-		e.Provider = ProviderOllama
-		e.URL, e.Model = s.OllamaURL, s.OllamaModel
-	}
-	return e
+// providerFields is one provider's three endpoint fields, already read out of
+// Settings. Keys are the Provider* constants.
+type providerFields struct {
+	URL, Model, APIKey string
 }
 
-// refineEndpoint gathers the configured refine provider's flat fields; the
-// stage label makes its empty-model error name 整理端点. An off provider maps
-// onto the Ollama fields like any unknown value — the off guard lives at
-// RefineEnabled/checkRefineModel, never here.
-func (s Settings) refineEndpoint() EndpointConfig {
-	e := EndpointConfig{Provider: s.RefineProvider, stage: "整理端点的"}
-	switch s.RefineProvider {
-	case ProviderOpenAI:
-		e.URL, e.Model, e.APIKey = s.RefineOpenAIURL, s.RefineOpenAIModel, s.RefineOpenAIAPIKey
-	case ProviderAnthropic:
-		e.URL, e.Model, e.APIKey = s.RefineAnthropicURL, s.RefineAnthropicModel, s.RefineAnthropicAPIKey
-	default:
-		e.Provider = ProviderOllama
-		e.URL, e.Model = s.RefineOllamaURL, s.RefineOllamaModel
+// endpointFrom resolves the active provider from a per-provider field map.
+// Unknown values land on Ollama, mirroring the closed read-side enums; stage
+// only prefixes the empty-model error, so the vision stage passes "".
+func endpointFrom(provider, stage string, fields map[string]providerFields) EndpointConfig {
+	if f, ok := fields[provider]; ok {
+		return EndpointConfig{Provider: provider, URL: f.URL, Model: f.Model, APIKey: f.APIKey, stage: stage}
 	}
-	return e
+	f := fields[ProviderOllama]
+	return EndpointConfig{Provider: ProviderOllama, URL: f.URL, Model: f.Model, stage: stage}
+}
+
+// visionEndpoint gathers the active vision provider's flat fields.
+func (s Settings) visionEndpoint() EndpointConfig {
+	return endpointFrom(s.Provider, "", map[string]providerFields{
+		ProviderOllama:    {URL: s.OllamaURL, Model: s.OllamaModel},
+		ProviderOpenAI:    {URL: s.OpenAIURL, Model: s.OpenAIModel, APIKey: s.OpenAIAPIKey},
+		ProviderAnthropic: {URL: s.AnthropicURL, Model: s.AnthropicModel, APIKey: s.AnthropicAPIKey},
+	})
+}
+
+// refineEndpoint gathers the configured refine provider's flat fields. An off
+// provider maps onto the Ollama fields like any unknown value; the off guard
+// lives at RefineEnabled/checkRefineModel, never here.
+func (s Settings) refineEndpoint() EndpointConfig {
+	return endpointFrom(s.RefineProvider, "整理端点的", map[string]providerFields{
+		ProviderOllama:    {URL: s.RefineOllamaURL, Model: s.RefineOllamaModel},
+		ProviderOpenAI:    {URL: s.RefineOpenAIURL, Model: s.RefineOpenAIModel, APIKey: s.RefineOpenAIAPIKey},
+		ProviderAnthropic: {URL: s.RefineAnthropicURL, Model: s.RefineAnthropicModel, APIKey: s.RefineAnthropicAPIKey},
+	})
 }
 
 // Settings reads one snapshot of the config table and never fails: a missing

@@ -9,7 +9,8 @@ import (
 )
 
 // HandleSetConfigGroup responds to POST /api/config/group.
-// 整组保存：除 group 外的每个表单键都交给服务层，未知键由 SetGroup 报出来。
+// 整组保存：除 group 外的每个表单键都交给服务层，未知键由 SetGroup 报出来，
+// HTTP 层不按块描述符过滤。
 func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 	group := c.PostForm("group")
 	if group == "" {
@@ -18,11 +19,19 @@ func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 	}
 
 	values := make(map[string]string, len(c.Request.PostForm))
-	for key, vals := range c.Request.PostForm {
-		if key == "group" || len(vals) == 0 {
-			continue
+	collect := func(form map[string][]string) {
+		for key, vals := range form {
+			if key == "group" || len(vals) == 0 {
+				continue
+			}
+			values[key] = vals[0]
 		}
-		values[key] = vals[0]
+	}
+	// multipart 的表单值只在 MultipartForm.Value 里，PostForm 为空；
+	// c.PostForm("group") 已触发解析，这里把两边都收进来。
+	collect(c.Request.PostForm)
+	if c.Request.MultipartForm != nil {
+		collect(c.Request.MultipartForm.Value)
 	}
 
 	if err := rt.ConfigSvc.SetGroup(group, values); err != nil {

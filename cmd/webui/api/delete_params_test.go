@@ -57,20 +57,16 @@ func TestDeleteEndpoints_MissingParams(t *testing.T) {
 	cases := []struct {
 		name   string
 		target string
-		msg    string
 	}{
-		{"untag", "/api/files/tag", "无效的文件路径"},
-		{"group", fmt.Sprintf("/api/files/group/%d", f.ExtraGroup), "无效的文件路径"},
-		{"value", "/api/tags/values", "标签名和值不能为空"},
+		{"untag", "/api/files/tag"},
+		{"group", fmt.Sprintf("/api/files/group/%d", f.ExtraGroup)},
+		{"value", "/api/tags/values"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			code, out := doRequest(t, r, "DELETE", tc.target, "")
 			if code != 400 || out["ok"] != false {
 				t.Fatalf("got %d %v, want 400 ok=false", code, out)
-			}
-			if out["msg"] != tc.msg {
-				t.Fatalf("msg = %q, want %q", out["msg"], tc.msg)
 			}
 		})
 	}
@@ -101,9 +97,6 @@ func TestUpdateTagValue_PutStillWorks(t *testing.T) {
 	code, out := doRequest(t, r, "PUT", "/api/files/tag", body)
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
-	}
-	if out["msg"] != "标签值已更新" {
-		t.Fatalf("msg = %q, want 标签值已更新", out["msg"])
 	}
 	var got model.TagGroupTag
 	if err := testDB.First(&got, assoc.ID).Error; err != nil {

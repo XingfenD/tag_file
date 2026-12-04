@@ -1,10 +1,12 @@
 package tag_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
@@ -26,9 +28,9 @@ func TestResolveTagID(t *testing.T) {
 	if id, err := a.Tag.ResolveTagID("猫科"); err != nil || id != cat.TagID {
 		t.Errorf("unique name = (%d, %v), want (%d, nil)", id, err, cat.TagID)
 	}
-	// 未知名报错。
-	if _, err := a.Tag.ResolveTagID("不存在"); err == nil || !strings.Contains(err.Error(), "标签 '不存在' 不存在") {
-		t.Errorf("unknown = %v, want 「标签 '不存在' 不存在」", err)
+	// 未知名报 serr.NotFound。
+	if _, err := a.Tag.ResolveTagID("不存在"); !errors.Is(err, serr.NotFound) {
+		t.Errorf("unknown = %v, want serr.NotFound", err)
 	}
 
 	// 两个分类下各有一个同名嵌套标签 → 歧义枚举。
@@ -41,8 +43,8 @@ func TestResolveTagID(t *testing.T) {
 
 	// 「暖色」在动物(嵌套)与颜色(根)各一 → 多匹配。
 	_, err = a.Tag.ResolveTagID("暖色")
-	if err == nil {
-		t.Fatal("ambiguous name: want error")
+	if !errors.Is(err, serr.Invalid) {
+		t.Fatalf("ambiguous name = %v, want serr.Invalid", err)
 	}
 	msg := err.Error()
 	for _, want := range []string{"标签 '暖色' 存在多个匹配:", "分类=动物", "分类=颜色", "请使用标签ID指定"} {

@@ -66,3 +66,37 @@ test('the flat-view edit modal prefills the description from desc', () => {
   const field = shown.fields.find((f) => f.name === 'description');
   assert.equal(field.value, '已有描述');
 });
+
+// 平铺视图的 refresh 只拿当前页，父标签联想必须用整份索引，否则新增/改名后
+// 还会弹出上一版树里的旧标签。
+test('flat view autocomplete prefers the full tag index over the stale tree', () => {
+  const { obj } = loadTagPage();
+  obj.tree = [node(1, 1)];
+  obj.tagIndex = [{ id: 9, name: 't9', path: 't9', cat: 'B', cid: 2 }];
+
+  const tags = obj.allTags();
+  assert.deepEqual(tags.map((t) => t.id), [9]);
+  assert.deepEqual(obj.parentTagChoices().map((t) => t.id), [9]);
+});
+
+test('loadTagIndex asks the flat all-tags endpoint', async () => {
+  let calls = 0;
+  const { obj } = loadTagPage({
+    API: {
+      loadAllTagsSafe: async () => {
+        calls++;
+        return [{ id: 1, name: 'a', path: 'a', cat: 'A', cid: 1 }];
+      },
+    },
+  });
+  await obj.loadTagIndex();
+  assert.equal(calls, 1);
+  assert.deepEqual(obj.tagIndex.map((t) => t.id), [1]);
+});
+
+test('the edit modal sends the parent tag name, not its full path', () => {
+  const { obj } = loadTagPage();
+  assert.equal(obj.parentOf({ path: 'A / B / C', name: 'C' }), 'B');
+  assert.equal(obj.parentOf({ path: 'A / C', name: 'C' }), 'A');
+  assert.equal(obj.parentOf({ path: 'C', name: 'C' }), '');
+});

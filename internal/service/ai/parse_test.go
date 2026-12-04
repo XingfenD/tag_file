@@ -22,17 +22,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// These tests sit in the in-package test package (not ai_test like the six other
-// files here) for one reason: TestMatchTag has to call the unexported method
-// s.matchTag, and Go forbids reaching an unexported method from another package
-// even through an interface the test declares itself
-// ("*Service does not implement matcher (unexported method matchTag)"). The
-// worker pipeline calls matchTag from inside this package, so its name stays
-// unexported.
-//
-// The cost is a fourth copy of the per-package DB bootstrap. That duplication is
-// the established shape of this repo (ai_test, tag_test, category_test, file_test
-// each carry their own); the shared-helper refactor is explicitly ruled out.
+// These tests run in the in-package test package because TestMatchTag calls the
+// unexported s.matchTag; Go cannot reach an unexported method from ai_test.
 
 // promptTestDB is the database of the most recent setupTagLibraryDB; these tests
 // never run in parallel.
@@ -57,7 +48,7 @@ func newPromptSvc() *Service {
 	configS := configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry(ConfigBlock()))
 	return NewService(
 		repoAI.NewRepository(db),
-		fileSvc.NewService(repoFile.NewRepository(db), repoTag.NewRepository(db), configS, repoTagGroup.NewRepository(db), "", ""),
+		fileSvc.NewService(repoFile.NewRepository(db), newPromptTagSvc(), configS, repoTagGroup.NewRepository(db), "", ""),
 		newPromptTagSvc(),
 		newPromptCategorySvc(),
 		configS,

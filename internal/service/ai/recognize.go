@@ -24,18 +24,17 @@ const maxTaskSuggestions = 50
 // the pipeline reports through it, so exactly one place stops a task from
 // being "running".
 //
-// Suggestions are written once, at the end, capped below the repository's
-// un-transactional 100-row batch boundary so the proposal write is a single
-// statement. The review queue therefore never holds half a set: the worst
-// case is a whole set plus a task that still reads "failed" because the
-// status write after the insert went wrong. An answer larger than the cap is
-// truncated, and the truncation is reported in Error rather than dropped — a
-// human reading a half answer is worse off than one reading an error.
+// Suggestions and the terminal status share one transaction, so the review
+// queue never holds half a set. The set is capped below the repository's
+// 100-row batch boundary so the proposal insert stays a single statement; an
+// answer larger than the cap is truncated, and the truncation is reported in
+// Error rather than dropped — a human reading a half answer is worse off than
+// one reading an error.
 func (s *Service) processTask(task *model.AITask) (err error) {
 	// The one place this task stops being "running". The recover sits inside
 	// the defer so a panic reaches the same terminal write an ordinary error
 	// does: a row left "running" claims work nobody is doing, and an
-	// unrecovered panic would take the whole WebUI down. Reason for the
+	// unrecovered panic would take the whole process down. Reason for the
 	// reviewer, stack for the operator.
 	defer func() {
 		if p := recover(); p != nil {
@@ -45,13 +44,24 @@ func (s *Service) processTask(task *model.AITask) (err error) {
 		if err == nil {
 			return
 		}
-		if updateErr := s.aiRepo.UpdateTask(task).SetStatus(TaskFailed).SetError(err.Error()).Exec(); updateErr != nil {
+		if updateErr := s.failTask(task, err); updateErr != nil {
 			// The row stays "running", which RetryTask accepts for a running row
 			// no live worker owns — that is the user's way out of this state.
 			log.Printf("[ai] 任务 %d 置为失败时写库出错: %v", task.TaskID, updateErr)
 		}
 	}()
 	return s.recognize(task)
+}
+
+// failTask writes a task's terminal failure. A frame count already known when
+// frames were loaded rides along: a run that failed in stage two must not look
+// like it never saw a frame, or a later refine rerun would inherit 0.
+func (s *Service) failTask(task *model.AITask, cause error) error {
+	update := s.aiRepo.UpdateTask(task).SetStatus(TaskFailed).SetError(cause.Error())
+	if task.FrameCount > 0 {
+		update = update.SetFrameCount(task.FrameCount)
+	}
+	return update.Exec()
 }
 
 // recognize dispatches the two entries of the split pipeline: a normal task
@@ -101,6 +111,9 @@ func (s *Service) recognizeVisionTask(task *model.AITask) error {
 	if err != nil {
 		return err
 	}
+	// Recorded before recognition so a mid-run failure still persists how many
+	// frames existed; see failTask.
+	task.FrameCount = len(frames)
 	// 提示词分流: 整理开启时识图只管描述(格式与库对齐随整理提示词走), 关闭时
 	// 仍用 BuildPrompt 原文 —— 与单段管线一字不差是 off 兼容的一部分。
 	prompt := visionFreePrompt
@@ -274,4 +287,14 @@ func frameIndexList(indexes []int) string {
 		parts = append(parts, strconv.Itoa(index))
 	}
 	return strings.Join(parts, "、")
+}
+
+// frameIndexSpan names a contiguous 1-based frame range. The dash says "all of
+// these"; frameIndexList would name only the two endpoints and read as though
+// just those two frames failed.
+func frameIndexSpan(first, last int) string {
+	if first == last {
+		return strconv.Itoa(first)
+	}
+	return strconv.Itoa(first) + "-" + strconv.Itoa(last)
 }

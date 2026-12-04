@@ -65,8 +65,8 @@ func (c *anthropicClient) Complete(ctx context.Context, prompt string, images []
 		headers["x-api-key"] = c.apiKey
 	}
 
-	// No stream field: the API defaults to non-streaming, which is all a
-	// recognition worker needs.
+	// No stream field: the API defaults to non-streaming, which is all one
+	// call needs.
 	var reply anthropicResponse
 	if err := completeJSON(ctx, c.cfg, c.baseURL, c.model, "/v1/messages", request, &reply, headers, "Anthropic"); err != nil {
 		return "", err

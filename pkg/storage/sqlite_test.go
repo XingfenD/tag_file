@@ -38,11 +38,9 @@ func openTestDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-// The recognition worker is the first background DB writer this app has: it updates
-// task rows and inserts suggestions while an HTTP handler tags a file or edits the
-// library. SQLite serialises writers, and a writer that loses that race is handed
-// "database is locked" unless it is told to wait first — which is the fact the worker's
-// claim-retry timer exists to survive.
+// Writers can overlap: a background goroutine and an HTTP handler both write.
+// SQLite serialises writers, and a writer that loses the race gets
+// "database is locked" unless it is told to wait first.
 func TestConcurrentWritersDoNotSurfaceLocked(t *testing.T) {
 	db := openTestDB(t)
 
@@ -106,8 +104,8 @@ func TestConcurrentWritersDoNotSurfaceLocked(t *testing.T) {
 }
 
 // TestBusyTimeoutIsConfigured states the wait on the DSN instead of relying on the
-// driver's own default: the timeout has to be in force for the worker's writes, and a
-// connection-level pragma is invisible to every caller above this package.
+// driver's own default: a connection-level pragma is invisible to every caller
+// above this package.
 func TestBusyTimeoutIsConfigured(t *testing.T) {
 	db := openTestDB(t)
 

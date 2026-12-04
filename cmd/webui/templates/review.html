@@ -167,7 +167,8 @@
                                     <td data-label="选择">
                                         <input type="checkbox"
                                                :checked="selected.includes(s.suggestion_id)"
-                                               @change="toggleOne(s.suggestion_id, $el.checked, $event.shiftKey)">
+                                               @mousedown="shiftHeld = $event.shiftKey"
+                                               @change="toggleOne(s.suggestion_id, $el.checked, shiftHeld)">
                                     </td>
                                     <td data-label="分类">
                                         <template x-if="!s.final_category_name"><span class="text-muted">—</span></template>

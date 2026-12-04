@@ -47,7 +47,7 @@ func newTagSvc() *tagSvc.Service {
 func newFileSvc() *fileSvc.Service {
 	return fileSvc.NewService(
 		repoFile.NewRepository(testDB),
-		repoTag.NewRepository(testDB),
+		newTagSvc(),
 		newConfigSvc(),
 		repoTagGroup.NewRepository(testDB),
 		"",
@@ -55,8 +55,7 @@ func newFileSvc() *fileSvc.Service {
 	)
 }
 
-// newAISvc builds a full fresh ai graph, the way each no-arg constructor used
-// to build its own dependencies.
+// newAISvc builds a fresh ai graph over the fixture database.
 func newAISvc() *ai.Service {
 	return ai.NewService(repoAI.NewRepository(testDB), newFileSvc(), newTagSvc(), newCategorySvc(), newConfigSvc())
 }

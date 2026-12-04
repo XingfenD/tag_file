@@ -7,8 +7,8 @@ import (
 )
 
 // Registry holds config blocks for one composition root. It is explicit: callers
-// pass it to the services that read the schema, so block registration no longer
-// depends on package init order.
+// pass it to the services that read the schema, so block registration does not
+// depend on package init order.
 type Registry struct {
 	mu     sync.Mutex
 	blocks map[string]ConfigBlockDescriptor
@@ -25,10 +25,6 @@ func NewRegistry(blocks ...ConfigBlockDescriptor) *Registry {
 	}
 	return r
 }
-
-// defaultRegistry backs the package-level helpers kept for tests and small
-// tools. The composition root builds its own registry with NewRegistry.
-var defaultRegistry = NewRegistry()
 
 // RegisterBlock registers one block and self-checks every descriptor. Duplicate
 // ids, duplicate keys, invalid descriptors and invalid defaults are code errors,
@@ -149,59 +145,4 @@ func copyBlock(b ConfigBlockDescriptor) ConfigBlockDescriptor {
 		Order:                  b.Order,
 		InputBoxDescriptorList: list,
 	}
-}
-
-// Package-level helpers delegate to DefaultRegistry for tests and tools that
-// share the process-wide block set.
-func RegisterBlock(b ConfigBlockDescriptor) {
-	defaultRegistry.RegisterBlock(b)
-}
-
-func Lookup(key string) (*InputBoxDescriptor, bool) {
-	return defaultRegistry.Lookup(key)
-}
-
-func Blocks() []ConfigBlockDescriptor {
-	return defaultRegistry.Blocks()
-}
-
-func BlockOf(id string) *ConfigBlockDescriptor {
-	return defaultRegistry.BlockOf(id)
-}
-
-func All() []*InputBoxDescriptor {
-	return defaultRegistry.All()
-}
-
-type testCleanup interface {
-	Helper()
-	Cleanup(func())
-}
-
-// RegisterBlockForTest registers b on this registry and restores the previous
-// maps when the test ends.
-func (r *Registry) RegisterBlockForTest(t testCleanup, b ConfigBlockDescriptor) {
-	t.Helper()
-	r.mu.Lock()
-	blocks := make(map[string]ConfigBlockDescriptor, len(r.blocks))
-	for k, v := range r.blocks {
-		blocks[k] = v
-	}
-	fields := make(map[string]*InputBoxDescriptor, len(r.fields))
-	for k, v := range r.fields {
-		fields[k] = v
-	}
-	r.mu.Unlock()
-	t.Cleanup(func() {
-		r.mu.Lock()
-		r.blocks = blocks
-		r.fields = fields
-		r.mu.Unlock()
-	})
-	r.RegisterBlock(b)
-}
-
-// RegisterBlockForTest delegates to the default registry.
-func RegisterBlockForTest(t testCleanup, b ConfigBlockDescriptor) {
-	defaultRegistry.RegisterBlockForTest(t, b)
 }

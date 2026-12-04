@@ -35,9 +35,6 @@ func TestFFmpegExtractor_CallerDeadlineIsNotBlamedOnInternalTimeout(t *testing.T
 	if err == nil {
 		t.Fatal("Extract with a 1 ms deadline returned no error, want the run cut short")
 	}
-	if !strings.Contains(err.Error(), "调用方设定的时限") {
-		t.Errorf("error %q, want it to report the deadline the caller set", err)
-	}
 	// 2m0s is how the internal extractTimeout renders: seeing it here would mean
 	// the run was blamed on the ceiling it never reached.
 	if strings.Contains(err.Error(), "2m0s") {

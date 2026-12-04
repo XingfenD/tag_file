@@ -13,8 +13,8 @@ const promptTagDepthLimit = 20
 
 // promptContract is the one output shape the model is held to, verbatim and in one
 // place: ParseSuggestions decodes exactly this object, and buildSuggestions stores what comes
-// out of it. Descriptions, confidence scores and parent tags are not part of it —
-// the spec discards descriptions and never asks the model for a hierarchy.
+// out of it. Descriptions, confidence scores and parent tags are not part of the
+// contract, and the model is never asked for a hierarchy.
 const promptContract = `{"tags":[{"category":"<现有分类名>","tag":"<标签名>","value":"<可选,自由文本>"}]}`
 
 const promptHead = `你是图像标签助手。请观察图片, 从下面的现有标签库里挑选贴切的标签, 每条标签属于一个分类, 可选地带一个取值。`
@@ -66,7 +66,7 @@ func (s *Service) BuildPrompt() (string, error) {
 // Everything is read once up front (all categories, the whole forest, all preset
 // values) so the rendering itself makes no database call. The errors are left
 // un-prefixed on purpose: each caller decides whether this is 「构建提示词」 or
-// 「构建整理提示词」, and the assembled text matches the pre-extraction wording byte for byte.
+// 「构建整理提示词」.
 func (s *Service) renderPromptLibrary() (string, error) {
 	categories, _, err := s.categorySvc.ListCategories(0, 0)
 	if err != nil {
@@ -77,8 +77,8 @@ func (s *Service) renderPromptLibrary() (string, error) {
 		return "", fmt.Errorf("读取标签树失败: %w", err)
 	}
 	// 预设值批量一次取回: 标签树里每个名字都要用, 逐标签查库会把一次请求变成 N 次。
-	// ListTagValuesBatch 按名字归组, 所以同名标签跨分类时共用同一份预设值 —— 标签名
-	// 在分类内唯一, 这是既有服务层的语义, 提示词只是把它照搬出来。
+	// ListTagValuesBatch 按名字归组: 根标签名全局唯一、嵌套标签按父级唯一, 因此
+	// 同名标签本就该共用同一份预设值。
 	values, err := s.tagSvc.ListTagValuesBatch(collectTagNames(nodes, 0))
 	if err != nil {
 		return "", fmt.Errorf("读取标签预设值失败: %w", err)

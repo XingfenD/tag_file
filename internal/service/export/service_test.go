@@ -32,4 +32,7 @@ func TestExportToSQLEscapesStringValues(t *testing.T) {
 	if !strings.Contains(out, "O''Reilly") {
 		t.Fatalf("single quote was not escaped in: %s", out)
 	}
+	if !strings.Contains(out, `INSERT INTO "config"`) {
+		t.Fatalf("table name is not quoted as a SQLite identifier: %s", out)
+	}
 }

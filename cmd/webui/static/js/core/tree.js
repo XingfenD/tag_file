@@ -227,8 +227,6 @@ document.addEventListener('alpine:init', function() {
             });
           })(n.children);
         }
-        if (!hasFiles && tagCnt === 0 && !ai.pending && !ai.running && !ai.failed) return '';
-
         var pct = total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0;
         var allDone = total > 0 && done >= total;
         var coreStates = [];
@@ -349,6 +347,7 @@ document.addEventListener('alpine:init', function() {
         if (container.dataset.navBound === '1') return;
         container.dataset.navBound = '1';
         container.addEventListener('click', function(e) {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
           var a = e.target.closest('.tree-file a');
           if (!a) return;
           e.preventDefault();

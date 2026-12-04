@@ -101,7 +101,6 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		files.POST("/scan", rt.HandleScanFiles)
 		files.POST("/import", rt.HandleImportFile)
 		files.GET("/detail/*path", rt.HandleFileDetail)
-		files.GET("/groups/*path", rt.HandleFileGroups)
 		files.GET("/raw/:id", rt.HandleFileRaw)
 		files.POST("/done", rt.HandleFileDone)
 		files.POST("/tag", rt.HandleTagFile)
@@ -122,7 +121,7 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 
 	// AI recognition. Its own top-level group is a namespace choice, not a routing
 	// necessity: gin only refuses a sibling sitting at a *path wildcard's own position,
-	// and /api/files hosts many routes beside its two wildcards.
+	// and /api/files hosts many routes beside its wildcard.
 	ai := api.Group("/ai")
 	{
 		ai.POST("/tasks", rt.HandleEnqueueAITasks)

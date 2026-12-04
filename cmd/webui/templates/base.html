@@ -164,6 +164,10 @@
     <script src="/static/js/core/events.js"></script>
     <script src="/static/js/core/lightbox.js"></script>
     <script src="/static/js/core/stores.js"></script>
+    <script>
+      // 导航清单的唯一来源是 handlers.Pages，命令面板读这里。
+      window.TAGFILE_COMMAND_ITEMS = [{{range $i, $p := .Nav}}{{if $i}},{{end}}{label: "{{$p.NavLabel}}", hint: "{{$p.NavHint}}", href: "{{$p.Route}}"}{{end}}];
+    </script>
     <script src="/static/js/core/nav.js"></script>
     <script src="/static/js/core/scrollspy.js"></script>
     <script src="/static/js/core/components.js"></script>
