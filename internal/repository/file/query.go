@@ -34,6 +34,9 @@ func (op *FindOperation) Exec() (*model.File, error) {
 	if op.id == nil && op.path == nil {
 		return nil, errors.New("Find: ID 或路径未设置")
 	}
+	if op.id != nil && op.path != nil {
+		return nil, errors.New("Find: ID 与路径不能同时设置")
+	}
 	q := op.repo.db
 	if op.id != nil {
 		var file model.File

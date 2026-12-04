@@ -151,7 +151,7 @@ func (s *Service) listTags(categoryID uint, offset, limit int, preloadCategory b
 }
 
 func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, newParentTagName *string) (*model.Tag, error) {
-	tag, err := s.tagRepo.Find().Preload("Category").ByID(tagID).Exec()
+	tag, err := s.tagRepo.ByID(tagID).Preload("Category").Exec()
 	if err != nil {
 		log.Printf("[tag] UpdateTag: find: %v", err)
 		return nil, fmt.Errorf("查询标签失败: %w", err)
@@ -167,7 +167,7 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, 
 	parentChanged := false
 	if newParentTagName != nil {
 		if tag.ParentID != nil {
-			oldParent, _ := s.tagRepo.Find().ByID(*tag.ParentID).Exec()
+			oldParent, _ := s.tagRepo.ByID(*tag.ParentID).Exec()
 			if oldParent != nil && oldParent.TagName == *newParentTagName {
 				newParentTagName = nil
 			}
@@ -301,7 +301,7 @@ func (s *Service) RemoveTagByID(id uint) error {
 
 // FindByID answers serr.NotFound（带 id 的中文文案）当标签不存在。
 func (s *Service) FindByID(id uint) (*model.Tag, error) {
-	tag, err := s.tagRepo.Find().ByID(id).Exec()
+	tag, err := s.tagRepo.ByID(id).Exec()
 	if err != nil {
 		return nil, err
 	}

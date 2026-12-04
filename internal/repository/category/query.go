@@ -32,6 +32,9 @@ func (op *FindOperation) Exec() (*model.TagCategory, error) {
 	if op.id == nil && op.name == nil {
 		return nil, errors.New("Find: ID 或名称未设置")
 	}
+	if op.id != nil && op.name != nil {
+		return nil, errors.New("Find: ID 与名称不能同时设置")
+	}
 	q := op.repo.db
 	if op.id != nil {
 		var cat model.TagCategory

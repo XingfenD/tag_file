@@ -57,7 +57,7 @@ func TestByParentAndName_ScopesRootGloballyAndChildrenToParent(t *testing.T) {
 		t.Errorf("rootB 下「小猫」= %+v, want only %d", children, childB.TagID)
 	}
 
-	if _, err := repo.Find().ByID(rootA.TagID).Exec(); err != nil {
+	if _, err := repo.ByID(rootA.TagID).Exec(); err != nil {
 		t.Fatalf("ByID: %v", err)
 	}
 }

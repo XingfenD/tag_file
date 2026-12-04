@@ -8,14 +8,24 @@ import (
 	"gorm.io/gorm"
 )
 
+// FindOperation filters tags by columns; its only terminal is All(). The
+// single-row lookup lives in ByIDOperation so a filter can never silently
+// become a First() (and an id can never silently widen to a full-table scan).
 type FindOperation struct {
 	repo         *Repository
-	id           *uint
 	name         *string
 	catID        *uint
 	pID          *uint
 	filterParent bool
 	preload      []string
+}
+
+// ByIDOperation looks up exactly one tag by primary key; its only terminal
+// is Exec(), which answers (nil, nil) when the row is absent.
+type ByIDOperation struct {
+	repo    *Repository
+	id      uint
+	preload []string
 }
 
 func (r *Repository) FindByNames(names []string) ([]model.Tag, error) {
@@ -31,9 +41,26 @@ func (r *Repository) Find() *FindOperation {
 	return &FindOperation{repo: r}
 }
 
-func (op *FindOperation) ByID(id uint) *FindOperation {
-	op.id = &id
+func (r *Repository) ByID(id uint) *ByIDOperation {
+	return &ByIDOperation{repo: r, id: id}
+}
+
+func (op *ByIDOperation) Preload(rel string) *ByIDOperation {
+	op.preload = append(op.preload, rel)
 	return op
+}
+
+func (op *ByIDOperation) Exec() (*model.Tag, error) {
+	var tag model.Tag
+	q := op.repo.db
+	for _, p := range op.preload {
+		q = q.Preload(p)
+	}
+	err := q.First(&tag, op.id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	return &tag, err
 }
 
 func (op *FindOperation) ByName(name string) *FindOperation {
@@ -44,22 +71,6 @@ func (op *FindOperation) ByName(name string) *FindOperation {
 func (op *FindOperation) Preload(rel string) *FindOperation {
 	op.preload = append(op.preload, rel)
 	return op
-}
-
-func (op *FindOperation) Exec() (*model.Tag, error) {
-	if op.id == nil {
-		return nil, errors.New("FindByID: ID 未设置")
-	}
-	var tag model.Tag
-	q := op.repo.db
-	for _, p := range op.preload {
-		q = q.Preload(p)
-	}
-	err := q.First(&tag, *op.id).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	return &tag, err
 }
 
 // All applies the accumulated filters and returns every matching row; with no
