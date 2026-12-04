@@ -45,7 +45,7 @@ type Service struct {
 	// costing two model runs and two sets of duplicate proposals. Held across
 	// a whole batch on purpose — a per-file lock would let a second caller's
 	// snapshot land between two rows of the first one's batch. The worker
-	// needs no part of this lock: its claim is an atomic DB update.
+	// needs no part of this lock: its claim is guarded by a conditional DB update.
 	//
 	// A pointer because WithTx hands out a shallow copy of the service for one
 	// transaction, and the gate must stay shared across those copies.

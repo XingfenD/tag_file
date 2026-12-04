@@ -37,7 +37,7 @@ const (
 	// something that is not the model service.
 	bodyLimit = 4 << 20
 	// bodySnippetRunes is how much of a failed response body is quoted in an
-	// error, enough for the service's own explanation without pasting a page.
+	// error, enough to keep the upstream's explanation without pasting a page.
 	bodySnippetRunes = 200
 )
 

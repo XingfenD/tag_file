@@ -430,8 +430,6 @@ func TestPagerStructure(t *testing.T) {
 	}
 }
 
-// Modal autocomplete fields must not also render the default plain text input,
-// and tag suggestion rows only show a category suffix when t.cat is non-empty.
 func TestBaseModalAutocompleteExcludesDefaultInput(t *testing.T) {
 	baseRaw, err := templateFS.ReadFile("templates/base.html")
 	if err != nil {

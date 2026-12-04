@@ -104,8 +104,8 @@ func TestConcurrentWritersDoNotSurfaceLocked(t *testing.T) {
 }
 
 // TestBusyTimeoutIsConfigured states the wait on the DSN instead of relying on the
-// driver's own default: the timeout has to be in force for the worker's writes, and a
-// connection-level pragma is invisible to every caller above this package.
+// driver's own default: a connection-level pragma is invisible to every caller
+// above this package.
 func TestBusyTimeoutIsConfigured(t *testing.T) {
 	db := openTestDB(t)
 

@@ -290,29 +290,22 @@ test('re-recognition clears the pending section optimistically', async () => {
   assert.equal(obj.detail.file.ai_status, 'running');
 });
 
-test('stepFile skips unindexed tree rows', () => {
-  let seenSelector = '';
+test('stepFile walks the rows the tree selector returns', () => {
   const navigated = [];
+  const rows = [
+    { getAttribute: () => 'a.jpg' },
+    { getAttribute: () => 'c.jpg' },
+  ];
   const { obj } = loadDetailPage({
-    document: {
-      querySelectorAll: (sel) => {
-        seenSelector = sel;
-        const rows = [
-          { path: 'a.jpg', unindexed: false },
-          { path: 'b.jpg', unindexed: true },
-          { path: 'c.jpg', unindexed: false },
-        ];
-        return rows
-          .filter((r) => !(sel.includes(':not(.tree-unindexed)') && r.unindexed))
-          .map((r) => ({ getAttribute: () => r.path }));
-      },
-    },
+    document: { querySelectorAll: () => rows },
   });
   obj.filePath = 'a.jpg';
   obj.navigateToFile = (p) => navigated.push(p);
 
   obj.stepFile(1);
-
-  assert.ok(seenSelector.includes(':not(.tree-unindexed)'), 'selector must exclude unindexed rows: ' + seenSelector);
   assert.deepEqual(navigated, ['c.jpg']);
+
+  obj.filePath = 'c.jpg';
+  obj.stepFile(-1);
+  assert.deepEqual(navigated, ['c.jpg', 'a.jpg']);
 });

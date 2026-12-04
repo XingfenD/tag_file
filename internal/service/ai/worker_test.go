@@ -606,7 +606,7 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	if len(calls) != 3 {
 		t.Fatalf("模型被调用 %d 次, want 3", len(calls))
 	}
-	// 调用区间互不重叠 = 同一时刻只有一个识别在跑(spec 反目标「并发打爆显存」)。
+	// 调用区间互不重叠 = 同一时刻只有一个识别在跑，不并发占用显存。
 	for i := 1; i < len(calls); i++ {
 		if calls[i].start.Before(calls[i-1].end) {
 			t.Errorf("第 %d 次调用在第 %d 次结束前就开始了(%s → %s 撞上 %s → %s): 识别并发跑了",
@@ -700,9 +700,9 @@ func TestWorker_EmptyModelConfigFails(t *testing.T) {
 
 // TestWorker_StopAtTaskBoundaryLeavesQueuedRows pins the shutdown boundary:
 // closing stop must not drain the queue. Only a task already in flight runs to
-// its own end; rows still "queued" at that moment stay "queued" — which is the
-// spec's 重启语义, because the next StartWorker picks them up automatically —
-// so StopWorker on the WebUI shutdown path never waits for a 500-file batch.
+// its own end; rows still "queued" at that moment stay "queued" for the next
+// StartWorker, so StopWorker on the WebUI shutdown path never waits for a
+// 500-file batch.
 func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
@@ -784,10 +784,8 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 // TestWorker_StartStopStart pins the per-run lifecycle: stop/done and the
 // once-guard all belong to one start→stop cycle, so a second StartWorker on
 // the same Service gets a stop channel the second StopWorker really closes.
-// With the old Service-level sync.Once the second call would find the Once
-// spent, never close anything and block on <-done forever — the regression
-// this guards is a hang, so the stop is awaited through a watchdog instead of
-// a bare call.
+// A spent service-level guard would leave the second stop waiting on a channel
+// nobody closes, so the stop is awaited through a watchdog.
 func TestWorker_StartStopStart(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
@@ -1105,7 +1103,7 @@ func TestWorker_AllFramesFail(t *testing.T) {
 	}
 }
 
-// TestWorker_MergedSetTruncatedAfterDedupe pins the order of the new pipeline's
+// TestWorker_MergedSetTruncatedAfterDedupe pins the order of the pipeline's
 // last two folds: merge first, cap second. Two frames answer 40 distinct tags each,
 // so the merged set is 80 — the cap cuts it to 50 and the note must report 80/30,
 // which only holds if truncation counts the merged set rather than one frame's

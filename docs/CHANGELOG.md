@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.0.5] - 2026-12-04
+
+### Changed / 变更
+
+- Comments in the AI pipeline, storage and VLM packages state the current contracts, and the in-package parse tests explain only why they need unexported access.
+- AI 管线、存储与 VLM 包的注释改为描述当前契约，包内解析测试只说明为何需要访问未导出方法。
+
 ## [1.0.4] - 2026-12-04
 
 ### Changed / 变更

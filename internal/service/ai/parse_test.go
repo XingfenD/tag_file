@@ -22,16 +22,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// These tests sit in the in-package test package (not ai_test like the six other
-// files here) for one reason: TestMatchTag has to call the unexported method
-// s.matchTag, and Go forbids reaching an unexported method from another package
-// even through an interface the test declares itself
-// ("*Service does not implement matcher (unexported method matchTag)"). The
-// worker pipeline calls matchTag from inside this package, so its name stays
-// unexported.
-//
-// Each test package carries its own DB bootstrap (ai_test, tag_test,
-// category_test, file_test), so the cost is one more copy of that shape.
+// These tests run in the in-package test package because TestMatchTag calls the
+// unexported s.matchTag; Go cannot reach an unexported method from ai_test.
 
 // promptTestDB is the database of the most recent setupTagLibraryDB; these tests
 // never run in parallel.

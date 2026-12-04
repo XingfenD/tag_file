@@ -405,8 +405,6 @@ func TestReviewEnqueueCardIsCollapsible(t *testing.T) {
 	assertCollapseHead(t, "review", findElementByClass(card, "config-group-head"), "ai-enqueue-body")
 }
 
-// 待审页的任务表与建议分组使用 Alpine keyed x-for 声明式渲染，保证勾选过渡动画
-// 与缩略图节点复用，且文件级全选框绑定半选态与无障碍名称。
 func TestReviewTablesAreDeclarative(t *testing.T) {
 	doc := parseHTML(t, "review", renderPageContent(t, "review"))
 

@@ -133,7 +133,7 @@ func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 	}
 }
 
-// 迁移前的旧存量小数 wire（如 "0.5"）在定点数读侧不是整数，必须当成解析
+// 旧格式小数 wire（如 "0.5"）在定点数读侧不是整数，必须当成解析
 // 失败，回落默认值 1.0——绝不 panic、也绝不读出 0.5 或 5.0；"0" 非正数同样
 // 回落（0 会让抽帧失去意义）。
 func TestAISettings_LegacyDecimalWireFallsBackToDefault(t *testing.T) {

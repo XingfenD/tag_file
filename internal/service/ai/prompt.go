@@ -13,8 +13,8 @@ const promptTagDepthLimit = 20
 
 // promptContract is the one output shape the model is held to, verbatim and in one
 // place: ParseSuggestions decodes exactly this object, and buildSuggestions stores what comes
-// out of it. Descriptions, confidence scores and parent tags are not part of it —
-// the spec discards descriptions and never asks the model for a hierarchy.
+// out of it. Descriptions, confidence scores and parent tags are not part of the
+// contract, and the model is never asked for a hierarchy.
 const promptContract = `{"tags":[{"category":"<现有分类名>","tag":"<标签名>","value":"<可选,自由文本>"}]}`
 
 const promptHead = `你是图像标签助手。请观察图片, 从下面的现有标签库里挑选贴切的标签, 每条标签属于一个分类, 可选地带一个取值。`

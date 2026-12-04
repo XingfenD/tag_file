@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.11] - 2026-12-04
+
+### Changed / 变更
+
+- Template tests that scanned internal Alpine bindings are gone, and the step-file test asserts navigation instead of restating its own selector.
+- 删除扫描 Alpine 内部绑定的模板测试，文件步进测试改为断言实际跳转而非复述选择器。
+
 ## [6.7.10] - 2026-12-04
 
 ### Changed / 变更

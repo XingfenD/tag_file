@@ -241,10 +241,9 @@ func (s *Service) failRefine(task *model.AITask, err error) error {
 
 // finalizeSuggestions is the pipeline's common tail — both modes, both
 // entries: merge the raw terms, cap, match, write the suggestions, then one
-// terminal update carrying the merged notes. The off-mode path keeps the
-// single-stage tail's every word and column: notes joined with 「；」, frame
-// note first and truncation note last, and no RefineStatus write at all — the
-// row already holds that mode's empty value.
+// terminal update carrying the merged notes. Notes join with 「；」, the frame
+// note first and the truncation note last; off mode writes no RefineStatus
+// because that column holds its empty value for the whole mode.
 func (s *Service) finalizeSuggestions(task *model.AITask, merged []RawTag, lost frameLoss, lostBatches []batchLoss, frameCount int, refined bool) error {
 	merged = mergeRawTags(merged)
 
