@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
@@ -27,12 +28,18 @@ func (s *Service) ResolveTagID(input string) (uint, error) {
 	case 1:
 		return tags[0].TagID, nil
 	default:
-		lines := make([]string, 0, len(tags)+1)
-		lines = append(lines, fmt.Sprintf("标签 '%s' 存在多个匹配:", input))
-		for _, t := range tags {
-			lines = append(lines, fmt.Sprintf("  ID=%-4d 分类=%s", t.TagID, t.Category.CategoryName))
-		}
-		lines = append(lines, "请使用标签ID指定")
-		return 0, serr.Invalidf("%s", strings.Join(lines, "\n"))
+		return 0, ambiguousTagError(input, tags)
 	}
+}
+
+// ambiguousTagError lists every matching tag (id and category) so the caller can
+// disambiguate by id. Requires the Category relation to be preloaded.
+func ambiguousTagError(name string, tags []model.Tag) error {
+	lines := make([]string, 0, len(tags)+1)
+	lines = append(lines, fmt.Sprintf("标签 '%s' 存在多个匹配:", name))
+	for _, t := range tags {
+		lines = append(lines, fmt.Sprintf("  ID=%-4d 分类=%s", t.TagID, t.Category.CategoryName))
+	}
+	lines = append(lines, "请使用标签ID指定")
+	return serr.Invalidf("%s", strings.Join(lines, "\n"))
 }

@@ -75,7 +75,7 @@
                                         <td data-label="所属分类" x-text="catName(item.cid)"></td>
                                         <td class="tag-parent text-muted" data-label="父标签" x-text="parentOf(item) || '—'"></td>
                                         <td class="tag-values" data-label="预设值">
-                                            <template x-for="v in valuesOf(item.name)" :key="'v' + v.id">
+                                            <template x-for="v in valuesOf(item.id)" :key="'v' + v.id">
                                                 <span class="tag tag-clickable" title="点击删除"
                                                       @click="removeTagValue(item.name, v.value)">
                                                     <span x-text="v.value"></span> <span class="tag-remove">{{template "icon" (dict "Name" "close")}}</span>

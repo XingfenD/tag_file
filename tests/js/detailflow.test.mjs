@@ -275,6 +275,32 @@ test('silent refresh applies pending-suggestion changes and skips identical payl
   assert.equal(obj.detail.file.ai_status, 'approved');
 });
 
+test('一个迟到的旧文件响应不得覆盖切换后的当前文件', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const fileA = { id: 1, path: 'a.jpg', name: 'a.jpg', size: 10, type: 'image/jpeg', tag_cnt: 0, tag_done: false, ai_status: '' };
+  const fileB = { id: 2, path: 'b.jpg', name: 'b.jpg', size: 10, type: 'image/jpeg', tag_cnt: 0, tag_done: false, ai_status: '' };
+  const { obj } = loadDetailPage({
+    history: { pushState: () => {} },
+    API: {
+      fileDetail: async (filePath) => (filePath === 'a.jpg'
+        ? gate.then(() => ({ ok: true, detail: detailData([], { file: fileA }) }))
+        : Promise.resolve({ ok: true, detail: detailData([], { file: fileB }) })),
+    },
+  });
+  obj.$nextTick = (fn) => fn();
+  obj.filePath = 'a.jpg';
+
+  const first = obj.fetchDetail();
+  obj.navigateToFile('b.jpg');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(obj.detail.file.id, 2);
+
+  release();
+  await first;
+  assert.equal(obj.detail.file.id, 2, 'the stale A response must not replace B');
+});
+
 test('re-recognition clears the pending section optimistically', async () => {
   const { obj } = loadDetailPage({
     API: { enqueueAi: async () => ({ ok: true, msg: '已加入队列', queued: 1, skipped: [] }) },

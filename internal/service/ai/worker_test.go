@@ -96,9 +96,7 @@ func workerFixture(t *testing.T) {
 // seedTagLibrary creates the pre-existing library the model is shown and allowed to
 // match against: one category with one tag. Anything the suggestions below name
 // besides 「主体/猫」 is a term the model invented, which is a review decision and not
-// this pipeline's business. Tag names stay unique across categories on purpose
-// (ListTagValuesBatch keys by name, so a duplicate would make the
-// prompt nondeterministic).
+// this pipeline's business.
 func seedTagLibrary(t *testing.T) *model.Tag {
 	t.Helper()
 	if _, err := newCategorySvc().AddCategory("主体", ""); err != nil {

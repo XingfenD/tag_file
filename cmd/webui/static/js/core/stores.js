@@ -234,10 +234,16 @@ document.addEventListener('keydown', function(e) {
   if (modal && modal.active) {
     if (e.key === 'Escape') { modal.close(); return; }
     if (e.key === 'Enter') {
+      // selectMenu 等组件已在目标上 preventDefault（展开/选中），别再保存。
+      if (e.defaultPrevented) return;
       var overlay = document.getElementById('form-modal');
       if (overlay && overlay.querySelector('.dropdown.active')) return;
       var t = e.target;
-      if (t && t.tagName === 'TEXTAREA') return;
+      var tag = t && t.tagName;
+      // BUTTON 上的 Enter 由浏览器原生激活该按钮（取消/保存各走各的 click）；
+      // combobox 触发器同样不该冒泡成一次保存。
+      if (tag === 'TEXTAREA' || tag === 'BUTTON' ||
+          (t && t.getAttribute && t.getAttribute('role') === 'combobox')) return;
       e.preventDefault();
       modal.save();
       return;

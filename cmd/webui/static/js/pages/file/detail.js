@@ -109,6 +109,7 @@ document.addEventListener('alpine:init', function() {
         this.filePath = pathFromLocation('/files/detail/');
         this.currentGroupID = 0;
         this.currentPage = 1;
+        this._reqSeq = (this._reqSeq || 0) + 1;
         this.loading = true;
         this.load();
       },
@@ -117,6 +118,7 @@ document.addEventListener('alpine:init', function() {
         this.filePath = newPath;
         this.currentGroupID = 0;
         this.currentPage = 1;
+        this._reqSeq = (this._reqSeq || 0) + 1;
         history.pushState({ filePath: newPath }, '', '/files/detail/' + encodePath(newPath));
         /* loading 翻 true 让工作台整块重挂载：文件名的 inlineEdit 只在 init 读一次
            value，不重挂载就会顶着上一个文件的名字。 */
@@ -166,12 +168,16 @@ document.addEventListener('alpine:init', function() {
         this.sortOrder = order;
       },
 
-      /* 详情抓取单源：越界页码自动回退到末页，applyDetail 负责首组自选与指纹记录。 */
+      /* 详情抓取单源：越界页码自动回退到末页，applyDetail 负责首组自选与指纹记录。
+         seq/path 快照挡住迟到的旧文件响应：慢请求落在 navigateToFile 之后不能再落位。 */
       fetchDetail: async function() {
+        var seq = this._reqSeq;
+        var path = this.filePath;
         var data = await API.fileDetail(this.filePath, {
           groupId: this.currentGroupID || 0,
           page: this.currentPage || 1
         });
+        if (seq !== this._reqSeq || path !== this.filePath) return { stale: true };
         if (!data.ok) return { err: data.msg || '文件不存在' };
         if (!data.detail) return { err: '' };
         var d = data.detail;
@@ -202,11 +208,14 @@ document.addEventListener('alpine:init', function() {
          不翻 loading、不弹 toast、不碰加标签表单——工作台正在被打字。 */
       silentRefresh: async function() {
         if (this.loading || !this.detail || !this.filePath) return;
+        var seq = this._reqSeq;
+        var path = this.filePath;
         try {
           var data = await API.fileDetail(this.filePath, {
             groupId: this.currentGroupID || 0,
             page: this.currentPage || 1
           });
+          if (seq !== this._reqSeq || path !== this.filePath) return;
           if (!data.ok || !data.detail) return;
           var d = data.detail;
           if (detailStamp(d) === this.detailStamp) return;
@@ -227,15 +236,17 @@ document.addEventListener('alpine:init', function() {
       },
 
       load: async function() {
+        var seq = this._reqSeq;
         try {
           var r = await this.fetchDetail();
+          if (r.stale) return;
           if (r.detail === undefined) { this.error = r.err || '文件不存在'; return; }
           this.error = '';
         } catch (err) {
           var isHTTPErr = err && err.message && /^HTTP /.test(err.message);
           this.error = isHTTPErr ? '文件不存在' : '加载失败';
         } finally {
-          this.loading = false;
+          if (seq === this._reqSeq) this.loading = false;
         }
       },
 

@@ -13,6 +13,7 @@ import (
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
+	"github.com/XingfenD/tag_file/internal/model"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
@@ -123,6 +124,41 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 	for _, forbidden := range []string{`"description"`, `"confidence"`, `"parent"`} {
 		if strings.Contains(prompt, forbidden) {
 			t.Errorf("prompt 把 %q 当成输出字段要求了, 契约里只能有 category/tag/value:\n----\n%s", forbidden, prompt)
+		}
+	}
+}
+
+// 不同父级下的同名标签是各自独立的记录, 预设值属于 TagID:
+// 提示词里每条路径要带自己的预设值, 不能被另一条随机获胜后抄过去。
+func TestBuildPrompt_SameNameTagsKeepOwnPresets(t *testing.T) {
+	setupTagLibraryDB(t)
+
+	catSvc := newPromptCategorySvc()
+	tagService := newPromptTagSvc()
+	valueRepo := repoTag.NewRepository(promptTestDB)
+	if _, err := catSvc.AddCategory("场景", ""); err != nil {
+		t.Fatalf("add category: %v", err)
+	}
+	for _, pair := range []struct{ parent, preset string }{{"户外", "日落"}, {"室内", "日出"}} {
+		if _, err := tagService.AddTag("场景", pair.parent, "", ""); err != nil {
+			t.Fatalf("add parent %s: %v", pair.parent, err)
+		}
+		child, err := tagService.AddTag("场景", "沙滩", "", pair.parent)
+		if err != nil {
+			t.Fatalf("add child under %s: %v", pair.parent, err)
+		}
+		if err := valueRepo.CreateValue(&model.TagValue{TagID: child.TagID, Value: pair.preset}); err != nil {
+			t.Fatalf("create value under %s: %v", pair.parent, err)
+		}
+	}
+
+	prompt, err := newPromptSvc().BuildPrompt()
+	if err != nil {
+		t.Fatalf("BuildPrompt: %v", err)
+	}
+	for _, want := range []string{"户外 / 沙滩(预设值: 日落)", "室内 / 沙滩(预设值: 日出)"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt 缺少 %q:\n----\n%s", want, prompt)
 		}
 	}
 }

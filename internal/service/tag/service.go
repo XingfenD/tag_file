@@ -365,44 +365,26 @@ func (s *Service) RemoveTagValue(tagName string, value string) error {
 }
 
 func (s *Service) ListTagValues(tagName string) ([]model.TagValue, error) {
-	tags, err := s.tagRepo.Find().ByName(tagName).All()
+	tags, err := s.tagRepo.Find().ByName(tagName).Preload("Category").All()
 	if err != nil {
 		return nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	if len(tags) == 0 {
 		return nil, serr.NotFoundf("标签 '%s' 不存在", tagName)
 	}
+	if len(tags) > 1 {
+		return nil, ambiguousTagError(tagName, tags)
+	}
 	return s.tagRepo.ListValues(tags[0].TagID)
 }
 
-func (s *Service) ListTagValuesBatch(tagNames []string) (map[string][]model.TagValue, error) {
-	if len(tagNames) == 0 {
+// ListTagValuesBatch returns preset values keyed by tag id. Presets belong to a
+// TagID, and nested tag names repeat across parents, so no name key is possible.
+func (s *Service) ListTagValuesBatch(tagIDs []uint) (map[uint][]model.TagValue, error) {
+	if len(tagIDs) == 0 {
 		return nil, nil
 	}
-	tags, err := s.tagRepo.FindByNames(tagNames)
-	if err != nil {
-		return nil, fmt.Errorf("查询标签失败: %w", err)
-	}
-	idToName := make(map[uint]string, len(tags))
-	var ids []uint
-	for _, t := range tags {
-		idToName[t.TagID] = t.TagName
-		ids = append(ids, t.TagID)
-	}
-	valsByID, err := s.tagRepo.ListValuesByTagIDs(ids)
-	if err != nil {
-		return nil, fmt.Errorf("查询标签值失败: %w", err)
-	}
-	result := make(map[string][]model.TagValue, len(tagNames))
-	for _, name := range tagNames {
-		result[name] = nil
-	}
-	for tagID, vals := range valsByID {
-		if name, ok := idToName[tagID]; ok {
-			result[name] = vals
-		}
-	}
-	return result, nil
+	return s.tagRepo.ListValuesByTagIDs(tagIDs)
 }
 
 // CountTags returns the number of tag rows.

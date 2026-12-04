@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.7.14] - 2026-12-04
+
+### Fixed / 修复
+
+- Stale detail responses are dropped after switching files, Enter no longer saves a modal from its buttons or dropdown trigger, and the tag-values batch endpoint is keyed by tag id.
+- 切换文件后迟到的旧详情响应会被丢弃；模态框里在按钮或下拉触发器上按 Enter 不再误触发保存；标签预设值批量接口改为按标签 ID 归组。
+
 ## [6.7.13] - 2026-12-04
 
 ### Fixed / 修复

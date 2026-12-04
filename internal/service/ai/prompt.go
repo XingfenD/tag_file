@@ -76,10 +76,9 @@ func (s *Service) renderPromptLibrary() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("读取标签树失败: %w", err)
 	}
-	// 预设值批量一次取回: 标签树里每个名字都要用, 逐标签查库会把一次请求变成 N 次。
-	// ListTagValuesBatch 按名字归组: 根标签名全局唯一、嵌套标签按父级唯一, 因此
-	// 同名标签本就该共用同一份预设值。
-	values, err := s.tagSvc.ListTagValuesBatch(collectTagNames(nodes, 0))
+	// 预设值批量一次取回并按 TagID 归组: 嵌套标签名只在同父级下唯一, 按名字归组会让
+	// 不同父级下的同名标签互相覆盖预设值。
+	values, err := s.tagSvc.ListTagValuesBatch(collectTagIDs(nodes, 0))
 	if err != nil {
 		return "", fmt.Errorf("读取标签预设值失败: %w", err)
 	}
@@ -126,7 +125,7 @@ func (s *Service) renderPromptLibrary() (string, error) {
 // writeTagNodes renders one forest level: each node on its own line as the full
 // path from its category root, indented by depth so the hierarchy is visible even
 // though the path already spells it out.
-func writeTagNodes(b *strings.Builder, nodes []tag.TagTreeNode, path string, depth int, values map[string][]model.TagValue) {
+func writeTagNodes(b *strings.Builder, nodes []tag.TagTreeNode, path string, depth int, values map[uint][]model.TagValue) {
 	// 先判空: 一个叶子标签也会带着一片空的 Children 递归进来, 若先报深度就变成
 	// 「刚好停在上限的标签库」谎称自己被截断了。
 	if len(nodes) == 0 {
@@ -144,7 +143,7 @@ func writeTagNodes(b *strings.Builder, nodes []tag.TagTreeNode, path string, dep
 			nodePath = path + " / " + name
 		}
 		fmt.Fprintf(b, "%s- %s", indent, nodePath)
-		if preset := presetValueText(values[name]); preset != "" {
+		if preset := presetValueText(values[nodes[i].Tag.TagID]); preset != "" {
 			fmt.Fprintf(b, "(预设值: %s)", preset)
 		}
 		b.WriteString("\n")
@@ -152,18 +151,18 @@ func writeTagNodes(b *strings.Builder, nodes []tag.TagTreeNode, path string, dep
 	}
 }
 
-// collectTagNames walks the forest for the names ListTagValuesBatch needs, with the
+// collectTagIDs walks the forest for the tag ids ListTagValuesBatch needs, with the
 // same depth limit as the renderer so the two agree on which tags count as shown.
-func collectTagNames(nodes []tag.TagTreeNode, depth int) []string {
+func collectTagIDs(nodes []tag.TagTreeNode, depth int) []uint {
 	if depth > promptTagDepthLimit {
 		return nil
 	}
-	var names []string
+	var ids []uint
 	for i := range nodes {
-		names = append(names, nodes[i].Tag.TagName)
-		names = append(names, collectTagNames(nodes[i].Children, depth+1)...)
+		ids = append(ids, nodes[i].Tag.TagID)
+		ids = append(ids, collectTagIDs(nodes[i].Children, depth+1)...)
 	}
-	return names
+	return ids
 }
 
 // presetValueText joins a tag's predefined values for the prompt.

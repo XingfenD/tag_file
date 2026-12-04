@@ -220,28 +220,28 @@ document.addEventListener('alpine:init', function() {
 
       /* ── Tag values (batch) ── */
       loadValues: async function() {
-        var names = [];
+        var ids = [];
         var seen = {};
         (function walk(items) {
           items.forEach(function(item) {
-            if (!seen[item.tag.name]) { seen[item.tag.name] = true; names.push(item.tag.name); }
+            if (!seen[item.tag.id]) { seen[item.tag.id] = true; ids.push(item.tag.id); }
             if (item.children) walk(item.children);
           });
         })(this.tree);
         this.flatItems.forEach(function(item) {
-          if (!seen[item.name]) { seen[item.name] = true; names.push(item.name); }
+          if (!seen[item.id]) { seen[item.id] = true; ids.push(item.id); }
         });
-        if (names.length === 0) { this.valuesMap = {}; return; }
+        if (ids.length === 0) { this.valuesMap = {}; return; }
         try {
-          var data = await API.get('/api/tags/values/batch?names=' + encodeURIComponent(names.join(',')));
+          var data = await API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')));
           this.valuesMap = data.values || {};
         } catch (e) {
           this.valuesMap = {};
         }
       },
 
-      valuesOf: function(name) {
-        return this.valuesMap[name] || [];
+      valuesOf: function(id) {
+        return this.valuesMap[id] || [];
       },
 
       /* ── View / filter state ── */
@@ -285,7 +285,7 @@ document.addEventListener('alpine:init', function() {
           var t = n.tag;
           var hasChildren = n.children && n.children.length > 0;
           var isCollapsed = self.collapsed[t.id];
-          var chips = (self.valuesOf(t.name) || []).map(function(v) {
+          var chips = (self.valuesOf(t.id) || []).map(function(v) {
             return '<span class="tag tag-clickable" data-tag-name="' + escHtml(t.name) + '" data-value="' + escHtml(v.value) + '" data-action="remove-value" title="点击删除">' +
               escHtml(v.value) + ' <span class="tag-remove">' + iconHtml('close') + '</span></span>';
           }).join('');

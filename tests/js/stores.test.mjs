@@ -309,3 +309,66 @@ test('Escape still closes the modal when no dropdown is open', () => {
 
   assert.equal(stores.modal.active, false);
 });
+
+/* ── Enter 保存的按钮/下拉保护 ── */
+
+function enterHarness(overlayDropdownActive) {
+  const listeners = {};
+  const stores = {};
+  loadCore(['utils.js', 'stores.js'], {
+    document: {
+      addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
+      querySelectorAll: () => [],
+      getElementById: (id) => (id === 'form-modal'
+        ? { querySelector: (sel) => (sel === '.dropdown.active' && overlayDropdownActive ? {} : null) }
+        : null),
+    },
+    Alpine: {
+      store: (name, obj) => { if (obj) stores[name] = obj; return stores[name]; },
+      $data: () => ({}),
+      nextTick: (fn) => fn(),
+    },
+    window: {},
+  });
+  (listeners['alpine:init'] || []).forEach((fn) => fn());
+  stores.modal.active = true;
+  let saved = 0;
+  stores.modal.onSave = () => saved++;
+  return {
+    fire: (e) => (listeners['keydown'] || []).forEach((fn) => fn(e)),
+    saved: () => saved,
+  };
+}
+
+test('Enter 在下拉触发器（已 preventDefault）上不保存', () => {
+  const h = enterHarness(false);
+  h.fire({
+    key: 'Enter',
+    defaultPrevented: true,
+    preventDefault: () => {},
+    target: { tagName: 'BUTTON', getAttribute: (k) => (k === 'role' ? 'combobox' : null) },
+  });
+  assert.equal(h.saved(), 0);
+});
+
+test('Enter 在模态框按钮上（如取消）不保存', () => {
+  const h = enterHarness(false);
+  h.fire({
+    key: 'Enter',
+    defaultPrevented: false,
+    preventDefault: () => {},
+    target: { tagName: 'BUTTON', getAttribute: () => null },
+  });
+  assert.equal(h.saved(), 0);
+});
+
+test('Enter 在普通输入框上仍然保存', () => {
+  const h = enterHarness(false);
+  h.fire({
+    key: 'Enter',
+    defaultPrevented: false,
+    preventDefault: () => {},
+    target: { tagName: 'INPUT', getAttribute: () => null },
+  });
+  assert.equal(h.saved(), 1);
+});

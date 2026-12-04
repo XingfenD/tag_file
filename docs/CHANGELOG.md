@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.0.8] - 2026-12-04
+
+### Fixed / 修复
+
+- `ListTagValuesBatch` keys preset values by tag id so same-named nested tags no longer overwrite each other in the AI prompt, and `ListTagValues` reports an ambiguous-name error instead of silently picking one tag.
+- `ListTagValuesBatch` 改为按标签 ID 归组预设值，不同父级下的同名标签不再在 AI 提示词里互相覆盖；`ListTagValues` 遇同名多标签改为报歧义错误，不再静默任选一个。
+
 ## [1.0.7] - 2026-12-04
 
 ### Fixed / 修复

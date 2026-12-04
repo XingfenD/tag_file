@@ -2,6 +2,7 @@ package api
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -284,19 +285,26 @@ func (rt *Router) HandleListTagValues(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"values": items})
 }
 
-// HandleListTagValuesBatch responds to GET /api/tags/values/batch?names=A,B,C.
+// HandleListTagValuesBatch responds to GET /api/tags/values/batch?ids=1,2,3.
+// Values are keyed by tag id: nested tag names repeat across parents, so a name
+// key could not say which tag a preset belongs to.
 func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
-	namesParam := c.Query("names")
-	if namesParam == "" {
-		respondErr(c, "缺少 names 参数")
+	idsParam := c.Query("ids")
+	if idsParam == "" {
+		respondErr(c, "缺少 ids 参数")
 		return
 	}
-	names := strings.Split(namesParam, ",")
-	for i := range names {
-		names[i] = strings.TrimSpace(names[i])
+	var ids []uint
+	for _, part := range strings.Split(idsParam, ",") {
+		id, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64)
+		if err != nil || id == 0 {
+			respondErr(c, "ids 必须是逗号分隔的正整数标签 ID")
+			return
+		}
+		ids = append(ids, uint(id))
 	}
 
-	result, err := rt.TagSvc.ListTagValuesBatch(names)
+	result, err := rt.TagSvc.ListTagValuesBatch(ids)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
@@ -306,13 +314,13 @@ func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
 		ID    uint   `json:"id"`
 		Value string `json:"value"`
 	}
-	valuesMap := make(map[string][]valItem, len(result))
-	for tagName, vals := range result {
+	valuesMap := make(map[uint][]valItem, len(result))
+	for tagID, vals := range result {
 		items := make([]valItem, 0, len(vals))
 		for _, v := range vals {
 			items = append(items, valItem{ID: v.ValueID, Value: v.Value})
 		}
-		valuesMap[tagName] = items
+		valuesMap[tagID] = items
 	}
 
 	respondOK(c, "ok", map[string]any{"values": valuesMap})

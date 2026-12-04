@@ -2,6 +2,8 @@ package tag_test
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
@@ -107,6 +109,36 @@ func TestUpdateTag_ClearsDescription(t *testing.T) {
 	}
 	if got.Description != "" {
 		t.Fatalf("Description = %q, want empty", got.Description)
+	}
+}
+
+// 嵌套标签名只保证同父唯一, 不同父级下可以同名; ListTagValues 不许静默任选一个,
+// 要按 serr.Invalid 报错并列出全部匹配, 让调用方用 ID 消歧。
+func TestListTagValues_AmbiguousNameIsInvalid(t *testing.T) {
+	a := app.New(testdb.New(t))
+	a.Category.AddCategory("动物", "")
+	if _, err := a.Tag.AddTag("动物", "大猫", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Tag.AddTag("动物", "小猫", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	first, err := a.Tag.AddTag("动物", "毛", "", "大猫")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := a.Tag.AddTag("动物", "毛", "", "小猫")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = a.Tag.ListTagValues("毛")
+	if !errors.Is(err, serr.Invalid) {
+		t.Fatalf("ListTagValues(毛) = %v, want serr.Invalid", err)
+	}
+	if !strings.Contains(err.Error(), fmt.Sprintf("%d", first.TagID)) ||
+		!strings.Contains(err.Error(), fmt.Sprintf("%d", second.TagID)) {
+		t.Errorf("错误要列出全部匹配 ID: %v", err)
 	}
 }
 
