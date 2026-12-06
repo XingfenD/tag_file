@@ -361,6 +361,21 @@ test('fileDetailPage(true) mounts the recommend mixin; (false) stays bare', () =
   assert.equal(bare.recommend, false);
 });
 
+test('fileDetailPage() infers recommend mode from the URL path', () => {
+  const withPath = (pathname) => mountAlpine(['pages/file/recommend.js', 'pages/file/detail.js'], null, {
+    core: ['utils.js', 'ai.js', 'paged.js', 'stores.js', 'api.js'],
+    stubs: {
+      window: { location: { pathname }, addEventListener: () => {} },
+    },
+  }).factories;
+  const rec = withPath('/files/recommend').fileDetailPage();
+  assert.equal(rec.recommend, true);
+  assert.equal(typeof rec.nextFile, 'function', '推荐路径应挂上 recommend mixin');
+  const bare = withPath('/files/detail/x').fileDetailPage();
+  assert.equal(bare.recommend, false);
+  assert.equal(bare.nextFile, undefined);
+});
+
 test('pushSeen caps at RECOMMEND_SEEN_CAP keeping the newest tail and persists', () => {
   const { factories, sessionStorage } = loadFilePage();
   const page = factories.fileDetailPage(true);

@@ -174,3 +174,54 @@ func hasComponent(doc *html.Node, component string) bool {
 	}
 	return false
 }
+
+// 推荐模式不再由后端注入：GET /files/recommend 渲染出的工作台根组件必须是无参
+// fileDetailPage()，模式判定完全在前端按路径进行。
+func TestRecommendRouteRendersArglessDetailComponent(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	base, err := template.New("base").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/base.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	clone, err := base.Clone()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := append([]string{"templates/file_detail.html"}, partialTemplates...)
+	tmpl, err := clone.ParseFS(templateFS, files...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := handlers.NewServer(map[string]*template.Template{"file_detail": tmpl})
+	r := gin.New()
+	s.RegisterRoutes(r)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/files/recommend", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /files/recommend status = %d, want 200", w.Code)
+	}
+	doc, err := html.Parse(strings.NewReader(w.Body.String()))
+	if err != nil {
+		t.Fatalf("parse body: %v", err)
+	}
+	var expr string
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if expr == "" {
+			if n.Type == html.ElementNode {
+				for _, a := range n.Attr {
+					if a.Key == "x-data" && strings.HasPrefix(a.Val, "fileDetailPage(") {
+						expr = a.Val
+					}
+				}
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
+			}
+		}
+	}
+	walk(doc)
+	if expr != "fileDetailPage()" {
+		t.Errorf("recommend 页 x-data = %q, want \"fileDetailPage()\"", expr)
+	}
+}

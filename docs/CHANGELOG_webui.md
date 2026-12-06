@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.14.3] - 2026-12-07
+
+### Changed / 变更
+
+- Page templates render with zero backend data: handlers.Render takes no data argument and PageDef keeps only Name/Route, while fileDetailPage() detects recommend mode from location.pathname; AGENTS.md records the new pages invariant.
+- 模板渲染彻底零后端数据：handlers.Render 不再接收数据、PageDef 仅剩 Name/Route，fileDetailPage() 按 location.pathname 自行判定推荐模式；AGENTS.md 同步更新 WebUI pages 不变量。
+
 ## [6.14.2] - 2026-12-07
 
 ### Changed / 变更

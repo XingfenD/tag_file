@@ -47,6 +47,9 @@ document.addEventListener('alpine:init', function() {
   }
 
   Alpine.data('fileDetailPage', function(isRecommend) {
+    if (isRecommend === undefined) {
+      isRecommend = window.location.pathname === '/files/recommend';
+    }
     var page = {
       filePath: '',
       detail: null,

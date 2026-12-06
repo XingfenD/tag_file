@@ -49,15 +49,17 @@ func (s *Server) RegisterRoutes(r *gin.Engine) {
 
 func (s *Server) handlePage(p PageDef) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		s.Render(c, p.Name, p.Data)
+		s.Render(c, p.Name)
 	}
 }
 
-func (s *Server) Render(c *gin.Context, page string, data map[string]any) {
+// Render executes the page's template with no data: templates are pure
+// static layout, every runtime value comes from /api/*.
+func (s *Server) Render(c *gin.Context, page string) {
 	tmpl := s.pages[page]
 	if tmpl == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "msg": "template not found: " + page})
 		return
 	}
-	c.Render(200, render.HTML{Template: tmpl, Data: data})
+	c.Render(http.StatusOK, render.HTML{Template: tmpl, Data: nil})
 }

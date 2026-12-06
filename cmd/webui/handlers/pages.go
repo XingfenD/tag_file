@@ -8,9 +8,6 @@ type PageDef struct {
 	Name string
 	// Route is the gin path; "*path" and ":id" are allowed.
 	Route string
-	// Data carries extra template data merged into the render (e.g. recommend
-	// mode on the detail page).
-	Data map[string]any
 }
 
 // Pages is the single registry of WebUI pages. Adding a page means adding one
@@ -25,7 +22,7 @@ var Pages = []PageDef{
 	{Name: "config", Route: "/config"},
 	{Name: "file_detail", Route: "/files/detail/*path"},
 	{Name: "file_groups", Route: "/files/groups/*path"},
-	// Recommend renders the detail page drawing files at random instead of
-	// taking the path from the URL.
-	{Name: "file_detail", Route: "/files/recommend", Data: map[string]any{"Recommend": true}},
+	// Recommend reuses the detail template, drawing files at random; the
+	// frontend tells the mode from the path.
+	{Name: "file_detail", Route: "/files/recommend"},
 }
