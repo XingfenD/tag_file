@@ -5,8 +5,8 @@
    Ctrl/Cmd+K 由 stores.js 的全局键处理器打开。
    ═══════════════════════════════════════════ */
 
-/* 导航清单唯一来源是 core/routes.js（base.html 先于本文件加载）。 */
-var COMMAND_ITEMS = (typeof navCommandItems === 'function') ? navCommandItems() : [];
+/* 导航清单唯一来源是 core/routes.js，base.html 保证本文件在其后加载。 */
+var COMMAND_ITEMS = navCommandItems();
 
 /* 空查询返回全部；否则按标签或提示做大小写不敏感的子串匹配。 */
 function commandMatches(items, query) {
@@ -31,8 +31,8 @@ document.addEventListener('alpine:init', function() {
      初始化时求值一次与整页刷新语义一致。 */
   Alpine.data('sidebarNav', function() {
     return {
-      items: (typeof TAGFILE_NAV_ITEMS !== 'undefined') ? TAGFILE_NAV_ITEMS : [],
-      activeKey: (typeof navActiveForPath === 'function') ? navActiveForPath(window.location.pathname) : ''
+      items: TAGFILE_NAV_ITEMS,
+      activeKey: navActiveForPath(window.location.pathname)
     };
   });
 

@@ -46,10 +46,8 @@ document.addEventListener('alpine:init', function() {
     return parts.join('|');
   }
 
-  Alpine.data('fileDetailPage', function(isRecommend) {
-    if (isRecommend === undefined) {
-      isRecommend = window.location.pathname === '/files/recommend';
-    }
+  Alpine.data('fileDetailPage', function() {
+    var isRecommend = window.location.pathname === '/files/recommend';
     var page = {
       filePath: '',
       detail: null,
@@ -68,7 +66,7 @@ document.addEventListener('alpine:init', function() {
       addTagReset: 0,
       recentTags: [],
       stageMeta: '',
-      recommend: !!isRecommend,
+      recommend: isRecommend,
       aiWorking: false,
       aiReviewBusy: false,
       aiSub: null,

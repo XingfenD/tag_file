@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.14.5] - 2026-12-07
+
+### Changed / 变更
+
+- fileDetailPage() takes no arguments and derives recommend mode solely from location.pathname; nav.js consumes routes.js directly without load-order guards, and the JS tests mount pages via stubbed window.location.
+- fileDetailPage() 取消全部入参，推荐模式只由 location.pathname 判定；nav.js 直接引用 routes.js 清单、去掉加载顺序守卫；JS 测试改用 window.location 桩驱动页面模式。
+
 ## [6.14.4] - 2026-12-07
 
 ### Changed / 变更

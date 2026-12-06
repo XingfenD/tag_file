@@ -303,7 +303,7 @@ test('fallback polling tracks the shortest active interval across subscribe and 
 
 /* ── nav store: /api/meta 版本号 ── */
 test('nav store: label() renders versions fetched from /api/meta', async () => {
-  const { stores } = mountAlpine(['core/nav.js'], null, {
+  const { stores } = mountAlpine(['core/routes.js', 'core/nav.js'], null, {
     stubs: {
       API: {
         get: async (url) => url === '/api/meta'
@@ -318,7 +318,7 @@ test('nav store: label() renders versions fetched from /api/meta', async () => {
 });
 
 test('nav store: label() stays empty before meta arrives or on failure', async () => {
-  const { stores } = mountAlpine(['core/nav.js'], null, {
+  const { stores } = mountAlpine(['core/routes.js', 'core/nav.js'], null, {
     stubs: {
       API: { get: async () => { throw new Error('offline'); } },
       subscribeEvents: () => () => {},

@@ -5,8 +5,8 @@ function loadDetailPage(extra = {}) {
   const storage = {};
   const { obj, sandbox } = mountAlpine('pages/file/detail.js', 'fileDetailPage', {
     core: ['utils.js', 'ai.js', 'paged.js'],
-    args: [false],
     stubs: {
+      window: { location: { pathname: '/files/detail/x' }, addEventListener: () => {} },
       localStorage: {
         getItem: (k) => (k in storage ? storage[k] : null),
         setItem: (k, v) => { storage[k] = String(v); },
@@ -316,7 +316,7 @@ test('re-recognition clears the pending section optimistically', async () => {
   assert.equal(obj.detail.file.ai_status, 'running');
 });
 
-function loadFilePage() {
+function loadFilePage(pathname) {
   const sessionStorage = {
     store: {},
     getItem(k) { return Object.prototype.hasOwnProperty.call(this.store, k) ? this.store[k] : null; },
@@ -327,7 +327,7 @@ function loadFilePage() {
     core: ['utils.js', 'ai.js', 'paged.js', 'stores.js', 'api.js'],
     stubs: {
       sessionStorage,
-      window: { location: { pathname: '/files/detail/x' }, addEventListener: () => {} },
+      window: { location: { pathname: pathname || '/files/recommend' }, addEventListener: () => {} },
     },
   });
   return { factories, sessionStorage, sandbox };
@@ -335,8 +335,8 @@ function loadFilePage() {
 
 test('mounted instances own their mutable mixin defaults', () => {
   const { factories } = loadFilePage();
-  const a = factories.fileDetailPage(true);
-  const b = factories.fileDetailPage(true);
+  const a = factories.fileDetailPage();
+  const b = factories.fileDetailPage();
 
   // 共享的是模板对象本身：改一个实例的列表不能串到另一个实例。
   a.recSeen.push(1);
@@ -345,9 +345,9 @@ test('mounted instances own their mutable mixin defaults', () => {
   assert.deepEqual([...a.recSeen], [1], 'b 的已见记录改动了 a');
 });
 
-test('fileDetailPage(true) mounts the recommend mixin; (false) stays bare', () => {
+test('the recommend route mounts the mixin; the detail route stays bare', () => {
   const { factories } = loadFilePage();
-  const page = factories.fileDetailPage(true);
+  const page = factories.fileDetailPage();
   assert.equal(typeof page.nextFile, 'function');
   assert.equal(typeof page.doneAndNext, 'function');
   assert.equal(typeof page.pushSeen, 'function');
@@ -356,7 +356,7 @@ test('fileDetailPage(true) mounts the recommend mixin; (false) stays bare', () =
   page.pushSeen(7);
   page.pushSeen(8);
   assert.equal(page.recSeenCount, 2);
-  const bare = factories.fileDetailPage(false);
+  const bare = loadFilePage('/files/detail/x').factories.fileDetailPage();
   assert.equal(bare.nextFile, undefined);
   assert.equal(bare.recommend, false);
 });
@@ -374,11 +374,14 @@ test('fileDetailPage() infers recommend mode from the URL path', () => {
   const bare = withPath('/files/detail/x').fileDetailPage();
   assert.equal(bare.recommend, false);
   assert.equal(bare.nextFile, undefined);
+  // 组件签名只认路径：位置参数不参与模式判定。
+  const argless = withPath('/files/detail/x').fileDetailPage(true);
+  assert.equal(argless.recommend, false);
 });
 
 test('pushSeen caps at RECOMMEND_SEEN_CAP keeping the newest tail and persists', () => {
   const { factories, sessionStorage } = loadFilePage();
-  const page = factories.fileDetailPage(true);
+  const page = factories.fileDetailPage();
   page.recSeen = Array.from({ length: 500 }, (_, i) => i + 1);
   page.pushSeen(999);
   assert.equal(page.recSeen.length, 500);
@@ -389,7 +392,7 @@ test('pushSeen caps at RECOMMEND_SEEN_CAP keeping the newest tail and persists',
 
 test('readSeen falls back to [] on bad JSON and keeps only positive numbers', () => {
   const { factories, sessionStorage } = loadFilePage();
-  const page = factories.fileDetailPage(true);
+  const page = factories.fileDetailPage();
   sessionStorage.setItem('tagfile_recommend_seen', 'x{');
   assert.deepEqual(JSON.parse(JSON.stringify(page.readSeen())), []);
   sessionStorage.setItem('tagfile_recommend_seen', JSON.stringify([1, 'a', -2, 0, 3]));
