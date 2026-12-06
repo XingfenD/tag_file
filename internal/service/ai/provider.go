@@ -15,10 +15,6 @@ type EndpointConfig struct {
 	URL      string
 	Model    string
 	APIKey   string
-
-	// stage prefixes the empty-model error for the second pipeline stage,
-	// naming 整理端点; the vision stage leaves it empty.
-	stage string
 }
 
 // providerSpec is one provider's entry in the registry: the user-facing label
@@ -81,7 +77,7 @@ func providerLabel(provider string) string {
 // injected) is invoked.
 func checkEndpoint(e EndpointConfig) error {
 	if e.Model == "" {
-		return fmt.Errorf("未配置%s %s 模型名, 请先在配置页填写", e.stage, providerLabel(e.Provider))
+		return fmt.Errorf("未配置 %s 模型名, 请先在配置页填写", providerLabel(e.Provider))
 	}
 	return nil
 }

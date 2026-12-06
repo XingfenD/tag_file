@@ -115,13 +115,13 @@ type Settings struct {
 	MaxFrames     int
 }
 
-func (sc StageConfig) endpoint(stage string) EndpointConfig {
+func (sc StageConfig) endpoint() EndpointConfig {
 	provider := sc.Provider
 	if provider != ProviderOpenAI && provider != ProviderAnthropic {
 		provider = ProviderOllama
 	}
 	e := sc.pick()
-	return EndpointConfig{Provider: provider, URL: e.URL, Model: e.Model, APIKey: e.APIKey, stage: stage}
+	return EndpointConfig{Provider: provider, URL: e.URL, Model: e.Model, APIKey: e.APIKey}
 }
 
 func (sc StageConfig) pick() Endpoint {
@@ -135,12 +135,12 @@ func (sc StageConfig) pick() Endpoint {
 }
 
 func (s Settings) visionEndpoint() EndpointConfig {
-	return s.Vision.endpoint("")
+	return s.Vision.endpoint()
 }
 
 // The off guard lives at RefineEnabled/checkRefineModel, never here.
 func (s Settings) refineEndpoint() EndpointConfig {
-	return s.Refine.endpoint("整理端点的")
+	return s.Refine.endpoint()
 }
 
 // Settings reads one snapshot of the config table and never fails: a missing
@@ -149,38 +149,46 @@ func (s Settings) refineEndpoint() EndpointConfig {
 func (s *Service) Settings() Settings {
 	values := s.configValues()
 	return Settings{
-		Vision: StageConfig{
-			Provider: providerSetting(values),
-			Ollama:   Endpoint{URL: stringSetting(values, KeyOllamaURL, DefaultOllamaURL), Model: stringSetting(values, KeyOllamaModel, DefaultOllamaModel)},
-			OpenAI: Endpoint{
-				URL:    stringSetting(values, KeyOpenAIURL, DefaultOpenAIURL),
-				Model:  stringSetting(values, KeyOpenAIModel, DefaultOpenAIModel),
-				APIKey: stringSetting(values, KeyOpenAIAPIKey, DefaultOpenAIAPIKey),
-			},
-			Anthropic: Endpoint{
-				URL:    stringSetting(values, KeyAnthropicURL, DefaultAnthropicURL),
-				Model:  stringSetting(values, KeyAnthropicModel, DefaultAnthropicModel),
-				APIKey: stringSetting(values, KeyAnthropicAPIKey, DefaultAnthropicAPIKey),
-			},
-		},
-		Refine: StageConfig{
-			Provider: refineProviderSetting(values),
-			Ollama:   Endpoint{URL: stringSetting(values, KeyRefineOllamaURL, DefaultOllamaURL), Model: stringSetting(values, KeyRefineOllamaModel, DefaultOllamaModel)},
-			OpenAI: Endpoint{
-				URL:    stringSetting(values, KeyRefineOpenAIURL, DefaultOpenAIURL),
-				Model:  stringSetting(values, KeyRefineOpenAIModel, DefaultOpenAIModel),
-				APIKey: stringSetting(values, KeyRefineOpenAIAPIKey, DefaultOpenAIAPIKey),
-			},
-			Anthropic: Endpoint{
-				URL:    stringSetting(values, KeyRefineAnthropicURL, DefaultAnthropicURL),
-				Model:  stringSetting(values, KeyRefineAnthropicModel, DefaultAnthropicModel),
-				APIKey: stringSetting(values, KeyRefineAnthropicAPIKey, DefaultAnthropicAPIKey),
-			},
-		},
+		Vision: stageSettings(values, visionKeys,
+			enumSetting(values, KeyProvider, DefaultProvider, ProviderOllama, ProviderOpenAI, ProviderAnthropic)),
+		Refine: stageSettings(values, refineKeys,
+			enumSetting(values, KeyRefineProvider, DefaultRefineProvider, RefineOff, ProviderOllama, ProviderOpenAI, ProviderAnthropic)),
 
 		FrameInterval: shiftedIntSetting(values, KeyFrameInterval, defaultFrameInterval, FrameIntervalShift),
 		DiffThreshold: intSetting(values, KeyDiffThreshold, defaultDiffThreshold, MaxDiffThreshold),
 		MaxFrames:     intSetting(values, KeyMaxFrames, defaultMaxFrames, MaxFramesLimit),
+	}
+}
+
+// stageKeys names one pipeline stage's config keys.
+type stageKeys struct {
+	ollamaURL, ollamaModel       string
+	openaiURL, openaiModel       string
+	anthropicURL, anthropicModel string
+	openaiKey, anthropicKey      string
+}
+
+var (
+	visionKeys = stageKeys{KeyOllamaURL, KeyOllamaModel, KeyOpenAIURL, KeyOpenAIModel,
+		KeyAnthropicURL, KeyAnthropicModel, KeyOpenAIAPIKey, KeyAnthropicAPIKey}
+	refineKeys = stageKeys{KeyRefineOllamaURL, KeyRefineOllamaModel, KeyRefineOpenAIURL, KeyRefineOpenAIModel,
+		KeyRefineAnthropicURL, KeyRefineAnthropicModel, KeyRefineOpenAIAPIKey, KeyRefineAnthropicAPIKey}
+)
+
+func stageSettings(values map[string]string, keys stageKeys, provider string) StageConfig {
+	return StageConfig{
+		Provider: provider,
+		Ollama:   Endpoint{URL: stringSetting(values, keys.ollamaURL, DefaultOllamaURL), Model: stringSetting(values, keys.ollamaModel, DefaultOllamaModel)},
+		OpenAI: Endpoint{
+			URL:    stringSetting(values, keys.openaiURL, DefaultOpenAIURL),
+			Model:  stringSetting(values, keys.openaiModel, DefaultOpenAIModel),
+			APIKey: stringSetting(values, keys.openaiKey, DefaultOpenAIAPIKey),
+		},
+		Anthropic: Endpoint{
+			URL:    stringSetting(values, keys.anthropicURL, DefaultAnthropicURL),
+			Model:  stringSetting(values, keys.anthropicModel, DefaultAnthropicModel),
+			APIKey: stringSetting(values, keys.anthropicKey, DefaultAnthropicAPIKey),
+		},
 	}
 }
 
@@ -199,29 +207,17 @@ func (s *Service) configValues() map[string]string {
 	return values
 }
 
-// providerSetting reads ai_provider as a closed enum; an unknown value logs one
-// line and falls back to ollama rather than reaching the dispatch switch.
-func providerSetting(values map[string]string) string {
-	raw := stringSetting(values, KeyProvider, DefaultProvider)
-	switch raw {
-	case ProviderOllama, ProviderOpenAI, ProviderAnthropic:
-		return raw
+// enumSetting reads a closed enum: a value outside allowed logs one line and
+// falls back to def, so an invalid setting never reaches a dispatch switch.
+func enumSetting(values map[string]string, key, def string, allowed ...string) string {
+	raw := stringSetting(values, key, def)
+	for _, ok := range allowed {
+		if raw == ok {
+			return raw
+		}
 	}
-	log.Printf("[ai] config %s = %q, fallback to %s", KeyProvider, raw, DefaultProvider)
-	return DefaultProvider
-}
-
-// refineProviderSetting reads ai_refine_provider as a closed enum (Provider*
-// plus off); an invalid value logs one line and falls back to off, so it can
-// never enable stage two.
-func refineProviderSetting(values map[string]string) string {
-	raw := stringSetting(values, KeyRefineProvider, DefaultRefineProvider)
-	switch raw {
-	case RefineOff, ProviderOllama, ProviderOpenAI, ProviderAnthropic:
-		return raw
-	}
-	log.Printf("[ai] config %s = %q, fallback to %s", KeyRefineProvider, raw, DefaultRefineProvider)
-	return DefaultRefineProvider
+	log.Printf("[ai] config %s = %q, fallback to %s", key, raw, def)
+	return def
 }
 
 // RefineEnabled is the stage-two switch: a non-off provider means an endpoint

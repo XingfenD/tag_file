@@ -30,10 +30,6 @@ var ruleCheckers = {
   regex:        function (v, p) {
     try { new RegExp(v); return true; } catch (e) { return false; }
   },
-  pattern:      function (v, p) {
-    if (v === '') return true;
-    try { return new RegExp(p.pattern).test(v); } catch (e) { return true; }
-  },
   oneof:        function (v, p) {
     var opts = [];
     try { opts = JSON.parse(p.options || '[]'); } catch (e) { return true; }
@@ -241,11 +237,8 @@ document.addEventListener('alpine:init', function() {
         return r ? r.widget : '';
       },
 
-      /* 行控件：DynamicArray 的项共用同一组指令；后端约束把渲染/行为指令
-         限定在 Single，因此行内按类型回退：Int→number、String→input。 */
-      rowWidget: function(f, i) {
-        var w = this.widgetFromRules(f.rules);
-        if (w) return w;
+      /* 后端把 widget 指令限定在 Single，行内只按类型回退。 */
+      rowWidget: function(f) {
         if (f.value_type === 'Int') return 'number';
         return 'input';
       },
@@ -257,19 +250,13 @@ document.addEventListener('alpine:init', function() {
         return (isFinite(s) && s > 0) ? s : 0;
       },
 
-      /* 不用 findRule（首命中即停）：第一条 oneof 的 options 损坏时要继续
-         尝试后面的 oneof，逐条解析直到拿到合法数组。 */
       optionsOfRules: function(rules) {
-        for (var i = 0; i < rules.length; i++) {
-          var r = rules[i];
-          if (r.kind === 'oneof' && r.params && r.params.options) {
-            try {
-              var opts = JSON.parse(r.params.options);
-              if (Array.isArray(opts)) return opts;
-            } catch (e) { /* 损坏的 options 参数交给服务端兜底 */ }
-          }
-        }
-        return [];
+        var r = findRule(rules, 'oneof');
+        if (!r || !r.params || !r.params.options) return [];
+        try {
+          var opts = JSON.parse(r.params.options);
+          return Array.isArray(opts) ? opts : [];
+        } catch (e) { return []; }
       },
 
       isSecret: function(f) {
