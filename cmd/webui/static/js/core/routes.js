@@ -4,7 +4,6 @@
    Go 模板层零注入（路由须与 handlers.Pages 注册表一致，fe-check 校验）。
    ═══════════════════════════════════════════ */
 
-/* 导航项：route=入口路径，active=高亮 key，label/icon/hint 供侧边栏与命令面板。 */
 var TAGFILE_NAV_ITEMS = [
   { route: '/', active: 'home', label: '首页', icon: 'home', hint: '控制台' },
   { route: '/categories', active: 'categories', label: '分类管理', icon: 'layers', hint: '分类项' },
@@ -25,7 +24,6 @@ function navActiveForPath(pathname) {
   return '';
 }
 
-/* 命令面板入口：与侧边栏同一份清单，只换字段名。 */
 function navCommandItems() {
   return TAGFILE_NAV_ITEMS.map(function(it) {
     return { label: it.label, hint: it.hint, href: it.route };

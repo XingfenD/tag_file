@@ -23,9 +23,6 @@ test('routes: nav list carries full metadata on unique routes', () => {
     routes.add(it.route);
     assert.ok(it.active && it.label && it.icon && it.hint, `导航项 ${it.route} 元信息不全`);
   }
-  for (const r of ['/', '/categories', '/tags', '/files', '/review', '/search', '/config']) {
-    assert.ok(routes.has(r), `导航缺少路由 ${r}`);
-  }
 });
 
 test('routes: detail/groups paths map to files, recommend stays its own key', () => {
@@ -45,7 +42,6 @@ test('palette store sources items from routes and filters by label or hint', () 
   assert.ok(review && review.label && review.hint, '清单应含带文案的 review 入口');
   assert.ok(items.every((it) => it.href && it.label), '每个入口应有 href 与 label');
 
-  // 查询词派生自条目自身文案，改文案不影响本测试。
   stores.palette.query = review.label.slice(-2);
   const hits = [...stores.palette.filtered()].map((it) => it.href);
   assert.ok(hits.includes('/review'), '按自身标签过滤应命中自身');

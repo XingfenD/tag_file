@@ -174,4 +174,3 @@ func hasComponent(doc *html.Node, component string) bool {
 	}
 	return false
 }
-
