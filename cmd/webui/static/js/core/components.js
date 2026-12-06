@@ -125,7 +125,7 @@ document.addEventListener('alpine:init', function() {
 
   /* ── Inline Edit ──
      用法见 templates/partials/inline_edit.html（inlineEditCell partial，四处行内编辑单元格单源）。
-     裸写骨架：<span x-data="inlineEdit({ value: t.name, onSave: (v) => rename(v) })">
+     裸写骨架：<span x-data="inlineEdit({ value: () => t.name, onSave: (v) => rename(v) })">
        <input x-ref="input" x-model="value" class="inline-edit-input" :class="{editing: editing}"
               readonly="readonly" :readonly="!editing"
               @click="enter" @blur="editing && save()"
@@ -138,10 +138,16 @@ document.addEventListener('alpine:init', function() {
       value: '',
       original: '',
       editing: false,
-      error: false,
       init: function() {
-        this.value = cfg.value || '';
+        var self = this;
+        this.value = cfg.value ? cfg.value() : '';
         this.original = this.value;
+        /* 宿主数据变化（如详情页切换文件）同步进来；编辑中的本地输入不被打断。 */
+        this.effect(function() {
+          if (self.editing) return;
+          var v = cfg.value ? cfg.value() : '';
+          if (v !== self.value) { self.value = v; self.original = v; }
+        });
       },
       get display() {
         return this.value || (cfg.emptyText || '');
@@ -158,12 +164,6 @@ document.addEventListener('alpine:init', function() {
         if (!this.editing) return;
         var newVal = (this.$refs.input ? this.$refs.input.value : this.value).trim();
         if (newVal === this.original) { this.editing = false; return; }
-        if (cfg.validate && !cfg.validate(newVal)) {
-          this.error = true;
-          var self = this;
-          setTimeout(function() { self.error = false; }, 600);
-          return;
-        }
         this.editing = false;
         var self = this;
         // 编辑期间 x-model 持续把输入写进 value，回滚必须用 original（编辑前快照），不能用 save 时刻的 value
@@ -247,19 +247,7 @@ document.addEventListener('alpine:init', function() {
     };
   });
 
-  /* ── Config Group (collapsible settings block frame) ──
-     Usage:
-     <div class="card config-group" x-data="configGroup({ id: g.id })">
-       <div class="config-group-head" @click="toggle()">
-         <span class="config-group-arrow" x-html="collapsed ? iconHtml('chevron-right') : iconHtml('chevron-down')"></span>
-         ...
-       </div>
-       <div class="config-group-body" x-show="!collapsed"> ... </div>
-     </div>
-     The frame owns only its own collapsed state (default expanded, persisted in
-     the shared cfg.key map). Field rendering and group save/reset stay at the
-     usage site, so the block can be reused by any page that supplies them.
-  ── */
+  /* Config Group: owns only collapsed state persisted under cfg.key. */
   Alpine.data('configGroup', function(cfg) {
     cfg = cfg || {};
     var storageKey = cfg.key || 'tagfile_config_collapsed';
@@ -312,10 +300,8 @@ document.addEventListener('alpine:init', function() {
      onChange 把用户选择写回宿主；$dispatch('change') 供 @change 副作用（touch/nextFile）。
      键盘与 ARIA 走 combobox+listbox 的 activedescendant 模式：焦点始终在 trigger，
      ↑/↓/Home/End 移动 highlight，Enter/Space 选中，Esc/外点/Tab 关闭，单字符 type-ahead。
-     id 不能用 Alpine 的 $id：它每次绑定求值都换后缀，aria-controls/activedescendant
-     会指向不存在的节点；这里在工厂闭包里发一次序号，trigger 与选项共用同一套稳定 id。
-     search 构建器的 JS 字符串版（pages/search/main.js selectMenuHtml）是跨系统第二源，
-     改骨架必须同步。 */
+     id 在工厂闭包里分配固定序号，避免 Alpine $id 每次求值变化导致 ARIA 指针失配；
+     search 构建器经 partials/select_menu.html 的 selectMenuField 复用同一骨架。 */
   var selectMenuSeq = 0;
   Alpine.data('selectMenu', function(cfg) {
     cfg = cfg || {};
@@ -325,9 +311,9 @@ document.addEventListener('alpine:init', function() {
       open: false,
       highlight: -1,
       init: function() {
+        var self = this;
         this.value = this.readValue();
         if (typeof cfg.value === 'function') {
-          var self = this;
           Alpine.effect(function() { self.value = self.readValue(); });
         }
       },

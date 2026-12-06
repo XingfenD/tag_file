@@ -18,15 +18,9 @@
 
   .btn:hover { opacity: 0.9; }
 
-  .btn-primary {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: var(--accent);
-    box-shadow: var(--glow-md);
-  }
+  /* 配色语义与 decision-btn 对应变体单源声明（见下），此处只管各自盒模型与动效。 */
+  .btn-primary { box-shadow: var(--glow-md); }
   .btn-primary:hover {
-    background: var(--accent-dim);
-    border-color: var(--accent-dim);
     box-shadow: var(--glow-lg);
     transform: translateY(-1px);
   }
@@ -36,14 +30,9 @@
   }
 
   .btn-danger {
-    background: var(--danger);
-    color: var(--on-accent);
-    border-color: var(--danger);
     box-shadow: 0 4px 16px color-mix(in srgb, var(--danger) 20%, transparent);
   }
   .btn-danger:hover {
-    background: var(--danger-dim);
-    border-color: var(--danger-dim);
     box-shadow: 0 6px 24px color-mix(in srgb, var(--danger) 25%, transparent);
     transform: translateY(-1px);
   }
@@ -78,18 +67,9 @@
   .btn-sm { padding: 4px 12px; font-size: var(--text-sm); letter-spacing: 0.2px; }
   .btn-xs { padding: 2px 8px; font-size: var(--text-xs); letter-spacing: 0.1px; border-radius: var(--radius-sm); }
 
-  .btn-group {
-    display: inline-flex; border: 1px solid var(--glass-border);
-    border-radius: var(--radius); overflow: hidden;
-    backdrop-filter: blur(var(--glass-blur-sm));
-    -webkit-backdrop-filter: blur(var(--glass-blur-sm));
-  }
-  .btn-group .btn { border: none; border-radius: 0; border-right: 1px solid var(--border); }
-  .btn-group .btn:last-child { border-right: none; }
-  .btn-group .btn.active { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 
-  /* ── Decision buttons ──
-     确认/取消/拒绝/删除共用：Go 模板直接挂 class，动态行用 decisionButtonHtml()。 */
+
+  /* ── Decision buttons（确认/取消/拒绝/删除共用）── */
   .decision-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
   .decision-btn {
@@ -107,19 +87,26 @@
   .decision-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-glow); }
   .decision-btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; transform: none; }
 
-  .decision-btn--primary {
+  /* ── 两套按钮共享的语义配色单源；阴影/位移差异留在各自变体里 ── */
+  .btn-primary, .decision-btn--primary {
     background: var(--accent); border-color: var(--accent); color: var(--on-accent);
-    box-shadow: var(--glow-sm);
   }
-  .decision-btn--primary:hover:not(:disabled) {
-    background: var(--accent-dim); border-color: var(--accent-dim); box-shadow: var(--glow-md);
+  .btn-primary:hover, .decision-btn--primary:hover:not(:disabled) {
+    background: var(--accent-dim); border-color: var(--accent-dim);
   }
-  .decision-btn--danger {
+  .btn-danger, .decision-btn--danger {
     background: var(--danger); border-color: var(--danger); color: var(--on-accent);
+  }
+  .btn-danger:hover, .decision-btn--danger:hover:not(:disabled) {
+    background: var(--danger-dim); border-color: var(--danger-dim);
+  }
+
+  .decision-btn--primary { box-shadow: var(--glow-sm); }
+  .decision-btn--primary:hover:not(:disabled) { box-shadow: var(--glow-md); }
+  .decision-btn--danger {
     box-shadow: 0 4px 16px color-mix(in srgb, var(--danger) 20%, transparent);
   }
   .decision-btn--danger:hover:not(:disabled) {
-    background: var(--danger-dim); border-color: var(--danger-dim);
     box-shadow: 0 6px 24px color-mix(in srgb, var(--danger) 25%, transparent);
   }
   .decision-btn--neutral {

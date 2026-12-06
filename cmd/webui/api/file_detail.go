@@ -2,15 +2,13 @@ package api
 
 import (
 	"fmt"
-	"io"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
+	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
 	"github.com/gin-gonic/gin"
 )
@@ -39,6 +37,49 @@ type FileTagItem struct {
 	Category string `json:"category"`
 }
 
+// fileItemOf is the single mapping from a stored file to its wire shape.
+func fileItemOf(f model.File) FileItem {
+	return FileItem{
+		ID:      f.FileID,
+		Path:    f.FilePath,
+		Name:    f.FileName,
+		Size:    f.FileSize,
+		Type:    f.FileType,
+		TagCnt:  f.TagCnt,
+		TagDone: f.TagDone,
+	}
+}
+
+// fileTagItemsOf maps stored associations to their wire rows; tagPath comes
+// from the batch path lookup keyed by tag id.
+func fileTagItemsOf(fileTags []model.TagGroupTag, paths map[uint]string) []FileTagItem {
+	items := make([]FileTagItem, 0, len(fileTags))
+	for _, ft := range fileTags {
+		items = append(items, FileTagItem{
+			ID:       ft.ID,
+			TagID:    ft.Tag.TagID,
+			TagName:  ft.Tag.TagName,
+			TagPath:  paths[ft.Tag.TagID],
+			Value:    ft.TagValue,
+			Category: ft.Tag.Category.CategoryName,
+		})
+	}
+	return items
+}
+
+func groupItemsOf(groupsWithCounts []fileSvc.GroupWithCount) []GroupItem {
+	items := make([]GroupItem, 0, len(groupsWithCounts))
+	for _, gc := range groupsWithCounts {
+		items = append(items, GroupItem{
+			ID:        gc.Group.GroupID,
+			Name:      gc.Group.GroupName,
+			IsDefault: gc.Group.IsDefault,
+			TagCount:  gc.TagCount,
+		})
+	}
+	return items
+}
+
 // FileDetailData is the full detail response for a single file.
 // PendingSuggestions is always an array (empty when the file has none), so
 // the workbench can branch on length alone.
@@ -49,18 +90,7 @@ type FileDetailData struct {
 	Groups             []GroupItem        `json:"groups"`
 	Tags               []FileTagItem      `json:"tags"`
 	PendingSuggestions []AISuggestionItem `json:"pending_suggestions"`
-	Pagination         Pagination         `json:"pagination,omitempty"`
-}
-
-var playableVideoTypes = map[string]bool{
-	"video/mp4":  true,
-	"video/webm": true,
-	"video/ogg":  true,
-	"video/ogv":  true,
-}
-
-func isPlayableVideo(fileType string) bool {
-	return playableVideoTypes[fileType]
+	Pagination         Pagination         `json:"pagination"`
 }
 
 // maxRandomExclude bounds the already-shown id list a client may send.
@@ -87,10 +117,8 @@ func parseIDList(param string, max int) []uint {
 	return ids
 }
 
-// wildcardPathParam returns a gin wildcard path without the leading slash.
-// For /*path routes c.Param("path") includes a leading "/", while indexed file
-// paths are stored without one. It also preserves the URL-unescape behavior
-// used before the gin migration.
+// wildcardPathParam strips the leading "/" that gin wildcard params include
+// and URL-unescapes the relative file path for DB lookup.
 func wildcardPathParam(c *gin.Context) string {
 	raw := strings.TrimPrefix(c.Param("path"), "/")
 	if filePath, err := url.PathUnescape(raw); err == nil {
@@ -99,8 +127,7 @@ func wildcardPathParam(c *gin.Context) string {
 	return raw
 }
 
-// HandleFileRandom responds to GET /api/files/random?scope=todo&exclude=1,2,3.
-// Draws one indexed file for tagging, skipping the ids already shown.
+// HandleFileRandom 抽一个待打标文件（?scope=&exclude=），跳过已给过的 id。
 func (rt *Router) HandleFileRandom(c *gin.Context) {
 	pick, err := rt.FileSvc.RandomFile(c.Query("scope"), parseIDList(c.Query("exclude"), maxRandomExclude))
 	if err != nil {
@@ -114,23 +141,14 @@ func (rt *Router) HandleFileRandom(c *gin.Context) {
 
 	f := pick.File
 	respondOK(c, "ok", map[string]any{
-		"file": FileItem{
-			ID:      f.FileID,
-			Path:    f.FilePath,
-			Name:    f.FileName,
-			Size:    f.FileSize,
-			Type:    f.FileType,
-			TagCnt:  f.TagCnt,
-			TagDone: f.TagDone,
-		},
+		"file":       fileItemOf(*f),
 		"pool_total": pick.Total,
 		"remaining":  pick.Remaining,
 		"exhausted":  pick.Exhausted,
 	})
 }
 
-// HandleFileDetail responds to GET /api/files/detail/*path.
-// Returns full file detail including groups and tags.
+// HandleFileDetail returns the detail row with its groups and tags.
 func (rt *Router) HandleFileDetail(c *gin.Context) {
 	filePath := wildcardPathParam(c)
 	if filePath == "" {
@@ -138,9 +156,13 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		return
 	}
 
-	file, _, _, err := rt.FileSvc.GetFileInfo(filePath)
+	file, err := rt.FileSvc.FindByPath(filePath)
 	if err != nil {
 		respondServiceErr(c, err)
+		return
+	}
+	if file == nil {
+		respondNotFound(c, fmt.Sprintf("文件 '%s' 未注册", filePath))
 		return
 	}
 
@@ -150,33 +172,33 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	selectedGroupID, _ := optionalUintQuery(c, "group_id")
+	selectedGroupID, ok := optionalUintQuery(c, "group_id")
+	if !ok {
+		respondErr(c, "无效的标签组 ID")
+		return
+	}
 	if selectedGroupID == 0 && len(groupsWithCounts) > 0 {
 		selectedGroupID = groupsWithCounts[0].Group.GroupID
 	}
 
-	page := 1
-	if raw := c.Query("page"); raw != "" {
-		n, convErr := strconv.Atoi(raw)
-		if convErr != nil || n < 1 {
-			respondErr(c, "无效的页码")
-			return
-		}
-		page = n
-	}
-	pageSize := 10
+	page := parsePage(c)
+	const pageSize = 10
 
-	// File tags for selected group
+	// File tags for selected group; without a group the page is empty but the
+	// pagination envelope stays in the response.
 	var fileTags []model.TagGroupTag
-	var ftTotal int64
+	var pg Pagination
 	if selectedGroupID > 0 {
-		fileTags, ftTotal, err = rt.FileSvc.ListFileTagsByGroup(filePath, selectedGroupID, (page-1)*pageSize, pageSize)
+		fileTags, pg, err = loadPaged(page, pageSize, func(offset, limit int) ([]model.TagGroupTag, int64, error) {
+			return rt.FileSvc.ListFileTagsByGroup(filePath, selectedGroupID, offset, limit)
+		})
 		if err != nil {
 			respondServiceErr(c, err)
 			return
 		}
+	} else {
+		pg = computePagination(0, page, pageSize)
 	}
-	pg := computePagination(ftTotal, page, pageSize)
 
 	fileTagIDs := make([]uint, 0, len(fileTags))
 	for _, ft := range fileTags {
@@ -184,32 +206,11 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	}
 	paths := rt.TagSvc.TagPathsByIDs(fileTagIDs)
 
-	tagItems := make([]FileTagItem, 0, len(fileTags))
-	for _, ft := range fileTags {
-		tagPath := paths[ft.Tag.TagID]
-		tagItems = append(tagItems, FileTagItem{
-			ID:       ft.ID,
-			TagID:    ft.Tag.TagID,
-			TagName:  ft.Tag.TagName,
-			TagPath:  tagPath,
-			Value:    ft.TagValue,
-			Category: ft.Tag.Category.CategoryName,
-		})
-	}
-
-	// Group items with tag counts
-	groupItems := make([]GroupItem, 0, len(groupsWithCounts))
-	for _, gc := range groupsWithCounts {
-		groupItems = append(groupItems, GroupItem{
-			ID:        gc.Group.GroupID,
-			Name:      gc.Group.GroupName,
-			IsDefault: gc.Group.IsDefault,
-			TagCount:  gc.TagCount,
-		})
-	}
+	tagItems := fileTagItemsOf(fileTags, paths)
+	groupItems := groupItemsOf(groupsWithCounts)
 
 	mediaType := mediamime.MediaKind(file.FileType)
-	videoPlayable := isPlayableVideo(file.FileType)
+	videoPlayable := mediamime.IsPlayableVideo(file.FileType)
 
 	aiStatus, err := rt.AISvc.FileStatuses([]uint{file.FileID})
 	if err != nil {
@@ -229,17 +230,10 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		return
 	}
 
+	fileItem := fileItemOf(*file)
+	fileItem.AIStatus = aiStatus[file.FileID]
 	detail := FileDetailData{
-		File: FileItem{
-			ID:       file.FileID,
-			Path:     file.FilePath,
-			Name:     file.FileName,
-			Size:     file.FileSize,
-			Type:     file.FileType,
-			TagCnt:   file.TagCnt,
-			TagDone:  file.TagDone,
-			AIStatus: aiStatus[file.FileID],
-		},
+		File:               fileItem,
 		MediaType:          mediaType,
 		VideoPlayable:      videoPlayable,
 		Groups:             groupItems,
@@ -251,8 +245,6 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"detail": detail})
 }
 
-// HandleFileRaw responds to GET /api/files/raw/:id.
-// Serves the file content.
 func (rt *Router) HandleFileRaw(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的文件ID")
 	if !ok {
@@ -260,19 +252,17 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 	}
 
 	f, err := rt.FileSvc.FindByID(id)
-	if err != nil || f == nil {
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
+	if f == nil {
 		respondNotFound(c, "文件不存在")
 		return
 	}
-	raw := f.FilePath
-	if !filepath.IsAbs(raw) {
-		raw = filepath.Join(rt.FileSvc.WorkspaceRoot(), raw)
-	}
-	c.File(raw)
+	c.File(rt.FileSvc.ResolveAbsPath(f.FilePath))
 }
 
-// HandleScanFiles responds to POST /api/files/scan.
-// Scans the given directory for new files.
 func (rt *Router) HandleScanFiles(c *gin.Context) {
 	dir := c.PostForm("dir")
 	if dir == "" {
@@ -287,31 +277,12 @@ func (rt *Router) HandleScanFiles(c *gin.Context) {
 	respondOK(c, msg)
 }
 
-// HandleImportFile responds to POST /api/files/import.
-// Accepts a file upload or a path string.
+// HandleImportFile accepts a multipart upload or a workspace-relative path string.
 func (rt *Router) HandleImportFile(c *gin.Context) {
 	upload, header, upErr := c.Request.FormFile("file")
 	if upErr == nil {
 		defer upload.Close()
-		// The upload is staged in the workspace, never in the process directory:
-		// everything downstream (index, preview, export) resolves against it.
-		dest := filepath.Join(rt.FileSvc.WorkspaceRoot(), filepath.Base(header.Filename))
-		dst, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-		if err != nil {
-			if os.IsExist(err) {
-				respondConflict(c, "目标文件已存在: "+filepath.Base(header.Filename))
-				return
-			}
-			respondInternalErr(c, "创建文件失败: "+err.Error())
-			return
-		}
-		defer dst.Close()
-		if _, err := io.Copy(dst, upload); err != nil {
-			os.Remove(dest)
-			respondInternalErr(c, "写入文件失败: "+err.Error())
-			return
-		}
-		file, err := rt.FileSvc.ImportFile(dest)
+		file, err := rt.FileSvc.ImportUploaded(header.Filename, upload)
 		if err != nil {
 			respondServiceErr(c, err)
 			return
@@ -333,8 +304,7 @@ func (rt *Router) HandleImportFile(c *gin.Context) {
 	respondOK(c, "文件 «"+file.FileName+"» 已导入")
 }
 
-// HandleFileDone responds to POST /api/files/done.
-// Marks a file as tagging-done (or unmarks it when done=false).
+// HandleFileDone sets or clears tag_done (done=false).
 func (rt *Router) HandleFileDone(c *gin.Context) {
 	filePath := c.PostForm("file_path")
 	if filePath == "" {
@@ -353,8 +323,7 @@ func (rt *Router) HandleFileDone(c *gin.Context) {
 	}
 }
 
-// HandleRenameFile responds to PUT /api/files/rename.
-// Renames a file on disk and updates the index.
+// HandleRenameFile renames on disk and updates the index.
 func (rt *Router) HandleRenameFile(c *gin.Context) {
 	filePath := c.PostForm("file_path")
 	newName := c.PostForm("new_name")

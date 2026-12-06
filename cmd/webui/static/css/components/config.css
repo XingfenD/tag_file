@@ -62,8 +62,8 @@
        内壳 config-group-inner 承担 overflow 裁剪。border-top 留在外层
        （收拢后仅剩 1px 线，由 opacity 一起隐去），内壳的 padding-top
        必须同步过渡归零——border-box 的项会被 padding 夹住，14px 的
-       静态内边距会让收起态留下 15px 幽灵高度。reduced-motion 下整段
-       过渡关闭（见文件尾）。 */
+       静态内边距会让收起态留下 15px 幽灵高度。reduced-motion 的全局覆盖
+       在 core/animations.css。 */
     display: grid;
     grid-template-rows: 1fr;
     margin-top: 10px;
@@ -114,16 +114,10 @@
   .config-field-control input[type="text"],
   .config-field-control input[type="password"],
   .config-field-control input[type="number"],
-  .config-field-control textarea,
   .config-field-control .select-menu {
     width: 100%;
   }
-  .config-field-control input[type="checkbox"] {
-    /* 尺寸/指针样式已入 forms.css 全局规则；这里只留控制列的对位 margin */
-    margin-top: 8px;
-  }
   .config-field-invalid input,
-  .config-field-invalid textarea,
   .config-field-invalid .select-menu-trigger {
     border-color: var(--danger) !important;
   }
@@ -147,16 +141,6 @@
     margin-top: 14px;
   }
   .config-group-block-hint { font-size: var(--text-sm); color: var(--danger); }
-
-  @media (max-width: 720px) {
-    .config-field { grid-template-columns: 1fr; }
-  }
-
-  /* 语言约定（同 animations.css）：reduced-motion 下过渡整体关闭，
-     槽/分组的显隐瞬时完成——收起态本身由 is-collapsed 维持，与动画无关。 */
-  @media (prefers-reduced-motion: reduce) {
-    .config-field-slot, .config-group-body { transition: none; }
-  }
 
   /* ── 配置目录侧栏 ──
      左目录右卡片的两栏布局：左栏（筛选框 + 目录卡片）sticky 悬在滚动视口里
@@ -197,27 +181,17 @@
     padding: 12px 8px;
     overflow-y: auto;
   }
-  .config-nav { display: flex; flex-direction: column; gap: 2px; }
-  .config-nav-item {
-    display: flex; align-items: center; gap: 8px;
-    padding: 7px 12px; border-radius: var(--radius-sm);
-    color: var(--ink); text-decoration: none;
-    font-size: var(--text-md);
-    transition: background var(--transition-fast), color var(--transition-fast);
-  }
-  .config-nav-item:hover { background: var(--accent-bg); }
-  .config-nav-item.active {
-    background: var(--accent-bg);
-    color: var(--accent);
-    font-weight: 500;
-    box-shadow: inset 0 0 0 1px var(--accent-glow);
-  }
-  .config-nav-item .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 配置目录复用 section-nav 体系（layout.css）；差异只有行内子元素排布，
+     以及侧栏自带 padding 后列表不再需要内缩。 */
+  .config-layout .section-nav-list { padding: 0; }
+  .config-layout .section-nav-item { display: flex; align-items: center; gap: 8px; }
+  .config-layout .section-nav-item .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .config-group { scroll-margin-top: var(--section-scroll-margin); }
+  /* split-layout 堆叠与 dir-resize 隐藏由 layout.css 的窄屏块负责；
+     这里只留 config 特有的两处。 */
   @media (max-width: 768px) {
-    .config-layout { flex-direction: column; align-items: stretch; }
+    .config-field { grid-template-columns: 1fr; }
     .config-layout .config-rail { position: static; width: auto; max-height: none; }
     .config-layout .dir-sidebar { display: none; }
-    .config-layout .dir-resize { display: none; }
   }
 }

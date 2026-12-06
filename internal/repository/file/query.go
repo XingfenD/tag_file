@@ -2,8 +2,11 @@ package file
 
 import (
 	"errors"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -28,6 +31,12 @@ func (op *FindOperation) ByPath(path string) *FindOperation {
 }
 
 func (op *FindOperation) Exec() (*model.File, error) {
+	if op.id == nil && op.path == nil {
+		return nil, errors.New("Find: ID 或路径未设置")
+	}
+	if op.id != nil && op.path != nil {
+		return nil, errors.New("Find: ID 与路径不能同时设置")
+	}
 	q := op.repo.db
 	if op.id != nil {
 		var file model.File
@@ -62,23 +71,6 @@ type ListOperation struct {
 	limit  int
 }
 
-// ListByDir returns files in a specific directory (direct children only).
-func (r *Repository) ListByDir(dir string) ([]model.File, error) {
-	var files []model.File
-	if dir == "." || dir == "" {
-		err := r.db.Where("file_path NOT LIKE ?", "%/%").
-			Order("file_path").Find(&files).Error
-		return files, err
-	}
-	prefix := dir
-	if len(prefix) > 0 && prefix[len(prefix)-1] != '/' {
-		prefix += "/"
-	}
-	err := r.db.Where("file_path LIKE ? AND file_path NOT LIKE ?", prefix+"%", prefix+"%/%").
-		Order("file_path").Find(&files).Error
-	return files, err
-}
-
 func (r *Repository) List() *ListOperation {
 	return &ListOperation{repo: r}
 }
@@ -94,15 +86,8 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 }
 
 func (op *ListOperation) Exec() ([]model.File, int64, error) {
-	var total int64
-	op.repo.db.Model(&model.File{}).Count(&total)
-	var files []model.File
-	q := op.repo.db.Order("file_path")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	err := q.Find(&files).Error
-	return files, total, err
+	return sharedrepo.Page[model.File](
+		op.repo.db.Model(&model.File{}), op.repo.db, "file_path", op.offset, op.limit)
 }
 
 type SearchOperation struct {
@@ -133,15 +118,11 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 
 func (op *SearchOperation) Exec() ([]model.File, int64, error) {
 	pattern := "%" + op.keyword + "%"
-	var total int64
-	op.repo.db.Model(&model.File{}).Where("file_name LIKE ? OR file_path LIKE ?", pattern, pattern).Count(&total)
-	var files []model.File
-	q := op.repo.db.Where("file_name LIKE ? OR file_path LIKE ?", pattern, pattern).Order("file_path")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	err := q.Find(&files).Error
-	return files, total, err
+	like := "file_name LIKE ? OR file_path LIKE ?"
+	return sharedrepo.Page[model.File](
+		op.repo.db.Model(&model.File{}).Where(like, pattern, pattern),
+		op.repo.db.Where(like, pattern, pattern),
+		"file_path", op.offset, op.limit)
 }
 
 // RandomPool describes the candidate set a random pick was drawn from.
@@ -204,10 +185,18 @@ func (op *RandomOperation) Exec() (*model.File, *RandomPool, error) {
 	}
 
 	var file model.File
-	err := q.Order("RANDOM()").Take(&file).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	var err error
+	if pool.Remaining == 0 {
+		// Nothing survives the exclusion: draw from the whole scope directly
+		// instead of paying for a query that cannot match.
 		pool.Exhausted = pool.Total > 0
 		err = op.base().Order("RANDOM()").Take(&file).Error
+	} else {
+		err = q.Order("RANDOM()").Take(&file).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			pool.Exhausted = pool.Total > 0
+			err = op.base().Order("RANDOM()").Take(&file).Error
+		}
 	}
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, &pool, nil
@@ -244,7 +233,7 @@ func (r *Repository) CountFiles() (total, done int64, err error) {
 	return row.Total, row.Done, err
 }
 
-// FindIDsByPaths resolves a batch of paths to their file ids in one query.
+// FindIDsByPaths resolves a batch of paths to their file ids in chunks of 500.
 // Paths that are not indexed simply do not appear in the result.
 func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {
 	index := make(map[string]uint, len(paths))
@@ -274,18 +263,43 @@ func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {
 	return index, nil
 }
 
-// FindPathsUnder lists the files under prefix (workspace-relative, trailing
-// slash: "" is the workspace root) in one query. recursive=false keeps the
-// direct children only. The comparison goes through substr/instr rather than
-// LIKE so a directory name containing % or _ stays exact.
-func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File, error) {
-	q := r.db.Model(&model.File{}).
-		Select("file_id, file_path").
-		Where("substr(file_path, 1, ?) = ?", len(prefix), prefix)
-	if !recursive {
-		q = q.Where("instr(substr(file_path, ?), '/') = 0", len(prefix)+1)
+// underFilter narrows to paths inside prefix (workspace-relative, trailing
+// slash: "" is the workspace root); recursive=false keeps direct children
+// only. The range comparison stays byte-exact, so a directory name containing
+// % or _ needs no escaping.
+func (r *Repository) underFilter(q *gorm.DB, prefix string, recursive bool) *gorm.DB {
+	if prefix != "" && !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
 	}
+	if prefix != "" {
+		// Half-open range [prefix, upper): every path that starts with the
+		// slash-terminated prefix sorts inside it, and nothing else does.
+		// Bumping the trailing '/' to '0' keeps the bound byte-exact.
+		upper := prefix[:len(prefix)-1] + string(prefix[len(prefix)-1]+1)
+		q = q.Where("file_path >= ? AND file_path < ?", prefix, upper)
+	}
+	if !recursive {
+		// substr counts characters, so the prefix length handed to it is its
+		// rune count; a byte length breaks every non-ASCII directory name.
+		q = q.Where("instr(substr(file_path, ?), '/') = 0", utf8.RuneCountInString(prefix)+1)
+	}
+	return q
+}
+
+// FindPathsUnder lists the files under one directory, narrowed to the id and
+// path columns callers of a directory listing read.
+func (r *Repository) FindPathsUnder(prefix string, recursive bool) ([]model.File, error) {
+	q := r.underFilter(r.db.Model(&model.File{}), prefix, recursive).Select("file_id, file_path")
 	var files []model.File
 	err := q.Order("file_path").Find(&files).Error
+	return files, err
+}
+
+// FindFilesUnder lists full rows under one directory, for callers that render
+// size, type or tag state alongside the path.
+func (r *Repository) FindFilesUnder(prefix string, recursive bool) ([]model.File, error) {
+	var files []model.File
+	err := r.underFilter(r.db.Model(&model.File{}), prefix, recursive).
+		Order("file_path").Find(&files).Error
 	return files, err
 }

@@ -1,7 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { mountAlpine } from './helpers.mjs';
-
 function mount() {
   return mountAlpine('pages/config/main.js', 'configPage').obj;
 }
@@ -11,8 +10,7 @@ function mount() {
 function aiBoxes() {
   const box = (key, extra = {}) => ({
     key, label: key, description: '', value_type: 'String', container: 'Single',
-    default: '', unit: '', show_if: null, rules: [], positional_rules: [],
-    container_rules: [], value: '', has_value: false, invalid: false,
+    default: '', unit: '', show_if: null, rules: [], value: '', has_value: false, invalid: false,
     invalid_reason: '', required: false, ...extra,
   });
   const cond = (key, equals, extra = {}) =>
@@ -96,4 +94,20 @@ test('unconditional-only blocks keep one entry per field', () => {
   const layout = m.buildLayout(boxes);
   assert.equal(layout.length, 2);
   assert.ok(layout.every((e) => !e.conditional && e.fields.length === 1));
+});
+test('dynamic array rows use the shared rules for local validation', () => {
+  const m = mount();
+  const f = m.buildField({
+    key: 'scan_exclude', label: '', description: '', value_type: 'String',
+    container: 'DynamicArray', default: '[]', unit: '', show_if: null,
+    rules: [{ kind: 'regex', role: 'validate', params: {}, message: '不是合法的正则表达式' }],
+    value: '["(", "ok"]', has_value: false, invalid: false, invalid_reason: '', required: false,
+  });
+
+  assert.equal(f.widget, 'rows');
+  // 校验消息来自规则本身，并点名出错的那一行。
+  const message = m.fieldError(f);
+  assert.ok(message.includes('不是合法的正则表达式'), `fieldError = ${message}`);
+  assert.match(message, /1/, 'error must name the offending row');
+  assert.equal(m.rowInvalid(f, 1), false);
 });

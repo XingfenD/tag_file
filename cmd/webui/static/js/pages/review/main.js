@@ -15,7 +15,7 @@ document.addEventListener('alpine:init', function() {
     },
     suggestions: {
       fetch: function(s) {
-        var url = '/api/ai/suggestions?group_by=file&page=' + s.sugPage;
+        var url = '/api/ai/suggestions?page=' + s.sugPage;
         if (s.sugFilter === 'reuse' || s.sugFilter === 'new') url += '&match=' + s.sugFilter;
         return API.get(url);
       },
@@ -70,6 +70,7 @@ document.addEventListener('alpine:init', function() {
       /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
       sugFilter: 'all',
       lastToggledId: 0,
+      shiftHeld: false,
 
       /* ── Lifecycle ── */
       init: function() {
@@ -214,14 +215,6 @@ document.addEventListener('alpine:init', function() {
         return meta ? meta.label : (status || '—');
       },
 
-      thumbIcon: function(name) {
-        return iconForName(name);
-      },
-
-      isImageThumb: function(id, name) {
-        return !!id && iconForName(name) === 'image';
-      },
-
       showTaskError: function(t) {
         Modal.show({
           title: '任务 #' + t.task_id + ' · ' + this.taskStatusLabel(t.status),
@@ -350,6 +343,7 @@ document.addEventListener('alpine:init', function() {
           sel.toggle.call(this, id, checked);
         }
         this.lastToggledId = id;
+        this.shiftHeld = false;
       },
 
       toggleAll: function(checked) { sel.toggleAll.call(this, this.sugIds(), checked); },
@@ -358,20 +352,9 @@ document.addEventListener('alpine:init', function() {
       submitReview: async function(ids, kind, opts) {
         opts = opts || {};
         if (!ids || ids.length === 0) return;
-        var approve = kind === 'approve';
-        var params = new URLSearchParams();
-        ids.forEach(function(id) { params.append('ids', id); });
         this.busy = true;
         try {
-          var d = await API.post('/api/ai/suggestions/' + (approve ? 'approve' : 'reject'), params);
-          var okFallback = approve
-            ? '已通过 ' + (d.approved || ids.length) + ' 条建议'
-            : '已拒绝 ' + (d.rejected || ids.length) + ' 条建议';
-          var failFallback = opts.batch
-            ? (approve ? '批量通过失败' : '批量拒绝失败')
-            : (approve ? '通过失败' : '拒绝失败');
-          if (!reportResult(d, okFallback, failFallback)) return;
-          reportAiFailures(d.failures || []);
+          if (!await submitAiReview(ids, kind, { batch: opts.batch })) return;
           if (opts.clearSelection) this.selected = [];
           this.refresh();
         } catch (err) {

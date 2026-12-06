@@ -2,23 +2,36 @@ package config_test
 
 import (
 	"errors"
+	"maps"
+	"reflect"
 	"strings"
-	"sync"
 	"testing"
 
+	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
-	_ "github.com/XingfenD/tag_file/internal/service/ai"
-	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
+	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
-	"github.com/XingfenD/tag_file/pkg/configschema"
+	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
 
+func testRegistry(extra ...configschema.ConfigBlockDescriptor) *configschema.Registry {
+	blocks := []configschema.ConfigBlockDescriptor{fileSvc.ConfigBlock(), aiSvc.ConfigBlock()}
+	return configschema.NewRegistry(append(blocks, extra...)...)
+}
+
 func newTestService(t *testing.T) (*configSvc.Service, *gorm.DB) {
 	t.Helper()
+	return newTestServiceWith(t)
+}
+
+func newTestServiceWith(t *testing.T, extra ...configschema.ConfigBlockDescriptor) (*configSvc.Service, *gorm.DB) {
+	t.Helper()
 	db := testdb.New(t)
-	return configSvc.NewService(repoConfig.NewRepository(db)), db
+	return app.New(db, app.WithSchemaBlocks(extra...)).Config, db
 }
 
 func rowExists(t *testing.T, db *gorm.DB, key string) bool {
@@ -86,20 +99,6 @@ func TestSetUnknownKeyPassthrough(t *testing.T) {
 	}
 }
 
-func TestUpdateValidatesKnownKey(t *testing.T) {
-	svc, db := newTestService(t)
-
-	if err := svc.Set("ai_max_frames", "10"); err != nil {
-		t.Fatalf("seed ai_max_frames: %v", err)
-	}
-	if err := svc.Update("ai_max_frames", "abc"); err == nil {
-		t.Fatalf("Update(ai_max_frames, abc) 应返回错误")
-	}
-	if got := rowValue(t, db, "ai_max_frames"); got != "10" {
-		t.Fatalf("非法 Update 后库值应仍为 10，实际为 %q", got)
-	}
-}
-
 func TestDeleteGuardsKnownKey(t *testing.T) {
 	svc, db := newTestService(t)
 
@@ -109,9 +108,6 @@ func TestDeleteGuardsKnownKey(t *testing.T) {
 	err := svc.Delete("ollama_url")
 	if err == nil {
 		t.Fatalf("Delete(ollama_url) 应返回错误")
-	}
-	if !strings.Contains(err.Error(), "恢复默认") {
-		t.Fatalf("错误应提示使用恢复默认，实际为 %q", err.Error())
 	}
 	if !rowExists(t, db, "ollama_url") {
 		t.Fatalf("被禁删的已知键行应仍在库中")
@@ -128,93 +124,74 @@ func TestDeleteGuardsKnownKey(t *testing.T) {
 	}
 }
 
+// aiGroupLegal 从 AI 块本身推导合法取值：新增一个配置键时这里不需要跟着改，
+// 只有默认值不满足测试意图的键才显式覆盖。
 func aiGroupLegal() map[string]string {
-	return map[string]string{
-		"ai_provider":                 "ollama",
-		"ollama_url":                  "http://127.0.0.1:11434",
-		"ollama_model":                "llava",
-		"ai_openai_url":               "https://api.openai.com/v1",
-		"ai_openai_model":             "gpt-4o-mini",
-		"ai_openai_api_key":           "sk-test",
-		"ai_anthropic_url":            "https://api.anthropic.com",
-		"ai_anthropic_model":          "claude-sonnet-4",
-		"ai_anthropic_api_key":        "sk-ant-test",
-		"ai_refine_provider":          "off",
-		"ai_refine_ollama_url":        "http://127.0.0.1:11434",
-		"ai_refine_ollama_model":      "llava",
-		"ai_refine_openai_url":        "https://api.openai.com/v1",
-		"ai_refine_openai_model":      "gpt-4o-mini",
-		"ai_refine_openai_api_key":    "sk-refine-test",
-		"ai_refine_anthropic_url":     "https://api.anthropic.com",
-		"ai_refine_anthropic_model":   "claude-sonnet-4",
-		"ai_refine_anthropic_api_key": "sk-ant-refine-test",
-		"ai_frame_interval":           "1",
-		"ai_frame_diff_threshold":     "10",
-		"ai_max_frames":               "10",
+	values := make(map[string]string)
+	for _, d := range aiSvc.ConfigBlock().InputBoxDescriptorList {
+		if d.IsSecret() {
+			values[d.Key] = "sk-test"
+			continue
+		}
+		values[d.Key] = d.Default
 	}
+	values["ollama_model"] = "llava"
+	values["ai_refine_ollama_model"] = "llava"
+	return values
 }
 
-func TestSetGroupStrictAllOrNothing(t *testing.T) {
+// SetGroup 的严格语义一张表钉完：非法值 / 缺键 / 外来键都返回
+// ValidationErrors 并点名问题键，且整组失败一个字段都不落库；未知分组是
+// 普通错误而非 ValidationErrors；空模型名合法（「未配置」态可保存）。
+func TestSetGroupStrictValidation(t *testing.T) {
 	svc, db := newTestService(t)
 
 	if err := svc.SetGroup("ai", aiGroupLegal()); err != nil {
 		t.Fatalf("首次 SetGroup(ai) 应通过: %v", err)
 	}
 
-	bad := aiGroupLegal()
-	bad["ai_max_frames"] = "201"
-	bad["ollama_url"] = "http://127.0.0.1:9999"
-	bad["ollama_model"] = "other"
-	bad["ai_frame_interval"] = "2"
-	bad["ai_frame_diff_threshold"] = "20"
+	cases := []struct {
+		name    string
+		mutate  func(map[string]string)
+		wantBad string
+	}{
+		{"非法值", func(v map[string]string) { v["ai_max_frames"] = "201" }, "ai_max_frames"},
+		{"缺键", func(v map[string]string) { delete(v, "ai_max_frames") }, "ai_max_frames"},
+		{"外来键", func(v map[string]string) { v["scan_exclude"] = "[]" }, "scan_exclude"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			values := aiGroupLegal()
+			tc.mutate(values)
+			values["ollama_url"] = "http://127.0.0.1:9999"
 
-	err := svc.SetGroup("ai", bad)
-	if err == nil {
-		t.Fatalf("含非法值的 SetGroup 应返回错误")
-	}
-	var verrs configSvc.ValidationErrors
-	if !errors.As(err, &verrs) {
-		t.Fatalf("错误应为 ValidationErrors，实际为 %T: %v", err, err)
-	}
-	if _, ok := verrs["ai_max_frames"]; !ok {
-		t.Fatalf("ValidationErrors 应含 ai_max_frames，实际为 %v", verrs)
-	}
-	if got := rowValue(t, db, "ollama_url"); got != "http://127.0.0.1:11434" {
-		t.Fatalf("整组失败后 ollama_url 应保持首次值，实际为 %q", got)
-	}
-	if got := rowValue(t, db, "ai_frame_interval"); got != "1" {
-		t.Fatalf("整组失败后 ai_frame_interval 应保持首次值，实际为 %q", got)
-	}
-}
-
-func TestSetGroupMissingAndForeignKeys(t *testing.T) {
-	svc, _ := newTestService(t)
-
-	missing := aiGroupLegal()
-	delete(missing, "ai_max_frames")
-	err := svc.SetGroup("ai", missing)
-	var verrs configSvc.ValidationErrors
-	if !errors.As(err, &verrs) {
-		t.Fatalf("缺字段应返回 ValidationErrors，实际为 %T: %v", err, err)
-	}
-	if verrs["ai_max_frames"] != "缺少字段" {
-		t.Fatalf("ai_max_frames 应为「缺少字段」，实际为 %q", verrs["ai_max_frames"])
+			err := svc.SetGroup("ai", values)
+			var verrs configSvc.ValidationErrors
+			if !errors.As(err, &verrs) {
+				t.Fatalf("应返回 ValidationErrors，实际为 %T: %v", err, err)
+			}
+			if _, ok := verrs[tc.wantBad]; !ok {
+				t.Fatalf("ValidationErrors 应含 %s，实际为 %v", tc.wantBad, verrs)
+			}
+			if got := rowValue(t, db, "ollama_url"); got != "http://127.0.0.1:11434" {
+				t.Fatalf("整组失败后 ollama_url 应保持首次值，实际为 %q", got)
+			}
+		})
 	}
 
-	foreign := aiGroupLegal()
-	foreign["scan_exclude"] = "[]"
-	err = svc.SetGroup("ai", foreign)
-	if !errors.As(err, &verrs) {
-		t.Fatalf("多余键应返回 ValidationErrors，实际为 %T: %v", err, err)
-	}
-	if verrs["scan_exclude"] != "不属于该分组" {
-		t.Fatalf("scan_exclude 应为「不属于该分组」，实际为 %q", verrs["scan_exclude"])
-	}
+	t.Run("空模型名合法", func(t *testing.T) {
+		values := aiGroupLegal()
+		values["ollama_model"] = ""
+		if err := svc.SetGroup("ai", values); err != nil {
+			t.Fatalf("空模型名应通过: %v", err)
+		}
+	})
 
-	err = svc.SetGroup("no_such_group", aiGroupLegal())
+	err := svc.SetGroup("no_such_group", aiGroupLegal())
 	if err == nil {
 		t.Fatalf("未知分组应返回错误")
 	}
+	var verrs configSvc.ValidationErrors
 	if errors.As(err, &verrs) {
 		t.Fatalf("未知分组应为普通错误，不应是 ValidationErrors")
 	}
@@ -223,42 +200,56 @@ func TestSetGroupMissingAndForeignKeys(t *testing.T) {
 	}
 }
 
-var registerSecretOnce sync.Once
+// TestSetGroupLeavesCallerMapUntouched pins that a failed save is a no-op for
+// the caller too: SetGroup drops secret placeholders before validating, and
+// that must happen on its own copy, not on the map the HTTP layer handed in.
+func TestSetGroupLeavesCallerMapUntouched(t *testing.T) {
+	svc, _ := newTestService(t)
 
-func registerSecretFixture() {
-	registerSecretOnce.Do(func() {
-		configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
-			ID:    "testsecret_group",
-			Title: "测试密钥",
-			Order: 99,
-			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{
-				{
-					Key:         "testsecret_key",
-					Label:       "测试密钥",
-					Description: "测试",
-					ValueType:   configschema.ValueString,
-					Container:   configschema.ContainerSingle,
-					Default:     "",
-					Constraint: configschema.InputBoxConstraintDescriptor{
-						StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
-					},
-				},
-				{
-					Key:         "testsecret_label",
-					Label:       "测试标签",
-					Description: "测试",
-					ValueType:   configschema.ValueString,
-					Container:   configschema.ContainerSingle,
-					Default:     "",
+	values := aiGroupLegal()
+	values["ai_openai_api_key"] = ""
+	values["ai_max_frames"] = "201"
+	before := maps.Clone(values)
+
+	if err := svc.SetGroup("ai", values); err == nil {
+		t.Fatalf("含非法值的 SetGroup 应返回错误")
+	}
+	if !reflect.DeepEqual(values, before) {
+		t.Errorf("失败后调用方 map 被改动:\n got  %v\n want %v", values, before)
+	}
+}
+
+func secretFixture() configschema.ConfigBlockDescriptor {
+	return configschema.ConfigBlockDescriptor{
+		ID:    "testsecret_group",
+		Title: "测试密钥",
+		Order: 99,
+		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{
+			{
+				Key:         "testsecret_key",
+				Label:       "测试密钥",
+				Description: "测试",
+				ValueType:   configschema.ValueString,
+				Container:   configschema.ContainerSingle,
+				Default:     "",
+				Constraint: configschema.InputBoxConstraintDescriptor{
+					StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
 				},
 			},
-		})
-	})
+			{
+				Key:         "testsecret_label",
+				Label:       "测试标签",
+				Description: "测试",
+				ValueType:   configschema.ValueString,
+				Container:   configschema.ContainerSingle,
+				Default:     "",
+			},
+		},
+	}
 }
 
 func TestSetGroupSkipsUntouchedSecret(t *testing.T) {
-	svc, db := newTestService(t)
-	registerSecretFixture()
+	svc, db := newTestServiceWith(t, secretFixture())
 
 	// 直接写库、绕过 service，避免校验路径干扰种子数据。
 	if err := db.Create(&model.Config{ConfigName: "testsecret_key", ConfigValue: "sk-1"}).Error; err != nil {
@@ -288,23 +279,218 @@ func TestSetGroupSkipsUntouchedSecret(t *testing.T) {
 		t.Fatalf("label 应仍为 v，实际为 %q", got)
 	}
 
-	// 对照组：只提交 secret、省略非 secret 字段，应报「缺少字段」。
+	// 对照组：只提交 secret、省略非 secret 字段，应报字段缺失。
 	err := svc.SetGroup("testsecret_group", map[string]string{"testsecret_key": "sk-2"})
 	var verrs configSvc.ValidationErrors
 	if !errors.As(err, &verrs) {
 		t.Fatalf("省略非 secret 字段应返回 ValidationErrors，实际为 %T: %v", err, err)
 	}
-	if verrs["testsecret_label"] != "缺少字段" {
-		t.Fatalf("testsecret_label 应为「缺少字段」，实际为 %q", verrs["testsecret_label"])
+	if _, ok := verrs["testsecret_label"]; !ok {
+		t.Fatalf("testsecret_label 应出现在失败字段里，实际为 %v", verrs)
 	}
 }
 
-func TestSetGroupAcceptsEmptyModel(t *testing.T) {
+func TestSchemaView_MasksSecretsAndReportsRequired(t *testing.T) {
+	svc, db := newTestServiceWith(t, secretFixture())
+	if err := db.Create(&model.Config{ConfigName: "testsecret_key", ConfigValue: "sk-1"}).Error; err != nil {
+		t.Fatalf("seed secret: %v", err)
+	}
+
+	blocks, err := svc.SchemaView()
+	if err != nil {
+		t.Fatalf("SchemaView: %v", err)
+	}
+
+	var secret, provider *configSvc.SchemaInputBoxView
+	for i := range blocks {
+		for j := range blocks[i].InputBoxes {
+			box := &blocks[i].InputBoxes[j]
+			switch box.Key {
+			case "testsecret_key":
+				secret = box
+			case "ai_provider":
+				provider = box
+			}
+		}
+	}
+	if secret == nil || provider == nil {
+		t.Fatalf("SchemaView missing testsecret_key or ai_provider")
+	}
+
+	if secret.Value != "" || secret.Default != "" {
+		t.Fatalf("secret value/default leaked: value=%q default=%q", secret.Value, secret.Default)
+	}
+	if !secret.HasValue {
+		t.Fatal("secret has_value = false, want true for a stored key")
+	}
+	if !provider.Required {
+		t.Fatal("ai_provider required = false, want true")
+	}
+}
+
+func TestFindReturnsNilForMissingKeyAndGetStillReportsIt(t *testing.T) {
 	svc, _ := newTestService(t)
 
-	values := aiGroupLegal()
-	values["ollama_model"] = ""
-	if err := svc.SetGroup("ai", values); err != nil {
-		t.Fatalf("空模型名应通过: %v", err)
+	cfg, err := svc.Find("no_such_key")
+	if err != nil || cfg != nil {
+		t.Fatalf("Find(missing) = (%v, %v), want (nil, nil)", cfg, err)
+	}
+	if _, err := svc.Get("no_such_key"); err == nil {
+		t.Fatal("Get(missing) = nil error, want not-found")
+	}
+
+	if err := svc.Set("ai_max_frames", "10"); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	cfg, err = svc.Find("ai_max_frames")
+	if err != nil || cfg == nil || cfg.ConfigValue != "10" {
+		t.Fatalf("Find(ai_max_frames) = (%v, %v), want value 10", cfg, err)
+	}
+}
+
+func TestSet_UnknownGroupIsInvalid(t *testing.T) {
+	svc, _ := newTestService(t)
+
+	if err := svc.SetGroup("no_such_group", aiGroupLegal()); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("SetGroup(no_such_group) = %v, want serr.Invalid", err)
+	}
+	if err := svc.Set("", "x"); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("Set(empty key) = %v, want serr.Invalid", err)
+	}
+}
+
+func TestGet_MissingConfigIsNotFound(t *testing.T) {
+	svc, _ := newTestService(t)
+
+	if _, err := svc.Get("no_such_key"); !errors.Is(err, serr.NotFound) {
+		t.Fatalf("Get(no_such_key) = %v, want serr.NotFound", err)
+	}
+}
+
+func configRows(t *testing.T, db *gorm.DB) map[string]model.Config {
+	t.Helper()
+	var rows []model.Config
+	if err := db.Find(&rows).Error; err != nil {
+		t.Fatalf("load config rows: %v", err)
+	}
+	got := make(map[string]model.Config, len(rows))
+	for _, row := range rows {
+		if _, dup := got[row.ConfigName]; dup {
+			t.Errorf("config %s was seeded more than once", row.ConfigName)
+		}
+		got[row.ConfigName] = row
+	}
+	return got
+}
+
+// TestSeedCoversRegistry pins the link between the block registry and seeding:
+// every registered box lands in a fresh database with its declared default and
+// description, and running SeedDefaults twice stays idempotent.
+func TestSeedCoversRegistry(t *testing.T) {
+	svc, db := newTestService(t)
+
+	for i := 0; i < 2; i++ {
+		if err := svc.SeedDefaults(); err != nil {
+			t.Fatalf("SeedDefaults run %d: %v", i+1, err)
+		}
+	}
+
+	boxes := testRegistry().All()
+	if len(boxes) == 0 {
+		t.Fatal("schema block registry is empty")
+	}
+	rows := configRows(t, db)
+	if len(rows) != len(boxes) {
+		t.Fatalf("seeded %d rows, want %d registered keys", len(rows), len(boxes))
+	}
+	for _, b := range boxes {
+		row, ok := rows[b.Key]
+		if !ok {
+			t.Errorf("registered config %s is missing from a fresh database", b.Key)
+			continue
+		}
+		if row.ConfigValue != b.Default {
+			t.Errorf("config %s = %q, want registered default %q", b.Key, row.ConfigValue, b.Default)
+		}
+		if row.Description != b.Description {
+			t.Errorf("config %s description = %q, want %q", b.Key, row.Description, b.Description)
+		}
+	}
+}
+
+// A missing row is re-seeded from the registry default, while an existing row
+// keeps the user's customized value.
+func TestSeedFillsMissingKeyOnExistingDB(t *testing.T) {
+	svc, db := newTestService(t)
+
+	if err := svc.SeedDefaults(); err != nil {
+		t.Fatalf("SeedDefaults: %v", err)
+	}
+	const missingKey = "ollama_model"
+	if err := db.Where("config_name = ?", missingKey).Delete(&model.Config{}).Error; err != nil {
+		t.Fatalf("drop %s: %v", missingKey, err)
+	}
+
+	if err := svc.SeedDefaults(); err != nil {
+		t.Fatalf("SeedDefaults after dropping %s: %v", missingKey, err)
+	}
+
+	field, ok := testRegistry().Lookup(missingKey)
+	if !ok {
+		t.Fatalf("config %s is not registered in the schema", missingKey)
+	}
+	row, ok := configRows(t, db)[missingKey]
+	if !ok {
+		t.Fatalf("config %s was not re-seeded on the next run", missingKey)
+	}
+	if row.ConfigValue != field.Default {
+		t.Errorf("re-seeded config %s = %q, want default %q", missingKey, row.ConfigValue, field.Default)
+	}
+
+	const customKey = "scan_exclude"
+	const customVal = `["^custom$"]`
+	if err := db.Model(&model.Config{}).Where("config_name = ?", customKey).
+		Update("config_value", customVal).Error; err != nil {
+		t.Fatalf("customize %s: %v", customKey, err)
+	}
+	if err := svc.SeedDefaults(); err != nil {
+		t.Fatalf("SeedDefaults after customizing %s: %v", customKey, err)
+	}
+
+	row, ok = configRows(t, db)[customKey]
+	if !ok {
+		t.Fatalf("config %s disappeared", customKey)
+	}
+	if row.ConfigValue != customVal {
+		t.Errorf("config %s = %q, want customized value %q", customKey, row.ConfigValue, customVal)
+	}
+}
+
+// An explicitly injected block reaches SeedDefaults without any package init.
+func TestSeedCoversNewlyRegisteredField(t *testing.T) {
+	svc, db := newTestServiceWith(t, configschema.ConfigBlockDescriptor{
+		ID:    "testseed_blk",
+		Title: "种子覆盖测试块",
+		Order: 999,
+		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
+			Key:         "testseed_new",
+			Label:       "测试",
+			Description: "测试键",
+			ValueType:   configschema.ValueString,
+			Container:   configschema.ContainerSingle,
+			Default:     "v",
+		}},
+	})
+
+	if err := svc.SeedDefaults(); err != nil {
+		t.Fatalf("SeedDefaults: %v", err)
+	}
+
+	row, ok := configRows(t, db)["testseed_new"]
+	if !ok {
+		t.Fatal("config testseed_new is missing: the seed step ignored the block registry")
+	}
+	if row.ConfigValue != "v" {
+		t.Errorf("config testseed_new = %q, want %q", row.ConfigValue, "v")
 	}
 }

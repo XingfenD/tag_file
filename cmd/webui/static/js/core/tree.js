@@ -1,20 +1,26 @@
-/* ═══════════════════════════════════════════
-   TagFile — directoryTree 共享组件 (Alpine.js)
-   完整折叠目录树的机制单源：全树加载（GET /api/files）、逐级排序、
-   <details>/<summary> 渲染、折叠记忆（tagfile_tree_open:*，两页互通）、
-   未索引子项懒加载（GET /api/files/expand?dir=）、文件行构造。
-   差异全部走 config 闭包注入（列表页 = 原生导航 + 勾选列；工作台 =
-   就地换文件 + 当前路径高亮 + 加载完成回调），页面不复制任何树逻辑。
+/* directoryTree 共享组件（Alpine.js）：完整折叠目录树的机制单源——全树加载、逐级排序、
+   <details> 渲染、折叠记忆、未索引子项懒加载、文件行构造——页面差异全部走 cfg 闭包注入，不复制树逻辑。
+   响应式边界：树节点住闭包裸数组，x-html 只依赖 renderToken 与 cfg.sort()，refreshFileRow 就地换单行。 */
 
-   响应式边界是刻意划的：树节点住在工厂闭包的裸数组里，绝不进 Alpine 的
-   响应式图——x-html 的 effect 只盯 renderToken 与 cfg.sort() 两路。
-   refreshFileRow 因此改完数据只换那一行的 outerHTML，不会触发整树重建；
-   否则每次打标/完成/AI 乐观更新都会全栏重放 fadeUpIn、丢滚动位置，
-   并把懒加载追加的未索引行冲掉（重建后的 DOM 不会再重发 expand 请求）。
-   懒追加行的 HTML 按目录缓存于 lazyHtml，重渲染后由 afterRender 回放。
-   ═══════════════════════════════════════════ */
+/* 文件树快捷过滤：indexed（已入库文件）/ ai（有 AI 状态的已索引文件），
+   其余一律放行。懒展开的未索引行不经此过滤，恒显示。 */
+function treeNodeMatches(n, filter) {
+  if (!n) return false;
+  if (filter === 'indexed') return !!n.indexed;
+  if (filter === 'ai') return !!n.indexed && !!n.ai_status;
+  return true;
+}
 
 document.addEventListener('alpine:init', function() {
+
+  /* 状态 → 颜色单一映射：文件圆点、目录环心、悬停气泡共用。 */
+  var STATUS_COLOR = {
+    done: 'var(--success)',
+    pending: 'var(--warning)',
+    running: 'var(--accent)',
+    failed: 'var(--danger)',
+    unindexed: 'var(--ink-muted)'
+  };
 
   Alpine.data('directoryTree', function(cfg) {
     cfg = cfg || {};
@@ -36,6 +42,8 @@ document.addEventListener('alpine:init', function() {
         this.loading = true;
         try {
           var data = await API.get('/api/files');
+          // 勾选列按识别清单判定，清单没落地就渲染会少一排复选框。
+          await API.mediaExtsReady;
           /* 成败只看 ok：空工作区可能回 null 树，msg 是成功提示不是错误文案，
              空态由 isEmpty 呈现。 */
           if (data.ok) {
@@ -53,14 +61,8 @@ document.addEventListener('alpine:init', function() {
         lazyHtml = {};
         this.isEmpty = !nodes.length;
         this.loading = false;
+        this._pendingLoaded = true;
         this.renderToken++;
-        var self = this;
-        /* 落位 DOM（afterRender）后再报「加载完成」：页面的 pending 动作
-           （如工作台首文件的 reveal）要盯的就是这一拍。 */
-        this.$nextTick(function() {
-          self.afterRender();
-          if (cfg.onLoaded) cfg.onLoaded();
-        });
       },
 
       /* 排序状态归页面（各自的存储键与控件），组件每次渲染现读闭包：
@@ -85,15 +87,16 @@ document.addEventListener('alpine:init', function() {
           if (cmp === 0) cmp = desc ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name);
           return cmp;
         });
-        list.forEach(function(n) { if (n.children) n.children = self.sortedNodes(n.children); });
-        return list;
+        return list.map(function(n) {
+          var copy = Object.assign({}, n);
+          if (n.children) copy.children = self.sortedNodes(n.children);
+          return copy;
+        });
       },
 
-      /* Recursive render — Alpine has no recursive templates。
-         x-html 求值即渲染：读 renderToken 与 cfg.sort() 建立依赖，其余
-         （节点数据）刻意不走代理；每次求值后在 nextTick 重挂监听、回放
-         懒追加行、同步勾选。afterRender 只动 DOM 不回写状态，无循环。
-         depth 写进 details 的 --td：目录行吸顶时按深度错开，黏出层级栈。 */
+      /* 递归渲染（Alpine 无递归模板）：x-html 求值即渲染，只依赖 renderToken 与 cfg.sort()，
+         节点数据刻意不走代理；nextTick 里重挂监听、回放懒追加行，afterRender 只动 DOM 不回写状态。
+         depth 写进 details 的 --td，供目录行吸顶时按深度错开。 */
       currentFilter: function() {
         return cfg.filter ? cfg.filter() : 'all';
       },
@@ -102,36 +105,57 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         this.renderToken;
         var filter = this.currentFilter();
-        function nodeHtml(n, depth) {
-          if (!n.is_dir) return treeNodeMatches(n, filter) ? self.fileRowHtml(n) : '';
-          var childHtml = n.children ? n.children.map(function(c) { return nodeHtml(c, depth + 1); }).filter(Boolean) : [];
-          if (filter !== 'all' && childHtml.length === 0) return '';
+        function nodeRender(n, depth) {
+          if (!n.is_dir) {
+            var ai = { pending: 0, running: 0, failed: 0 };
+            if (n.indexed) {
+              if (n.ai_status === 'pending') ai.pending = 1;
+              else if (n.ai_status === 'running') ai.running = 1;
+              else if (n.ai_status === 'failed') ai.failed = 1;
+            }
+            return { html: treeNodeMatches(n, filter) ? self.fileRowHtml(n) : '', ai: ai };
+          }
+          var totalAi = { pending: 0, running: 0, failed: 0 };
+          var childHtml = [];
+          (n.children || []).forEach(function(c) {
+            var res = nodeRender(c, depth + 1);
+            totalAi.pending += res.ai.pending;
+            totalAi.running += res.ai.running;
+            totalAi.failed += res.ai.failed;
+            if (res.html) childHtml.push(res.html);
+          });
+          if (filter !== 'all' && childHtml.length === 0) return { html: '', ai: totalAi };
           var children = childHtml.length ? '<div class="tree-children">' + childHtml.join('') + '</div>' : '';
-          return '<details class="tree-dir" data-tree-path="' + escHtml(n.path || '') + '" style="--td:' + depth + '">' +
+          var html = '<details class="tree-dir" data-tree-path="' + escHtml(n.path || '') + '" style="--td:' + depth + '">' +
             '<summary class="tree-summary"><span class="tree-caret">' + iconHtml('chevron-right') + '</span>' +
             '<span class="tree-dir-name">' + escHtml(n.name) + '/</span>' +
-            self.dirStatusHtml(n) + '</summary>' +
+            self.dirStatusHtml(n, totalAi) + '</summary>' +
             children + '</details>';
+          return { html: html, ai: totalAi };
         }
-        this.$nextTick(function() { self.afterRender(); });
+        /* 落位 DOM（afterRender）后再报 onLoaded，保证首文件 reveal 看到的是就绪 DOM。 */
+        this.$nextTick(function() {
+          self.afterRender();
+          if (self._pendingLoaded) {
+            self._pendingLoaded = false;
+            if (cfg.onLoaded) cfg.onLoaded();
+          }
+        });
         var sorted = this.sortedNodes(nodes);
         if (!sorted || sorted.length === 0) return '';
-        return sorted.map(function(n) { return nodeHtml(n, 0); }).join('');
+        return sorted.map(function(n) { return nodeRender(n, 0).html; }).join('');
       },
 
-      /* 文件行的唯一构造器：整棵树（treeHtml）和懒加载追加的行（expandDir）共用
-         同一个，两边的格子数与顺序才可能一致。n 只要求 name/path/indexed，其余字段
-         （tag_cnt/tag_done/ai_status/file_size）缺省即不渲染对应格子。
-         data-file-path 是行身份契约：reveal 高亮、refreshFileRow 就地换行、
-         onFileClick 取路径都按它定位（值经 escHtml，含引号/emoji 的路径也安全）。 */
+      /* 文件行的唯一构造器：整棵树与懒加载追加行共用，两边格子数与顺序才可能一致；
+         字段缺省即不渲染对应格子。data-file-path 是行身份契约（值经 escHtml）：
+         reveal 高亮、refreshFileRow 就地换行、onFileClick 取路径都按它定位。 */
       fileRowHtml: function(n) {
         var cls = 'tree-file' + (n.indexed ? '' : ' tree-unindexed');
         var nameHtml = n.indexed
           ? '<a href="' + fileDetailHref(n.path) + '">' + escHtml(n.name) + '</a>'
-          : '<span style="color:var(--ink-muted)">' + escHtml(n.name) + '</span>';
+          : '<span>' + escHtml(n.name) + '</span>';
         var icon = n.indexed ? fileThumbHtml(n.id, n.name, 'file-thumb-sm file-thumb-preview') : '';
-        /* 勾选列归 cfg.picks：每行都留 .tree-pick 格，只有已索引媒体文件才有复选框——
-           非媒体（音频、文档…）给了也只会被入队闸门跳过，未索引文件压根没有路径可入队。 */
+        /* 勾选列只给已索引的 AI 媒体文件渲染复选框，其余文件不可入队。 */
         var pick = cfg.picks ? '<span class="tree-pick">' +
           ((n.indexed && this.isAiMedia(n.name))
             ? '<input type="checkbox" data-ai-pick="1" data-path="' + escHtml(n.path || '') + '" title="选中后可批量识别">'
@@ -152,12 +176,12 @@ document.addEventListener('alpine:init', function() {
       fileStatusHtml: function(n) {
         var states = [];
         if (!n.indexed) {
-          states.push({ kind: 'unindexed', color: 'var(--ink-muted)', label: '未索引', hollow: true });
+          states.push({ kind: 'unindexed', color: STATUS_COLOR.unindexed, label: '未索引', hollow: true });
         } else {
-          if (n.tag_done) states.push({ kind: 'done', color: 'var(--success)', label: '已完成打标' });
-          if (n.ai_status === 'pending') states.push({ kind: 'pending', color: 'var(--warning)', label: '有待审 AI 建议' });
-          else if (n.ai_status === 'running') states.push({ kind: 'running', color: 'var(--accent)', label: 'AI 识别中', pulse: true });
-          else if (n.ai_status === 'failed') states.push({ kind: 'failed', color: 'var(--danger)', label: 'AI 识别失败' });
+          if (n.tag_done) states.push({ kind: 'done', color: STATUS_COLOR.done, label: '已完成打标' });
+          if (n.ai_status === 'pending') states.push({ kind: 'pending', color: STATUS_COLOR.pending, label: '有待审 AI 建议' });
+          else if (n.ai_status === 'running') states.push({ kind: 'running', color: STATUS_COLOR.running, label: 'AI 识别中', pulse: true });
+          else if (n.ai_status === 'failed') states.push({ kind: 'failed', color: STATUS_COLOR.failed, label: 'AI 识别失败' });
         }
         var tagCnt = n.indexed ? (Number(n.tag_cnt) || 0) : 0;
         if (states.length === 0 && tagCnt === 0) return '';
@@ -180,43 +204,32 @@ document.addEventListener('alpine:init', function() {
         var inner = tagCnt > 0 ? '<span class="tree-tag-num">' + tagCnt + '</span>' : '';
         var dotHtml = '<span class="' + dCls + '"' + dStyle + '>' + inner + '</span>';
 
-        var tipParts = states.map(function(it) { return it.kind + ':' + it.label; });
+        var tipRows = states.map(function(it) { return { kind: it.kind, text: it.label }; });
         var labels = states.map(function(it) { return it.label; });
         if (tagCnt > 0) {
-          tipParts.push('tags:已贴 ' + tagCnt + ' 个标签');
+          tipRows.push({ kind: 'tags', text: '已贴 ' + tagCnt + ' 个标签' });
           labels.push('已贴 ' + tagCnt + ' 个标签');
         }
         var labelText = labels.join(' · ');
         return '<span class="tree-ind" tabindex="0" role="img" aria-label="' + escHtml(labelText) +
-          '" data-tree-tip="' + escHtml(tipParts.join('|')) + '">' + dotHtml + '</span>';
+          '" data-tree-tip="' + escHtml(JSON.stringify(tipRows)) + '">' + dotHtml + '</span>';
       },
 
       /* ── 目录聚合状态（15px 环形进度点 + 轻等宽比例）──
          环弧度反映子树已完成比例；环心 5px 色点聚合子树 AI 活跃态（失败 > 识别中 > 待审）；
          累计标签数与明细收进悬停玻璃气泡，行内只保留进度环与 done/total。 */
-      dirStatusHtml: function(n) {
+      dirStatusHtml: function(n, precomputedAi) {
         var hasFiles = typeof n.file_count === 'number';
         var total = hasFiles ? Math.max(0, Number(n.file_count) || 0) : 0;
         var done = Math.max(0, Number(n.done_count) || 0);
         var tagCnt = Math.max(0, Number(n.tag_cnt) || 0);
-        var ai = { pending: 0, running: 0, failed: 0 };
-        (function walk(list) {
-          (list || []).forEach(function(c) {
-            if (c.is_dir) { walk(c.children); return; }
-            if (!c.indexed) return;
-            if (c.ai_status === 'pending') ai.pending++;
-            else if (c.ai_status === 'running') ai.running++;
-            else if (c.ai_status === 'failed') ai.failed++;
-          });
-        })(n.children);
-        if (!hasFiles && tagCnt === 0 && !ai.pending && !ai.running && !ai.failed) return '';
-
+        var ai = precomputedAi;
         var pct = total > 0 ? Math.min(100, Math.round(done * 100 / total)) : 0;
         var allDone = total > 0 && done >= total;
         var coreStates = [];
-        if (ai.failed > 0) coreStates.push({ color: 'var(--danger)' });
-        if (ai.running > 0) coreStates.push({ color: 'var(--accent)', pulse: true });
-        if (ai.pending > 0) coreStates.push({ color: 'var(--warning)' });
+        if (ai.failed > 0) coreStates.push({ color: STATUS_COLOR.failed });
+        if (ai.running > 0) coreStates.push({ color: STATUS_COLOR.running, pulse: true });
+        if (ai.pending > 0) coreStates.push({ color: STATUS_COLOR.pending });
 
         var coreHtml = '';
         if (coreStates.length === 1) {
@@ -233,47 +246,44 @@ document.addEventListener('alpine:init', function() {
             ';--core-c3:' + coreStates[2].color + '"></span>';
         }
 
-        var ringHtml = '<span class="tree-dir-ring' + (allDone ? ' is-done' : '') +
-          '" style="--pct:' + pct + '%">' + coreHtml + '</span>';
+        var ringHtml = '<span class="tree-dir-ring" style="--pct:' + pct + '%">' + coreHtml + '</span>';
         var ratioHtml = hasFiles
           ? '<span class="tree-dir-ratio' + (allDone ? ' is-done' : '') + '">' + done + '/' + total + '</span>'
           : '';
 
-        var tipParts = [];
+        var tipRows = [];
         var labels = [];
         if (hasFiles) {
           var doneText = '已完成 ' + done + ' / ' + total + ' 个文件';
-          tipParts.push('done:' + doneText);
+          tipRows.push({ kind: 'done', text: doneText });
           labels.push(doneText);
         }
         if (ai.pending > 0) {
-          tipParts.push('pending:' + ai.pending + ' 个文件有待审 AI 建议');
+          tipRows.push({ kind: 'pending', text: ai.pending + ' 个文件有待审 AI 建议' });
           labels.push(ai.pending + ' 个待审');
         }
         if (ai.running > 0) {
-          tipParts.push('running:' + ai.running + ' 个文件正在 AI 识别');
+          tipRows.push({ kind: 'running', text: ai.running + ' 个文件正在 AI 识别' });
           labels.push(ai.running + ' 个识别中');
         }
         if (ai.failed > 0) {
-          tipParts.push('failed:' + ai.failed + ' 个文件识别失败');
+          tipRows.push({ kind: 'failed', text: ai.failed + ' 个文件识别失败' });
           labels.push(ai.failed + ' 个失败');
         }
         if (tagCnt > 0) {
-          tipParts.push('tags:累计 ' + tagCnt + ' 个标签');
+          tipRows.push({ kind: 'tags', text: '累计 ' + tagCnt + ' 个标签' });
           labels.push('累计 ' + tagCnt + ' 个标签');
         }
         return ratioHtml + '<span class="tree-ind tree-dir-ind" role="img" aria-label="' + escHtml(labels.join(' · ')) +
-          '" data-tree-tip="' + escHtml(tipParts.join('|')) + '">' + ringHtml + '</span>';
+          '" data-tree-tip="' + escHtml(JSON.stringify(tipRows)) + '">' + ringHtml + '</span>';
       },
 
-      /* 扩展名白名单与 internal/service/ai/media.go 的 IsMediaFile 一致。 */
       isAiMedia: function(name) {
         if (!name) return false;
         var dot = name.lastIndexOf('.');
         if (dot < 0) return false;
-        var ext = name.slice(dot).toLowerCase();
-        return ['.jpg', '.jpeg', '.png', '.webp',
-                '.mp4', '.mkv', '.mov', '.avi', '.webm', '.m4v'].indexOf(ext) >= 0;
+        var ext = name.slice(dot + 1).toLowerCase();
+        return AI_IMAGE_EXTS.indexOf(ext) >= 0 || AI_VIDEO_EXTS.indexOf(ext) >= 0;
       },
 
       afterRender: function() {
@@ -333,6 +343,7 @@ document.addEventListener('alpine:init', function() {
         if (container.dataset.navBound === '1') return;
         container.dataset.navBound = '1';
         container.addEventListener('click', function(e) {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
           var a = e.target.closest('.tree-file a');
           if (!a) return;
           e.preventDefault();
@@ -379,9 +390,8 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── 工作台侧：定位当前文件 ──
-         展开祖先目录逐个置 open=true——toggle 监听顺势写记忆并按需懒加载
-         未索引子项；已展开的没有事件，天然幂等。定位一律遍历比对属性，
-         不用 CSS 选择器拼路径（文件名里的引号/反斜杠会咬人）。 */
+         逐个置 open=true 展开祖先目录：toggle 监听顺势写记忆并懒加载子项，已展开无事件天然幂等；
+         定位一律遍历比对属性，不用 CSS 选择器拼路径（文件名里的引号/反斜杠会咬人）。 */
       reveal: function(path) {
         if (!path) return;
         var container = this.$el.querySelector('.tree-root');
@@ -434,11 +444,9 @@ document.addEventListener('alpine:init', function() {
         this.positionBand(null);
       },
 
-      /* 当前行色带：住在 #wb-dir-tree 里的单个绝对定位元素，切换文件时平移到
-         新行（transform 过渡），首次落位不带滑动。行在收起的目录里或找不到行时
-         隐去。x-html 只换 .tree-root 的 innerHTML，色带是它的兄弟，重渲染不会丢。
-         纵向位置双轨测量：行或祖先动画在途时走 offsetTop 布局链（rect 会被
-         transform 带偏），静止时直接量视觉矩形（布局值偶发滞后可纠回）。 */
+      /* 当前行色带：#wb-dir-tree 里的单个绝对定位元素，是 x-html 容器 .tree-root 的兄弟，
+         重渲染不丢；行收起或找不到即隐去。纵向双轨测量：动画在途走 offsetTop 布局链
+         （rect 会被 transform 带偏），静止时直接量视觉矩形。 */
       positionBand: function(row) {
         var host = this.$el;
         var band = host.querySelector('.tree-current-band');
@@ -476,15 +484,18 @@ document.addEventListener('alpine:init', function() {
 
       /* 渲染后落点待稳：details 惰性渲染、行入场动画、懒追加回放都发生在
          落位之后的拍，同一拍量到的 offsetTop 可能是旧布局值。整树渲染与
-         reveal 之后按几档延时复查落位；稳态不产出任何重写。 */
+         reveal 之后延时复查一次落位；稳态不产出任何重写。 */
       settleBand: function() {
         var self = this, host = this.$el;
-        [250, 600, 1200, 2500].forEach(function(ms) {
-          setTimeout(function() {
-            var container = host.querySelector('.tree-root');
-            if (container) self.syncBand(container);
-          }, ms);
-        });
+        if (this._settleTimer) clearTimeout(this._settleTimer);
+        this._settleTimer = setTimeout(function() {
+          var container = host.querySelector('.tree-root');
+          if (container) self.syncBand(container);
+        }, 600);
+      },
+
+      destroy: function() {
+        if (this._settleTimer) clearTimeout(this._settleTimer);
       },
 
       /* 乐观更新单行：裸数组里的节点直接改（不经响应式代理 → 不触发重渲染），
@@ -579,14 +590,6 @@ document.addEventListener('alpine:init', function() {
     return !!(c && c.dataset.lazyHtml === '1');
   }
 
-  var TREE_TIP_COLORS = {
-    done: 'var(--success)',
-    pending: 'var(--warning)',
-    running: 'var(--accent)',
-    failed: 'var(--danger)',
-    unindexed: 'var(--ink-muted)'
-  };
-
   var tipEl = null;
   function ensureTreeTip() {
     if (tipEl) return tipEl;
@@ -602,15 +605,16 @@ document.addEventListener('alpine:init', function() {
     var raw = target.getAttribute('data-tree-tip');
     if (!raw) return;
     var el = ensureTreeTip();
-    var rows = raw.split('|').map(function(part) {
-      var idx = part.indexOf(':');
-      var kind = idx >= 0 ? part.slice(0, idx) : '';
-      var text = idx >= 0 ? part.slice(idx + 1) : part;
+    var parsed;
+    try { parsed = JSON.parse(raw); } catch (e) { return; }
+    var rows = parsed.map(function(item) {
+      var kind = item.kind;
+      var text = item.text;
       var dot = '';
       if (kind === 'unindexed') {
         dot = '<span class="tree-tip-dot tree-tip-dot-hollow"></span>';
-      } else if (TREE_TIP_COLORS[kind]) {
-        dot = '<span class="tree-tip-dot" style="background:' + TREE_TIP_COLORS[kind] + '"></span>';
+      } else if (STATUS_COLOR[kind]) {
+        dot = '<span class="tree-tip-dot" style="background:' + STATUS_COLOR[kind] + '"></span>';
       } else if (kind === 'tags') {
         dot = '<span class="tree-tip-hash">#</span>';
       }

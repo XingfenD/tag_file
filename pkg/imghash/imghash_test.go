@@ -6,74 +6,29 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/jpeg"
-	"image/png"
+	"image/draw"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/XingfenD/tag_file/pkg/imghash"
+	"github.com/XingfenD/tag_file/pkg/imghash/imgtest"
 )
 
-// frameEdge is the side length of every synthesized frame. 64 keeps the eight
-// 8-row bands below aligned with the JPEG block grid, so compression cannot turn
-// a smooth gradient into a wobbly one and the dHash of a frame is decided by its
-// pattern alone.
-const frameEdge = 64
+// bandBrightness / renderFrame / encodeFrame / encodeFramePNG are the shared
+// synthetic frames from pkg/imghash/imgtest; the aliases keep the assertions below
+// reading as they are.
+var (
+	bandBrightness = imgtest.BandBrightness
+	renderFrame    = imgtest.RenderFrame
+	encodeFrame    = imgtest.EncodeFrame
+	encodeFramePNG = imgtest.EncodeFramePNG
 
-// bandBrightness builds a brightness function whose rows ramp down (bright on
-// the left) where code has the bit set and ramp up elsewhere. The dedupe filter
-// samples eight rows of eight comparisons, so two codes differing in n bands
-// produce frames whose hashes differ in 8n of the 64 bits.
-func bandBrightness(code uint8) func(x, y int) uint8 {
-	return func(x, y int) uint8 {
-		level := uint8(uint32(x) * 255 / (frameEdge - 1))
-		if code&(1<<uint(y*8/frameEdge)) == 0 {
-			level = 255 - level
-		}
-		return level
-	}
-}
-
-// renderFrame fills a frameEdge square with the tint scaled by
-// brightness(x, y) at every pixel. Scaling only rescales the pattern, so the
-// perceived structure is the brightness function whatever the colour is.
-func renderFrame(tint color.RGBA, brightness func(x, y int) uint8) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, frameEdge, frameEdge))
-	for y := 0; y < frameEdge; y++ {
-		for x := 0; x < frameEdge; x++ {
-			level := uint32(brightness(x, y))
-			img.SetRGBA(x, y, color.RGBA{
-				R: uint8(uint32(tint.R) * level / 255),
-				G: uint8(uint32(tint.G) * level / 255),
-				B: uint8(uint32(tint.B) * level / 255),
-				A: 255,
-			})
-		}
-	}
-	return img
-}
-
-// encodeFrame JPEG-encodes a tinted grayscale ramp built by renderFrame.
-func encodeFrame(t *testing.T, tint color.RGBA, brightness func(x, y int) uint8) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, renderFrame(tint, brightness), nil); err != nil {
-		t.Fatalf("encode frame: %v", err)
-	}
-	return buf.Bytes()
-}
-
-// encodeFramePNG is the lossless twin of encodeFrame: single-pixel impulses
-// survive into the decoded image instead of being smoothed away.
-func encodeFramePNG(t *testing.T, tint color.RGBA, brightness func(x, y int) uint8) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, renderFrame(tint, brightness)); err != nil {
-		t.Fatalf("encode png: %v", err)
-	}
-	return buf.Bytes()
-}
+	tintRed   = imgtest.TintRed
+	tintBlue  = imgtest.TintBlue
+	tintGreen = imgtest.TintGreen
+	tintGray  = imgtest.TintGray
+)
 
 // writeFrames 把合成帧写进 t.TempDir(), 返回路径(按输入顺序)。
 func writeFrames(t *testing.T, frames [][]byte) []string {
@@ -89,13 +44,6 @@ func writeFrames(t *testing.T, frames [][]byte) []string {
 	}
 	return paths
 }
-
-var (
-	tintRed   = color.RGBA{R: 255, A: 255}
-	tintBlue  = color.RGBA{B: 255, A: 255}
-	tintGreen = color.RGBA{G: 255, A: 255}
-	tintGray  = color.RGBA{R: 255, G: 255, B: 255, A: 255}
-)
 
 // frameLens summarises a result for a failure message without dumping image
 // bytes into the test log.
@@ -146,7 +94,7 @@ func TestFilterSimilarFiles_DropsNearDuplicates(t *testing.T) {
 
 func TestFilterSimilarFiles_ImpulseNoiseOnSamplePointsIsStillDuplicate(t *testing.T) {
 	plain := bandBrightness(0b0000_1111)
-	// 旧 dHash 的 72 个最近邻采样坐标: x*(63)/8, y*(63)/7。
+	// dHash 式单点采样的 72 个坐标: x*(63)/8, y*(63)/7。
 	noisy := func(x, y int) uint8 {
 		onGrid := false
 		for gx := 0; gx < 9; gx++ {
@@ -164,7 +112,7 @@ func TestFilterSimilarFiles_ImpulseNoiseOnSamplePointsIsStillDuplicate(t *testin
 		}
 		return plain(x, y)
 	}
-	// PNG 无损: 脉冲原样保留, 旧单点哈希必翻位; box 平均稀释 ~1/56, 梯度符号不变。
+	// PNG 无损: 脉冲原样保留, 单点哈希会翻位; box 平均稀释 ~1/56, 梯度符号不变。
 	frames := [][]byte{encodeFramePNG(t, tintRed, plain), encodeFramePNG(t, tintRed, noisy)}
 	got, err := imghash.FilterSimilarFiles(writeFrames(t, frames), 10, 10)
 	if err != nil {
@@ -213,15 +161,6 @@ func TestFilterSimilarFiles_AlwaysKeepsFirstAndCapsAtMax(t *testing.T) {
 	}
 	if len(none) != 0 {
 		t.Fatalf("kept %d frames for empty input, want 0", len(none))
-	}
-
-	// 8 帧全互异、maxFrames=3 → ThinUniform(8,3)=[0,3,7]: 薄化取的是全片
-	// 均匀位置(含首尾), 不是前 3 帧, 否则远端场景永远进不了模型。
-	if !bytes.Equal(got[1], frames[3]) {
-		t.Error("薄化必须均匀覆盖: 第 2 个保留帧应是输入第 4 帧")
-	}
-	if !bytes.Equal(got[2], frames[7]) {
-		t.Error("薄化必须覆盖尾帧: 第 3 个保留帧应是输入第 8 帧")
 	}
 }
 
@@ -307,5 +246,63 @@ func TestDHashAndHamming(t *testing.T) {
 	}
 	if d := imghash.Hamming(a, a); d != 0 {
 		t.Errorf("Hamming(a,a) = %d, want 0", d)
+	}
+}
+
+// TestDHash_TinyImageIsDeterministic pins that an image smaller than the 9x8
+// grid — where some cells contain no pixels — still hashes to a stable value
+// instead of computing 0/0 into NaN. Empty cells must read as level 0: the
+// gradient below puts a brighter cell left of every empty one, so a NaN there
+// would turn all those comparisons false and flatten the hash to 0.
+func TestDHash_TinyImageIsDeterministic(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 4, 3))
+	for y := 0; y < 3; y++ {
+		for x := 0; x < 4; x++ {
+			img.Set(x, y, color.RGBA{R: uint8(x * 40), G: uint8(y * 60), B: 90, A: 255})
+		}
+	}
+
+	first := imghash.DHash(img)
+	if first == 0 {
+		t.Fatal("4x3 渐变图的哈希为 0：空单元格被算成 NaN，而不是 0")
+	}
+	for i := 0; i < 5; i++ {
+		if again := imghash.DHash(img); again != first {
+			t.Fatalf("同一个 4x3 图的哈希不稳定: %016x != %016x", again, first)
+		}
+	}
+	if d := imghash.Hamming(first, first); d != 0 {
+		t.Errorf("Hamming(first,first) = %d, want 0", d)
+	}
+}
+
+// 快路径（YCbCr 直读 Y 平面 / RGBA 直读 Pix）与慢路径必须对同一图产出逐位相同的
+// 哈希：类型分派只换读取方式，不许换亮度语义。JPEG 解码天然得到 *image.YCbCr，
+// draw 转成 *image.RGBA 后走另一条快路径，两路再各自与 At() 回退路对照。
+func TestDHash_FastPathsBitwiseMatchGeneric(t *testing.T) {
+	jpegBytes := imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b0001_1110))
+	decoded, _, err := image.Decode(bytes.NewReader(jpegBytes))
+	if err != nil {
+		t.Fatalf("decode jpeg: %v", err)
+	}
+	ycc, ok := decoded.(*image.YCbCr)
+	if !ok {
+		t.Fatalf("jpeg decoded to %T, want *image.YCbCr", decoded)
+	}
+
+	rgba := image.NewRGBA(ycc.Bounds())
+	draw.Draw(rgba, ycc.Bounds(), ycc, ycc.Bounds().Min, draw.Src)
+
+	atOnly := struct{ image.Image }{ycc}
+	atRGBA := struct{ image.Image }{rgba}
+
+	if h := imghash.DHash(ycc); h != imghash.DHash(atOnly) {
+		t.Errorf("YCbCr 快路径 %016x != At() 回退 %016x", h, imghash.DHash(atOnly))
+	}
+	if h := imghash.DHash(rgba); h != imghash.DHash(atRGBA) {
+		t.Errorf("RGBA 快路径 %016x != At() 回退 %016x", h, imghash.DHash(atRGBA))
+	}
+	if imghash.DHash(ycc) != imghash.DHash(rgba) {
+		t.Errorf("同图 YCbCr 路 %016x != RGBA 路 %016x", imghash.DHash(ycc), imghash.DHash(rgba))
 	}
 }

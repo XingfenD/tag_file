@@ -10,6 +10,28 @@
 
 var EVENT_HUBS = {};
 
+/* 降级轮询的频率取所有活跃订阅者的最小 interval：新订阅更急时必须加速，
+   退订后回到剩余订阅者的最小间隔，不能停留在已离开的订阅者上。 */
+function fallbackDelay(hub) {
+  var min = Infinity;
+  hub.listeners.forEach(function(l) {
+    var n = Number(l.opts.interval);
+    if (n > 0 && n < min) min = n;
+  });
+  return isFinite(min) ? min : 15000;
+}
+
+function reconcileFallbackTimer(hub) {
+  if (hub.es || hub.listeners.length === 0) return;
+  var delay = fallbackDelay(hub);
+  if (hub.timer && hub.timerDelay === delay) return;
+  if (hub.timer) clearInterval(hub.timer);
+  hub.timerDelay = delay;
+  hub.timer = setInterval(function() {
+    hub.listeners.slice().forEach(function(l) { l.opts.onFallback(); });
+  }, delay);
+}
+
 function subscribeEvents(url, opts) {
   var eventName = opts.event || 'change';
   var key = url + '|' + eventName;
@@ -22,23 +44,19 @@ function subscribeEvents(url, opts) {
       hub.es.addEventListener(eventName, function(e) {
         hub.listeners.slice().forEach(function(l) { l.opts.onEvent(e); });
       });
-    } else {
-      /* 共享定时器用首个订阅者的 interval；同一页面内各宿主取同一档。 */
-      hub.timer = setInterval(function() {
-        hub.listeners.slice().forEach(function(l) { l.opts.onFallback(); });
-      }, opts.interval);
     }
   }
 
   var listener = { opts: opts };
   hub.listeners.push(listener);
+  reconcileFallbackTimer(hub);
   var active = true;
   return function() {
     if (!active) return;
     active = false;
     var i = hub.listeners.indexOf(listener);
     if (i !== -1) hub.listeners.splice(i, 1);
-    if (hub.listeners.length > 0) return;
+    if (hub.listeners.length > 0) { reconcileFallbackTimer(hub); return; }
     if (hub.es) { hub.es.close(); hub.es = null; }
     if (hub.timer) { clearInterval(hub.timer); hub.timer = null; }
     delete EVENT_HUBS[key];

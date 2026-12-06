@@ -65,12 +65,7 @@
                         <td data-label="文件">
                             <template x-if="t.file_path">
                                 <span class="file-cell">
-                                    <span class="file-thumb file-thumb-sm file-thumb-preview">
-                                        <svg class="icon" aria-hidden="true"><use :href="'#i-' + thumbIcon(t.file_name || t.file_path)"/></svg>
-                                        <template x-if="isImageThumb(t.file_id, t.file_name || t.file_path)">
-                                            <img class="file-thumb-img" loading="lazy" alt="" :src="'/api/files/raw/' + t.file_id" @error="$el.remove()">
-                                        </template>
-                                    </span>
+                                    <span x-html="fileThumbHtml(t.file_id, t.file_name || t.file_path, 'file-thumb-sm file-thumb-preview')"></span>
                                     <a :href="fileDetailHref(t.file_path)" :title="t.file_path" x-text="t.file_name || t.file_path"></a>
                                 </span>
                             </template>
@@ -142,12 +137,7 @@
                            @change="toggleFile(g.file_id, $el.checked)">
                     <template x-if="g.file_path">
                         <span class="file-cell">
-                            <span class="file-thumb file-thumb-sm file-thumb-preview">
-                                <svg class="icon" aria-hidden="true"><use :href="'#i-' + thumbIcon(g.file_path)"/></svg>
-                                <template x-if="isImageThumb(g.file_id, g.file_path)">
-                                    <img class="file-thumb-img" loading="lazy" alt="" :src="'/api/files/raw/' + g.file_id" @error="$el.remove()">
-                                </template>
-                            </span>
+                            <span x-html="fileThumbHtml(g.file_id, g.file_path, 'file-thumb-sm file-thumb-preview')"></span>
                             <a class="sug-file-path" :href="fileDetailHref(g.file_path)" :title="g.file_path" x-text="g.file_path"></a>
                         </span>
                     </template>
@@ -167,41 +157,12 @@
                                     <td data-label="选择">
                                         <input type="checkbox"
                                                :checked="selected.includes(s.suggestion_id)"
-                                               @change="toggleOne(s.suggestion_id, $el.checked, $event.shiftKey)">
+                                               @mousedown="shiftHeld = $event.shiftKey"
+                                               @change="toggleOne(s.suggestion_id, $el.checked, shiftHeld)">
                                     </td>
-                                    <td data-label="分类">
-                                        <template x-if="!s.final_category_name"><span class="text-muted">—</span></template>
-                                        <template x-if="s.final_category_name">
-                                            <span>
-                                                <span x-text="s.final_category_name"></span>
-                                                <template x-if="s.final_category_name !== s.category_name">
-                                                    <span class="text-muted fs-xs" :title="'模型建议: ' + (s.category_name || '')" x-text="'（原 ' + clip(s.category_name || '(空)', 20) + '）'"></span>
-                                                </template>
-                                            </span>
-                                        </template>
-                                    </td>
-                                    <td data-label="标签">
-                                        <template x-if="!s.final_tag_name"><span class="text-muted">—</span></template>
-                                        <template x-if="s.final_tag_name">
-                                            <span>
-                                                <span x-text="s.final_tag_name"></span>
-                                                <template x-if="s.final_tag_name !== s.tag_name">
-                                                    <span class="text-muted fs-xs" :title="'模型建议: ' + (s.tag_name || '')" x-text="'（原 ' + clip(s.tag_name || '(空)', 20) + '）'"></span>
-                                                </template>
-                                            </span>
-                                        </template>
-                                    </td>
-                                    <td data-label="值">
-                                        <template x-if="!s.final_value"><span class="text-muted">—</span></template>
-                                        <template x-if="s.final_value">
-                                            <span>
-                                                <span x-text="s.final_value"></span>
-                                                <template x-if="s.final_value !== s.tag_value">
-                                                    <span class="text-muted fs-xs" :title="'模型建议: ' + (s.tag_value || '')" x-text="'（原 ' + clip(s.tag_value || '(空)', 20) + '）'"></span>
-                                                </template>
-                                            </span>
-                                        </template>
-                                    </td>
+                                    {{template "sugDiffCell" (dict "Label" "分类" "Final" "final_category_name" "Model" "category_name")}}
+                                    {{template "sugDiffCell" (dict "Label" "标签" "Final" "final_tag_name" "Model" "tag_name")}}
+                                    {{template "sugDiffCell" (dict "Label" "值" "Final" "final_value" "Model" "tag_value")}}
                                     <td data-label="识别匹配">
                                         <template x-if="s.matched_tag_path">
                                             <span><span class="badge badge-done" title="匹配到已有标签，通过时直接复用">复用</span> <span x-text="s.matched_tag_path"></span></span>

@@ -1,127 +1,72 @@
 package export
 
 import (
-	"database/sql"
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
-	"gorm.io/gorm"
+	repoExport "github.com/XingfenD/tag_file/internal/repository/export"
 )
 
 type Service struct {
-	db *gorm.DB
+	repo *repoExport.Repository
 }
 
-func NewService(db *gorm.DB) *Service {
-	return &Service{db: db}
+func NewService(repo *repoExport.Repository) *Service {
+	return &Service{repo: repo}
 }
 
 func (s *Service) ExportToSQL(w io.Writer) error {
-	db := s.db
-	rawDB, err := db.DB()
-	if err != nil {
-		return fmt.Errorf("获取数据库连接失败: %w", err)
-	}
-
-	if _, err := io.WriteString(w, "BEGIN TRANSACTION;\n\n"); err != nil {
-		return err
-	}
-
-	tables, err := getTableNames(rawDB)
-	if err != nil {
-		return fmt.Errorf("读取表列表失败: %w", err)
-	}
-
-	for _, name := range tables {
-		if err := dumpCreateTable(w, rawDB, name); err != nil {
-			return err
-		}
-		if err := dumpTableData(w, rawDB, name); err != nil {
-			return err
-		}
-	}
-
-	if _, err := io.WriteString(w, "COMMIT;\n"); err != nil {
-		return err
-	}
-	return nil
-}
-
-func getTableNames(rdb *sql.DB) ([]string, error) {
-	rows, err := rdb.Query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var tables []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		tables = append(tables, name)
-	}
-	return tables, rows.Err()
-}
-
-func dumpCreateTable(w io.Writer, rdb *sql.DB, table string) error {
-	var sqlStr sql.NullString
-	err := rdb.QueryRow("SELECT sql FROM sqlite_master WHERE type='table' AND name = ?", table).Scan(&sqlStr)
-	if err != nil {
-		return fmt.Errorf("读取表结构失败 %s: %w", table, err)
-	}
-	if sqlStr.Valid {
-		_, err := io.WriteString(w, sqlStr.String+";\n\n")
-		return err
-	}
-	return nil
-}
-
-func dumpTableData(w io.Writer, rdb *sql.DB, table string) error {
-	rows, err := rdb.Query("SELECT * FROM " + fmt.Sprintf("%q", table))
-	if err != nil {
-		return fmt.Errorf("查询表 %s 失败: %w", table, err)
-	}
-	defer rows.Close()
-
-	cols, err := rows.Columns()
-	if err != nil {
-		return err
-	}
-	colList := strings.Join(quoteCols(cols), ", ")
-
-	for rows.Next() {
-		vals := make([]interface{}, len(cols))
-		ptrs := make([]interface{}, len(cols))
-		for i := range vals {
-			ptrs[i] = &vals[i]
-		}
-		if err := rows.Scan(ptrs...); err != nil {
+	return s.repo.WithSnapshot(func(repo *repoExport.Repository) error {
+		if _, err := io.WriteString(w, "BEGIN TRANSACTION;\n\n"); err != nil {
 			return err
 		}
 
-		line := formatInsert(table, colList, vals)
-		if _, err := io.WriteString(w, line); err != nil {
-			return err
+		tables, err := repo.TableNames()
+		if err != nil {
+			return fmt.Errorf("读取表列表失败: %w", err)
 		}
-	}
-	if _, err := io.WriteString(w, "\n"); err != nil {
+
+		for _, name := range tables {
+			ddl, err := repo.CreateTableSQL(name)
+			if err != nil {
+				return err
+			}
+			if ddl != "" {
+				if _, err := io.WriteString(w, ddl+";\n\n"); err != nil {
+					return err
+				}
+			}
+			colList := ""
+			if err := repo.DumpTableRows(name, func(cols []string, vals []any) error {
+				if colList == "" {
+					colList = strings.Join(quoteCols(cols), ", ")
+				}
+				_, err := io.WriteString(w, formatInsert(name, colList, vals))
+				return err
+			}); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(w, "\n"); err != nil {
+				return err
+			}
+		}
+
+		_, err = io.WriteString(w, "COMMIT;\n")
 		return err
-	}
-	return rows.Err()
+	})
 }
 
-func formatInsert(table, colList string, vals []interface{}) string {
+func formatInsert(table, colList string, vals []any) string {
 	parts := make([]string, len(vals))
 	for i, v := range vals {
 		parts[i] = formatValue(v)
 	}
-	return fmt.Sprintf("INSERT INTO %q (%s) VALUES (%s);\n", table, colList, strings.Join(parts, ", "))
+	return fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s);\n", repoExport.QuoteIdent(table), colList, strings.Join(parts, ", "))
 }
 
-func formatValue(v interface{}) string {
+func formatValue(v any) string {
 	switch t := v.(type) {
 	case nil:
 		return "NULL"
@@ -133,8 +78,10 @@ func formatValue(v interface{}) string {
 		return fmt.Sprintf("%d", t)
 	case float64:
 		return fmt.Sprintf("%g", t)
+	case time.Time:
+		return escapeString(t.Format(time.RFC3339Nano))
 	default:
-		return fmt.Sprintf("'%v'", t)
+		return escapeString(fmt.Sprintf("%v", t))
 	}
 }
 
@@ -146,7 +93,7 @@ func escapeString(s string) string {
 func quoteCols(cols []string) []string {
 	out := make([]string, len(cols))
 	for i, c := range cols {
-		out[i] = fmt.Sprintf("%q", c)
+		out[i] = repoExport.QuoteIdent(c)
 	}
 	return out
 }

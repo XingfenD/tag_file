@@ -1,39 +1,21 @@
+import assert from 'node:assert/strict';
 import test from 'node:test';
-import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-
+import { loadCore, mountAlpine } from './helpers.mjs';
 function loadDetailPage(extra = {}) {
-  const listeners = {};
   const storage = {};
-  const doc = { addEventListener: (evt, fn) => { listeners[evt] = fn; }, getElementById: () => null };
-  Object.assign(doc, extra.document || {});
-  doc.addEventListener = (evt, fn) => { listeners[evt] = fn; };
-  delete extra.document;
-  const sandbox = loadCore(['utils.js'], {
-    document: doc,
-    localStorage: {
-      getItem: (k) => (k in storage ? storage[k] : null),
-      setItem: (k, v) => { storage[k] = String(v); },
-      removeItem: (k) => { delete storage[k]; },
+  const { obj, sandbox } = mountAlpine('pages/file/detail.js', 'fileDetailPage', {
+    core: ['utils.js', 'ai.js', 'paged.js'],
+    args: [false],
+    stubs: {
+      localStorage: {
+        getItem: (k) => (k in storage ? storage[k] : null),
+        setItem: (k, v) => { storage[k] = String(v); },
+        removeItem: (k) => { delete storage[k]; },
+      },
+      ...extra,
     },
-    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    ...extra,
   });
-  let factory = null;
-  sandbox.Alpine = { data: (name, fn) => { if (name === 'fileDetailPage') factory = fn; } };
-  vm.runInContext(
-    readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/file/detail.js'), 'utf8'),
-    sandbox,
-    { filename: 'file/detail.js' },
-  );
-  listeners['alpine:init']();
-  return { obj: factory.call(Object.create(null), false), sandbox, storage };
+  return { obj, sandbox, storage };
 }
 
 // ── Pure helpers ──
@@ -50,7 +32,8 @@ test('adjacentPath steps and wraps, and a stale current starts at the first row'
 });
 
 test('formatDuration renders seconds, minutes and hours', () => {
-  const s = loadCore(['utils.js'], {});
+  const { sandbox } = loadDetailPage();
+  const s = sandbox;
   assert.equal(s.formatDuration(0), '0:00');
   assert.equal(s.formatDuration(75), '1:15');
   assert.equal(s.formatDuration(3725), '1:02:05');
@@ -149,7 +132,7 @@ const detailData = (suggestions, extra = {}) => ({
 
 test('pendingSuggestions is an empty list without a loaded detail', () => {
   const { obj } = loadDetailPage();
-  assert.deepEqual(obj.pendingSuggestions(), []);
+  assert.deepEqual(Array.from(obj.pendingSuggestions()), []);
   obj.detail = { pending_suggestions: [pendingSug(1)] };
   assert.equal(obj.pendingSuggestions().length, 1);
 });
@@ -250,7 +233,7 @@ test('全部拒绝 goes through the confirm dialog before rejecting', async () =
   obj.reloadGroupsAndTags = () => {};
 
   obj.reviewAllSuggestions('reject');
-  assert.ok(confirmMsg.includes('2'), 'confirmation names the suggestion count');
+  assert.match(confirmMsg, /(^|\D)2(\D|$)/, 'confirmation names the suggestion count');
   assert.equal(posts.length, 0, 'nothing is rejected before confirming');
 
   onOk();
@@ -272,7 +255,7 @@ test('silent refresh applies pending-suggestion changes and skips identical payl
   response = { ok: true, detail: base };
   obj.applyDetail(base);
 
-  // 指纹不变：SSE 保活不应重建 detail 对象。
+  // 指纹不变：重复的推送/静默刷新不应重建 detail 对象。
   const kept = obj.detail;
   await obj.silentRefresh();
   assert.equal(obj.detail, kept);
@@ -292,6 +275,32 @@ test('silent refresh applies pending-suggestion changes and skips identical payl
   assert.equal(obj.detail.file.ai_status, 'approved');
 });
 
+test('一个迟到的旧文件响应不得覆盖切换后的当前文件', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const fileA = { id: 1, path: 'a.jpg', name: 'a.jpg', size: 10, type: 'image/jpeg', tag_cnt: 0, tag_done: false, ai_status: '' };
+  const fileB = { id: 2, path: 'b.jpg', name: 'b.jpg', size: 10, type: 'image/jpeg', tag_cnt: 0, tag_done: false, ai_status: '' };
+  const { obj } = loadDetailPage({
+    history: { pushState: () => {} },
+    API: {
+      fileDetail: async (filePath) => (filePath === 'a.jpg'
+        ? gate.then(() => ({ ok: true, detail: detailData([], { file: fileA }) }))
+        : Promise.resolve({ ok: true, detail: detailData([], { file: fileB }) })),
+    },
+  });
+  obj.$nextTick = (fn) => fn();
+  obj.filePath = 'a.jpg';
+
+  const first = obj.fetchDetail();
+  obj.navigateToFile('b.jpg');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(obj.detail.file.id, 2);
+
+  release();
+  await first;
+  assert.equal(obj.detail.file.id, 2, 'the stale A response must not replace B');
+});
+
 test('re-recognition clears the pending section optimistically', async () => {
   const { obj } = loadDetailPage({
     API: { enqueueAi: async () => ({ ok: true, msg: '已加入队列', queued: 1, skipped: [] }) },
@@ -305,4 +314,95 @@ test('re-recognition clears the pending section optimistically', async () => {
 
   assert.equal(obj.detail.pending_suggestions.length, 0);
   assert.equal(obj.detail.file.ai_status, 'running');
+});
+
+function loadFilePage() {
+  const sessionStorage = {
+    store: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.store, k) ? this.store[k] : null; },
+    setItem(k, v) { this.store[k] = String(v); },
+    removeItem(k) { delete this.store[k]; },
+  };
+  const { factories, sandbox } = mountAlpine(['pages/file/recommend.js', 'pages/file/detail.js'], null, {
+    core: ['utils.js', 'ai.js', 'paged.js', 'stores.js', 'api.js'],
+    stubs: {
+      sessionStorage,
+      window: { location: { pathname: '/files/detail/x' }, addEventListener: () => {} },
+    },
+  });
+  return { factories, sessionStorage, sandbox };
+}
+
+test('mounted instances own their mutable mixin defaults', () => {
+  const { factories } = loadFilePage();
+  const a = factories.fileDetailPage(true);
+  const b = factories.fileDetailPage(true);
+
+  // 共享的是模板对象本身：改一个实例的列表不能串到另一个实例。
+  a.recSeen.push(1);
+  assert.equal(b.recSeen.length, 0, 'a 的已见记录漏进了 b');
+  b.recSeen.push(2, 3);
+  assert.deepEqual([...a.recSeen], [1], 'b 的已见记录改动了 a');
+});
+
+test('fileDetailPage(true) mounts the recommend mixin; (false) stays bare', () => {
+  const { factories } = loadFilePage();
+  const page = factories.fileDetailPage(true);
+  assert.equal(typeof page.nextFile, 'function');
+  assert.equal(typeof page.doneAndNext, 'function');
+  assert.equal(typeof page.pushSeen, 'function');
+  assert.equal(typeof page.readSeen, 'function');
+  page.recSeen = [];
+  page.pushSeen(7);
+  page.pushSeen(8);
+  assert.equal(page.recSeenCount, 2);
+  const bare = factories.fileDetailPage(false);
+  assert.equal(bare.nextFile, undefined);
+  assert.equal(bare.recommend, false);
+});
+
+test('pushSeen caps at RECOMMEND_SEEN_CAP keeping the newest tail and persists', () => {
+  const { factories, sessionStorage } = loadFilePage();
+  const page = factories.fileDetailPage(true);
+  page.recSeen = Array.from({ length: 500 }, (_, i) => i + 1);
+  page.pushSeen(999);
+  assert.equal(page.recSeen.length, 500);
+  assert.equal(page.recSeen[0], 2);
+  assert.equal(page.recSeen[499], 999);
+  assert.deepEqual(JSON.parse(sessionStorage.store.tagfile_recommend_seen), page.recSeen);
+});
+
+test('readSeen falls back to [] on bad JSON and keeps only positive numbers', () => {
+  const { factories, sessionStorage } = loadFilePage();
+  const page = factories.fileDetailPage(true);
+  sessionStorage.setItem('tagfile_recommend_seen', 'x{');
+  assert.deepEqual(JSON.parse(JSON.stringify(page.readSeen())), []);
+  sessionStorage.setItem('tagfile_recommend_seen', JSON.stringify([1, 'a', -2, 0, 3]));
+  assert.deepEqual(JSON.parse(JSON.stringify(page.readSeen())), [1, 3]);
+});
+
+test('groups page reads groups from the detail response, not a second request', async () => {
+  const calls = [];
+  const { obj } = mountAlpine('pages/file/groups.js', 'fileGroupsPage', {
+    stubs: {
+      API: {
+        fileDetail: async (path) => {
+          calls.push({ detail: path });
+          return { ok: true, detail: { file: { name: 'a.jpg' }, groups: [{ id: 7, name: '默认' }] } };
+        },
+        get: async (url) => {
+          calls.push({ get: url });
+          return { ok: true };
+        },
+      },
+    },
+  });
+  obj.filePath = 'dir/a.jpg';
+
+  await obj.load();
+
+  assert.deepEqual(calls, [{ detail: 'dir/a.jpg' }]);
+  assert.equal(obj.groups.length, 1);
+  assert.equal(obj.error, '');
+  assert.equal(obj.loading, false);
 });

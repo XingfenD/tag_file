@@ -2,6 +2,7 @@ package ai
 
 import (
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -46,4 +47,19 @@ func IsMediaFile(name string) (kind string, ok bool) {
 	default:
 		return "", false
 	}
+}
+
+// MediaExts lists the accepted extensions without their leading dots, sorted,
+// derived from the same tables IsMediaFile gates on.
+func MediaExts() (images, videos []string) {
+	return sortedExts(imageExts), sortedExts(videoExts)
+}
+
+func sortedExts(set map[string]bool) []string {
+	out := make([]string, 0, len(set))
+	for ext := range set {
+		out = append(out, strings.TrimPrefix(ext, "."))
+	}
+	sort.Strings(out)
+	return out
 }

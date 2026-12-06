@@ -3,12 +3,13 @@ package file
 import (
 	"fmt"
 	"os"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/XingfenD/tag_file/cmd/cli/commands/util"
 	"github.com/XingfenD/tag_file/internal/app"
 	svcfile "github.com/XingfenD/tag_file/internal/service/file"
+	svcsearch "github.com/XingfenD/tag_file/internal/service/search"
 	"github.com/spf13/cobra"
 )
 
@@ -233,12 +234,11 @@ func NewCmd(a *app.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if indexed {
-				fmt.Printf("已索引: %s\n", args[0])
-				return nil
+			if !indexed {
+				fmt.Printf("未索引: %s\n", args[0])
+				os.Exit(1)
 			}
-			fmt.Printf("未索引: %s\n", args[0])
-			os.Exit(1)
+			fmt.Printf("已索引: %s\n", args[0])
 			return nil
 		},
 	}
@@ -292,11 +292,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "新增标签组",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			file, err := a.File.FindByPath(args[0])
-			if err != nil {
-				return err
-			}
-			group, err := a.TagGroup.AddGroup(file.FileID, args[1])
+			group, err := a.File.CreateGroup(args[0], args[1])
 			if err != nil {
 				return err
 			}
@@ -310,11 +306,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "删除标签组",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			file, err := a.File.FindByPath(args[0])
-			if err != nil {
-				return err
-			}
-			if err := a.TagGroup.RemoveGroup(file.FileID, args[1]); err != nil {
+			if err := a.File.RemoveGroup(args[0], args[1]); err != nil {
 				return err
 			}
 			fmt.Printf("标签组 '%s' 已删除\n", args[1])
@@ -327,11 +319,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "列出标签组",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			file, err := a.File.FindByPath(args[0])
-			if err != nil {
-				return err
-			}
-			groups, err := a.TagGroup.ListGroups(file.FileID)
+			groups, err := a.File.ListGroups(args[0])
 			if err != nil {
 				return err
 			}
@@ -356,16 +344,12 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "给标签组打标",
 		Args:  cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			file, err := a.File.FindByPath(args[0])
-			if err != nil {
-				return err
-			}
 			tagID, err := a.Tag.ResolveTagID(args[2])
 			if err != nil {
 				return err
 			}
 			tagValue, _ := cmd.Flags().GetString("value")
-			if err := a.TagGroup.TagGroup(file.FileID, args[1], tagID, tagValue); err != nil {
+			if err := a.File.TagFileByGroupName(args[0], args[1], tagID, tagValue); err != nil {
 				return err
 			}
 			fmt.Printf("已为标签组 '%s' 添加标签 '%s'", args[1], args[2])
@@ -382,16 +366,12 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "从标签组移除标签",
 		Args:  cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			file, err := a.File.FindByPath(args[0])
-			if err != nil {
-				return err
-			}
 			tagID, err := a.Tag.ResolveTagID(args[2])
 			if err != nil {
 				return err
 			}
 			tagValue, _ := cmd.Flags().GetString("value")
-			if err := a.TagGroup.UntagGroup(file.FileID, args[1], tagID, tagValue); err != nil {
+			if err := a.File.UntagFileByGroupName(args[0], args[1], tagID, tagValue); err != nil {
 				return err
 			}
 			fmt.Printf("已从标签组 '%s' 移除标签 '%s'\n", args[1], args[2])
@@ -405,7 +385,9 @@ func NewCmd(a *app.App) *cobra.Command {
 		Long:  `在已注册文件中按文件名关键词搜索。`,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			results, err := a.File.SearchFilesWithTags(args[0])
+			results, err := a.Search.SearchByQuery(svcsearch.SearchQuery{Logic: "and", Conditions: []svcsearch.SearchCondition{
+				{Type: "filename", Op: "contains", Value: args[0]},
+			}})
 			if err != nil {
 				return err
 			}
@@ -486,8 +468,8 @@ func printTree(result *svcfile.DiffResult) {
 		}
 		cur.count++
 	}
-	var walk func(n *dirNode, prefix string, isLast bool, showRoot bool)
-	walk = func(n *dirNode, prefix string, isLast bool, showRoot bool) {
+	var walk func(n *dirNode, prefix string, showRoot bool)
+	walk = func(n *dirNode, prefix string, showRoot bool) {
 		if showRoot {
 			fmt.Printf("%s\n", n.path)
 		}
@@ -495,7 +477,7 @@ func printTree(result *svcfile.DiffResult) {
 		for k := range n.subs {
 			keys = append(keys, k)
 		}
-		sort.Strings(keys)
+		slices.Sort(keys)
 		for i, k := range keys {
 			child := n.subs[k]
 			last := i == len(keys)-1
@@ -509,12 +491,12 @@ func printTree(result *svcfile.DiffResult) {
 				fmt.Printf("%s%s%s\n", prefix, branch, k)
 			} else {
 				fmt.Printf("%s%s%s/ (%d)\n", prefix, branch, k, child.count)
-				walk(child, prefix+nextPrefix, last, false)
+				walk(child, prefix+nextPrefix, false)
 			}
 		}
 	}
 	if len(root.subs) == 0 {
 		return
 	}
-	walk(root, "", true, true)
+	walk(root, "", true)
 }

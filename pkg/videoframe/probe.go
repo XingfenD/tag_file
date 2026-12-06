@@ -2,6 +2,7 @@ package videoframe
 
 import (
 	"context"
+	"math"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -25,7 +26,7 @@ func probeDuration(ctx context.Context, videoPath string, opts ExtractOptions) f
 		return 0
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, opts.ProbeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, DefaultProbeTimeout)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, "ffprobe",
@@ -40,7 +41,9 @@ func probeDuration(ctx context.Context, videoPath string, opts ExtractOptions) f
 		return 0
 	}
 	duration, err := strconv.ParseFloat(strings.TrimSpace(string(out)), 64)
-	if err != nil || duration <= 0 {
+	// NaN slips past "duration <= 0" and Inf turns every later byte count into
+	// an overflow: both must be rejected here, not converted downstream.
+	if err != nil || math.IsNaN(duration) || math.IsInf(duration, 0) || duration <= 0 {
 		logf(opts, "ffprobe reported unusable duration %q for %s, keeping the configured interval", strings.TrimSpace(string(out)), videoPath)
 		return 0
 	}
@@ -68,15 +71,19 @@ func adaptiveInterval(configInterval, duration float64, maxFrames, multiplier in
 // into [floor, cap]; duration 0 — everything ffprobe could not answer — takes
 // the floor.
 func extractTimeout(duration float64, floor, cap time.Duration) time.Duration {
-	if duration <= 0 {
+	if math.IsNaN(duration) || duration <= 0 {
 		return floor
 	}
-	timeout := time.Duration(2 * duration * float64(time.Second))
+	// Compare in float before converting: a huge duration overflows int64 into a
+	// negative Duration that would silently fall back to the floor instead of
+	// the cap.
+	nanos := 2 * duration * float64(time.Second)
+	if math.IsInf(nanos, 0) || nanos >= float64(cap) {
+		return cap
+	}
+	timeout := time.Duration(nanos)
 	if timeout < floor {
 		return floor
-	}
-	if timeout > cap {
-		return cap
 	}
 	return timeout
 }

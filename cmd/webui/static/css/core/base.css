@@ -55,15 +55,6 @@
   .empty-text { font-size: var(--text-md); font-weight: 400; margin-bottom: 4px; }
   .empty-hint { font-size: var(--text-xs); color: var(--ink-muted); opacity: 0.7; }
 
-  /* ── Skeleton Loading ── */
-  .skeleton {
-    background: var(--border-light);
-    animation: skeletonPulse 1.5s ease-in-out infinite;
-    border-radius: var(--radius-sm);
-  }
-  .skeleton-row { height: 14px; margin-bottom: 8px; }
-  .skeleton-row:last-child { width: 60%; }
-
   /* ── Custom Scrollbar ── */
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -75,18 +66,27 @@
     background: var(--ink-muted);
   }
 
-  /* ── Utility ── */
+  /* ── Icon sprite host ── */
+  .sprite-root { display: none; }
+
+  /* ── Grain overlay ── */
+  .grain {
+    position: fixed; inset: 0; z-index: var(--z-grain); pointer-events: none;
+    opacity: 0.045;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+@layer utilities {
   .mt-xs { margin-top: 6px; }
   .mt-sm { margin-top: 8px; }
   .mt-md { margin-top: 16px; }
-  .mb-sm { margin-bottom: 8px; }
   .mb-md { margin-bottom: 16px; }
   .text-muted { color: var(--ink-muted); }
   .fs-2xs { font-size: var(--text-2xs); }
   .fs-xs { font-size: var(--text-xs); }
   .fs-sm { font-size: var(--text-sm); }
   .fw-500 { font-weight: 500; }
-  .fw-600 { font-weight: 600; }
   .ml-hair { margin-left: 2px; }
   .ml-sm { margin-left: 6px; }
   .w-full { width: 100%; }
@@ -99,42 +99,10 @@
   .cursor-pointer { cursor: pointer; }
 
   .loading-hint { color: var(--ink-muted); font-size: var(--text-sm); padding: 8px 0; }
-  .text-danger { color: var(--danger); }
-  .text-mono { font-family: var(--font-mono); font-size: var(--text-sm); }
   .flex-between { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-
-  /* ── Icon sprite host ── */
-  .sprite-root { display: none; }
-
-  /* ── Grain overlay ── */
-  .grain {
-    position: fixed; inset: 0; z-index: var(--z-grain); pointer-events: none;
-    opacity: 0.045;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-
-  /* ── Backdrop-filter utilities ── */
-  .glass { backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur)); }
-  .glass-sm { backdrop-filter: blur(var(--glass-blur-sm)); -webkit-backdrop-filter: blur(var(--glass-blur-sm)); }
-  .glass-xs { backdrop-filter: blur(var(--glass-blur-xs)); -webkit-backdrop-filter: blur(var(--glass-blur-xs)); }
-
-  /* ── Stagger animation utility: children get --stagger-i set by JS ── */
-  .stagger > * {
-    opacity: 0;
-    animation-delay: calc(var(--stagger-i, 0) * 0.03s) !important;
-  }
 }
 
 /* ── Reduced motion ── */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0ms !important;
-    transition-duration: 0.01ms !important;
-  }
-  .card, .stat-card, .page-header, .page-title, .stagger > * { opacity: 1; animation: none; }
-}
-
 /* ── Reduced transparency: solid panels, no frost, no grain ── */
 @media (prefers-reduced-transparency: reduce) {
   :root {
@@ -161,5 +129,26 @@
   [data-theme="dark"] {
     --glass-bg: rgba(23, 37, 35, 0.92);
     --glass-bg-strong: rgba(28, 44, 41, 0.95);
+  }
+}
+
+/* ── Icon System（描边图标）──
+   全站图标的唯一配方：形状定义在 sprite（templates/partials/icons.html），
+   模板侧用 {{template "icon" ...}}、JS 侧用 iconHtml() 引 <use href="#i-<name>">。
+   线宽、端点、圆角、配色只在这里写一次，symbol 内不留任何表现属性；
+   尺寸一律由挂载点决定（各组件文件里的 `.xxx .icon`）；emoji 与 unicode
+   字符不充当图标。 */
+@layer base {
+  .icon {
+    width: 1em;
+    height: 1em;
+    display: inline-block;
+    vertical-align: -0.16em;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 }

@@ -41,7 +41,7 @@ var API = {
         var all = [];
         for (var i = 0; i < items.length; i++) {
             var item = items[i];
-            all.push({name: item.name, path: item.path, cat: '', cid: item.cid, id: item.id});
+            all.push({name: item.name, path: item.path, cat: item.category || '', cid: item.cid, id: item.id});
         }
         return all;
     },
@@ -58,10 +58,11 @@ var API = {
     async fileDetail(path, opts) {
         opts = opts || {};
         var qs = [];
-        if (opts.groupId !== undefined && opts.groupId !== null) qs.push('group_id=' + opts.groupId);
+        /* group_id=0 表示“由服务端选默认组”，发出去会被当作非法 ID 拒绝，
+           所以只有真实组 ID 才上线。 */
+        var gid = Number(opts.groupId);
+        if (gid > 0) qs.push('group_id=' + gid);
         if (opts.page) qs.push('page=' + opts.page);
-        if (opts.sort) qs.push('sort=' + opts.sort);
-        if (opts.order) qs.push('order=' + opts.order);
         var url = '/api/files/detail/' + encodePath(path);
         return API.get(url + (qs.length ? '?' + qs.join('&') : ''));
     },
@@ -81,3 +82,10 @@ var API = {
         if (typeof showToast === 'function') showToast('请求失败', 'error');
     }
 };
+
+/* 识别扩展清单单源在服务端 media.go：启动时拉取一次填入 utils.js 的表。
+   tree.js 用 mediaExtsReady 等清单就位再渲染勾选列；拉取失败退化为仅
+   展示格式的图标分类。 */
+API.mediaExtsReady = API.get('/api/ai/media/exts')
+    .then(function (d) { if (d && d.ok) setMediaExts(d.image || [], d.video || []); })
+    .catch(function (e) { console.warn('[api] 拉取媒体扩展清单失败:', e); });

@@ -7,14 +7,9 @@ import (
 	"github.com/XingfenD/tag_file/pkg/imghash"
 )
 
-// FilterSimilarFrames walks the frame files in time order and drops the ones
-// that look like a frame it already kept: a scene held for ten seconds costs
-// one frame, not ten model calls. The perceptual hash and the thinning live in
-// pkg/imghash; this wrapper only turns their neutral errors into the Chinese
-// text the task log and the review queue show.
-//
-// threshold and maxFrames come from Settings(), which already falls back to
-// its defaults.
+// FilterSimilarFrames 按时间序遍历帧文件，丢弃与已保留帧相似的（10 秒静帧花 1 帧，
+// 不是 10 次调用）；感知哈希与抽稀在 pkg/imghash，这里只把其中性错误换成任务日志与
+// 审核队列的中文文案。threshold 与 maxFrames 取自 Settings()（已含回落）。
 func FilterSimilarFrames(paths []string, threshold int, maxFrames int) ([][]byte, error) {
 	kept, err := imghash.FilterSimilarFiles(paths, threshold, maxFrames)
 	if err != nil {

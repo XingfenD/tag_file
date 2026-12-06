@@ -2,6 +2,7 @@ package file
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -36,6 +37,64 @@ func (s *Service) createIndexedFile(name, relPath, fileType string, size int64) 
 	return created, nil
 }
 
+// ImportUploaded stages an uploaded file inside the workspace under its base
+// name (O_EXCL: an existing name conflicts instead of overwriting) and indexes
+// it. Any failure after staging removes the file, so no orphan is left behind.
+func (s *Service) ImportUploaded(filename string, r io.Reader) (*model.File, error) {
+	// 上传名必须只是一个文件名：路径分隔符会让 Join 落到工作区外，NUL 会穿透到 syscall。
+	if err := checkBareName(filename); err != nil {
+		return nil, err
+	}
+	name := filepath.Base(filename)
+	if r == nil {
+		return nil, serr.Invalidf("上传内容为空")
+	}
+	// 索引里残留的同名行（磁盘文件已丢）同样算冲突：否则会再插一条同路径记录。
+	existing, err := s.fileRepo.Find().ByPath(name).Exec()
+	if err != nil {
+		return nil, fmt.Errorf("查询文件失败: %w", err)
+	}
+	if existing != nil {
+		return nil, serr.Conflictf("文件 '%s' 已在当前目录", name)
+	}
+
+	destPath := filepath.Join(s.workspaceRoot, name)
+	dst, err := os.OpenFile(destPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		if os.IsExist(err) {
+			return nil, serr.Conflictf("目标文件已存在: %s", name)
+		}
+		return nil, fmt.Errorf("创建文件失败: %w", err)
+	}
+	_, copyErr := io.Copy(dst, r)
+	closeErr := dst.Close()
+	if copyErr != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("写入文件失败: %w", copyErr)
+	}
+	if closeErr != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("关闭文件失败: %w", closeErr)
+	}
+
+	relPath, err := filepath.Rel(s.workspaceRoot, destPath)
+	if err != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("解析目标路径失败: %w", err)
+	}
+	info, err := os.Stat(destPath)
+	if err != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("读取文件信息失败: %w", err)
+	}
+	file, err := s.createIndexedFile(name, relPath, mediamime.TypeByExtension(destPath), info.Size())
+	if err != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("记录文件失败: %w", err)
+	}
+	return file, nil
+}
+
 func (s *Service) ImportFile(extPath string) (*model.File, error) {
 	srcPath := extPath
 	if !filepath.IsAbs(srcPath) {
@@ -58,8 +117,8 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 
 	cwd := s.workspaceRoot
 
-	if strings.HasPrefix(absPath, cwd+string(filepath.Separator)) {
-		relPath, _ := filepath.Rel(cwd, absPath)
+	if rel, inside := relInside(cwd, absPath, false); inside {
+		relPath := rel
 		existing, _ := s.fileRepo.Find().ByPath(relPath).Exec()
 		if existing != nil {
 			return nil, serr.Conflictf("文件 '%s' 已在当前目录", relPath)
@@ -77,8 +136,14 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 	destPath := filepath.Join(cwd, destName)
 	counter := 1
 	for {
-		if _, err := os.Stat(destPath); os.IsNotExist(err) {
+		if _, statErr := os.Stat(destPath); statErr == nil {
+			// Taken: try the next suffix.
+		} else if os.IsNotExist(statErr) {
 			break
+		} else {
+			// Any other stat failure (permissions, a broken mount) would make
+			// this loop spin forever on the same path.
+			return nil, fmt.Errorf("检查目标文件失败: %w", statErr)
 		}
 		ext := filepath.Ext(destName)
 		base := strings.TrimSuffix(destName, ext)
@@ -98,12 +163,15 @@ func (s *Service) ImportFile(extPath string) (*model.File, error) {
 		log.Printf("[file] ImportFile: create dest: %v", err)
 		return nil, fmt.Errorf("创建目标文件失败: %w", err)
 	}
-	defer dest.Close()
-
+	// Close before removing or recording: Windows cannot delete an open file.
 	if _, err := dest.ReadFrom(src); err != nil {
-		log.Printf("[file] ImportFile: copy: %v", err)
+		dest.Close()
 		os.Remove(destPath)
 		return nil, fmt.Errorf("复制文件失败: %w", err)
+	}
+	if err := dest.Close(); err != nil {
+		os.Remove(destPath)
+		return nil, fmt.Errorf("写入目标文件失败: %w", err)
 	}
 
 	relPath, _ := filepath.Rel(cwd, destPath)

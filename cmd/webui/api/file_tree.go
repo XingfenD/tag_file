@@ -28,34 +28,9 @@ type DirEntry struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
 	Size int64  `json:"size"`
-	Type string `json:"type"`
 }
 
-// computeDirStats fills TagCnt (subtree tag count), FileCount (every file in
-// the subtree) and DoneCount (files marked tagging-done) for every directory
-// in one post-order pass. A file leaf contributes its own count.
-func computeDirStats(node *FileTreeNode) (files, done int) {
-	if !node.IsDir {
-		if node.TagDone {
-			return 1, 1
-		}
-		return 1, 0
-	}
-	tagCnt := 0
-	for _, c := range node.Children {
-		f, d := computeDirStats(c)
-		files += f
-		done += d
-		tagCnt += c.TagCnt
-	}
-	node.TagCnt = tagCnt
-	node.FileCount = files
-	node.DoneCount = done
-	return files, done
-}
-
-// HandleFileTree responds to GET /api/files.
-// Builds the file tree from the database (no filesystem scan).
+// HandleFileTree builds the tree from the database, never the filesystem.
 func (rt *Router) HandleFileTree(c *gin.Context) {
 	treeNodes, err := rt.FileSvc.BuildTreeFromDB()
 	if err != nil {
@@ -63,44 +38,41 @@ func (rt *Router) HandleFileTree(c *gin.Context) {
 		return
 	}
 
-	ids := make([]uint, 0, len(treeNodes))
-	var collect func(nodes []*fileSvc.TreeNode)
-	collect = func(nodes []*fileSvc.TreeNode) {
-		for _, n := range nodes {
-			if n.IsDir {
-				collect(n.Children)
-			} else {
-				ids = append(ids, n.FileID)
-			}
-		}
+	// One recursion converts service rows to wire nodes, collects the file
+	// leaves (for the batch status read) and folds the subtree counts back up.
+	var leaves []*FileTreeNode
+	tree := convertTreeNodes(treeNodes, &leaves)
+	if tree == nil {
+		// 空工作区回 []：页面用数组判空态，null 会被当成加载失败。
+		tree = []*FileTreeNode{}
 	}
-	collect(treeNodes)
 
+	ids := make([]uint, 0, len(leaves))
+	for _, leaf := range leaves {
+		ids = append(ids, leaf.ID)
+	}
 	aiStatus, err := rt.AISvc.FileStatuses(ids)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-
-	tree := convertTreeNodes(treeNodes, aiStatus)
-	if tree == nil {
-		// 空工作区回 []：页面用数组判空态，null 会被当成加载失败。
-		tree = []*FileTreeNode{}
-	}
-	for _, n := range tree {
-		computeDirStats(n)
+	for _, leaf := range leaves {
+		leaf.AIStatus = aiStatus[leaf.ID]
 	}
 
 	respondOK(c, "ok", map[string]any{"tree": tree})
 }
 
-func convertTreeNodes(nodes []*fileSvc.TreeNode, aiStatus map[uint]string) []*FileTreeNode {
+// convertTreeNodes converts one service tree level, appending every file leaf
+// it builds to leaves; directory nodes get their subtree rollup
+// (tag counts, file and done totals) folded from children in the same pass.
+func convertTreeNodes(nodes []*fileSvc.TreeNode, leaves *[]*FileTreeNode) []*FileTreeNode {
 	if nodes == nil {
 		return nil
 	}
 	result := make([]*FileTreeNode, len(nodes))
 	for i, n := range nodes {
-		result[i] = &FileTreeNode{
+		node := &FileTreeNode{
 			ID:       n.FileID,
 			Name:     n.Name,
 			Path:     n.Path,
@@ -108,18 +80,40 @@ func convertTreeNodes(nodes []*fileSvc.TreeNode, aiStatus map[uint]string) []*Fi
 			Indexed:  !n.IsDir,
 			TagCnt:   n.TagCnt,
 			TagDone:  n.TagDone,
-			AIStatus: aiStatus[n.FileID],
 			FileSize: n.FileSize,
-			Children: convertTreeNodes(n.Children, aiStatus),
 		}
+		if n.IsDir {
+			files, done, tagCnt := 0, 0, 0
+			node.Children = convertTreeNodes(n.Children, leaves)
+			for _, child := range node.Children {
+				// Leaves carry their own tag count but no rollup fields; the
+				// wire contract keeps file_count/done_count dir-only.
+				if child.IsDir {
+					files += child.FileCount
+					done += child.DoneCount
+				} else {
+					files++
+					if child.TagDone {
+						done++
+					}
+				}
+				tagCnt += child.TagCnt
+			}
+			if len(node.Children) == 0 {
+				node.Children = nil
+			}
+			node.TagCnt = tagCnt
+			node.FileCount = files
+			node.DoneCount = done
+		} else {
+			*leaves = append(*leaves, node)
+		}
+		result[i] = node
 	}
 	return result
 }
 
-// HandleListDirs responds to GET /api/files/dirs.
-// Returns the workspace-relative directory candidates for the review page's
-// directory typeahead, already pruned by scan_exclude so a configured-away
-// subtree is never suggested.
+// HandleListDirs 返回审核页目录联想候选（工作区相对路径），已按 scan_exclude 剪枝——被排除的子树不得出现在建议里。
 func (rt *Router) HandleListDirs(c *gin.Context) {
 	dirs, err := rt.FileSvc.SuggestDirs(0)
 	if err != nil {
@@ -129,8 +123,7 @@ func (rt *Router) HandleListDirs(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"dirs": dirs})
 }
 
-// HandleExpandDir responds to GET /api/files/expand?dir=xxx.
-// Returns indexed and unindexed files in a directory (single-level read).
+// HandleExpandDir 返回 ?dir= 下一层未入库文件（单层读取）；已入库行由整树列表负责渲染。
 func (rt *Router) HandleExpandDir(c *gin.Context) {
 	dir := c.Query("dir")
 	if dir == "" {
@@ -143,44 +136,16 @@ func (rt *Router) HandleExpandDir(c *gin.Context) {
 		return
 	}
 
-	// One batched read for the whole listing; FileStatuses costs nothing when
-	// the directory holds no indexed file.
-	ids := make([]uint, 0, len(contents.Indexed))
-	for _, f := range contents.Indexed {
-		ids = append(ids, f.FileID)
-	}
-	aiStatus, err := rt.AISvc.FileStatuses(ids)
-	if err != nil {
-		respondServiceErr(c, err)
-		return
-	}
-
-	indexed := make([]FileItem, 0, len(contents.Indexed))
-	for _, f := range contents.Indexed {
-		indexed = append(indexed, FileItem{
-			ID:       f.FileID,
-			Path:     f.FilePath,
-			Name:     f.FileName,
-			Size:     f.FileSize,
-			Type:     f.FileType,
-			TagCnt:   f.TagCnt,
-			TagDone:  f.TagDone,
-			AIStatus: aiStatus[f.FileID],
-		})
-	}
-
 	unindexed := make([]DirEntry, 0, len(contents.Unindexed))
 	for _, u := range contents.Unindexed {
 		unindexed = append(unindexed, DirEntry{
 			Name: u.Name,
 			Path: u.Path,
 			Size: u.Size,
-			Type: u.Type,
 		})
 	}
 
 	respondOK(c, "ok", map[string]any{
-		"indexed":   indexed,
 		"unindexed": unindexed,
 	})
 }

@@ -1,41 +1,12 @@
 package file
 
 import (
-	"encoding/json"
 	"fmt"
 	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
-	"time"
 )
-
-func (s *Service) saveDiffState(result *DiffResult) {
-	os.MkdirAll(s.metaDir, 0755)
-	entries := make([]fileEntry, 0, len(result.AllFiles))
-	for _, f := range result.AllFiles {
-		entries = append(entries, fileEntry{
-			Path:    f.Path,
-			Indexed: f.Indexed,
-		})
-	}
-	state := diffState{
-		Time:       time.Now().Unix(),
-		Root:       result.Root,
-		FilesFound: result.FilesFound,
-		Unindexed:  result.FilesUnindexed,
-		Files:      entries,
-		Errors:     result.Errors,
-	}
-	data, err := json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		log.Printf("[file] saveDiffState: marshal: %v", err)
-		return
-	}
-	if err := os.WriteFile(filepath.Join(s.metaDir, "diff_state"), data, 0644); err != nil {
-		log.Printf("[file] saveDiffState: write: %v", err)
-	}
-}
 
 func (s *Service) DiffUnindexed(dir string, recursive bool) (*DiffResult, error) {
 	root, base, err := s.walkRoot(dir)
@@ -52,10 +23,13 @@ func (s *Service) DiffUnindexed(dir string, recursive bool) (*DiffResult, error)
 
 	result := &DiffResult{Root: root}
 
-	excludePatterns, _ := s.loadExcludePatterns()
+	excludePatterns := s.loadExcludePatterns()
 
 	walkFn := func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
+			// A directory the walk cannot enter is a finding, not a silent
+			// gap: it lands in Errors and the walk continues.
+			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", path, err))
 			return nil
 		}
 		if d.IsDir() {
@@ -77,7 +51,6 @@ func (s *Service) DiffUnindexed(dir string, recursive bool) (*DiffResult, error)
 			return nil
 		}
 		isIndexed := indexed[relPath]
-		result.AllFiles = append(result.AllFiles, DiffFileEntry{Path: relPath, Indexed: isIndexed})
 		if !isIndexed {
 			result.Unindexed = append(result.Unindexed, relPath)
 			result.FilesUnindexed++
@@ -86,7 +59,9 @@ func (s *Service) DiffUnindexed(dir string, recursive bool) (*DiffResult, error)
 	}
 
 	if recursive {
-		filepath.WalkDir(root, walkFn)
+		if walkErr := filepath.WalkDir(root, walkFn); walkErr != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", root, walkErr))
+		}
 	} else {
 		entries, err := os.ReadDir(root)
 		if err != nil {
@@ -98,6 +73,5 @@ func (s *Service) DiffUnindexed(dir string, recursive bool) (*DiffResult, error)
 		}
 	}
 
-	s.saveDiffState(result)
 	return result, nil
 }

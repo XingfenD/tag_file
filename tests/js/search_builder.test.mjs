@@ -1,104 +1,174 @@
+import assert from 'node:assert/strict';
 import test from 'node:test';
-import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-
-// The query-builder skeletons come from the two <template> prototypes rendered
-// by search.html; these fixtures stand in for them in the sandbox.
-const PROTOS = {
-  'qb-proto-tagsearch':
-    '<div class="qb-tagwrap pos-rel" x-data="tagSearch({ tags: () => allTags })" @tag-selected="onRowTagPicked(\'__PATH__\', $event.detail.name)">' +
-    '<input class="__INPUT_CLASS__" x-model="value" placeholder="__PLACEHOLDER__" autocomplete="off" data-path="__PATH__" data-field="__FIELD__"></div>',
-  'qb-proto-selectmenu':
-    '<div class="select-menu __WIDTH_CLASS__" data-path="__PATH__" data-field="__FIELD__" x-data="selectMenu({ __CFG_EXPR__ })"></div>',
-};
-
-function loadSearchPage() {
-  const listeners = {};
-  const sandbox = loadCore(['utils.js'], {
-    document: {
-      addEventListener: (evt, fn) => { listeners[evt] = fn; },
-      getElementById: (id) => (PROTOS[id] ? { innerHTML: PROTOS[id] } : null),
-    },
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+import { mountAlpine } from './helpers.mjs';
+/* 构建器的行骨架住在 templates/partials/qb_row.html，由 Alpine 的 x-for 直接绑定
+   行对象；本文件测 main.js 的结构与查询逻辑：行默认值、类型切换、按稳定 id
+   删除、查询投影与历史恢复。 */
+function loadSearchPage(extra = {}) {
+  const { obj, sandbox } = mountAlpine('pages/search/main.js', 'searchPage', {
+    core: ['utils.js', 'paged.js'],
+    stubs: extra,
   });
-  let factory = null;
-  sandbox.Alpine = { data: (name, fn) => { if (name === 'searchPage') factory = fn; } };
-  vm.runInContext(
-    readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/search/main.js'), 'utf8'),
-    sandbox,
-    { filename: 'search/main.js' },
-  );
-  listeners['alpine:init']();
-  return factory.call(Object.create(null));
+  obj._sandbox = sandbox;
+  return obj;
 }
 
-test('builderHtml gives every row its own path', () => {
+test('a fresh page carries one AND group with one filename row', () => {
   const obj = loadSearchPage();
-  obj.root.conditions = [
-    { type: 'tag', op: 'has' },
-    { type: 'tag_value', op: 'has' },
-    { type: 'filename', op: 'contains' },
-    { type: 'size', op: 'gt' },
-  ];
-  const html = obj.builderHtml;
 
-  // data-path 是事件委托读回行的唯一契约，每行必须各不相同。
-  for (let i = 0; i < 4; i++) {
-    assert.ok(html.includes(`data-path="${i}"`), `row ${i} has no data-path`);
-  }
+  assert.equal(obj.isGroup(obj.root), true);
+  assert.equal(obj.root.logic, 'and');
+  const row = obj.root.conditions[0];
+  assert.equal(row.type, 'filename');
+  assert.equal(row.op, 'contains');
+  assert.equal(row.num, '1');
+  assert.equal(row.unit, '1048576');
+  assert.ok(row.qbid && obj.root.qbid && row.qbid !== obj.root.qbid, 'row and group carry distinct ids');
 });
 
-test('onRowTagPicked writes to the addressed row only', () => {
-  const obj = loadSearchPage();
-  obj.root.conditions = [];
-  const first = obj.addRowTo(obj.root, '');
-  const second = obj.addRowTo(obj.root, '');
-  obj.setRowField(first.path, 'value', 'keep');
-
-  const input = { value: '' };
-  obj.$el = { querySelector: () => input };
-  obj.onRowTagPicked(second.path, 'picked');
-
-  assert.equal(input.value, 'picked');
-  assert.deepEqual(JSON.parse(JSON.stringify(obj.buildQuery())), {
-    logic: 'and',
-    conditions: [
-      { type: 'filename', op: 'contains', value: 'keep' },
-      { type: 'filename', op: 'contains', value: 'picked' },
-    ],
-  });
-});
-
-test('rows and nested groups round-trip through buildQuery', () => {
+test('addRow / addTopGroup / removeRow edit the tree by identity', () => {
   const obj = loadSearchPage();
   obj.root.conditions = [];
 
-  const first = obj.addRowTo(obj.root, '');
-  obj.setRowField(first.path, 'value', 'report');
+  obj.addRow(obj.root);
+  obj.addRow(obj.root);
+  assert.equal(obj.root.conditions.length, 2);
 
   obj.addTopGroup();
-  const nested = obj.root.conditions[1];
-  const second = obj.addRowTo(nested, '1');
-  obj.setRowField(second.path, 'type', 'ext');
-  obj.setRowField(second.path, 'value', 'jpg, png, ');
+  assert.equal(obj.root.conditions.length, 3);
+  const group = obj.root.conditions[2];
+  assert.equal(obj.isGroup(group), true);
+
+  obj.addRow(group);
+  assert.equal(group.conditions.length, 2);
+
+  obj.removeRow(group.conditions[0]);
+  assert.equal(group.conditions.length, 1, 'a row inside a group is removable');
+  obj.removeRow(obj.root.conditions[0]);
+  assert.equal(obj.root.conditions.length, 2, 'a top-level row is removable');
+
+  obj.removeRow({ qbid: 'qbn-never' });
+  assert.equal(obj.root.conditions.length, 2, 'an unknown id changes nothing');
+});
+
+test('removeRow finds a row handed back as a proxy copy', () => {
+  const obj = loadSearchPage();
+  obj.root.conditions = [];
+  obj.addRow(obj.root);
+
+  // Alpine 模板里传回的行是代理对象：身份不等，只能靠 qbid 定位。
+  const copy = JSON.parse(JSON.stringify(obj.root.conditions[0]));
+  obj.removeRow(copy);
+  assert.equal(obj.root.conditions.length, 0);
+});
+
+test('toggleLogic flips a group between AND and OR', () => {
+  const obj = loadSearchPage();
+  assert.equal(obj.root.logic, 'and');
+  obj.toggleLogic(obj.root);
+  assert.equal(obj.root.logic, 'or');
+  obj.toggleLogic(obj.root);
+  assert.equal(obj.root.logic, 'and');
+});
+
+test('opsOf follows the row type and setRowType resets the row', () => {
+  const obj = loadSearchPage();
+  const row = obj.root.conditions[0];
+
+  assert.equal(Array.from(obj.opsOf(row), (o) => o.value).join(','), 'contains,not_contains,equals');
+  row.value = 'report';
+  obj.setRowType(row, 'size');
+
+  assert.equal(row.type, 'size');
+  assert.equal(row.op, 'gt', 'the op must land inside the new type\'s set');
+  assert.equal(Array.from(obj.opsOf(row), (o) => o.value).join(','), 'gt,gte,lt,lte');
+  assert.equal(row.value, '', 'a stale value must not survive a type switch');
+  assert.equal(row.num, '1');
+  assert.equal(row.unit, '1048576');
+});
+
+test('buildQuery projects rows and drops empty ones', () => {
+  const obj = loadSearchPage();
+  obj.root.conditions = [];
+
+  const name = rowIn(obj, obj.root, 'filename');
+  name.value = '  report  ';
+  const blank = rowIn(obj, obj.root, 'filename');
+  blank.value = '   ';
+  const ext = rowIn(obj, obj.root, 'ext');
+  ext.value = 'jpg, png, ';
 
   assert.deepEqual(JSON.parse(JSON.stringify(obj.buildQuery())), {
     logic: 'and',
     conditions: [
       { type: 'filename', op: 'contains', value: 'report' },
-      { logic: 'and', conditions: [{ type: 'ext', op: 'in', value: ['jpg', 'png'] }] },
+      { type: 'ext', op: 'in', value: ['jpg', 'png'] },
     ],
   });
+  assert.equal(obj.root.conditions.length, 3, 'buildQuery must not mutate the tree');
+});
 
-  obj.root.conditions.splice(0, 1);
-  assert.equal(obj.buildQuery().conditions.length, 1);
+test('tag_value without a tag is dropped instead of querying an unnamed tag', () => {
+  const obj = loadSearchPage();
+  obj.root.conditions = [];
+
+  const row = rowIn(obj, obj.root, 'tag_value');
+  row.value = 'only-value';
+  assert.equal(obj.buildQuery().conditions.length, 0);
+
+  row.tag = '画师';
+  const cond = obj.buildQuery().conditions[0];
+  assert.equal(cond.tag, '画师');
+  assert.equal(cond.value, 'only-value');
+});
+
+test('size row uses the 1 MB default the controls show', () => {
+  const obj = loadSearchPage();
+  obj.root.conditions = [];
+
+  rowIn(obj, obj.root, 'size');
+  assert.equal(obj.buildQuery().conditions[0].value, 1048576);
+
+  const row = obj.root.conditions[0];
+  row.num = '5';
+  assert.equal(obj.buildQuery().conditions[0].value, 5 * 1048576);
+
+  row.num = '0';
+  const zero = obj.buildQuery().conditions[0];
+  assert.ok(zero, 'size 0 must stay a condition');
+  assert.equal(zero.value, 0);
+
+  row.num = '2';
+  row.unit = '1024';
+  assert.equal(obj.buildQuery().conditions[0].value, 2048);
+});
+
+test('groups round-trip through buildQuery and empty groups disappear', () => {
+  const obj = loadSearchPage();
+  obj.root.conditions = [];
+  obj.root.logic = 'or';
+
+  const first = rowIn(obj, obj.root, 'filename');
+  first.value = 'report';
+
+  obj.addTopGroup();
+  const group = obj.root.conditions[1];
+  group.logic = 'and';
+  group.conditions = [];
+  const second = rowIn(obj, group, 'ext', 'in');
+  second.value = 'jpg';
+
+  obj.addTopGroup();
+  const empty = obj.root.conditions[2];
+  empty.conditions = [];
+
+  assert.deepEqual(JSON.parse(JSON.stringify(obj.buildQuery())), {
+    logic: 'or',
+    conditions: [
+      { type: 'filename', op: 'contains', value: 'report' },
+      { logic: 'and', conditions: [{ type: 'ext', op: 'in', value: ['jpg'] }] },
+    ],
+  });
 });
 
 test('history backfill rebuilds the rows and their values', () => {
@@ -124,21 +194,58 @@ test('history backfill rebuilds the rows and their values', () => {
   });
 });
 
-test('builder rows clone the prototype and leave no placeholder behind', () => {
+test('a restored group deeper than the builder renders is hoisted, not dropped', () => {
   const obj = loadSearchPage();
-  obj.root.conditions = [{ type: 'tag', op: 'has' }, { type: 'size', op: 'gt' }];
+  obj.doSearch = () => {};
 
-  const before = { tag: PROTOS['qb-proto-tagsearch'], menu: PROTOS['qb-proto-selectmenu'] };
-  PROTOS['qb-proto-tagsearch'] = before.tag.replace('<div', '<div data-proto="tagsearch"');
-  PROTOS['qb-proto-selectmenu'] = before.menu.replace('<div', '<div data-proto="selectmenu"');
-  const html = obj.builderHtml;
-  PROTOS['qb-proto-tagsearch'] = before.tag;
-  PROTOS['qb-proto-selectmenu'] = before.menu;
+  obj.useHistory({
+    query: {
+      logic: 'and',
+      conditions: [
+        { logic: 'or', conditions: [
+          { type: 'filename', op: 'contains', value: 'a' },
+          { logic: 'and', conditions: [{ type: 'ext', op: 'in', value: ['jpg'] }] },
+        ] },
+      ],
+    },
+  });
 
-  assert.ok(html.includes('data-proto="tagsearch"'), 'tag row did not come from the prototype');
-  assert.ok(html.includes('data-proto="selectmenu"'), 'menu row did not come from the prototype');
-  assert.ok(!html.includes('__'), 'unreplaced prototype token in ' + html);
-  assert.ok(html.includes('data-path="0"') && html.includes('data-field="value"'));
-  assert.ok(html.includes('class="qb-val-input qb-val-name"'));
-  assert.ok(html.includes("selectMenu({ options: () => unitOptions()"));
+  assert.equal(obj.root.conditions.length, 1, 'the deep group must not add a third level');
+  assert.equal(obj.isGroup(obj.root.conditions[0]), true);
+  const query = JSON.parse(JSON.stringify(obj.buildQuery()));
+  assert.deepEqual(query.conditions[0].conditions.map((c) => c.type), ['filename', 'ext'],
+    'the hoisted row keeps its own condition');
 });
+
+test('restoreFromUrl triggers one search request and queryToSummary renders OR and tag_value', () => {
+  const query = {
+    logic: 'or',
+    conditions: [
+      { type: 'filename', op: 'contains', value: 'cat' },
+      { type: 'tag_value', op: 'has', tag: '画师', value: 'A' },
+    ],
+  };
+  const win = { location: { search: '' } };
+  const obj = loadSearchPage({ window: win, URLSearchParams });
+  win.location.search = '?q=' + obj._sandbox.encodeSearchState({ query, view: 'grid' });
+
+  let searchCalls = 0;
+  obj.doSearch = () => { searchCalls++; };
+  obj.restoreFromUrl();
+  assert.equal(searchCalls, 1, 'restoreFromUrl must issue exactly one search');
+  assert.equal(obj.resultView, 'grid');
+
+  const summary = obj._sandbox.queryToSummary(query);
+  assert.ok(summary.includes(' OR '), 'OR group must join with OR: ' + summary);
+  assert.ok(summary.includes('画师') && summary.includes('A'), 'tag_value summary must include tag and value: ' + summary);
+});
+
+/* 行只能由组件工厂建出来（才带得到 qbid 与默认取值），
+   测试里的捷径就是「往某个组里加一行并改成目标类型」。 */
+function rowIn(obj, group, type, op) {
+  obj.addRow(group);
+  const row = group.conditions[group.conditions.length - 1];
+  obj.setRowType(row, type);
+  if (op) row.op = op;
+  return row;
+}

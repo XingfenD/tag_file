@@ -2,6 +2,9 @@
    TagFile — Layout: Sidebar, Cards, Page Shell
    ═══════════════════════════════════════════ */
 
+/* 响应式断点刻度（media query 读不了 var()，取值统一在这里说明）：
+   600 紧凑 / 768 移动边界（配 769 反向）/ 900 双栏网格 / 1100 宽屏堆叠。 */
+
 @layer layout {
   /* ── Sidebar ── */
   .sidebar {
@@ -298,12 +301,7 @@
     text-overflow: ellipsis;
   }
 
-  .page-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
+
 
   .page-title a {
     font-family: var(--font-sans);
@@ -416,16 +414,6 @@
     gap: 6px;
   }
 
-  .dir-header h4 code {
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    color: var(--ink-muted);
-    background: var(--glass-bg);
-    padding: 1px 5px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-  }
-
   .dir-section { flex: 1; overflow-y: auto; min-height: 0; scrollbar-gutter: stable; }
 
   .dir-section-title {
@@ -439,32 +427,7 @@
 
   .dir-file-list { list-style: none; margin: 0; padding: 0 0 8px; }
 
-  .dir-file-list li {
-    display: flex;
-    align-items: center;
-    padding: 5px 16px;
-    gap: 7px;
-    font-size: var(--text-sm);
-    transition: background var(--transition);
-  }
 
-  .dir-file-list li:hover { background: var(--accent-bg); }
-  .dir-file-list li.current {
-    background: var(--accent-bg);
-    border-right: 2px solid var(--accent);
-    box-shadow: inset 0 0 12px -4px var(--accent-glow);
-  }
-
-  .dir-file-list li a {
-    display: flex; align-items: center; gap: 7px;
-    text-decoration: none; color: var(--ink); flex: 1; min-width: 0;
-  }
-  .dir-file-list li a:hover { color: var(--accent); }
-
-  .dir-file-icon { flex-shrink: 0; }
-  .dir-file-icon .icon { width: 15px; height: 15px; }
-  .dir-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; font-size: var(--text-sm); }
-  .dir-file-size { font-size: var(--text-2xs); color: var(--ink-muted); flex-shrink: 0; font-family: var(--font-mono); }
 
   /* 页内目录：与配置目录同一块玻璃侧栏，吸顶跟随标题收缩。
      窄屏整页堆叠时目录没有落点，和配置目录一起隐藏。 */
@@ -484,7 +447,7 @@
   .section-nav-item.active { background: var(--accent-bg); color: var(--accent); }
   .page-layout [data-section] { scroll-margin-top: var(--section-scroll-margin); }
 
-  .dimmed { color: var(--ink-muted) !important; opacity: 0.5; }
+
 
   .sort-controls { display: flex; gap: 3px; align-items: center; }
   .sort-order-btn {
@@ -517,14 +480,14 @@
   .result-item:last-child { border-bottom: none; }
   .result-item .file-name { font-family: var(--font-sans); font-size: var(--text-lg); font-weight: 600; color: var(--ink); }
   .result-item .file-meta { font-size: var(--text-xs); color: var(--ink-muted); margin-top: 3px; font-family: var(--font-mono); }
-  .result-item .file-link { margin-top: 6px; font-size: var(--text-sm); }
+
 
   /* ── Responsive：汉堡按钮桌面隐藏，遮罩默认不出场 ── */
   #sidebar-toggle { display: none; }
   .sidebar-overlay { display: none; }
 
   /* 平板：轻收紧，侧栏仍是常驻双栏 */
-  @media (max-width: 1024px) {
+  @media (max-width: 1100px) {
     .main { padding: 20px 24px; }
     :root { --rail-default: 200px; }
   }

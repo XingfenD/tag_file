@@ -12,7 +12,6 @@
     <noscript><link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap"></noscript>
     <link rel="stylesheet" href="/static/css/core/variables.css">
-    <link rel="stylesheet" href="/static/css/core/icons.css">
     <link rel="stylesheet" href="/static/css/core/base.css">
     <link rel="stylesheet" href="/static/css/layout/layout.css">
     <link rel="stylesheet" href="/static/css/components/buttons.css">
@@ -26,7 +25,6 @@
     <link rel="stylesheet" href="/static/css/components/query-builder.css">
     <link rel="stylesheet" href="/static/css/components/card.css">
     <link rel="stylesheet" href="/static/css/components/workbench.css">
-    <link rel="stylesheet" href="/static/css/components/toolbar.css">
     <link rel="stylesheet" href="/static/css/components/modal.css">
     <link rel="stylesheet" href="/static/css/core/animations.css">
     <link rel="stylesheet" href="/static/vendor/photoswipe.css">
@@ -124,24 +122,15 @@
                     <template x-for="f in $store.modal.fields" :key="f.name">
                         <div class="form-group">
                             <label x-show="f.label" x-text="f.label"></label>
-                            <template x-if="f.type === 'textarea'">
-                                <textarea x-model="f.value" :placeholder="f.placeholder" :required="f.required" :readonly="f.readonly" :rows="f.rows || 3"></textarea>
-                            </template>
                             <template x-if="f.type === 'static'">
                                 <div class="modal-static-text" x-text="f.value"></div>
                             </template>
-                            <template x-if="f.type === 'select'">
-                                {{template "selectMenuField" (dict "DataExpr" "options: () => f.options, value: () => f.value, onChange: v => f.value = v" "DisabledBind" "f.readonly" "KeyExpr" "'mf_' + f.name + '_' + o.value")}}
-                            </template>
-                            <template x-if="f.type === 'checkbox'">
-                                <input type="checkbox" x-model="f.value">
-                            </template>
-                            <template x-if="!f.type || f.type === 'text' || f.type === 'password'">
+                            <template x-if="!f.autocomplete && (!f.type || f.type === 'text' || f.type === 'password')">
                                 <input :type="f.type || 'text'" x-model="f.value" :placeholder="f.placeholder" :required="f.required" :readonly="f.readonly"
                                        class="w-full">
                             </template>
                             <template x-if="f.autocomplete">
-                                {{template "tagSearchField" (dict "Bare" 1 "DataExpr" "tags: f.autocomplete.tags, value: f.value" "OnPicked" "f.value = $event.detail.name" "PlaceholderBind" "f.placeholder" "Width" "100%" "OnInput" "render" "KeyPrefix" "ma")}}
+                                {{template "tagSearchField" (dict "Bare" 1 "DataExpr" "tags: f.autocomplete.tags, value: f.value" "OnPicked" "f.value = $event.detail.name" "PlaceholderBind" "f.placeholder" "Width" "100%" "OnInput" "f.value = $event.target.value; render()" "KeyPrefix" "ma")}}
                             </template>
                             <span class="text-muted form-help" x-show="f.help" x-text="f.help"></span>
                         </div>
@@ -152,7 +141,7 @@
             <div class="modal-footer">
                 <!-- 只读详情模态（无 onSave）只留一个关闭按钮，取消是冗余 -->
                 <button class="decision-btn decision-btn--neutral" x-show="$store.modal.onSave" @click="$store.modal.close()">取消</button>
-                <button class="decision-btn" :class="$store.modal.onSave ? 'decision-btn--primary ' + $store.modal.saveClass : 'decision-btn--neutral'"
+                <button class="decision-btn" :class="$store.modal.onSave ? 'decision-btn--primary' : 'decision-btn--neutral'"
                         :disabled="$store.modal.loading"
                         x-text="$store.modal.loading ? '保存中...' : $store.modal.saveLabel"
                         @click="$store.modal.save()"></button>
@@ -161,9 +150,15 @@
     </div>
     <script src="/static/js/core/api.js"></script>
     <script src="/static/js/core/utils.js"></script>
+    <script src="/static/js/core/paged.js"></script>
+    <script src="/static/js/core/ai.js"></script>
     <script src="/static/js/core/events.js"></script>
     <script src="/static/js/core/lightbox.js"></script>
     <script src="/static/js/core/stores.js"></script>
+    <script>
+      // 导航清单的唯一来源是 handlers.Pages，命令面板读这里。
+      window.TAGFILE_COMMAND_ITEMS = {{commandItemsJSON .Nav}};
+    </script>
     <script src="/static/js/core/nav.js"></script>
     <script src="/static/js/core/scrollspy.js"></script>
     <script src="/static/js/core/components.js"></script>

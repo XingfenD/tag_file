@@ -8,18 +8,13 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/tag"
 )
 
-// promptTagDepthLimit caps how deep the rendered tree goes, following the approach
-// of cmd/webui/api.buildTagPath: an over-long chain of parent_id links (a cycle in
-// the worst case) must truncate instead of recursing forever. ListTagTree builds its
-// forest from tags without a parent, so a cycle normally drops those tags entirely
-// rather than looping — the limit is insurance, not the primary guard, and that
-// mirror is deliberate so both renderers stop at the same depth.
+// promptTagDepthLimit bounds tag-tree recursion depth against malformed parent chains.
 const promptTagDepthLimit = 20
 
 // promptContract is the one output shape the model is held to, verbatim and in one
 // place: ParseSuggestions decodes exactly this object, and buildSuggestions stores what comes
-// out of it. Descriptions, confidence scores and parent tags are not part of it —
-// the spec discards descriptions and never asks the model for a hierarchy.
+// out of it. Descriptions, confidence scores and parent tags are not part of the
+// contract, and the model is never asked for a hierarchy.
 const promptContract = `{"tags":[{"category":"<现有分类名>","tag":"<标签名>","value":"<可选,自由文本>"}]}`
 
 const promptHead = `你是图像标签助手。请观察图片, 从下面的现有标签库里挑选贴切的标签, 每条标签属于一个分类, 可选地带一个取值。`
@@ -40,13 +35,9 @@ const promptRules = `输出要求:
 6. 现有标签库里确实没有合适的标签时, 可以提出新的分类名、标签名或取值, 但不要把已有标签换个说法再说一遍。
 7. 不要输出标签描述, 不要输出置信度, 不要输出父标签字段: 这三样都不参与入库。`
 
-// BuildPrompt renders the vision request's text half: the fixed head, the tag
-// library from renderPromptLibrary, and the fixed output rules. Its whole purpose
-// is reuse — a model that cannot see 「海滩」 invents 「沙滩」, and the review
-// queue fills up with synonyms.
-//
-// BuildPrompt is head + "\n\n" + library + "\n" + rules + "\n";
-// renderPromptLibrary owns everything between the two fixed parts.
+// BuildPrompt = 固定头部 + "\n\n" + 标签库 + "\n" + 输出规则 + "\n"，中间段全归
+// renderPromptLibrary。存在的意义是复用：模型看不见「海滩」就会自造「沙滩」，同义词
+// 会灌满审核队列。
 func (s *Service) BuildPrompt() (string, error) {
 	library, err := s.renderPromptLibrary()
 	if err != nil {
@@ -61,17 +52,9 @@ func (s *Service) BuildPrompt() (string, error) {
 	return b.String(), nil
 }
 
-// renderPromptLibrary renders the tag library section shared by the vision prompt
-// and the refine prompt: the existing categories, then the tag tree as
-// Parent / Child paths under their category with each tag's predefined values.
-// The segment starts at promptCategories and ends with the last tree line's
-// newline; the blank lines that separate the sections belong to it too, so both
-// callers only have to wrap it with their own head and rules.
-//
-// Everything is read once up front (all categories, the whole forest, all preset
-// values) so the rendering itself makes no database call. The errors are left
-// un-prefixed on purpose: each caller decides whether this is 「构建提示词」 or
-// 「构建整理提示词」, and the assembled text matches the pre-extraction wording byte for byte.
+// renderPromptLibrary 渲染两个 prompt 共享的标签库段：分类清单 + 每个分类下的
+// Parent / Child 路径（附预置值）；段尾含分隔空行，调用方只包自己的头与规则。渲染前
+// 一次性读完全部数据（渲染期间零 DB 调用）；错误有意不加前缀，由调用方定措辞。
 func (s *Service) renderPromptLibrary() (string, error) {
 	categories, _, err := s.categorySvc.ListCategories(0, 0)
 	if err != nil {
@@ -81,10 +64,9 @@ func (s *Service) renderPromptLibrary() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("读取标签树失败: %w", err)
 	}
-	// 预设值批量一次取回: 标签树里每个名字都要用, 逐标签查库会把一次请求变成 N 次。
-	// ListTagValuesBatch 按名字归组, 所以同名标签跨分类时共用同一份预设值 —— 标签名
-	// 在分类内唯一, 这是既有服务层的语义, 提示词只是把它照搬出来。
-	values, err := s.tagSvc.ListTagValuesBatch(collectTagNames(nodes, 0))
+	// 预设值批量一次取回并按 TagID 归组: 嵌套标签名只在同父级下唯一, 按名字归组会让
+	// 不同父级下的同名标签互相覆盖预设值。
+	values, err := s.tagSvc.ListTagValuesBatch(collectTagIDs(nodes, 0))
 	if err != nil {
 		return "", fmt.Errorf("读取标签预设值失败: %w", err)
 	}
@@ -131,7 +113,7 @@ func (s *Service) renderPromptLibrary() (string, error) {
 // writeTagNodes renders one forest level: each node on its own line as the full
 // path from its category root, indented by depth so the hierarchy is visible even
 // though the path already spells it out.
-func writeTagNodes(b *strings.Builder, nodes []tag.TagTreeNode, path string, depth int, values map[string][]model.TagValue) {
+func writeTagNodes(b *strings.Builder, nodes []tag.TagTreeNode, path string, depth int, values map[uint][]model.TagValue) {
 	// 先判空: 一个叶子标签也会带着一片空的 Children 递归进来, 若先报深度就变成
 	// 「刚好停在上限的标签库」谎称自己被截断了。
 	if len(nodes) == 0 {
@@ -149,7 +131,7 @@ func writeTagNodes(b *strings.Builder, nodes []tag.TagTreeNode, path string, dep
 			nodePath = path + " / " + name
 		}
 		fmt.Fprintf(b, "%s- %s", indent, nodePath)
-		if preset := presetValueText(values[name]); preset != "" {
+		if preset := presetValueText(values[nodes[i].Tag.TagID]); preset != "" {
 			fmt.Fprintf(b, "(预设值: %s)", preset)
 		}
 		b.WriteString("\n")
@@ -157,18 +139,18 @@ func writeTagNodes(b *strings.Builder, nodes []tag.TagTreeNode, path string, dep
 	}
 }
 
-// collectTagNames walks the forest for the names ListTagValuesBatch needs, with the
+// collectTagIDs walks the forest for the tag ids ListTagValuesBatch needs, with the
 // same depth limit as the renderer so the two agree on which tags count as shown.
-func collectTagNames(nodes []tag.TagTreeNode, depth int) []string {
+func collectTagIDs(nodes []tag.TagTreeNode, depth int) []uint {
 	if depth > promptTagDepthLimit {
 		return nil
 	}
-	var names []string
+	var ids []uint
 	for i := range nodes {
-		names = append(names, nodes[i].Tag.TagName)
-		names = append(names, collectTagNames(nodes[i].Children, depth+1)...)
+		ids = append(ids, nodes[i].Tag.TagID)
+		ids = append(ids, collectTagIDs(nodes[i].Children, depth+1)...)
 	}
-	return names
+	return ids
 }
 
 // presetValueText joins a tag's predefined values for the prompt.

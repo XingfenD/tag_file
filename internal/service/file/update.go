@@ -11,20 +11,15 @@ import (
 )
 
 func (s *Service) RenameFile(oldPath string, newName string) (*model.File, error) {
-	file, err := s.fileRepo.Find().ByPath(oldPath).Exec()
+	file, err := s.mustFile(oldPath)
 	if err != nil {
-		log.Printf("[file] RenameFile: find file: %v", err)
-		return nil, fmt.Errorf("查询文件失败: %w", err)
-	}
-	if file == nil {
-		return nil, serr.NotFoundf("文件 '%s' 未注册", oldPath)
+		return nil, err
 	}
 
-	// newName is joined onto the file's own directory, so anything carrying a
-	// separator would move the file out of the tree and store a file_name that
-	// no longer matches how the directory lists it.
-	if newName != filepath.Base(newName) || newName == "." || newName == ".." {
-		return nil, serr.Invalidf("新文件名不能包含路径分隔符")
+	// newName is joined onto the file's own directory; the shared bare-name
+	// rule (also used by upload) rejects separators, backslash names and NUL.
+	if err := checkBareName(newName); err != nil {
+		return nil, err
 	}
 
 	cwd := s.workspaceRoot
@@ -55,13 +50,9 @@ func (s *Service) RenameFile(oldPath string, newName string) (*model.File, error
 }
 
 func (s *Service) SetFileTagDone(path string, done bool) (*model.File, error) {
-	file, err := s.fileRepo.Find().ByPath(path).Exec()
+	file, err := s.mustFile(path)
 	if err != nil {
-		log.Printf("[file] SetFileTagDone: find file: %v", err)
-		return nil, fmt.Errorf("查询文件失败: %w", err)
-	}
-	if file == nil {
-		return nil, serr.NotFoundf("文件 '%s' 未注册", path)
+		return nil, err
 	}
 	if file.TagDone == done {
 		return file, nil
@@ -71,11 +62,4 @@ func (s *Service) SetFileTagDone(path string, done bool) (*model.File, error) {
 		return nil, fmt.Errorf("更新文件记录失败: %w", err)
 	}
 	return file, nil
-}
-
-func (s *Service) SearchFiles(keyword string, offset, limit int) ([]model.File, int64, error) {
-	if keyword == "" {
-		return nil, 0, fmt.Errorf("搜索关键词不能为空")
-	}
-	return s.fileRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
 }

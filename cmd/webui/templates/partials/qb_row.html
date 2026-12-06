@@ -1,0 +1,42 @@
+{{define "qbRow"}}
+{{/* 搜索构建器的一行条件：类型 + 操作 + 类型相关的取值控件 + 删除。
+     循环变量固定名为 row，且只在 x-for="row in …" 的作用域里展开：
+     取值直接落在响应式的 row 上，行自身即定位依据，无需事件委托。 */}}
+<div class="qb-row">
+    {{template "selectMenuField" (dict "DataExpr" "options: () => typeOptions(), value: () => row.type, onChange: v => setRowType(row, v)" "OuterClass" "qb-type" "KeyExpr" "o.value")}}
+    {{/* 操作集合随行类型变，而 Alpine 的追踪跨不到 opsOf(row) 里的字段读取：
+         用一行 x-for 以 type 为 key 重建操作菜单，换类型即换组件实例。 */}}
+    <template x-for="typeKey in [row.type]" :key="typeKey">
+        {{template "selectMenuField" (dict "DataExpr" "options: () => opsOf(row), value: () => row.op, onChange: v => row.op = v" "OuterClass" "qb-op" "KeyExpr" "o.value")}}
+    </template>
+    <div class="qb-val-area">
+        <template x-if="row.type === 'filename'">
+            <input class="qb-val-input qb-val-name" type="text" x-model="row.value" placeholder="文件名..." autocomplete="off">
+        </template>
+        <template x-if="row.type === 'tag'">
+            {{template "tagSearchField" (dict "Bare" 1 "OuterClass" "qb-tagwrap" "DataExpr" "tags: () => allTags, value: () => row.value" "OnPicked" "row.value = $event.detail.name" "InputClass" "qb-val-input qb-val-name" "Placeholder" "标签名..." "OnInput" "row.value = value; render()" "KeyPrefix" "qb")}}
+        </template>
+        <template x-if="row.type === 'tag_value'">
+            {{/* x-if 只认一个根元素，标签 + 冒号 + 取值要包一层。 */}}
+            <span class="qb-inline">
+                {{template "tagSearchField" (dict "Bare" 1 "OuterClass" "qb-tagwrap" "DataExpr" "tags: () => allTags, value: () => row.tag" "OnPicked" "row.tag = $event.detail.name" "InputClass" "qb-tag-input qb-val-short" "Placeholder" "标签名..." "OnInput" "row.tag = value; render()" "KeyPrefix" "qb")}}
+                <span class="qb-sep">:</span>
+                <input class="qb-val-input qb-val-short" type="text" x-model="row.value" placeholder="值...">
+            </span>
+        </template>
+        <template x-if="row.type === 'size'">
+            <span class="qb-inline">
+                <input class="qb-val-number" type="number" min="0" x-model="row.num">
+                {{template "selectMenuField" (dict "DataExpr" "options: () => unitOptions(), value: () => row.unit, onChange: v => row.unit = v" "OuterClass" "qb-val-unit" "KeyExpr" "o.value")}}
+            </span>
+        </template>
+        <template x-if="row.type === 'ext'">
+            <input class="qb-val-input qb-val-ext" type="text" x-model="row.value" placeholder="jpg, png, gif...">
+        </template>
+        <template x-if="row.type === 'date'">
+            <input class="qb-val-date" type="date" x-model="row.value">
+        </template>
+    </div>
+    <button class="btn btn-xs btn-ghost" @click="removeRow(row)" aria-label="删除条件">{{template "icon" (dict "Name" "close")}}</button>
+</div>
+{{end}}

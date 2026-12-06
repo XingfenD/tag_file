@@ -12,30 +12,12 @@ import (
 
 const (
 	aiTaskPageSize            = 5
-	aiSuggestionPageSize      = 20
 	aiSuggestionGroupPageSize = 10
 )
 
-// AITaskItem is the JSON representation of one recognition task.
-//
-// Error is the task row's Error column verbatim and is NOT a failure flag: an
-// over-cap run keeps its stored suggestions, stays "done" and records the
-// discarded remainder here — only Status decides success or failure.
-// PendingCount is the file's still-unreviewed suggestion count; every path
-// that re-queues a file clears stale pending rows first, so in practice these
-// belong to the run this row is from.
-//
-// CreatedAt and UpdatedAt are RFC3339 in UTC — both always carry the "Z"
-// suffix, so a consumer may sort or diff the strings without knowing the
-// server's zone.
-//
-// SourceTaskID is 0 on a first-pass task and points at the original vision
-// task on a refine run (always the first hop, never an in-between refine).
-// RefineStatus is the row's stage-two marker verbatim ("" on a single-stage
-// task). HasRaw reports stored first-pass answers — for a refine run that is
-// its source's, since a refine row never stores raws of its own. CanRefine
-// adds the server-side refine-endpoint gate — the 「重新整理」 button's
-// condition — while raw viewing stays on HasRaw alone.
+// Status decides success or failure (Error may also carry non-fatal truncation
+// notes); timestamps are UTC RFC3339; CanRefine is HasRaw gated by the
+// server's refine toggle.
 type AITaskItem struct {
 	TaskID       uint   `json:"task_id"`
 	FileID       uint   `json:"file_id"`
@@ -53,11 +35,10 @@ type AITaskItem struct {
 	UpdatedAt    string `json:"updated_at"`
 }
 
-// AISuggestionItem is the JSON representation of one tag proposal. CategoryName
-// / TagName / TagValue are what the model said and are never rewritten; the
-// Final* values are the reviewer-editable effective ones, starting as a copy —
-// an untouched row has both halves equal. MatchedTagPath is the tag-tree path
-// behind MatchedTagID, empty when nothing matched.
+// CategoryName / TagName / TagValue are what the model said and are never
+// rewritten; the Final* values are the reviewer-editable effective ones,
+// starting as a copy — an untouched row has both halves equal. MatchedTagPath
+// is the tag-tree path behind MatchedTagID, empty when nothing matched.
 type AISuggestionItem struct {
 	SuggestionID      uint   `json:"suggestion_id"`
 	FileID            uint   `json:"file_id"`
@@ -73,9 +54,8 @@ type AISuggestionItem struct {
 	ReviewStatus      string `json:"review_status"`
 }
 
-// AISuggestionGroup is one file's proposals on the grouped review page. Every
-// suggestion in the group belongs to FileID; FilePath is empty when the file
-// row no longer exists. Pages never split a file, so the group is complete.
+// Every suggestion in the group belongs to FileID; FilePath is empty when the
+// file row no longer exists. Pages never split a file, so the group is complete.
 type AISuggestionGroup struct {
 	FileID      uint               `json:"file_id"`
 	FilePath    string             `json:"file_path"`
@@ -86,15 +66,10 @@ type AISuggestionGroup struct {
 // Tasks
 // ---------------------------------------------------------------------------
 
-// HandleEnqueueAITasks responds to POST /api/ai/tasks.
-// Takes an explicit list of repeatable `paths`, or one `dir` (+ `recursive`),
-// plus `force`. Both forms are relative to the scan root, exactly like
-// File.FilePath and like `dir` on POST /api/files/scan; `.` means the root.
-// `paths` wins when both are sent: `dir` and `recursive` are then ignored, not
-// merged in, so a form that carries both must expect only its checked files.
-// A file that the gate refuses is reported in `skipped` — a list of
-// {path, reason} objects, serialized straight from ai.SkippedFile — so a
-// partially accepted batch is a success, not an error.
+// HandleEnqueueAITasks answers POST /api/ai/tasks with repeatable paths, or
+// dir(+recursive), plus force; both are relative to the scan root and paths
+// win over dir. Rejected files land in skipped ({path,code,reason}): partial
+// acceptance is a success, not an error.
 func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 	paths := c.PostFormArray("paths")
 	dir := c.PostForm("dir")
@@ -125,19 +100,17 @@ func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 	})
 }
 
-// HandleListAITasks responds to GET /api/ai/tasks.
-// Supports ?status=X&page=N; an empty status lists every task. Ordered by
-// task id, i.e. submission order.
+// HandleListAITasks supports ?status=X&page=N; an empty status lists all
+// tasks ordered by task id (submission order).
 func (rt *Router) HandleListAITasks(c *gin.Context) {
-	page := parsePage(c)
-	offset := (page - 1) * aiTaskPageSize
-
-	tasks, total, err := rt.AISvc.ListTasks(c.Query("status"), offset, aiTaskPageSize)
+	status := c.Query("status")
+	tasks, pg, err := loadPaged(parsePage(c), aiTaskPageSize, func(offset, limit int) ([]model.AITask, int64, error) {
+		return rt.AISvc.ListTasks(status, offset, limit)
+	})
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-	pg := computePagination(total, page, aiTaskPageSize)
 
 	fileIDs := make([]uint, 0, len(tasks))
 	for i := range tasks {
@@ -160,7 +133,7 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	sourceIDs := make([]uint, 0, len(tasks))
 	seen := make(map[uint]bool, len(tasks))
 	for i := range tasks {
-		id := rawSourceID(&tasks[i])
+		id := aiSvc.RawSourceID(&tasks[i])
 		if !seen[id] {
 			seen[id] = true
 			sourceIDs = append(sourceIDs, id)
@@ -181,7 +154,7 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	for i := range tasks {
 		task := &tasks[i]
 		file := files[task.FileID]
-		hasRaw := rawCounts[rawSourceID(task)] > 0
+		hasRaw := rawCounts[aiSvc.RawSourceID(task)] > 0
 		items = append(items, AITaskItem{
 			TaskID:       task.TaskID,
 			FileID:       task.FileID,
@@ -195,12 +168,9 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 			RefineStatus: task.RefineStatus,
 			HasRaw:       hasRaw,
 			CanRefine:    hasRaw && canRefine,
-			// .UTC() is load-bearing: created_at arrives zone-naive UTC (the
-			// column's CURRENT_TIMESTAMP default; GORM omits it from the INSERT)
-			// while GORM writes updated_at as a local offset-bearing time, so raw
-			// rendering would spell one instant "…Z" and the next "…+08:00" and
-			// break any string sort or duration diff. UTC() respells the instant
-			// without moving it.
+			// .UTC() is load-bearing: created_at comes from a tz-naive column
+			// default while updated_at carries a local offset, so without it one
+			// instant serializes as both Z and +08:00, breaking string ordering.
 			CreatedAt: task.CreatedAt.UTC().Format(time.RFC3339),
 			UpdatedAt: task.UpdatedAt.UTC().Format(time.RFC3339),
 		})
@@ -212,10 +182,8 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	})
 }
 
-// HandleRetryAITask responds to POST /api/ai/tasks/retry.
-// A failed task is retryable, and so is a running one this process's worker is not
-// executing; the reason (unknown id, a status that is neither, a live run, the file
-// already having a newer run in flight) comes back as the error message.
+// HandleRetryAITask: retry eligibility and rejection wording live in
+// ai.Service.RetryTask, and its error text is the response.
 func (rt *Router) HandleRetryAITask(c *gin.Context) {
 	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
 	if !ok {
@@ -228,11 +196,8 @@ func (rt *Router) HandleRetryAITask(c *gin.Context) {
 	respondOK(c, "任务已重新加入队列")
 }
 
-// HandleRefineAITask responds to POST /api/ai/tasks/refine.
-// Queues a 只重新整理 run over the raw answers the task's vision source already
-// stored — no frames, no GPU. Every refusal (unknown id, a status that is
-// neither done nor failed, no stored raws, the refine endpoint off, a live or
-// newer in-flight run) comes back as the service's error message verbatim.
+// HandleRefineAITask: gating and rejection live in ai.Service.RefineTask,
+// and its error text is the response.
 func (rt *Router) HandleRefineAITask(c *gin.Context) {
 	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
 	if !ok {
@@ -245,19 +210,16 @@ func (rt *Router) HandleRefineAITask(c *gin.Context) {
 	respondOK(c, "任务已加入重新整理队列")
 }
 
-// AITaskRawItem is one stored first-pass answer, the row shape of the raw
-// endpoint's payload. FrameIndex is the position in the video's frame sequence
-// the items are ordered by.
+// FrameIndex is the position in the video's frame sequence the items are
+// ordered by.
 type AITaskRawItem struct {
 	FrameIndex int    `json:"frame_index"`
 	RawText    string `json:"raw_text"`
 }
 
-// HandleAITaskRaw responds to GET /api/ai/tasks/:id/raw.
-// Returns the first pass verbatim in frame order; a refine run stores no raws
-// of its own and is served through the same rawSourceID resolution has_raw and
-// RefineTask use, so the list never advertises a raw this endpoint lacks. An
-// unknown id is the service-side wording, not an empty list.
+// HandleAITaskRaw returns the stored first-pass answers in frame order; a
+// refine task keeps no raw text of its own and resolves through the same
+// RawSourceID path that has_raw uses.
 func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的任务ID")
 	if !ok {
@@ -268,11 +230,7 @@ func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	if task == nil {
-		respondNotFound(c, fmt.Sprintf("识别任务 %d 不存在", id))
-		return
-	}
-	outputs, err := rt.AISvc.ListFrameOutputs(rawSourceID(task))
+	outputs, err := rt.AISvc.ListFrameOutputs(aiSvc.RawSourceID(task))
 	if err != nil {
 		respondServiceErr(c, err)
 		return
@@ -287,9 +245,9 @@ func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"items": items})
 }
 
-// HandleDeleteAITask responds to DELETE /api/ai/tasks/:id.
-// Removes the task and its still-pending suggestions; reviewed proposals stay.
-// A live running task is refused by the service, a stalled one is deletable.
+// HandleDeleteAITask deletes a task and its pending suggestions, keeping
+// reviewed ones; the service refuses in-flight running tasks, so zombie rows
+// can still be deleted.
 func (rt *Router) HandleDeleteAITask(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的任务ID")
 	if !ok {
@@ -302,15 +260,19 @@ func (rt *Router) HandleDeleteAITask(c *gin.Context) {
 	respondOK(c, "任务已删除")
 }
 
+// HandleMediaExts answers GET /api/ai/media/exts: the recognition extension
+// tables the frontend builds its checkbox and icon lists from.
+func (rt *Router) HandleMediaExts(c *gin.Context) {
+	images, videos := aiSvc.MediaExts()
+	respondOK(c, "ok", map[string]any{"image": images, "video": videos})
+}
+
 // ---------------------------------------------------------------------------
 // Suggestions
 // ---------------------------------------------------------------------------
 
-// HandleListAISuggestions responds to GET /api/ai/suggestions.
-// Supports ?status=X&page=N&file_id=M&match=all|reuse|new; the status defaults
-// to pending, which is the review queue. file_id, when present, must be a real
-// id. With group_by=file the page unit is a file and the response carries
-// `groups`; every other request keeps the flat `items` shape.
+// HandleListAISuggestions pages by file; groups are ordered by each file's
+// earliest matching suggestion. ?status=X defaults to pending.
 func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 	status := c.Query("status")
 	if status == "" {
@@ -331,87 +293,61 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 		return
 	}
 
-	if c.Query("group_by") == "file" {
-		page := parsePage(c)
-
-		files, err := rt.AISvc.ListSuggestionFileSummaries(status, fileID, match)
-		if err != nil {
-			respondServiceErr(c, err)
-			return
-		}
-		var total int64
-		for _, f := range files {
-			total += f.Count
-		}
-		pages := packSuggestionFiles(files, aiSuggestionGroupPageSize)
-		pg := suggestionPagination(page, aiSuggestionGroupPageSize, total, pages)
-
-		var pageFiles []aiSvc.SuggestionFileSummary
-		if pg.TotalPages > 0 {
-			pageFiles = pages[pg.Page-1]
-		}
-		fileIDs := make([]uint, 0, len(pageFiles))
-		for _, f := range pageFiles {
-			fileIDs = append(fileIDs, f.FileID)
-		}
-
-		suggestions, err := rt.AISvc.ListSuggestionsByFileIDs(status, match, fileIDs)
-		if err != nil {
-			respondServiceErr(c, err)
-			return
-		}
-		items, err := rt.suggestionItems(suggestions)
-		if err != nil {
-			respondServiceErr(c, err)
-			return
-		}
-
-		byFile := make(map[uint][]AISuggestionItem, len(fileIDs))
-		for _, item := range items {
-			byFile[item.FileID] = append(byFile[item.FileID], item)
-		}
-		groups := make([]AISuggestionGroup, 0, len(pageFiles))
-		for _, f := range pageFiles {
-			group := AISuggestionGroup{FileID: f.FileID, Suggestions: byFile[f.FileID]}
-			if len(group.Suggestions) == 0 {
-				group.Suggestions = []AISuggestionItem{}
-			} else {
-				group.FilePath = group.Suggestions[0].FilePath
-			}
-			groups = append(groups, group)
-		}
-
-		respondOK(c, "ok", map[string]any{
-			"groups":     groups,
-			"pagination": pg,
-		})
-		return
-	}
-
 	page := parsePage(c)
-	offset := (page - 1) * aiSuggestionPageSize
 
-	suggestions, total, err := rt.AISvc.ListSuggestions(status, fileID, match, offset, aiSuggestionPageSize)
+	files, err := rt.AISvc.ListSuggestionFileSummaries(status, fileID, match)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-	pg := computePagination(total, page, aiSuggestionPageSize)
+	var total int64
+	for _, f := range files {
+		total += f.Count
+	}
+	pages := aiSvc.PackSuggestionFiles(files, aiSuggestionGroupPageSize)
+	pg := suggestionPagination(page, total, pages)
 
+	var pageFiles []aiSvc.SuggestionFileSummary
+	if pg.TotalPages > 0 {
+		pageFiles = pages[pg.Page-1]
+	}
+	fileIDs := make([]uint, 0, len(pageFiles))
+	for _, f := range pageFiles {
+		fileIDs = append(fileIDs, f.FileID)
+	}
+
+	suggestions, err := rt.AISvc.ListSuggestionsByFileIDs(status, match, fileIDs)
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
 	items, err := rt.suggestionItems(suggestions)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
 
+	byFile := make(map[uint][]AISuggestionItem, len(fileIDs))
+	for _, item := range items {
+		byFile[item.FileID] = append(byFile[item.FileID], item)
+	}
+	groups := make([]AISuggestionGroup, 0, len(pageFiles))
+	for _, f := range pageFiles {
+		group := AISuggestionGroup{FileID: f.FileID, Suggestions: byFile[f.FileID]}
+		if len(group.Suggestions) == 0 {
+			group.Suggestions = []AISuggestionItem{}
+		} else {
+			group.FilePath = group.Suggestions[0].FilePath
+		}
+		groups = append(groups, group)
+	}
+
 	respondOK(c, "ok", map[string]any{
-		"items":      items,
+		"groups":     groups,
 		"pagination": pg,
 	})
 }
 
-// suggestionItems resolves each proposal's file path and matched tag path for
-// the JSON representation; the flat and grouped responses share it.
 func (rt *Router) suggestionItems(suggestions []model.AISuggestion) ([]AISuggestionItem, error) {
 	fileIDs := make([]uint, 0, len(suggestions))
 	tagIDs := make([]uint, 0, len(suggestions))
@@ -452,32 +388,10 @@ func (rt *Router) suggestionItems(suggestions []model.AISuggestion) ([]AISuggest
 	return items, nil
 }
 
-// packSuggestionFiles groups complete files into pages without exceeding the
-// suggestion budget. A file larger than the budget gets its own page so it is
-// never split or skipped.
-func packSuggestionFiles(files []aiSvc.SuggestionFileSummary, budget int) [][]aiSvc.SuggestionFileSummary {
-	var pages [][]aiSvc.SuggestionFileSummary
-	var current []aiSvc.SuggestionFileSummary
-	var count int64
-	for _, f := range files {
-		if len(current) > 0 && count+f.Count > int64(budget) {
-			pages = append(pages, current)
-			current = nil
-			count = 0
-		}
-		current = append(current, f)
-		count += f.Count
-	}
-	if len(current) > 0 {
-		pages = append(pages, current)
-	}
-	return pages
-}
-
 // suggestionPagination builds the pager envelope for packed file pages. Page
 // count comes from the packing, not from total/budget, because pages may end
 // early to keep a file whole.
-func suggestionPagination(page, pageSize int, total int64, pages [][]aiSvc.SuggestionFileSummary) Pagination {
+func suggestionPagination(page int, total int64, pages [][]aiSvc.SuggestionFileSummary) Pagination {
 	if page < 1 {
 		page = 1
 	}
@@ -487,35 +401,11 @@ func suggestionPagination(page, pageSize int, total int64, pages [][]aiSvc.Sugge
 	} else if page > totalPages {
 		page = totalPages
 	}
-	pg := Pagination{
-		Page:       page,
-		PageSize:   pageSize,
-		Total:      total,
-		TotalPages: totalPages,
-		HasPrev:    page > 1,
-		HasNext:    page < totalPages,
-		PrevPage:   page - 1,
-		NextPage:   page + 1,
-	}
-	if totalPages > 0 {
-		start := 0
-		for i := 0; i < page-1; i++ {
-			for _, f := range pages[i] {
-				start += int(f.Count)
-			}
-		}
-		pg.Start = start + 1
-		pg.End = start
-		for _, f := range pages[page-1] {
-			pg.End += int(f.Count)
-		}
-	}
-	return pg
+	return newPagination(page, total, totalPages)
 }
 
-// HandleUpdateAISuggestion responds to PUT /api/ai/suggestions/:id.
-// Rewrites the three effective values of a pending proposal. Only a pending row
-// is editable; an approved or rejected one is refused by the service.
+// HandleUpdateAISuggestion rewrites the three reviewer-editable values of a
+// pending row; the service refuses edits to approved or rejected rows.
 func (rt *Router) HandleUpdateAISuggestion(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的建议ID")
 	if !ok {
@@ -529,10 +419,9 @@ func (rt *Router) HandleUpdateAISuggestion(c *gin.Context) {
 	respondOK(c, "建议已更新")
 }
 
-// HandleApproveAISuggestions responds to POST /api/ai/suggestions/approve.
-// Files the selected proposals: missing terms are created, the value is
-// associated with the file. One bad id does not drag the batch down, it comes
-// back in `failures` as a list of {id, msg} objects (ai.Failure as it is).
+// HandleApproveAISuggestions commits the selected proposals, creating missing
+// tags on demand and attaching values to the file; one row's failure lands in
+// failures without failing the batch.
 func (rt *Router) HandleApproveAISuggestions(c *gin.Context) {
 	ids, ok := parseIDSlice(c, "ids")
 	if !ok {
@@ -549,9 +438,8 @@ func (rt *Router) HandleApproveAISuggestions(c *gin.Context) {
 	})
 }
 
-// HandleRejectAISuggestions responds to POST /api/ai/suggestions/reject.
-// Closes the selected proposals without touching the tag library; `failures`
-// has the same {id, msg} shape as the approve response.
+// HandleRejectAISuggestions closes the selected proposals without touching
+// the tag dictionary; failures has the same shape as approve.
 func (rt *Router) HandleRejectAISuggestions(c *gin.Context) {
 	ids, ok := parseIDSlice(c, "ids")
 	if !ok {
@@ -600,17 +488,6 @@ func nonNilFailures(failures []aiSvc.Failure) []aiSvc.Failure {
 		return []aiSvc.Failure{}
 	}
 	return failures
-}
-
-// rawSourceID resolves which task row stores the frame outputs behind this
-// one: a refine run reads its first-pass source — already normalized to the
-// original vision task, so one hop is the whole chain — and every other task
-// its own row. has_raw and the raw endpoint share this and cannot disagree.
-func rawSourceID(task *model.AITask) uint {
-	if task.SourceTaskID != 0 {
-		return task.SourceTaskID
-	}
-	return task.TaskID
 }
 
 // filesOf loads the file rows behind a page of ids in one deduplicated query,

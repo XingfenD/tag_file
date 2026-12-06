@@ -1,13 +1,6 @@
-// Package vlm holds minimal chat-completion clients for vision/language
-// models behind one transport contract: send a prompt plus zero or more
-// encoded images, get the model's raw text answer back. It speaks Ollama's
-// /api/chat, the OpenAI-compatible /chat/completions, and the Anthropic
-// /v1/messages wire formats.
-//
-// The package is deliberately unaware of what the answer means: no parsing, no
-// trimming, no validation. Callers decide that. Errors are neutral technical
-// values — sentinel errors and typed errors — so a service layer can word them
-// for its own users.
+// Package vlm 是 Ollama /api/chat、OpenAI 兼容 /chat/completions 与 Anthropic
+// /v1/messages 的最小 chat-completion 客户端，统一一条传输契约：送 prompt + 若干编码
+// 图像，取回模型原文。本包有意不解析/修剪/校验答案；错误保持中性技术值，由服务层措辞。
 package vlm
 
 import (
@@ -37,7 +30,7 @@ const (
 	// something that is not the model service.
 	bodyLimit = 4 << 20
 	// bodySnippetRunes is how much of a failed response body is quoted in an
-	// error, enough for the service's own explanation without pasting a page.
+	// error, enough to keep the upstream's explanation without pasting a page.
 	bodySnippetRunes = 200
 )
 
@@ -118,7 +111,6 @@ func (e *OpError) Unwrap() error { return e.Err }
 type clientConfig struct {
 	timeout          time.Duration
 	maxTokens        int
-	httpClient       *http.Client
 	jsonMode         JSONMode
 	anthropicVersion string
 }
@@ -126,47 +118,10 @@ type clientConfig struct {
 // Option customises one client at construction.
 type Option func(*clientConfig)
 
-// WithTimeout sets the per-call deadline. Zero or negative keeps the default.
-func WithTimeout(d time.Duration) Option {
-	return func(c *clientConfig) {
-		if d > 0 {
-			c.timeout = d
-		}
-	}
-}
-
-// WithMaxTokens sets the answer length ceiling. Zero or negative keeps the
-// default.
-func WithMaxTokens(n int) Option {
-	return func(c *clientConfig) {
-		if n > 0 {
-			c.maxTokens = n
-		}
-	}
-}
-
-// WithHTTPClient replaces the HTTP client, for tests or for a tuned transport.
-func WithHTTPClient(client *http.Client) Option {
-	return func(c *clientConfig) {
-		if client != nil {
-			c.httpClient = client
-		}
-	}
-}
-
 // WithJSONMode selects when JSON output is requested. The default is
 // JSONModeAlways.
 func WithJSONMode(mode JSONMode) Option {
 	return func(c *clientConfig) { c.jsonMode = mode }
-}
-
-// WithAnthropicVersion overrides the anthropic-version header.
-func WithAnthropicVersion(version string) Option {
-	return func(c *clientConfig) {
-		if version != "" {
-			c.anthropicVersion = version
-		}
-	}
 }
 
 func newClientConfig(opts []Option) clientConfig {
@@ -180,9 +135,6 @@ func newClientConfig(opts []Option) clientConfig {
 		if opt != nil {
 			opt(&cfg)
 		}
-	}
-	if cfg.httpClient == nil {
-		cfg.httpClient = &http.Client{Timeout: cfg.timeout}
 	}
 	return cfg
 }
@@ -221,7 +173,7 @@ func completeJSON(ctx context.Context, cfg clientConfig, baseURL, model, path st
 	ctx, cancel := context.WithTimeout(ctx, cfg.timeout)
 	defer cancel()
 
-	data, err := postJSON(ctx, cfg.httpClient, baseURL+path, body, headers, provider)
+	data, err := postJSON(ctx, baseURL+path, body, headers, provider)
 	if err != nil {
 		return err
 	}
@@ -230,8 +182,9 @@ func completeJSON(ctx context.Context, cfg clientConfig, baseURL, model, path st
 
 // postJSON sends one JSON POST and returns the body of a 2xx answer.
 // Content-Type is set here; headers carries provider-specific extras (auth).
-// The caller wraps ctx with its own deadline before calling.
-func postJSON(ctx context.Context, httpClient *http.Client, url string, body []byte, headers map[string]string, provider string) ([]byte, error) {
+// The caller wraps ctx with its own deadline before calling; the default
+// client has no timeout of its own, so ctx stays the single deadline source.
+func postJSON(ctx context.Context, url string, body []byte, headers map[string]string, provider string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, &OpError{Provider: provider, Op: OpCreate, Err: err}
@@ -240,7 +193,7 @@ func postJSON(ctx context.Context, httpClient *http.Client, url string, body []b
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := httpClient.Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, &OpError{Provider: provider, Op: OpSend, Err: err}
 	}

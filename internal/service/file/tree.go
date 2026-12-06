@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/pkg/mediamime"
 )
 
@@ -20,6 +21,10 @@ type TreeNode struct {
 	TagCnt   int
 	TagDone  bool
 	Children []*TreeNode
+
+	// child indexes Children by name while a tree is being built and is
+	// dropped once built; readers only see Children.
+	child map[string]*TreeNode
 }
 
 type DirContents struct {
@@ -40,23 +45,12 @@ func (s *Service) BuildTreeFromDB() ([]*TreeNode, error) {
 		return nil, err
 	}
 
-	root := &TreeNode{Name: ".", IsDir: true}
-	dirMap := make(map[string]*TreeNode)
-	dirMap["."] = root
-
+	root := &TreeNode{Name: ".", IsDir: true, child: map[string]*TreeNode{}}
 	for _, f := range files {
 		parts := strings.Split(filepath.ToSlash(f.FilePath), "/")
+		parent := root
 		for i, part := range parts {
-			isLast := i == len(parts)-1
-			if isLast {
-				parentPath := "."
-				if i > 0 {
-					parentPath = strings.Join(parts[:i], "/")
-				}
-				parent := dirMap[parentPath]
-				if parent == nil {
-					parent = root
-				}
+			if i == len(parts)-1 {
 				parent.Children = append(parent.Children, &TreeNode{
 					Name:     part,
 					Path:     f.FilePath,
@@ -66,41 +60,34 @@ func (s *Service) BuildTreeFromDB() ([]*TreeNode, error) {
 					TagCnt:   f.TagCnt,
 					TagDone:  f.TagDone,
 				})
-			} else {
-				dirPath := strings.Join(parts[:i+1], "/")
-				if dirMap[dirPath] == nil {
-					parentPath := "."
-					if i > 0 {
-						parentPath = strings.Join(parts[:i], "/")
-					}
-					parent := dirMap[parentPath]
-					if parent == nil {
-						parent = root
-					}
-					dir := &TreeNode{Name: part, Path: dirPath, IsDir: true}
-					parent.Children = append(parent.Children, dir)
-					dirMap[dirPath] = dir
-				}
+				break
 			}
+			node := parent.child[part]
+			if node == nil {
+				node = &TreeNode{
+					// filepath.Join(".", part) already yields the root-relative part
+					Name:  part,
+					Path:  filepath.ToSlash(filepath.Join(parent.Path, part)),
+					IsDir: true,
+					child: map[string]*TreeNode{},
+				}
+				parent.child[part] = node
+				parent.Children = append(parent.Children, node)
+			}
+			parent = node
 		}
 	}
+	dropChildIndex(root)
 
-	pruneEmptyDirsTree(root)
 	return root.Children, nil
 }
 
-func pruneEmptyDirsTree(node *TreeNode) {
-	var kept []*TreeNode
-	for _, c := range node.Children {
-		if c.IsDir {
-			pruneEmptyDirsTree(c)
-			if len(c.Children) == 0 {
-				continue
-			}
-		}
-		kept = append(kept, c)
+// dropChildIndex frees the build-time name indexes once the tree is complete.
+func dropChildIndex(n *TreeNode) {
+	n.child = nil
+	for _, c := range n.Children {
+		dropChildIndex(c)
 	}
-	node.Children = kept
 }
 
 func (s *Service) ExpandDir(dir string) (*DirContents, error) {
@@ -108,7 +95,17 @@ func (s *Service) ExpandDir(dir string) (*DirContents, error) {
 		dir = "."
 	}
 
-	indexed, err := s.ListFilesByDir(dir)
+	dirAbs, base, err := s.walkRoot(dir)
+	if err != nil {
+		return nil, serr.Invalidf("%v", err)
+	}
+	dirRel, err := filepath.Rel(base, dirAbs)
+	if err != nil {
+		return nil, serr.Invalidf("解析目录相对路径失败: %v", err)
+	}
+	dirRel = filepath.ToSlash(dirRel)
+
+	indexed, err := s.ListFilesByDir(dirRel)
 	if err != nil {
 		log.Printf("[file] ExpandDir: list indexed: %v", err)
 		return nil, fmt.Errorf("查询已索引文件失败: %w", err)
@@ -119,17 +116,13 @@ func (s *Service) ExpandDir(dir string) (*DirContents, error) {
 		indexedSet[f.FilePath] = true
 	}
 
-	dirAbs := dir
-	if !filepath.IsAbs(dirAbs) {
-		dirAbs = filepath.Join(s.workspaceRoot, dirAbs)
-	}
 	entries, err := os.ReadDir(dirAbs)
 	if err != nil {
 		log.Printf("[file] ExpandDir: read dir: %v", err)
 		return nil, fmt.Errorf("读取目录失败: %w", err)
 	}
 
-	excludePatterns, _ := s.loadExcludePatterns()
+	excludePatterns := s.loadExcludePatterns()
 
 	var unindexed []UnindexedFile
 	for _, e := range entries {
@@ -137,10 +130,10 @@ func (s *Service) ExpandDir(dir string) (*DirContents, error) {
 			continue
 		}
 		var p string
-		if dir == "." || dir == "" {
+		if dirRel == "." {
 			p = e.Name()
 		} else {
-			p = filepath.Join(dir, e.Name())
+			p = filepath.ToSlash(filepath.Join(dirRel, e.Name()))
 		}
 		if indexedSet[p] {
 			continue

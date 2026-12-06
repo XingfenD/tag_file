@@ -21,7 +21,6 @@
   // Apply immediately to prevent flash
   applyTheme(getTheme());
 
-  // Expose toggle function globally
   window.toggleTheme = function () {
     var current = getTheme();
     var next = current === 'dark' ? 'light' : 'dark';
@@ -29,7 +28,6 @@
     applyTheme(next);
   };
 
-  // Listen for system theme changes
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
     if (!localStorage.getItem(STORAGE_KEY)) {
       applyTheme(e.matches ? 'dark' : 'light');

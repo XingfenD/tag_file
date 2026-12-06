@@ -1,28 +1,17 @@
+import assert from 'node:assert/strict';
 import test from 'node:test';
-import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-
+import { mountAlpine } from './helpers.mjs';
 function loadTagPage(extra = {}) {
-  const listeners = {};
   const timers = [];
-  const sandbox = loadCore(['utils.js'], {
-    document: { addEventListener: (e, f) => { listeners[e] = f; } },
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
-    clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
-    ...extra,
+  const { obj, sandbox } = mountAlpine('pages/tag/main.js', 'tagPage', {
+    core: ['utils.js', 'paged.js'],
+    stubs: {
+      setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+      clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
+      ...extra,
+    },
   });
-  let factory = null;
-  sandbox.Alpine = { data: (n, f) => { if (n === 'tagPage') factory = f; } };
-  vm.runInContext(readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/tag/main.js'), 'utf8'), sandbox, { filename: 'tag/main.js' });
-  listeners['alpine:init']();
-  return { obj: factory.call(Object.create(null)), timers, sandbox };
+  return { obj, timers, sandbox };
 }
 
 const node = (id, cid, children) => ({ tag: { id, name: 't' + id, cid, path: 't' + id }, children: children || [] });
@@ -75,4 +64,65 @@ test('the flat-view edit modal prefills the description from desc', () => {
 
   const field = shown.fields.find((f) => f.name === 'description');
   assert.equal(field.value, '已有描述');
+});
+
+// 平铺视图的 refresh 只拿当前页，父标签联想必须用整份索引，否则新增/改名后
+// 还会弹出上一版树里的旧标签。
+test('flat view autocomplete prefers the full tag index over the stale tree', () => {
+  const { obj } = loadTagPage();
+  obj.tree = [node(1, 1)];
+  obj.tagIndex = [{ id: 9, name: 't9', path: 't9', cat: 'B', cid: 2 }];
+
+  const tags = obj.allTags();
+  assert.deepEqual(tags.map((t) => t.id), [9]);
+  assert.deepEqual(obj.parentTagChoices().map((t) => t.id), [9]);
+});
+
+test('loadTagIndex asks the flat all-tags endpoint', async () => {
+  let calls = 0;
+  const { obj } = loadTagPage({
+    API: {
+      loadAllTagsSafe: async () => {
+        calls++;
+        return [{ id: 1, name: 'a', path: 'a', cat: 'A', cid: 1 }];
+      },
+    },
+  });
+  await obj.loadTagIndex();
+  assert.equal(calls, 1);
+  assert.deepEqual(obj.tagIndex.map((t) => t.id), [1]);
+});
+
+test('the edit modal sends the parent tag name, not its full path', () => {
+  const { obj } = loadTagPage();
+  assert.equal(obj.parentOf({ path: 'A / B / C', name: 'C' }), 'B');
+  assert.equal(obj.parentOf({ path: 'A / C', name: 'C' }), 'A');
+  assert.equal(obj.parentOf({ path: 'C', name: 'C' }), '');
+});
+
+/* ── 事件委托单源（住在 pages/tag/main.js）── */
+const fakeRoot = () => {
+  const listeners = {};
+  return {
+    addEventListener: (evt, fn) => { (listeners[evt] = listeners[evt] || []).push(fn); },
+    fire: (evt, e) => (listeners[evt] || []).forEach((fn) => fn(e)),
+  };
+};
+const elWith = (action) => ({ getAttribute: (k) => (k === 'data-action' ? action : null) });
+
+test('delegate dispatches by data-action and ignores misses', () => {
+  const { sandbox } = loadTagPage();
+  const root = fakeRoot();
+  const hits = [];
+  sandbox.delegate(root, 'click', {
+    retry: (el, e) => hits.push(['retry', el, e]),
+  });
+  const e1 = { target: { closest: () => elWith('retry') }, preventDefault: () => {} };
+  root.fire('click', e1);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0][1].getAttribute('data-action'), 'retry');
+  assert.equal(hits[0][2], e1);
+  root.fire('click', { target: { closest: () => null } });
+  root.fire('click', { target: { closest: () => elWith('nope') }, preventDefault: () => {} });
+  assert.equal(hits.length, 1);
 });

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/XingfenD/tag_file/cmd/webui/api"
@@ -19,7 +20,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/bootstrap"
 	coreConst "github.com/XingfenD/tag_file/internal/constant"
-	"github.com/XingfenD/tag_file/pkg/storage"
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/cobra"
 )
@@ -35,23 +35,16 @@ var (
 	addr   string
 )
 
-// partialTemplates 是页面渲染共用的 partial 清单：main.go 与测试都读这一份，
-// 新增 partial 只改这里，两边不会各说各话。
-var partialTemplates = []string{
-	"templates/partials/icons.html",
-	"templates/partials/icon.html",
-	"templates/partials/empty.html",
-	"templates/partials/config_group.html",
-	"templates/partials/collapse_head.html",
-	"templates/partials/config_field.html",
-	"templates/partials/tag_search.html",
-	"templates/partials/select_menu.html",
-	"templates/partials/search_form.html",
-	"templates/partials/pager.html",
-	"templates/partials/sort_field.html",
-	"templates/partials/inline_edit.html",
-	"templates/partials/section_nav.html",
-	"templates/partials/scan_import.html",
+// partialTemplates is every file under templates/partials; main.go and the
+// template tests both read it, so a new partial needs no second registration.
+var partialTemplates = globPartials()
+
+func globPartials() []string {
+	files, err := fs.Glob(templateFS, "templates/partials/*.html")
+	if err != nil || len(files) == 0 {
+		panic(fmt.Sprintf("no partial templates: %v", err))
+	}
+	return files
 }
 
 var rootCmd = &cobra.Command{
@@ -73,7 +66,8 @@ var rootCmd = &cobra.Command{
 
 		metaDir := filepath.Join(root, ".tagfile")
 		dbPath := filepath.Join(metaDir, "tagfile.db")
-		if err := bootstrap.InitDBAt(dbPath); err != nil {
+		db, err := bootstrap.InitDBAt(dbPath)
+		if err != nil {
 			return err
 		}
 
@@ -84,16 +78,23 @@ var rootCmd = &cobra.Command{
 
 		pages := make(map[string]*template.Template)
 		for _, page := range handlers.Pages {
+			if _, done := pages[page.Name]; done {
+				continue
+			}
 			files := append([]string{"templates/" + page.Name + ".html"}, partialTemplates...)
-			tmpl, err := template.Must(base.Clone()).ParseFS(templateFS, files...)
+			clone, cloneErr := base.Clone()
+			if cloneErr != nil {
+				return fmt.Errorf("clone base for %s: %w", page.Name, cloneErr)
+			}
+			tmpl, err := clone.ParseFS(templateFS, files...)
 			if err != nil {
 				return fmt.Errorf("parse %s: %w", page.Name, err)
 			}
 			pages[page.Name] = tmpl
 		}
 
-		a := app.New(storage.GetDB(), app.WithWorkspace(root, metaDir))
-		a.Boot(bootstrap.LedgerPathAt(dbPath))
+		a := app.New(db, app.WithWorkspace(root, metaDir))
+		a.Boot()
 		cs, ts, fSvc, ss, cfs, es, aiService := a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI
 
 		s := handlers.NewServer(pages)
@@ -106,7 +107,10 @@ var rootCmd = &cobra.Command{
 		r := gin.New()
 		r.Use(gin.Logger(), gin.Recovery())
 
-		staticSub, _ := fs.Sub(staticFS, "static")
+		staticSub, err := fs.Sub(staticFS, "static")
+		if err != nil {
+			return fmt.Errorf("静态资源缺失: %w", err)
+		}
 		r.StaticFS("/static", http.FS(staticSub))
 
 		s.RegisterRoutes(r)
@@ -114,16 +118,9 @@ var rootCmd = &cobra.Command{
 		apiGroup := r.Group("/api")
 		rt.RegisterRoutes(apiGroup)
 
-		// The worker starts after the database is open and before the listener
-		// takes a single request: StartWorker's restart sweep is the one thing
-		// that must not race with an enqueue claiming a task, and only the first
-		// claim can happen over HTTP. Exactly one StartWorker per Service is the
-		// contract (see internal/service/ai/worker.go).
-		//
-		// SIGINT/SIGTERM close the listener first and stop the worker second, so
-		// no new task can be claimed while the worker winds down. A killed
-		// process still leaves its running row for the next start's sweep to mark
-		// 重启中断, which is the recovery the worker is built around.
+		// The worker starts before the listener takes a request and stops after
+		// it closes: the restart sweep must not race the first HTTP enqueue, and
+		// shutdown must not leave a task claimable behind it.
 		aiService.StartWorker()
 
 		ln, err := net.Listen("tcp", addr)
@@ -131,7 +128,11 @@ var rootCmd = &cobra.Command{
 			aiService.StopWorker()
 			return err
 		}
-		fmt.Printf("TagFile Web UI 已启动: http://localhost%s\n", addr)
+		if strings.HasPrefix(addr, ":") {
+			fmt.Printf("TagFile Web UI 已启动: http://localhost%s\n", addr)
+		} else {
+			fmt.Printf("TagFile Web UI 已启动: http://%s\n", addr)
+		}
 
 		ctx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stopSignals()

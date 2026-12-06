@@ -15,10 +15,6 @@ type EndpointConfig struct {
 	URL      string
 	Model    string
 	APIKey   string
-
-	// stage prefixes the empty-model error for the second pipeline stage,
-	// naming 整理端点; the vision stage leaves it empty.
-	stage string
 }
 
 // providerSpec is one provider's entry in the registry: the user-facing label
@@ -54,31 +50,13 @@ var providerRegistry = map[string]providerSpec{
 	},
 	ProviderOllama: {
 		label: "Ollama",
-		newClient: func(e EndpointConfig, _ vlm.JSONMode) VisionClient {
+		newClient: func(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient {
 			return &providerClient{
 				provider: "Ollama",
-				inner:    vlm.NewOllama(e.URL, e.Model),
+				inner:    vlm.NewOllama(e.URL, e.Model, vlm.WithJSONMode(jsonMode)),
 			}
 		},
 	},
-}
-
-// NewOpenAIClient constructs an OpenAI-compatible client from endpoint fields;
-// see vlm.NewOpenAI for the transport's auth and JSON-mode behaviour.
-func NewOpenAIClient(baseURL, model, apiKey string, jsonMode vlm.JSONMode) VisionClient {
-	return buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: baseURL, Model: model, APIKey: apiKey}, jsonMode)
-}
-
-// NewAnthropicClient constructs an Anthropic Messages client from endpoint
-// fields; see vlm.NewAnthropic for the transport details.
-func NewAnthropicClient(baseURL, model, apiKey string) VisionClient {
-	return buildClient(EndpointConfig{Provider: ProviderAnthropic, URL: baseURL, Model: model, APIKey: apiKey}, vlm.JSONModeAlways)
-}
-
-// NewOllamaClient constructs an Ollama client from endpoint fields; see
-// vlm.NewOllama for the transport details.
-func NewOllamaClient(baseURL, model string) VisionClient {
-	return buildClient(EndpointConfig{Provider: ProviderOllama, URL: baseURL, Model: model}, vlm.JSONModeAlways)
 }
 
 // resolveSpec is the ONLY fallback-to-ollama site: an unknown provider value
@@ -95,12 +73,11 @@ func providerLabel(provider string) string {
 	return resolveSpec(provider).label
 }
 
-// checkEndpoint reports a missing model name as the config error it is. It runs
-// BEFORE the Client seam so a missing model is never papered over by an injected
-// client (TestWorker_EmptyModelConfigFails).
+// checkEndpoint rejects an empty model name before any client (real or
+// injected) is invoked.
 func checkEndpoint(e EndpointConfig) error {
 	if e.Model == "" {
-		return fmt.Errorf("未配置%s %s 模型名, 请先在配置页填写", e.stage, providerLabel(e.Provider))
+		return fmt.Errorf("未配置 %s 模型名, 请先在配置页填写", providerLabel(e.Provider))
 	}
 	return nil
 }
@@ -112,7 +89,7 @@ func checkProviderModel(settings Settings) error {
 
 // buildClient constructs the client for one endpoint. Called per task, so a
 // config edit takes effect on the next run without a restart. jsonMode is the
-// OpenAI response_format policy; the other providers ignore it.
+// transport-level JSON policy; a provider without such a switch ignores it.
 func buildClient(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient {
 	return resolveSpec(e.Provider).newClient(e, jsonMode)
 }
@@ -120,9 +97,9 @@ func buildClient(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient {
 // visionJSONMode maps the refine switch to the transport's JSON policy. With
 // refine enabled, a request that carries frames must not ask for a JSON
 // response format; the stage-two text calls still do. With it off, every call
-// asks for JSON exactly as it always has.
+// asks for JSON.
 func visionJSONMode(settings Settings) vlm.JSONMode {
-	if refineEnabled(settings) {
+	if RefineEnabled(settings) {
 		return vlm.JSONModeTextOnly
 	}
 	return vlm.JSONModeAlways

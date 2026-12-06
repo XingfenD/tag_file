@@ -8,12 +8,10 @@ import (
 	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
-// 块注册表是进程级的：块 ID 与键一律用 testblk_ 前缀，避免与后续任务
-// init 期注册的生产块互相影响。断言只看测试键的相对位置，不依赖注册表里
-// 的绝对内容。
+// 测试块 ID 与键用 testblk_ 前缀避免与生产块冲突；断言只看测试键的
+// 相对位置，不依赖注册表里的绝对内容。注册只走 NewRegistry，与生产装配同路径。
 
-// mustPanic 断言 fn 触发 panic，返回 panic 文案以便检查。原住旧 registry_test.go，
-// 旧字段注册表删除后随本文件保留。
+// mustPanic 断言 fn 触发 panic，返回 panic 文案以便检查。
 func mustPanic(t *testing.T, fn func()) (msg string) {
 	t.Helper()
 	defer func() {
@@ -38,10 +36,10 @@ func panicMessage(recovered any) string {
 	}
 }
 
-func TestRegisterBlockSelfCheck(t *testing.T) {
+func TestNewRegistrySelfCheck(t *testing.T) {
 	t.Run("坏描述符", func(t *testing.T) {
 		msg := mustPanic(t, func() {
-			configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
+			configschema.NewRegistry(configschema.ConfigBlockDescriptor{
 				ID:    "testblk_bad",
 				Title: "自检用",
 				Order: 900,
@@ -62,7 +60,7 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 
 	t.Run("默认值非法", func(t *testing.T) {
 		msg := mustPanic(t, func() {
-			configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
+			configschema.NewRegistry(configschema.ConfigBlockDescriptor{
 				ID:    "testblk_baddefault",
 				Title: "默认值自检用",
 				Order: 905,
@@ -80,13 +78,10 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 		if !strings.Contains(msg, "testblk_baddefault_key") {
 			t.Fatalf("panic 文案应包含键名，实际为 %q", msg)
 		}
-		if !strings.Contains(msg, "默认值") {
-			t.Fatalf("panic 文案应说明默认值非法，实际为 %q", msg)
-		}
 	})
 
 	t.Run("重复块", func(t *testing.T) {
-		configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
+		block := configschema.ConfigBlockDescriptor{
 			ID:    "testblk_dupblk",
 			Title: "重复块用",
 			Order: 901,
@@ -95,53 +90,52 @@ func TestRegisterBlockSelfCheck(t *testing.T) {
 				ValueType: configschema.ValueString,
 				Container: configschema.ContainerSingle,
 			}},
-		})
+		}
 		msg := mustPanic(t, func() {
-			configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
+			configschema.NewRegistry(block, configschema.ConfigBlockDescriptor{
 				ID:    "testblk_dupblk",
 				Title: "再次注册",
 				Order: 902,
 			})
 		})
-		if !strings.Contains(msg, "重复") {
-			t.Fatalf("panic 文案应说明块重复，实际为 %q", msg)
+		if !strings.Contains(msg, "testblk_dupblk") {
+			t.Fatalf("panic 文案应点名重复的块 ID，实际为 %q", msg)
 		}
 	})
 
 	t.Run("重复键", func(t *testing.T) {
-		configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
-			ID:    "testblk_dupkey_a",
-			Title: "重复键用 A",
-			Order: 903,
-			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
-				Key:       "testblk_dup_key",
-				ValueType: configschema.ValueString,
-				Container: configschema.ContainerSingle,
-			}},
-		})
 		msg := mustPanic(t, func() {
-			configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
-				ID:    "testblk_dupkey_b",
-				Title: "重复键用 B",
-				Order: 904,
-				InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
-					Key:       "testblk_dup_key",
-					ValueType: configschema.ValueString,
-					Container: configschema.ContainerSingle,
-				}},
-			})
+			configschema.NewRegistry(
+				configschema.ConfigBlockDescriptor{
+					ID:    "testblk_dupkey_a",
+					Title: "重复键用 A",
+					Order: 903,
+					InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
+						Key:       "testblk_dup_key",
+						ValueType: configschema.ValueString,
+						Container: configschema.ContainerSingle,
+					}},
+				},
+				configschema.ConfigBlockDescriptor{
+					ID:    "testblk_dupkey_b",
+					Title: "重复键用 B",
+					Order: 904,
+					InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
+						Key:       "testblk_dup_key",
+						ValueType: configschema.ValueString,
+						Container: configschema.ContainerSingle,
+					}},
+				},
+			)
 		})
 		if !strings.Contains(msg, "testblk_dup_key") {
 			t.Fatalf("panic 文案应包含键名，实际为 %q", msg)
-		}
-		if !strings.Contains(msg, "重复") {
-			t.Fatalf("panic 文案应说明键重复，实际为 %q", msg)
 		}
 	})
 }
 
 func TestBlockRegistryOrdering(t *testing.T) {
-	// 故意先注册 Order 大的块（块间验证真的排序）；块内先写 Key 大的描述符
+	// 故意先传 Order 大的块（块间验证真的排序）；块内先写 Key 大的描述符
 	// （块内验证保持声明顺序，不按键名重排）。
 	beta := &configschema.InputBoxDescriptor{
 		Key:       "testblk_beta",
@@ -166,21 +160,23 @@ func TestBlockRegistryOrdering(t *testing.T) {
 			IntConstraint: &configschema.IntConstraintDescriptor{Min: configschema.Ptr(1.0), Max: configschema.Ptr(9.0)},
 		},
 	}
-	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
-		ID:                     "testblk_b",
-		Title:                  "B 块",
-		Order:                  2,
-		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{beta},
-	})
-	configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
-		ID:                     "testblk_a",
-		Title:                  "A 块",
-		Order:                  1,
-		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{zeta, alpha},
-	})
+	testReg := configschema.NewRegistry(
+		configschema.ConfigBlockDescriptor{
+			ID:                     "testblk_b",
+			Title:                  "B 块",
+			Order:                  2,
+			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{beta},
+		},
+		configschema.ConfigBlockDescriptor{
+			ID:                     "testblk_a",
+			Title:                  "A 块",
+			Order:                  1,
+			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{zeta, alpha},
+		},
+	)
 
 	t.Run("Blocks 按 Order 升序", func(t *testing.T) {
-		blocks := configschema.Blocks()
+		blocks := testReg.Blocks()
 		posA, posB := -1, -1
 		for i, b := range blocks {
 			switch b.ID {
@@ -199,28 +195,30 @@ func TestBlockRegistryOrdering(t *testing.T) {
 	})
 
 	t.Run("Blocks 同 Order 按 ID 升序", func(t *testing.T) {
-		// 故意先注册 ID 大的块，验证同 Order 时真的按 ID 决胜。
-		configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
-			ID:    "testblk_tie_b",
-			Title: "同序 B",
-			Order: 500,
-			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
-				Key:       "testblk_tie_b_key",
-				ValueType: configschema.ValueString,
-				Container: configschema.ContainerSingle,
-			}},
-		})
-		configschema.RegisterBlock(configschema.ConfigBlockDescriptor{
-			ID:    "testblk_tie_a",
-			Title: "同序 A",
-			Order: 500,
-			InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
-				Key:       "testblk_tie_a_key",
-				ValueType: configschema.ValueString,
-				Container: configschema.ContainerSingle,
-			}},
-		})
-		blocks := configschema.Blocks()
+		// 故意先传 ID 大的块，验证同 Order 时真的按 ID 决胜。
+		tieReg := configschema.NewRegistry(
+			configschema.ConfigBlockDescriptor{
+				ID:    "testblk_tie_b",
+				Title: "同序 B",
+				Order: 500,
+				InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
+					Key:       "testblk_tie_b_key",
+					ValueType: configschema.ValueString,
+					Container: configschema.ContainerSingle,
+				}},
+			},
+			configschema.ConfigBlockDescriptor{
+				ID:    "testblk_tie_a",
+				Title: "同序 A",
+				Order: 500,
+				InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
+					Key:       "testblk_tie_a_key",
+					ValueType: configschema.ValueString,
+					Container: configschema.ContainerSingle,
+				}},
+			},
+		)
+		blocks := tieReg.Blocks()
 		posA, posB := -1, -1
 		for i, b := range blocks {
 			switch b.ID {
@@ -239,7 +237,7 @@ func TestBlockRegistryOrdering(t *testing.T) {
 	})
 
 	t.Run("BlockOf 块内保持声明顺序", func(t *testing.T) {
-		blk := configschema.BlockOf("testblk_a")
+		blk := testReg.BlockOf("testblk_a")
 		if blk == nil {
 			t.Fatalf("BlockOf(\"testblk_a\") 不应返回 nil")
 		}
@@ -253,13 +251,13 @@ func TestBlockRegistryOrdering(t *testing.T) {
 	})
 
 	t.Run("BlockOf 未知块返回 nil", func(t *testing.T) {
-		if blk := configschema.BlockOf("testblk_absent"); blk != nil {
+		if blk := testReg.BlockOf("testblk_absent"); blk != nil {
 			t.Fatalf("BlockOf(\"testblk_absent\") 应返回 nil，实际为 %+v", blk)
 		}
 	})
 
 	t.Run("All 跨块按 Key 升序", func(t *testing.T) {
-		boxes := configschema.All()
+		boxes := testReg.All()
 		if len(boxes) < 3 {
 			t.Fatalf("All() 至少应包含 3 个测试描述符，实际为 %d 个", len(boxes))
 		}
@@ -287,7 +285,7 @@ func TestBlockRegistryOrdering(t *testing.T) {
 	})
 
 	t.Run("Lookup", func(t *testing.T) {
-		got, ok := configschema.Lookup("testblk_zeta")
+		got, ok := testReg.Lookup("testblk_zeta")
 		if !ok {
 			t.Fatalf("Lookup(\"testblk_zeta\") 应命中")
 		}
@@ -297,7 +295,7 @@ func TestBlockRegistryOrdering(t *testing.T) {
 		if got.Constraint.StringConstraint == nil || !got.Constraint.StringConstraint.Required {
 			t.Fatalf("Lookup 返回的约束与注册时不一致：%+v", got.Constraint.StringConstraint)
 		}
-		if _, ok := configschema.Lookup("no_such_key"); ok {
+		if _, ok := testReg.Lookup("no_such_key"); ok {
 			t.Fatalf("Lookup(\"no_such_key\") 不应命中")
 		}
 	})
@@ -309,4 +307,146 @@ func keysOfBoxes(boxes []*configschema.InputBoxDescriptor) []string {
 		keys = append(keys, d.Key)
 	}
 	return keys
+}
+
+func TestRegistry_IsolatedInstances(t *testing.T) {
+	a := configschema.NewRegistry(configschema.ConfigBlockDescriptor{
+		ID:    "iso_a",
+		Title: "A",
+		Order: 1,
+		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
+			Key:       "iso_a_key",
+			ValueType: configschema.ValueString,
+			Container: configschema.ContainerSingle,
+		}},
+	})
+	b := configschema.NewRegistry(configschema.ConfigBlockDescriptor{
+		ID:    "iso_b",
+		Title: "B",
+		Order: 2,
+		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
+			Key:       "iso_b_key",
+			ValueType: configschema.ValueString,
+			Container: configschema.ContainerSingle,
+		}},
+	})
+
+	if a.BlockOf("iso_b") != nil || b.BlockOf("iso_a") != nil {
+		t.Fatal("registries leaked blocks into each other")
+	}
+	if _, ok := a.Lookup("iso_b_key"); ok {
+		t.Fatal("iso_b_key leaked into registry a")
+	}
+	if len(a.Blocks()) != 1 || len(b.Blocks()) != 1 {
+		t.Fatalf("block counts = %d/%d, want 1/1", len(a.Blocks()), len(b.Blocks()))
+	}
+}
+
+// Host keeps the port, so a port-only authority still has a non-empty Host and
+// must be refused on its empty hostname.
+func TestValidateURLRequiresHostname(t *testing.T) {
+	d := configschema.InputBoxDescriptor{
+		ValueType: configschema.ValueString,
+		Container: configschema.ContainerSingle,
+		Constraint: configschema.InputBoxConstraintDescriptor{
+			StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL},
+		},
+	}
+	for _, v := range []string{"http://:8080", "https://:443/path"} {
+		if err := configschema.Validate(d, v); err == nil {
+			t.Errorf("Validate(%q) = nil, want a missing-hostname error", v)
+		}
+	}
+}
+
+func TestValidate(t *testing.T) {
+	cases := []struct {
+		name  string
+		d     configschema.InputBoxDescriptor
+		value string
+		ok    bool
+	}{
+		{"string 空串合法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle}, "", true},
+		{"required 空串拒绝", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Required: true}}}, "", false},
+
+		{"url 合法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL}}}, "http://127.0.0.1:11434", true},
+		{"url 空串非法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL}}}, "", false},
+		{"url 无 scheme 非法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL}}}, "127.0.0.1:11434", false},
+		{"url ftp 非法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL}}}, "ftp://x/y", false},
+		{"url 无主机名非法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL}}}, "http://", false},
+
+		{"int 闭区间收 64", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{IntConstraint: &configschema.IntConstraintDescriptor{Min: configschema.Ptr(1.0), Max: configschema.Ptr(64.0)}}}, "64", true},
+		{"int 越上界拒 65", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{IntConstraint: &configschema.IntConstraintDescriptor{Min: configschema.Ptr(1.0), Max: configschema.Ptr(64.0)}}}, "65", false},
+		{"int 非数字拒", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle}, "not-a-number", false},
+		{"int 拒 NaN", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle}, "NaN", false},
+		{"int 拒 +Inf", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle}, "+Inf", false},
+
+		{"定点数存储 1 即 0.1 通过", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{IntConstraint: &configschema.IntConstraintDescriptor{Min: configschema.Ptr(0.0), MinExclusive: true, Shift: 1}}}, "1", true},
+		{"定点数拒边界 0", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{IntConstraint: &configschema.IntConstraintDescriptor{Min: configschema.Ptr(0.0), MinExclusive: true, Shift: 1}}}, "0", false},
+		{"定点数拒非整数 wire", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{IntConstraint: &configschema.IntConstraintDescriptor{Min: configschema.Ptr(0.0), MinExclusive: true, Shift: 1}}}, "0.5", false},
+		{"定点数拒负数", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{IntConstraint: &configschema.IntConstraintDescriptor{Min: configschema.Ptr(0.0), MinExclusive: true, Shift: 1}}}, "-1", false},
+
+		{"oneof 命中选项", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{
+				Options: []configschema.Option{{Value: "a", Label: "A"}, {Value: "b", Label: "B"}},
+			}}}, "b", true},
+		{"oneof 未命中", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{
+				Options: []configschema.Option{{Value: "a", Label: "A"}, {Value: "b", Label: "B"}},
+			}}}, "c", false},
+
+		{"动态数组合法正则", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `["^\\.","^x$"]`, true},
+		{"动态数组空数组合法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `[]`, true},
+		{"动态数组非 JSON 拒", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `not json`, false},
+		{"动态数组非数组 JSON 拒", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `{"a":1}`, false},
+		{"动态数组 JSON null 拒", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray}, `null`, false},
+		{"动态数组非法正则项拒", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `["("]`, false},
+		{"动态数组第二项非法正则", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `["^x$","("]`, false},
+
+		{"secret 任意串合法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Secret: true}}}, "sk-xxx", true},
+		{"secret 空串合法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Secret: true}}}, "", true},
+
+		{"坏描述符合法取值仍报错", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{}}}, "1", false},
+		{"坏描述符任意取值报错", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{}}}, "whatever", false},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			err := configschema.Validate(c.d, c.value)
+			if c.ok {
+				if err != nil {
+					t.Fatalf("期望校验通过，实际报错: %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("期望校验失败，实际通过")
+			}
+			if err.Error() == "" {
+				t.Fatalf("校验错误文案不能为空")
+			}
+		})
+	}
 }

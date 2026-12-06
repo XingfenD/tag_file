@@ -8,7 +8,7 @@ import (
 )
 
 // visionFreePrompt is the vision half of the two-pass refine pipeline: the model
-// just describes what it sees, and the format discipline moves to BuildRefinePrompt.
+// just describes what it sees, and the format discipline moves to formatRefinePrompt.
 // Deliberately no contract and no JSON wording — an answer forced into free text is
 // what gets stored per frame, and a model shown the contract cannot ignore it.
 const visionFreePrompt = `你是图像标签助手。观察图片, 描述画面内容并列出你看到的标签, 自由文本即可, 不需要任何格式。`
@@ -33,18 +33,10 @@ const promptRefineRules = `整理要求:
 6. 只能依据上面的原始观察记录整理, 不得凭空添加记录里没有的内容: 你看不到画面, 也不要臆想画面。
 7. 库里确实没有合适标签时, 可以提出新的分类名、标签名或取值, 但不要换个说法重复已有的标签。`
 
-// BuildRefinePrompt assembles the text-only second pass of the refine pipeline:
-// the same tag library section the vision prompt showed (so normalisation has
-// something to normalise to), each frame's stored raw answer under a
-// 「第 %d 帧:」 label carrying its verbatim FrameIndex, and the refine rules.
-// It reads no frames and calls no model — the caller hands it what the frame
-// repository kept.
-func (s *Service) BuildRefinePrompt(frames []model.AIFrameOutput) (string, error) {
-	library, err := s.renderPromptLibrary()
-	if err != nil {
-		return "", fmt.Errorf("构建整理提示词: %w", err)
-	}
-
+// formatRefinePrompt assembles the fixed head, an already-rendered library,
+// the frame answers and the fixed rules. Callers that process several batches
+// render the library once and reuse it.
+func formatRefinePrompt(library string, frames []model.AIFrameOutput) string {
 	var b strings.Builder
 	b.WriteString(promptRefineHead)
 	b.WriteString("\n\n")
@@ -55,5 +47,5 @@ func (s *Service) BuildRefinePrompt(frames []model.AIFrameOutput) (string, error
 		fmt.Fprintf(&b, "第 %d 帧:\n%s\n", frame.FrameIndex, frame.RawText)
 	}
 	fmt.Fprintf(&b, "\n%s\n", promptRefineRules)
-	return b.String(), nil
+	return b.String()
 }

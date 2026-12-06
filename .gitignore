@@ -6,6 +6,8 @@
 .superpowers/
 temp/
 tmp/
+dist/
+.kscc/
 
 *.exe
 *.out
@@ -14,4 +16,3 @@ tmp/
 *.db
 
 .DS_Store
-

@@ -8,22 +8,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// aiEventsKeepalive re-sends a change event even when nothing was signalled, as
-// a safety net: a subscriber registered between a mutation's database write and
-// its notifyChange would otherwise wait for the next mutation to resync. Ten
-// seconds is far above any real mutation gap during recognition, and the client
-// skips re-rendering when the fetched data's stamp is unchanged, so an idle page
-// costs one cheap pair of list reads per interval and zero DOM work.
-const aiEventsKeepalive = 10 * time.Second
+// aiEventsHeartbeat is how often an idle SSE stream writes a comment heartbeat
+// (`: keepalive`) to keep proxies from closing the connection without waking
+// clients to refetch.
+var aiEventsHeartbeat = 10 * time.Second
 
-// HandleAIEvents is GET /api/ai/events: a Server-Sent Events stream that pushes
-// one `change` event whenever task or suggestion state mutates (enqueue, claim,
-// task end, suggestion edit/approve/reject). The event carries no payload the
-// client acts on — it means "re-read the lists" — because the paged list
-// endpoints remain the single source of truth for what the page shows.
-//
-// An initial event is sent on connect so a fresh or reconnected EventSource
-// resyncs immediately without waiting for the next mutation.
+// HandleAIEvents 是 GET /api/ai/events：SSE 流，任务/建议状态每次变化推一条无载荷
+// change 事件——语义是“重读列表”，分页接口仍是页面内容的唯一真源。连接时先推一条，
+// 让新连/重连立即同步。
 func (rt *Router) HandleAIEvents(c *gin.Context) {
 	c.Writer.Header().Set("Content-Type", "text/event-stream")
 	c.Writer.Header().Set("Cache-Control", "no-cache")
@@ -52,7 +44,7 @@ func (rt *Router) HandleAIEvents(c *gin.Context) {
 		return
 	}
 
-	ticker := time.NewTicker(aiEventsKeepalive)
+	ticker := time.NewTicker(aiEventsHeartbeat)
 	defer ticker.Stop()
 
 	ctx := c.Request.Context()
@@ -61,10 +53,14 @@ func (rt *Router) HandleAIEvents(c *gin.Context) {
 		case <-ctx.Done():
 			return
 		case <-changes:
+			if !send() {
+				return
+			}
 		case <-ticker.C:
-		}
-		if !send() {
-			return
+			if _, err := fmt.Fprint(c.Writer, ": keepalive\n\n"); err != nil {
+				return
+			}
+			c.Writer.Flush()
 		}
 	}
 }

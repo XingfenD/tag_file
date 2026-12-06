@@ -33,12 +33,12 @@
             <thead><tr><th>ID</th><th>名称</th><th>描述</th><th class="col-w-60">操作</th></tr></thead>
             <tbody>
                 <template x-for="item in items" :key="item.id">
-                    <tr :id="'cat-' + item.id">
+                    <tr>
                         <td class="col-id" data-label="ID" x-text="item.id"></td>
-                        <td class="cat-name fw-500" data-label="名称">
+                        <td class="fw-500" data-label="名称">
                             {{template "inlineEditCell" (dict "Value" "item.name" "OnSave" "(v) => updateCategory(item, { name: v })")}}
                         </td>
-                        <td class="cat-desc" data-label="描述">
+                        <td data-label="描述">
                             {{template "inlineEditCell" (dict "Value" "item.desc || ''" "OnSave" "(v) => updateCategory(item, { description: v })")}}
                         </td>
                         <td class="col-actions" data-label="操作">

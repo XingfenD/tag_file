@@ -4,12 +4,15 @@ import (
 	"errors"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
+// FindOperation filters tags by columns; its only terminal is All(). The
+// single-row lookup lives in ByIDOperation so a filter can never silently
+// become a First() (and an id can never silently widen to a full-table scan).
 type FindOperation struct {
 	repo         *Repository
-	id           *uint
 	name         *string
 	catID        *uint
 	pID          *uint
@@ -17,13 +20,12 @@ type FindOperation struct {
 	preload      []string
 }
 
-func (r *Repository) FindByIDs(ids []uint) ([]model.Tag, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	var tags []model.Tag
-	err := r.db.Where("tag_id IN (?)", ids).Find(&tags).Error
-	return tags, err
+// ByIDOperation looks up exactly one tag by primary key; its only terminal
+// is Exec(), which answers (nil, nil) when the row is absent.
+type ByIDOperation struct {
+	repo    *Repository
+	id      uint
+	preload []string
 }
 
 func (r *Repository) FindByNames(names []string) ([]model.Tag, error) {
@@ -39,24 +41,30 @@ func (r *Repository) Find() *FindOperation {
 	return &FindOperation{repo: r}
 }
 
-func (op *FindOperation) ByID(id uint) *FindOperation {
-	op.id = &id
+func (r *Repository) ByID(id uint) *ByIDOperation {
+	return &ByIDOperation{repo: r, id: id}
+}
+
+func (op *ByIDOperation) Preload(rel string) *ByIDOperation {
+	op.preload = append(op.preload, rel)
 	return op
+}
+
+func (op *ByIDOperation) Exec() (*model.Tag, error) {
+	var tag model.Tag
+	q := op.repo.db
+	for _, p := range op.preload {
+		q = q.Preload(p)
+	}
+	err := q.First(&tag, op.id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	return &tag, err
 }
 
 func (op *FindOperation) ByName(name string) *FindOperation {
 	op.name = &name
-	return op
-}
-
-func (op *FindOperation) ByCategory(catID uint) *FindOperation {
-	op.catID = &catID
-	return op
-}
-
-func (op *FindOperation) ByParent(parentID *uint) *FindOperation {
-	op.pID = parentID
-	op.filterParent = true
 	return op
 }
 
@@ -65,22 +73,8 @@ func (op *FindOperation) Preload(rel string) *FindOperation {
 	return op
 }
 
-func (op *FindOperation) Exec() (*model.Tag, error) {
-	if op.id == nil {
-		return nil, errors.New("FindByID: ID 未设置")
-	}
-	var tag model.Tag
-	q := op.repo.db
-	for _, p := range op.preload {
-		q = q.Preload(p)
-	}
-	err := q.First(&tag, *op.id).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	return &tag, err
-}
-
+// All applies the accumulated filters and returns every matching row; with no
+// filter set it is the whole tag table (the prompt's tag forest reads it that way).
 func (op *FindOperation) All() ([]model.Tag, error) {
 	q := op.repo.db
 	for _, p := range op.preload {
@@ -104,6 +98,10 @@ func (op *FindOperation) All() ([]model.Tag, error) {
 	return tags, err
 }
 
+// ByParentAndName is the root-tag uniqueness gate: with a nil parentID it matches
+// root tags across ALL categories, because root tag names are globally unique (a
+// deliberate product rule, not an oversight) — never narrow it with catID. Nested
+// tags are the exception: they are scoped to their parent.
 func (op *FindOperation) ByParentAndName(parentID *uint, name string) *FindOperation {
 	op.pID = parentID
 	op.name = &name
@@ -150,28 +148,37 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 	return op
 }
 
+// tagPathOrderSub materialises each tag's display path ("父 / 子") in a
+// recursive CTE so paged reads can ORDER BY the path itself instead of the
+// insertion id. Roots anchor the walk; a tag whose parent row is gone falls
+// back to its own name (matching TagPathsByIDs), and a LEFT JOIN keeps rows a
+// parent cycle could hide from the recursion.
+const tagPathOrderSub = `(
+	SELECT tags.*, COALESCE(tp.path, tags.tag_name) AS path
+	FROM tags
+	LEFT JOIN (
+		WITH RECURSIVE tp(tag_id, path) AS (
+			SELECT tag_id, tag_name FROM tags
+			WHERE parent_id IS NULL OR parent_id NOT IN (SELECT tag_id FROM tags)
+			UNION ALL
+			SELECT t.tag_id, tp.path || ' / ' || t.tag_name
+			FROM tags t JOIN tp ON t.parent_id = tp.tag_id
+		)
+		SELECT tag_id, path FROM tp
+	) tp ON tp.tag_id = tags.tag_id
+) AS tags`
+
 func (op *ListOperation) Exec() ([]model.Tag, int64, error) {
 	cq := op.repo.db.Model(&model.Tag{})
-	if op.catID > 0 {
-		cq = cq.Where("category_id = ?", op.catID)
-	}
-	var total int64
-	cq.Count(&total)
-
-	q := op.repo.db
+	q := op.repo.db.Model(&model.Tag{}).Table(tagPathOrderSub)
 	if !op.plain {
 		q = q.Preload("Category")
 	}
 	if op.catID > 0 {
+		cq = cq.Where("category_id = ?", op.catID)
 		q = q.Where("category_id = ?", op.catID)
 	}
-	q = q.Order("tag_id")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	var tags []model.Tag
-	err := q.Find(&tags).Error
-	return tags, total, err
+	return sharedrepo.Page[model.Tag](cq, q, "path", op.offset, op.limit)
 }
 
 type SearchOperation struct {
@@ -202,15 +209,9 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 
 func (op *SearchOperation) Exec() ([]model.Tag, int64, error) {
 	pattern := "%" + op.keyword + "%"
-	var total int64
-	op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ?", pattern).Count(&total)
-	var tags []model.Tag
-	q := op.repo.db.Preload("Category").Where("tag_name LIKE ?", pattern).Order("tag_id")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	err := q.Find(&tags).Error
-	return tags, total, err
+	cq := op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ?", pattern)
+	q := op.repo.db.Model(&model.Tag{}).Table(tagPathOrderSub).Preload("Category").Where("tags.tag_name LIKE ?", pattern)
+	return sharedrepo.Page[model.Tag](cq, q, "path", op.offset, op.limit)
 }
 
 // GetDescendantIDs uses a recursive CTE to find all descendant tag IDs (including the root).
@@ -218,35 +219,9 @@ func (r *Repository) GetDescendantIDs(tagID uint) ([]uint, error) {
 	return r.GetDescendantIDsMulti([]uint{tagID})
 }
 
-// GetDescendantIDsMultiMap returns a map of tagID -> []descendantIDs for each input tag ID.
-func (r *Repository) GetDescendantIDsMultiMap(tagIDs []uint) (map[uint][]uint, error) {
-	if len(tagIDs) == 0 {
-		return nil, nil
-	}
-	type row struct {
-		RootID uint `gorm:"column:root_id"`
-		TagID  uint `gorm:"column:tag_id"`
-	}
-	var rows []row
-	err := r.db.Raw(`
-		WITH RECURSIVE descendants(root_id, tag_id) AS (
-			SELECT tag_id, tag_id FROM tags WHERE tag_id IN ?
-			UNION ALL
-			SELECT d.root_id, t.tag_id FROM tags t INNER JOIN descendants d ON t.parent_id = d.tag_id
-		)
-		SELECT root_id, tag_id FROM descendants
-	`, tagIDs).Scan(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-	m := make(map[uint][]uint)
-	for _, r := range rows {
-		m[r.RootID] = append(m[r.RootID], r.TagID)
-	}
-	return m, nil
-}
-
-// GetDescendantIDsMulti uses a recursive CTE for multiple root tag IDs.
+// GetDescendantIDsMulti returns every descendant id of the given roots,
+// including the roots themselves. UNION (not UNION ALL) dedupes overlapping
+// roots and makes a parent cycle terminate.
 func (r *Repository) GetDescendantIDsMulti(tagIDs []uint) ([]uint, error) {
 	if len(tagIDs) == 0 {
 		return nil, nil
@@ -255,7 +230,7 @@ func (r *Repository) GetDescendantIDsMulti(tagIDs []uint) ([]uint, error) {
 	err := r.db.Raw(`
 		WITH RECURSIVE descendants(id) AS (
 			SELECT tag_id FROM tags WHERE tag_id IN ?
-			UNION ALL
+			UNION
 			SELECT t.tag_id FROM tags t INNER JOIN descendants d ON t.parent_id = d.id
 		)
 		SELECT id FROM descendants
@@ -280,4 +255,10 @@ func (r *Repository) FindByCategoryName(categoryName, tagName string) (*model.Ta
 		return nil, err
 	}
 	return &tag, nil
+}
+
+func (r *Repository) Count() (int64, error) {
+	var n int64
+	err := r.db.Model(&model.Tag{}).Count(&n).Error
+	return n, err
 }

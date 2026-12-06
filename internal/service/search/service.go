@@ -3,36 +3,80 @@ package search
 import (
 	"fmt"
 	"log"
-	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
-	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
-	"gorm.io/gorm"
+	repoSearch "github.com/XingfenD/tag_file/internal/repository/search"
+	"github.com/XingfenD/tag_file/internal/service/serr"
+	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 )
 
-type Service struct {
-	tagRepo      *repoTag.Repository
-	tagGroupRepo *repoTagGroup.Repository
-	db           *gorm.DB
+// TagGroupReader supplies the default group, applied tags and applied tag
+// values for files.
+type TagGroupReader interface {
+	DefaultGroupIDs(fileIDs []uint) (map[uint]uint, error)
+	TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, error)
+	FileTagValuesByFileGroup(fileIDs []uint, groupIDByFile map[uint]uint) (map[uint]map[uint][]string, error)
 }
 
-func NewService(tagRepo *repoTag.Repository, tagGroupRepo *repoTagGroup.Repository, db *gorm.DB) *Service {
+type Service struct {
+	searchRepo *repoSearch.Repository
+	tagSvc     *tagSvc.Service
+	groups     TagGroupReader
+}
+
+func NewService(searchRepo *repoSearch.Repository, tagSvc *tagSvc.Service, groups TagGroupReader) *Service {
 	return &Service{
-		tagRepo:      tagRepo,
-		tagGroupRepo: tagGroupRepo,
-		db:           db,
+		searchRepo: searchRepo,
+		tagSvc:     tagSvc,
+		groups:     groups,
 	}
 }
 
 type FileWithTags struct {
-	File model.File
-	Tags []model.Tag
+	File   model.File
+	Tags   []model.Tag
+	ValMap map[uint][]string
 }
 
-type tagPair struct {
-	groupID uint
-	tags    []model.Tag
+// loadTagsForFiles batch-loads default groups and tags for a list of files.
+func (s *Service) loadTagsForFiles(files []model.File) ([]FileWithTags, error) {
+	fileIDs := make([]uint, len(files))
+	for i, f := range files {
+		fileIDs[i] = f.FileID
+	}
+
+	groupIDs, err := s.groups.DefaultGroupIDs(fileIDs)
+	if err != nil {
+		return nil, fmt.Errorf("查询默认标签组失败: %w", err)
+	}
+
+	groupIDList := make([]uint, 0, len(groupIDs))
+	for _, groupID := range groupIDs {
+		groupIDList = append(groupIDList, groupID)
+	}
+	tagsByGroup := map[uint][]model.Tag{}
+	if len(groupIDList) > 0 {
+		tagsByGroup, err = s.groups.TagsByGroupIDs(groupIDList)
+		if err != nil {
+			return nil, fmt.Errorf("查询标签失败: %w", err)
+		}
+	}
+
+	valuesByFile, err := s.groups.FileTagValuesByFileGroup(fileIDs, groupIDs)
+	if err != nil {
+		log.Printf("[search] loadTagsForFiles: batch tag values: %v", err)
+	}
+
+	result := make([]FileWithTags, 0, len(files))
+	for _, f := range files {
+		groupID, ok := groupIDs[f.FileID]
+		if !ok {
+			result = append(result, FileWithTags{File: f})
+		} else {
+			result = append(result, FileWithTags{File: f, Tags: tagsByGroup[groupID], ValMap: valuesByFile[f.FileID]})
+		}
+	}
+	return result, nil
 }
 
 func (s *Service) loadTagsOrFallback(files []model.File, op string) []FileWithTags {
@@ -49,16 +93,13 @@ func (s *Service) loadTagsOrFallback(files []model.File, op string) []FileWithTa
 
 // SearchByQuery executes a structured SearchQuery and returns files with tags.
 func (s *Service) SearchByQuery(query SearchQuery) ([]FileWithTags, error) {
-	if err := validateQuery(&query); err != nil {
-		return nil, err
-	}
-
-	db, err := s.buildSearchQuery(query)
+	resolved, err := s.compileQuery(query)
 	if err != nil {
 		return nil, err
 	}
-	var files []model.File
-	if err := db.Order("file_path").Find(&files).Error; err != nil {
+
+	files, err := s.searchRepo.SearchFiles(resolved)
+	if err != nil {
 		log.Printf("[search] SearchByQuery: %v", err)
 		return nil, fmt.Errorf("搜索失败: %w", err)
 	}
@@ -67,247 +108,96 @@ func (s *Service) SearchByQuery(query SearchQuery) ([]FileWithTags, error) {
 }
 
 // SearchByQueryPaged executes a structured SearchQuery with SQL-level pagination.
-// Returns the paginated files with tags and the total count.
 func (s *Service) SearchByQueryPaged(query SearchQuery, offset, limit int) ([]FileWithTags, int64, error) {
-	if err := validateQuery(&query); err != nil {
-		return nil, 0, err
-	}
-
-	db, err := s.buildSearchQuery(query)
+	resolved, err := s.compileQuery(query)
 	if err != nil {
 		return nil, 0, err
 	}
-	var total int64
-	if err := db.Session(&gorm.Session{}).Count(&total).Error; err != nil {
-		return nil, 0, fmt.Errorf("搜索计数失败: %w", err)
+
+	files, total, err := s.searchRepo.SearchFilesPaged(resolved, offset, limit)
+	if err != nil {
+		return nil, 0, fmt.Errorf("搜索失败: %w", err)
 	}
 	if total == 0 {
 		return nil, 0, nil
 	}
 
-	var files []model.File
-	if err := db.Session(&gorm.Session{}).Order("file_path").Offset(offset).Limit(limit).Find(&files).Error; err != nil {
-		return nil, 0, fmt.Errorf("搜索失败: %w", err)
-	}
-
 	return s.loadTagsOrFallback(files, "SearchByQueryPaged"), total, nil
 }
 
-// loadTagsForFiles batch-loads default groups and tags for a list of files.
-func (s *Service) loadTagsForFiles(files []model.File) ([]FileWithTags, error) {
-	fileIDs := make([]uint, len(files))
-	for i, f := range files {
-		fileIDs[i] = f.FileID
+func (s *Service) compileQuery(query SearchQuery) (repoSearch.FilterGroup, error) {
+	if err := validateQuery(&query); err != nil {
+		return repoSearch.FilterGroup{}, serr.Invalidf("%s", err)
 	}
-
-	groupMap := make(map[uint]*tagPair)
-	if len(fileIDs) > 0 {
-		groups, err := s.tagGroupRepo.FindDefaultGroupsBatch(fileIDs)
-		if err != nil {
-			return nil, fmt.Errorf("查询默认标签组失败: %w", err)
-		}
-		groupIDs := make([]uint, 0, len(groups))
-		for i := range groups {
-			groupIDs = append(groupIDs, groups[i].GroupID)
-			groupMap[groups[i].FileID] = &tagPair{groupID: groups[i].GroupID}
-		}
-
-		if len(groupIDs) > 0 {
-			tagsByGroup, err := s.tagGroupRepo.TagsByGroupIDs(groupIDs)
-			if err != nil {
-				return nil, fmt.Errorf("查询标签失败: %w", err)
-			}
-			for _, p := range groupMap {
-				p.tags = tagsByGroup[p.groupID]
-			}
-		}
-	}
-
-	result := make([]FileWithTags, 0, len(files))
-	for _, f := range files {
-		p := groupMap[f.FileID]
-		if p == nil {
-			result = append(result, FileWithTags{File: f})
-		} else {
-			result = append(result, FileWithTags{File: f, Tags: p.tags})
-		}
-	}
-	return result, nil
+	return s.resolveGroup(query.Logic, query.Conditions)
 }
 
-// buildSearchQuery recursively builds a GORM query from a SearchQuery.
-func (s *Service) buildSearchQuery(q SearchQuery) (*gorm.DB, error) {
-	db := s.db.Model(&model.File{})
-	return s.applyConditions(db, q.Logic, q.Conditions)
-}
-
-func (s *Service) applyConditions(db *gorm.DB, logic string, conditions []SearchCondition) (*gorm.DB, error) {
-	if len(conditions) == 0 {
-		return db, nil
-	}
-
-	var clauses []*gorm.DB
+func (s *Service) resolveGroup(logic string, conditions []SearchCondition) (repoSearch.FilterGroup, error) {
+	nodes := make([]repoSearch.FilterNode, 0, len(conditions))
 	for _, c := range conditions {
 		if c.IsGroup() {
-			sub, err := s.applyConditions(s.db.Model(&model.File{}), c.Logic, c.Conditions)
+			sub, err := s.resolveGroup(c.Logic, c.Conditions)
 			if err != nil {
-				return nil, err
+				return repoSearch.FilterGroup{}, err
 			}
-			clauses = append(clauses, sub)
-		} else {
-			clause, err := s.buildLeafCondition(c)
-			if err != nil {
-				return nil, err
-			}
-			clauses = append(clauses, clause)
+			nodes = append(nodes, repoSearch.FilterNode{Group: &sub})
+			continue
 		}
-	}
-
-	if len(clauses) == 0 {
-		return db, nil
-	}
-
-	if logic == "or" {
-		expr := clauses[0]
-		for i := 1; i < len(clauses); i++ {
-			expr = expr.Or(clauses[i])
+		node, err := s.resolveLeaf(c)
+		if err != nil {
+			return repoSearch.FilterGroup{}, err
 		}
-		return db.Where(expr), nil
+		nodes = append(nodes, node)
 	}
-
-	for _, clause := range clauses {
-		db = db.Where(clause)
-	}
-	return db, nil
+	return repoSearch.FilterGroup{Logic: logic, Nodes: nodes}, nil
 }
 
-// resolveLeafTagIDs resolves one tag name with its descendants. A name that
-// matches nothing is not an error here; the caller decides what an empty set
-// means for its operator.
+// resolveLeafTagIDs resolves one tag name with its descendants. An unknown name
+// returns nil without error so the repository maps it to a constant clause.
 func (s *Service) resolveLeafTagIDs(tagName string) ([]uint, error) {
-	tags, err := s.tagRepo.FindByNames([]string{tagName})
-	if err != nil {
-		return nil, fmt.Errorf("查询标签失败: %w", err)
-	}
-	if len(tags) == 0 {
-		return nil, nil
-	}
-	ids := make([]uint, len(tags))
-	for i, t := range tags {
-		ids[i] = t.TagID
-	}
-	return s.tagRepo.GetDescendantIDsMulti(ids)
+	return s.tagSvc.ResolveNameWithDescendants(tagName)
 }
 
-// tagAbsenceClause expresses a tag operand that resolves to no tag at all:
-// requiring it can match no file, and excluding it excludes none.
-func tagAbsenceClause(db *gorm.DB, op string) *gorm.DB {
-	if op == "has" {
-		return db.Where("1 = 0")
-	}
-	return db.Where("1 = 1")
-}
-
-// buildLeafCondition returns nil only together with an error, so a condition
-// can never be dropped from the query unnoticed.
-func (s *Service) buildLeafCondition(c SearchCondition) (*gorm.DB, error) {
-	db := s.db.Model(&model.File{})
-
+func (s *Service) resolveLeaf(c SearchCondition) (repoSearch.FilterNode, error) {
 	switch c.Type {
 	case "filename":
 		val, _ := c.Value.(string)
-		switch c.Op {
-		case "contains":
-			return db.Where("file_name LIKE ? ESCAPE '\\'", "%"+escapeLike(val)+"%"), nil
-		case "not_contains":
-			return db.Where("file_name NOT LIKE ? ESCAPE '\\'", "%"+escapeLike(val)+"%"), nil
-		case "equals":
-			return db.Where("file_name = ?", val), nil
-		}
+		return repoSearch.FilterNode{Type: c.Type, Op: c.Op, StrVal: val}, nil
 
 	case "tag":
 		tagName, _ := c.Value.(string)
 		tagIDs, err := s.resolveLeafTagIDs(tagName)
 		if err != nil {
-			return nil, err
+			return repoSearch.FilterNode{}, err
 		}
-		if len(tagIDs) == 0 {
-			return tagAbsenceClause(db, c.Op), nil
-		}
-		sub := s.db.Table("tag_group_tags").Select("DISTINCT file_id").Where("tag_id IN ?", tagIDs)
-		if c.Op == "has" {
-			return db.Where("file_id IN (?)", sub), nil
-		}
-		return db.Where("file_id NOT IN (?)", sub), nil
+		return repoSearch.FilterNode{Type: c.Type, Op: c.Op, TagIDs: tagIDs}, nil
 
 	case "tag_value":
 		tagIDs, err := s.resolveLeafTagIDs(c.Tag)
 		if err != nil {
-			return nil, err
-		}
-		if len(tagIDs) == 0 {
-			return tagAbsenceClause(db, c.Op), nil
+			return repoSearch.FilterNode{}, err
 		}
 		val, _ := c.Value.(string)
-		sub := s.db.Table("tag_group_tags").Select("DISTINCT file_id").
-			Where("tag_id IN ? AND tag_value = ?", tagIDs, val)
-		if c.Op == "has" {
-			return db.Where("file_id IN (?)", sub), nil
-		}
-		return db.Where("file_id NOT IN (?)", sub), nil
+		return repoSearch.FilterNode{Type: c.Type, Op: c.Op, TagIDs: tagIDs, StrVal: val}, nil
 
 	case "size":
-		val := toInt64(c.Value)
-		switch c.Op {
-		case "gt":
-			return db.Where("file_size > ?", val), nil
-		case "gte":
-			return db.Where("file_size >= ?", val), nil
-		case "lt":
-			return db.Where("file_size < ?", val), nil
-		case "lte":
-			return db.Where("file_size <= ?", val), nil
-		}
+		return repoSearch.FilterNode{Type: c.Type, Op: c.Op, IntVal: toInt64(c.Value)}, nil
 
 	case "ext":
 		exts := toStringSlice(c.Value)
 		if len(exts) == 0 {
-			return nil, fmt.Errorf("扩展名条件需要至少一个扩展名")
+			return repoSearch.FilterNode{}, serr.Invalidf("扩展名条件需要至少一个扩展名")
 		}
-		var likes []string
-		var args []any
-		for _, ext := range exts {
-			ext = strings.ToLower(strings.TrimPrefix(ext, "."))
-			likes = append(likes, "LOWER(file_name) LIKE ? ESCAPE '\\'")
-			args = append(args, "%."+escapeLike(ext))
-		}
-		expr := strings.Join(likes, " OR ")
-		if c.Op == "in" {
-			return db.Where("("+expr+")", args...), nil
-		}
-		return db.Where("NOT ("+expr+")", args...), nil
+		return repoSearch.FilterNode{Type: c.Type, Op: c.Op, StrSlice: exts}, nil
 
 	case "date":
 		dateStr, _ := c.Value.(string)
 		t, err := parseDate(dateStr)
 		if err != nil {
-			return nil, err
+			return repoSearch.FilterNode{}, serr.Invalidf("%s", err)
 		}
-		switch c.Op {
-		case "gt":
-			return db.Where("updated_at > ?", t), nil
-		case "gte":
-			return db.Where("updated_at >= ?", t), nil
-		case "lt":
-			return db.Where("updated_at < ?", t), nil
-		case "lte":
-			return db.Where("updated_at <= ?", t), nil
-		}
+		return repoSearch.FilterNode{Type: c.Type, Op: c.Op, TimeVal: t}, nil
 	}
 
-	return nil, fmt.Errorf("无法构建搜索条件: type=%s op=%s", c.Type, c.Op)
-}
-
-func escapeLike(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+	return repoSearch.FilterNode{}, serr.Invalidf("无法构建搜索条件: type=%s op=%s", c.Type, c.Op)
 }

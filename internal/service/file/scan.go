@@ -15,26 +15,12 @@ import (
 	"gorm.io/gorm"
 )
 
-type fileEntry struct {
-	Path    string `json:"path"`
-	Indexed bool   `json:"indexed"`
-}
-
 type scanState struct {
 	Time       int64    `json:"time"`
 	Root       string   `json:"root"`
 	FilesFound int      `json:"files_found"`
 	FilesAdded int      `json:"files_added"`
 	Errors     []string `json:"errors,omitempty"`
-}
-
-type diffState struct {
-	Time       int64       `json:"time"`
-	Root       string      `json:"root"`
-	FilesFound int         `json:"files_found"`
-	Unindexed  int         `json:"unindexed"`
-	Files      []fileEntry `json:"files"`
-	Errors     []string    `json:"errors,omitempty"`
 }
 
 type ScanResult struct {
@@ -50,13 +36,7 @@ type DiffResult struct {
 	FilesFound     int
 	FilesUnindexed int
 	Unindexed      []string
-	AllFiles       []DiffFileEntry
 	Errors         []string
-}
-
-type DiffFileEntry struct {
-	Path    string
-	Indexed bool
 }
 
 func (s *Service) buildFileModel(fullPath string, base string, info fs.FileInfo) (*model.File, string, error) {
@@ -104,10 +84,6 @@ func (s *Service) saveScanState(result *ScanResult) {
 	}
 }
 
-func (s *Service) ScanDirectory(dir string) (*ScanResult, error) {
-	return s.ScanDirectoryOptions(dir, false)
-}
-
 func (s *Service) ScanDirectoryOptions(dir string, full bool) (*ScanResult, error) {
 	root, base, err := s.walkRoot(dir)
 	if err != nil {
@@ -133,7 +109,7 @@ func (s *Service) ScanDirectoryOptions(dir string, full bool) (*ScanResult, erro
 	result := &ScanResult{Root: root}
 	var newFiles []model.File
 
-	excludePatterns, _ := s.loadExcludePatterns()
+	excludePatterns := s.loadExcludePatterns()
 
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -151,16 +127,12 @@ func (s *Service) ScanDirectoryOptions(dir string, full bool) (*ScanResult, erro
 		}
 		result.FilesFound++
 
-		if !full {
-			fi, fiErr := d.Info()
-			if fiErr == nil && fi.ModTime().Unix() <= lastScan.Time {
-				return nil
-			}
-		}
-
 		info, infoErr := d.Info()
 		if infoErr != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", path, infoErr))
+			return nil
+		}
+		if !full && info.ModTime().Unix() <= lastScan.Time {
 			return nil
 		}
 

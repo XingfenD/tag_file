@@ -7,8 +7,6 @@ import (
 	"strconv"
 )
 
-// Config keys of the vision tagging feature and of its optional second-stage
-// refine endpoint (ai_refine_*).
 const (
 	KeyProvider = "ai_provider"
 
@@ -37,8 +35,6 @@ const (
 	KeyMaxFrames     = "ai_max_frames"
 )
 
-// Providers of the ai_provider enum. The set is closed: anything else read from
-// the config table takes the logged fallback to DefaultProvider.
 const (
 	ProviderOllama    = "ollama"
 	ProviderOpenAI    = "openai"
@@ -46,20 +42,15 @@ const (
 )
 
 // RefineOff is the extra member of the ai_refine_provider enum that disables
-// stage two; the endpoint values themselves are the shared Provider* constants
-// above, so both enums can never drift apart.
+// stage two.
 const RefineOff = "off"
 
-// Default values as stored in the config table. config.Service.SeedDefaults
-// seeds a fresh database from these and Settings falls back to them, so the
-// two can never disagree; an empty model of the active provider means
-// "not configured" and the recognition path reports it.
+// Default values as stored in the config table: config.Service.SeedDefaults
+// seeds a fresh database from these and Settings falls back to them, so the two
+// can never disagree.
 const (
 	DefaultProvider = ProviderOllama
 
-	// The refine group shares the vision group's URL and empty model/key
-	// defaults below — the two groups can never disagree by construction. Its
-	// enum lands on off, the state that keeps the pipeline single-stage.
 	DefaultRefineProvider = RefineOff
 
 	DefaultOllamaURL       = "http://127.0.0.1:11434"
@@ -71,39 +62,23 @@ const (
 	DefaultAnthropicModel  = ""
 	DefaultAnthropicAPIKey = ""
 
-	DefaultFrameInterval = "10" // 定点数 wire：整数 10 = 1.0 秒（Shift=1）
+	DefaultFrameInterval = "10" // fixed-point wire: 10 means 1.0s at Shift=1
 	DefaultDiffThreshold = "10"
 	DefaultMaxFrames     = "10"
 )
 
-// FrameIntervalShift is the fixed-point decimal shift for ai_frame_interval.
-// The stored wire is an integer n meaning n / 10^FrameIntervalShift seconds, so
-// Shift=1 turns the legacy seconds value "1" into the wire "10" (still 1.0s).
-// It lives here next to the key and default it scales: the declaration in
-// config_schema.go and MigrateFrameIntervalStorage both reference it.
+// FrameIntervalShift is the fixed-point decimal shift for ai_frame_interval:
+// the stored wire is an integer n meaning n / 10^FrameIntervalShift seconds.
 const FrameIntervalShift = 1
 
-// Bounds of the numeric keys, both enforced through intSetting's logged
-// fallback and exported so the WebUI's config schema validates writes against
-// the exact same limits the runtime reads with.
-//
-// MaxFramesLimit caps ai_max_frames because Extract hands ffmpeg
-// -frames:v maxFrames*10 and then reads every JPEG it writes back into process
-// memory: an unbounded setting one typo away (1000 -> ~10,000 frames) would
-// OOM-kill the WebUI. 200 sits far above the default of 10, so no legitimate
-// workflow reaches it.
-//
-// MaxDiffThreshold caps ai_frame_diff_threshold at the width of the hash: dHash
-// is 64 bits (diff.go), so a Hamming distance above 64 can never occur and a
-// threshold greater than 64 keeps the first frame and drops every other one —
-// an unusable value that would silently tag a whole video from one still, with
-// nothing in the review queue to notice it.
+// Numeric setting bounds shared by runtime fallback and configschema validation:
+// MaxFramesLimit prevents unbounded ffmpeg frame extraction; MaxDiffThreshold
+// matches the 64-bit dHash width.
 const (
 	MaxFramesLimit   = 200
 	MaxDiffThreshold = 64
 )
 
-// Typed forms of the string defaults above, derived rather than restated.
 var (
 	defaultFrameInterval = float64(mustParseInt(DefaultFrameInterval)) / math.Pow(10, float64(FrameIntervalShift))
 	defaultDiffThreshold = mustParseInt(DefaultDiffThreshold)
@@ -118,198 +93,178 @@ func mustParseInt(raw string) int {
 	return value
 }
 
-// Settings is the user-facing configuration snapshot of one recognition run.
+type Endpoint struct {
+	URL    string
+	Model  string
+	APIKey string
+}
+
+type StageConfig struct {
+	Provider  string
+	Ollama    Endpoint
+	OpenAI    Endpoint
+	Anthropic Endpoint
+}
+
 type Settings struct {
-	Provider string
-
-	OllamaURL   string
-	OllamaModel string
-
-	OpenAIURL    string
-	OpenAIModel  string
-	OpenAIAPIKey string
-
-	AnthropicURL    string
-	AnthropicModel  string
-	AnthropicAPIKey string
-
-	RefineProvider string
-
-	RefineOllamaURL   string
-	RefineOllamaModel string
-
-	RefineOpenAIURL    string
-	RefineOpenAIModel  string
-	RefineOpenAIAPIKey string
-
-	RefineAnthropicURL    string
-	RefineAnthropicModel  string
-	RefineAnthropicAPIKey string
+	Vision StageConfig
+	Refine StageConfig
 
 	FrameInterval float64
 	DiffThreshold int
 	MaxFrames     int
 }
 
-// visionEndpoint gathers the active vision provider's flat fields into one
-// EndpointConfig. This switch and refineEndpoint are the only per-stage
-// field mappings; unknown provider values land on the Ollama fields,
-// mirroring providerSetting's closed-enum fallback.
+func (sc StageConfig) endpoint() EndpointConfig {
+	provider := sc.Provider
+	if provider != ProviderOpenAI && provider != ProviderAnthropic {
+		provider = ProviderOllama
+	}
+	e := sc.pick()
+	return EndpointConfig{Provider: provider, URL: e.URL, Model: e.Model, APIKey: e.APIKey}
+}
+
+func (sc StageConfig) pick() Endpoint {
+	switch sc.Provider {
+	case ProviderOpenAI:
+		return sc.OpenAI
+	case ProviderAnthropic:
+		return sc.Anthropic
+	}
+	return sc.Ollama
+}
+
 func (s Settings) visionEndpoint() EndpointConfig {
-	e := EndpointConfig{Provider: s.Provider}
-	switch s.Provider {
-	case ProviderOpenAI:
-		e.URL, e.Model, e.APIKey = s.OpenAIURL, s.OpenAIModel, s.OpenAIAPIKey
-	case ProviderAnthropic:
-		e.URL, e.Model, e.APIKey = s.AnthropicURL, s.AnthropicModel, s.AnthropicAPIKey
-	default:
-		e.Provider = ProviderOllama
-		e.URL, e.Model = s.OllamaURL, s.OllamaModel
-	}
-	return e
+	return s.Vision.endpoint()
 }
 
-// refineEndpoint gathers the configured refine provider's flat fields; the
-// stage label makes its empty-model error name 整理端点. An off provider maps
-// onto the Ollama fields like any unknown value — the off guard lives at
-// refineEnabled/checkRefineModel, never here.
+// The off guard lives at RefineEnabled/checkRefineModel, never here.
 func (s Settings) refineEndpoint() EndpointConfig {
-	e := EndpointConfig{Provider: s.RefineProvider, stage: "整理端点的"}
-	switch s.RefineProvider {
-	case ProviderOpenAI:
-		e.URL, e.Model, e.APIKey = s.RefineOpenAIURL, s.RefineOpenAIModel, s.RefineOpenAIAPIKey
-	case ProviderAnthropic:
-		e.URL, e.Model, e.APIKey = s.RefineAnthropicURL, s.RefineAnthropicModel, s.RefineAnthropicAPIKey
-	default:
-		e.Provider = ProviderOllama
-		e.URL, e.Model = s.RefineOllamaURL, s.RefineOllamaModel
-	}
-	return e
+	return s.Refine.endpoint()
 }
 
-// Settings reads every key independently and never fails: a missing key, a read
-// error or an unparseable/non-positive/out-of-range number falls back to its
-// default. A zero diff threshold falls back too, since 0 would keep every frame
-// and defeat the dedupe filter, and one above 64 for the mirror-image reason.
+// Settings reads one snapshot of the config table and never fails: a missing
+// key, a read error or an unparseable/non-positive/out-of-range number falls
+// back to its default, e.g. a diff threshold of 0 or above 64 defeats the dedupe filter.
 func (s *Service) Settings() Settings {
+	values := s.configValues()
 	return Settings{
-		Provider: s.providerSetting(),
+		Vision: stageSettings(values, visionKeys,
+			enumSetting(values, KeyProvider, DefaultProvider, ProviderOllama, ProviderOpenAI, ProviderAnthropic)),
+		Refine: stageSettings(values, refineKeys,
+			enumSetting(values, KeyRefineProvider, DefaultRefineProvider, RefineOff, ProviderOllama, ProviderOpenAI, ProviderAnthropic)),
 
-		OllamaURL:   s.stringSetting(KeyOllamaURL, DefaultOllamaURL),
-		OllamaModel: s.stringSetting(KeyOllamaModel, DefaultOllamaModel),
-
-		OpenAIURL:    s.stringSetting(KeyOpenAIURL, DefaultOpenAIURL),
-		OpenAIModel:  s.stringSetting(KeyOpenAIModel, DefaultOpenAIModel),
-		OpenAIAPIKey: s.stringSetting(KeyOpenAIAPIKey, DefaultOpenAIAPIKey),
-
-		AnthropicURL:    s.stringSetting(KeyAnthropicURL, DefaultAnthropicURL),
-		AnthropicModel:  s.stringSetting(KeyAnthropicModel, DefaultAnthropicModel),
-		AnthropicAPIKey: s.stringSetting(KeyAnthropicAPIKey, DefaultAnthropicAPIKey),
-
-		RefineProvider: s.refineProviderSetting(),
-
-		RefineOllamaURL:   s.stringSetting(KeyRefineOllamaURL, DefaultOllamaURL),
-		RefineOllamaModel: s.stringSetting(KeyRefineOllamaModel, DefaultOllamaModel),
-
-		RefineOpenAIURL:    s.stringSetting(KeyRefineOpenAIURL, DefaultOpenAIURL),
-		RefineOpenAIModel:  s.stringSetting(KeyRefineOpenAIModel, DefaultOpenAIModel),
-		RefineOpenAIAPIKey: s.stringSetting(KeyRefineOpenAIAPIKey, DefaultOpenAIAPIKey),
-
-		RefineAnthropicURL:    s.stringSetting(KeyRefineAnthropicURL, DefaultAnthropicURL),
-		RefineAnthropicModel:  s.stringSetting(KeyRefineAnthropicModel, DefaultAnthropicModel),
-		RefineAnthropicAPIKey: s.stringSetting(KeyRefineAnthropicAPIKey, DefaultAnthropicAPIKey),
-
-		FrameInterval: s.shiftedIntSetting(KeyFrameInterval, defaultFrameInterval, FrameIntervalShift),
-		DiffThreshold: s.intSetting(KeyDiffThreshold, defaultDiffThreshold, MaxDiffThreshold),
-		MaxFrames:     s.intSetting(KeyMaxFrames, defaultMaxFrames, MaxFramesLimit),
+		FrameInterval: shiftedIntSetting(values, KeyFrameInterval, defaultFrameInterval, FrameIntervalShift),
+		DiffThreshold: intSetting(values, KeyDiffThreshold, defaultDiffThreshold, MaxDiffThreshold),
+		MaxFrames:     intSetting(values, KeyMaxFrames, defaultMaxFrames, MaxFramesLimit),
 	}
 }
 
-// providerSetting 读 ai_provider：封闭枚举，未知值（含空串、大小写漂移）
-// 与 intSetting 的非法数同形——记一行日志并回落 ollama，绝不把非法值
-// 传给分派开关。
-func (s *Service) providerSetting() string {
-	raw := s.stringSetting(KeyProvider, DefaultProvider)
-	switch raw {
-	case ProviderOllama, ProviderOpenAI, ProviderAnthropic:
-		return raw
+// stageKeys names one pipeline stage's config keys.
+type stageKeys struct {
+	ollamaURL, ollamaModel       string
+	openaiURL, openaiModel       string
+	anthropicURL, anthropicModel string
+	openaiKey, anthropicKey      string
+}
+
+var (
+	visionKeys = stageKeys{KeyOllamaURL, KeyOllamaModel, KeyOpenAIURL, KeyOpenAIModel,
+		KeyAnthropicURL, KeyAnthropicModel, KeyOpenAIAPIKey, KeyAnthropicAPIKey}
+	refineKeys = stageKeys{KeyRefineOllamaURL, KeyRefineOllamaModel, KeyRefineOpenAIURL, KeyRefineOpenAIModel,
+		KeyRefineAnthropicURL, KeyRefineAnthropicModel, KeyRefineOpenAIAPIKey, KeyRefineAnthropicAPIKey}
+)
+
+func stageSettings(values map[string]string, keys stageKeys, provider string) StageConfig {
+	return StageConfig{
+		Provider: provider,
+		Ollama:   Endpoint{URL: stringSetting(values, keys.ollamaURL, DefaultOllamaURL), Model: stringSetting(values, keys.ollamaModel, DefaultOllamaModel)},
+		OpenAI: Endpoint{
+			URL:    stringSetting(values, keys.openaiURL, DefaultOpenAIURL),
+			Model:  stringSetting(values, keys.openaiModel, DefaultOpenAIModel),
+			APIKey: stringSetting(values, keys.openaiKey, DefaultOpenAIAPIKey),
+		},
+		Anthropic: Endpoint{
+			URL:    stringSetting(values, keys.anthropicURL, DefaultAnthropicURL),
+			Model:  stringSetting(values, keys.anthropicModel, DefaultAnthropicModel),
+			APIKey: stringSetting(values, keys.anthropicKey, DefaultAnthropicAPIKey),
+		},
 	}
-	log.Printf("[ai] config %s = %q, fallback to %s", KeyProvider, raw, DefaultProvider)
-	return DefaultProvider
 }
 
-// refineProviderSetting 读 ai_refine_provider：封闭枚举 = Provider* 三值加
-// off，非法值与 providerSetting 同形——记一行日志并回落 off（默认即单段，
-// 非法值绝不启用整理）。
-func (s *Service) refineProviderSetting() string {
-	raw := s.stringSetting(KeyRefineProvider, DefaultRefineProvider)
-	switch raw {
-	case RefineOff, ProviderOllama, ProviderOpenAI, ProviderAnthropic:
-		return raw
+// configValues reads the whole config table once. A failed read leaves the map
+// empty, so every lookup takes its default uniformly instead of failing Settings.
+func (s *Service) configValues() map[string]string {
+	configs, _, err := s.configSvc.List(0, 0)
+	if err != nil {
+		log.Printf("[ai] 读取配置表失败, 全部回落默认值: %v", err)
+		return nil
 	}
-	log.Printf("[ai] config %s = %q, fallback to %s", KeyRefineProvider, raw, DefaultRefineProvider)
-	return DefaultRefineProvider
+	values := make(map[string]string, len(configs))
+	for _, cfg := range configs {
+		values[cfg.ConfigName] = cfg.ConfigValue
+	}
+	return values
 }
 
-// refineEnabled 是阶段二的总开关。读侧保证 RefineProvider 恒为封闭枚举成员，
-// 所以非 off 即某个端点。
-func refineEnabled(settings Settings) bool {
-	return settings.RefineProvider != RefineOff
+// enumSetting reads a closed enum: a value outside allowed logs one line and
+// falls back to def, so an invalid setting never reaches a dispatch switch.
+func enumSetting(values map[string]string, key, def string, allowed ...string) string {
+	raw := stringSetting(values, key, def)
+	for _, ok := range allowed {
+		if raw == ok {
+			return raw
+		}
+	}
+	log.Printf("[ai] config %s = %q, fallback to %s", key, raw, def)
+	return def
 }
 
-// RefineEnabled 是 refineEnabled 的导出包装，供 WebUI 列表把「重新整理」按钮
-// 的门算在服务器侧：原文可见性不归它管，能不能重整理才归它管。
+// RefineEnabled is the stage-two switch: a non-off provider means an endpoint
+// was chosen, because the read side keeps the enum closed.
 func RefineEnabled(settings Settings) bool {
-	return refineEnabled(settings)
+	return settings.Refine.Provider != RefineOff
 }
 
-// checkRefineModel 镜像 checkProviderModel，管整理端点：off 无模型可要求；
-// 已选端点的模型名为空是配置错误，任务必须报错而不是静默回落单段。
+// checkRefineModel validates the refine endpoint: off requires no model, and
+// an empty model on a chosen provider is a config error, not a silent fallback.
 func checkRefineModel(settings Settings) error {
-	if settings.RefineProvider == RefineOff {
+	if settings.Refine.Provider == RefineOff {
 		return nil
 	}
 	return checkEndpoint(settings.refineEndpoint())
 }
 
-func (s *Service) stringSetting(key string, def string) string {
-	cfg, err := s.configSvc.Get(key)
-	if err != nil {
-		return def
+func stringSetting(values map[string]string, key string, def string) string {
+	if value, ok := values[key]; ok {
+		return value
 	}
-	return cfg.ConfigValue
+	return def
 }
 
-// intSetting reads a positive int that must not exceed upperBound. Anything
-// else - missing key, read error, unparseable text, non-positive or out-of-range
-// number - is unusable and takes the same logged fallback to def, so no caller
-// has to remember which out-of-range direction clamps and which falls back.
-func (s *Service) intSetting(key string, def int, upperBound int) int {
-	cfg, err := s.configSvc.Get(key)
-	if err != nil {
+func intSetting(values map[string]string, key string, def int, upperBound int) int {
+	raw, ok := values[key]
+	if !ok {
 		return def
 	}
-	value, err := strconv.Atoi(cfg.ConfigValue)
+	value, err := strconv.Atoi(raw)
 	if err != nil || value <= 0 || value > upperBound {
-		log.Printf("[ai] config %s = %q, fallback to %d", key, cfg.ConfigValue, def)
+		log.Printf("[ai] config %s = %q, fallback to %d", key, raw, def)
 		return def
 	}
 	return value
 }
 
 // shiftedIntSetting reads a fixed-point integer wire and returns its display
-// value (n / 10^shift). A missing key, a read error, an unparseable wire
-// (including a legacy decimal like "0.5") or a non-positive value is unusable
-// and takes the same logged fallback as intSetting: no caller has to remember
-// which direction clamps and which falls back.
-func (s *Service) shiftedIntSetting(key string, def float64, shift int) float64 {
-	cfg, err := s.configSvc.Get(key)
-	if err != nil {
+// value (n / 10^shift).
+func shiftedIntSetting(values map[string]string, key string, def float64, shift int) float64 {
+	raw, ok := values[key]
+	if !ok {
 		return def
 	}
-	value, err := strconv.ParseInt(cfg.ConfigValue, 10, 64)
+	value, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || value <= 0 {
-		log.Printf("[ai] config %s = %q, fallback to %v", key, cfg.ConfigValue, def)
+		log.Printf("[ai] config %s = %q, fallback to %v", key, raw, def)
 		return def
 	}
 	return float64(value) / math.Pow(10, float64(shift))

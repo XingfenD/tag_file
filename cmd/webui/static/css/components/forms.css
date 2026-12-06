@@ -14,7 +14,7 @@
     letter-spacing: 0.4px; text-transform: uppercase;
   }
 
-  input, textarea, .select-menu-trigger {
+  input, .select-menu-trigger {
     padding: 7px 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -29,7 +29,7 @@
     transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
   }
 
-  input:focus, textarea:focus, .select-menu-trigger:focus {
+  input:focus, .select-menu-trigger:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-glow);
     background-color: var(--glass-bg-strong);
@@ -39,7 +39,7 @@
 
   .checkbox-label { display: flex; align-items: center; gap: 5px; font-size: var(--text-md); cursor: pointer; }
 
-  /* ── 输入框宽度档（刻意的设计收敛：原 110-360px 的随手值归档四级，个别 ±20-40px 属预期） ── */
+  /* ── 输入框宽度档：四级固定宽度，个别场景允许 ±20-40px 浮动 ── */
   .input-w-sm { width: 120px; }
   .input-w-md { width: 200px; }
   .input-w-lg { width: 280px; }
@@ -49,8 +49,7 @@
 
   /* ── 发起识别（审核页）──
      两行网格：标签占第一行，「输入框 / 复选框 / 按钮」并排在第二行，
-     align-items:center 以控件中心对齐；旧 flex-end 把 20px 高的复选框
-     贴到 34px 按钮的底边，文字高出一截。 */
+     align-items:center 按控件中心对齐，避免高低不一的控件底边错位。 */
   .enqueue-form {
     display: grid;
     grid-template-columns: minmax(220px, 280px) auto auto;
@@ -72,7 +71,7 @@
   .enqueue-form > .btn { grid-column: 3; grid-row: 2; justify-self: start; }
 
   /* 窄屏纵向成列：标签 / 输入 / 选项 / 按钮，网格既不换行也不横向溢出。 */
-  @media (max-width: 720px) {
+  @media (max-width: 768px) {
     .enqueue-form { grid-template-columns: minmax(0, 1fr); }
     .enqueue-form > .form-label,
     .enqueue-form .dir-field,
@@ -125,8 +124,6 @@
   }
   .sort-select .select-menu-caret .icon { width: 9px; height: 9px; }
   .sort-select .select-menu-trigger:focus { border-color: var(--accent); color: var(--ink); }
-
-  input.tag-selected { background: var(--accent-bg) !important; border-color: var(--accent) !important; }
 
   /* ── Checkbox 全局单源 ──
      通用 input 样式（padding 7×10、glass 背景、blur）不适用于复选框：
@@ -190,20 +187,11 @@
   .inline-edit-input.editing:focus {
     border-bottom-color: var(--accent);
     border-bottom-style: solid;
-  }
-  .inline-edit-input.editing:focus {
     box-shadow: none;
   }
-  .inline-edit-error { animation: shake 0.4s ease; border-bottom-color: var(--danger) !important; }
 
-  @keyframes shake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-4px); }
-    75% { transform: translateX(4px); }
-  }
 
-  /* 弹窗只读字段的外观（原 base.html 的 :style 三元搬来）；
-     刻意限定 .modal-form——行内编辑的 input 也常年挂着 readonly 属性，不能误伤。 */
+  /* 弹窗只读字段限定在 .modal-form 内，避免影响行内编辑的 readonly input。 */
   .modal-form input[readonly] { background: var(--paper); color: var(--ink-muted); }
 
   @media (max-width: 768px) {

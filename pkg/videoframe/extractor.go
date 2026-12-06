@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/XingfenD/tag_file/pkg/imghash"
 )
@@ -22,14 +23,9 @@ const (
 	framePattern = framePrefix + "%04d" + frameSuffix
 )
 
-// Extract hands back candidate frame paths covering the whole video, in time
-// order, inside an ExtractedFrames whose scratch directory the caller now owns
-// (Cleanup deletes it). Two ffmpeg passes: the first decodes end to end writing
-// nothing, letting select pick candidates — the interval stretched by the
-// probed duration, plus the scene-change layer — and showinfo prints their
-// timestamps; the second fast-seeks each surviving timestamp and writes one
-// JPEG. The candidate budget is deliberately loose: callers filter and thin
-// the frames afterwards, which is what bounds their downstream work.
+// Extract 返回覆盖全视频的候选帧路径（时间序；scratch 目录移交调用方 Cleanup）。
+// 两遍 ffmpeg：第一遍只解码不落盘，select 按“探测时长拉宽的间隔 + 场景切换层”选候选，
+// showinfo 打印时间戳；第二遍按幸存时间戳 fast-seek 各写一张 JPEG。候选预算刻意宽松。
 func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts ExtractOptions) (extracted *ExtractedFrames, err error) {
 	opts = opts.withDefaults()
 
@@ -43,36 +39,19 @@ func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts Ex
 	// a shorter caller deadline also surfaces as DeadlineExceeded on the
 	// derived context, and that run must not be blamed on the internal limit.
 	callerCtx := ctx
-	limit := extractTimeout(duration, opts.TimeoutFloor, opts.TimeoutCap)
+	limit := extractTimeout(duration, DefaultTimeoutFloor, DefaultTimeoutCap)
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 
-	times, err := candidateTimes(ctx, videoPath, adaptiveInterval(opts.IntervalSeconds, duration, opts.MaxFrames, opts.CandidateMultiplier), opts)
+	times, err := candidateTimes(ctx, videoPath, adaptiveInterval(opts.IntervalSeconds, duration, opts.MaxFrames, DefaultCandidateMultiplier), opts)
 	if err != nil {
-		// The caller deadline is checked first, since the derived context
-		// reports its parent's DeadlineExceeded too; the wrap keeps errors.Is
-		// naming the deadline that fired. Everything else candidateTimes
-		// produced is already a StageError. The deadline branches pass no
-		// stderr: a killed -loglevel info run prints mostly progress noise.
-		if callerErr := callerCtx.Err(); errors.Is(callerErr, context.DeadlineExceeded) {
-			return nil, fmt.Errorf("videoframe: caller deadline: %w", callerErr)
-		}
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, &TimeoutError{Limit: limit, Err: ctx.Err()}
-		}
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			// Cancellation, not a timeout: the wrap keeps errors.Is seeing
-			// context.Canceled, which lets the caller tell a cancelled task
-			// apart from a broken video.
-			return nil, fmt.Errorf("videoframe: extraction canceled: %w", ctxErr)
-		}
-		return nil, err
+		return nil, extractCause(callerCtx, ctx, limit, err)
 	}
 
 	// Spend the candidate budget over the whole video: when the scan produced
 	// more candidates, ThinUniform keeps the first and the last and samples the
 	// rest evenly, so thinning never drops coverage at either end.
-	if budget := opts.MaxFrames * opts.CandidateMultiplier; len(times) > budget {
+	if budget := opts.MaxFrames * DefaultCandidateMultiplier; len(times) > budget {
 		idx := imghash.ThinUniform(len(times), budget)
 		thinned := make([]float64, len(idx))
 		for i, j := range idx {
@@ -106,19 +85,19 @@ func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts Ex
 			"-ss", strconv.FormatFloat(ts, 'f', -1, 64),
 			"-i", videoPath,
 			"-frames:v", "1",
-			"-vf", fmt.Sprintf("scale='min(%d,iw)':-2", opts.MaxWidth),
+			"-vf", fmt.Sprintf("scale='min(%d,iw)':-2", DefaultMaxWidth),
 			"-q:v", "2",
 			outPath,
 		)
 		cmd.Stderr = &stderr
 		if runErr := cmd.Run(); runErr != nil {
-			return nil, &StageError{
+			return nil, extractCause(callerCtx, ctx, limit, &StageError{
 				Stage:     StageExtract,
 				Frame:     i + 1,
 				Timestamp: ts,
 				Err:       runErr,
 				Stderr:    strings.TrimSpace(stderr.String()),
-			}
+			})
 		}
 		// Exit 0 with no usable file means the seek ran off the end of the
 		// stream or the encoder produced nothing; stat is the check.
@@ -147,17 +126,29 @@ func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts Ex
 	return &ExtractedFrames{Paths: paths, dir: tmpDir}, nil
 }
 
-// candidateTimes runs the first ffmpeg pass — a full decode that writes no
-// frame files — and returns the timestamps of every frame the select filter
-// picked, in time order. The expression has three layers: isnan(prev_selected_t)
-// forces the very first frame, gte(t-prev_selected_t, interval) is the periodic
-// layer that also catches slow fades and long single takes, and gt(scene,
-// threshold) adds any frame whose scene score says a hard cut happened before
-// the next interval tick.
-//
-// The whole select='…',showinfo value stays ONE argument with the inner single
-// quotes intact: they are ffmpeg's expression escaping, keeping the commas
-// inside select() from being read as filter-chain separators.
+// extractCause 先归因真实中止、再归罪 ffmpeg：derived ctx 同样报父级 DeadlineExceeded，
+// 调用方期限必须排在前头免得被误报成内部限制；killed 的 info 日志多是进度噪音，期限与
+// 取消分支不附 stderr。其余失败本就是 StageError。
+func extractCause(callerCtx, ctx context.Context, limit time.Duration, err error) error {
+	if callerErr := callerCtx.Err(); errors.Is(callerErr, context.DeadlineExceeded) {
+		return fmt.Errorf("videoframe: caller deadline: %w", callerErr)
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return &TimeoutError{Limit: limit, Err: ctx.Err()}
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		// Cancellation, not a timeout: the wrap keeps errors.Is seeing
+		// context.Canceled, which lets the caller tell a cancelled task
+		// apart from a broken video.
+		return fmt.Errorf("videoframe: extraction canceled: %w", ctxErr)
+	}
+	return err
+}
+
+// candidateTimes 跑第一遍（全解码不写帧），返回 select 选中的时间戳（时间序）。表达式
+// 三层：isnan 强制首帧、gte(t-prev_selected_t,interval) 周期层（兜慢淡入与长镜头）、
+// gt(scene,threshold) 补间隔内的硬切。select='…',showinfo 保持单参数且内层单引号原样——
+// 那是 ffmpeg 的表达式转义，防 select() 内逗号被当滤镜链分隔。
 func candidateTimes(ctx context.Context, videoPath string, interval float64, opts ExtractOptions) ([]float64, error) {
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, "ffmpeg",
@@ -166,7 +157,7 @@ func candidateTimes(ctx context.Context, videoPath string, interval float64, opt
 		"-an", "-sn", "-dn",
 		"-vf", fmt.Sprintf("select='isnan(prev_selected_t)+gte(t-prev_selected_t,%s)+gt(scene,%s)',showinfo",
 			strconv.FormatFloat(interval, 'f', -1, 64),
-			strconv.FormatFloat(opts.SceneCutThreshold, 'f', -1, 64)),
+			strconv.FormatFloat(DefaultSceneCutThreshold, 'f', -1, 64)),
 		"-f", "null", "-",
 	)
 	cmd.Stderr = &stderr

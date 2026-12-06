@@ -1,19 +1,9 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import { loadCore } from './helpers.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-
+import test from 'node:test';
+import { loadCore, mountAlpine } from './helpers.mjs';
 /* ── 原语 ── */
 function core() {
-  return loadCore(['components.js'], {
-    document: { addEventListener: () => {} },
-    Alpine: { data: () => {}, effect: () => {} },
-  });
+  return mountAlpine(['core/components.js'], null).sandbox;
 }
 
 test('suggestStep wraps in both directions and no-ops on empty', () => {
@@ -26,19 +16,28 @@ test('suggestStep wraps in both directions and no-ops on empty', () => {
 
 /* ── tagSearch 宿主（selectFirstOnEnter: true）── */
 function mountTagSearch(n) {
-  const factories = {};
-  loadCore(['components.js'], {
-    document: { addEventListener: (evt, fn) => { if (evt === 'alpine:init') fn(); } },
-    Alpine: { data: (name, factory) => { factories[name] = factory; }, effect: () => {} },
-  });
   const tags = Array.from({ length: n }, (_, i) => ({ id: i, name: 'tag' + i, path: 'tag' + i, cat: 'c' }));
-  const m = factories.tagSearch({ tags });
-  m.$dispatch = () => {};
-  m.init();
-  return m;
+  return mountAlpine(['core/components.js'], 'tagSearch', {
+    args: [{ tags }],
+    props: { $dispatch: () => {} },
+    initialize: true,
+  }).obj;
 }
 
 const key = (m, k, obj) => m.onKeydown(Object.assign({ key: k, preventDefault: () => { obj.prevented = true; }, stopPropagation: () => {} }, obj || {}));
+
+test('creating dropdown instances registers no window listeners', () => {
+  const added = [];
+  const { factories } = mountAlpine(['core/components.js'], 'tagSearch', {
+    stubs: { window: { addEventListener: (evt) => { added.push(evt); } } },
+    args: [{ tags: [] }],
+  });
+  for (let i = 0; i < 5; i++) {
+    factories.tagSearch({ tags: [] }).init();
+    factories.selectMenu({ options: [] }).init();
+  }
+  assert.deepEqual(added, []);
+});
 
 test('tagSearch arrow keys open the list and wrap the highlight', () => {
   const m = mountTagSearch(2);
@@ -91,19 +90,14 @@ test('tagSearch Escape is consumed by the open list and bubbles when closed', ()
 
 /* ── review 页目录联想宿主（selectFirstOnEnter: false）── */
 function loadReviewPage() {
-  const regs = {};
-  const sandbox = loadCore(['utils.js', 'components.js'], {
-    document: { addEventListener: (evt, fn) => { if (evt === 'alpine:init') fn(); } },
-    Alpine: { data: (name, fn) => { regs[name] = fn; }, effect: () => {} },
-    window: {},
-    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  const { obj } = mountAlpine(['pages/review/main.js'], 'reviewPage', {
+    core: ['utils.js', 'ai.js', 'paged.js', 'components.js'],
+    stubs: {
+      window: {},
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    },
   });
-  vm.runInContext(
-    readFileSync(path.join(ROOT, 'cmd/webui/static/js/pages/review/main.js'), 'utf8'),
-    sandbox,
-    { filename: 'review/main.js' },
-  );
-  return regs.reviewPage.call(Object.create(null));
+  return obj;
 }
 
 test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', () => {

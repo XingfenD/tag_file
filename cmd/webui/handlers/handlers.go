@@ -1,16 +1,39 @@
 package handlers
 
 import (
+	"encoding/json"
 	"fmt"
 	"html/template"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/render"
 )
 
 var FuncMap = template.FuncMap{
-	"dict": dict,
-	"list": list,
+	"dict":             dict,
+	"list":             list,
+	"commandItemsJSON": commandItemsJSON,
+}
+
+// commandItemsJSON 把导航注册表序列化为 JSON 字面量，供 base.html 直接注入
+// 命令面板。返回 template.JS 原样落在 script 上下文；json.Marshal 已转义
+// < > &，内容无法提前闭合 script 标签。
+func commandItemsJSON(pages []PageDef) template.JS {
+	type item struct {
+		Label string `json:"label"`
+		Hint  string `json:"hint"`
+		Href  string `json:"href"`
+	}
+	items := make([]item, 0, len(pages))
+	for _, p := range pages {
+		items = append(items, item{Label: p.NavLabel, Hint: p.NavHint, Href: p.Route})
+	}
+	b, err := json.Marshal(items)
+	if err != nil {
+		return template.JS("[]")
+	}
+	return template.JS(b)
 }
 
 // list 收拢为切片，供 partial 传有序条目：{{template "x" (dict "Items" (list ...))}}。
@@ -44,21 +67,18 @@ func NewServer(pages map[string]*template.Template) *Server {
 
 func (s *Server) RegisterRoutes(r *gin.Engine) {
 	for _, p := range Pages {
-		r.GET(p.Route, s.HandlePage(p.Active, p.Name))
+		r.GET(p.Route, s.handlePage(p))
 	}
-	r.GET(RecommendRoute, s.HandleRecommend)
 }
 
-func (s *Server) HandlePage(active, page string) gin.HandlerFunc {
+func (s *Server) handlePage(p PageDef) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		s.Render(c, page, map[string]any{"Active": active})
+		data := map[string]any{"Active": p.Active}
+		for k, v := range p.Data {
+			data[k] = v
+		}
+		s.Render(c, p.Name, data)
 	}
-}
-
-// HandleRecommend renders the detail page in recommend mode, where the file to
-// tag is drawn at random instead of taken from the URL.
-func (s *Server) HandleRecommend(c *gin.Context) {
-	s.Render(c, "file_detail", map[string]any{"Active": "recommend", "Recommend": true})
 }
 
 func (s *Server) Render(c *gin.Context, page string, data map[string]any) {
@@ -70,7 +90,7 @@ func (s *Server) Render(c *gin.Context, page string, data map[string]any) {
 	data["Nav"] = Nav()
 	tmpl := s.pages[page]
 	if tmpl == nil {
-		c.String(500, "template not found: "+page)
+		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "msg": "template not found: " + page})
 		return
 	}
 	c.Render(200, render.HTML{Template: tmpl, Data: data})

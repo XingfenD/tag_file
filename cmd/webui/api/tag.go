@@ -1,8 +1,6 @@
 package api
 
 import (
-	"sort"
-	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
@@ -11,11 +9,12 @@ import (
 
 // TagItem is the JSON representation of a tag.
 type TagItem struct {
-	ID   uint   `json:"id"`
-	Name string `json:"name"`
-	Path string `json:"path"`
-	CID  uint   `json:"cid"`
-	Desc string `json:"desc"`
+	ID       uint   `json:"id"`
+	Name     string `json:"name"`
+	Path     string `json:"path"`
+	CID      uint   `json:"cid"`
+	Category string `json:"category,omitempty"`
+	Desc     string `json:"desc"`
 }
 
 // TagTreeItem is a recursive JSON representation for tag tree views.
@@ -24,10 +23,7 @@ type TagTreeItem struct {
 	Children []*TagTreeItem `json:"children,omitempty"`
 }
 
-// HandleListTags responds to GET /api/tags.
-// Supports ?category_id=X&q=X&view=tree|flat&page=N.
-// If view=tree, returns tree JSON. If q is set, forces flat view with search.
-// If flat, returns paginated list with full tag paths.
+// HandleListTags supports ?category_id=&q=&view=tree|flat&page=N；q 强制平铺搜索，平铺分页返回完整标签路径。
 func (rt *Router) HandleListTags(c *gin.Context) {
 	categoryIDStr := c.Query("category_id")
 	q := c.Query("q")
@@ -42,13 +38,18 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	categoryID := uint(0)
 	categoryName := ""
 	if categoryIDStr != "" {
-		if cid, ok := optionalUintQuery(c, "category_id"); ok && cid != 0 {
-			cat, err := rt.CategorySvc.FindByID(cid)
-			if err == nil && cat != nil {
-				categoryID = cat.CategoryID
-				categoryName = cat.CategoryName
-			}
+		cid, ok := optionalUintQuery(c, "category_id")
+		if !ok {
+			respondErr(c, "无效的分类ID")
+			return
 		}
+		cat, err := rt.CategorySvc.FindByID(cid)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+		categoryID = cat.CategoryID
+		categoryName = cat.CategoryName
 	}
 
 	if view == "tree" {
@@ -79,28 +80,30 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	unpaged := c.Query("all") == "1"
 	page := parsePage(c)
 	const pageSize = 10
-	var tags []model.Tag
-	var total int64
-	var err error
 
-	switch {
-	case q != "":
-		tags, total, err = rt.TagSvc.SearchTags(q, (page-1)*pageSize, pageSize)
-	case unpaged:
-		tags, total, err = rt.TagSvc.ListTagsByCategoryID(categoryID, 0, 0)
-	default:
-		tags, total, err = rt.TagSvc.ListTagsByCategoryID(categoryID, (page-1)*pageSize, pageSize)
+	load := func(offset, limit int) ([]model.Tag, int64, error) {
+		switch {
+		case q != "":
+			return rt.TagSvc.SearchTags(q, offset, limit)
+		case unpaged:
+			return rt.TagSvc.ListTagsByCategoryID(categoryID, 0, 0)
+		default:
+			return rt.TagSvc.ListTagsByCategoryID(categoryID, offset, limit)
+		}
+	}
+	var tags []model.Tag
+	var pg Pagination
+	var err error
+	if unpaged {
+		var total int64
+		tags, total, err = load(0, 0)
+		pg = computePagination(total, 1, int(total))
+	} else {
+		tags, pg, err = loadPaged(page, pageSize, load)
 	}
 	if err != nil {
 		respondServiceErr(c, err)
 		return
-	}
-
-	var pg Pagination
-	if unpaged {
-		pg = computePagination(total, 1, int(total))
-	} else {
-		pg = computePagination(total, page, pageSize)
 	}
 
 	tagIDs := make([]uint, len(tags))
@@ -111,18 +114,19 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 
 	tagItems := make([]TagItem, len(tags))
 	for i, t := range tags {
+		catName := t.Category.CategoryName
+		if catName == "" && categoryName != "" {
+			catName = categoryName
+		}
 		tagItems[i] = TagItem{
-			ID:   t.TagID,
-			Name: t.TagName,
-			Path: paths[t.TagID],
-			CID:  t.CategoryID,
-			Desc: t.Description,
+			ID:       t.TagID,
+			Name:     t.TagName,
+			Path:     paths[t.TagID],
+			CID:      t.CategoryID,
+			Category: catName,
+			Desc:     t.Description,
 		}
 	}
-	sort.Slice(tagItems, func(i, j int) bool {
-		return tagItems[i].Path < tagItems[j].Path
-	})
-
 	respondOK(c, "ok", map[string]any{
 		"view":       "flat",
 		"items":      tagItems,
@@ -137,10 +141,12 @@ func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTre
 		path := paths[n.Tag.TagID]
 		item := &TagTreeItem{
 			Tag: TagItem{
-				ID:   n.Tag.TagID,
-				Name: n.Tag.TagName,
-				Path: path,
-				CID:  n.Tag.CategoryID,
+				ID:       n.Tag.TagID,
+				Name:     n.Tag.TagName,
+				Path:     path,
+				CID:      n.Tag.CategoryID,
+				Category: n.Tag.Category.CategoryName,
+				Desc:     n.Tag.Description,
 			},
 		}
 		if len(n.Children) > 0 {
@@ -151,8 +157,6 @@ func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTre
 	return items
 }
 
-// HandleAddTag responds to POST /api/tags.
-// Reads category_id, tag_name, description, parent_tag_name from form data.
 func (rt *Router) HandleAddTag(c *gin.Context) {
 	tagName := c.PostForm("tag_name")
 	desc := c.PostForm("description")
@@ -164,8 +168,8 @@ func (rt *Router) HandleAddTag(c *gin.Context) {
 	}
 
 	cat, err := rt.CategorySvc.FindByID(categoryID)
-	if err != nil || cat == nil {
-		respondNotFound(c, "分类不存在")
+	if err != nil {
+		respondServiceErr(c, err)
 		return
 	}
 
@@ -176,20 +180,14 @@ func (rt *Router) HandleAddTag(c *gin.Context) {
 	respondOK(c, "标签 «"+tagName+"» 已添加")
 }
 
-// HandleUpdateTag responds to PUT /api/tags/:id.
-// Reads tag_name, description, parent_tag_name from form data.
 func (rt *Router) HandleUpdateTag(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的ID")
 	if !ok {
 		return
 	}
 	name := c.PostForm("tag_name")
-	desc := c.PostForm("description")
-	var parentName *string
-	if c.PostForm("parent_tag_name") != "" {
-		v := c.PostForm("parent_tag_name")
-		parentName = &v
-	}
+	desc := optionalFormPtr(c, "description")
+	parentName := optionalFormPtr(c, "parent_tag_name")
 	if _, err := rt.TagSvc.UpdateTag(id, name, desc, parentName); err != nil {
 		respondServiceErr(c, err)
 		return
@@ -197,8 +195,6 @@ func (rt *Router) HandleUpdateTag(c *gin.Context) {
 	respondOK(c, "标签 «"+name+"» 已更新")
 }
 
-// HandleRemoveTag responds to DELETE /api/tags/:id.
-// Verifies the tag exists, then removes it by ID.
 func (rt *Router) HandleRemoveTag(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的ID")
 	if !ok {
@@ -206,8 +202,8 @@ func (rt *Router) HandleRemoveTag(c *gin.Context) {
 	}
 
 	tag, err := rt.TagSvc.FindByID(id)
-	if err != nil || tag == nil {
-		respondNotFound(c, "标签不存在")
+	if err != nil {
+		respondServiceErr(c, err)
 		return
 	}
 	if err := rt.TagSvc.RemoveTagByID(id); err != nil {
@@ -217,7 +213,13 @@ func (rt *Router) HandleRemoveTag(c *gin.Context) {
 	respondOK(c, "标签 «"+tag.TagName+"» 已删除")
 }
 
-// HandleListTagValues responds to GET /api/tags/values?tag_name=X.
+// tagValueItem is the JSON representation of one preset value in the tag
+// value dictionary.
+type tagValueItem struct {
+	ID    uint   `json:"id"`
+	Value string `json:"value"`
+}
+
 func (rt *Router) HandleListTagValues(c *gin.Context) {
 	tagName := c.Query("tag_name")
 	if tagName == "" {
@@ -230,54 +232,39 @@ func (rt *Router) HandleListTagValues(c *gin.Context) {
 		return
 	}
 
-	type valItem struct {
-		ID    uint   `json:"id"`
-		Value string `json:"value"`
-	}
-	items := make([]valItem, 0, len(values))
+	items := make([]tagValueItem, 0, len(values))
 	for _, v := range values {
-		items = append(items, valItem{ID: v.ValueID, Value: v.Value})
+		items = append(items, tagValueItem{ID: v.ValueID, Value: v.Value})
 	}
 
 	respondOK(c, "ok", map[string]any{"values": items})
 }
 
-// HandleListTagValuesBatch responds to GET /api/tags/values/batch?names=A,B,C.
+// HandleListTagValuesBatch 以 tag id 为键返回：嵌套标签名跨父级重复，按名字无法定位预置值属于哪条。
 func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
-	namesParam := c.Query("names")
-	if namesParam == "" {
-		respondErr(c, "缺少 names 参数")
+	ids, ok := parseIDQuery(c, "ids", "缺少 ids 参数", "ids 必须是逗号分隔的正整数标签 ID")
+	if !ok {
 		return
 	}
-	names := strings.Split(namesParam, ",")
-	for i := range names {
-		names[i] = strings.TrimSpace(names[i])
-	}
 
-	result, err := rt.TagSvc.ListTagValuesBatch(names)
+	result, err := rt.TagSvc.ListTagValuesBatch(ids)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
 
-	type valItem struct {
-		ID    uint   `json:"id"`
-		Value string `json:"value"`
-	}
-	valuesMap := make(map[string][]valItem, len(result))
-	for tagName, vals := range result {
-		items := make([]valItem, 0, len(vals))
+	valuesMap := make(map[uint][]tagValueItem, len(result))
+	for tagID, vals := range result {
+		items := make([]tagValueItem, 0, len(vals))
 		for _, v := range vals {
-			items = append(items, valItem{ID: v.ValueID, Value: v.Value})
+			items = append(items, tagValueItem{ID: v.ValueID, Value: v.Value})
 		}
-		valuesMap[tagName] = items
+		valuesMap[tagID] = items
 	}
 
 	respondOK(c, "ok", map[string]any{"values": valuesMap})
 }
 
-// HandleAddTagValue responds to POST /api/tags/values.
-// Reads tag_name and value from form data.
 func (rt *Router) HandleAddTagValue(c *gin.Context) {
 	tagName := c.PostForm("tag_name")
 	val := c.PostForm("value")
@@ -292,8 +279,6 @@ func (rt *Router) HandleAddTagValue(c *gin.Context) {
 	respondOK(c, "值 «"+val+"» 已添加")
 }
 
-// HandleRemoveTagValue responds to DELETE /api/tags/values.
-// Reads tag_name and value from the URL query.
 func (rt *Router) HandleRemoveTagValue(c *gin.Context) {
 	tagName := c.Query("tag_name")
 	val := c.Query("value")

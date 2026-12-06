@@ -10,12 +10,18 @@ import (
 
 // SearchResultItem is a single search result: file + its default-group tags.
 type SearchResultItem struct {
-	File FileItem      `json:"file"`
-	Tags []FileTagItem `json:"tags"`
+	File FileItem        `json:"file"`
+	Tags []SearchTagItem `json:"tags"`
 }
 
-// HandleSearch responds to POST /api/search.
-// Accepts query (JSON string of SearchQuery), page, page_size.
+// SearchTagItem is a matched tag on a search result. The page renders the tag
+// path only; a search hit carries no association id, value or category, so
+// the payload does not fake them.
+type SearchTagItem struct {
+	Path string `json:"tag_path"`
+}
+
+// HandleSearch accepts query (JSON of SearchQuery), page, page_size.
 func (rt *Router) HandleSearch(c *gin.Context) {
 	queryStr := c.PostForm("query")
 	if queryStr == "" {
@@ -29,23 +35,19 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 		return
 	}
 
-	page, _ := strconv.Atoi(c.PostForm("page"))
-	if page < 1 {
-		page = 1
-	}
+	page := parsePageForm(c)
 	pageSize, _ := strconv.Atoi(c.PostForm("page_size"))
 	if pageSize < 1 || pageSize > 100 {
 		pageSize = 20
 	}
 
-	offset := (page - 1) * pageSize
-	pageResults, total, err := rt.SearchSvc.SearchByQueryPaged(query, offset, pageSize)
+	pageResults, pg, err := loadPaged(page, pageSize, func(offset, limit int) ([]searchSvc.FileWithTags, int64, error) {
+		return rt.SearchSvc.SearchByQueryPaged(query, offset, limit)
+	})
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-
-	pg := computePagination(total, page, pageSize)
 
 	var allTagIDs []uint
 	for _, r := range pageResults {
@@ -57,21 +59,10 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 
 	items := make([]SearchResultItem, 0, len(pageResults))
 	for _, r := range pageResults {
-		fi := FileItem{
-			ID:     r.File.FileID,
-			Path:   r.File.FilePath,
-			Name:   r.File.FileName,
-			Size:   r.File.FileSize,
-			Type:   r.File.FileType,
-			TagCnt: r.File.TagCnt,
-		}
-		tagItems := make([]FileTagItem, 0, len(r.Tags))
+		fi := fileItemOf(r.File)
+		tagItems := make([]SearchTagItem, 0, len(r.Tags))
 		for _, t := range r.Tags {
-			tagItems = append(tagItems, FileTagItem{
-				TagID:   t.TagID,
-				TagName: t.TagName,
-				TagPath: paths[t.TagID],
-			})
+			tagItems = append(tagItems, SearchTagItem{Path: paths[t.TagID]})
 		}
 		items = append(items, SearchResultItem{File: fi, Tags: tagItems})
 	}

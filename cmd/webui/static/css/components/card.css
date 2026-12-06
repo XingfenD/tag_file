@@ -3,14 +3,7 @@
    ═══════════════════════════════════════════ */
 
 @layer components {
-  /* ── 容器纪律（5.19.0 定档）──
-     一块内容区 = 一个凸起面板：面板之间只留背景间距，面板内部用 .card-section 分区。
-     三条推论，改页面时照此对齐，不要再出现「同类内容一会儿在面板里、一会儿摊在背景上」：
-       1. 空态 / 加载 / 错误跟随它所属的内容区，一起进面板，绝不裸放在页面上；
-       2. 面板里绝不套面板（需要层级就用 .card-section 或 .panel 内的分区）；
-       3. 页面级操作条如果独立成区，就用 .card-slim 的紧凑档，不写内联 padding。
-     玻璃面板配方：需要它的人挂 .panel，自己只留差异声明。
-     .card 是最老的用法化身，选择器组内联进来，31 处模板调用点不动。 */
+  /* ── 容器纪律：一块内容区对应一个面板，面板内用 .card-section 分区，不嵌套面板 ── */
   .panel, .card {
     background: var(--glass-bg);
     backdrop-filter: blur(var(--glass-blur));
@@ -36,7 +29,7 @@
   }
   .file-thumb .icon { width: 15px; height: 15px; }
   .file-thumb-sm { width: 22px; height: 22px; }
-  .file-thumb-lg { width: 44px; height: 44px; }
+
   /* 缩略图与文件名成组；窄屏堆叠表格的 space-between 只拆标签与值，不拆这组。 */
   .file-cell { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   .file-thumb-img {
@@ -98,9 +91,7 @@
     .card { padding: 16px; }
   }
 
-  /* ── Stat Cards ──
-     列数固定，不再 auto-fit：六张卡在桌面排 3×2 两行，不会因为内容区
-     宽度差 20px 就掉出 4+2 或 5+1 的孤行。卡片本身是入口，改由 <a> 承载。 */
+  /* ── Stat Cards：桌面固定 3 列网格，卡片本身是 <a> 入口 ── */
   .stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -110,16 +101,6 @@
 
   @media (max-width: 900px) {
     .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-
-  @media (max-width: 600px) {
-    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .stat-card { padding: 16px; }
-    .stat-card .num { font-size: 32px; }
-  }
-
-  @media (max-width: 420px) {
-    .stats { grid-template-columns: minmax(0, 1fr); }
   }
 
   .stat-card {
@@ -132,17 +113,16 @@
     cursor: pointer;
   }
 
-  .stat-card:hover { color: inherit; }
+  .stat-card:hover {
+    color: inherit;
+    transform: translateY(-3px);
+    box-shadow: var(--glass-shadow-hover);
+    border-color: var(--glass-border-hover);
+  }
 
   .stat-card:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-  }
-
-  .stat-card:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--glass-shadow-hover);
-    border-color: var(--glass-border-hover);
   }
 
   .stat-card .num {
@@ -156,6 +136,13 @@
 
   .stat-card .label { font-size: var(--text-sm); color: var(--ink-muted); margin-top: 6px; letter-spacing: 0.3px; }
   .stat-card .label .icon { width: 13px; height: 13px; }
+
+  /* 放在基础规则之后，同特异性下窄屏才会覆盖桌面尺寸。 */
+  @media (max-width: 600px) {
+    .stats { grid-template-columns: minmax(0, 1fr); }
+    .stat-card { padding: 16px; }
+    .stat-card .num { font-size: 32px; }
+  }
 
   /* 完成度进度条：0 宽度也保留轨道，数字未加载时不会跳版。 */
   .stat-wide { padding: 16px 20px; margin: 8px 0 18px; }
@@ -208,4 +195,10 @@
   .workflow-name { font-weight: 600; font-size: var(--text-lg); }
   .workflow-hint { font-size: var(--text-xs); color: var(--ink-muted); }
   .workflow-card .badge { position: absolute; top: 12px; right: 12px; }
+}
+
+/* ── Toolbar（页面/卡片头部的动作行）── */
+@layer components {
+  .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .toolbar-fill { flex: 1; min-width: 0; }
 }

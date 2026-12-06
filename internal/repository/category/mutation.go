@@ -1,7 +1,10 @@
 package category
 
 import (
+	"errors"
+
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 )
 
 type CreateOperation struct {
@@ -58,16 +61,12 @@ func (op *UpdateOperation) SetDescription(v string) *UpdateOperation {
 }
 
 func (op *UpdateOperation) Exec() error {
-	if len(op.cols) == 0 {
-		return op.repo.db.Save(op.cat).Error
-	}
-	return op.repo.db.Model(op.cat).Select(op.cols).Updates(*op.cat).Error
+	return sharedrepo.Update(op.repo.db, op.cat, op.cols)
 }
 
 type DeleteOperation struct {
 	repo *Repository
 	id   *uint
-	name *string
 }
 
 func (r *Repository) Delete() *DeleteOperation {
@@ -79,14 +78,9 @@ func (op *DeleteOperation) ByID(id uint) *DeleteOperation {
 	return op
 }
 
-func (op *DeleteOperation) ByName(name string) *DeleteOperation {
-	op.name = &name
-	return op
-}
-
 func (op *DeleteOperation) Exec() error {
-	if op.id != nil {
-		return op.repo.db.Delete(&model.TagCategory{}, *op.id).Error
+	if op.id == nil {
+		return errors.New("Delete: ID 未设置")
 	}
-	return op.repo.db.Where("category_name = ?", *op.name).Delete(&model.TagCategory{}).Error
+	return op.repo.db.Delete(&model.TagCategory{}, *op.id).Error
 }

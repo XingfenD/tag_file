@@ -1,11 +1,5 @@
-/* ═══════════════════════════════════════════
-   TagFile — Alpine.js Shared Stores
-   Toast + Confirm Modal + Form Modal
-   加载契约：必须在 alpine 脚本（defer）之后、任何用到 Alpine.store 的代码
-   执行前就位——本文件在 base.html 主体末尾同步加载，alpine:init 回调一定
-   晚于它；window.showToast/showConfirm/Modal 是页面脚本的兼容出口，
-   api.js 的 onError 也是运行时才引用 showToast。
-   ═══════════════════════════════════════════ */
+/* Alpine.js Shared Stores (Toast / Confirm / Form Modal).
+   Loaded before Alpine so alpine:init registers all stores first. */
 
 /* Toast 图标：sprite 里的描边图标，stroke 取 currentColor（即各类型的语义色）。
    常量字符串不掺任何用户输入，模板用 x-html 渲染是安全的。 */
@@ -139,7 +133,6 @@ document.addEventListener('alpine:init', function() {
     active: false,
     title: '',
     saveLabel: '保存',
-    saveClass: '',
     sizeLg: false,
     fields: [],
     loading: false,
@@ -155,13 +148,12 @@ document.addEventListener('alpine:init', function() {
         return nf;
       });
       this.saveLabel = opts.saveLabel || '保存';
-      this.saveClass = opts.saveClass || '';
       this.sizeLg = opts.size === 'lg';
       this.onSave = opts.onSave || null;
       this.loading = false;
       this.active = true;
       Alpine.nextTick(function() {
-        var first = document.querySelector('#form-modal input:not([readonly]), #form-modal select:not([readonly]), #form-modal textarea');
+        var first = document.querySelector('#form-modal input:not([readonly])');
         if (first) first.focus();
       });
     },
@@ -207,8 +199,30 @@ window.Modal = {
   close: function() { Alpine.store('modal').close(); }
 };
 
+/* 全站唯一的下拉关闭入口：组件不在 window 上挂监听，模板子树反复替换
+   也不会累积监听器。只遍历仍挂在 DOM 里的 .dropdown.active，返回是否
+   至少关掉了一个，供 Esc 分层判断。 */
+function closeActiveDropdowns() {
+  if (typeof document === 'undefined' || !document.querySelectorAll) return false;
+  var lists = document.querySelectorAll('.dropdown.active');
+  var closed = false;
+  for (var i = 0; i < lists.length; i++) {
+    var host = lists[i].closest ? lists[i].closest('[x-data]') : null;
+    if (!host || typeof Alpine === 'undefined' || !Alpine.$data) continue;
+    var data = Alpine.$data(host);
+    if (data && typeof data.close === 'function') {
+      data.close();
+      closed = true;
+    }
+  }
+  return closed;
+}
+
 /* ── Global Keyboard Shortcuts ── */
 document.addEventListener('keydown', function(e) {
+  /* Esc 分层：先只关下拉；真的关掉了就到此为止，弹窗/命令面板/确认框
+     留给下一次 Esc。 */
+  if (e.key === 'Escape' && closeActiveDropdowns()) return;
   if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
     e.preventDefault();
     var palette = Alpine.store('palette');
@@ -218,10 +232,16 @@ document.addEventListener('keydown', function(e) {
   if (modal && modal.active) {
     if (e.key === 'Escape') { modal.close(); return; }
     if (e.key === 'Enter') {
+      // selectMenu 等组件已在目标上 preventDefault（展开/选中），别再保存。
+      if (e.defaultPrevented) return;
       var overlay = document.getElementById('form-modal');
       if (overlay && overlay.querySelector('.dropdown.active')) return;
       var t = e.target;
-      if (t && (t.classList.contains('tag-selected') || t.tagName === 'TEXTAREA')) return;
+      var tag = t && t.tagName;
+      // BUTTON 上的 Enter 由浏览器原生激活该按钮（取消/保存各走各的 click）；
+      // combobox 触发器同样不该冒泡成一次保存。
+      if (tag === 'TEXTAREA' || tag === 'BUTTON' ||
+          (t && t.getAttribute && t.getAttribute('role') === 'combobox')) return;
       e.preventDefault();
       modal.save();
       return;
@@ -232,7 +252,5 @@ document.addEventListener('keydown', function(e) {
     if (palette && palette.open) palette.close();
     var confirm = Alpine.store('confirm');
     if (confirm && confirm.active) confirm.cancel();
-    var activeDropdowns = document.querySelectorAll('.dropdown.active');
-    activeDropdowns.forEach(function(d) { d.classList.remove('active'); });
   }
 });

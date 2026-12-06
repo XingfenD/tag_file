@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -28,7 +29,6 @@ func (r *Repository) FindTask(id uint) (*model.AITask, error) {
 type TaskListOperation struct {
 	repo   *Repository
 	status string
-	fileID uint
 	offset int
 	limit  int
 }
@@ -39,11 +39,6 @@ func (r *Repository) ListTasks() *TaskListOperation {
 
 func (op *TaskListOperation) ByStatus(status string) *TaskListOperation {
 	op.status = status
-	return op
-}
-
-func (op *TaskListOperation) ByFileID(fileID uint) *TaskListOperation {
-	op.fileID = fileID
 	return op
 }
 
@@ -60,30 +55,14 @@ func (op *TaskListOperation) Limit(n int) *TaskListOperation {
 // Exec returns one page of tasks ordered by task_id plus the filtered total.
 // Limit(0) means unlimited.
 func (op *TaskListOperation) Exec() ([]model.AITask, int64, error) {
-	cq := op.repo.db.Model(&model.AITask{})
-	if op.status != "" {
-		cq = cq.Where("status = ?", op.status)
+	build := func() *gorm.DB {
+		q := op.repo.db.Model(&model.AITask{})
+		if op.status != "" {
+			q = q.Where("status = ?", op.status)
+		}
+		return q
 	}
-	if op.fileID > 0 {
-		cq = cq.Where("file_id = ?", op.fileID)
-	}
-	var total int64
-	cq.Count(&total)
-
-	q := op.repo.db.Model(&model.AITask{})
-	if op.status != "" {
-		q = q.Where("status = ?", op.status)
-	}
-	if op.fileID > 0 {
-		q = q.Where("file_id = ?", op.fileID)
-	}
-	q = q.Order("task_id")
-	if op.limit > 0 {
-		q = q.Offset(op.offset).Limit(op.limit)
-	}
-	var tasks []model.AITask
-	err := q.Find(&tasks).Error
-	return tasks, total, err
+	return sharedrepo.Page[model.AITask](build(), build(), "task_id", op.offset, op.limit)
 }
 
 type TaskUpdateOperation struct {
@@ -120,22 +99,13 @@ func (op *TaskUpdateOperation) SetRefineStatus(v string) *TaskUpdateOperation {
 	return op
 }
 
-// Exec writes only the columns whose setters were called (cols whitelist,
-// same shape as internal/repository/tag/update.go).
+// Exec writes only the columns whose setters were called.
 func (op *TaskUpdateOperation) Exec() error {
-	if len(op.cols) == 0 {
-		return op.repo.db.Save(op.task).Error
-	}
-	return op.repo.db.Model(op.task).Select(op.cols).Updates(*op.task).Error
+	return sharedrepo.Update(op.repo.db, op.task, op.cols)
 }
 
-// DeleteTask removes one task row, its raw frame outputs and its still-pending
-// suggestions in a single transaction. The delete is conditional on the status
-// the caller read: a queued row the worker claims between that read and this
-// write answers 0 rows instead of vanishing under a live run, and then the
-// frame outputs stay too — the worker may still be writing them. Approved/
-// rejected suggestions are review history and stay. Returns the number of task
-// rows deleted (0 or 1).
+// DeleteTask 单事务删任务行、帧原文与未审建议；删除以调用方读到的状态为条件——
+// 读后被 worker 认领的行返回 0 且不删原文（worker 可能仍在写）。已审建议留作历史。
 func (r *Repository) DeleteTask(id uint, status string) (int64, error) {
 	var affected int64
 	err := r.db.Transaction(func(tx *gorm.DB) error {
@@ -160,30 +130,52 @@ func (r *Repository) DeleteTask(id uint, status string) (int64, error) {
 }
 
 // ClaimNextQueued picks the queued task with the smallest task_id and marks it
-// running. It returns (nil, nil) when nothing is queued or when the candidate
-// was claimed by someone else between the two steps.
+// running. It returns (nil, nil) only when nothing is queued; a candidate that
+// vanished between the select and the conditional update (a concurrent delete)
+// is skipped by re-selecting, so the worker does not idle with work still
+// queued behind that row.
 func (r *Repository) ClaimNextQueued() (*model.AITask, error) {
+	for {
+		var task model.AITask
+		err := r.db.Where("status = ?", "queued").Order("task_id").First(&task).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+
+		res := r.db.Model(&model.AITask{}).
+			Where("task_id = ? AND status = ?", task.TaskID, "queued").
+			Updates(map[string]any{"status": "running", "error": ""})
+		if res.Error != nil {
+			return nil, res.Error
+		}
+		if res.RowsAffected == 0 {
+			continue
+		}
+
+		task.Status = "running"
+		task.Error = ""
+		return &task, nil
+	}
+}
+
+// NewestInFlightTask returns the newest queued or running task of one file
+// newer than sinceID, or (nil, nil) when none exists. The filter runs in the
+// database so a file with a long task history is not loaded to answer it.
+func (r *Repository) NewestInFlightTask(fileID, sinceID uint) (*model.AITask, error) {
 	var task model.AITask
-	err := r.db.Where("status = ?", "queued").Order("task_id").First(&task).Error
+	err := r.db.
+		Where("file_id = ? AND task_id > ? AND status IN ?", fileID, sinceID, []string{"queued", "running"}).
+		Order("task_id DESC").
+		First(&task).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-
-	res := r.db.Model(&model.AITask{}).
-		Where("task_id = ? AND status = ?", task.TaskID, "queued").
-		Updates(map[string]any{"status": "running", "error": ""})
-	if res.Error != nil {
-		return nil, res.Error
-	}
-	if res.RowsAffected == 0 {
-		return nil, nil
-	}
-
-	task.Status = "running"
-	task.Error = ""
 	return &task, nil
 }
 
@@ -211,4 +203,27 @@ func (r *Repository) LatestTaskPerFile() ([]model.AITask, error) {
 		r.db.Model(&model.AITask{}).Select("MAX(task_id)").Group("file_id"),
 	).Find(&tasks).Error
 	return tasks, err
+}
+
+// LatestTaskByFiles returns the newest task row of each requested file, keyed
+// by file id. Files without a task are absent from the map.
+func (r *Repository) LatestTaskByFiles(fileIDs []uint) (map[uint]*model.AITask, error) {
+	latest := make(map[uint]*model.AITask, len(fileIDs))
+	if len(fileIDs) == 0 {
+		return latest, nil
+	}
+	var tasks []model.AITask
+	err := r.db.
+		Where("task_id IN (?)", r.db.Model(&model.AITask{}).
+			Select("MAX(task_id)").
+			Where("file_id IN ?", fileIDs).
+			Group("file_id")).
+		Find(&tasks).Error
+	if err != nil {
+		return nil, err
+	}
+	for i := range tasks {
+		latest[tasks[i].FileID] = &tasks[i]
+	}
+	return latest, nil
 }

@@ -15,8 +15,3 @@ func NewRepository(db *gorm.DB) *Repository {
 func (r *Repository) WithTx(tx *gorm.DB) *Repository {
 	return &Repository{db: tx}
 }
-
-// Transaction runs fn inside one database transaction.
-func (r *Repository) Transaction(fn func(tx *gorm.DB) error) error {
-	return r.db.Transaction(fn)
-}

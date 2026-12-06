@@ -2,6 +2,154 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.14.0] - 2026-12-07
+
+### Changed / 变更
+
+- core/utils.js splits into core/ai.js (badge/review shared pieces) and core/paged.js (pagination/selection), the AI recognition extension lists now come from GET /api/ai/media/exts fetched at boot with the tree awaiting it, and the config page drops the dead pattern checker, the multi-oneof fallback loop, and the impossible row-widget lookup.
+- core/utils.js 拆出 core/ai.js（徽章/审核共享件）与 core/paged.js（分页/多选机制）；AI 可识别扩展名改由启动时 GET /api/ai/media/exts 供数、目录树等待落地；配置页删除死代码 pattern 校验器、多余的 oneof 回退与行控件的不可能分支。
+
+## [6.13.0] - 2026-12-04
+
+### Changed / 变更
+
+- The config sidebar reuses the shared section-nav styling (one drift-free list), the tag page's flat rows use the same small buttons as the tree view, primary/danger colors are declared once for both button systems, and dead selectors (segmented anchors, textarea rules, modal checkbox carve-out, `.tag-list.scroll`, `.tree-dir-ring.is-done`) are deleted.
+- 配置页目录并入通用 section-nav 样式，标签页平铺行按钮与树视图统一为同一套小按钮；主/危险配色在两套按钮间单源声明；死样式（`.segmented a`、textarea 规则、modal 复选排除、`.tag-list.scroll`、`.tree-dir-ring.is-done`）删除。
+
+## [6.12.0] - 2026-12-04
+
+### Changed / 变更
+
+- Inline-edit cells take their value through a live getter and follow host changes via Alpine effect; the recommend page state now comes from a per-instance factory; tree tooltips carry structured JSON instead of a pipe/colon mini-format, so labels containing those characters can no longer break them.
+- 行内编辑单元格改经活 getter 取值并用 Alpine effect 跟随宿主变化；推荐页状态改由每实例工厂构建；文件树悬停气泡改用 JSON 结构传递，文案含竖线或冒号不再破坏渲染。
+
+## [6.11.0] - 2026-12-04
+
+### Changed / 变更
+
+- The file tree drops the dead 「未索引」 filter (the DB-built tree never yields unindexed leaves), out-of-range page responses are consumed directly without a second request, and the review list stops sending the ignored `group_by` parameter.
+- 文件列表移除点了只会清空的「未索引」筛选（数据库建树里不存在未索引叶子）；翻页越界直接用后端已夹回的末页数据，不再二次请求；审核列表不再发送后端忽略的 `group_by` 参数。
+
+## [6.10.0] - 2026-12-04
+
+### Fixed / 修复
+
+- The flat tag list and tag search now page over the recursive display path in SQL, so rows stay globally ordered across pages instead of being sorted within each tag_id page only.
+- 标签平铺列表与标签搜索改为在 SQL 里按递归显示路径排序分页，跨页全局有序，不再出现按插入 id 分页后仅页内排序的错序。
+
+## [6.9.0] - 2026-12-04
+
+### Changed / 变更
+
+- The search query builder renders its rows with Alpine `x-for` over the row objects instead of cloning `<template>` prototypes and replacing `__TOKEN__` placeholders, so condition values live on the rows, keystrokes no longer rebuild the whole tree, and the destroy/init plus path-delegation machinery is gone.
+- 搜索条件构建器改为用 Alpine `x-for` 直接绑定行对象，不再克隆 `<template>` 原型并替换 `__TOKEN__` 占位符：取值存在行上，按键不重绘整棵树，配套的 destroy/init 与按路径事件委托一并删除。
+
+## [6.8.1] - 2026-12-04
+
+### Changed / 变更
+
+- The tag page loads through the shared paged loader with a cached flat tag index, review thumbnails and diff cells come from shared helpers, the detail page's silent refresh reuses the single fetch path, tree dots and tooltips share one status color table, and CSS breakpoints collapse onto one documented scale.
+- 标签页改走共享分页加载器并缓存扁平标签索引，审核页缩略图与差异单元格改由共享助手渲染，详情页静默刷新复用同一抓取路径，树的圆点与悬停气泡共用一张状态色表，CSS 断点合并为统一刻度。
+
+## [6.8.0] - 2026-12-04
+
+### Changed / 变更
+
+- All paged endpoints share one clamp-and-reload helper and one page parser, the search payload carries tag paths only, the recommend page joins the page registry, and unused response payloads plus startup error-swallowing are gone.
+- 分页接口统一走「越界钳制后重查」助手与统一页码解析（详情页非法页码回落到第 1 页而非报错），搜索结果的标签只回路径，推荐页并入页面注册表，分类/标签组写接口不再回传无人读取的负载，启动期模板与静态资源错误改为返回而非 panic 或丢弃。
+
+## [6.7.15] - 2026-12-04
+
+### Removed / 删除
+
+- The suggestions endpoint always answers with file groups (the flat `items` branch had no caller), the expand API drops its unread `indexed` payload and `type` field, `Pagination` loses its unread `page_size`/`start`/`end`, and dead modal field branches, template id/class hooks and config CSS selectors are gone.
+- 建议接口固定按文件分组返回（平铺 `items` 分支无调用方）；目录展开接口去掉无人读取的 `indexed` 与 `type`；`Pagination` 删除无人消费的 `page_size`/`start`/`end`；清理模态框死分支、模板死钩子与配置页死 CSS。
+
+### Changed / 变更
+
+- `RegisterBlock` is no longer part of the schema registry API, so WebUI tests inject fixture blocks via `app.WithSchemaBlocks`.
+- 配置注册表不再导出 `RegisterBlock`，WebUI 测试改经 `app.WithSchemaBlocks` 注入夹具配置块。
+
+## [6.7.14] - 2026-12-04
+
+### Fixed / 修复
+
+- Stale detail responses are dropped after switching files, Enter no longer saves a modal from its buttons or dropdown trigger, and the tag-values batch endpoint is keyed by tag id.
+- 切换文件后迟到的旧详情响应会被丢弃；模态框里在按钮或下拉触发器上按 Enter 不再误触发保存；标签预设值批量接口改为按标签 ID 归组。
+
+## [6.7.13] - 2026-12-04
+
+### Fixed / 修复
+
+- Video previews attach their element through PhotoSwipe 5's content API, search history survives Alpine proxies, tag-page searches switch to the flat view, tag edits send the parent name, zero-size conditions stay, group writes omit `group_id=0`, Shift+click selects ranges, modified tree clicks open a new tab, and invalid integers reach the config save.
+- 视频预览按 PhotoSwipe 5 的内容 API 挂载元素，搜索历史在 Alpine Proxy 下保留条件，标签页搜索切到平铺视图，标签编辑提交父标签名，0 大小条件保留，分组写省略 `group_id=0`，Shift+点击连选，修饰键点击文件树新开标签页，非法整数进入保存校验。
+
+## [6.7.12] - 2026-12-04
+
+### Changed / 变更
+
+- Paginated endpoints answer an out-of-range page with the last page's rows in the same response, and the SQL-shape tests, unused helpers and stale comments are gone.
+- 分页接口在页码越界时直接返回末页数据，删除 SQL 形态测试、无调用辅助函数与失实注释。
+
+## [6.7.11] - 2026-12-04
+
+### Changed / 变更
+
+- Template tests that scanned internal Alpine bindings are gone, the query-builder prototype test and the backup card class assertion are gone, and the step-file test asserts navigation instead of restating its own selector.
+- 删除扫描 Alpine 内部绑定的模板测试，删除查询构建器原型测试与备份卡片类名断言，文件步进测试改为断言实际跳转而非复述选择器。
+
+## [6.7.10] - 2026-12-04
+
+### Changed / 变更
+
+- The orphan tag-group JSON route and its tests are gone, and comments about command items, store load order and the search completion flag now match the code.
+- 删除无调用的标签组 JSON 路由及其测试，命令面板、store 加载顺序与搜索完成标记的注释改为与代码一致。
+
+## [6.7.9] - 2026-12-04
+
+### Fixed / 修复
+
+- File detail and recommend pages load their first group without sending `group_id=0`, the flat tag view reloads its index from the flat endpoint, tag-value rows fill the tag field, size conditions honour the 1 MB default, and narrow stat cards override the desktop padding.
+- 文件详情与推荐页首次加载不再发送 `group_id=0`，平铺标签视图从扁平接口重拉索引，标签值条件写回标签字段，大小条件遵循 1 MB 默认值，窄屏统计卡片覆盖桌面内边距。
+
+## [6.7.8] - 2026-12-04
+
+### Changed / 变更
+
+- The command palette reads the nav list injected from `handlers.Pages`, file DTO mapping is shared, partial templates load from a glob, and the groups page no longer issues a second request.
+- 命令面板改读从 `handlers.Pages` 注入的导航清单，文件 DTO 映射单点化，partial 模板按 glob 加载，标签组页面不再发第二次请求。
+
+## [6.7.7] - 2026-12-03
+
+### Fixed / 修复
+
+- The flat tag view's parent autocomplete uses a freshly loaded full index, expanding a collapsed node re-attaches drag handles, search rows carry `tag_done`, an unparseable `group_id` is a client error, and all six stat cards stagger their entrance.
+- 平铺标签视图的父标签联想改用重新拉取的完整索引，展开折叠节点后重新挂载拖拽句柄，搜索结果行带上 `tag_done`，非法 `group_id` 返回客户端错误，六张统计卡片全部参与入场错峰。
+
+## [6.7.6] - 2026-12-03
+
+### Fixed / 修复
+
+- Explicit empty `parent_tag_name` promotes a child tag to root, active SSE streams cancel immediately on shutdown and emit `: keepalive` comments while idle, failed uploads close handles and remove orphan files, and empty lists return `0/0` pagination bounds.
+- 显式空 `parent_tag_name` 会把子标签提升为根标签，活跃 SSE 连接在停机时立即取消且空闲心跳改发 `: keepalive` 注释，上传失败时及时关闭句柄并清理孤儿文件，空列表分页起止归零。
+
+- Modal autocomplete renders a single input with tag categories, search restores from the URL in one request and renders OR/`tag_value` summaries accurately, nav badges poll `/api/stats` once, fallback polling uses the shortest active interval, the file tree aggregates AI status bottom-up and clears its settle timer, and detail shortcuts skip unindexed rows.
+- 弹窗自动补全只渲染单个输入框并显示标签分类，搜索从 URL 还原仅发一次请求并正确渲染 OR 与 `tag_value` 摘要，导航角标改为单次 `/api/stats` 请求，降级轮询取最短活跃间隔，文件树自底向上汇总 AI 状态并在销毁时清理落位定时器，详情页快捷键跳过未索引行。
+
+- Search rows tear down replaced Alpine subtrees before re-rendering, so dropdown escape listeners no longer accumulate.
+- 搜索条件行重绘前先销毁被替换的 Alpine 子树，下拉框的 Esc 监听器不再累积。
+
+- Escape closes an open dropdown before the modal/palette/confirm behind it, multipart config saves keep their fields, and the settings page drops its retired Bool/Array branches and always-empty positional/container rule fields.
+- Escape 先只关下拉、再管弹窗/命令面板/确认框，multipart 配置保存不再丢字段，设置页移除已下线的 Bool/Array 分支与恒空的 positional/container 规则字段。
+
+### Changed / 变更
+
+- Stats and file detail handlers use count-only and direct path queries, utility classes live in `@layer utilities`, `--tree-row-h` is explicit for the tree and compact sidebar, dead CSS/animations are removed, and unused config CRUD routes are dropped.
+- 统计与文件详情接口改用纯计数与直查路径，工具类迁入 `@layer utilities`，文件树与紧凑侧栏显式定义 `--tree-row-h`，清理死 CSS/动画，并下线未使用的配置 CRUD 路由。
+
+- Uploads, playable-video classification, suggestion packing and config schema projection move from HTTP handlers into the file/AI/config services and `pkg/mediamime`.
+- 上传落盘、可播视频判定、建议装箱与配置 Schema 投影从 HTTP Handler 下沉到 file/AI/config 服务与 `pkg/mediamime`。
+
 ## [6.7.5] - 2026-12-03
 
 ### Changed / 变更

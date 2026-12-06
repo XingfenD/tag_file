@@ -3,6 +3,21 @@
    Query Builder + Results + History
    ═══════════════════════════════════════════ */
 
+/* 搜索页状态 ↔ URL 片段：JSON + encodeURIComponent，刷新/分享都能还原。 */
+function encodeSearchState(state) {
+  return encodeURIComponent(JSON.stringify(state));
+}
+
+function decodeSearchState(token) {
+  if (!token) return null;
+  try {
+    var state = JSON.parse(decodeURIComponent(token));
+    return state && state.query ? state : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 var CONDITION_TYPES = {
     filename:  {label: '文件名',   ops: [{v:'contains',l:'包含'},{v:'not_contains',l:'不包含'},{v:'equals',l:'等于'}]},
     tag:       {label: '标签',     ops: [{v:'has',l:'包含'},{v:'not_has',l:'不包含'}]},
@@ -32,50 +47,31 @@ var SEARCH_SPEC = {
 };
 var MAX_HISTORY = 10;
 
-/* 构建器行的骨架来自 search.html 的两个 <template> 原型（partials 单源渲染），
-   这里只做占位符替换。path 只含数字与 '/'；cfgExpr 是本页生成的表达式串。 */
-function protoRow(id, tokens) {
-  var tpl = document.getElementById(id);
-  if (!tpl) return '';
-  var html = tpl.innerHTML;
-  for (var token in tokens) {
-    html = html.split(token).join(tokens[token]);
-  }
-  return html;
-}
-
-function tagSearchRowHtml(path, field, inputCls, placeholder) {
-  return protoRow('qb-proto-tagsearch', {
-    '__PATH__': path,
-    '__FIELD__': field,
-    '__INPUT_CLASS__': inputCls,
-    '__PLACEHOLDER__': placeholder,
-  });
-}
-
-function selectMenuRowHtml(path, field, cfgExpr, widthCls) {
-  return protoRow('qb-proto-selectmenu', {
-    '__PATH__': path,
-    '__FIELD__': field,
-    '__CFG_EXPR__': cfgExpr,
-    '__WIDTH_CLASS__': widthCls,
-  });
+/* 行的稳定标识：x-for 的 :key 与删除时的定位都靠它，
+   对象身份在 Alpine 代理前后不稳定（见 removeRow）。 */
+var nodeSeq = 0;
+function nextNodeId() {
+  nodeSeq += 1;
+  return 'qbn-' + nodeSeq;
 }
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('searchPage', function() {
-    /* Non-reactive value store keyed by row object:
-       keystrokes must not trigger builder re-render, and deletions
-       must not corrupt values of remaining rows. */
-    var rowVals = new WeakMap();
-
+    /* 取值住在行对象上：x-model 直接绑到 row.value，按键只重渲染该行，
+       没有按行的旁路值表。 */
     function newRow() {
-      var row = { type: 'filename', op: 'contains' };
-      rowVals.set(row, {});
-      return row;
+      return {
+        qbid: nextNodeId(),
+        type: 'filename',
+        op: 'contains',
+        value: '',
+        tag: '',
+        num: '1',
+        unit: '1048576'
+      };
     }
     function newGroup() {
-      return { logic: 'and', conditions: [newRow()] };
+      return { qbid: nextNodeId(), logic: 'and', conditions: [newRow()] };
     }
 
     return {
@@ -89,55 +85,6 @@ document.addEventListener('alpine:init', function() {
       resultView: 'list',
 
       init: function() {
-        var self = this;
-        /* 事件委托单源 delegate（x-html 生成的行没有 Alpine 作用域）；
-           onBuilderInput 是复合选择器方言（data-path+data-field），不在此列 */
-        delegate(this.$el, 'click', {
-          'toggle-logic': function(el, e) {
-            e.preventDefault();
-            var g = self.resolveGroup(el.getAttribute('data-path') || '');
-            g.logic = g.logic === 'and' ? 'or' : 'and';
-          },
-          'add-cond': function(el, e) {
-            e.preventDefault();
-            var path = el.getAttribute('data-path') || '';
-            self.addRowTo(self.resolveGroup(path), path);
-          },
-          'add-group': function(el, e) {
-            e.preventDefault();
-            self.root.conditions.push(newGroup());
-          },
-          'del-row': function(el, e) {
-            e.preventDefault();
-            var path = el.getAttribute('data-path') || '';
-            var row = self.getRow(path);
-            if (!row) return;
-            rowVals.delete(row);
-            var parts = path.split('/');
-            var parent = parts.length === 1 ? self.root : self.resolveGroup(parts.slice(0, -1).join('/'));
-            parent.conditions.splice(parseInt(parts[parts.length - 1]), 1);
-          },
-          'del-group': function(el, e) {
-            e.preventDefault();
-            var path = el.getAttribute('data-path') || '';
-            var parts = path.split('/');
-            var parent = parts.length === 1 ? self.root : self.resolveGroup(parts.slice(0, -1).join('/'));
-            var removed = parent.conditions.splice(parseInt(parts[parts.length - 1]), 1)[0];
-            if (removed) rowVals.delete(removed);
-          }
-        });
-        this.$el.addEventListener('input', this.onBuilderInput.bind(this));
-        this.$el.addEventListener('change', this.onBuilderInput.bind(this));
-        this.$watch('builderHtml', function() {
-          this.$nextTick(function() {
-            var el = document.getElementById('query-builder');
-            if (el) Alpine.initTree(el);
-          });
-        }.bind(this));
-        this.$nextTick(function() {
-          var el = document.getElementById('query-builder');
-          if (el) Alpine.initTree(el);
-        });
         this.loadHistory();
         this.fetchAllTags();
         this.restoreFromUrl();
@@ -158,7 +105,6 @@ document.addEventListener('alpine:init', function() {
         if (!state) return;
         if (state.view === 'grid' || state.view === 'list') this.resultView = state.view;
         this.useHistory({ query: state.query });
-        this.doSearch(1);
       },
 
       setResultView: function(v) {
@@ -170,200 +116,90 @@ document.addEventListener('alpine:init', function() {
         this.allTags = await API.loadAllTagsSafe();
       },
 
-      /* ── Path helpers ── */
-      resolveGroup: function(path) {
-        if (!path) return this.root;
-        var parts = path.split('/');
-        var g = this.root;
-        for (var i = 0; i < parts.length; i++) {
-          var node = g.conditions[parseInt(parts[i])];
-          if (!node || !node.conditions) return g;
-          g = node;
-        }
-        return g;
+      /* ── 构建器结构 ── */
+      isGroup: function(node) {
+        return !!(node && Array.isArray(node.conditions));
       },
 
-      getRow: function(path) {
-        var parts = path.split('/');
-        var g = this.root;
-        for (var j = 0; j < parts.length - 1; j++) {
-          var node = g.conditions[parseInt(parts[j])];
-          if (node && node.conditions) g = node;
-          else return null;
-        }
-        return g.conditions[parseInt(parts[parts.length - 1])] || null;
+      toggleLogic: function(group) {
+        group.logic = (group.logic || 'and') === 'and' ? 'or' : 'and';
       },
 
-      addRowTo: function(group, path) {
-        var row = newRow();
-        var idx = group.conditions.push(row) - 1;
-        return { row: row, path: path ? path + '/' + idx : String(idx) };
+      addRow: function(group) {
+        group.conditions.push(newRow());
       },
 
       addTopGroup: function() {
         this.root.conditions.push(newGroup());
       },
 
-      /* ── selectMenu 的选项/取值/写回（x-html 行没有 Alpine 行作用域，靠 path 闭包）── */
+      /* 删除按稳定 id 定位：模板传回的行对象可能是 Alpine 代理，
+         与建行时的原对象引用比较会失败。 */
+      removeRow: function(node) {
+        var top = this.root.conditions;
+        for (var i = 0; i < top.length; i++) {
+          if (top[i].qbid === node.qbid) { top.splice(i, 1); return; }
+          if (Array.isArray(top[i].conditions)) {
+            var kids = top[i].conditions;
+            for (var j = 0; j < kids.length; j++) {
+              if (kids[j].qbid === node.qbid) { kids.splice(j, 1); return; }
+            }
+          }
+        }
+      },
+
+      /* ── selectMenu 的选项与写回：行对象直接进参数，无路径寻址 ── */
       typeOptions: function() {
         return Object.keys(CONDITION_TYPES).map(function(k) {
           return { value: k, label: CONDITION_TYPES[k].label };
         });
       },
-      opsOf: function(path) {
-        var row = this.getRow(path);
-        var def = CONDITION_TYPES[row ? row.type : 'filename'] || CONDITION_TYPES.filename;
+      opsOf: function(row) {
+        var def = CONDITION_TYPES[row && row.type] || CONDITION_TYPES.filename;
         return def.ops.map(function(o) { return { value: o.v, label: o.l }; });
       },
       unitOptions: function() {
         return SIZE_UNITS.map(function(u) { return { value: String(u.v), label: u.l }; });
       },
-      rowType: function(path) {
-        var row = this.getRow(path);
-        return row ? row.type : 'filename';
-      },
-      rowOp: function(path) {
-        var row = this.getRow(path);
-        return row ? row.op : '';
-      },
-      rowUnit: function(path) {
-        var row = this.getRow(path);
-        var vals = row ? rowVals.get(row) : null;
-        return String((vals && vals.unit) || '1048576');
-      },
-      setRowField: function(path, field, v) {
-        var row = this.getRow(path);
-        if (!row) return;
-        if (field === 'type') {
-          row.type = v;
-          // 操作符集合随类型变：旧 op 不在新集合里会让 listbox 显示空标签
-          row.op = (CONDITION_TYPES[v] || CONDITION_TYPES.filename).ops[0].v;
-          rowVals.set(row, {});
-          return;
-        }
-        if (field === 'op') {
-          row.op = v;
-          return;
-        }
-        var vals = rowVals.get(row);
-        if (!vals) { vals = {}; rowVals.set(row, vals); }
-        vals[field] = v;
-      },
-
-      /* ── Builder events (delegation) ── */
-      onBuilderInput: function(e) {
-        var el = e.target.closest('[data-path][data-field]');
-        if (!el || el.tagName !== 'INPUT') return; // selectMenu 的 change 是自定义事件，走 onChange 闭包
-        var path = el.getAttribute('data-path');
-        var field = el.getAttribute('data-field');
-        var row = this.getRow(path);
-        if (!row) return;
-        var vals = rowVals.get(row);
-        if (!vals) { vals = {}; rowVals.set(row, vals); }
-        vals[field] = el.value;
-      },
-
-      onRowTagPicked: function(path, name) {
-        var row = this.getRow(path);
-        if (!row) return;
-        var vals = rowVals.get(row);
-        if (!vals) { vals = {}; rowVals.set(row, vals); }
-        vals.value = name;
-        var input = this.$el.querySelector('[data-path="' + path + '"][data-field="value"]');
-        if (input && input.value !== name) input.value = name;
-      },
-
-      /* ── Render builder (x-html, recursive groups) ──
-         行骨架由 tagSearchRowHtml/selectMenuRowHtml 克隆模板原型产出。 */
-      get builderHtml() {
-        /* cfgExpr = selectMenu 构造参整串（options/value 活 getter + onChange 写回行）。 */
-        function menuCfg(path, field, optsExpr, valueExpr) {
-          return 'options: () => ' + optsExpr + ', value: () => ' + valueExpr +
-            ", onChange: v => setRowField('" + path + "', '" + field + "', v)";
-        }
-        function rowHtml(row, path) {
-          var type = row.type;
-          var vals = rowVals.get(row) || {};
-          var valHtml = '';
-          switch (type) {
-            case 'filename':
-              valHtml = '<input class="qb-val-input qb-val-name" type="text" data-path="' + path + '" data-field="value" value="' + escHtml(vals.value || '') + '" placeholder="文件名..." autocomplete="off">';
-              break;
-            case 'tag':
-              valHtml = tagSearchRowHtml(path, 'value', 'qb-val-input qb-val-name', '标签名...');
-              break;
-            case 'tag_value':
-              valHtml = tagSearchRowHtml(path, 'tag', 'qb-tag-input qb-val-short', '标签名...') +
-                '<span class="qb-sep">:</span>' +
-                '<input class="qb-val-input qb-val-short" type="text" data-path="' + path + '" data-field="value" value="' + escHtml(vals.value || '') + '" placeholder="值...">';
-              break;
-            case 'size':
-              valHtml = '<input class="qb-val-number" type="number" min="0" data-path="' + path + '" data-field="num" value="' + escHtml(vals.num !== undefined ? vals.num : '1') + '">' +
-                selectMenuRowHtml(path, 'unit', menuCfg(path, 'unit', 'unitOptions()', "rowUnit('" + path + "')"), 'qb-val-unit');
-              break;
-            case 'ext':
-              valHtml = '<input class="qb-val-input qb-val-ext" type="text" data-path="' + path + '" data-field="value" value="' + escHtml(vals.value || '') + '" placeholder="jpg, png, gif...">';
-              break;
-            case 'date':
-              valHtml = '<input class="qb-val-date" type="date" data-path="' + path + '" data-field="value" value="' + escHtml(vals.value || '') + '">';
-              break;
-          }
-          return '<div class="qb-row">' +
-            selectMenuRowHtml(path, 'type', menuCfg(path, 'type', 'typeOptions()', "rowType('" + path + "')"), 'qb-type') +
-            selectMenuRowHtml(path, 'op', menuCfg(path, 'op', "opsOf('" + path + "')", "rowOp('" + path + "')"), 'qb-op') +
-            '<div class="qb-val-area">' + valHtml + '</div>' +
-            '<button class="btn btn-xs btn-ghost" data-action="del-row" data-path="' + path + '" aria-label="删除条件">' + iconHtml('close') + '</button>' +
-            '</div>';
-        }
-        function groupHtml(group, path) {
-          var logic = (group.logic || 'and').toUpperCase();
-          var children = (group.conditions || []).map(function(c, i) {
-            var p = path ? path + '/' + i : String(i);
-            if (c.conditions) {
-              return '<div class="qb-group">' + groupHtml(c, p) + '</div>';
-            }
-            return rowHtml(c, p);
-          }).join('');
-          return '<div class="qb-header">' +
-            '<button class="btn btn-xs btn-ghost qb-logic-toggle" data-action="toggle-logic" data-path="' + path + '">' + logic + '</button>' +
-            '<div class="qb-actions">' +
-            '<button class="btn btn-xs btn-default" data-action="add-cond" data-path="' + path + '">+ 条件</button>' +
-            '<button class="btn btn-xs btn-ghost" data-action="del-group" data-path="' + path + '" aria-label="删除分组">' + iconHtml('close') + '</button>' +
-            '</div></div>' + children;
-        }
-        return (this.root.conditions || []).map(function(c, i) {
-          var p = String(i);
-          if (c.conditions) {
-            return '<div class="qb-group">' + groupHtml(c, p) + '</div>';
-          }
-          return rowHtml(c, p);
-        }).join('');
+      setRowType: function(row, v) {
+        row.type = v;
+        // 操作符集合随类型变：旧 op 不在新集合里会让 listbox 显示空标签；取值也一并清空。
+        row.op = (CONDITION_TYPES[v] || CONDITION_TYPES.filename).ops[0].v;
+        row.value = '';
+        row.tag = '';
+        row.num = '1';
+        row.unit = '1048576';
       },
 
       /* ── Query building ── */
       condFromRow: function(row) {
-        var vals = rowVals.get(row) || {};
         var cond = { type: row.type, op: row.op };
         switch (row.type) {
           case 'filename':
           case 'tag':
-            cond.value = (vals.value || '').trim();
+            cond.value = (row.value || '').trim();
             break;
           case 'tag_value':
-            cond.tag = (vals.tag || '').trim();
-            cond.value = (vals.value || '').trim();
+            cond.tag = (row.tag || '').trim();
+            cond.value = (row.value || '').trim();
             break;
           case 'size':
-            cond.value = (parseFloat(vals.num) || 0) * (parseInt(vals.unit) || 1);
+            /* 默认值与控件首屏一致：空数字视为 1，空单位视为 MB；0 是合法阈值。 */
+            var rawNum = row.num !== undefined && row.num !== '' ? row.num : '1';
+            var num = parseFloat(rawNum);
+            if (isNaN(num)) return null;
+            var unit = parseInt(row.unit || '1048576', 10) || 1048576;
+            cond.value = num * unit;
             break;
           case 'ext':
-            cond.value = (vals.value || '').split(',').map(function(s) { return s.trim(); }).filter(Boolean);
+            cond.value = (row.value || '').split(',').map(function(s) { return s.trim(); }).filter(Boolean);
             break;
           case 'date':
-            cond.value = vals.value || '';
+            cond.value = row.value || '';
             break;
         }
-        if (!cond.value || (Array.isArray(cond.value) && cond.value.length === 0)) return null;
+        if (row.type === 'tag_value' && !cond.tag) return null;
+        if (row.type !== 'size' && (!cond.value || (Array.isArray(cond.value) && cond.value.length === 0))) return null;
         return cond;
       },
 
@@ -429,37 +265,40 @@ document.addEventListener('alpine:init', function() {
       useHistory: function(h) {
         var query = h && h.query;
         if (!query) return;
-        var group = { logic: query.logic || 'and', conditions: [] };
-        (function fill(container, query) {
+        var group = { qbid: nextNodeId(), logic: query.logic || 'and', conditions: [] };
+        (function fill(container, query, depth) {
           (query.conditions || []).forEach(function(c) {
             if (c.conditions) {
-              var g = { logic: c.logic || 'and', conditions: [] };
+              /* 构建器只渲染两层（根 → 分组 → 行）：更深的分组上提到此处，
+                 行本身与各自的 logic 都不丢，只是少一层括号。 */
+              if (depth >= 1) { fill(container, c, depth); return; }
+              var g = { qbid: nextNodeId(), logic: c.logic || 'and', conditions: [] };
               container.conditions.push(g);
-              fill(g, c);
-            } else {
-              var row = { type: c.type, op: c.op };
-              container.conditions.push(row);
-              var vals = {};
-              switch (c.type) {
-                case 'filename':
-                case 'tag': vals.value = c.value || ''; break;
-                case 'tag_value': vals.tag = c.tag || ''; vals.value = c.value || ''; break;
-                case 'size':
-                  var bytes = typeof c.value === 'number' ? c.value : (parseFloat(c.value) || 0);
-                  var bestUnit = 1;
-                  for (var u = SIZE_UNITS.length - 1; u >= 0; u--) {
-                    if (bytes >= SIZE_UNITS[u].v && bytes % SIZE_UNITS[u].v === 0) { bestUnit = SIZE_UNITS[u].v; break; }
-                  }
-                  vals.num = String(bytes / bestUnit);
-                  vals.unit = String(bestUnit);
-                  break;
-                case 'ext': vals.value = Array.isArray(c.value) ? c.value.join(', ') : (c.value || ''); break;
-                case 'date': vals.value = c.value || ''; break;
-              }
-              rowVals.set(row, vals);
+              fill(g, c, depth + 1);
+              return;
             }
+            var row = newRow();
+            row.type = c.type;
+            row.op = c.op;
+            switch (c.type) {
+              case 'filename':
+              case 'tag': row.value = c.value || ''; break;
+              case 'tag_value': row.tag = c.tag || ''; row.value = c.value || ''; break;
+              case 'size':
+                var bytes = typeof c.value === 'number' ? c.value : (parseFloat(c.value) || 0);
+                var bestUnit = 1;
+                for (var u = SIZE_UNITS.length - 1; u >= 0; u--) {
+                  if (bytes >= SIZE_UNITS[u].v && bytes % SIZE_UNITS[u].v === 0) { bestUnit = SIZE_UNITS[u].v; break; }
+                }
+                row.num = String(bytes / bestUnit);
+                row.unit = String(bestUnit);
+                break;
+              case 'ext': row.value = Array.isArray(c.value) ? c.value.join(', ') : (c.value || ''); break;
+              case 'date': row.value = c.value || ''; break;
+            }
+            container.conditions.push(row);
           });
-        })(group, query);
+        })(group, query, 0);
         this.root = group;
         this.doSearch(1);
       }
@@ -470,12 +309,13 @@ document.addEventListener('alpine:init', function() {
 /* ── Summary text for history ── */
 function queryToSummary(query) {
   if (!query || !query.conditions || query.conditions.length === 0) return '';
-  function conditionsToSummary(conditions) {
+  function conditionsToSummary(group) {
     var parts = [];
+    var conditions = group.conditions || [];
     for (var i = 0; i < conditions.length; i++) {
       var c = conditions[i];
       if (c.conditions) {
-        parts.push('(' + conditionsToSummary(c.conditions) + ')');
+        parts.push('(' + conditionsToSummary(c) + ')');
       } else {
         var typeName = CONDITION_TYPES[c.type] ? CONDITION_TYPES[c.type].label : c.type;
         var opName = '';
@@ -483,13 +323,15 @@ function queryToSummary(query) {
         for (var j = 0; j < typeOps.length; j++) {
           if (typeOps[j].v === c.op) { opName = typeOps[j].l; break; }
         }
-        var val = c.value;
+        var val = c.type === 'tag_value'
+          ? ((c.tag || '') + (c.value ? '=' + c.value : ''))
+          : c.value;
         if (c.type === 'size' && typeof val === 'number') val = formatSize(val);
         if (Array.isArray(val)) val = val.join(',');
         parts.push(typeName + ':' + opName + ':' + val);
       }
     }
-    return parts.join(' AND ');
+    return parts.join(group.logic === 'or' ? ' OR ' : ' AND ');
   }
-  return conditionsToSummary(query.conditions);
+  return conditionsToSummary(query);
 }

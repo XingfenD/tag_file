@@ -1,15 +1,20 @@
 package search_test
 
 import (
-	"testing"
-
+	"errors"
+	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
-	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
-	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
+	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/service/search"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"gorm.io/gorm"
+	"testing"
 )
+
+func newSearchService(db *gorm.DB) *search.Service {
+	return app.New(db).Search
+}
 
 func setupSearchDB(t *testing.T) *search.Service {
 	t.Helper()
@@ -31,7 +36,7 @@ func setupSearchDB(t *testing.T) *search.Service {
 	must(t, db, &group)
 	must(t, db, &model.TagGroupTag{GroupID: group.GroupID, FileID: tagged.FileID, TagID: tag.TagID})
 
-	return search.NewService(repoTag.NewRepository(db), repoTagGroup.NewRepository(db), db)
+	return newSearchService(db)
 }
 
 func must(t *testing.T, db *gorm.DB, v any) {
@@ -224,12 +229,52 @@ func TestSearchByQueryPaged_TotalAndRows(t *testing.T) {
 	}
 }
 
+// A leaf op must belong to its own type's op set, and an explicitly empty
+// condition group is malformed rather than a leaf with a blank type. Size
+// operands may arrive as Go ints, not only as decoded JSON numbers.
+func TestValidateQuery_TypeOpMatrixAndEmptyGroup(t *testing.T) {
+	svc := setupSearchDB(t)
+
+	if _, err := svc.SearchByQuery(search.SearchQuery{
+		Logic: "and",
+		Conditions: []search.SearchCondition{
+			{Type: "tag", Op: "gt", Value: "x"},
+		},
+	}); err == nil {
+		t.Fatal("search {type:tag op:gt} = nil error, want the tag op whitelist to reject it")
+	}
+
+	if _, err := svc.SearchByQuery(search.SearchQuery{
+		Logic: "and",
+		Conditions: []search.SearchCondition{
+			{Logic: "and", Conditions: []search.SearchCondition{}},
+		},
+	}); err == nil {
+		t.Fatal("search with an empty condition group = nil error, want it rejected")
+	}
+
+	for _, value := range []any{int(15), int64(15)} {
+		got, err := svc.SearchByQuery(search.SearchQuery{
+			Logic: "and",
+			Conditions: []search.SearchCondition{
+				{Type: "size", Op: "gt", Value: value},
+			},
+		})
+		if err != nil {
+			t.Fatalf("search size gt %T: %v", value, err)
+		}
+		if paths := resultPaths(t, got); len(paths) != 1 || paths[0] != "b.jpg" {
+			t.Fatalf("size gt %T matched %v, want [b.jpg]", value, paths)
+		}
+	}
+}
+
 func TestSearchByQuery_EscapesLikeWildcards(t *testing.T) {
 	db := testdb.New(t)
 	must(t, db, &model.File{FilePath: "a_b.jpg", FileName: "a_b.jpg", FileSize: 10, FileType: "image/jpeg"})
 	must(t, db, &model.File{FilePath: "axb.jpg", FileName: "axb.jpg", FileSize: 10, FileType: "image/jpeg"})
 	must(t, db, &model.File{FilePath: "100%done.txt", FileName: "100%done.txt", FileSize: 10, FileType: "text/plain"})
-	svc := search.NewService(repoTag.NewRepository(db), repoTagGroup.NewRepository(db), db)
+	svc := newSearchService(db)
 
 	got, err := svc.SearchByQuery(search.SearchQuery{
 		Logic: "and",
@@ -255,5 +300,131 @@ func TestSearchByQuery_EscapesLikeWildcards(t *testing.T) {
 	}
 	if paths := resultPaths(t, got); len(paths) != 1 || paths[0] != "100%done.txt" {
 		t.Fatalf("percent search = %v, want [100%%done.txt]", paths)
+	}
+}
+
+func TestSearchByQuery_InvalidStructureIsInvalidError(t *testing.T) {
+	svc := setupSearchDB(t)
+
+	_, _, err := svc.SearchByQueryPaged(search.SearchQuery{Logic: "xor"}, 0, 10)
+	if !errors.Is(err, serr.Invalid) {
+		t.Fatalf("invalid logic = %v, want serr.Invalid", err)
+	}
+}
+
+// 数据库故障不是客户端错误：把仓储/服务层的查询失败统一裹成 serr.Invalid 会让
+// 真实故障在 WebUI 上变成 400。
+func TestSearchByQuery_InfraFailureIsNotInvalid(t *testing.T) {
+	db := testdb.New(t)
+	svc := newSearchService(db)
+	if err := db.Migrator().DropTable(&model.Tag{}); err != nil {
+		t.Fatalf("drop tags: %v", err)
+	}
+
+	_, _, err := svc.SearchByQueryPaged(search.SearchQuery{
+		Logic:      "and",
+		Conditions: []search.SearchCondition{{Type: "tag", Op: "has", Value: "猫"}},
+	}, 0, 10)
+	if err == nil {
+		t.Fatal("tags 表缺失时应返回错误")
+	}
+	if errors.Is(err, serr.Invalid) {
+		t.Fatalf("数据库故障被当成客户端错误: %v", err)
+	}
+}
+
+func filenameQuery(keyword string) search.SearchQuery {
+	return search.SearchQuery{Logic: "and", Conditions: []search.SearchCondition{
+		{Type: "filename", Op: "contains", Value: keyword},
+	}}
+}
+
+// TestSearchByQuery_FillsValMap pins the field the CLI search output reads:
+// each matched tag carries its applied values, not just its name.
+func TestSearchByQuery_FillsValMap(t *testing.T) {
+	db := testdb.New(t)
+	a := app.New(db)
+
+	file, err := repoFile.NewRepository(db).Create().SetPath("pics/cat.jpg").SetName("cat.jpg").Exec()
+	if err != nil {
+		t.Fatalf("create file: %v", err)
+	}
+	cat, err := a.Category.AddCategory("动物", "")
+	if err != nil {
+		t.Fatalf("AddCategory: %v", err)
+	}
+	tag, err := a.Tag.AddTagByCategoryID(cat.CategoryID, "猫", "", "")
+	if err != nil {
+		t.Fatalf("AddTagByCategoryID: %v", err)
+	}
+	if err := a.File.TagFile(file.FilePath, tag.TagID, "橘色"); err != nil {
+		t.Fatalf("TagFile: %v", err)
+	}
+
+	results, err := a.Search.SearchByQuery(filenameQuery("cat"))
+	if err != nil {
+		t.Fatalf("SearchByQuery: %v", err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("匹配 %d 个文件, want 1", len(results))
+	}
+	got := results[0].ValMap[tag.TagID]
+	if len(got) != 1 || got[0] != "橘色" {
+		t.Errorf("ValMap[%d] = %v, want [橘色]", tag.TagID, got)
+	}
+	if len(results[0].Tags) != 1 || results[0].Tags[0].TagID != tag.TagID {
+		t.Errorf("Tags = %+v, want 一条「猫」", results[0].Tags)
+	}
+}
+
+// TestSearchByQuery_KeepsValuesInDefaultGroup pins the isolation the listing
+// needs: a value belongs to a group, so a tag the default group left empty
+// must not borrow the value from another group.
+func TestSearchByQuery_KeepsValuesInDefaultGroup(t *testing.T) {
+	db := testdb.New(t)
+	a := app.New(db)
+
+	file, err := repoFile.NewRepository(db).Create().SetPath("pics/cat.jpg").SetName("cat.jpg").Exec()
+	if err != nil {
+		t.Fatalf("create file: %v", err)
+	}
+	cat, err := a.Category.AddCategory("动物", "")
+	if err != nil {
+		t.Fatalf("AddCategory: %v", err)
+	}
+	tag, err := a.Tag.AddTagByCategoryID(cat.CategoryID, "猫", "", "")
+	if err != nil {
+		t.Fatalf("AddTagByCategoryID: %v", err)
+	}
+	// The default group must exist: with no default group the batch lookup
+	// short-circuits before its SQL, and the test would not exercise the guard.
+	if err := a.File.TagFile(file.FilePath, tag.TagID, ""); err != nil {
+		t.Fatalf("TagFile (default group): %v", err)
+	}
+	group, err := a.File.CreateGroup(file.FilePath, "活动")
+	if err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	if err := a.File.TagFileToGroup(file.FilePath, tag.TagID, "蓝色", group.GroupID); err != nil {
+		t.Fatalf("TagFileToGroup: %v", err)
+	}
+
+	results, err := a.Search.SearchByQuery(filenameQuery("cat"))
+	if err != nil {
+		t.Fatalf("SearchByQuery: %v", err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("匹配 %d 个文件, want 1", len(results))
+	}
+	if got := results[0].ValMap[tag.TagID]; len(got) != 0 {
+		t.Errorf("默认组 ValMap[%d] = %v, want 空（非默认组的值不得串入）", tag.TagID, got)
+	}
+
+	_, _, valMap, err := a.File.GetFileInfo(file.FilePath)
+	if err != nil {
+		t.Fatalf("GetFileInfo: %v", err)
+	}
+	if values := valMap[tag.TagID]; len(values) != 0 {
+		t.Errorf("GetFileInfo ValMap[%d] = %v, want 空（非默认组的值不得串入）", tag.TagID, values)
 	}
 }

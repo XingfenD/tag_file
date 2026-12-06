@@ -18,6 +18,8 @@ type frameExtractor struct {
 	inner videoframe.Extractor
 }
 
+var _ FrameExtractor = (*frameExtractor)(nil)
+
 // NewFFmpegExtractor returns the frame extractor the recognition pipeline uses
 // for video files. ffmpeg is an external dependency: when it is missing Extract
 // says so instead of pretending the video had no frames.
@@ -25,9 +27,9 @@ func NewFFmpegExtractor() FrameExtractor {
 	return &frameExtractor{inner: videoframe.NewFFmpegExtractor()}
 }
 
-// Extract pulls candidate frames out of one video and transfers ownership of
-// the scratch directory to the returned ExtractedFrames.
-func (e *frameExtractor) Extract(ctx context.Context, videoPath string, intervalSeconds float64, maxFrames int) (*ExtractedFrames, error) {
+// Extract pulls candidate frames out of one video; ownership of the scratch
+// directory rides on the returned videoframe result.
+func (e *frameExtractor) Extract(ctx context.Context, videoPath string, intervalSeconds float64, maxFrames int) (*videoframe.ExtractedFrames, error) {
 	// Kept apart from the context handed to the extractor: that one gains the
 	// extractor's own deadline, and only the caller's error may be blamed on
 	// the caller's limit.
@@ -44,11 +46,11 @@ func (e *frameExtractor) Extract(ctx context.Context, videoPath string, interval
 	if err != nil {
 		return nil, wrapExtractError(callerCtx, err)
 	}
-	return &ExtractedFrames{Paths: extracted.Paths, dir: extracted.Dir()}, nil
+	return extracted, nil
 }
 
-// wrapExtractError turns pkg/videoframe's neutral failures into the Chinese
-// text the pipeline has always shown, keeping the original error reachable so
+// wrapExtractError maps pkg/videoframe's neutral failures to the Chinese
+// wording the pipeline shows, keeping the original error reachable so
 // errors.Is can still tell a deadline or a cancellation apart.
 func wrapExtractError(callerCtx context.Context, err error) error {
 	if callerErr := callerCtx.Err(); errors.Is(callerErr, context.DeadlineExceeded) {

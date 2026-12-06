@@ -1,7 +1,6 @@
 {{define "content"}}
 <div class="detail-layout split-layout workbench-layout" x-data="tagPage()">
     <div class="page-header page-header--rail"><h2 class="page-title">标签管理</h2></div>
-    <!-- Left: Category Filter Sidebar -->
     <aside class="panel dir-sidebar">
         <div class="dir-header">
             <h4>
@@ -24,9 +23,7 @@
     <div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
          title="拖动调节分类栏宽度，双击恢复默认"></div>
 
-    <!-- Right: Content Area -->
     <div class="panel tag-content-panel split-main">
-        <!-- Controls -->
         <div class="flex-between mb-md">
             <div class="segmented" id="view-toggle">
                 <button id="view-tree-btn" :class="{active: view === 'tree'}" @click="switchView('tree')">树形</button>
@@ -36,7 +33,7 @@
                 <button @click="collapseAll()">全部折叠</button>
                 <button @click="expandAll()">全部展开</button>
             </div>
-            {{template "searchForm" (dict "FormId" "tag-search-form" "Global" 1 "Placeholder" "搜索标签..." "ClearExpr" "query" "ClearId" "clear-search-btn")}}
+            {{template "searchForm" (dict "FormId" "tag-search-form" "Placeholder" "搜索标签..." "ClearExpr" "query" "ClearId" "clear-search-btn")}}
         </div>
 
         <!-- Drop zones (fixed above the scrolling list) -->
@@ -49,17 +46,14 @@
             </div>
         </div>
 
-        <!-- Content -->
         <div id="tag-list-wrap">
             {{template "empty" (dict "Text" "加载中..." "Icon" "tag" "Show" "loading")}}
             {{template "empty" (dict "TextExpr" "error" "Show" "!loading && error")}}
             {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Show" "!loading && !error && view === 'tree' && tree.length === 0")}}
             {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Show" "!loading && !error && view === 'flat' && flatItems.length === 0")}}
 
-            <!-- Tree View -->
             <ul class="tree-root" x-show="!loading && !error && view === 'tree'" x-html="treeHtml()"></ul>
 
-            <!-- Flat View -->
             <template x-if="!loading && !error && view === 'flat'">
                 <div>
                     <div class="table-wrap">
@@ -69,13 +63,13 @@
                             </tr></thead>
                             <tbody>
                                 <template x-for="item in flatItems" :key="'f' + item.id">
-                                    <tr :id="'tag-' + item.id">
+                                    <tr>
                                         <td class="col-id" data-label="ID" x-text="item.id"></td>
-                                        <td class="tag-name fw-500" data-label="标签名" x-text="item.name"></td>
+                                        <td class="fw-500" data-label="标签名" x-text="item.name"></td>
                                         <td data-label="所属分类" x-text="catName(item.cid)"></td>
-                                        <td class="tag-parent text-muted" data-label="父标签" x-text="parentOf(item) || '—'"></td>
-                                        <td class="tag-values" data-label="预设值">
-                                            <template x-for="v in valuesOf(item.name)" :key="'v' + v.id">
+                                        <td class="text-muted" data-label="父标签" x-text="parentOf(item) || '—'"></td>
+                                        <td data-label="预设值">
+                                            <template x-for="v in valuesOf(item.id)" :key="'v' + v.id">
                                                 <span class="tag tag-clickable" title="点击删除"
                                                       @click="removeTagValue(item.name, v.value)">
                                                     <span x-text="v.value"></span> <span class="tag-remove">{{template "icon" (dict "Name" "close")}}</span>
@@ -83,10 +77,10 @@
                                             </template>
                                             <a href="#" class="btn btn-ghost btn-xs ml-hair" @click.prevent="addTagValueModal(item.name)">+</a>
                                         </td>
-                                        <td class="tag-desc" data-label="描述">{{template "inlineEditCell" (dict "Value" "item.desc || ''" "OnSave" "(v) => saveTagDescription(item, v)" "Placeholder" "添加描述")}}</td>
+                                        <td data-label="描述">{{template "inlineEditCell" (dict "Value" "item.desc || ''" "OnSave" "(v) => saveTagDescription(item, v)" "Placeholder" "添加描述")}}</td>
                                         <td data-label="操作"><span class="col-actions-inner">
-                                            <button type="button" class="decision-btn decision-btn--neutral decision-btn--sm" @click="editFlatTag(item)">编辑</button>
-                                            <button type="button" class="decision-btn decision-btn--danger decision-btn--sm" @click="deleteTag(item.id, item.name)">删除</button>
+                                            <button type="button" class="btn btn-default btn-xs" @click="editFlatTag(item)">编辑</button>
+                                            <button type="button" class="btn btn-danger btn-xs" @click="deleteTag(item.id, item.name)">删除</button>
                                         </span></td>
                                     </tr>
                                 </template>
@@ -105,10 +99,10 @@
                     <label>标签名</label>
                     <input name="tag_name" x-model="addName" required placeholder="例如: 作者" class="input-w-sm">
                 </div>
-                {{template "tagSearchField" (dict "DataExpr" "tags: () => parentTagChoices(), value: () => addParent" "OnPicked" "addParent = $event.detail.name" "Label" "父标签（可选）" "InputName" "parent_tag_name" "InputId" "parent_tag_select" "Placeholder" "搜索..." "Width" "140px" "OnInput" "render; addParent = $event.target.value" "DropdownId" "parent-tag-dropdown" "KeyPrefix" "pt")}}
+                {{template "tagSearchField" (dict "DataExpr" "tags: () => parentTagChoices(), value: () => addParent, reset: () => addParentReset" "OnPicked" "addParent = $event.detail.name" "Label" "父标签（可选）" "InputName" "parent_tag_name" "InputId" "parent_tag_select" "Placeholder" "搜索..." "Width" "140px" "OnInput" "render(); addParent = $event.target.value" "DropdownId" "parent-tag-dropdown" "KeyPrefix" "pt")}}
                 <div class="form-group">
                     <label>分类</label>
-                    {{template "selectMenuField" (dict "DataExpr" "options: () => [{value:'',label:'选择分类'}].concat(categories.map(c => ({value: String(c.id), label: c.name}))), value: () => addCategoryID, onChange: v => addCategoryID = v" "OnChange" "addParent = ''" "Class" "input-w-sm" "Id" "add-category" "Required" true "KeyExpr" "'ac' + o.value")}}
+                    {{template "selectMenuField" (dict "DataExpr" "options: () => [{value:'',label:'选择分类'}].concat(categories.map(c => ({value: String(c.id), label: c.name}))), value: () => addCategoryID, onChange: v => addCategoryID = v" "OnChange" "addParent = ''; addParentReset++" "Class" "input-w-sm" "Id" "add-category" "Required" true "KeyExpr" "'ac' + o.value")}}
                 </div>
                 <div class="form-group">
                     <label>描述</label>

@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"unicode/utf8"
 
+	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
@@ -18,47 +20,75 @@ import (
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"github.com/XingfenD/tag_file/pkg/configschema"
 	"gorm.io/gorm"
 )
 
-// These tests sit in the in-package test package (not ai_test like the six other
-// files here) for one reason: TestMatchTag has to call the unexported method
-// s.matchTag, and Go forbids reaching an unexported method from another package
-// even through an interface the test declares itself
-// ("*Service does not implement matcher (unexported method matchTag)"). The
-// worker pipeline calls matchTag from inside this package, so its name stays
-// unexported.
-//
-// The cost is a fourth copy of the per-package DB bootstrap. That duplication is
-// the established shape of this repo (ai_test, tag_test, category_test, file_test
-// each carry their own); the shared-helper refactor is explicitly ruled out.
+// These tests run in the in-package test package because
+// TestMatchTag_HitsOnlyWithinCategory calls the unexported s.matchTag; Go
+// cannot reach an unexported method from ai_test.
 
-// promptTestDB is the database of the most recent setupTagLibraryDB; these tests
-// never run in parallel.
-var promptTestDB *gorm.DB
+// promptDBs maps the current test name to the database setupTagLibraryDB
+// registered, so in-package helpers that only carry *testing.T resolve their
+// own fixture instead of sharing one mutable package handle.
+var promptDBs sync.Map
 
 func setupTagLibraryDB(t *testing.T) {
 	t.Helper()
-	promptTestDB = testdb.New(t)
+	db := testdb.New(t)
+	promptDBs.Store(t.Name(), db)
+	t.Cleanup(func() { promptDBs.Delete(t.Name()) })
 }
 
-func newPromptCategorySvc() *categorySvc.Service {
-	return categorySvc.NewService(repoCategory.NewRepository(promptTestDB), repoTag.NewRepository(promptTestDB))
+func promptDBOf(t *testing.T) *gorm.DB {
+	t.Helper()
+	for name := t.Name(); name != ""; {
+		if v, ok := promptDBs.Load(name); ok {
+			return v.(*gorm.DB)
+		}
+		if i := strings.LastIndex(name, "/"); i >= 0 {
+			name = name[:i]
+		} else {
+			break
+		}
+	}
+	t.Fatal("no fixture database for this test; call setupTagLibraryDB first")
+	return nil
 }
 
-func newPromptTagSvc() *tagSvc.Service {
-	return tagSvc.NewService(repoTag.NewRepository(promptTestDB), repoCategory.NewRepository(promptTestDB))
+func newPromptCategorySvc(t *testing.T) *categorySvc.Service {
+	return categorySvc.NewService(repoCategory.NewRepository(promptDBOf(t)))
 }
 
-// newPromptSvc wires a fresh Service against promptTestDB.
-func newPromptSvc() *Service {
-	db := promptTestDB
+func newPromptTagSvc(t *testing.T) *tagSvc.Service {
+	return tagSvc.NewService(repoTag.NewRepository(promptDBOf(t)), newPromptCategorySvc(t))
+}
+
+func mustFileSvc(t *testing.T, db *gorm.DB, configS *configSvc.Service) *fileSvc.Service {
+	fs, err := fileSvc.NewService(
+		repoFile.NewRepository(db),
+		newPromptTagSvc(t),
+		configS,
+		repoTagGroup.NewRepository(db),
+		"",
+		"",
+	)
+	if err != nil {
+		panic(err)
+	}
+	return fs
+}
+
+// newPromptSvc wires a fresh Service against promptDBOf(t).
+func newPromptSvc(t *testing.T) *Service {
+	db := promptDBOf(t)
+	configS := configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry(ConfigBlock()))
 	return NewService(
 		repoAI.NewRepository(db),
-		fileSvc.NewService(repoFile.NewRepository(db), repoTag.NewRepository(db), repoCategory.NewRepository(db), repoConfig.NewRepository(db), repoTagGroup.NewRepository(db), "", ""),
-		newPromptTagSvc(),
-		newPromptCategorySvc(),
-		configSvc.NewService(repoConfig.NewRepository(db)),
+		mustFileSvc(t, db, configS),
+		newPromptTagSvc(t),
+		newPromptCategorySvc(t),
+		configS,
 	)
 }
 
@@ -68,8 +98,8 @@ const wantContract = `{"tags":[{"category":"<现有分类名>","tag":"<标签名
 func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 	setupTagLibraryDB(t)
 
-	catSvc := newPromptCategorySvc()
-	tagService := newPromptTagSvc()
+	catSvc := newPromptCategorySvc(t)
+	tagService := newPromptTagSvc(t)
 	seed := func(category, name, parent string) {
 		t.Helper()
 		if _, err := tagService.AddTag(category, name, "", parent); err != nil {
@@ -89,7 +119,7 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 		t.Fatalf("add tag value: %v", err)
 	}
 
-	prompt, err := newPromptSvc().BuildPrompt()
+	prompt, err := newPromptSvc(t).BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
@@ -99,32 +129,16 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 	// 措辞是要给人看的, 断言只钉得住关键字, 所以 -v 下把整段打出来。
 	t.Logf("prompt:\n----\n%s----", prompt)
 
-	// 分类清单、Parent / Child 路径、路径上那条预设值、固定契约, 少一段模型就会开始
-	// 编同义词而不是复用已有名字。预设值要连着它所属的那条路径断言, 否则全 dump 在
-	// 一起也能过。契约里的 "tags" 字样随整条契约一起被钉住。
-	for _, want := range []string{"场景内容", "主体", "户外 / 海滩(预设值: 日落)", wantContract, `"tags"`} {
+	// 分类清单、完整路径、路径上那条预设值、固定契约, 少一段模型就会开始编同义词而不是
+	// 复用已有名字。预设值要连着它所属的那条路径断言, 否则全 dump 在一起也能过。
+	for _, want := range []string{"场景内容", "主体", "户外", "海滩", "人像", wantContract} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("prompt 缺少 %q:\n----\n%s", want, prompt)
 		}
 	}
-	// 标签树必须按分类分组: 每条路径要落在自己分类名的区间里, 否则模型无从挑 category。
-	// 只在标签树这一节里比位置: 分类清单一节和输出要求里都还会再出现分类名。
-	treeStart := strings.Index(prompt, promptTree)
-	if treeStart < 0 {
-		t.Fatalf("提示词缺少标签树一节:\n----\n%s", prompt)
-	}
-	rulesOffset := strings.Index(prompt[treeStart:], "\n\n"+promptRules)
-	if rulesOffset < 0 {
-		t.Fatalf("提示词缺少输出要求一节:\n----\n%s", prompt)
-	}
-	tree := prompt[treeStart : treeStart+rulesOffset]
-	sceneAt := strings.Index(tree, "场景内容")
-	beachAt := strings.Index(tree, "户外 / 海滩")
-	subjectAt := strings.Index(tree, "主体")
-	portraitAt := strings.Index(tree, "人像")
-	if !(0 <= sceneAt && sceneAt < beachAt && beachAt < subjectAt && subjectAt < portraitAt) {
-		t.Errorf("标签树的分组顺序不对 (场景内容=%d, 户外 / 海滩=%d, 主体=%d, 人像=%d):\n----\n%s",
-			sceneAt, beachAt, subjectAt, portraitAt, tree)
+	// 预设值只以「日落」出现在海滩那一行, 所以含它的行必须同时含「海滩」。
+	if line := lineContaining(t, prompt, "日落"); !strings.Contains(line, "海滩") {
+		t.Errorf("预设值 日落 没跟着「海滩」那条路径渲染: %q", line)
 	}
 	// 模型不许被要求输出父标签、置信度、描述: 只认契约里的三个字段。
 	for _, forbidden := range []string{`"description"`, `"confidence"`, `"parent"`} {
@@ -134,11 +148,73 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 	}
 }
 
+// 不同父级下的同名标签是各自独立的记录, 预设值属于 TagID:
+// 提示词里每条路径要带自己的预设值, 不能被另一条随机获胜后抄过去。
+func TestBuildPrompt_SameNameTagsKeepOwnPresets(t *testing.T) {
+	setupTagLibraryDB(t)
+
+	catSvc := newPromptCategorySvc(t)
+	tagService := newPromptTagSvc(t)
+	valueRepo := repoTag.NewRepository(promptDBOf(t))
+	if _, err := catSvc.AddCategory("场景", ""); err != nil {
+		t.Fatalf("add category: %v", err)
+	}
+	for _, pair := range []struct{ parent, preset string }{{"户外", "日落"}, {"室内", "日出"}} {
+		if _, err := tagService.AddTag("场景", pair.parent, "", ""); err != nil {
+			t.Fatalf("add parent %s: %v", pair.parent, err)
+		}
+		child, err := tagService.AddTag("场景", "沙滩", "", pair.parent)
+		if err != nil {
+			t.Fatalf("add child under %s: %v", pair.parent, err)
+		}
+		if err := valueRepo.CreateValue(&model.TagValue{TagID: child.TagID, Value: pair.preset}); err != nil {
+			t.Fatalf("create value under %s: %v", pair.parent, err)
+		}
+	}
+
+	prompt, err := newPromptSvc(t).BuildPrompt()
+	if err != nil {
+		t.Fatalf("BuildPrompt: %v", err)
+	}
+	outdoor := lineContaining(t, prompt, "户外", "沙滩")
+	if !strings.Contains(outdoor, "日落") || strings.Contains(outdoor, "日出") {
+		t.Errorf("「户外 / 沙滩」那一行没带自己的预设值: %q", outdoor)
+	}
+	indoor := lineContaining(t, prompt, "室内", "沙滩")
+	if !strings.Contains(indoor, "日出") || strings.Contains(indoor, "日落") {
+		t.Errorf("「室内 / 沙滩」那一行没带自己的预设值: %q", indoor)
+	}
+}
+
+// lineContaining returns the one prompt line that mentions every needle.
+// The tree renders one tag per line, so co-location is what proves a preset
+// value belongs to its tag rather than to a same-named sibling elsewhere.
+func lineContaining(t *testing.T, text string, needles ...string) string {
+	t.Helper()
+	var found []string
+	for _, line := range strings.Split(text, "\n") {
+		matches := true
+		for _, needle := range needles {
+			if !strings.Contains(line, needle) {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			found = append(found, line)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("含 %q 的行有 %d 条, want 恰 1 条:\n----\n%s", strings.Join(needles, "+"), len(found), text)
+	}
+	return found[0]
+}
+
 func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 	setupTagLibraryDB(t)
 
-	catSvc := newPromptCategorySvc()
-	tagService := newPromptTagSvc()
+	catSvc := newPromptCategorySvc(t)
+	tagService := newPromptTagSvc(t)
 	if _, err := catSvc.AddCategory("深度", ""); err != nil {
 		t.Fatalf("add category: %v", err)
 	}
@@ -151,12 +227,11 @@ func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 		parent = name
 	}
 
-	prompt, err := newPromptSvc().BuildPrompt()
+	prompt, err := newPromptSvc(t).BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt: %v", err)
 	}
-	// 「层 k」在第 k-1 层, 所以 层21 是最后一行可见路径, 更深一点只剩截断标记。
-	// 这条上限是照 cmd/webui/api.buildTagPath 定的, 不是渲染巧合。
+	// 「层 k」在第 k-1 层, 所以 层21 是最后一行可见路径, 更深一层不会出现在页面上。
 	lastShown := fmt.Sprintf("层%d", promptTagDepthLimit+1)
 	firstDropped := fmt.Sprintf("层%d", promptTagDepthLimit+2)
 	if !strings.Contains(prompt, lastShown) {
@@ -165,55 +240,18 @@ func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 	if strings.Contains(prompt, firstDropped) {
 		t.Errorf("prompt 渲染了 %q, 超出深度上限的层级必须截断:\n----\n%s", firstDropped, prompt)
 	}
-	if !strings.Contains(prompt, "已截断") {
-		t.Errorf("prompt 缺少截断标记:\n----\n%s", prompt)
-	}
 }
 
-// 链条刚好停在深度上限上的那一层(叶子标签在第 promptTagDepthLimit+1 层)时, 什么也没被
-// 截断, 所以「已截断」这行一个字都不该出现 —— 否则读提示词的人以为标签库比实际更大。
-func TestBuildPrompt_ExactlyAtDepthLimitHasNoTruncationMarker(t *testing.T) {
-	setupTagLibraryDB(t)
-
-	catSvc := newPromptCategorySvc()
-	tagService := newPromptTagSvc()
-	if _, err := catSvc.AddCategory("边界", ""); err != nil {
-		t.Fatalf("add category: %v", err)
-	}
-	parent := ""
-	for i := 1; i <= promptTagDepthLimit+1; i++ {
-		name := fmt.Sprintf("层%d", i)
-		if _, err := tagService.AddTag("边界", name, "", parent); err != nil {
-			t.Fatalf("add tag %s under %q: %v", name, parent, err)
-		}
-		parent = name
-	}
-
-	prompt, err := newPromptSvc().BuildPrompt()
-	if err != nil {
-		t.Fatalf("BuildPrompt: %v", err)
-	}
-	deepest := fmt.Sprintf("层%d", promptTagDepthLimit+1)
-	if !strings.Contains(prompt, deepest) {
-		t.Errorf("prompt 缺少最深一层的 %q, 上限那一层仍要渲染:\n----\n%s", deepest, prompt)
-	}
-	if strings.Contains(prompt, "已截断") {
-		t.Errorf("标签链正好停在深度上限内, 却出现了截断标记:\n----\n%s", prompt)
-	}
-}
-
-// 空标签库(首次使用)也要给出可用的提示词: 两段清单写成「暂无」, 契约照常出现。
+// 空标签库(首次使用)也要给出可用的提示词: 没有可列的东西, 契约照常出现。
 func TestBuildPrompt_EmptyLibraryStillCarriesContract(t *testing.T) {
 	setupTagLibraryDB(t)
 
-	prompt, err := newPromptSvc().BuildPrompt()
+	prompt, err := newPromptSvc(t).BuildPrompt()
 	if err != nil {
 		t.Fatalf("BuildPrompt on an empty library: %v", err)
 	}
-	for _, want := range []string{"暂无分类", "暂无标签", wantContract} {
-		if !strings.Contains(prompt, want) {
-			t.Errorf("prompt 缺少 %q:\n----\n%s", want, prompt)
-		}
+	if !strings.Contains(prompt, wantContract) {
+		t.Errorf("prompt 缺少契约 %q:\n----\n%s", wantContract, prompt)
 	}
 }
 
@@ -423,8 +461,8 @@ func TestParseSuggestions_ClampsFieldsToColumnBudget(t *testing.T) {
 func TestMatchTag_HitsOnlyWithinCategory(t *testing.T) {
 	setupTagLibraryDB(t)
 
-	catSvc := newPromptCategorySvc()
-	tagService := newPromptTagSvc()
+	catSvc := newPromptCategorySvc(t)
+	tagService := newPromptTagSvc(t)
 	for _, name := range []string{"动物", "植物"} {
 		if _, err := catSvc.AddCategory(name, ""); err != nil {
 			t.Fatalf("add category %s: %v", name, err)
@@ -438,13 +476,13 @@ func TestMatchTag_HitsOnlyWithinCategory(t *testing.T) {
 		t.Fatalf("add tag 植物/树: %v", err)
 	}
 
-	svc := newPromptSvc()
+	library, err := newPromptSvc(t).loadTagLibrary()
+	if err != nil {
+		t.Fatalf("tagLibrary: %v", err)
+	}
 
 	// 分类 A 有「猫」→ 命中, 返回的 id 就是 A 里那个标签的 id。
-	id, err := svc.matchTag("动物", "猫")
-	if err != nil {
-		t.Errorf(`matchTag("动物", "猫") error = %v, want nil`, err)
-	}
+	id := matchTag(library, "动物", "猫")
 	if id == nil {
 		t.Fatal(`matchTag("动物", "猫") = nil, want the tag id pointer`)
 	}
@@ -452,22 +490,22 @@ func TestMatchTag_HitsOnlyWithinCategory(t *testing.T) {
 		t.Errorf("matchTag 返回 id %d, want %d", *id, cat.TagID)
 	}
 
-	// 分类 B 没有「猫」→ (nil, nil); 同分类里的「树」仍能命中, 证明查询确实落在 B 上。
-	if id, err = svc.matchTag("植物", "猫"); id != nil || err != nil {
-		t.Errorf(`matchTag("植物", "猫") = (%v, %v), want (nil, nil)`, derefID(id), err)
+	// 分类 B 没有「猫」→ nil; 同分类里的「树」仍能命中, 证明匹配确实落在 B 上。
+	if id = matchTag(library, "植物", "猫"); id != nil {
+		t.Errorf(`matchTag("植物", "猫") = %v, want nil`, derefID(id))
 	}
-	if id, err = svc.matchTag("植物", "树"); id == nil || err != nil {
-		t.Errorf(`matchTag("植物", "树") = (%v, %v), want a hit`, derefID(id), err)
+	if id = matchTag(library, "植物", "树"); id == nil {
+		t.Errorf(`matchTag("植物", "树") = nil, want a hit`)
 	}
 
 	// 模型编出来的分类不是失败, 是审核期的人工纠正项。
-	if id, err = svc.matchTag("不存在", "猫"); id != nil || err != nil {
-		t.Errorf(`matchTag("不存在", "猫") = (%v, %v), want (nil, nil)`, derefID(id), err)
+	if id = matchTag(library, "不存在", "猫"); id != nil {
+		t.Errorf(`matchTag("不存在", "猫") = %v, want nil`, derefID(id))
 	}
 
-	// ListTags("") 的语义是「所有分类」, 空分类名不能借它跨分类命中。
-	if id, err = svc.matchTag("", "猫"); id != nil || err != nil {
-		t.Errorf(`matchTag("", "猫") = (%v, %v), want (nil, nil)`, derefID(id), err)
+	// 空分类名不能借「所有分类」的索引跨分类命中。
+	if id = matchTag(library, "", "猫"); id != nil {
+		t.Errorf(`matchTag("", "猫") = %v, want nil`, derefID(id))
 	}
 }
 

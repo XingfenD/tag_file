@@ -2,6 +2,163 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.5.0] - 2026-12-07
+
+### Changed / 变更
+
+- Settings() builds both pipeline stages from a shared stageKeys table and one enumSetting instead of two copy-pasted blocks, ai.MediaExts exports the recognition extension tables derived from the maps IsMediaFile gates on, and the per-stage error prefix in checkEndpoint is gone (vision wording unchanged).
+- Settings() 以共享 stageKeys 表与单一 enumSetting 构建两段配置，取代两份复制粘贴；MediaExts 导出与 IsMediaFile 同源的可识别扩展名表；checkEndpoint 的端点前缀机制移除，识图端报错文案原样。
+
+## [1.4.0] - 2026-12-05
+
+### Removed / 移除
+
+- The startup ai_frame_interval migration chain is deleted (external ledger readers, config decimal→fixed-point rewriter, Boot's ledgerPath); upgraded databases without a data_migrations marker may see the value converted twice and need ai_frame_interval checked by hand.
+- 删除启动期 ai_frame_interval 迁移链路（外部 ledger 读取、config 小数→定点重写、Boot 的 ledgerPath 形参）；缺 data_migrations 标记的历史升级库可能被二次换算，需手动核对 ai_frame_interval。
+
+## [1.3.0] - 2026-12-05
+
+### Changed / 变更
+
+- Approving a suggestion files the tag through one ON CONFLICT DO NOTHING insert (the unique group/tag/value index absorbs repeats), replacing the pre-check SELECT plus path re-lookup, so a single approve drops from 13 statements to about 6; TagCnt only moves when a row actually lands.
+- 审批入库改为一条 ON CONFLICT DO NOTHING 插入（组/标签/值唯一索引吸收重复），取代预检 SELECT 与按路径重查，单条审批从 13 条 SQL 降到约 6 条；TagCnt 只在真正落行时累加。
+
+## [1.2.0] - 2026-12-04
+
+### Changed / 变更
+
+- Rename now shares the upload's bare-filename rule, so backslash- or NUL-containing names are rejected on every platform, and workspace containment has a single relInside check; the file service's repeated path/group lookup boilerplate collapses into mustFile/ownedGroup helpers.
+- 重命名与上传共用同一套“纯文件名”校验，含反斜杠或 NUL 的名字在任何平台都被拒绝；工作区越界判定收敛为单一 relInside；文件服务中重复的路径查档/组归属样板收进 mustFile/ownedGroup 助手。
+
+## [1.1.1] - 2026-12-04
+
+### Changed / 变更
+
+- Enqueue skip entries and batch review failures gain a stable machine-readable `code` alongside their human wording, and the tests assert the code instead of Chinese message substrings.
+- 入队跳过项与批量审核失败项在人类可读文案之外新增稳定的机器可读 `code`，测试改为断言该 code 而非中文消息子串。
+
+## [1.1.0] - 2026-12-04
+
+### Changed / 变更
+
+- Shared repository helpers (`repo.Page`/`repo.Update`/`repo.EscapeLike`), `FileWithTags` converged into the search service with applied tag values, worker wake-ups moved onto `pkg/eventbus`, the workspace root is resolved inside `NewService`, `ExtractOptions` shrank to the knobs callers set, and duplicated tag-write and unique-race paths were unified.
+- 仓储层共享 `repo.Page`/`repo.Update`/`repo.EscapeLike`；`FileWithTags` 收敛到搜索服务并带上标签值；worker 唤醒改用 `pkg/eventbus`；工作区根改由 `NewService` 解析；`ExtractOptions` 收缩为调用方实际设置的旋钮；重复的打标写入与唯一约束竞态处理合并。
+
+### Fixed / 修复
+
+- Tag-group duplicate checks and the recursive diff walk no longer swallow errors: a failed lookup aborts the write, and directories the walk cannot enter are reported in the diff result.
+- 标签组重名检查与递归 diff 扫描不再吞掉错误：查询失败即中止写入，无法进入的目录会计入 diff 结果。
+
+## [1.0.9] - 2026-12-04
+
+### Removed / 删除
+
+- Dropped unreachable code paths: task listing `ByFileID`, `Tag.Parent`/`Tag.Children` GORM associations, `DefaultGroupPair.GroupName`, the never-set `vlm` HTTP client, the exported `Registry.RegisterBlock` (and its mutex, since registries are built once), and the unused `ai.Service.ListSuggestions`.
+- 删除不可达代码：任务列表 `ByFileID`、`Tag.Parent`/`Tag.Children` GORM 关联、`DefaultGroupPair.GroupName`、从未被赋值的 `vlm` HTTP 客户端、导出的 `Registry.RegisterBlock`（注册表只在装配期构建，连带去锁），以及无调用方的 `ai.Service.ListSuggestions`。
+
+### Changed / 变更
+
+- Fixture schema blocks now reach a registry through `app.WithSchemaBlocks` at construction, `UpdateTag` drops its no-op name re-check, and the CLI drops the dead `isLast` parameter and post-exit return.
+- 测试夹具配置块改为经 `app.WithSchemaBlocks` 在装配期注入，`UpdateTag` 去掉空操作的重复名检查，CLI 移除无用的 `isLast` 参数与退出后的死返回值。
+
+## [1.0.8] - 2026-12-04
+
+### Fixed / 修复
+
+- `ListTagValuesBatch` keys preset values by tag id so same-named nested tags no longer overwrite each other in the AI prompt, and `ListTagValues` reports an ambiguous-name error instead of silently picking one tag.
+- `ListTagValuesBatch` 改为按标签 ID 归组预设值，不同父级下的同名标签不再在 AI 提示词里互相覆盖；`ListTagValues` 遇同名多标签改为报歧义错误，不再静默任选一个。
+
+## [1.0.7] - 2026-12-04
+
+### Fixed / 修复
+
+- The test scripted client reads its fallback under the lock, decimal migration rejects values that overflow after scaling, approval re-reads the suggestion inside its transaction, and a claim records its live marker under one lock.
+- 测试用脚本化 client 在锁内读取默认答案，小数迁移拒绝缩放后溢出的值，审核在事务内重读建议，任务认领与在飞标记同锁写入。
+
+## [1.0.6] - 2026-12-04
+
+### Changed / 变更
+
+- In-flight task lookup filters in SQL instead of loading the file's history, one-of rules render from their options without a JSON round-trip, and unused suggestion/task filters and the VLM version option are gone.
+- 在飞任务查询改为 SQL 过滤而非加载整段历史，枚举规则直接从 options 渲染不再 JSON 往返，删除无调用的建议/任务过滤与 VLM 版本选项。
+
+## [1.0.5] - 2026-12-04
+
+### Changed / 变更
+
+- Comments in the AI pipeline, storage and VLM packages state the current contracts, the AI tests share one scripted client instead of four overlapping fakes, SQL-shape and verbatim-copy assertions are gone, `ResolveTagID` reports `serr` kinds, the `AddGroup` alias is gone, and the AI tests assert typed errors instead of Chinese message substrings.
+- AI 管线、存储与 VLM 包的注释改为描述当前契约，AI 测试合并为单一脚本化 client，删除 SQL 形态与逐字文案断言，`ResolveTagID` 返回 `serr` 类型，删除 `AddGroup` 别名，AI 测试改用类型化错误断言。
+
+## [1.0.4] - 2026-12-04
+
+### Changed / 变更
+
+- Unused config, file and tag repository operations are gone, the scan-exclude loader dropped its always-nil error, and the tiny-image hash and description-preservation tests now fail when the guard they name is removed.
+- 删除无调用的配置/文件/标签仓储操作，扫描排除项加载去掉永远为 nil 的 error，极小图哈希与描述保留测试在移除对应防护时会真正失败。
+
+## [1.0.3] - 2026-12-04
+
+### Fixed / 修复
+
+- The MIME repair also rewrites NULL file types, the decimal migration and ffprobe reject non-finite numbers, tag descendants dedupe overlapping roots, URL validation requires a hostname, suggestion review writes are conditional on the pending state, force-enqueue/finalize/retry share one clear-and-create transaction, a refine rerun derives a missing frame count from its stored raws, and import no longer loops on stat errors or deletes an open file.
+- MIME 修复同时重写 NULL 文件类型，小数迁移与 ffprobe 拒绝非有限数，标签后代对重叠根去重，URL 校验要求主机名，建议审核写入带 pending 条件，强制入队/收尾/重试共用同一事务，重新整理按原文行数补齐缺失帧数，导入不再因 stat 错误死循环，也不再删除仍打开的文件。
+
+## [1.0.2] - 2026-12-04
+
+### Fixed / 修复
+
+- Tag values attached to a file stay inside its selected group, the restart sweep cannot fail a task another start already claimed, and a claim lost to a concurrent delete re-selects instead of idling the queue.
+- 文件标签值按所属分组隔离，重启清扫不会误杀另一次启动已认领的任务，删除抢走候选行时重新认领而不是让队列休眠。
+
+## [1.0.1] - 2026-12-04
+
+### Changed / 变更
+
+- The post-audit cleanup removes unused service/repository API and test-only scaffolding, derives both AI endpoint stages from one provider table, makes retry atomic, resolves a group target once, range-scans directory prefixes, batches config writes, chunks large group inserts, and reports user errors as `serr` kinds.
+- 审计后清理删除无调用的服务/仓储 API 与测试专用脚手架，AI 两个端点阶段合并为一张 provider 表，重试改为事务原子操作，标签组目标只解析一次，目录前缀改区间查询，配置写入批量化，大批量分组插入分批，用户错误统一走 `serr` 类型。
+
+- Descriptions can be cleared explicitly, VLM requests carry a single deadline, repository builders reject unset selectors, and template/command-palette wiring reads the page registry instead of a copied list.
+- 描述支持显式清空，VLM 请求只保留一个超时来源，仓储 builder 拒绝未设置的选择条件，模板与命令面板改为读取页面注册表而非复制清单。
+
+## [1.0.0] - 2026-12-03
+
+### Fixed / 修复
+
+- Parent-tag search re-renders its suggestion list, a second worker start is a no-op, refine runs publish their pending state over SSE and name the full failed frame range, per-group tag reads dedupe tags, `SetGroup` never mutates the caller's map, file search fills each tag's values, and the CLI export closes (or removes) its file before returning.
+- 父标签搜索重新渲染候选列表，重复启动 worker 变为空操作，整理阶段实时推送 pending 状态并按完整帧区间报错，按组读取标签去重，`SetGroup` 不再改动调用方 map，文件搜索补全标签值，CLI 导出返回前关闭文件（失败则删除）。
+
+- Tiny images hash deterministically instead of producing NaN, the second extraction pass reports caller deadlines and cancellations, a timeout cap below the floor is clamped up, empty exclusive integer ranges are rejected, and the pre-migration backup copies `-wal`/`-shm` sidecars.
+- 极小图片哈希不再产生 NaN，第二次抽帧区分调用方超时与取消，低于下限的超时上限被抬平，拒绝端点相等且含开区间的整数约束，迁移前备份同时复制 `-wal`/`-shm`。
+
+- UTF-8 directory paths match at rune boundaries, Ollama omits forced JSON during stage-1 vision recognition when two-stage refine is enabled, search conditions reject invalid type/operator pairs and empty groups, `ExpandDir` stays inside the workspace, the CLI `tag list` preloads its category column, and the CLI no longer panics on unknown files or truncated UTF-8.
+- 中文目录路径按 rune 边界匹配，开启两阶段整理时 Ollama 在阶段一识图不再强制 JSON（阶段二纯文本整理仍强制 JSON），搜索条件拒绝非法类型/操作符组合与空条件组，`ExpandDir` 限制在工作区内，CLI `tag list` 预加载分类列，CLI 不再因未知文件或 UTF-8 截断 panic。
+
+- The built-in media table takes precedence over the environment MIME table so `.webm` stays video, and a prompt-build failure no longer leaves `refine_status` pending.
+- 内建媒体表优先于环境 MIME 表，`.webm` 不再被判成音频；提示词构建失败不再让 `refine_status` 停在 pending。
+
+- Uploads reject empty or path-like filenames as invalid, failed indexing removes the staged file, and export SQL quotes identifiers with SQLite's double-quote escaping.
+- 上传拒绝空名与带路径分隔符的文件名，索引失败时清理已落盘文件，导出 SQL 改用 SQLite 双引号转义标识符。
+
+- Missing config keys can be read as "no setting" without an error, so scans without `scan_exclude` stay quiet.
+- 缺失的配置键可以按「无此设置」读取而不报错，未配置 `scan_exclude` 的扫描不再刷错误日志。
+
+### Changed / 变更
+
+- TagFile core reaches 1.0.0; the version change triggers the existing pre-migration database backup.
+- TagFile 核心版本升至 1.0.0，版本变更会触发既有的迁移前数据库备份。
+
+- SQLite disk databases enable WAL mode, AI settings/statuses/tag matching/refine prompts and count queries eliminate N+1 and full-table scans, search SQL translation moves into `internal/repository/search`, `taggroup.Service` is retired onto `file.Service`, and `configschema.Validate` validates typed descriptors directly.
+- SQLite 磁盘库启用 WAL 模式，AI 配置/状态/标签匹配/整理提示词与计数查询消除 N+1 与全表扫描，搜索 SQL 拼装下沉至 `internal/repository/search`，`taggroup.Service` 收口到 `file.Service` 并下线，`configschema.Validate` 直接按强类型描述符校验。
+
+- `pkg/storage` keeps no global database handle, bootstrap records `core_version` only after a successful migrate, and config blocks are assembled through an explicit registry instead of package `init`.
+- `pkg/storage` 不再持有全局数据库句柄，bootstrap 只在迁移成功后写入 `core_version`，配置块改由显式注册表装配而非包 `init`。
+
+- Migration markers move into `internal/repository/migration` with a `(nil, nil)` not-found contract for tag groups, export SQL moves into `internal/repository/export`, and file/tag/search read scan settings, categories, and tag names through sibling services instead of those repositories.
+- 数据迁移标记下沉至 `internal/repository/migration`，标签组查询统一按 `(nil, nil)` 表达未找到，导出 SQL 下沉至 `internal/repository/export`，file/tag/search 分别通过 config/category/tag 服务读取扫描设置、分类与标签名而非直连对应仓储。
+
+- File-type repair and the AI frame-interval migration live in their repositories, `App` no longer exports its database handle, file/search use sibling services instead of tag/taggroup repositories, and service-layer guards forbid direct GORM calls and foreign repository imports.
+- 文件类型修复与 AI 抽帧间隔迁移下沉到对应仓储，`App` 不再导出数据库句柄，file/search 改用相邻服务而非 tag/taggroup 仓储，并新增服务层静态检查禁止直接调用 GORM 与跨域导入仓储。
+
 ## [0.17.11] - 2026-12-03
 
 ### Changed / 变更

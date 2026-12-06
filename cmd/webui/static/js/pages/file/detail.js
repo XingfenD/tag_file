@@ -1,15 +1,28 @@
 /* ═══════════════════════════════════════════
    TagFile — File Detail Workbench (Alpine.js)
    流水线：推荐 → 看内容 → 打标 → 完成并下一个；
-   推荐阶段的状态与抽题逻辑在 pages/file/recommend.js（recommendMixin）。
+   推荐阶段的状态与抽题逻辑在 pages/file/recommend.js（buildRecommendMixin）。
    也支持从 URL / 目录侧栏直接打开某个文件。
    ═══════════════════════════════════════════ */
 
+/* 秒数 → m:ss / h:mm:ss；非数值（元数据未就绪）返回空串。 */
+function formatDuration(totalSeconds) {
+  var n = Number(totalSeconds);
+  if (!isFinite(n) || n < 0) return '';
+  n = Math.floor(n);
+  var h = Math.floor(n / 3600);
+  var m = Math.floor((n % 3600) / 60);
+  var s = n % 60;
+  var ss = (s < 10 ? '0' : '') + s;
+  if (h > 0) return h + ':' + (m < 10 ? '0' : '') + m + ':' + ss;
+  return m + ':' + ss;
+}
+
 document.addEventListener('alpine:init', function() {
 
-  /* 推送刷新的防闪烁闸（loadPaged stampOf 的详情版）：指纹覆盖工作台渲染读到的
+  /* 推送刷新的指纹去重（loadPaged stampOf 的详情版）：指纹覆盖工作台渲染读到的
      全部字段——文件身份/状态、媒体能力、组、待审建议、当前页标签、分页位置。
-     SSE 保活落到空闲页面上时指纹不变，一个 DOM 节点都不动。 */
+     重复的推送/静默刷新落到空闲页面时指纹不变，不重画任何节点。 */
   function detailStamp(d) {
     var f = d.file || {};
     var parts = [
@@ -72,7 +85,8 @@ document.addEventListener('alpine:init', function() {
         this.sortField = st.field;
         this.sortOrder = st.order;
 
-        window.addEventListener('popstate', () => this.onPopState());
+        this._onPopState = () => this.onPopState();
+        window.addEventListener('popstate', this._onPopState);
 
         /* AI 状态与别处审核落库都走 SSE 推送：change 事件只意味着「重读详情」，
            指纹没变就不落位。订阅/兜底机制单源在 core/events.js 的 subscribeEvents。 */
@@ -88,6 +102,7 @@ document.addEventListener('alpine:init', function() {
 
       destroy: function() {
         if (this.aiSub) this.aiSub();
+        if (this._onPopState) window.removeEventListener('popstate', this._onPopState);
       },
 
       bootstrap: async function() {
@@ -107,6 +122,7 @@ document.addEventListener('alpine:init', function() {
         this.filePath = pathFromLocation('/files/detail/');
         this.currentGroupID = 0;
         this.currentPage = 1;
+        this._reqSeq = (this._reqSeq || 0) + 1;
         this.loading = true;
         this.load();
       },
@@ -115,9 +131,11 @@ document.addEventListener('alpine:init', function() {
         this.filePath = newPath;
         this.currentGroupID = 0;
         this.currentPage = 1;
+        this._reqSeq = (this._reqSeq || 0) + 1;
         history.pushState({ filePath: newPath }, '', '/files/detail/' + encodePath(newPath));
-        /* loading 翻 true 让工作台整块重挂载：文件名的 inlineEdit 只在 init 读一次
-           value，不重挂载就会顶着上一个文件的名字。 */
+        /* loading 翻 true 让工作台整块重挂载，一次性复位所有子组件的本地态
+           （输入草稿、下拉开合、滚动位置）；数据层的陈旧值另有 inlineEdit 的
+           effect 与 _reqSeq 序号各自兜底。 */
         this.loading = true;
         this.load();
       },
@@ -164,18 +182,25 @@ document.addEventListener('alpine:init', function() {
         this.sortOrder = order;
       },
 
-      /* 详情抓取与落位单源：URL 构造走 API.fileDetail（reload 从此带 sort，修复刷新丢排序）；
-         applyDetail 归一「首组自选 + detail 落位 + 指纹」；越界退页由 fetchDetail 重入完成。 */
-      fetchDetail: async function() {
+      /* 详情抓取单源：越界页码自动回退到末页，applyDetail 负责首组自选与指纹记录。
+         seq/path 快照挡住迟到的旧文件响应：慢请求落在 navigateToFile 之后不能再落位。
+         silent 推送刷新额外做指纹去重：指纹没变一个节点都不动。 */
+      fetchDetail: async function(opts) {
+        var silent = !!(opts && opts.silent);
+        var seq = this._reqSeq;
+        var path = this.filePath;
         var data = await API.fileDetail(this.filePath, {
           groupId: this.currentGroupID || 0,
           page: this.currentPage || 1
         });
+        if (seq !== this._reqSeq || path !== this.filePath) return { stale: true };
         if (!data.ok) return { err: data.msg || '文件不存在' };
         if (!data.detail) return { err: '' };
         var d = data.detail;
+        if (silent && detailStamp(d) === this.detailStamp) return { unchanged: true };
+        /* 后端已按夹回的页码返回末页行数据，这里只对齐本地页号。 */
         var last = clampToLastPage(d.pagination, this.currentPage);
-        if (last) { this.currentPage = last; return this.fetchDetail(); }
+        if (last) this.currentPage = last;
         this.applyDetail(d);
         return { detail: d };
       },
@@ -202,16 +227,7 @@ document.addEventListener('alpine:init', function() {
       silentRefresh: async function() {
         if (this.loading || !this.detail || !this.filePath) return;
         try {
-          var data = await API.fileDetail(this.filePath, {
-            groupId: this.currentGroupID || 0,
-            page: this.currentPage || 1
-          });
-          if (!data.ok || !data.detail) return;
-          var d = data.detail;
-          if (detailStamp(d) === this.detailStamp) return;
-          var last = clampToLastPage(d.pagination, this.currentPage);
-          if (last) { this.currentPage = last; return this.silentRefresh(); }
-          this.applyDetail(d);
+          await this.fetchDetail({ silent: true });
         } catch (e) {
           console.warn('[detail] 静默刷新失败，下一次继续:', e);
         }
@@ -226,15 +242,17 @@ document.addEventListener('alpine:init', function() {
       },
 
       load: async function() {
+        var seq = this._reqSeq;
         try {
           var r = await this.fetchDetail();
+          if (r.stale) return;
           if (r.detail === undefined) { this.error = r.err || '文件不存在'; return; }
           this.error = '';
         } catch (err) {
           var isHTTPErr = err && err.message && /^HTTP /.test(err.message);
           this.error = isHTTPErr ? '文件不存在' : '加载失败';
         } finally {
-          this.loading = false;
+          if (seq === this._reqSeq) this.loading = false;
         }
       },
 
@@ -274,10 +292,7 @@ document.addEventListener('alpine:init', function() {
         window.location.href = fileDetailHref(newPath);
       },
 
-      /* ── Tag done toggle（直开模式）── */
-      /* ── 键盘流 ──
-         / 聚焦加标签输入框；Cmd/Ctrl+Enter 完成（推荐模式为完成并下一个）；
-         [ / ] 在工作台目录树里切换相邻文件。输入框内不抢按键。 */
+      /* ── 键盘流：/ 聚焦标签输入，Cmd/Ctrl+Enter 完成，[ / ] 切换相邻文件 ── */
       onKeydown: function(e) {
         var t = e.target || {};
         var tag = String(t.tagName || '').toLowerCase();
@@ -303,7 +318,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       stepFile: function(delta) {
-        var rows = document.querySelectorAll('#wb-dir-tree .tree-file[data-file-path]');
+        var rows = document.querySelectorAll('#wb-dir-tree .tree-file[data-file-path]:not(.tree-unindexed)');
         var paths = [];
         for (var i = 0; i < rows.length; i++) {
           var p = rows[i].getAttribute('data-file-path');
@@ -336,12 +351,7 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      /* ── AI 识别 ──
-         ai_status 是与 tag_done 完全独立的维度：徽章与按钮都只读 ai_status，
-         既不写 tag_done，也不据它推断手工「已完成」。状态→类名/文案的映射不在
-         这里，只在 core/utils.js 的 AI_STATUS_META 里有一份，模板直接调那两个
-         全局函数（与 formatSize/iconForMime 同一批跨页共享的辅助函数）；空值
-         （键缺失，即从未识别过）两边都回 ''，模板的 x-show 于是什么都不画。 */
+      /* ai_status 与 tag_done 独立；徽章样式和文案统一由 core/utils.js 的 aiStatusMeta 提供。 */
       aiActionLabel: function() {
         var s = (this.detail && this.detail.file && this.detail.file.ai_status) || '';
         return (!s || s === 'failed') ? 'AI 识别' : '重新识别';
@@ -402,16 +412,9 @@ document.addEventListener('alpine:init', function() {
 
       postSuggestionReview: async function(ids, kind) {
         if (this.aiReviewBusy || !ids.length) return;
-        var approve = kind === 'approve';
-        var params = new URLSearchParams();
-        ids.forEach(function(id) { params.append('ids', id); });
         this.aiReviewBusy = true;
         try {
-          var d = await API.post('/api/ai/suggestions/' + (approve ? 'approve' : 'reject'), params);
-          if (!reportResult(d,
-              approve ? '已通过 ' + ids.length + ' 条建议' : '已拒绝 ' + ids.length + ' 条建议',
-              approve ? '通过失败' : '拒绝失败')) return;
-          reportAiFailures(d.failures || []);
+          if (!await submitAiReview(ids, kind)) return;
           this.reloadGroupsAndTags();
         } catch (e) {
           API.onError(e);
@@ -481,12 +484,9 @@ document.addEventListener('alpine:init', function() {
       quickAddRecent: async function(tag) {
         if (!tag || !tag.id) return;
         try {
-          var data = await API.post('/api/files/tag', {
-            file_path: this.filePath,
-            group_id: this.currentGroupID,
-            tag_id: tag.id,
-            tag_value: ''
-          });
+          var body = { file_path: this.filePath, tag_id: tag.id, tag_value: '' };
+          if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
+          var data = await API.post('/api/files/tag', body);
           if (!reportResult(data, '标签已添加', '')) return;
           this.rememberTag(tag);
           this.reloadGroupsAndTags();
@@ -509,12 +509,13 @@ document.addEventListener('alpine:init', function() {
       submitAddTag: async function() {
         if (!this.addTagSelectedId) { showToast('请从下拉列表中选择标签', 'error'); return; }
         try {
-          var data = await API.post('/api/files/tag', {
+          var body = {
             file_path: this.filePath,
-            group_id: this.currentGroupID,
             tag_id: this.addTagSelectedId,
             tag_value: this.addTagValue
-          });
+          };
+          if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
+          var data = await API.post('/api/files/tag', body);
           if (!reportResult(data, '标签已添加', '')) return;
           this.rememberTag({ id: this.addTagSelectedId, name: this.addTagSelectedName });
           this.addTagSelectedId = 0;
@@ -534,7 +535,7 @@ document.addEventListener('alpine:init', function() {
         params.set('file_path', self.filePath);
         params.set('tag_id', t.tag_id);
         params.set('tag_value', t.value || '');
-        params.set('group_id', self.currentGroupID);
+        if (self.currentGroupID > 0) params.set('group_id', self.currentGroupID);
         confirmDelete('确定删除该标签？', '/api/files/tag?' + params.toString(), {
           okMsg: '标签已删除', failMsg: '', onOk: function() { self.reloadGroupsAndTags(); }
         });
@@ -583,9 +584,7 @@ document.addEventListener('alpine:init', function() {
       }
     };
     if (isRecommend) {
-      Object.defineProperties(page, Object.getOwnPropertyDescriptors(recommendMixin));
-      /* mixin 是模块级字面量，recSeen 的 [] 只求值一次；挂载即重绑，实例间不共享可变默认。 */
-      page.recSeen = [];
+      Object.defineProperties(page, Object.getOwnPropertyDescriptors(buildRecommendMixin()));
     }
     return page;
   });

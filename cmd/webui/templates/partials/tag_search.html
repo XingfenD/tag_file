@@ -5,21 +5,20 @@
     :placeholder 动态绑定（弹窗字段用）；OnInput=@input 表达式；Bare=1 时外层不带
     form-group（宿主已在 form-group 内，如弹窗字段模板）；DropdownId=x-for 下拉容器 id；
     KeyPrefix=:key 前缀（键只需在同一 x-for 列表内唯一，跨下拉互不要求）；InputClass=input 的 class；
-    OuterClass=Bare 宿主的外层 class（如构建器的 qb-tagwrap）；DataPath/DataField=
-    input 上的行定位标记（事件委托读回用）。
+    OuterClass=Bare 宿主的外层 class（如构建器的 qb-tagwrap）。
     四处宿主共用此结构：标签管理加标签表单、文件详情加标签、弹窗模态 autocomplete 字段，
-    以及 search 构建器行内联想框（search.html 的 qb-proto-tagsearch 克隆）。 */}}
+    以及 search 构建器行内联想框（partials/qb_row.html）。 */}}
 <div class="{{if not .Bare}}form-group{{else}}{{.OuterClass}}{{end}} pos-rel" x-data="tagSearch({ {{.DataExpr}} })" @tag-selected="{{.OnPicked}}">
     {{with .Label}}<label>{{.}}</label>{{end}}
     <input{{with .InputId}} id="{{.}}"{{end}}{{with .InputName}} name="{{.}}"{{end}}{{if .Required}} required{{end}}{{with .InputClass}} class="{{.}}"{{end}} x-model="value"
-           {{with .PlaceholderBind}}:placeholder="{{.}}"{{else}}placeholder="{{.Placeholder}}"{{end}} autocomplete="off"{{with .DataPath}} data-path="{{.}}"{{end}}{{with .DataField}} data-field="{{.}}"{{end}}{{with .Width}} style="width:{{.}}"{{end}}
+           {{with .PlaceholderBind}}:placeholder="{{.}}"{{else}}placeholder="{{.Placeholder}}"{{end}} autocomplete="off"{{with .Width}} style="width:{{.}}"{{end}}
            :class="{'tag-selected': selectedId}"
            @input="{{.OnInput}}" @focus="render" @blur="close" @keydown="onKeydown">
     <div{{with .DropdownId}} id="{{.}}"{{end}} class="dropdown" :class="{active: open}">
         <template x-for="(t, i) in filtered" :key="'{{.KeyPrefix}}' + t.id">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"
                  @mouseover="highlight = i" @mousedown.prevent="select(t)">
-                <span x-text="t.path || t.name"></span> <small x-text="' (' + (t.cat || '') + ')'"></small>
+                <span x-text="t.path || t.name"></span> <small x-show="t.cat" x-text="' (' + t.cat + ')'"></small>
             </div>
         </template>
     </div>

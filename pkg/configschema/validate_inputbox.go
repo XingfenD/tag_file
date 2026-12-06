@@ -1,76 +1,135 @@
 package configschema
 
-import "fmt"
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+)
 
-// Validate 按描述符校验存储形态的取值：
-// 描述符合法性（与取值无关，先于值校验）→ 容器解析（Single 原样；
-// Array/DynamicArray 必须是 JSON 字符串数组）→ 容器级指令（收到原始
-// value）→ 值级/项级指令（Single 跑一组；Array 逐位；DynamicArray 每项
-// 跑同一组）。错误文案为中文、含合法范围，不含键名——由调用方包装键名；
-// 项级失败拼「第 %d 项%s」（下标从 1）。只跑 RoleValidate（有 Check），
-// render/behavior 指令跳过。
+// Validate 按强类型描述符直接校验存储形态的取值，不经过规则序列化往返。
+// 项级失败拼「第 %d 项%s」（下标从 1）；不含键名，由调用方包装。
 func Validate(d InputBoxDescriptor, value string) error {
 	if err := validateDescriptor(d); err != nil {
 		return err
 	}
-	rs := RulesOf(d)
-	if err := checkRuleKindsKnown(rs); err != nil {
-		return err
-	}
-
 	if d.Container == ContainerSingle {
-		return runRules(rs.Rules, value)
+		return validateValue(d, value)
 	}
 
 	items, err := parseStringArray(value)
 	if err != nil {
 		return err
 	}
-	for _, r := range rs.ContainerRules {
-		if err := runRule(r, value); err != nil {
-			return err
-		}
-	}
-	switch d.Container {
-	case ContainerDynamicArray:
-		for i, item := range items {
-			if err := runRules(rs.Rules, item); err != nil {
-				return fmt.Errorf("第 %d 项%s", i+1, err)
-			}
-		}
-	case ContainerArray:
-		// fixed_arity 已保证长度与逐位指令组一致；越界防御性跳过。
-		for i, item := range items {
-			if i >= len(rs.PositionalRules) {
-				break
-			}
-			if err := runRules(rs.PositionalRules[i], item); err != nil {
-				return fmt.Errorf("第 %d 项%s", i+1, err)
-			}
+	for i, item := range items {
+		if err := validateValue(d, item); err != nil {
+			return fmt.Errorf("第 %d 项%s", i+1, err)
 		}
 	}
 	return nil
 }
 
-// runRules 逐条执行指令组，返回第一条失败（AND 语义，无短路组合逻辑）。
-func runRules(rules []Rule, value string) error {
-	for _, r := range rules {
-		if err := runRule(r, value); err != nil {
-			return err
+func validateValue(d InputBoxDescriptor, value string) error {
+	switch d.ValueType {
+	case ValueInt:
+		return validateIntValue(d.Constraint.IntConstraint, value)
+	case ValueString:
+		return validateStringValue(d.Constraint.StringConstraint, value)
+	default:
+		return fmt.Errorf("未知的值类型 '%s'", d.ValueType)
+	}
+}
+
+func validateIntValue(c *IntConstraintDescriptor, value string) error {
+	n, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		return errors.New(ruleDefs[RuleInt].Message)
+	}
+	if c == nil {
+		return nil
+	}
+	display := float64(n) / math.Pow(10, float64(c.Shift))
+	if c.Min != nil {
+		if c.MinExclusive {
+			if display <= *c.Min {
+				return intRangeError(c)
+			}
+		} else if display < *c.Min {
+			return intRangeError(c)
+		}
+	}
+	if c.Max != nil {
+		if c.MaxExclusive {
+			if display >= *c.Max {
+				return intRangeError(c)
+			}
+		} else if display > *c.Max {
+			return intRangeError(c)
 		}
 	}
 	return nil
 }
 
-// runRule 执行单条指令：只跑 RoleValidate；render/behavior 无 Check，跳过。
-// 未知 kind 与缺失 Check 已由 checkRuleKindsKnown 兜底，此处防御性放行。
-func runRule(r Rule, value string) error {
-	if r.Role != RoleValidate {
+func intRangeError(c *IntConstraintDescriptor) error {
+	return errors.New(strings.ReplaceAll(ruleDefs[RuleIntRange].Message, "{{range}}", describeIntRange(c)))
+}
+
+func validateStringValue(c *StringConstraintDescriptor, value string) error {
+	if c == nil {
 		return nil
 	}
-	def, ok := ruleDefs[r.Kind]
-	if !ok || def.Check == nil {
-		return nil
+	if c.Required && value == "" {
+		return errors.New(ruleDefs[RuleRequired].Message)
 	}
-	return def.Check(r.Params, value)
+	switch c.Format {
+	case FormatURL:
+		if err := validateURL(value); err != nil {
+			return err
+		}
+	case FormatRegex:
+		if _, err := regexp.Compile(value); err != nil {
+			return errors.New(ruleDefs[RuleRegex].Message)
+		}
+	}
+	if len(c.Options) > 0 {
+		for _, o := range c.Options {
+			if o.Value == value {
+				return nil
+			}
+		}
+		return errors.New(strings.ReplaceAll(ruleDefs[RuleOneOf].Message, "{{candidates}}", joinOptionValues(c.Options)))
+	}
+	return nil
+}
+
+func validateURL(v string) error {
+	if v == "" {
+		return errors.New("取值必须是 http 或 https 地址，不能为空")
+	}
+	u, err := url.Parse(v)
+	if err != nil {
+		return errors.New(ruleDefs[RuleURL].Message)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return errors.New("取值必须以 http:// 或 https:// 开头")
+	}
+	// Host keeps the port, so "http://:8080" passes a Host check; only
+	// Hostname tells an empty host apart.
+	if u.Hostname() == "" {
+		return errors.New("取值必须包含主机名")
+	}
+	return nil
+}
+
+// parseStringArray 解析 JSON 字符串数组并拒绝 JSON null，避免静默清空列表配置。
+func parseStringArray(value string) ([]string, error) {
+	var items []string
+	if err := json.Unmarshal([]byte(value), &items); err != nil || items == nil {
+		return nil, errors.New(`取值必须是 JSON 字符串数组，例如 ["a","b"]`)
+	}
+	return items, nil
 }

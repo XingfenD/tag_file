@@ -2,6 +2,7 @@ package file
 
 import (
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -48,19 +49,11 @@ func (op *CreateOperation) Exec() (*model.File, error) {
 	return &op.file, err
 }
 
+// batchSize keeps one statement under SQLite's bound-variable limit.
 const batchSize = 100
 
 func (r *Repository) CreateBatch(files []model.File) error {
-	for i := 0; i < len(files); i += batchSize {
-		end := i + batchSize
-		if end > len(files) {
-			end = len(files)
-		}
-		if err := r.db.Create(files[i:end]).Error; err != nil {
-			return err
-		}
-	}
-	return nil
+	return r.db.CreateInBatches(&files, batchSize).Error
 }
 
 type UpdateOperation struct {
@@ -85,12 +78,6 @@ func (op *UpdateOperation) SetFileName(v string) *UpdateOperation {
 	return op
 }
 
-func (op *UpdateOperation) SetFileSize(v int64) *UpdateOperation {
-	op.cols = append(op.cols, "file_size")
-	op.file.FileSize = v
-	return op
-}
-
 func (op *UpdateOperation) SetTagDone(v bool) *UpdateOperation {
 	op.cols = append(op.cols, "tag_done")
 	op.file.TagDone = v
@@ -98,31 +85,10 @@ func (op *UpdateOperation) SetTagDone(v bool) *UpdateOperation {
 }
 
 func (op *UpdateOperation) Exec() error {
-	if len(op.cols) == 0 {
-		return op.repo.db.Save(op.file).Error
-	}
-	return op.repo.db.Model(op.file).Select(op.cols).Updates(*op.file).Error
+	return sharedrepo.Update(op.repo.db, op.file, op.cols)
 }
 
 func (r *Repository) IncrementTagCnt(fileID uint, delta int) error {
 	return r.db.Model(&model.File{}).Where("file_id = ?", fileID).
 		UpdateColumn("tag_cnt", gorm.Expr("MAX(tag_cnt + ?, 0)", delta)).Error
-}
-
-type DeleteOperation struct {
-	repo *Repository
-	id   *uint
-}
-
-func (r *Repository) Delete() *DeleteOperation {
-	return &DeleteOperation{repo: r}
-}
-
-func (op *DeleteOperation) ByID(id uint) *DeleteOperation {
-	op.id = &id
-	return op
-}
-
-func (op *DeleteOperation) Exec() error {
-	return op.repo.db.Delete(&model.File{}, *op.id).Error
 }

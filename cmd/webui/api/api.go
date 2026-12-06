@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
@@ -21,18 +22,14 @@ import (
 // Pagination holds pagination metadata for list endpoints.
 type Pagination struct {
 	Page       int   `json:"page"`
-	PageSize   int   `json:"page_size"`
 	Total      int64 `json:"total"`
 	TotalPages int   `json:"total_pages"`
 	HasPrev    bool  `json:"has_prev"`
 	HasNext    bool  `json:"has_next"`
 	PrevPage   int   `json:"prev_page"`
 	NextPage   int   `json:"next_page"`
-	Start      int   `json:"start"`
-	End        int   `json:"end"`
 }
 
-// Router holds service dependencies and registers API routes.
 type Router struct {
 	CategorySvc *categorySvc.Service
 	TagSvc      *tagSvc.Service
@@ -43,7 +40,6 @@ type Router struct {
 	AISvc       *aiSvc.Service
 }
 
-// NewRouter creates a new API router with the given service dependencies.
 func NewRouter(
 	cs *categorySvc.Service,
 	ts *tagSvc.Service,
@@ -64,7 +60,6 @@ func NewRouter(
 	}
 }
 
-// RegisterRoutes registers all /api/... routes on the given gin router group.
 func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 	// Home console aggregate
 	api.GET("/stats", rt.HandleStats)
@@ -101,7 +96,6 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		files.POST("/scan", rt.HandleScanFiles)
 		files.POST("/import", rt.HandleImportFile)
 		files.GET("/detail/*path", rt.HandleFileDetail)
-		files.GET("/groups/*path", rt.HandleFileGroups)
 		files.GET("/raw/:id", rt.HandleFileRaw)
 		files.POST("/done", rt.HandleFileDone)
 		files.POST("/tag", rt.HandleTagFile)
@@ -116,17 +110,11 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 	// Config
 	cfg := api.Group("/config")
 	{
-		cfg.GET("", rt.HandleListConfig)
 		cfg.GET("/schema", rt.HandleConfigSchema)
-		cfg.POST("", rt.HandleSetConfig)
 		cfg.POST("/group", rt.HandleSetConfigGroup)
-		cfg.PUT("/:key", rt.HandleUpdateConfig)
-		cfg.DELETE("/:key", rt.HandleUnsetConfig)
 	}
 
-	// AI recognition. Its own top-level group is a namespace choice, not a routing
-	// necessity: gin only refuses a sibling sitting at a *path wildcard's own position,
-	// and /api/files hosts many routes beside its two wildcards.
+	// AI recognition
 	ai := api.Group("/ai")
 	{
 		ai.POST("/tasks", rt.HandleEnqueueAITasks)
@@ -136,6 +124,7 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		ai.GET("/tasks/:id/raw", rt.HandleAITaskRaw)
 		ai.DELETE("/tasks/:id", rt.HandleDeleteAITask)
 		ai.GET("/suggestions", rt.HandleListAISuggestions)
+		ai.GET("/media/exts", rt.HandleMediaExts)
 		ai.PUT("/suggestions/:id", rt.HandleUpdateAISuggestion)
 		ai.POST("/suggestions/approve", rt.HandleApproveAISuggestions)
 		ai.POST("/suggestions/reject", rt.HandleRejectAISuggestions)
@@ -147,28 +136,22 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 	api.POST("/search", rt.HandleSearch)
 }
 
-// respondOK writes a successful JSON envelope.
 func respondOK(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, true, http.StatusOK, extra...)
 }
 
-// respondErr writes a failed JSON envelope with HTTP 400.
 func respondErr(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, false, http.StatusBadRequest, extra...)
 }
 
-// respondNotFound writes a failed envelope for a resource that does not exist.
 func respondNotFound(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, false, http.StatusNotFound, extra...)
 }
 
-// respondConflict writes a failed envelope for a request that clashes with
-// existing data or a state machine.
 func respondConflict(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, false, http.StatusConflict, extra...)
 }
 
-// respondInternalErr writes a failed envelope for an unexpected failure.
 func respondInternalErr(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, false, http.StatusInternalServerError, extra...)
 }
@@ -188,7 +171,6 @@ func respondServiceErr(c *gin.Context, err error) {
 	}
 }
 
-// respondStatus writes a JSON envelope with an explicit ok flag and status.
 func respondStatus(c *gin.Context, msg string, ok bool, status int, extra ...map[string]any) {
 	resp := map[string]any{"ok": ok, "msg": msg}
 	for _, m := range extra {
@@ -199,28 +181,55 @@ func respondStatus(c *gin.Context, msg string, ok bool, status int, extra ...map
 	c.JSON(status, resp)
 }
 
-// parseUintParam reads a required uint path parameter, answering with errMsg
-// and reporting false when it is missing or malformed.
+func parseIDQuery(c *gin.Context, key, emptyMsg, badMsg string) ([]uint, bool) {
+	raw := c.Query(key)
+	if raw == "" {
+		respondErr(c, emptyMsg)
+		return nil, false
+	}
+	parts := strings.Split(raw, ",")
+	ids := make([]uint, 0, len(parts))
+	for _, part := range parts {
+		n, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64)
+		if err != nil || n == 0 {
+			respondErr(c, badMsg)
+			return nil, false
+		}
+		ids = append(ids, uint(n))
+	}
+	return ids, true
+}
+
+// optionalFormPtr reads a form field whose presence (not emptiness) marks
+// the caller's intent; it returns nil when the key is absent.
+func optionalFormPtr(c *gin.Context, name string) *string {
+	if v, ok := c.GetPostForm(name); ok {
+		return &v
+	}
+	return nil
+}
+
 func parseUintParam(c *gin.Context, name, errMsg string) (uint, bool) {
 	return parseUintValue(c.Param(name), c, errMsg)
 }
 
-// parseUintForm reads a required uint form field, answering with errMsg and
-// reporting false when it is missing or malformed.
 func parseUintForm(c *gin.Context, name, errMsg string) (uint, bool) {
 	return parseUintValue(c.PostForm(name), c, errMsg)
 }
 
-// parseUintQuery reads a required uint query parameter, answering with errMsg
-// and reporting false when it is missing or malformed.
 func parseUintQuery(c *gin.Context, name, errMsg string) (uint, bool) {
 	return parseUintValue(c.Query(name), c, errMsg)
 }
 
-// optionalUintQuery reads an optional positive uint query parameter. An absent
-// parameter yields 0 and true; a malformed or zero one reports false.
 func optionalUintQuery(c *gin.Context, name string) (uint, bool) {
-	raw := c.Query(name)
+	return parseOptionalUint(c.Query(name))
+}
+
+func optionalUintForm(c *gin.Context, name string) (uint, bool) {
+	return parseOptionalUint(c.PostForm(name))
+}
+
+func parseOptionalUint(raw string) (uint, bool) {
 	if raw == "" {
 		return 0, true
 	}
@@ -240,16 +249,42 @@ func parseUintValue(raw string, c *gin.Context, errMsg string) (uint, bool) {
 	return uint(n), true
 }
 
-// parsePage extracts the requested 1-based page number from a gin context.
 func parsePage(c *gin.Context) int {
-	page, _ := strconv.Atoi(c.Query("page"))
+	return parsePageValue(c.Query("page"))
+}
+
+func parsePageForm(c *gin.Context) int {
+	return parsePageValue(c.PostForm("page"))
+}
+
+func parsePageValue(raw string) int {
+	page, _ := strconv.Atoi(raw)
 	if page < 1 {
 		return 1
 	}
 	return page
 }
 
-// computePagination computes a Pagination struct from raw values.
+// loadPaged reads one page and, when clamping moved the requested page
+// (deleted rows shrank the list), reads the moved-to page too, so a response
+// always carries rows instead of an empty page the client would immediately
+// request again.
+func loadPaged[T any](page, pageSize int, load func(offset, limit int) ([]T, int64, error)) ([]T, Pagination, error) {
+	rows, total, err := load((page-1)*pageSize, pageSize)
+	if err != nil {
+		return nil, Pagination{}, err
+	}
+	pg := computePagination(total, page, pageSize)
+	if pg.Page != page {
+		rows, total, err = load((pg.Page-1)*pageSize, pageSize)
+		if err != nil {
+			return nil, Pagination{}, err
+		}
+		pg = computePagination(total, pg.Page, pageSize)
+	}
+	return rows, pg, nil
+}
+
 func computePagination(total int64, page, pageSize int) Pagination {
 	if pageSize < 1 {
 		pageSize = 10
@@ -258,29 +293,20 @@ func computePagination(total int64, page, pageSize int) Pagination {
 	if int(total)%pageSize > 0 {
 		totalPages++
 	}
-	if total > 0 && totalPages < 1 {
-		totalPages = 1
-	}
 	if page > totalPages && totalPages > 0 {
 		page = totalPages
 	}
+	return newPagination(page, total, totalPages)
+}
 
-	offset := (page - 1) * pageSize
-	end := offset + pageSize
-	if end > int(total) {
-		end = int(total)
-	}
-
+func newPagination(page int, total int64, totalPages int) Pagination {
 	return Pagination{
 		Page:       page,
-		PageSize:   pageSize,
 		Total:      total,
 		TotalPages: totalPages,
 		HasPrev:    page > 1,
 		HasNext:    page < totalPages,
 		PrevPage:   page - 1,
 		NextPage:   page + 1,
-		Start:      offset + 1,
-		End:        end,
 	}
 }

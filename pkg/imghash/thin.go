@@ -1,13 +1,7 @@
 package imghash
 
-// ThinUniform picks budget indices out of 0..n-1, spread as evenly as integer
-// arithmetic allows: the first index is 0, the last is n-1, and each step is
-// i*(n-1)/(budget-1). It exists because a video has to be described by a fixed
-// number of frames no matter how long it runs, and taking every k-th frame would
-// drift away from both ends.
-//
-// n <= budget returns every index, and a budget of one collapses to the first
-// index so the formula never divides by zero.
+// ThinUniform 从 0..n-1 尽量均匀取 budget 个索引，首尾必取（固定间隔取样会两头漏帧）。
+// n<=budget 全取；budget==1 收敛到首个索引，公式永不除零。
 func ThinUniform(n, budget int) []int {
 	if n <= 0 || budget <= 0 {
 		return []int{}

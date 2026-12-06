@@ -13,8 +13,9 @@ import (
 )
 
 // Defaults chosen for the common case: one frame per second, a ten-frame
-// budget, and a 768 px width cap. Callers may override every one of them
-// through ExtractOptions.
+// budget, and a 768 px width cap. The sampling interval, frame budget and
+// scratch-prefix are overridable through ExtractOptions; the remaining values
+// are fixed package behaviour.
 const (
 	DefaultIntervalSeconds     = 1.0
 	DefaultSceneCutThreshold   = 0.3
@@ -84,25 +85,15 @@ func (e *TimeoutError) Error() string {
 func (e *TimeoutError) Unwrap() error { return e.Err }
 
 // ExtractOptions configures one extraction. Zero values take the package
-// defaults, so the common call site only sets what it cares about.
+// defaults, so the common call site only sets what it cares about. The scene
+// threshold, width cap, candidate multiplier and timeout bounds are not
+// options: they are the extraction's fixed behaviour.
 type ExtractOptions struct {
 	// IntervalSeconds is the periodic sampling interval before adaptation.
 	IntervalSeconds float64
-	// SceneCutThreshold is the ffmpeg scene score that counts as a hard cut.
-	SceneCutThreshold float64
 	// MaxFrames is the number of distinct frames the caller ultimately wants;
-	// the candidate budget is MaxFrames * CandidateMultiplier.
+	// the candidate budget is MaxFrames * DefaultCandidateMultiplier.
 	MaxFrames int
-	// MaxWidth caps the width of each written JPEG; height keeps its ratio.
-	MaxWidth int
-	// CandidateMultiplier scales MaxFrames into the scan budget.
-	CandidateMultiplier int
-	// TimeoutFloor and TimeoutCap clamp the per-run ffmpeg ceiling, which is
-	// derived from the probed duration.
-	TimeoutFloor time.Duration
-	TimeoutCap   time.Duration
-	// ProbeTimeout bounds the ffprobe duration lookup on its own.
-	ProbeTimeout time.Duration
 	// TempDirPrefix names the scratch directory created for the frames.
 	TempDirPrefix string
 	// Logf receives progress and fallback notices. nil disables logging.
@@ -115,26 +106,8 @@ func (o ExtractOptions) withDefaults() ExtractOptions {
 	if o.IntervalSeconds <= 0 {
 		o.IntervalSeconds = DefaultIntervalSeconds
 	}
-	if o.SceneCutThreshold <= 0 {
-		o.SceneCutThreshold = DefaultSceneCutThreshold
-	}
 	if o.MaxFrames <= 0 {
 		o.MaxFrames = DefaultMaxFrames
-	}
-	if o.MaxWidth <= 0 {
-		o.MaxWidth = DefaultMaxWidth
-	}
-	if o.CandidateMultiplier <= 0 {
-		o.CandidateMultiplier = DefaultCandidateMultiplier
-	}
-	if o.TimeoutFloor <= 0 {
-		o.TimeoutFloor = DefaultTimeoutFloor
-	}
-	if o.TimeoutCap <= 0 {
-		o.TimeoutCap = DefaultTimeoutCap
-	}
-	if o.ProbeTimeout <= 0 {
-		o.ProbeTimeout = DefaultProbeTimeout
 	}
 	if o.TempDirPrefix == "" {
 		o.TempDirPrefix = DefaultTempDirPrefix
@@ -150,14 +123,10 @@ type ExtractedFrames struct {
 	dir string
 }
 
-// Dir is the scratch directory holding Paths. It stays unexported on the
-// struct so only Cleanup removes it; this accessor exists for adapters that
-// need to transfer ownership to their own result type.
-func (e *ExtractedFrames) Dir() string {
-	if e == nil {
-		return ""
-	}
-	return e.dir
+// NewExtractedFrames wraps existing file paths with an owning scratch dir for
+// fakes and adapters; dir stays unexported so only Cleanup removes it.
+func NewExtractedFrames(paths []string, dir string) *ExtractedFrames {
+	return &ExtractedFrames{Paths: paths, dir: dir}
 }
 
 // Cleanup removes the scratch directory. It is nil-safe and idempotent.

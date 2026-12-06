@@ -7,19 +7,26 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
-	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
+	"gorm.io/gorm"
 )
 
 type Service struct {
 	categoryRepo *repoCategory.Repository
-	tagRepo      *repoTag.Repository
 }
 
-func NewService(categoryRepo *repoCategory.Repository, tagRepo *repoTag.Repository) *Service {
-	return &Service{
-		categoryRepo: categoryRepo,
-		tagRepo:      tagRepo,
-	}
+func NewService(categoryRepo *repoCategory.Repository) *Service {
+	return &Service{categoryRepo: categoryRepo}
+}
+
+// WithTx returns the same service bound to tx, for callers that already own a
+// transaction (the tag service's review path).
+func (s *Service) WithTx(tx *gorm.DB) *Service {
+	return &Service{categoryRepo: s.categoryRepo.WithTx(tx)}
+}
+
+// FindByName returns a category by its unique name, or nil when absent.
+func (s *Service) FindByName(name string) (*model.TagCategory, error) {
+	return s.categoryRepo.Find().ByName(name).Exec()
 }
 
 func (s *Service) AddCategory(name string, description string) (*model.TagCategory, error) {
@@ -35,12 +42,11 @@ func (s *Service) AddCategory(name string, description string) (*model.TagCatego
 	category, err := s.categoryRepo.Create().SetName(name).SetDescription(description).Exec()
 	if err != nil {
 		log.Printf("[category] AddCategory: create: %v", err)
-		// Handle race condition: unique constraint violation
-		existing, findErr := s.categoryRepo.Find().ByName(name).Exec()
-		if findErr == nil && existing != nil {
-			return nil, serr.Conflictf("分类项 '%s' 已存在", name)
-		}
-		return nil, fmt.Errorf("创建分类项失败: %w", err)
+		return nil, serr.OnCreateRace(func() (bool, error) {
+			existing, findErr := s.categoryRepo.Find().ByName(name).Exec()
+			return existing != nil, findErr
+		}, serr.Conflictf("分类项 '%s' 已存在", name), err,
+			func(e error) error { return fmt.Errorf("创建分类项失败: %w", e) })
 	}
 	return category, nil
 }
@@ -52,7 +58,7 @@ func (s *Service) RemoveCategory(name string) error {
 		return fmt.Errorf("查询分类项失败: %w", err)
 	}
 	if category == nil {
-		return fmt.Errorf("分类项 '%s' 不存在", name)
+		return serr.NotFoundf("分类项 '%s' 不存在", name)
 	}
 
 	hasTags, err := s.categoryRepo.HasTags(category.CategoryID)
@@ -80,7 +86,7 @@ func (s *Service) ListCategories(offset, limit int) ([]model.TagCategory, int64,
 	return list, total, nil
 }
 
-func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription string) (*model.TagCategory, error) {
+func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription *string) (*model.TagCategory, error) {
 	category, err := s.categoryRepo.Find().ByID(categoryID).Exec()
 	if err != nil {
 		log.Printf("[category] UpdateCategory: find: %v", err)
@@ -90,6 +96,7 @@ func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription
 		return nil, serr.NotFoundf("分类项 ID %d 不存在", categoryID)
 	}
 
+	nameChanged := false
 	if newName != "" && newName != category.CategoryName {
 		existing, err := s.categoryRepo.Find().ByName(newName).Exec()
 		if err != nil {
@@ -100,25 +107,57 @@ func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription
 			return nil, serr.Conflictf("分类项 '%s' 已存在", newName)
 		}
 		category.CategoryName = newName
+		nameChanged = true
 	}
-	if newDescription != "" {
-		category.Description = newDescription
+	descChanged := false
+	if newDescription != nil && *newDescription != category.Description {
+		category.Description = *newDescription
+		descChanged = true
 	}
 
-	if err := s.categoryRepo.Update(category).SetName(category.CategoryName).SetDescription(category.Description).Exec(); err != nil {
+	// 只写实际变更的列，避免全列回写覆盖加载后他人的修改。
+	if !nameChanged && !descChanged {
+		return category, nil
+	}
+	upd := s.categoryRepo.Update(category)
+	if nameChanged {
+		upd.SetName(category.CategoryName)
+	}
+	if descChanged {
+		upd.SetDescription(category.Description)
+	}
+	if err := upd.Exec(); err != nil {
 		log.Printf("[category] UpdateCategory: save: %v", err)
 		return nil, fmt.Errorf("更新分类项失败: %w", err)
 	}
 	return category, nil
 }
 
+// FindByID answers serr.NotFound when the category does not exist, so callers
+// never branch on a nil sentinel.
 func (s *Service) FindByID(id uint) (*model.TagCategory, error) {
-	return s.categoryRepo.Find().ByID(id).Exec()
+	cat, err := s.categoryRepo.Find().ByID(id).Exec()
+	if err != nil {
+		return nil, err
+	}
+	if cat == nil {
+		return nil, serr.NotFoundf("分类不存在")
+	}
+	return cat, nil
 }
 
 func (s *Service) SearchCategories(keyword string, offset, limit int) ([]model.TagCategory, int64, error) {
 	if keyword == "" {
-		return nil, 0, fmt.Errorf("搜索关键词不能为空")
+		return nil, 0, serr.Invalidf("搜索关键词不能为空")
 	}
 	return s.categoryRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
+}
+
+func (s *Service) CountCategories() (int64, error) {
+	n, err := s.categoryRepo.Count()
+	if err != nil {
+		log.Printf("[category] CountCategories: %v", err)
+		return 0, fmt.Errorf("统计分类项失败: %w", err)
+	}
+	return n, nil
 }

@@ -3,10 +3,17 @@ package main
 import (
 	"context"
 	"errors"
+	"html/template"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/XingfenD/tag_file/cmd/webui/handlers"
+	"github.com/gin-gonic/gin"
+	"golang.org/x/net/html"
 )
 
 // Shutdown runs in order: stop accepting requests, then let the worker wind
@@ -75,4 +82,95 @@ func TestServeReportsListenFailureAndStopsWorker(t *testing.T) {
 	if !stopped {
 		t.Error("worker was not stopped after the listener failed")
 	}
+}
+
+// A long-lived SSE handler blocks Shutdown until its request context ends.
+// Binding the server's BaseContext to ctx makes cancellation unblock it at once.
+func TestServe_CancelsActiveSSEOnShutdown(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	addr := ln.Addr().String()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- serve(ctx, ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			close(started)
+			<-r.Context().Done()
+		}), func() {})
+	}()
+
+	go func() {
+		resp, getErr := http.Get("http://" + addr + "/events")
+		if getErr == nil {
+			resp.Body.Close()
+		}
+	}()
+
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("handler never started")
+	}
+	cancel()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("serve = %v, want nil", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("serve did not return within 1s; an active SSE request kept Shutdown waiting")
+	}
+}
+
+// GET / 渲染首页, 页面根上挂着 homePage 组件。
+func TestHomeRouteRenders(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	base, err := template.New("base").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/base.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := append([]string{"templates/home.html"}, partialTemplates...)
+	home, err := template.Must(base.Clone()).ParseFS(templateFS, files...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := handlers.NewServer(map[string]*template.Template{"home": home})
+	r := gin.New()
+	s.RegisterRoutes(r)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET / status = %d, want 200", w.Code)
+	}
+
+	doc, err := html.Parse(strings.NewReader(w.Body.String()))
+	if err != nil {
+		t.Fatalf("parse GET / body: %v", err)
+	}
+	if !hasComponent(doc, "homePage(") {
+		t.Error("GET / did not wire the home page root (no x-data with homePage)")
+	}
+}
+
+// hasComponent reports whether any element's x-data mounts the named component.
+func hasComponent(doc *html.Node, component string) bool {
+	if doc.Type == html.ElementNode {
+		for _, attr := range doc.Attr {
+			if attr.Key == "x-data" && strings.Contains(attr.Val, component) {
+				return true
+			}
+		}
+	}
+	for child := doc.FirstChild; child != nil; child = child.NextSibling {
+		if hasComponent(child, component) {
+			return true
+		}
+	}
+	return false
 }

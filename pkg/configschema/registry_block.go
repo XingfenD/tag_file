@@ -3,30 +3,35 @@ package configschema
 import (
 	"fmt"
 	"sort"
-	"sync"
 )
 
-// 块注册表是进程级的：配置块的声明发生在 init 期（各消费方的 schema 文件），
-// 读多写少，用一把互斥锁保证测试并发调用时也安全。
-var (
-	blkMu     sync.Mutex
-	blkBlocks = map[string]ConfigBlockDescriptor{}
-	blkFields = map[string]*InputBoxDescriptor{}
-)
+// Registry holds config blocks for one composition root. It is built once by
+// NewRegistry and read-only afterwards, so concurrent readers need no lock.
+type Registry struct {
+	blocks map[string]ConfigBlockDescriptor
+	fields map[string]*InputBoxDescriptor
+}
 
-// RegisterBlock 注册一个配置块，并对每个描述符跑一次 validateDescriptor 与
-// 默认值自检（Validate(d, d.Default)）。注册发生在 init 期，重复块
-// ID、重复键（跨块或块内）、描述符非法、默认值非法都只可能是代码写错，
-// 因此直接 panic，让进程在启动时暴露问题，而不是运行时静默覆盖。
-func RegisterBlock(b ConfigBlockDescriptor) {
-	blkMu.Lock()
-	defer blkMu.Unlock()
+func NewRegistry(blocks ...ConfigBlockDescriptor) *Registry {
+	r := &Registry{
+		blocks: map[string]ConfigBlockDescriptor{},
+		fields: map[string]*InputBoxDescriptor{},
+	}
+	for _, b := range blocks {
+		r.registerBlock(b)
+	}
+	return r
+}
 
-	if _, ok := blkBlocks[b.ID]; ok {
+// registerBlock registers one block and self-checks every descriptor. Duplicate
+// ids, duplicate keys, invalid descriptors and invalid defaults are code errors,
+// so they panic at composition time rather than silently overwrite at runtime.
+func (r *Registry) registerBlock(b ConfigBlockDescriptor) {
+	if _, ok := r.blocks[b.ID]; ok {
 		panic(fmt.Sprintf("schema: 配置块 %q 重复注册", b.ID))
 	}
 
-	// 先整体校验再落库：任何一步失败都不留下半注册状态。
+	// Validate the whole block before writing anything: no half-registered state.
 	seen := make(map[string]bool, len(b.InputBoxDescriptorList))
 	for _, d := range b.InputBoxDescriptorList {
 		if d == nil {
@@ -41,21 +46,22 @@ func RegisterBlock(b ConfigBlockDescriptor) {
 		if seen[d.Key] {
 			panic(fmt.Sprintf("schema: 配置键 %q 重复注册", d.Key))
 		}
-		if _, ok := blkFields[d.Key]; ok {
+		if _, ok := r.fields[d.Key]; ok {
 			panic(fmt.Sprintf("schema: 配置键 %q 重复注册", d.Key))
 		}
 		seen[d.Key] = true
 	}
 
-	// 注册持有描述符的浅拷贝：描述符本体与调用方解耦，嵌套约束指针与
-	// Options 切片仍同原声明共享——注册后声明视为只读，调用方勿再修改。
+	// The registry holds shallow copies: descriptors are decoupled from the
+	// caller, while nested constraint pointers and Options slices stay shared.
+	// Declarations are read-only after registration.
 	list := make([]*InputBoxDescriptor, 0, len(b.InputBoxDescriptorList))
 	for _, d := range b.InputBoxDescriptorList {
 		cp := *d
 		list = append(list, &cp)
-		blkFields[d.Key] = &cp
+		r.fields[d.Key] = &cp
 	}
-	blkBlocks[b.ID] = ConfigBlockDescriptor{
+	r.blocks[b.ID] = ConfigBlockDescriptor{
 		ID:                     b.ID,
 		Title:                  b.Title,
 		Order:                  b.Order,
@@ -63,24 +69,18 @@ func RegisterBlock(b ConfigBlockDescriptor) {
 	}
 }
 
-// Lookup 按配置键查找描述符。返回的指针归注册表所有，调用方只读。
-func Lookup(key string) (*InputBoxDescriptor, bool) {
-	blkMu.Lock()
-	defer blkMu.Unlock()
-
-	d, ok := blkFields[key]
+// Lookup finds a descriptor by config key. The pointer is owned by the registry;
+// callers must treat it as read-only.
+func (r *Registry) Lookup(key string) (*InputBoxDescriptor, bool) {
+	d, ok := r.fields[key]
 	return d, ok
 }
 
-// Blocks 返回所有配置块，按 Order 升序、同 Order 按 ID 升序；块内描述符保持
-// 声明顺序——声明顺序即设置页布局顺序（条件字段按序位分槽），不得按键名重排。
-// 块与描述符列表是拷贝，描述符指针与注册表共享——只读。
-func Blocks() []ConfigBlockDescriptor {
-	blkMu.Lock()
-	defer blkMu.Unlock()
-
-	blocks := make([]ConfigBlockDescriptor, 0, len(blkBlocks))
-	for _, b := range blkBlocks {
+// Blocks returns every block ordered by Order, then ID; descriptors inside a
+// block keep declaration order, which is the settings page layout order.
+func (r *Registry) Blocks() []ConfigBlockDescriptor {
+	blocks := make([]ConfigBlockDescriptor, 0, len(r.blocks))
+	for _, b := range r.blocks {
 		blocks = append(blocks, copyBlock(b))
 	}
 	sort.Slice(blocks, func(i, j int) bool {
@@ -92,13 +92,9 @@ func Blocks() []ConfigBlockDescriptor {
 	return blocks
 }
 
-// BlockOf 返回配置块的副本（块内描述符保持声明顺序，描述符指针与注册表
-// 共享、只读）；未知块返回 nil。
-func BlockOf(id string) *ConfigBlockDescriptor {
-	blkMu.Lock()
-	defer blkMu.Unlock()
-
-	b, ok := blkBlocks[id]
+// BlockOf returns a copy of one block, or nil when unknown.
+func (r *Registry) BlockOf(id string) *ConfigBlockDescriptor {
+	b, ok := r.blocks[id]
 	if !ok {
 		return nil
 	}
@@ -106,14 +102,10 @@ func BlockOf(id string) *ConfigBlockDescriptor {
 	return &cp
 }
 
-// All 返回全部已注册描述符，跨块按 Key 升序，供 seed 使用。
-// 返回的指针归注册表所有，调用方只读。
-func All() []*InputBoxDescriptor {
-	blkMu.Lock()
-	defer blkMu.Unlock()
-
-	boxes := make([]*InputBoxDescriptor, 0, len(blkFields))
-	for _, d := range blkFields {
+// All returns every descriptor ordered by key, for seeding.
+func (r *Registry) All() []*InputBoxDescriptor {
+	boxes := make([]*InputBoxDescriptor, 0, len(r.fields))
+	for _, d := range r.fields {
 		boxes = append(boxes, d)
 	}
 	sort.Slice(boxes, func(i, j int) bool {
@@ -122,8 +114,8 @@ func All() []*InputBoxDescriptor {
 	return boxes
 }
 
-// copyBlock 返回块的拷贝：描述符列表换成保持声明顺序的新切片，
-// 描述符指针仍指向注册表持有的实例（与 Lookup 返回的一致）。
+// copyBlock copies the block shell and keeps the descriptor order; descriptor
+// pointers remain the registry's read-only instances.
 func copyBlock(b ConfigBlockDescriptor) ConfigBlockDescriptor {
 	list := make([]*InputBoxDescriptor, len(b.InputBoxDescriptorList))
 	copy(list, b.InputBoxDescriptorList)

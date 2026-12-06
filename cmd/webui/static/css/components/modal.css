@@ -57,9 +57,8 @@
   .modal-loader { text-align: center; padding: 40px 0; font-size: var(--text-lg); color: var(--ink-muted); }
   .modal-form .form-group { margin-bottom: 14px; }
   .modal-form .form-group label { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--ink-light); margin-bottom: 4px; }
-  .modal-form .form-group input:not([type="checkbox"]),
-  .modal-form .form-group .select-menu,
-  .modal-form .form-group textarea { width: 100%; }
+  .modal-form .form-group input,
+  .modal-form .form-group .select-menu { width: 100%; }
 
   /* ── Command palette ── */
   .cmd-palette-box { max-width: 520px; padding: 14px; }

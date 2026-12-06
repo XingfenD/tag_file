@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"regexp"
 	"strings"
 )
@@ -25,19 +24,14 @@ type RawTag struct {
 // pasting a runaway answer into the task log.
 const parseOutputLimit = 500
 
-// The budgets of the columns a parsed term lands in (internal/model/ai.go: the raw
-// and the Final* copies of each field share them). SQLite does not enforce a
-// declared size, so a model answer is bounded here or nowhere, and an unbounded one
-// parks a multi-KB "tag name" in the review queue — where the page renders it and
-// where 通过 would hand it to the tag service as a real tag name. Measured in runes:
-// Chinese names are the normal case here, and a byte cut would end the string inside
-// a character.
+// 列预算（internal/model/ai.go：raw 与 Final* 副本共用）：SQLite 不校验声明长度，
+// 模型答案不在这里夹紧就无处夹紧，几 KB 的“标签名”会进审核队列并被当作真标签名通过。
+// 按 rune 计：中文标签名是常态，按字节切会截出乱码。
 const (
 	nameBudget  = 100
 	valueBudget = 200
 )
 
-// clampRunes keeps the first budget characters of text.
 func clampRunes(text string, budget int) string {
 	runes := []rune(text)
 	if len(runes) <= budget {
@@ -46,17 +40,10 @@ func clampRunes(text string, budget int) string {
 	return string(runes[:budget])
 }
 
-// ParseSuggestions turns whatever the model answered into suggestions.
-//
-// A vision model wraps its JSON in prose and code fences as often as it answers
-// with a bare object, so two tolerances are applied, in this order: standalone markdown
-// fence lines are dropped, then the first '{' to the last '}' is taken as the object.
-// A third tolerance answers one observed systematic model defect: elements of the
-// tags array written as ["category":…] instead of {"category":…}. It fires only on
-// a JSON *syntax* error (never a type error, so a legal string value is never
-// rewritten behind a different failure), rewrites the element-level brackets and
-// re-parses; anything still left is a failure the task records, because a run
-// that quietly yields zero suggestions looks identical to a run that found nothing.
+// ParseSuggestions 容忍模型输出的常见毛病，按序：先删独立的 markdown 围栏行，再取
+// 第一个 { 到最后一个 } 当对象；第三道容错只在 JSON 语法错误（非类型错误）时触发，
+// 把 ["category":…] 式的元素方括号改成对象再重解析。仍失败就记任务错误——悄悄产出
+// 零建议与“真没找到”在界面上无法区分。
 func ParseSuggestions(output string) ([]RawTag, error) {
 	text := stripFences(output)
 	start, end := strings.Index(text, "{"), strings.LastIndex(text, "}")
@@ -102,14 +89,9 @@ func ParseSuggestions(output string) ([]RawTag, error) {
 	return items, nil
 }
 
-// stripFences drops the lines that open or close a markdown code block: a line whose
-// trimmed text starts with ``` and carries no brace at all, with or without a language
-// tag. A line that has braces on it is kept even when it opens with a fence — small
-// models write the whole answer inline (```json {"tags":[…]} ```), and dropping such a
-// line would throw the JSON away instead of the fence, which the following brace slice
-// could then never recover. Dropping a brace-free fence line cannot move that window
-// either way, and it does not clean up the message either: the excerpt a failure
-// reports is cut from the original text, fence markers and all.
+// stripFences 只删不含花括号的围栏行：小模型会把整段答案内联（```json {"tags":…}），
+// 删这种带括号的行等于扔掉 JSON，后续花括号切片救不回来；删无括号行既不移动切片窗口，
+// 也不改变错误摘录引用的原文（围栏原样保留在报错里）。
 func stripFences(text string) string {
 	lines := strings.Split(text, "\n")
 	kept := lines[:0]
@@ -123,13 +105,7 @@ func stripFences(text string) string {
 	return strings.Join(kept, "\n")
 }
 
-// outputSnippet is the model's text as it goes into an error message, cut on a rune
-// boundary so Chinese output cannot end in half a character.
-// The contract object is flat — one tags array of objects with three string
-// fields — so element-level brackets can be rewritten positionally. Observed
-// shapes: a well-formed first object followed by an extra ] and a bracketed
-// successor (}],[), two bracketed elements (],[), a bracketed first element
-// ([[) and a bracketed last element meeting the array's own close (]]}).
+// Element-level bracket repairs for malformed flat tags arrays (e.g. }],[ or [[).
 var (
 	bracketAfterObject = regexp.MustCompile(`\}\s*\]\s*,\s*\[`)
 	bracketMiddle      = regexp.MustCompile(`\]\s*,\s*\[`)
@@ -145,6 +121,7 @@ func repairElementBrackets(slice string) (string, bool) {
 	return fixed, fixed != slice
 }
 
+// outputSnippet truncates model output on a rune boundary for error messages.
 func outputSnippet(output string) string {
 	text := strings.TrimSpace(output)
 	runes := []rune(text)
@@ -154,54 +131,39 @@ func outputSnippet(output string) string {
 	return string(runes[:parseOutputLimit]) + "…"
 }
 
-// matchTag looks one suggestion up in the library: the id of the tag with this name
-// inside this category, or (nil, nil) when there is no such tag. The pointer is what
-// lets the caller tell "no match" apart from a tag whose id would be a zero value, and
-// matching is exact because the prompt demands the library's spelling — the library
-// is a few hundred tags at most, so it is listed in memory.
-func (s *Service) matchTag(categoryName, tagName string) (*uint, error) {
-	// ListTags("") means "no category filter", which would let a suggestion without a
-	// category match a tag of the same name anywhere. No category is no match.
-	if categoryName == "" || tagName == "" {
-		return nil, nil
-	}
+// tagLibrary indexes the library by category name and tag name, read once per
+// recognition task. Matching is exact because the prompt demands the library's
+// spelling.
+type tagLibrary map[string]map[string]uint
 
-	tags, _, err := s.tagSvc.ListTags(categoryName, 0, 0)
+// loadTagLibrary reads every tag in one query.
+func (s *Service) loadTagLibrary() (tagLibrary, error) {
+	tags, _, err := s.tagSvc.ListTags("", 0, 0)
 	if err != nil {
-		// 分类不存在时 ListTags 报「分类项 '%s' 不存在」。模型编出分类名是审核期由
-		// 人来纠正的事(新词与错分类都进待审), 不该让整条识别失败,
-		// 所以按未命中处理; 分类确实存在时剩下的只会是数据库故障, 那种错误必须上抛,
-		// 否则一批建议会全部静默变成「新标签」。
-		exists, cErr := s.categoryExists(categoryName)
-		if cErr != nil {
-			return nil, cErr
-		}
-		if !exists {
-			log.Printf("[ai] matchTag: 分类 %q 不存在, 标签 %q 按未命中处理: %v", categoryName, tagName, err)
-			return nil, nil
-		}
-		return nil, fmt.Errorf("匹配标签 %q 失败: %w", tagName, err)
+		return nil, fmt.Errorf("读取标签库失败: %w", err)
 	}
-
-	for i := range tags {
-		if tags[i].TagName == tagName {
-			return &tags[i].TagID, nil
+	library := make(tagLibrary, len(tags))
+	for _, tag := range tags {
+		category := tag.Category.CategoryName
+		if library[category] == nil {
+			library[category] = make(map[string]uint)
+		}
+		if _, exists := library[category][tag.TagName]; !exists {
+			library[category][tag.TagName] = tag.TagID
 		}
 	}
-	return nil, nil
+	return library, nil
 }
 
-// categoryExists answers the one question matchTag needs on its error path. The
-// category service exposes no find-by-name, so the small full list is scanned.
-func (s *Service) categoryExists(categoryName string) (bool, error) {
-	categories, _, err := s.categorySvc.ListCategories(0, 0)
-	if err != nil {
-		return false, err
+// matchTag looks one suggestion up in the preloaded library. An empty category
+// or tag is no match, and a missing entry returns nil.
+func matchTag(library tagLibrary, categoryName, tagName string) *uint {
+	if categoryName == "" || tagName == "" {
+		return nil
 	}
-	for _, category := range categories {
-		if category.CategoryName == categoryName {
-			return true, nil
-		}
+	id, ok := library[categoryName][tagName]
+	if !ok {
+		return nil
 	}
-	return false, nil
+	return &id
 }

@@ -1,7 +1,10 @@
 package taggroup
 
 import (
+	"errors"
+
 	"github.com/XingfenD/tag_file/internal/model"
+	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -9,11 +12,11 @@ func (r *Repository) CreateGroup(group *model.TagGroup) error {
 	return r.db.Create(group).Error
 }
 
+// groupInsertChunk keeps one statement under SQLite's bound-variable limit.
+const groupInsertChunk = 500
+
 func (r *Repository) CreateGroupsBatch(groups []model.TagGroup) error {
-	if len(groups) == 0 {
-		return nil
-	}
-	return r.db.Create(&groups).Error
+	return r.db.CreateInBatches(&groups, groupInsertChunk).Error
 }
 
 // DeleteGroup removes the group together with its tag associations, and takes
@@ -53,9 +56,8 @@ func (r *Repository) DeleteGroup(groupID uint) error {
 
 // DefaultGroupPair maps file_id -> default group.
 type DefaultGroupPair struct {
-	FileID    uint
-	GroupID   uint
-	GroupName string
+	FileID  uint
+	GroupID uint
 }
 
 // FindDefaultGroupsBatch loads default groups for multiple files in a single query.
@@ -65,14 +67,15 @@ func (r *Repository) FindDefaultGroupsBatch(fileIDs []uint) ([]DefaultGroupPair,
 	}
 	var rows []DefaultGroupPair
 	err := r.db.Table("tag_groups").
-		Select("file_id, group_id, group_name").
+		Select("file_id, group_id").
 		Where("file_id IN (?) AND is_default = ?", fileIDs, true).
 		Find(&rows).Error
 	return rows, err
 }
 
 // TagsByGroupIDs loads tags for multiple groups in a single query.
-// Returns map[groupID] -> []Tag.
+// Returns map[groupID] -> []Tag. A tag applied with several values appears
+// once per group: the association rows differ, the tag does not.
 func (r *Repository) TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, error) {
 	if len(groupIDs) == 0 {
 		return nil, nil
@@ -86,6 +89,7 @@ func (r *Repository) TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, erro
 		Select("tag_group_tags.group_id, tags.*").
 		Joins("JOIN tag_group_tags ON tag_group_tags.tag_id = tags.tag_id").
 		Where("tag_group_tags.group_id IN (?)", groupIDs).
+		Group("tag_group_tags.group_id, tags.tag_id").
 		Preload("Category").
 		Find(&rows).Error
 	if err != nil {
@@ -101,28 +105,31 @@ func (r *Repository) TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, erro
 func (r *Repository) FindDefaultGroup(fileID uint) (*model.TagGroup, error) {
 	var group model.TagGroup
 	err := r.db.Where("file_id = ? AND is_default = ?", fileID, true).First(&group).Error
-	if err != nil {
-		return nil, err
-	}
-	return &group, nil
+	return groupOrNil(&group, err)
 }
 
 func (r *Repository) FindGroupByID(groupID uint) (*model.TagGroup, error) {
 	var group model.TagGroup
 	err := r.db.First(&group, groupID).Error
-	if err != nil {
-		return nil, err
-	}
-	return &group, nil
+	return groupOrNil(&group, err)
 }
 
 func (r *Repository) FindGroupByName(fileID uint, name string) (*model.TagGroup, error) {
 	var group model.TagGroup
 	err := r.db.Where("file_id = ? AND group_name = ?", fileID, name).First(&group).Error
+	return groupOrNil(&group, err)
+}
+
+// groupOrNil keeps the repository-wide not-found contract: a missing row is
+// (nil, nil), every other error is returned untouched.
+func groupOrNil(group *model.TagGroup, err error) (*model.TagGroup, error) {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	return &group, nil
+	return group, nil
 }
 
 func (r *Repository) FindGroups(fileID uint) ([]model.TagGroup, error) {
@@ -178,15 +185,6 @@ func (op *GroupUpdateOperation) SetName(v string) *GroupUpdateOperation {
 	return op
 }
 
-func (op *GroupUpdateOperation) SetDescription(v string) *GroupUpdateOperation {
-	op.cols = append(op.cols, "description")
-	op.group.Description = v
-	return op
-}
-
 func (op *GroupUpdateOperation) Exec() error {
-	if len(op.cols) == 0 {
-		return op.repo.db.Save(op.group).Error
-	}
-	return op.repo.db.Model(op.group).Select(op.cols).Updates(*op.group).Error
+	return sharedrepo.Update(op.repo.db, op.group, op.cols)
 }

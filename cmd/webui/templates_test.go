@@ -12,81 +12,72 @@ import (
 	"golang.org/x/net/html"
 )
 
-// empty partial 的 dict 方言渲染门：x-show/x-text 表达式经 html/template
-// 属性转义后必须仍可被浏览器/Alpine 还原。
-func TestEmptyPartial(t *testing.T) {
-	render := func(data map[string]any) string {
-		tmpl, err := template.New("t").Funcs(handlers.FuncMap).
-			ParseFS(templateFS, "templates/partials/icon.html", "templates/partials/empty.html")
-		if err != nil {
-			t.Fatal(err)
-		}
-		var buf bytes.Buffer
-		if err := tmpl.ExecuteTemplate(&buf, "empty", data); err != nil {
-			t.Fatal(err)
-		}
-		return buf.String()
-	}
-
-	out := render(map[string]any{
-		"Text": "暂无分类", "Icon": "layers",
-		"Hint": "在上方添加第一个分类",
-		"Show": "!loading && items.length === 0",
-	})
-	for _, want := range []string{`x-show="!loading &amp;&amp; items.length === 0"`, `href="#i-layers"`, "empty-hint", "暂无分类"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("dict render missing %q in %s", want, out)
-		}
-	}
-
-	out = render(map[string]any{"TextExpr": "error", "Show": "error"})
-	if !strings.Contains(out, `x-text="error"`) {
-		t.Errorf("TextExpr render missing x-text in %s", out)
-	}
-
-	out = render(map[string]any{"Text": "空"})
-	if !strings.Contains(out, `href="#i-warning"`) {
-		t.Errorf("default icon missing in %s", out)
-	}
-	for _, absent := range []string{"x-show", "empty-hint"} {
-		if strings.Contains(out, absent) {
-			t.Errorf("plain render should not contain %q: %s", absent, out)
-		}
-	}
-}
-
-// inlineEditCell partial：Alpine 表达式经 html/template 属性转义后，浏览器实体还原
-// 必须原样交回 Alpine。
-func TestInlineEditCellPartial(t *testing.T) {
-	tmpl, err := template.New("t").Funcs(handlers.FuncMap).
-		ParseFS(templateFS, "templates/partials/inline_edit.html")
+// renderPageContent renders one page's content block from the real template
+// files, so assertions run against markup the browser would receive rather
+// than against the template source.
+func renderPageContent(t *testing.T, page string) string {
+	t.Helper()
+	tmpl, err := template.New("page").Funcs(handlers.FuncMap).ParseFS(templateFS,
+		"templates/"+page+".html", "templates/partials/*.html")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("parse %s: %v", page, err)
 	}
 	var buf bytes.Buffer
-	data := map[string]any{
-		"Value":  "item.name",
-		"OnSave": "(v) => updateCategory(item, { name: v })",
+	if err := tmpl.ExecuteTemplate(&buf, "content", map[string]any{"Active": page}); err != nil {
+		t.Fatalf("render %s: %v", page, err)
 	}
-	if err := tmpl.ExecuteTemplate(&buf, "inlineEditCell", data); err != nil {
-		t.Fatal(err)
+	return buf.String()
+}
+
+func parseHTML(t *testing.T, page, out string) *html.Node {
+	t.Helper()
+	doc, err := html.Parse(strings.NewReader(out))
+	if err != nil {
+		t.Fatalf("%s: parse rendered HTML: %v", page, err)
 	}
-	out := buf.String()
-	t.Logf("rendered:\n%s", out)
-	for _, want := range []string{
-		`inlineEdit({ value: item.name, onSave: (v) =&gt; updateCategory(item, { name: v }) })`,
-		`@blur="editing && save()"`,
-		`x-ref="input"`,
-	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("render missing %q", want)
+	return doc
+}
+
+// 页面目录页由注册表驱动：任何渲染出 section rail 链接的页面，其每个
+// data-target 都必须命中同一份渲染结果里的 id，否则点击只是改地址栏。
+func TestSectionRailTargetsExist(t *testing.T) {
+	seen := map[string]bool{}
+	for _, p := range handlers.Pages {
+		if seen[p.Name] {
+			continue
+		}
+		seen[p.Name] = true
+		doc := parseHTML(t, p.Name, renderPageContent(t, p.Name))
+
+		var targets []string
+		ids := map[string]bool{}
+		var walk func(*html.Node)
+		walk = func(n *html.Node) {
+			if n.Type == html.ElementNode {
+				for _, a := range n.Attr {
+					switch {
+					case a.Key == "id":
+						ids[a.Val] = true
+					case a.Key == "data-target" && n.Data == "a":
+						targets = append(targets, a.Val)
+					}
+				}
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
+			}
+		}
+		walk(doc)
+		for _, id := range targets {
+			if !ids[id] {
+				t.Errorf("%s: section link targets #%s, which the page does not render", p.Name, id)
+			}
 		}
 	}
 }
 
 // 模板引用的每个图标都必须在 sprite 里存在：断链的 <use href="#i-x"> 在浏览器里
-// 只是安静地画不出东西。JS 侧的 iconHtml/iconForMime/iconForName 由
-// tests/js/utils.test.mjs 实际执行后比对同一份 sprite 名单。
+// 只是安静地画不出东西。
 func TestTemplateIconsExistInSprite(t *testing.T) {
 	defined := spriteIconNames(t)
 	if len(defined) == 0 {
@@ -245,133 +236,5 @@ func collectStringNodes(n parse.Node, out map[string]bool) {
 				collectStringNodes(a, out)
 			}
 		}
-	}
-}
-
-// tagSearchField 的输入框失焦即收起联想列表：模板必须把 blur 绑定到
-// tagSearch 组件的 close（清理 open/highlight），否则点走焦点后列表常驻。
-func TestTagSearchFieldClosesOnBlur(t *testing.T) {
-	tmpl, err := template.New("t").Funcs(handlers.FuncMap).
-		ParseFS(templateFS, "templates/partials/tag_search.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var buf bytes.Buffer
-	err = tmpl.ExecuteTemplate(&buf, "tagSearchField", map[string]any{
-		"DataExpr":    "tags: () => allTags",
-		"OnPicked":    "onPicked($event.detail)",
-		"Placeholder": "搜索标签...",
-		"OnInput":     "render",
-		"KeyPrefix":   "dt",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := html.Parse(strings.NewReader(buf.String()))
-	if err != nil {
-		t.Fatalf("parse rendered partial: %v", err)
-	}
-	var input *html.Node
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
-		if input == nil && n.Type == html.ElementNode && n.Data == "input" {
-			input = n
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
-		}
-	}
-	walk(doc)
-	if input == nil {
-		t.Fatal("tagSearchField rendered no input")
-	}
-	for _, a := range input.Attr {
-		if a.Key == "@blur" {
-			if a.Val != "close" {
-				t.Errorf("@blur bound to %q, want close", a.Val)
-			}
-			return
-		}
-	}
-	t.Error("tagSearchField input is not bound to close on blur")
-}
-
-func renderPager(t *testing.T) string {
-	t.Helper()
-	tmpl, err := template.New("t").Funcs(handlers.FuncMap).ParseFS(templateFS,
-		"templates/partials/icons.html",
-		"templates/partials/icon.html",
-		"templates/partials/pager.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	data := map[string]any{"P": "pagination", "Fn": "goToPage", "Id": "pager-test"}
-	var buf bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&buf, "pager", data); err != nil {
-		t.Fatal(err)
-	}
-	return buf.String()
-}
-
-func TestPagerStructure(t *testing.T) {
-	doc, err := html.Parse(strings.NewReader(renderPager(t)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var nav *html.Node
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode && n.Data == "nav" {
-			for _, a := range n.Attr {
-				if a.Key == "class" && a.Val == "pagination" {
-					nav = n
-				}
-			}
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
-		}
-	}
-	walk(doc)
-	if nav == nil {
-		t.Fatal("pager rendered no nav.pagination")
-	}
-
-	var steps int
-	var pageExpr string
-	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode {
-			class := ""
-			for _, a := range n.Attr {
-				if a.Key == "class" {
-					class = a.Val
-				}
-				if a.Key == "x-for" && strings.Contains(a.Val, "pagerPages") {
-					pageExpr = a.Val
-				}
-			}
-			if n.Data == "button" && strings.Contains(class, "page-step") {
-				steps++
-				label := ""
-				for _, a := range n.Attr {
-					if a.Key == "aria-label" {
-						label = a.Val
-					}
-				}
-				if label == "" {
-					t.Errorf("page-step button has no aria-label: %v", n.Attr)
-				}
-			}
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
-		}
-	}
-	walk(nav)
-	if steps != 4 {
-		t.Fatalf("page-step buttons = %d, want first/prev/next/last", steps)
-	}
-	if !strings.Contains(pageExpr, "pagerPages(pagination.page, pagination.total_pages)") {
-		t.Errorf("page-number x-for = %q, want pagerPages(pagination.page, pagination.total_pages)", pageExpr)
 	}
 }

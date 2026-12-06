@@ -3,6 +3,18 @@
    State, CRUD, Tree/Flat Views, SortableJS Drag
    ═══════════════════════════════════════════ */
 
+/* ── 事件委托单源（data-action 方言）──
+   root 上监听 evtName，命中 [data-action] 且表里有对应 handler 才调用。
+   只覆盖单 data-action 场景；复合选择器与 once-bound 特例保持各页自写。 */
+function delegate(root, evtName, handlers) {
+  root.addEventListener(evtName, function(e) {
+    var el = e.target.closest('[data-action]');
+    if (!el) return;
+    var fn = handlers[el.getAttribute('data-action')];
+    if (fn) fn(el, e);
+  });
+}
+
 document.addEventListener('alpine:init', function() {
   Alpine.data('tagPage', function() {
     return {
@@ -14,6 +26,8 @@ document.addEventListener('alpine:init', function() {
       categories: [],
       tree: [],
       flatItems: [],
+      /* 平铺视图的整份标签索引：分页的 flatItems 只有当前页，父标签联想不能用它。 */
+      tagIndex: [],
       pagination: {},
       /* 侧栏计数来自未过滤的树，避免选中分类后其他分类被过滤结果清零。 */
       sideCounts: {},
@@ -24,6 +38,7 @@ document.addEventListener('alpine:init', function() {
       error: '',
       addCategoryID: '',
       addParent: '',
+      addParentReset: 0,
       addName: '',
       addDesc: '',
 
@@ -35,11 +50,16 @@ document.addEventListener('alpine:init', function() {
         return '';
       },
 
+      /* 扁平索引在 tree 变化时重建（见 init 的 $watch），供父标签联想按键取用。 */
       allTags: function() {
+        return this.tagIndex;
+      },
+
+      _flattenTree: function() {
         var result = [];
         var self = this;
         (function walk(items) {
-          items.forEach(function(item) {
+          (items || []).forEach(function(item) {
             result.push({
               name: item.tag.name,
               path: item.tag.path,
@@ -104,7 +124,11 @@ document.addEventListener('alpine:init', function() {
           'add-child': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.quickAddChild(n.name, n.cid); },
           'delete': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.deleteTag(n.id, n.name); }
         });
-        this.$watch('tree', () => this.afterTreeRender());
+        this.$watch('tree', () => {
+          this.tagIndex = this._flattenTree();
+          this.afterTreeRender();
+        });
+        this.$watch('collapsed', () => this.afterTreeRender());
         this.$watch('valuesMap', () => this.afterTreeRender());
         this.loadInitial();
       },
@@ -170,68 +194,89 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      refresh: async function() {
-        var params = 'view=' + this.view;
-        if (this.category) params += '&category_id=' + this.category;
-        if (this.query) params += '&q=' + encodeURIComponent(this.query);
-        if (this.view === 'flat') params += '&page=' + this.page;
-
-        try {
-          var data = await API.get('/api/tags?' + params);
-          if (!data.ok) { this.error = data.msg || '加载失败'; return; }
-          this.error = '';
-          if (data.view === 'tree') {
-            if (!this.category && !this.query) this.updateSideCounts(data.tree || []);
-            else this.reloadSideCounts();
-            this.tree = data.tree || [];
-            this.flatItems = [];
-            if (!this._initialized) {
-              this.collapseAll();
-              this._initialized = true;
-            }
-          } else {
-            var last = clampToLastPage(data.pagination, this.page);
-            if (last) { this.page = last; return this.refresh(); }
-            this.flatItems = data.items || [];
-            this.pagination = data.pagination || {};
-          }
-          await this.loadValues();
-        } catch (err) {
-          console.error(err);
-          this.error = '网络请求失败';
+      /* 扁平视图的 q 一定回平铺、树视图无 q 回树，响应视图可在请求前定死。 */
+      refresh: function(silent) {
+        var effView = this.query ? 'flat' : this.view;
+        this.view = effView;
+        var self = this;
+        var spec = this._pageSpec || (this._pageSpec = {
+          fetch: function() {
+            var params = 'view=' + self.view;
+            if (self.category) params += '&category_id=' + self.category;
+            if (self.query) params += '&q=' + encodeURIComponent(self.query);
+            if (self.view === 'flat') params += '&page=' + self.page;
+            return API.get('/api/tags?' + params);
+          },
+          errKey: 'error',
+          netErrMsg: '网络请求失败',
+          after: function(s) { s._afterLoad(); }
+        });
+        if (effView === 'tree') {
+          spec.itemsKey = 'tree';
+          spec.dataKey = 'tree';
+          spec.clamp = false;
+        } else {
+          spec.itemsKey = 'flatItems';
+          spec.dataKey = 'items';
+          spec.clamp = true;
         }
+        return loadPaged(this, spec, silent);
+      },
+
+      _afterLoad: function() {
+        if (this.view === 'tree') {
+          if (!this.category && !this.query) this.updateSideCounts(this.tree || []);
+          else this.reloadSideCounts();
+          this.flatItems = [];
+          if (!this._initialized) {
+            this.collapseAll();
+            this._initialized = true;
+          }
+        } else {
+          this.loadTagIndex();
+        }
+        this.loadValues();
+      },
+
+      /* 平铺视图下树是空的，父标签联想改从整份索引接口取。
+         all=1 契约在 loadAllTagsSafe 里（view=flat），这里不手拼查询串。 */
+      loadTagIndex: async function() {
+        this.tagIndex = await API.loadAllTagsSafe();
       },
 
       /* ── Tag values (batch) ── */
       loadValues: async function() {
-        var names = [];
+        var ids = [];
         var seen = {};
         (function walk(items) {
           items.forEach(function(item) {
-            if (!seen[item.tag.name]) { seen[item.tag.name] = true; names.push(item.tag.name); }
+            if (!seen[item.tag.id]) { seen[item.tag.id] = true; ids.push(item.tag.id); }
             if (item.children) walk(item.children);
           });
         })(this.tree);
         this.flatItems.forEach(function(item) {
-          if (!seen[item.name]) { seen[item.name] = true; names.push(item.name); }
+          if (!seen[item.id]) { seen[item.id] = true; ids.push(item.id); }
         });
-        if (names.length === 0) { this.valuesMap = {}; return; }
+        if (ids.length === 0) { this.valuesMap = {}; return; }
         try {
-          var data = await API.get('/api/tags/values/batch?names=' + encodeURIComponent(names.join(',')));
+          var data = await API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')));
           this.valuesMap = data.values || {};
         } catch (e) {
           this.valuesMap = {};
         }
       },
 
-      valuesOf: function(name) {
-        return this.valuesMap[name] || [];
+      valuesOf: function(id) {
+        return this.valuesMap[id] || [];
       },
 
       /* ── View / filter state ── */
       switchView: function(view) {
         this.view = view;
         this.page = 1;
+        /* 平铺视图不渲染树；留着旧树会让 loadValues 把上一版全库 id 发给
+           values/batch。回到树视图时 refresh 会整棵重载。 */
+        if (view !== 'tree') this.tree = [];
         this.refresh();
       },
 
@@ -269,7 +314,7 @@ document.addEventListener('alpine:init', function() {
           var t = n.tag;
           var hasChildren = n.children && n.children.length > 0;
           var isCollapsed = self.collapsed[t.id];
-          var chips = (self.valuesOf(t.name) || []).map(function(v) {
+          var chips = (self.valuesOf(t.id) || []).map(function(v) {
             return '<span class="tag tag-clickable" data-tag-name="' + escHtml(t.name) + '" data-value="' + escHtml(v.value) + '" data-action="remove-value" title="点击删除">' +
               escHtml(v.value) + ' <span class="tag-remove">' + iconHtml('close') + '</span></span>';
           }).join('');
@@ -289,12 +334,12 @@ document.addEventListener('alpine:init', function() {
             '<span class="drag-handle" title="拖拽排序">' + iconHtml('grip') + '</span>' +
             '<span class="tag-tree-icon">' + iconHtml('tag') + '</span>' +
             '<span class="tag-tree-name">' + escHtml(t.name) + '</span>' +
-            '<span class="text-muted" style="font-size:11px">(' + escHtml(self.catName(t.cid)) + ')</span>' +
-            '<span class="text-muted" style="font-size:10px;font-family:var(--font-mono)">#' + t.id + '</span>' +
-            '<span class="tag-tree-values" data-tag-name="' + escHtml(t.name) + '" style="display:flex;gap:2px;flex-wrap:wrap">' + chips + '</span>' +
+            '<span class="text-muted tag-tree-cat">(' + escHtml(self.catName(t.cid)) + ')</span>' +
+            '<span class="text-muted tag-tree-id">#' + t.id + '</span>' +
+            '<span class="tag-tree-values" data-tag-name="' + escHtml(t.name) + '">' + chips + '</span>' +
             '<span class="tree-actions">' +
-            '<a href="#" data-action="edit" class="btn btn-default btn-xs" style="text-decoration:none">编辑</a>' +
-            '<a href="#" data-action="add-child" class="btn btn-primary btn-xs" style="text-decoration:none">+</a>' +
+            '<a href="#" data-action="edit" class="btn btn-default btn-xs">编辑</a>' +
+            '<a href="#" data-action="add-child" class="btn btn-primary btn-xs">+</a>' +
             '<button data-action="delete" class="btn btn-danger btn-xs">删除</button>' +
             '</span></div>' + children + '</li>';
         }
@@ -306,7 +351,10 @@ document.addEventListener('alpine:init', function() {
         if (!item.path || item.path === item.name) return '';
         var idx = item.path.lastIndexOf(' / ');
         if (idx === -1) return '';
-        return item.path.substring(0, idx);
+        var parentPath = item.path.substring(0, idx);
+        var sep = parentPath.lastIndexOf(' / ');
+        // The update API takes the parent's own name, not its full path.
+        return sep === -1 ? parentPath : parentPath.substring(sep + 3);
       },
 
       collapseAll: function() {
@@ -329,9 +377,14 @@ document.addEventListener('alpine:init', function() {
       /* ── SortableJS drag engine (track-only: never mutate DOM, we decide) ── */
       initSortable: function() {
         var self = this;
+        // x-html 换掉整棵子树后，旧容器已脱离文档；不销毁就会留下监听旧 DOM 的实例。
+        if (this._sortables) {
+          this._sortables.forEach(function(s) { if (!s.el.isConnected) s.destroy(); });
+        }
+        this._sortables = [];
         var lists = this.$el.querySelectorAll('#tag-list-wrap ul');
         lists.forEach(function(ul) {
-          if (ul._sortable) return;
+          if (ul._sortable) { self._sortables.push(ul._sortable); return; }
           ul._sortable = new Sortable(ul, {
             draggable: '.tag-tree-node',
             filter: '.tree-actions, button, a',
@@ -341,6 +394,7 @@ document.addEventListener('alpine:init', function() {
             onMove: function() { return false; },
             onEnd: function(evt) { self.onDragEnd(evt); }
           });
+          self._sortables.push(ul._sortable);
         });
       },
 
@@ -351,11 +405,9 @@ document.addEventListener('alpine:init', function() {
 
       onDragStart: function(evt) {
         this._dragSrc = evt.item;
-        this._dragPos = null;
         this._dragTarget = null;
         var self = this;
         this._dragMove = function(e) {
-          self._dragPos = { x: e.clientX, y: e.clientY };
           var el = document.elementFromPoint(e.clientX, e.clientY);
           self.clearDragUI();
           if (!el || el.closest('.sortable-drag')) {
@@ -423,7 +475,7 @@ document.addEventListener('alpine:init', function() {
 
       /* ── CRUD ── */
       submitAddTag: async function() {
-        // 分类改自绘 listbox 后原生 required 够不着，守卫与弹窗 save() 的文案约定一致
+        // 分类是自绘 listbox，原生 required 不生效，故守卫与弹窗 save() 用同一文案
         if (!this.addCategoryID) {
           showToast('分类不能为空', 'error');
           return;
@@ -437,6 +489,7 @@ document.addEventListener('alpine:init', function() {
         var resp = await API.post('/api/tags', data);
         if (reportResult(resp, '标签已添加', '添加失败')) {
           this.addParent = '';
+          this.addParentReset++;
           this.addName = '';
           this.addDesc = '';
           this.refresh();

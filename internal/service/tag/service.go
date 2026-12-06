@@ -5,37 +5,37 @@ import (
 	"log"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
+	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	"gorm.io/gorm"
 )
 
 type Service struct {
-	tagRepo      *repoTag.Repository
-	categoryRepo *repoCategory.Repository
+	tagRepo     *repoTag.Repository
+	categorySvc *categorySvc.Service
 }
 
-func NewService(tagRepo *repoTag.Repository, categoryRepo *repoCategory.Repository) *Service {
+func NewService(tagRepo *repoTag.Repository, categorySvc *categorySvc.Service) *Service {
 	return &Service{
-		tagRepo:      tagRepo,
-		categoryRepo: categoryRepo,
+		tagRepo:     tagRepo,
+		categorySvc: categorySvc,
 	}
 }
 
 // WithTx returns the same service bound to tx, so a caller that already owns a
-// transaction (the review gate) creates tags inside it.
+// transaction runs this service's invariants inside it.
 func (s *Service) WithTx(tx *gorm.DB) *Service {
 	clone := *s
 	clone.tagRepo = s.tagRepo.WithTx(tx)
-	clone.categoryRepo = s.categoryRepo.WithTx(tx)
+	clone.categorySvc = s.categorySvc.WithTx(tx)
 	return &clone
 }
 
 // AddTag addresses a category by name; callers that already hold the id use
 // AddTagByCategoryID and skip the lookup.
 func (s *Service) AddTag(categoryName string, tagName string, description string, parentTagName string) (*model.Tag, error) {
-	category, err := s.categoryRepo.Find().ByName(categoryName).Exec()
+	category, err := s.categorySvc.FindByName(categoryName)
 	if err != nil {
 		log.Printf("[tag] AddTag: find category: %v", err)
 		return nil, fmt.Errorf("查询分类项失败: %w", err)
@@ -80,20 +80,6 @@ func (s *Service) AddTagByCategoryID(categoryID uint, tagName string, descriptio
 	return tag, nil
 }
 
-// FindByCategoryAndName returns the tag of that name inside the category, or
-// nil when it does not exist.
-func (s *Service) FindByCategoryAndName(categoryID uint, tagName string) (*model.Tag, error) {
-	tags, err := s.tagRepo.Find().ByNameAndCategory(tagName, categoryID).All()
-	if err != nil {
-		log.Printf("[tag] FindByCategoryAndName: %v", err)
-		return nil, fmt.Errorf("查询标签失败: %w", err)
-	}
-	if len(tags) == 0 {
-		return nil, nil
-	}
-	return &tags[0], nil
-}
-
 // FindByCategoryNameAndName returns the tag of that name inside the category of
 // that name in one query, for callers that hold names rather than ids.
 func (s *Service) FindByCategoryNameAndName(categoryName, tagName string) (*model.Tag, error) {
@@ -117,11 +103,13 @@ func (s *Service) RemoveTag(tagName string) (int64, error) {
 	return count, nil
 }
 
+// ListTags lists tags, optionally narrowed to one category name, with Category
+// populated on every returned row.
 func (s *Service) ListTags(categoryName string, offset, limit int) ([]model.Tag, int64, error) {
 	if categoryName == "" {
-		return s.listTags(0, offset, limit)
+		return s.listTags(0, offset, limit, true)
 	}
-	category, err := s.categoryRepo.Find().ByName(categoryName).Exec()
+	category, err := s.categorySvc.FindByName(categoryName)
 	if err != nil {
 		log.Printf("[tag] ListTags: find category: %v", err)
 		return nil, 0, fmt.Errorf("查询分类项失败: %w", err)
@@ -129,16 +117,28 @@ func (s *Service) ListTags(categoryName string, offset, limit int) ([]model.Tag,
 	if category == nil {
 		return nil, 0, serr.NotFoundf("分类项 '%s' 不存在", categoryName)
 	}
-	return s.listTags(category.CategoryID, offset, limit)
+	list, total, err := s.listTags(category.CategoryID, offset, limit, false)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range list {
+		list[i].Category = *category
+	}
+	return list, total, nil
 }
 
 // ListTagsByCategoryID lists one category's tags; 0 means every category.
+// When categoryID > 0 the caller already holds the category, so the Category
+// relation is not preloaded; categoryID == 0 preloads it for cross-category lists.
 func (s *Service) ListTagsByCategoryID(categoryID uint, offset, limit int) ([]model.Tag, int64, error) {
-	return s.listTags(categoryID, offset, limit)
+	return s.listTags(categoryID, offset, limit, categoryID == 0)
 }
 
-func (s *Service) listTags(categoryID uint, offset, limit int) ([]model.Tag, int64, error) {
-	op := s.tagRepo.List().Offset(offset).Limit(limit).Plain()
+func (s *Service) listTags(categoryID uint, offset, limit int, preloadCategory bool) ([]model.Tag, int64, error) {
+	op := s.tagRepo.List().Offset(offset).Limit(limit)
+	if !preloadCategory {
+		op = op.Plain()
+	}
 	if categoryID > 0 {
 		op = op.ByCategory(categoryID)
 	}
@@ -150,8 +150,8 @@ func (s *Service) listTags(categoryID uint, offset, limit int) ([]model.Tag, int
 	return list, total, nil
 }
 
-func (s *Service) UpdateTag(tagID uint, newName string, newDescription string, newParentTagName *string) (*model.Tag, error) {
-	tag, err := s.tagRepo.Find().Preload("Category").ByID(tagID).Exec()
+func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, newParentTagName *string) (*model.Tag, error) {
+	tag, err := s.tagRepo.ByID(tagID).Preload("Category").Exec()
 	if err != nil {
 		log.Printf("[tag] UpdateTag: find: %v", err)
 		return nil, fmt.Errorf("查询标签失败: %w", err)
@@ -160,14 +160,16 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription string, n
 		return nil, serr.NotFoundf("标签 ID %d 不存在", tagID)
 	}
 
+	nameChanged := false
 	if newName != "" && newName != tag.TagName {
 		tag.TagName = newName
+		nameChanged = true
 	}
 
 	parentChanged := false
 	if newParentTagName != nil {
 		if tag.ParentID != nil {
-			oldParent, _ := s.tagRepo.Find().ByID(*tag.ParentID).Exec()
+			oldParent, _ := s.tagRepo.ByID(*tag.ParentID).Exec()
 			if oldParent != nil && oldParent.TagName == *newParentTagName {
 				newParentTagName = nil
 			}
@@ -195,10 +197,10 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription string, n
 			}
 		}
 		if parent == nil {
-			return nil, fmt.Errorf("不能跨分类移动标签（'%s' 属于 '%s'，当前标签属于 '%s'）", *newParentTagName, parents[0].Category.CategoryName, tag.Category.CategoryName)
+			return nil, serr.Invalidf("不能跨分类移动标签（'%s' 属于 '%s'，当前标签属于 '%s'）", *newParentTagName, parents[0].Category.CategoryName, tag.Category.CategoryName)
 		}
 		if parent.TagID == tagID {
-			return nil, fmt.Errorf("不能将自己设为父标签")
+			return nil, serr.Invalidf("不能将自己设为父标签")
 		}
 		descIDs, err := s.tagRepo.GetDescendantIDs(tagID)
 		if err != nil {
@@ -207,35 +209,47 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription string, n
 		}
 		for _, id := range descIDs {
 			if id == parent.TagID {
-				return nil, fmt.Errorf("不能将子孙标签设为父标签（循环引用）")
+				return nil, serr.Invalidf("不能将子孙标签设为父标签（循环引用）")
 			}
 		}
 		tag.ParentID = &parent.TagID
 		parentChanged = true
 	}
 
-	if newDescription != "" {
-		tag.Description = newDescription
+	descChanged := false
+	if newDescription != nil && *newDescription != tag.Description {
+		tag.Description = *newDescription
+		descChanged = true
 	}
 
 	if newName != "" || parentChanged {
-		checkName := tag.TagName
-		if newName != "" {
-			checkName = newName
-		}
-		existing, err := s.tagRepo.Find().ByParentAndName(tag.ParentID, checkName).All()
+		existing, err := s.tagRepo.Find().ByParentAndName(tag.ParentID, tag.TagName).All()
 		if err != nil {
 			log.Printf("[tag] UpdateTag: check dup: %v", err)
 			return nil, fmt.Errorf("查询标签失败: %w", err)
 		}
 		for _, t := range existing {
 			if t.TagID != tagID {
-				return nil, serr.Conflictf("标签 '%s' 在此层级已存在", checkName)
+				return nil, serr.Conflictf("标签 '%s' 在此层级已存在", tag.TagName)
 			}
 		}
 	}
 
-	if err := s.tagRepo.Update(tag).SetName(tag.TagName).SetDescription(tag.Description).SetParentID(tag.ParentID).Exec(); err != nil {
+	// 只写实际变更的列：全列回写会把加载与写入之间他人改掉的列静默覆盖。
+	if !nameChanged && !descChanged && !parentChanged {
+		return tag, nil
+	}
+	upd := s.tagRepo.Update(tag)
+	if nameChanged {
+		upd.SetName(tag.TagName)
+	}
+	if descChanged {
+		upd.SetDescription(tag.Description)
+	}
+	if parentChanged {
+		upd.SetParentID(tag.ParentID)
+	}
+	if err := upd.Exec(); err != nil {
 		log.Printf("[tag] UpdateTag: save: %v", err)
 		return nil, fmt.Errorf("更新标签失败: %w", err)
 	}
@@ -248,7 +262,6 @@ func (s *Service) ListTagTree(categoryName string) ([]TagTreeNode, error) {
 		return nil, err
 	}
 
-	// Build parent→children map in one pass, no more DB calls
 	childrenMap := make(map[uint][]model.Tag)
 	var roots []model.Tag
 	for i := range allTags {
@@ -281,37 +294,44 @@ func (s *Service) buildTreeNodeFromMap(tag model.Tag, childrenMap map[uint][]mod
 	return node
 }
 
-func (s *Service) GetDescendantIDs(tagName string) ([]uint, error) {
-	tags, err := s.tagRepo.Find().ByName(tagName).All()
+// ResolveNameWithDescendants returns the ids of every tag named name plus its
+// descendants. An unknown name returns nil without error so search can map it
+// to a constant clause.
+func (s *Service) ResolveNameWithDescendants(name string) ([]uint, error) {
+	tags, err := s.tagRepo.FindByNames([]string{name})
 	if err != nil {
+		log.Printf("[tag] ResolveNameWithDescendants: find: %v", err)
 		return nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	if len(tags) == 0 {
-		return nil, serr.NotFoundf("标签 '%s' 不存在", tagName)
+		return nil, nil
 	}
-
-	tagIDs := make([]uint, len(tags))
+	ids := make([]uint, len(tags))
 	for i, t := range tags {
-		tagIDs[i] = t.TagID
+		ids[i] = t.TagID
 	}
-	return s.tagRepo.GetDescendantIDsMulti(tagIDs)
+	return s.tagRepo.GetDescendantIDsMulti(ids)
 }
 
 func (s *Service) RemoveTagByID(id uint) error {
 	return s.tagRepo.Delete().ByID(id).Exec()
 }
 
-func (s *Service) FindByIDs(ids []uint) ([]model.Tag, error) {
-	return s.tagRepo.FindByIDs(ids)
-}
-
+// FindByID answers serr.NotFound（带 id 的中文文案）当标签不存在。
 func (s *Service) FindByID(id uint) (*model.Tag, error) {
-	return s.tagRepo.Find().ByID(id).Exec()
+	tag, err := s.tagRepo.ByID(id).Exec()
+	if err != nil {
+		return nil, err
+	}
+	if tag == nil {
+		return nil, serr.NotFoundf("标签 %d 不存在", id)
+	}
+	return tag, nil
 }
 
 func (s *Service) SearchTags(keyword string, offset, limit int) ([]model.Tag, int64, error) {
 	if keyword == "" {
-		return nil, 0, fmt.Errorf("搜索关键词不能为空")
+		return nil, 0, serr.Invalidf("搜索关键词不能为空")
 	}
 	return s.tagRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
 }
@@ -366,42 +386,33 @@ func (s *Service) RemoveTagValue(tagName string, value string) error {
 }
 
 func (s *Service) ListTagValues(tagName string) ([]model.TagValue, error) {
-	tags, err := s.tagRepo.Find().ByName(tagName).All()
+	tags, err := s.tagRepo.Find().ByName(tagName).Preload("Category").All()
 	if err != nil {
 		return nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	if len(tags) == 0 {
 		return nil, serr.NotFoundf("标签 '%s' 不存在", tagName)
 	}
+	if len(tags) > 1 {
+		return nil, ambiguousTagError(tagName, tags)
+	}
 	return s.tagRepo.ListValues(tags[0].TagID)
 }
 
-func (s *Service) ListTagValuesBatch(tagNames []string) (map[string][]model.TagValue, error) {
-	if len(tagNames) == 0 {
+// ListTagValuesBatch returns preset values keyed by tag id. Presets belong to a
+// TagID, and nested tag names repeat across parents, so no name key is possible.
+func (s *Service) ListTagValuesBatch(tagIDs []uint) (map[uint][]model.TagValue, error) {
+	if len(tagIDs) == 0 {
 		return nil, nil
 	}
-	tags, err := s.tagRepo.FindByNames(tagNames)
+	return s.tagRepo.ListValuesByTagIDs(tagIDs)
+}
+
+func (s *Service) CountTags() (int64, error) {
+	n, err := s.tagRepo.Count()
 	if err != nil {
-		return nil, fmt.Errorf("查询标签失败: %w", err)
+		log.Printf("[tag] CountTags: %v", err)
+		return 0, fmt.Errorf("统计标签失败: %w", err)
 	}
-	idToName := make(map[uint]string, len(tags))
-	var ids []uint
-	for _, t := range tags {
-		idToName[t.TagID] = t.TagName
-		ids = append(ids, t.TagID)
-	}
-	valsByID, err := s.tagRepo.ListValuesByTagIDs(ids)
-	if err != nil {
-		return nil, fmt.Errorf("查询标签值失败: %w", err)
-	}
-	result := make(map[string][]model.TagValue, len(tagNames))
-	for _, name := range tagNames {
-		result[name] = nil
-	}
-	for tagID, vals := range valsByID {
-		if name, ok := idToName[tagID]; ok {
-			result[name] = vals
-		}
-	}
-	return result, nil
+	return n, nil
 }
