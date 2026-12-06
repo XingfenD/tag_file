@@ -50,7 +50,7 @@ done < <(find "$webui/templates/partials" -name '*.html' -print0)
 
 echo '── 5/6 nav routes exist in the page registry ──'
 # routes.js 的每个导航 route 必须是 pages.go 注册过的路由，否则侧边栏链接 404。
-# 这是 fe-check 的一致性闸门（与 2/3 步同类），不是行为测试。
+# 与 2/3 步同属 fe-check 的引用一致性检查，不是行为测试。
 pages_routes=$(grep -o 'Route: "[^"]*"' "$webui/handlers/pages.go" | sed 's/Route: "//;s/"$//')
 while IFS= read -r route; do
   [ -n "$route" ] || continue

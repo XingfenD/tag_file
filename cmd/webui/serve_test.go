@@ -175,8 +175,8 @@ func hasComponent(doc *html.Node, component string) bool {
 	return false
 }
 
-// 推荐模式不再由后端注入：GET /files/recommend 渲染出的工作台根组件必须是无参
-// fileDetailPage()，模式判定完全在前端按路径进行。
+// 页面模板零后端数据：GET /files/recommend 渲染出的工作台根组件恒为无参
+// fileDetailPage()，推荐模式由前端按路径自行判定。
 func TestRecommendRouteRendersArglessDetailComponent(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	base, err := template.New("base").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/base.html")
