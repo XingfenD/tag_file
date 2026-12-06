@@ -54,9 +54,6 @@ func (s *Service) failTask(task *model.AITask, cause error) error {
 	return update.Exec()
 }
 
-// recognize dispatches the pipeline entries: a normal task runs stage one
-// (vision; every successful frame's raw answer stored verbatim) and hands the
-// stored texts to stage two; a SourceTaskID task is the refine-only entry.
 func (s *Service) recognize(task *model.AITask) error {
 	if task.SourceTaskID != 0 {
 		return s.recognizeRefineTask(task)
@@ -64,9 +61,6 @@ func (s *Service) recognize(task *model.AITask) error {
 	return s.recognizeVisionTask(task)
 }
 
-// recognizeVisionTask is stage one: resolve file, settings, client and
-// frames, then store every successful frame's raw answer verbatim. Only
-// frameLoss stays in memory — lost frames have no rows for stage two to see.
 func (s *Service) recognizeVisionTask(task *model.AITask) error {
 	file, err := s.fileSvc.FindByID(task.FileID)
 	if err != nil {
@@ -142,8 +136,6 @@ func (s *Service) recognizeVisionTask(task *model.AITask) error {
 	return s.refineStage(task, outputs, settings, lost, len(frames))
 }
 
-// loadFrames produces the image half of the model request: the file itself for an
-// image, deduplicated frames for a video.
 func (s *Service) loadFrames(ctx context.Context, file *model.File, settings Settings) ([][]byte, error) {
 	kind, ok := IsMediaFile(file.FilePath)
 	if !ok {
@@ -210,10 +202,8 @@ func (s *Service) buildSuggestions(task *model.AITask, raws []RawTag) ([]model.A
 		}
 
 		items = append(items, model.AISuggestion{
-			TaskID: task.TaskID,
-			FileID: task.FileID,
-			// Original and effective values enter identical: review edits
-			// only Final*, so what the model said stays forever.
+			TaskID:            task.TaskID,
+			FileID:            task.FileID,
 			CategoryName:      raw.Category,
 			TagName:           raw.Tag,
 			TagValue:          raw.Value,
@@ -245,9 +235,8 @@ func (s *Service) knownCategories() (map[string]bool, error) {
 	return known, nil
 }
 
-// categoryList names the distinct invented categories of one task, ordered so
-// the summary line is reproducible; an empty name still gets a label so it
-// cannot go invisible in the log.
+// categoryList names the distinct invented categories of one task; an empty
+// name still gets a label so it cannot go invisible in the log.
 func categoryList(names []string) string {
 	seen := make(map[string]bool, len(names))
 	list := make([]string, 0, len(names))
@@ -267,7 +256,7 @@ func categoryList(names []string) string {
 
 // frameIndexList names the failed frames of one task in the partial-failure
 // note: the indexes are 1-based (they are what a reviewer counts when they
-// count frames) and joined into a readable list.
+// count frames).
 func frameIndexList(indexes []int) string {
 	parts := make([]string, 0, len(indexes))
 	for _, index := range indexes {

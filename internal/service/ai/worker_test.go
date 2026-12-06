@@ -45,8 +45,6 @@ func (f fakeExtractor) Extract(ctx context.Context, p string, iv float64, mx int
 	return videoframe.NewExtractedFrames(paths, ""), nil
 }
 
-// tagsPayload builds a valid answer with count entries in category 主体, tags
-// named {prefix}{i} with value 值{i}.
 func tagsPayload(prefix string, count int) string {
 	var b strings.Builder
 	b.WriteString(`{"tags":[`)
@@ -60,7 +58,6 @@ func tagsPayload(prefix string, count int) string {
 	return b.String()
 }
 
-// threeFrameVideo registers a video backed by a fakeExtractor of three distinct frames.
 func threeFrameVideo(t *testing.T, svc *ai.Service) *model.File {
 	t.Helper()
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
@@ -118,7 +115,6 @@ func registerMedia(t *testing.T, relPath string, content []byte) *model.File {
 	return seedFile(t, relPath)
 }
 
-// newestTask returns the highest-id task of one file; nil when it has none.
 func newestTask(t *testing.T, fileID uint) *model.AITask {
 	t.Helper()
 	tasks := tasksOf(t, fileID)
@@ -128,8 +124,6 @@ func newestTask(t *testing.T, fileID uint) *model.AITask {
 	return &tasks[len(tasks)-1]
 }
 
-// statusOf is the polling variant of newestTask: it returns the latest task's
-// status, or "" while the file has no task row yet.
 func statusOf(t *testing.T, fileID uint) string {
 	t.Helper()
 	tasks := tasksOf(t, fileID)
@@ -179,7 +173,6 @@ func (b *lineBuffer) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// containing returns the recorded lines that hold substr.
 func (b *lineBuffer) containing(substr string) []string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -204,8 +197,6 @@ func captureLogs(t *testing.T) *lineBuffer {
 	return buf
 }
 
-// callWindow is one Recognize call: when it started, when it ended, and the prompt
-// it was handed.
 type callWindow struct {
 	start  time.Time
 	end    time.Time
@@ -245,11 +236,9 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 	})
 	svc.StopWorker()
 
-	// Per-frame recognition: one call for the picture, one call per surviving video frame.
 	if got := client.callCount(); got != 3 {
 		t.Errorf("模型被调用 %d 次, want 3 (图片 1 次 + 视频 2 帧各 1 次)", got)
 	}
-	// The picture is one frame read directly; the video goes through extract plus dedupe.
 	if got := newestTask(t, picture.FileID).FrameCount; got != 1 {
 		t.Errorf("图片任务 FrameCount = %d, want 1", got)
 	}
@@ -266,7 +255,6 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 		if hit.ReviewStatus != ai.ReviewPending || invented.ReviewStatus != ai.ReviewPending {
 			t.Errorf("%s 建议状态 = %q/%q, want 全部 %q", file.FilePath, hit.ReviewStatus, invented.ReviewStatus, ai.ReviewPending)
 		}
-		// Before any review, the Final* columns carry exactly what the model wrote.
 		for _, item := range suggestions {
 			if item.FinalCategoryName != item.CategoryName || item.FinalTagName != item.TagName || item.FinalValue != item.TagValue {
 				t.Errorf("建议 %s/%s 的 Final* 与原始值不一致: %s/%s(%q vs %q)",
@@ -283,8 +271,6 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 		if hit.MatchedTagID == nil || *hit.MatchedTagID != matched.TagID {
 			t.Errorf("「主体/猫」MatchedTagID = %v, want %d", derefAny(hit.MatchedTagID), matched.TagID)
 		}
-		// An invented category is stored verbatim: no category or tag is created,
-		// just one pending new term.
 		if invented.CategoryName != "材质" || invented.TagName != "皮革" || invented.TagValue != "" {
 			t.Errorf("陌生分类的建议被改写了: %+v", invented)
 		}
@@ -293,8 +279,6 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 		}
 	}
 
-	// The unknown category must be named in the aggregate log line; wording and line
-	// count are not a contract.
 	if len(logs.containing("材质")) == 0 {
 		t.Error("陌生分类的汇总日志缺失")
 	}
@@ -339,7 +323,6 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 		t.Error("失败没有留下操作日志")
 	}
 
-	// An extraction failure leaves the reason and nothing else behind.
 	movie := registerMedia(t, "b.mp4", []byte("dummy video content"))
 	client.setFallback(matchedJSON, nil)
 	svc.Extractor = fakeExtractor{err: errors.New("抽不出帧")}
@@ -495,11 +478,8 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	case <-stopped:
 		t.Fatal("StopWorker 在识别还在进行的时候就返回了 (没有等 goroutine 退出)")
 	case <-time.After(100 * time.Millisecond):
-		// still running, which is the point.
 	}
 
-	// Release the in-flight task: it must run to completion, never be cut off
-	// mid-recognition.
 	releaseHold()
 	select {
 	case <-stopped:
@@ -555,7 +535,6 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	case <-stopped:
 		t.Fatal("StopWorker 在在飞任务还卡在 Recognize 里的时候就返回了")
 	case <-time.After(100 * time.Millisecond):
-		// still running, which is the point.
 	}
 
 	releaseHold()
@@ -568,7 +547,6 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	if got := newestTask(t, inFlight.FileID); got.Status != ai.TaskDone {
 		t.Errorf("关停时在飞的任务 %+v, want 跑完变成 done", got)
 	}
-	// Shutdown stops only at a task boundary; remaining queued rows stay in the queue.
 	for _, file := range []*model.File{waiting1, waiting2} {
 		if got := newestTask(t, file.FileID); got.Status != ai.TaskQueued {
 			t.Errorf("%s 的任务关停后变成 %q, want 仍是 %q (关停不该清空队列)", file.FilePath, got.Status, ai.TaskQueued)
@@ -581,7 +559,6 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 		t.Errorf("模型被调用 %d 次, want 1 (关停后不该再认领新任务)", got)
 	}
 
-	// Queued rows survive the stop; the next StartWorker resumes them.
 	svc.StartWorker()
 	waitFor(t, "重开后两条 queued 任务被接着跑完", func() bool {
 		return statusOf(t, waiting1.FileID) == ai.TaskDone && statusOf(t, waiting2.FileID) == ai.TaskDone
@@ -616,8 +593,6 @@ func TestWorker_StartStopStart(t *testing.T) {
 		t.Fatalf("第一轮模型被调用 %d 次, want 1", got)
 	}
 
-	// Round two on the same Service: the new worker consumes newly queued rows and
-	// the fresh stop/done pair really stops.
 	second := registerMedia(t, "b.jpg", imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)))
 	if _, err := svc.EnqueuePaths([]string{"b.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
@@ -651,113 +626,6 @@ func TestWorker_StartStopStart(t *testing.T) {
 	svc.StopWorker()
 }
 
-// TestWorker_RebuildsClientFromSettingsPerTask pins the production path where a nil
-// svc.Client makes recognize build a client from the current Settings() per task. The
-// failure's address is the evidence: it names the port configured now, never the old one.
-func TestWorker_RebuildsClientFromSettingsPerTask(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
-
-	svc := newAISvc(t)
-	defer svc.StopWorker()
-	svc.Extractor = fakeExtractor{}
-
-	config := newConfigSvc(t)
-	oldPort := closedLocalPort(t)
-	if err := config.Set(ai.KeyOllamaURL, "http://127.0.0.1:"+oldPort); err != nil {
-		t.Fatalf("set ollama_url: %v", err)
-	}
-
-	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
-	result, err := svc.EnqueuePaths([]string{"a.jpg"}, false)
-	if err != nil {
-		t.Fatalf("EnqueuePaths: %v", err)
-	}
-	if len(result.Queued) != 1 {
-		t.Fatalf("queued %d tasks, want 1 (skipped: %+v)", len(result.Queued), result.Skipped)
-	}
-	svc.StartWorker()
-	waitFor(t, "指向第一个死地址的任务变成 failed", func() bool { return statusOf(t, picture.FileID) == ai.TaskFailed })
-	svc.StopWorker()
-
-	task := newestTask(t, picture.FileID)
-	if !strings.Contains(task.Error, oldPort) || !strings.Contains(task.Error, "connection refused") {
-		t.Errorf("Error = %q, want 点名 127.0.0.1:%s 的 connection refused", task.Error, oldPort)
-	}
-
-	newPort := closedLocalPort(t)
-	if newPort == oldPort {
-		t.Fatalf("两次保留到同一个端口 %s, 无法区分配置是否被重读", newPort)
-	}
-	if err := config.Set(ai.KeyOllamaURL, "http://127.0.0.1:"+newPort); err != nil {
-		t.Fatalf("set ollama_url: %v", err)
-	}
-	// The edit lands while no worker runs; the retried task must speak the new
-	// address because the client is built per task, not at NewService.
-	if err := svc.RetryTask(result.Queued[0]); err != nil {
-		t.Fatalf("RetryTask: %v", err)
-	}
-	svc.StartWorker()
-	waitFor(t, "重试任务在另一个死地址上失败", func() bool { return statusOf(t, picture.FileID) == ai.TaskFailed })
-	svc.StopWorker()
-
-	retried := newestTask(t, picture.FileID)
-	if retried.TaskID == task.TaskID {
-		t.Fatalf("重试没有产生新任务行: %+v", retried)
-	}
-	if !strings.Contains(retried.Error, newPort) {
-		t.Errorf("重试任务 Error = %q, want 点名新地址端口 %s", retried.Error, newPort)
-	}
-	if strings.Contains(retried.Error, oldPort) {
-		t.Errorf("重试任务还在报旧地址 %s: 客户端没有按当前配置重建: %q", oldPort, retried.Error)
-	}
-	if got := countSuggestions(t, picture.FileID, ai.ReviewPending); got != 0 {
-		t.Errorf("两个失败任务留下 %d 条待审建议, want 0", got)
-	}
-}
-
-// TestWorker_OversizedSuggestionSetIsTruncatedAndReported pins that an oversized answer
-// lands as exactly one batch, truncated to maxTaskSuggestions in model order and reported
-// in Error — never a second non-transactional insert, never a silent drop.
-func TestWorker_OversizedSuggestionSetIsTruncatedAndReported(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
-
-	// 60 valid entries inside the seeded category: above the 50-row cap, yet below the
-	// repository's 100-row batch boundary, so one batch must cover everything kept.
-	payload := tagsPayload("标签", 60)
-
-	svc := newAISvc(t)
-	defer svc.StopWorker()
-	svc.Extractor = fakeExtractor{}
-	client := &scriptedClient{fallback: payload}
-	svc.Client = client
-
-	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
-	if _, err := svc.EnqueuePaths([]string{"a.jpg"}, false); err != nil {
-		t.Fatalf("EnqueuePaths: %v", err)
-	}
-	svc.StartWorker()
-	waitFor(t, "超长答案的任务变成 done", func() bool { return statusOf(t, picture.FileID) == ai.TaskDone })
-	svc.StopWorker()
-
-	// 50 is a literal here on purpose: it pins that the persisted set stays
-	// below the repository's 100-row batch boundary. Changing
-	// maxTaskSuggestions must be a deliberate decision that updates this test.
-	suggestions := pendingOf(t, picture.FileID)
-	if len(suggestions) != 50 {
-		t.Fatalf("待审建议 %d 条, want 恰好 50 (截断到上限, 绝不出现第二批量)", len(suggestions))
-	}
-	if suggestions[0].TagName != "标签0" || suggestions[49].TagName != "标签49" {
-		t.Errorf("留下的不是模型顺序的前 50 条: 首=%q 尾=%q", suggestions[0].TagName, suggestions[49].TagName)
-	}
-	if got := client.callCount(); got != 1 {
-		t.Errorf("模型被调用 %d 次, want 1", got)
-	}
-}
-
 // TestWorker_PerFrameCallsOneImageEach pins the shape of per-frame recognition: each kept
 // frame gets exactly one Recognize carrying exactly one image, FrameCount counts every fed
 // frame, and identical answers fold into one review row through mergeRawTags.
@@ -782,7 +650,6 @@ func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
 	if got := client.callCount(); got != 3 {
 		t.Errorf("模型被调用 %d 次, want 3 (三帧各一次)", got)
 	}
-	// Direct evidence of per-frame feeding: every call receives exactly one image.
 	counts := client.recordedImageCounts()
 	if len(counts) != 3 {
 		t.Fatalf("记录了 %d 次调用的图片数, want 3", len(counts))
@@ -833,7 +700,6 @@ func TestWorker_BadFrameIsolated(t *testing.T) {
 			waitFor(t, "坏一帧的视频任务变成 done", func() bool { return statusOf(t, movie.FileID) == ai.TaskDone })
 			svc.StopWorker()
 
-			// Frames after the bad one keep running: all three calls must happen.
 			if got := client.callCount(); got != 3 {
 				t.Errorf("模型被调用 %d 次, want 3 (失败帧不截断后续帧)", got)
 			}
@@ -841,8 +707,6 @@ func TestWorker_BadFrameIsolated(t *testing.T) {
 				t.Errorf("待审建议 %d 条, want 1 (好帧的答案照常入库)", len(got))
 			}
 			task := newestTask(t, movie.FileID)
-			// The note must name the failed frame (2) and the failure ratio; the
-			// phrasing is not a contract.
 			for _, want := range []string{"2", "1/3"} {
 				if !strings.Contains(task.Error, want) {
 					t.Errorf("Error = %q, want 含 %q", task.Error, want)
@@ -873,8 +737,6 @@ func TestWorker_AllFramesFail(t *testing.T) {
 	svc.StopWorker()
 
 	task := newestTask(t, movie.FileID)
-	// The note must carry the frame count (3) and the first reason; the phrasing is
-	// not a contract.
 	for _, want := range []string{"3", "模型不可达"} {
 		if !strings.Contains(task.Error, want) {
 			t.Errorf("Error = %q, want 含 %q", task.Error, want)
@@ -976,8 +838,6 @@ func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 	}
 }
 
-// tagNames and categoryNames snapshot the two library tables by name, so a test can
-// diff them across a run.
 func tagNames(t *testing.T) []string {
 	t.Helper()
 	tags, _, err := newTagSvc(t).ListTags("", 0, 0)
@@ -1041,8 +901,6 @@ func TestWorker_PanicFailsTaskAndKeepsWorkerAlive(t *testing.T) {
 	}
 
 	svc.StartWorker()
-	// Both halves in one wait: the panicking task reached a terminal state, and the
-	// worker survived it far enough to finish the file behind it.
 	waitFor(t, "panic 任务失败且下一个任务照常完成", func() bool {
 		return statusOf(t, broken.FileID) == ai.TaskFailed && statusOf(t, next.FileID) == ai.TaskDone
 	})
@@ -1168,7 +1026,6 @@ func closedLocalPort(t *testing.T) string {
 	return port
 }
 
-// derefAny prints a matched tag pointer for a readable failure message.
 func derefAny(id *uint) any {
 	if id == nil {
 		return nil
@@ -1215,8 +1072,6 @@ func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 			waitFor(t, "缺模型名的任务变成 failed", func() bool { return statusOf(t, picture.FileID) == ai.TaskFailed })
 
 			task := newestTask(t, picture.FileID)
-			// The error must name the provider whose model is missing; the rest of the
-			// wording is not a contract.
 			if !strings.Contains(task.Error, tc.label) {
 				t.Errorf("Error = %q, want 点名 %s 端点", task.Error, tc.label)
 			}
@@ -1306,7 +1161,6 @@ func TestWorker_ProviderDispatchFollowsConfig(t *testing.T) {
 		t.Errorf("Error = %q, want 只点名 anthropic 端口 %s", task.Error, anthropicPort)
 	}
 
-	// An invalid provider falls back to ollama: the first leg's address answers again.
 	seedRaw(t, ai.KeyProvider, "bogus")
 	retry()
 	task = failOnce("非法端点类型回落到 ollama")

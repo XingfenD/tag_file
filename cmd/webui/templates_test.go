@@ -38,43 +38,6 @@ func parseHTML(t *testing.T, page, out string) *html.Node {
 	return doc
 }
 
-func nodeClass(n *html.Node) string {
-	for _, a := range n.Attr {
-		if a.Key == "class" {
-			return a.Val
-		}
-	}
-	return ""
-}
-
-func hasClass(n *html.Node, class string) bool {
-	for _, c := range strings.Fields(nodeClass(n)) {
-		if c == class {
-			return true
-		}
-	}
-	return false
-}
-
-func findElementByClass(root *html.Node, class string) *html.Node {
-	var found *html.Node
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
-		if found != nil {
-			return
-		}
-		if n.Type == html.ElementNode && hasClass(n, class) {
-			found = n
-			return
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
-		}
-	}
-	walk(root)
-	return found
-}
-
 // 页面目录页由注册表驱动：任何渲染出 section rail 链接的页面，其每个
 // data-target 都必须命中同一份渲染结果里的 id，否则点击只是改地址栏。
 func TestSectionRailTargetsExist(t *testing.T) {

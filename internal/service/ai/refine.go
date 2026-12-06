@@ -33,7 +33,7 @@ const allFramesFailedFormat = "全部 %d 帧识别失败, 首条原因: %w"
 
 // frameLoss is stage one's ledger of frames whose raw answer never reached the
 // frame table; carried to stage two in memory because lost frames have no rows
-// to read back. Keys are 1-based; indexes() is sorted, firstErr() the earliest.
+// to read back. Keys are 1-based.
 type frameLoss map[int]error
 
 // add records one lost frame and never overwrites: a frame already lost at
@@ -60,9 +60,6 @@ func (l frameLoss) firstErr() error {
 	return l[l.indexes()[0]]
 }
 
-// batchLoss is one refine batch that produced nothing — call or parse —
-// carrying the FrameIndex span of the batch (first and last frame it covered),
-// the failed/total batch counts for the note ratio, and the reason.
 type batchLoss struct {
 	first, last   int
 	failed, total int
@@ -103,9 +100,7 @@ func (s *Service) recognizeRefineTask(task *model.AITask) error {
 	return s.refineStage(task, outputs, settings, make(frameLoss), frameCount)
 }
 
-// refineStage is the stage two shared by both entries, fed with raws read
-// back from the frame table. Settings are read once per task so both stages
-// agree; frameCount is the note denominator and the stored FrameCount.
+// Settings are read once per task so both stages agree.
 func (s *Service) refineStage(task *model.AITask, outputs []model.AIFrameOutput, settings Settings, lost frameLoss, frameCount int) error {
 	if RefineEnabled(settings) {
 		return s.refineBatched(task, outputs, settings, lost, frameCount)
@@ -195,7 +190,6 @@ func (s *Service) refineBatched(task *model.AITask, outputs []model.AIFrameOutpu
 	return s.finalizeSuggestions(task, merged, lost, lostBatches, frameCount, true)
 }
 
-// refineBatch builds and sends one batch's text-only refine call.
 func (s *Service) refineBatch(ctx context.Context, client VisionClient, library string, batch []model.AIFrameOutput) (string, error) {
 	return client.Complete(ctx, formatRefinePrompt(library, batch), nil)
 }
@@ -265,7 +259,6 @@ func (s *Service) finalizeSuggestions(task *model.AITask, merged []RawTag, lost 
 		}
 		update := repo.UpdateTask(task).SetStatus(TaskDone).SetFrameCount(frameCount)
 		if refined {
-			// Off mode leaves this column at its only value, ''.
 			update = update.SetRefineStatus(RefineDone)
 		}
 		if len(notes) > 0 {

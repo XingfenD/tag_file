@@ -41,8 +41,7 @@ var AI_VIDEO_EXTS = ['mp4','mkv','mov','avi','webm','m4v'];
 var MEDIA_IMAGE_EXTS = AI_IMAGE_EXTS.concat(['gif','bmp','svg']);
 var MEDIA_VIDEO_EXTS = AI_VIDEO_EXTS.concat(['flv']);
 
-/* ── File Type Icons ──
-   返回图标名，渲染交给 iconHtml()；未知类型一律 file。 */
+/* ── File Type Icons ── */
 function iconForMime(mimeType) {
   if (!mimeType) return 'file';
   if (mimeType.indexOf('video/') === 0) return 'video';
@@ -52,9 +51,7 @@ function iconForMime(mimeType) {
   return 'file';
 }
 
-/* 媒体缩略图原语：图片文件给懒加载的 raw 预览，其余类型回退到类型图标。
-   名称与 MIME 都可传：带顶层 type/ 前缀的按 MIME 判，否则按扩展名判。
-   id 为 0（未索引/无 raw）时绝不发请求。 */
+/* id 为 0（未索引/无 raw）时绝不发请求。 */
 function fileThumbHtml(id, mimeOrName, cls) {
   var value = String(mimeOrName || '');
   var kind = /^(image|video|audio|application|text|font|model)\//.test(value)
@@ -291,8 +288,7 @@ function createSelection(key) {
 }
 
 /* ── 分页加载单源 ── */
-/* 页码序列：短页数全列；长页数保留首尾与当前页邻域，断档用 {ellipsis} 占位。
-   返回项的 key 供 Alpine x-for 使用，同一页不会重复。 */
+/* 返回项的 key 供 Alpine x-for 使用，同一页不会重复。 */
 function pagerPages(page, totalPages) {
   var total = Math.max(0, Number(totalPages) || 0);
   var current = Math.min(Math.max(1, Number(page) || 1), total || 1);
@@ -318,7 +314,6 @@ function pagerPages(page, totalPages) {
   return items;
 }
 
-/* 越界判据：page>1 且服务端算出的总页数非零且小于当前页。回退值即最后一页。 */
 function clampToLastPage(pagination, page) {
   var pages = (pagination && pagination.total_pages) || 0;
   return page > 1 && pages > 0 && page > pages ? pages : null;

@@ -7,8 +7,6 @@ import (
 	"strconv"
 )
 
-// Config keys of the vision tagging feature and of its optional second-stage
-// refine endpoint (ai_refine_*).
 const (
 	KeyProvider = "ai_provider"
 
@@ -37,8 +35,6 @@ const (
 	KeyMaxFrames     = "ai_max_frames"
 )
 
-// Providers of the ai_provider enum. The set is closed: anything else read from
-// the config table takes the logged fallback to DefaultProvider.
 const (
 	ProviderOllama    = "ollama"
 	ProviderOpenAI    = "openai"
@@ -46,19 +42,15 @@ const (
 )
 
 // RefineOff is the extra member of the ai_refine_provider enum that disables
-// stage two; the endpoint values themselves are the shared Provider* constants
-// above, so both enums can never drift apart.
+// stage two.
 const RefineOff = "off"
 
 // Default values as stored in the config table: config.Service.SeedDefaults
 // seeds a fresh database from these and Settings falls back to them, so the two
-// can never disagree. An empty model of the active provider means "not configured".
+// can never disagree.
 const (
 	DefaultProvider = ProviderOllama
 
-	// The refine group shares the vision group's URL and empty model/key
-	// defaults below — the two groups can never disagree by construction. Its
-	// enum lands on off, the state that keeps the pipeline single-stage.
 	DefaultRefineProvider = RefineOff
 
 	DefaultOllamaURL       = "http://127.0.0.1:11434"
@@ -77,7 +69,6 @@ const (
 
 // FrameIntervalShift is the fixed-point decimal shift for ai_frame_interval:
 // the stored wire is an integer n meaning n / 10^FrameIntervalShift seconds.
-// It lives here next to the key and default it scales.
 const FrameIntervalShift = 1
 
 // Numeric setting bounds shared by runtime fallback and configschema validation:
@@ -88,7 +79,6 @@ const (
 	MaxDiffThreshold = 64
 )
 
-// Typed forms of the string defaults above, derived rather than restated.
 var (
 	defaultFrameInterval = float64(mustParseInt(DefaultFrameInterval)) / math.Pow(10, float64(FrameIntervalShift))
 	defaultDiffThreshold = mustParseInt(DefaultDiffThreshold)
@@ -103,15 +93,12 @@ func mustParseInt(raw string) int {
 	return value
 }
 
-// Endpoint is one provider's connection triple inside a stage.
 type Endpoint struct {
 	URL    string
 	Model  string
 	APIKey string
 }
 
-// StageConfig is one pipeline stage's closed enum plus its per-provider
-// endpoints; the vision and refine stages share the shape.
 type StageConfig struct {
 	Provider  string
 	Ollama    Endpoint
@@ -119,7 +106,6 @@ type StageConfig struct {
 	Anthropic Endpoint
 }
 
-// Settings is the user-facing configuration snapshot of one recognition run.
 type Settings struct {
 	Vision StageConfig
 	Refine StageConfig
@@ -129,7 +115,6 @@ type Settings struct {
 	MaxFrames     int
 }
 
-// endpoint resolves the stage's active provider through pick.
 func (sc StageConfig) endpoint(stage string) EndpointConfig {
 	provider := sc.Provider
 	if provider != ProviderOpenAI && provider != ProviderAnthropic {
@@ -139,9 +124,6 @@ func (sc StageConfig) endpoint(stage string) EndpointConfig {
 	return EndpointConfig{Provider: provider, URL: e.URL, Model: e.Model, APIKey: e.APIKey, stage: stage}
 }
 
-// pick returns the endpoint addressed by Provider; unknown values land on
-// Ollama, mirroring the closed read-side enums. stage only prefixes the
-// empty-model error, so the vision stage passes "".
 func (sc StageConfig) pick() Endpoint {
 	switch sc.Provider {
 	case ProviderOpenAI:
@@ -152,14 +134,11 @@ func (sc StageConfig) pick() Endpoint {
 	return sc.Ollama
 }
 
-// visionEndpoint gathers the active vision provider's endpoint.
 func (s Settings) visionEndpoint() EndpointConfig {
 	return s.Vision.endpoint("")
 }
 
-// refineEndpoint gathers the configured refine provider's endpoint. An off
-// provider maps onto the Ollama endpoint like any unknown value; the off guard
-// lives at RefineEnabled/checkRefineModel, never here.
+// The off guard lives at RefineEnabled/checkRefineModel, never here.
 func (s Settings) refineEndpoint() EndpointConfig {
 	return s.Refine.endpoint("整理端点的")
 }
@@ -267,9 +246,6 @@ func stringSetting(values map[string]string, key string, def string) string {
 	return def
 }
 
-// intSetting reads a positive int that must not exceed upperBound. Anything
-// else — missing key, read error, unparseable text, non-positive or
-// out-of-range number — is unusable and takes the same logged fallback to def.
 func intSetting(values map[string]string, key string, def int, upperBound int) int {
 	raw, ok := values[key]
 	if !ok {
@@ -284,8 +260,7 @@ func intSetting(values map[string]string, key string, def int, upperBound int) i
 }
 
 // shiftedIntSetting reads a fixed-point integer wire and returns its display
-// value (n / 10^shift). A missing key, a read error, an unparseable wire or a
-// non-positive value takes the same logged fallback as intSetting.
+// value (n / 10^shift).
 func shiftedIntSetting(values map[string]string, key string, def float64, shift int) float64 {
 	raw, ok := values[key]
 	if !ok {

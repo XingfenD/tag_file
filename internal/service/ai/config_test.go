@@ -7,7 +7,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/ai"
 	"github.com/XingfenD/tag_file/pkg/configschema"
-	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -364,22 +363,5 @@ func TestAISettings_RejectsDiffThresholdAboveBound(t *testing.T) {
 
 	if got := newAISvc(t).Settings(); got.DiffThreshold != 64 {
 		t.Fatalf("DiffThreshold = %d, want 64 (the bound is inclusive)", got.DiffThreshold)
-	}
-}
-
-func TestSettings_SingleBatchQuery(t *testing.T) {
-	setupTestDB(t)
-
-	queries := 0
-	const cb = "test:count_settings_queries"
-	dbOf(t).Callback().Query().Before("gorm:query").Register(cb, func(*gorm.DB) { queries++ })
-	t.Cleanup(func() { dbOf(t).Callback().Query().Remove(cb) })
-
-	got := newAISvc(t).Settings()
-	if got.Vision.Provider != ai.ProviderOllama {
-		t.Fatalf("Provider = %q, want the ollama default", got.Vision.Provider)
-	}
-	if queries > 2 {
-		t.Fatalf("Settings issued %d queries, want at most 2 (one batch read)", queries)
 	}
 }

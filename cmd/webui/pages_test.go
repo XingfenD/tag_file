@@ -60,6 +60,45 @@ func TestPageRegistryCoversEveryPageTemplate(t *testing.T) {
 	}
 }
 
+// nodeClass/hasClass/findElementByClass walk parsed markup for this file's
+// DOM assertions.
+func nodeClass(n *html.Node) string {
+	for _, a := range n.Attr {
+		if a.Key == "class" {
+			return a.Val
+		}
+	}
+	return ""
+}
+
+func hasClass(n *html.Node, class string) bool {
+	for _, c := range strings.Fields(nodeClass(n)) {
+		if c == class {
+			return true
+		}
+	}
+	return false
+}
+
+func findElementByClass(root *html.Node, class string) *html.Node {
+	var found *html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if found != nil {
+			return
+		}
+		if n.Type == html.ElementNode && hasClass(n, class) {
+			found = n
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return found
+}
+
 // The sidebar is rendered from the registry, not hand-written.
 func TestNavRendersFromRegistry(t *testing.T) {
 	doc, err := html.Parse(strings.NewReader(renderBase(t)))
@@ -173,17 +212,22 @@ type commandItem struct {
 	Href  string `json:"href"`
 }
 
-// decodeCommandItems 从注入脚本里取出 JSON 数组字面量直接解码。
+// decodeCommandItems takes the JSON array assigned to TAGFILE_COMMAND_ITEMS:
+// the decoder consumes exactly one value, so brackets elsewhere in the script
+// cannot shift the slice.
 func decodeCommandItems(t *testing.T, script string) []commandItem {
 	t.Helper()
-	start := strings.Index(script, "[")
-	end := strings.LastIndex(script, "]")
-	if start < 0 || end <= start {
+	marker := strings.Index(script, "TAGFILE_COMMAND_ITEMS")
+	open := -1
+	if marker >= 0 {
+		open = strings.Index(script[marker:], "[")
+	}
+	if open < 0 {
 		t.Fatalf("注入内容里没有数组字面量: %s", script)
 	}
 	var items []commandItem
-	if err := json.Unmarshal([]byte(script[start:end+1]), &items); err != nil {
-		t.Fatalf("解码 TAGFILE_COMMAND_ITEMS 失败: %v\n%s", err, script[start:end+1])
+	if err := json.NewDecoder(strings.NewReader(script[marker+open:])).Decode(&items); err != nil {
+		t.Fatalf("解码 TAGFILE_COMMAND_ITEMS 失败: %v", err)
 	}
 	return items
 }

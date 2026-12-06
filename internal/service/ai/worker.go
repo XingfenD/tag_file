@@ -15,9 +15,8 @@ import (
 // failures. The string is shown in the review UI, hence fixed.
 const restartInterruptReason = "重启中断"
 
-// claimRetryDelay is how long the worker waits before re-claiming after a
-// claim errored; the timer is armed only on an actual error, so an empty queue
-// still waits on stop/wake alone.
+// The timer is armed only on an actual error, so an empty queue still waits
+// on stop/wake alone.
 const claimRetryDelay = 5 * time.Second
 
 // workerRun is the lifecycle state of one start→stop cycle: stop is closed by
@@ -29,9 +28,8 @@ type workerRun struct {
 	stopOnce sync.Once
 }
 
-// workerCore holds the worker lifecycle: wakeBus broadcasts "queue grew", run
-// is the current workerRun under workerMu, and liveTaskID marks the task this
-// process is running (0 when idle) so RetryTask never touches a live one.
+// liveTaskID marks the task this process is running (0 when idle) so RetryTask
+// never touches a live one.
 type workerCore struct {
 	wakeBus  eventbus.Bus
 	workerMu sync.Mutex
@@ -45,9 +43,8 @@ func newWorkerCore() *workerCore {
 	return &workerCore{}
 }
 
-// StartWorker runs the restart sweep then starts one worker goroutine: it
-// supports start→stop→start and a repeat while active is a no-op; the sweep and
-// the slot install share workerMu, so a loser cannot sweep the winner's claim.
+// The sweep and the slot install share workerMu, so a loser cannot sweep the
+// winner's claim.
 func (s *Service) StartWorker() {
 	s.w.workerMu.Lock()
 	defer s.w.workerMu.Unlock()
@@ -66,9 +63,8 @@ func (s *Service) StartWorker() {
 	go s.runWorker(run)
 }
 
-// StopWorker wakes the goroutine and waits for it to exit (idempotent per
-// cycle, harmless when never started): shutdown stops at a task boundary,
-// queued rows are left for the next start and the in-flight task finishes.
+// Shutdown stops at a task boundary: queued rows are left for the next start
+// and the in-flight task finishes.
 func (s *Service) StopWorker() {
 	s.w.workerMu.Lock()
 	run := s.w.run
@@ -111,17 +107,11 @@ func (s *Service) runWorker(run *workerRun) {
 			retry = time.After(claimRetryDelay)
 		}
 		if task != nil {
-			// The claim and the live marker were recorded together under the
-			// marker's mutex, so a concurrent delete/retry can never see the
-			// row "running" while the marker still reads 0.
 			s.notifyChange()
 			s.runTask(task)
 			continue
 		}
 
-		// Idle: wait for an enqueue, the retry timer, or shutdown. A nil retry
-		// never fires, and every wake-up is caused by real work, a shutdown, or
-		// the once-per-delay error retry — nothing spins here.
 		select {
 		case <-run.stop:
 			return
@@ -131,9 +121,6 @@ func (s *Service) runWorker(run *workerRun) {
 	}
 }
 
-// runTask recognizes one claimed task and owns the invariants around it: the
-// live-task marker (cleared by defer so neither an error nor a panic leaves it
-// behind), the operator's log line, and a last-resort recover.
 func (s *Service) runTask(task *model.AITask) {
 	defer s.setLiveTask(0)
 
@@ -170,14 +157,12 @@ func (s *Service) claimNextTask() (*model.AITask, error) {
 	return task, nil
 }
 
-// setLiveTask records (or clears, with 0) the task this process is recognising.
 func (s *Service) setLiveTask(taskID uint) {
 	s.w.liveTaskMu.Lock()
 	s.w.liveTaskID = taskID
 	s.w.liveTaskMu.Unlock()
 }
 
-// liveTask is the id setLiveTask last recorded, 0 when the worker is idle.
 func (s *Service) liveTask() uint {
 	s.w.liveTaskMu.Lock()
 	defer s.w.liveTaskMu.Unlock()

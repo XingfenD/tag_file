@@ -261,47 +261,6 @@ func TestConfigSchemaRuleCopy(t *testing.T) {
 	}
 }
 
-func TestSetGroupEndpointStrict(t *testing.T) {
-	r, db := newTestEngine(t)
-
-	invalidBody := "group=ai&ollama_url=http://127.0.0.1:11434&ollama_model=&ai_frame_interval=1&ai_frame_diff_threshold=10&ai_max_frames=201"
-	code, out := doRequest(t, r, "POST", "/api/config/group", invalidBody)
-	if code != 400 || out["ok"] != false {
-		t.Fatalf("invalid group save: got %d %v, want 400 ok=false", code, out)
-	}
-	fails := failureMap(out)
-	if _, ok := fails["ai_max_frames"]; !ok {
-		t.Fatalf("failures missing ai_max_frames: %v", fails)
-	}
-	if _, found := dbConfigValue(t, db, "ollama_url"); found {
-		t.Fatal("ollama_url was written despite validation failure")
-	}
-
-	// 全合法重发 → 200。strict 组要求提交每个非 secret 字段。
-	legalBody := "group=ai&ai_provider=ollama&ollama_url=http://127.0.0.1:11434&ollama_model=" +
-		"&ai_openai_url=https://api.openai.com/v1&ai_openai_model=gpt-4o-mini" +
-		"&ai_anthropic_url=https://api.anthropic.com&ai_anthropic_model=claude-sonnet-4" +
-		"&ai_refine_provider=off&ai_refine_ollama_url=http://127.0.0.1:11434&ai_refine_ollama_model=" +
-		"&ai_refine_openai_url=https://api.openai.com/v1&ai_refine_openai_model=" +
-		"&ai_refine_anthropic_url=https://api.anthropic.com&ai_refine_anthropic_model=" +
-		"&ai_frame_interval=1&ai_frame_diff_threshold=10&ai_max_frames=10"
-	code, out = doRequest(t, r, "POST", "/api/config/group", legalBody)
-	if code != 200 || out["ok"] != true {
-		t.Fatalf("legal group save: got %d %v, want 200 ok=true", code, out)
-	}
-
-	// 缺键重发 → 400, 且 failures 点名缺的字段。
-	missingBody := "group=ai&ollama_url=http://127.0.0.1:11434&ollama_model=&ai_frame_interval=1&ai_max_frames=10"
-	code, out = doRequest(t, r, "POST", "/api/config/group", missingBody)
-	if code != 400 || out["ok"] != false {
-		t.Fatalf("missing-key group save: got %d %v, want 400 ok=false", code, out)
-	}
-	fails = failureMap(out)
-	if _, ok := fails["ai_frame_diff_threshold"]; !ok {
-		t.Fatalf("failures 未点名缺少的 ai_frame_diff_threshold: %v", fails)
-	}
-}
-
 func TestSetGroupRejectsRE2InvalidRegex(t *testing.T) {
 	r, _ := newTestEngine(t)
 

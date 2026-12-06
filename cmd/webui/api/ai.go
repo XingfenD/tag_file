@@ -15,9 +15,9 @@ const (
 	aiSuggestionGroupPageSize = 10
 )
 
-// AITaskItem is the JSON view of a recognition task. Status decides success or
-// failure (Error may also carry non-fatal truncation notes); timestamps are
-// UTC RFC3339; CanRefine is HasRaw gated by the server's refine toggle.
+// Status decides success or failure (Error may also carry non-fatal truncation
+// notes); timestamps are UTC RFC3339; CanRefine is HasRaw gated by the
+// server's refine toggle.
 type AITaskItem struct {
 	TaskID       uint   `json:"task_id"`
 	FileID       uint   `json:"file_id"`
@@ -35,11 +35,10 @@ type AITaskItem struct {
 	UpdatedAt    string `json:"updated_at"`
 }
 
-// AISuggestionItem is the JSON representation of one tag proposal. CategoryName
-// / TagName / TagValue are what the model said and are never rewritten; the
-// Final* values are the reviewer-editable effective ones, starting as a copy —
-// an untouched row has both halves equal. MatchedTagPath is the tag-tree path
-// behind MatchedTagID, empty when nothing matched.
+// CategoryName / TagName / TagValue are what the model said and are never
+// rewritten; the Final* values are the reviewer-editable effective ones,
+// starting as a copy — an untouched row has both halves equal. MatchedTagPath
+// is the tag-tree path behind MatchedTagID, empty when nothing matched.
 type AISuggestionItem struct {
 	SuggestionID      uint   `json:"suggestion_id"`
 	FileID            uint   `json:"file_id"`
@@ -55,9 +54,8 @@ type AISuggestionItem struct {
 	ReviewStatus      string `json:"review_status"`
 }
 
-// AISuggestionGroup is one file's proposals on the grouped review page. Every
-// suggestion in the group belongs to FileID; FilePath is empty when the file
-// row no longer exists. Pages never split a file, so the group is complete.
+// Every suggestion in the group belongs to FileID; FilePath is empty when the
+// file row no longer exists. Pages never split a file, so the group is complete.
 type AISuggestionGroup struct {
 	FileID      uint               `json:"file_id"`
 	FilePath    string             `json:"file_path"`
@@ -212,9 +210,8 @@ func (rt *Router) HandleRefineAITask(c *gin.Context) {
 	respondOK(c, "任务已加入重新整理队列")
 }
 
-// AITaskRawItem is one stored first-pass answer, the row shape of the raw
-// endpoint's payload. FrameIndex is the position in the video's frame sequence
-// the items are ordered by.
+// FrameIndex is the position in the video's frame sequence the items are
+// ordered by.
 type AITaskRawItem struct {
 	FrameIndex int    `json:"frame_index"`
 	RawText    string `json:"raw_text"`
@@ -344,8 +341,6 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 	})
 }
 
-// suggestionItems resolves each proposal's file path and matched tag path for
-// the grouped response.
 func (rt *Router) suggestionItems(suggestions []model.AISuggestion) ([]AISuggestionItem, error) {
 	fileIDs := make([]uint, 0, len(suggestions))
 	tagIDs := make([]uint, 0, len(suggestions))

@@ -30,7 +30,6 @@ type Pagination struct {
 	NextPage   int   `json:"next_page"`
 }
 
-// Router holds service dependencies and registers API routes.
 type Router struct {
 	CategorySvc *categorySvc.Service
 	TagSvc      *tagSvc.Service
@@ -61,7 +60,6 @@ func NewRouter(
 	}
 }
 
-// RegisterRoutes registers all /api/... routes on the given gin router group.
 func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 	// Home console aggregate
 	api.GET("/stats", rt.HandleStats)
@@ -137,28 +135,22 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 	api.POST("/search", rt.HandleSearch)
 }
 
-// respondOK writes a successful JSON envelope.
 func respondOK(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, true, http.StatusOK, extra...)
 }
 
-// respondErr writes a failed JSON envelope with HTTP 400.
 func respondErr(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, false, http.StatusBadRequest, extra...)
 }
 
-// respondNotFound writes a failed envelope for a resource that does not exist.
 func respondNotFound(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, false, http.StatusNotFound, extra...)
 }
 
-// respondConflict writes a failed envelope for a request that clashes with
-// existing data or a state machine.
 func respondConflict(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, false, http.StatusConflict, extra...)
 }
 
-// respondInternalErr writes a failed envelope for an unexpected failure.
 func respondInternalErr(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, false, http.StatusInternalServerError, extra...)
 }
@@ -178,7 +170,6 @@ func respondServiceErr(c *gin.Context, err error) {
 	}
 }
 
-// respondStatus writes a JSON envelope with an explicit ok flag and status.
 func respondStatus(c *gin.Context, msg string, ok bool, status int, extra ...map[string]any) {
 	resp := map[string]any{"ok": ok, "msg": msg}
 	for _, m := range extra {
@@ -189,8 +180,6 @@ func respondStatus(c *gin.Context, msg string, ok bool, status int, extra ...map
 	c.JSON(status, resp)
 }
 
-// parseIDQuery reads a required comma-separated id query parameter; a blank
-// value answers emptyMsg, a non-positive or malformed entry answers badMsg.
 func parseIDQuery(c *gin.Context, key, emptyMsg, badMsg string) ([]uint, bool) {
 	raw := c.Query(key)
 	if raw == "" {
@@ -219,31 +208,22 @@ func optionalFormPtr(c *gin.Context, name string) *string {
 	return nil
 }
 
-// parseUintParam reads a required uint path parameter, answering with errMsg
-// and reporting false when it is missing or malformed.
 func parseUintParam(c *gin.Context, name, errMsg string) (uint, bool) {
 	return parseUintValue(c.Param(name), c, errMsg)
 }
 
-// parseUintForm reads a required uint form field, answering with errMsg and
-// reporting false when it is missing or malformed.
 func parseUintForm(c *gin.Context, name, errMsg string) (uint, bool) {
 	return parseUintValue(c.PostForm(name), c, errMsg)
 }
 
-// parseUintQuery reads a required uint query parameter, answering with errMsg
-// and reporting false when it is missing or malformed.
 func parseUintQuery(c *gin.Context, name, errMsg string) (uint, bool) {
 	return parseUintValue(c.Query(name), c, errMsg)
 }
 
-// optionalUintQuery reads an optional positive uint query parameter. An absent
-// parameter yields 0 and true; a malformed or zero one reports false.
 func optionalUintQuery(c *gin.Context, name string) (uint, bool) {
 	return parseOptionalUint(c.Query(name))
 }
 
-// optionalUintForm is optionalUintQuery for form fields.
 func optionalUintForm(c *gin.Context, name string) (uint, bool) {
 	return parseOptionalUint(c.PostForm(name))
 }
@@ -268,12 +248,10 @@ func parseUintValue(raw string, c *gin.Context, errMsg string) (uint, bool) {
 	return uint(n), true
 }
 
-// parsePage extracts the requested 1-based page number from a gin context.
 func parsePage(c *gin.Context) int {
 	return parsePageValue(c.Query("page"))
 }
 
-// parsePageForm is parsePage for form-encoded requests.
 func parsePageForm(c *gin.Context) int {
 	return parsePageValue(c.PostForm("page"))
 }
@@ -306,7 +284,6 @@ func loadPaged[T any](page, pageSize int, load func(offset, limit int) ([]T, int
 	return rows, pg, nil
 }
 
-// computePagination computes a Pagination struct from raw values.
 func computePagination(total int64, page, pageSize int) Pagination {
 	if pageSize < 1 {
 		pageSize = 10
@@ -321,7 +298,6 @@ func computePagination(total int64, page, pageSize int) Pagination {
 	return newPagination(page, total, totalPages)
 }
 
-// newPagination assembles the envelope fields shared by every pager source.
 func newPagination(page int, total int64, totalPages int) Pagination {
 	return Pagination{
 		Page:       page,

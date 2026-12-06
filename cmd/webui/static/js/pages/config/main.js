@@ -315,7 +315,6 @@ document.addEventListener('alpine:init', function() {
         return f.value == null ? '' : f.value;
       },
 
-      /* 容器值（JSON 字符串数组）→ 行编辑器行；Int 行换算为显示值 */
       parseRows: function(value, f) {
         var rows = [];
         try {
@@ -471,8 +470,6 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      /* 容器字段的存储形态：DynamicArray 行 trim + 过滤空行 → JSON
-         字符串数组；Int 行先按 shift 换算回整数串。 */
       containerPayload: function(f) {
         var self = this;
         var toWire = function(display) {
