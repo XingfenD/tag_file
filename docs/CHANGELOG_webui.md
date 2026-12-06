@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.14.2] - 2026-12-07
+
+### Changed / 变更
+
+- Sidebar navigation, active highlighting, and the command palette are rendered by core/routes.js in the browser; handlers.Pages keeps only template-and-route mapping, and base.html no longer receives Nav or any window-injected globals.
+- 侧边栏导航、高亮与命令面板改由前端 core/routes.js 渲染；handlers.Pages 仅保留路由→模板映射，base.html 不再接收 Nav 或任何 window 注入的全局变量。
+
 ## [6.14.1] - 2026-12-07
 
 ### Changed / 变更
