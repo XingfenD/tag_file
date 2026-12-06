@@ -41,12 +41,15 @@ test('routes: detail/groups paths map to files, recommend stays its own key', ()
 test('palette store sources items from routes and filters by label or hint', () => {
   const { stores } = bootNav();
   const items = stores.palette.items;
-  assert.ok(items.some((it) => it.href === '/review' && it.label === 'AI打标'), '清单应含 review 入口');
+  const review = items.find((it) => it.href === '/review');
+  assert.ok(review && review.label && review.hint, '清单应含带文案的 review 入口');
   assert.ok(items.every((it) => it.href && it.label), '每个入口应有 href 与 label');
 
-  stores.palette.query = '打标';
+  // 用条目自身文案派生查询词，改文案不该弄挂本测试（AGENTS.md 测试纪律）。
+  stores.palette.query = review.label.slice(-2);
   const hits = [...stores.palette.filtered()].map((it) => it.href);
-  assert.deepEqual(hits, ['/review']);
+  assert.ok(hits.includes('/review'), '按自身标签过滤应命中自身');
+  assert.ok(hits.length < items.length, '过滤必须收窄结果');
 
   stores.palette.query = '';
   assert.equal(stores.palette.filtered().length, items.length);

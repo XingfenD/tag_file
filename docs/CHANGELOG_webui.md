@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.14.4] - 2026-12-07
+
+### Changed / 变更
+
+- Review follow-up: routes.js palette tests derive their query from item data instead of hardcoded Chinese copy, and fe-check now gates every nav route in routes.js against the handlers.Pages registry.
+- 评审收尾：routes.js 命令面板测试改用条目自身数据派生查询词、不再钉死中文文案；fe-check 新增 routes.js 导航路由必须在 handlers.Pages 注册的一致性闸门。
+
 ## [6.14.3] - 2026-12-07
 
 ### Changed / 变更
