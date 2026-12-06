@@ -45,7 +45,7 @@ test('palette store sources items from routes and filters by label or hint', () 
   assert.ok(review && review.label && review.hint, '清单应含带文案的 review 入口');
   assert.ok(items.every((it) => it.href && it.label), '每个入口应有 href 与 label');
 
-  // 用条目自身文案派生查询词，改文案不该弄挂本测试（AGENTS.md 测试纪律）。
+  // 查询词派生自条目自身文案，改文案不影响本测试。
   stores.palette.query = review.label.slice(-2);
   const hits = [...stores.palette.filtered()].map((it) => it.href);
   assert.ok(hits.includes('/review'), '按自身标签过滤应命中自身');

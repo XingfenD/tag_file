@@ -45,8 +45,7 @@ func TestPageRegistryCoversEveryPageTemplate(t *testing.T) {
 }
 
 // 模板层零后端数据：根 dot 传空 struct，任何 {{.Foo}} 类引用都会在模板求值
-// 时直接报错（nil dot 会让 {{if .Foo}} 静默走 false 分支、掩盖引用）；渲染
-// 结果同时必须是可解析的 HTML。
+// 时直接报错；渲染结果同时必须可被 html.Parse 解析。
 func TestPagesRenderWithZeroData(t *testing.T) {
 	base, err := template.New("base").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/base.html")
 	if err != nil {

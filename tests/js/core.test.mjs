@@ -301,7 +301,7 @@ test('fallback polling tracks the shortest active interval across subscribe and 
   ]);
 });
 
-/* ── nav store: 版本号来自 /api/meta，模板零注入 ── */
+/* ── nav store: /api/meta 版本号 ── */
 test('nav store: label() renders versions fetched from /api/meta', async () => {
   const { stores } = mountAlpine(['core/nav.js'], null, {
     stubs: {

@@ -164,7 +164,7 @@
     <script src="/static/js/core/sidebar.js"></script>
     <script>
       // 窄屏抽屉：开=body.sidebar-open；遮罩 / Esc / 点导航链接三路收起。
-      // 导航链接由 Alpine 渲染，关闭走 document 委托，不逐个绑定。
+      // 导航链接由 Alpine 渲染，收起走 document 级事件委托。
       (function () {
         function close() { document.body.classList.remove('sidebar-open'); }
         document.getElementById('sidebar-toggle').addEventListener('click', function () {
