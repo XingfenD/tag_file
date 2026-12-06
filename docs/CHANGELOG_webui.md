@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.14.0] - 2026-12-07
+
+### Changed / 变更
+
+- core/utils.js splits into core/ai.js (badge/review shared pieces) and core/paged.js (pagination/selection), the AI recognition extension lists now come from GET /api/ai/media/exts fetched at boot with the tree awaiting it, and the config page drops the dead pattern checker, the multi-oneof fallback loop, and the impossible row-widget lookup.
+- core/utils.js 拆出 core/ai.js（徽章/审核共享件）与 core/paged.js（分页/多选机制）；AI 可识别扩展名改由启动时 GET /api/ai/media/exts 供数、目录树等待落地；配置页删除死代码 pattern 校验器、多余的 oneof 回退与行控件的不可能分支。
+
 ## [6.13.0] - 2026-12-04
 
 ### Changed / 变更

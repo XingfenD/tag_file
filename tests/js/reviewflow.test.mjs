@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadCore, mountAlpine } from './helpers.mjs';
 function loadReviewPage(extra = {}) {
-  return mountAlpine('pages/review/main.js', 'reviewPage', { core: ['utils.js'], stubs: extra });
+  return mountAlpine('pages/review/main.js', 'reviewPage', { core: ['utils.js', 'ai.js', 'paged.js'], stubs: extra });
 }
 
 const sug = (id, reuse) => ({
@@ -12,7 +12,7 @@ const sug = (id, reuse) => ({
 });
 
 test('range selection covers both ends and survives direction', () => {
-  const s = loadCore(['utils.js'], {});
+  const s = loadCore(['utils.js', 'ai.js', 'paged.js'], {});
   assert.deepEqual(s.rangeIds([1, 2, 3, 4], 2, 4), [2, 3, 4]);
   assert.deepEqual(s.rangeIds([1, 2, 3, 4], 4, 2), [2, 3, 4]);
   assert.deepEqual(s.rangeIds([1, 2, 3], 9, 2), [2]);

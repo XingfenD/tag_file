@@ -6,7 +6,7 @@ import { mountAlpine } from './helpers.mjs';
    删除、查询投影与历史恢复。 */
 function loadSearchPage(extra = {}) {
   const { obj, sandbox } = mountAlpine('pages/search/main.js', 'searchPage', {
-    core: ['utils.js'],
+    core: ['utils.js', 'paged.js'],
     stubs: extra,
   });
   obj._sandbox = sandbox;

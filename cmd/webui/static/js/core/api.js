@@ -82,3 +82,10 @@ var API = {
         if (typeof showToast === 'function') showToast('请求失败', 'error');
     }
 };
+
+/* 识别扩展清单单源在服务端 media.go：启动时拉取一次填入 utils.js 的表。
+   tree.js 用 mediaExtsReady 等清单就位再渲染勾选列；拉取失败退化为仅
+   展示格式的图标分类。 */
+API.mediaExtsReady = API.get('/api/ai/media/exts')
+    .then(function (d) { if (d && d.ok) setMediaExts(d.image || [], d.video || []); })
+    .catch(function (e) { console.warn('[api] 拉取媒体扩展清单失败:', e); });

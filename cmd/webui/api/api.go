@@ -124,6 +124,7 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		ai.GET("/tasks/:id/raw", rt.HandleAITaskRaw)
 		ai.DELETE("/tasks/:id", rt.HandleDeleteAITask)
 		ai.GET("/suggestions", rt.HandleListAISuggestions)
+		ai.GET("/media/exts", rt.HandleMediaExts)
 		ai.PUT("/suggestions/:id", rt.HandleUpdateAISuggestion)
 		ai.POST("/suggestions/approve", rt.HandleApproveAISuggestions)
 		ai.POST("/suggestions/reject", rt.HandleRejectAISuggestions)

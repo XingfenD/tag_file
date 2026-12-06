@@ -8,7 +8,7 @@ function urlParts(raw) {
 }
 
 test('clampToLastPage returns last page only when out of range', () => {
-  const s = loadCore(['utils.js']);
+  const s = loadCore(['utils.js', 'paged.js']);
   assert.equal(s.clampToLastPage({ total_pages: 2 }, 3), 2);
   assert.equal(s.clampToLastPage({ total_pages: 2 }, 1), null);
   assert.equal(s.clampToLastPage({ total_pages: 2 }, 2), null);
@@ -18,7 +18,7 @@ test('clampToLastPage returns last page only when out of range', () => {
 
 test('loadPaged clamps the local page onto the backend answer without refetching', async () => {
   const urls = [];
-  const s = loadCore(['utils.js'], {
+  const s = loadCore(['utils.js', 'paged.js'], {
     API: {
       get: async (u) => {
         urls.push(u);
@@ -38,7 +38,7 @@ test('loadPaged clamps the local page onto the backend answer without refetching
 test('silent loadPaged keeps loading untouched, toasts nothing, warns on reject', async () => {
   const toasts = [], warns = [];
   const warnMsg = '[paged] 静默加载失败，下一次继续:';
-  const s = loadCore(['utils.js'], {
+  const s = loadCore(['utils.js', 'paged.js'], {
     API: { get: async () => { throw new Error('net'); }, onError: () => { warns.push('onError-ran'); } },
     showToast: (m, t) => toasts.push([m, t]),
     console: { warn: (...a) => warns.push(a) },
@@ -55,7 +55,7 @@ test('silent loadPaged keeps loading untouched, toasts nothing, warns on reject'
 
 test('failed envelope toasts d.msg and keeps items on screen', async () => {
   const toasts = [];
-  const s = loadCore(['utils.js'], {
+  const s = loadCore(['utils.js', 'paged.js'], {
     API: { get: async () => ({ ok: false, msg: '数据库锁' }), onError: () => {} },
     showToast: (m, t) => toasts.push([m, t]),
   });
@@ -68,7 +68,7 @@ test('failed envelope toasts d.msg and keeps items on screen', async () => {
 
 test('silent loadPaged stays quiet on a failed envelope too', async () => {
   const toasts = [];
-  const s = loadCore(['utils.js'], {
+  const s = loadCore(['utils.js', 'paged.js'], {
     API: { get: async () => ({ ok: false, msg: '数据库锁' }), onError: () => {} },
     showToast: (m, t) => toasts.push([m, t]),
   });
@@ -82,7 +82,7 @@ test('silent loadPaged stays quiet on a failed envelope too', async () => {
 test('pagedList clearSearch resets query/page and goToPage keeps query', async () => {
   const urls = [];
   const { obj: self } = mountAlpine(['pages/category/main.js'], 'categoryPage', {
-    core: ['utils.js'],
+    core: ['utils.js', 'paged.js'],
     stubs: { API: { get: async (u) => { urls.push(u); return { ok: true, items: [], pagination: {} }; }, onError: () => {} } },
   });
   self.q = '旧词';
@@ -106,7 +106,7 @@ test('pagedList clearSearch resets query/page and goToPage keeps query', async (
 test('pagedList.doSearch trims query, resets page and refreshes', async () => {
   const urls = [];
   const { obj: self } = mountAlpine(['pages/category/main.js'], 'categoryPage', {
-    core: ['utils.js'],
+    core: ['utils.js', 'paged.js'],
     stubs: { API: { get: async (u) => { urls.push(u); return { ok: true, items: [], pagination: {} }; }, onError: () => {} } },
   });
   self.queryInput = '  尾巴  ';
@@ -131,7 +131,7 @@ const stampSpec = (get, after) => ({
 test('stamp guard skips assignment and after when data is unchanged', async () => {
   const rows = ['a', 'b'];
   let afters = 0;
-  const s = loadCore(['utils.js'], { API: { onError: () => {} } });
+  const s = loadCore(['utils.js', 'paged.js'], { API: { onError: () => {} } });
   const self = { page: 1, items: [], pagination: {}, loading: false, stamp: '' };
   const spec = stampSpec(async () => ({ ok: true, items: rows.slice(), pagination: { page: 1, total: 2 } }), () => { afters++; });
   await s.loadPaged(self, spec, true);
@@ -148,7 +148,7 @@ test('stamp guard skips assignment and after when data is unchanged', async () =
 test('stamp guard lets a real data change through', async () => {
   let payload = { ok: true, items: ['a'], pagination: { page: 1, total: 1 } };
   let afters = 0;
-  const s = loadCore(['utils.js'], { API: { onError: () => {} } });
+  const s = loadCore(['utils.js', 'paged.js'], { API: { onError: () => {} } });
   const self = { page: 1, items: [], pagination: {}, loading: false, stamp: '' };
   const spec = stampSpec(async () => payload, () => { afters++; });
   await s.loadPaged(self, spec, true);
@@ -161,7 +161,7 @@ test('stamp guard lets a real data change through', async () => {
 
 test('stamp guard treats a pagination-only move as a change', async () => {
   let payload = { ok: true, items: ['a'], pagination: { page: 1, total: 4 } };
-  const s = loadCore(['utils.js'], { API: { onError: () => {} } });
+  const s = loadCore(['utils.js', 'paged.js'], { API: { onError: () => {} } });
   const self = { page: 1, items: [], pagination: {}, loading: false, stamp: '' };
   const spec = stampSpec(async () => payload);
   await s.loadPaged(self, spec, true);
@@ -174,7 +174,7 @@ test('stamp guard treats a pagination-only move as a change', async () => {
 });
 
 test('specs without stampKey keep assigning unconditionally (backward compatible)', async () => {
-  const s = loadCore(['utils.js'], {
+  const s = loadCore(['utils.js', 'paged.js'], {
     API: { get: async () => ({ ok: true, items: ['x'], pagination: { page: 1 } }), onError: () => {} },
   });
   const self = { page: 1, items: [], pagination: {}, loading: false };
@@ -185,25 +185,25 @@ test('specs without stampKey keep assigning unconditionally (backward compatible
 });
 
 test('decodePath returns the raw value for malformed URIs', () => {
-  const s = loadCore(['utils.js']);
+  const s = loadCore(['utils.js', 'paged.js']);
   assert.equal(s.decodePath('%E0%A4%A'), '%E0%A4%A');
   assert.equal(s.decodePath('a%20b'), 'a b');
 });
 
 test('pathFromLocation strips the route prefix and decodes', () => {
-  const s = loadCore(['utils.js'], {
+  const s = loadCore(['utils.js', 'paged.js'], {
     window: { location: { pathname: '/files/groups/%E4%B8%AD%20a.mp4' } },
   });
   assert.equal(s.pathFromLocation('/files/groups/'), '中 a.mp4');
 });
 
 test('fileDetailHref builds the encoded detail URL', () => {
-  const s = loadCore(['utils.js']);
+  const s = loadCore(['utils.js', 'paged.js']);
   assert.equal(s.fileDetailHref('sub/中 a.mp4'), '/files/detail/sub/%E4%B8%AD%20a.mp4');
 });
 
 test('readStoredJSON falls back on missing key, bad JSON and null', () => {
-  const s = loadCore(['utils.js']);
+  const s = loadCore(['utils.js', 'paged.js']);
   const mk = (v) => ({ getItem: () => v });
   assert.deepEqual(Array.from(s.readStoredJSON(mk(null), 'k', ['fb'])), ['fb']);
   assert.deepEqual(Array.from(s.readStoredJSON(mk(''), 'k', ['fb'])), ['fb']);
@@ -214,7 +214,7 @@ test('readStoredJSON falls back on missing key, bad JSON and null', () => {
 
 test('readSortState mirrors the sortControls key schema', () => {
   const store = {};
-  const s = loadCore(['utils.js'], {
+  const s = loadCore(['utils.js', 'paged.js'], {
     sessionStorage: { getItem: (k) => (k in store ? store[k] : null) },
   });
   let st = s.readSortState('tagfile_tree', { field: 'name', order: 'asc' });
@@ -233,7 +233,7 @@ function fakeRoot() {
   };
 }
 test('createSelection single-sources toggle/toggleAll/prune/allSelected', () => {
-  const s = loadCore(['utils.js']);
+  const s = loadCore(['utils.js', 'paged.js']);
   const bag = Object.assign({ suggestions: [] }, s.createSelection('selected'));
   const sel = () => Array.from(bag.selected); // 沙箱内生成的数组跨 realm，归一后再比结构
   bag.toggle(1, true);

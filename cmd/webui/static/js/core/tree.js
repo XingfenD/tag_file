@@ -42,6 +42,8 @@ document.addEventListener('alpine:init', function() {
         this.loading = true;
         try {
           var data = await API.get('/api/files');
+          // 勾选列按识别清单判定，清单没落地就渲染会少一排复选框。
+          await API.mediaExtsReady;
           /* 成败只看 ok：空工作区可能回 null 树，msg 是成功提示不是错误文案，
              空态由 isEmpty 呈现。 */
           if (data.ok) {

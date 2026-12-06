@@ -91,7 +91,7 @@ test('tagSearch Escape is consumed by the open list and bubbles when closed', ()
 /* ── review 页目录联想宿主（selectFirstOnEnter: false）── */
 function loadReviewPage() {
   const { obj } = mountAlpine(['pages/review/main.js'], 'reviewPage', {
-    core: ['utils.js', 'components.js'],
+    core: ['utils.js', 'ai.js', 'paged.js', 'components.js'],
     stubs: {
       window: {},
       sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },

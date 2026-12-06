@@ -260,6 +260,13 @@ func (rt *Router) HandleDeleteAITask(c *gin.Context) {
 	respondOK(c, "任务已删除")
 }
 
+// HandleMediaExts answers GET /api/ai/media/exts: the recognition extension
+// tables the frontend builds its checkbox and icon lists from.
+func (rt *Router) HandleMediaExts(c *gin.Context) {
+	images, videos := aiSvc.MediaExts()
+	respondOK(c, "ok", map[string]any{"image": images, "video": videos})
+}
+
 // ---------------------------------------------------------------------------
 // Suggestions
 // ---------------------------------------------------------------------------

@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.5.0] - 2026-12-07
+
+### Changed / 变更
+
+- Settings() builds both pipeline stages from a shared stageKeys table and one enumSetting instead of two copy-pasted blocks, ai.MediaExts exports the recognition extension tables derived from the maps IsMediaFile gates on, and the per-stage error prefix in checkEndpoint is gone (vision wording unchanged).
+- Settings() 以共享 stageKeys 表与单一 enumSetting 构建两段配置，取代两份复制粘贴；MediaExts 导出与 IsMediaFile 同源的可识别扩展名表；checkEndpoint 的端点前缀机制移除，识图端报错文案原样。
+
 ## [1.4.0] - 2026-12-05
 
 ### Removed / 移除

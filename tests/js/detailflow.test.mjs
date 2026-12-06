@@ -4,7 +4,7 @@ import { loadCore, mountAlpine } from './helpers.mjs';
 function loadDetailPage(extra = {}) {
   const storage = {};
   const { obj, sandbox } = mountAlpine('pages/file/detail.js', 'fileDetailPage', {
-    core: ['utils.js'],
+    core: ['utils.js', 'ai.js', 'paged.js'],
     args: [false],
     stubs: {
       localStorage: {
@@ -324,7 +324,7 @@ function loadFilePage() {
     removeItem(k) { delete this.store[k]; },
   };
   const { factories, sandbox } = mountAlpine(['pages/file/recommend.js', 'pages/file/detail.js'], null, {
-    core: ['utils.js', 'stores.js', 'api.js'],
+    core: ['utils.js', 'ai.js', 'paged.js', 'stores.js', 'api.js'],
     stubs: {
       sessionStorage,
       window: { location: { pathname: '/files/detail/x' }, addEventListener: () => {} },

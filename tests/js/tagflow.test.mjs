@@ -4,7 +4,7 @@ import { mountAlpine } from './helpers.mjs';
 function loadTagPage(extra = {}) {
   const timers = [];
   const { obj, sandbox } = mountAlpine('pages/tag/main.js', 'tagPage', {
-    core: ['utils.js'],
+    core: ['utils.js', 'paged.js'],
     stubs: {
       setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
       clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
