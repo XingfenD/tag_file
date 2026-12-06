@@ -16,10 +16,8 @@ import (
 const restartInterruptReason = "重启中断"
 
 // claimRetryDelay is how long the worker waits before re-claiming after a
-// claim errored. A failing claim would otherwise stall already-queued tasks
-// until some unrelated enqueue poked the worker; the timer re-arms the claim,
-// and it is armed only on an actual error, so an empty queue still waits on
-// stop/wake alone.
+// claim errored; the timer is armed only on an actual error, so an empty queue
+// still waits on stop/wake alone.
 const claimRetryDelay = 5 * time.Second
 
 // workerRun is the lifecycle state of one start→stop cycle: stop is closed by
@@ -31,9 +29,9 @@ type workerRun struct {
 	stopOnce sync.Once
 }
 
-// workerCore 收拢 worker 生命周期：wakeBus 是“队列变长”广播（构造即存在，无订阅者
-// 发布也安全）；run 是 workerMu 守护的当前 workerRun；liveTaskID 标出本进程正在跑的
-// 任务（空闲 0）——死进程遗留的 running 行与活行字节无差，RetryTask 靠它不误发在飞任务。
+// workerCore holds the worker lifecycle: wakeBus broadcasts "queue grew", run
+// is the current workerRun under workerMu, and liveTaskID marks the task this
+// process is running (0 when idle) so RetryTask never touches a live one.
 type workerCore struct {
 	wakeBus  eventbus.Bus
 	workerMu sync.Mutex
@@ -47,8 +45,9 @@ func newWorkerCore() *workerCore {
 	return &workerCore{}
 }
 
-// StartWorker 先做重启清扫再启动单识别协程：支持 start→stop→start，活跃期间的重复
-// 启动是无害 no-op；清扫与槽位安装在同一把 workerMu 内，输家不会扫走赢家已认领的任务。
+// StartWorker runs the restart sweep then starts one worker goroutine: it
+// supports start→stop→start and a repeat while active is a no-op; the sweep and
+// the slot install share workerMu, so a loser cannot sweep the winner's claim.
 func (s *Service) StartWorker() {
 	s.w.workerMu.Lock()
 	defer s.w.workerMu.Unlock()
@@ -67,8 +66,9 @@ func (s *Service) StartWorker() {
 	go s.runWorker(run)
 }
 
-// StopWorker 唤醒并等待协程退出（每轮幂等、未启动时 harmless）；关停停在任务边界：
-// 关闭 stop 后停止认领，queued 行留给下次启动，在飞任务跑完且建议保留。
+// StopWorker wakes the goroutine and waits for it to exit (idempotent per
+// cycle, harmless when never started): shutdown stops at a task boundary,
+// queued rows are left for the next start and the in-flight task finishes.
 func (s *Service) StopWorker() {
 	s.w.workerMu.Lock()
 	run := s.w.run
@@ -88,9 +88,9 @@ func (s *Service) StopWorker() {
 	s.w.workerMu.Unlock()
 }
 
-// runWorker 单协程、一次一任务、按 claim（task_id）序——用户 GPU 上的模型是最稀缺
-// 资源，不建池；stop 检查在每次 claim 之前（关停落在任务边界），claim 失败靠定时器
-// 重试，处理完直接回到 claim 不等唤醒。
+// runWorker: one goroutine, one task at a time, in claim (task_id) order — the
+// model on the user's GPU is the scarcest resource, so no pool. The stop check
+// precedes each claim; a failed claim retries on a timer.
 func (s *Service) runWorker(run *workerRun) {
 	defer close(run.done)
 
@@ -132,9 +132,8 @@ func (s *Service) runWorker(run *workerRun) {
 }
 
 // runTask recognizes one claimed task and owns the invariants around it: the
-// live-task marker (already set by the claim path, cleared by defer so neither
-// an error nor a panic leaves it behind), the operator's log line for a task
-// that did not end "done", and a last-resort recover.
+// live-task marker (cleared by defer so neither an error nor a panic leaves it
+// behind), the operator's log line, and a last-resort recover.
 func (s *Service) runTask(task *model.AITask) {
 	defer s.setLiveTask(0)
 

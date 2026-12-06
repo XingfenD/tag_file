@@ -12,33 +12,28 @@ import (
 	"gorm.io/gorm"
 )
 
-// refineBatchSize is how many stored frames go into one refine call. The
-// budget is the text model's context, not the GPU: 「每帧原文 × 批帧数 + 标签库
-// 提示词」at 20 frames stays inside what common endpoints accept, while one call
-// per batch keeps the cross-frame normalisation (synonyms, dedupe) working
-// across most of a video at once.
+// refineBatchSize is how many stored frames go into one refine call: 20 raw
+// answers plus the library prompt stay inside the text model's context, and
+// one call per batch keeps cross-frame normalisation (synonyms, dedupe) working.
 const refineBatchSize = 20
 
-// Refine statuses stored in ai_tasks.refine_status. The empty string — no
-// constant — means stage two never ran: the refine endpoint is off, or the task
-// failed before stage two started. pending is written where stage two begins,
-// and done/failed are its terminal values.
+// Refine statuses stored in ai_tasks.refine_status. Empty string — no
+// constant — means stage two never ran; pending is written where stage two
+// begins, done/failed are its terminal values.
 const (
 	RefinePending = "pending"
 	RefineDone    = "done"
 	RefineFailed  = "failed"
 )
 
-// allFramesFailedFormat is the terminal error when no frame's answer survives
-// to produce anything — stage one's「没有一行入库」and off-mode stage two's
-// 「有行但全部解析失败」share this one message verbatim.
+// allFramesFailedFormat is the terminal error when no frame's answer survives:
+// shared verbatim by stage one (no row stored) and off-mode stage two (rows
+// present but every parse failed).
 const allFramesFailedFormat = "全部 %d 帧识别失败, 首条原因: %w"
 
-// frameLoss is stage one's in-memory ledger of frames whose raw answer never
-// reached the frame table — transport failures and the rare raw-write failure.
-// It is carried to stage two in memory because lost frames have no rows to
-// read back. Keys are 1-based frame indexes; indexes() answers in sorted order
-// and firstErr() gives the earliest lost frame's reason.
+// frameLoss is stage one's ledger of frames whose raw answer never reached the
+// frame table; carried to stage two in memory because lost frames have no rows
+// to read back. Keys are 1-based; indexes() is sorted, firstErr() the earliest.
 type frameLoss map[int]error
 
 // add records one lost frame and never overwrites: a frame already lost at
@@ -74,9 +69,9 @@ type batchLoss struct {
 	err           error
 }
 
-// recognizeRefineTask 是“只重新整理”的第二阶段入口：只读源任务已存的原文，不读文件、
-// 不抽帧、不调识图，连识图配置都不查；源行缺失或从未能存原文则无从整理。整理端点自身的
-// 检查照常走阶段二，入队后端点被关则任务失败（不静默退回单段）。
+// recognizeRefineTask is the refine-only entry: stage two runs alone, reading
+// back the source task's stored raws without touching files, frames, or vision
+// config. A missing source, or the refine endpoint off, fails the task outright.
 func (s *Service) recognizeRefineTask(task *model.AITask) error {
 	source, err := s.aiRepo.FindTask(task.SourceTaskID)
 	if err != nil {
@@ -98,9 +93,9 @@ func (s *Service) recognizeRefineTask(task *model.AITask) error {
 	if !RefineEnabled(settings) {
 		return errors.New("整理端点未开启")
 	}
-	// 阶段二从库读到什么就认什么: 源任务当年的传输失败帧没有行, 本趟无从得知,
-	// 簿记从零开始; FrameCount 沿用源值(本任务没有喂过任何帧), 源值缺失时按
-	// 实际读到的原文行数补齐, 避免把完成任务的帧数写成 0。
+	// Stage two trusts the rows it reads: frames lost at stage one leave no
+	// rows, so this ledger starts empty. FrameCount inherits the source's;
+	// when unset, the raw count keeps a done task from storing 0.
 	frameCount := source.FrameCount
 	if frameCount == 0 {
 		frameCount = len(outputs)
@@ -108,9 +103,9 @@ func (s *Service) recognizeRefineTask(task *model.AITask) error {
 	return s.refineStage(task, outputs, settings, make(frameLoss), frameCount)
 }
 
-// refineStage 是两个入口共用的阶段二，输入为帧表读回的原文；每任务只读一次 Settings()
-// 保证两段一致：off 逐帧自解析（复刻单段结果），on 把批次交给整理端点。frameCount 是
-// 帧注记的分母，也是写入 FrameCount 的值。
+// refineStage is the stage two shared by both entries, fed with raws read
+// back from the frame table. Settings are read once per task so both stages
+// agree; frameCount is the note denominator and the stored FrameCount.
 func (s *Service) refineStage(task *model.AITask, outputs []model.AIFrameOutput, settings Settings, lost frameLoss, frameCount int) error {
 	if RefineEnabled(settings) {
 		return s.refineBatched(task, outputs, settings, lost, frameCount)
@@ -120,9 +115,7 @@ func (s *Service) refineStage(task *model.AITask, outputs []model.AIFrameOutput,
 
 // refineDirect is the off-mode stage two: per-frame ParseSuggestions over the
 // stored texts, then the shared merge/cap/write tail. The note ledger is the
-// union, in frame order, of stage one's transport failures and the rows whose
-// parse failed, so the partial note and the all-fail error keep the single-
-// stage wording: same denominator, first reason wrapped with %w.
+// union, in frame order, of stage one's losses and this pass's parse failures.
 func (s *Service) refineDirect(task *model.AITask, outputs []model.AIFrameOutput, lost frameLoss, frameCount int) error {
 	merged := make([]RawTag, 0, len(outputs))
 	for _, output := range outputs {
@@ -134,16 +127,16 @@ func (s *Service) refineDirect(task *model.AITask, outputs []model.AIFrameOutput
 		merged = append(merged, raws...)
 	}
 	if len(merged) == 0 {
-		// 此分支同样覆盖「有行成功但全部解析失败」: 此刻 lost 里每一帧都在
-		// (传输败或解析败), firstErr 是帧序最早那条。
+		// Also covers rows stored but every parse failed: every frame is in
+		// lost by now, and firstErr is the earliest in frame order.
 		return fmt.Errorf(allFramesFailedFormat, frameCount, lost.firstErr())
 	}
 	return s.finalizeSuggestions(task, merged, lost, nil, frameCount, false)
 }
 
-// refineBatched 是 on 模式的阶段二：原文按 refineBatchSize 切批，每批一次纯文本调用，
-// 答案走同一个 ParseSuggestions。单批坏只丢该批标签并在 Error 点名帧区间，全批坏任务
-// 失败而原文留在表里（可再整理）；整理端点模型名在执行时检查。
+// refineBatched is the on-mode stage two: batches of refineBatchSize raws,
+// one text-only call each. A bad batch loses only its labels and names its
+// frame span in the note; the model name is checked before any call.
 func (s *Service) refineBatched(task *model.AITask, outputs []model.AIFrameOutput, settings Settings, lost frameLoss, frameCount int) error {
 	if err := checkRefineModel(settings); err != nil {
 		return err
@@ -155,17 +148,18 @@ func (s *Service) refineBatched(task *model.AITask, outputs []model.AIFrameOutpu
 		return fmt.Errorf("构建整理提示词: %w", err)
 	}
 
-	// pending 落在阶段二真正开始处(校验与提示词构建之后): 它是「整理在跑」的
-	// 提示, 还没进入这一段就失败的调用不该留下 pending 终态。
+	// pending sits at stage two's real start (after validation and prompt
+	// build): a call failing before this point must not leave pending behind.
 	s.markRefinePending(task)
 
 	client := s.RefineClient
 	if client == nil {
-		// Built per task, the mirror of the vision client: editing the refine
-		// endpoint takes effect on the next run without a restart.
+		// Built per task: editing the refine endpoint takes effect on the
+		// next run without a restart.
 		client = newRefineClient(settings)
 	}
-	// 与阶段一同款理由: seam 自带超时, 中途放手会赌上建议的整套性。
+	// The seam carries its own deadline; abandoning mid-flight would put the
+	// whole suggestion set at risk.
 	ctx := context.Background()
 
 	merged := make([]RawTag, 0, len(outputs))
@@ -191,8 +185,8 @@ func (s *Service) refineBatched(task *model.AITask, outputs []model.AIFrameOutpu
 		})
 	}
 	if len(lostBatches) == totalBatches {
-		// 全批皆败无事可写(整理端一点可用输出都没给), 整任务失败; 原因里点名
-		// 廉价恢复路径 —— 原文在库里, 重新整理不花 GPU。%w 保住首败归因链。
+		// No batch produced usable output: fail the task, naming the cheap
+		// recovery — the raws stay stored, so a re-refine costs no GPU.
 		return s.failRefine(task, fmt.Errorf("全部 %d 批整理失败, 可重新整理, 首条原因: %w", totalBatches, lostBatches[0].err))
 	}
 	for i := range lostBatches {
@@ -214,7 +208,7 @@ func (s *Service) markRefinePending(task *model.AITask) {
 		log.Printf("[ai] 任务 %d 整理状态置 pending 时写库出错: %v", task.TaskID, err)
 		return
 	}
-	// 阶段二可能长时间只跑用户不可见的文本整理，状态变化要立刻推送。
+	// Stage two can run long on text work invisible to the UI; push now.
 	s.notifyChange()
 }
 
@@ -228,30 +222,27 @@ func (s *Service) failRefine(task *model.AITask, err error) error {
 	return err
 }
 
-// finalizeSuggestions is the pipeline's common tail — both modes, both
-// entries: merge the raw terms, cap, match, write the suggestions, then one
-// terminal update carrying the merged notes. Notes join with 「；」, the frame
-// note first and the truncation note last; off mode writes no RefineStatus
-// because that column holds its empty value for the whole mode.
+// finalizeSuggestions is the tail shared by both modes and both entries:
+// merge, cap, match, then write the suggestions and the terminal update in
+// one transaction. Off mode leaves RefineStatus at its empty value.
 func (s *Service) finalizeSuggestions(task *model.AITask, merged []RawTag, lost frameLoss, lostBatches []batchLoss, frameCount int, refined bool) error {
 	merged = mergeRawTags(merged)
 
 	var notes []string
 	if len(lost) > 0 {
-		// 与单段管线逐字同形: 帧序列表、失败/喂入计数、帧序最早一条原因。
 		notes = append(notes, fmt.Sprintf("第 %s 帧识别失败(%d/%d), 首条原因: %v",
 			frameIndexList(lost.indexes()), len(lost), frameCount, lost.firstErr()))
 	}
 	for _, batch := range lostBatches {
-		// A batch is a contiguous frame span, so it collapses to「21-30」rather
-		// than listing only its two endpoints.
+		// A batch is a contiguous frame span, so it renders as 21-30 rather
+		// than as its two endpoints.
 		notes = append(notes, fmt.Sprintf("第 %s 帧整理失败(%d/%d 批), 首条原因: %v",
 			frameIndexSpan(batch.first, batch.last), batch.failed, batch.total, batch.err))
 	}
 
-	// 裁剪发生在昂贵匹配之前、按跨帧合并后的计数（防单帧啰嗦答案提前耗尽配额）：模型
-	// 答案长度除 body 预算外没有上界，而这里跑在所有关停都要等的唯一 worker 上。超限行
-	// 不匹配也不写入，上方的截断注记点名它们。
+	// Cap before the expensive match, on the cross-frame merged count: model
+	// answers are unbounded and this runs on the one worker shutdown waits
+	// for. Overflow rows are neither matched nor written, only noted above.
 	if len(merged) > maxTaskSuggestions {
 		total := len(merged)
 		notes = append(notes, fmt.Sprintf("模型各帧合并后给出了 %d 条建议, 超过单任务上限 %d 条: 仅写入前 %d 条, 丢弃其余 %d 条",
@@ -274,7 +265,7 @@ func (s *Service) finalizeSuggestions(task *model.AITask, merged []RawTag, lost 
 		}
 		update := repo.UpdateTask(task).SetStatus(TaskDone).SetFrameCount(frameCount)
 		if refined {
-			// off 模式不碰这列: 它已经停在该模式唯一的取值 '' 上。
+			// Off mode leaves this column at its only value, ''.
 			update = update.SetRefineStatus(RefineDone)
 		}
 		if len(notes) > 0 {
@@ -290,7 +281,7 @@ func (s *Service) finalizeSuggestions(task *model.AITask, merged []RawTag, lost 
 
 // endFailure routes a tail failure through failRefine when refine had started,
 // so the hint column never stays "pending" on a task that reached a terminal
-// state. Single-stage runs have no such column to settle.
+// state. Off-mode runs never write pending, so there is nothing to settle.
 func (s *Service) endFailure(task *model.AITask, refined bool, err error) error {
 	if refined {
 		return s.failRefine(task, err)

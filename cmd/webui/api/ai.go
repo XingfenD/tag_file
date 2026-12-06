@@ -68,9 +68,10 @@ type AISuggestionGroup struct {
 // Tasks
 // ---------------------------------------------------------------------------
 
-// HandleEnqueueAITasks 响应 POST /api/ai/tasks：可重复的 paths，或 dir(+recursive)，
-// 加 force；两式均相对扫描根（`.` 为根）。同时提交时 paths 优先，dir 被忽略而非合并。
-// 被门拒绝的文件进 skipped（{path,code,reason}，直接序列化 ai.SkippedFile）——部分接受是成功而非错误。
+// HandleEnqueueAITasks answers POST /api/ai/tasks with repeatable paths, or
+// dir(+recursive), plus force; both are relative to the scan root and paths
+// win over dir. Rejected files land in skipped ({path,code,reason}): partial
+// acceptance is a success, not an error.
 func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 	paths := c.PostFormArray("paths")
 	dir := c.PostForm("dir")
@@ -101,7 +102,8 @@ func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 	})
 }
 
-// HandleListAITasks supports ?status=X&page=N；status 空则列全部，按 task id（提交序）排。
+// HandleListAITasks supports ?status=X&page=N; an empty status lists all
+// tasks ordered by task id (submission order).
 func (rt *Router) HandleListAITasks(c *gin.Context) {
 	status := c.Query("status")
 	tasks, pg, err := loadPaged(parsePage(c), aiTaskPageSize, func(offset, limit int) ([]model.AITask, int64, error) {
@@ -168,8 +170,9 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 			RefineStatus: task.RefineStatus,
 			HasRaw:       hasRaw,
 			CanRefine:    hasRaw && canRefine,
-			// .UTC() 是承重结构：created_at 来自无时区列默认值，updated_at 却带本地偏移，
-			// 不重写会同一瞬间出现 Z 与 +08:00 两种拼法、破坏字符串排序与时长差；UTC() 只改拼法。
+			// .UTC() is load-bearing: created_at comes from a tz-naive column
+			// default while updated_at carries a local offset, so without it one
+			// instant serializes as both Z and +08:00, breaking string ordering.
 			CreatedAt: task.CreatedAt.UTC().Format(time.RFC3339),
 			UpdatedAt: task.UpdatedAt.UTC().Format(time.RFC3339),
 		})
@@ -181,7 +184,8 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	})
 }
 
-// HandleRetryAITask：可重试条件与拒绝文案都住在 ai.Service.RetryTask，其错误文本即响应。
+// HandleRetryAITask: retry eligibility and rejection wording live in
+// ai.Service.RetryTask, and its error text is the response.
 func (rt *Router) HandleRetryAITask(c *gin.Context) {
 	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
 	if !ok {
@@ -194,7 +198,8 @@ func (rt *Router) HandleRetryAITask(c *gin.Context) {
 	respondOK(c, "任务已重新加入队列")
 }
 
-// HandleRefineAITask：门槛与拒绝住在 ai.Service.RefineTask，其错误文本即响应。
+// HandleRefineAITask: gating and rejection live in ai.Service.RefineTask,
+// and its error text is the response.
 func (rt *Router) HandleRefineAITask(c *gin.Context) {
 	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
 	if !ok {
@@ -215,7 +220,9 @@ type AITaskRawItem struct {
 	RawText    string `json:"raw_text"`
 }
 
-// HandleAITaskRaw 按帧序原样返回首 pass 答案；整理任务自存无原文，与 has_raw 走同一条 rawSourceID 解析。
+// HandleAITaskRaw returns the stored first-pass answers in frame order; a
+// refine task keeps no raw text of its own and resolves through the same
+// RawSourceID path that has_raw uses.
 func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的任务ID")
 	if !ok {
@@ -241,7 +248,9 @@ func (rt *Router) HandleAITaskRaw(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"items": items})
 }
 
-// HandleDeleteAITask 删任务及其待审建议，已审的留下；在飞 running 由 service 拒绝，僵尸行可删。
+// HandleDeleteAITask deletes a task and its pending suggestions, keeping
+// reviewed ones; the service refuses in-flight running tasks, so zombie rows
+// can still be deleted.
 func (rt *Router) HandleDeleteAITask(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的任务ID")
 	if !ok {
@@ -258,7 +267,8 @@ func (rt *Router) HandleDeleteAITask(c *gin.Context) {
 // Suggestions
 // ---------------------------------------------------------------------------
 
-// HandleListAISuggestions 以文件为分页单位，groups 按每文件最早命中建议排序；?status=X 缺省 pending。
+// HandleListAISuggestions pages by file; groups are ordered by each file's
+// earliest matching suggestion. ?status=X defaults to pending.
 func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 	status := c.Query("status")
 	if status == "" {
@@ -392,7 +402,8 @@ func suggestionPagination(page int, total int64, pages [][]aiSvc.SuggestionFileS
 	return newPagination(page, total, totalPages)
 }
 
-// HandleUpdateAISuggestion 重写待审行的三个生效值；已通过/拒绝的行由 service 拒绝编辑。
+// HandleUpdateAISuggestion rewrites the three reviewer-editable values of a
+// pending row; the service refuses edits to approved or rejected rows.
 func (rt *Router) HandleUpdateAISuggestion(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的建议ID")
 	if !ok {
@@ -406,7 +417,9 @@ func (rt *Router) HandleUpdateAISuggestion(c *gin.Context) {
 	respondOK(c, "建议已更新")
 }
 
-// HandleApproveAISuggestions 把选中提案入库：缺的标签按需创建、值挂到文件；单条失败进 failures 不拖垮整批。
+// HandleApproveAISuggestions commits the selected proposals, creating missing
+// tags on demand and attaching values to the file; one row's failure lands in
+// failures without failing the batch.
 func (rt *Router) HandleApproveAISuggestions(c *gin.Context) {
 	ids, ok := parseIDSlice(c, "ids")
 	if !ok {
@@ -423,7 +436,8 @@ func (rt *Router) HandleApproveAISuggestions(c *gin.Context) {
 	})
 }
 
-// HandleRejectAISuggestions 关闭选中提案且不碰标签库；failures 形状与 approve 一致。
+// HandleRejectAISuggestions closes the selected proposals without touching
+// the tag dictionary; failures has the same shape as approve.
 func (rt *Router) HandleRejectAISuggestions(c *gin.Context) {
 	ids, ok := parseIDSlice(c, "ids")
 	if !ok {

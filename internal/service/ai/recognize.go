@@ -19,15 +19,13 @@ import (
 // truncated on the merged set and recorded on task.Error.
 const maxTaskSuggestions = 50
 
-// processTask 把一个已认领任务变成待审建议或带原因的 failed 任务，独占状态列——
-// 只有这一处让任务离开 "running"。建议与终态同事务（审核队列永不持有半套），上限低于
-// repo 的 100 行批量边界；超出截断并在 Error 报告，而不是丢进静默。
+// processTask turns a claimed task into pending suggestions or a failed task
+// with a cause. It alone owns the status columns, and suggestions plus the
+// terminal state commit in one transaction, never leaving the queue half-set.
 func (s *Service) processTask(task *model.AITask) (err error) {
-	// The one place this task stops being "running". The recover sits inside
-	// the defer so a panic reaches the same terminal write an ordinary error
-	// does: a row left "running" claims work nobody is doing, and an
-	// unrecovered panic would take the whole process down. Reason for the
-	// reviewer, stack for the operator.
+	// The recover sits inside the defer so a panic reaches the same terminal
+	// write an ordinary error does: a row left "running" claims work nobody
+	// owns, and an unrecovered panic takes the whole process down.
 	defer func() {
 		if p := recover(); p != nil {
 			log.Printf("[ai] 任务 %d 识别过程 panic: %v\n%s", task.TaskID, p, debug.Stack())
@@ -56,10 +54,9 @@ func (s *Service) failTask(task *model.AITask, cause error) error {
 	return update.Exec()
 }
 
-// recognize dispatches the two entries of the split pipeline: a normal task
-// runs stage one (vision, every successful frame's raw answer stored verbatim)
-// and hands the stored texts to stage two; a task carrying SourceTaskID is the
-// 只重新整理 entry and skips vision entirely (recognizeRefineTask, refine.go).
+// recognize dispatches the pipeline entries: a normal task runs stage one
+// (vision; every successful frame's raw answer stored verbatim) and hands the
+// stored texts to stage two; a SourceTaskID task is the refine-only entry.
 func (s *Service) recognize(task *model.AITask) error {
 	if task.SourceTaskID != 0 {
 		return s.recognizeRefineTask(task)
@@ -67,9 +64,9 @@ func (s *Service) recognize(task *model.AITask) error {
 	return s.recognizeVisionTask(task)
 }
 
-// recognizeVisionTask 固定阶段一步骤：file → settings → client → frames → prompt
-// (按整理开关分流) → 逐帧 model 一次 → 成功即落原文；解析/合并/截断/终态写入归阶段二
-// （输入统一从库读回）。只有 frameLoss 跨交接留在内存，让 off 模式注记仍能点名丢帧。
+// recognizeVisionTask is stage one: resolve file, settings, client and
+// frames, then store every successful frame's raw answer verbatim. Only
+// frameLoss stays in memory — lost frames have no rows for stage two to see.
 func (s *Service) recognizeVisionTask(task *model.AITask) error {
 	file, err := s.fileSvc.FindByID(task.FileID)
 	if err != nil {
@@ -91,8 +88,9 @@ func (s *Service) recognizeVisionTask(task *model.AITask) error {
 		client = newVisionClient(settings)
 	}
 
-	// The seams below carry their own deadlines (120s of ffmpeg, 180s of HTTP), and
-	// stopping mid-flight would risk the all-or-nothing property above.
+	// The seams below carry their own deadlines (120s of ffmpeg, 180s of
+	// HTTP); nothing is written until the tail transaction, so abandoning
+	// mid-run would risk the all-or-nothing outcome for no saved work.
 	ctx := context.Background()
 
 	frames, err := s.loadFrames(ctx, file, settings)
@@ -102,8 +100,9 @@ func (s *Service) recognizeVisionTask(task *model.AITask) error {
 	// Recorded before recognition so a mid-run failure still persists how many
 	// frames existed; see failTask.
 	task.FrameCount = len(frames)
-	// 提示词分流: 整理开启时识图只管描述(格式与库对齐随整理提示词走), 关闭时
-	// 仍用 BuildPrompt 原文 —— 与单段管线一字不差是 off 兼容的一部分。
+	// With refine on, vision only describes and the refine prompt carries
+	// the library contract; with refine off, the vision prompt itself must
+	// already ask for the parseable suggestion format, so BuildPrompt is used.
 	prompt := visionFreePrompt
 	if !RefineEnabled(settings) {
 		if prompt, err = s.BuildPrompt(); err != nil {
@@ -111,9 +110,9 @@ func (s *Service) recognizeVisionTask(task *model.AITask) error {
 		}
 	}
 
-	// 逐帧识别: 成功的帧先逐字落库(畸形答案也保留, 供日后重新整理);
-	// 传输或写库失败的帧只记进 lost 簿记。一帧坏掉只丢那一帧, 全帧皆败则整任务失败,
-	// 首条原因以 %w 包裹保住归因链。
+	// Successful answers are stored verbatim, malformed ones too so a later
+	// re-refine can read them; failures only enter the lost ledger. All
+	// frames failing fails the task, with %w keeping the first cause.
 	lost := make(frameLoss)
 	stored := false
 	for i, frame := range frames {
@@ -152,8 +151,9 @@ func (s *Service) loadFrames(ctx context.Context, file *model.File, settings Set
 		// extension changed under us — worth naming instead of sending to the model.
 		return nil, fmt.Errorf("文件 %s 不是可识别的图片或视频", file.FilePath)
 	}
-	// File.FilePath 是相对工作区根存的路径; 工作区由 file 服务注入且构造时已
-	// 规范为绝对路径, 与进程当前目录无关, 所以 --source 指向别处时也能找到媒体。
+	// File.FilePath is relative to the workspace root, which the file
+	// service normalises to an absolute path at construction, so lookups
+	// never depend on the process's current directory.
 	root := s.fileSvc.WorkspaceRoot()
 	path := filepath.Join(root, file.FilePath)
 
@@ -177,8 +177,8 @@ func (s *Service) loadFrames(ctx context.Context, file *model.File, settings Set
 		return nil, fmt.Errorf("视频 %s 过滤近似帧失败: %w", file.FilePath, err)
 	}
 	if len(kept) == 0 {
-		// 真实的抽帧实现在返回 0 帧时自己就先报错了, 到这里只会是过滤把帧全丢了。
-		// 拿空图集去问模型只会换回一条没头没尾的失败, 不如在这里说清楚。
+		// Real extractors error on 0 frames themselves, so only the filter
+		// can empty the set; an empty request would fail later causelessly.
 		return nil, fmt.Errorf("视频 %s 过滤后没有可用帧", file.FilePath)
 	}
 	return kept, nil
@@ -212,7 +212,8 @@ func (s *Service) buildSuggestions(task *model.AITask, raws []RawTag) ([]model.A
 		items = append(items, model.AISuggestion{
 			TaskID: task.TaskID,
 			FileID: task.FileID,
-			// 原始输出与生效值同值入库: 审核只改 Final*, 模型说过什么永远留着。
+			// Original and effective values enter identical: review edits
+			// only Final*, so what the model said stays forever.
 			CategoryName:      raw.Category,
 			TagName:           raw.Tag,
 			TagValue:          raw.Value,
@@ -244,8 +245,9 @@ func (s *Service) knownCategories() (map[string]bool, error) {
 	return known, nil
 }
 
-// categoryList names the distinct invented categories of one task, ordered so the
-// summary line is reproducible. 空分类也要有个名字, 否则它在日志里是隐形的。
+// categoryList names the distinct invented categories of one task, ordered so
+// the summary line is reproducible; an empty name still gets a label so it
+// cannot go invisible in the log.
 func categoryList(names []string) string {
 	seen := make(map[string]bool, len(names))
 	list := make([]string, 0, len(names))
@@ -263,9 +265,9 @@ func categoryList(names []string) string {
 	return strings.Join(list, "、")
 }
 
-// frameIndexList names the failed frames of one task in the partial-failure note:
-// the indexes are 1-based (they are what a reviewer counts when they count frames)
-// and joined by 「、」, the same separator categoryList uses for readable lists.
+// frameIndexList names the failed frames of one task in the partial-failure
+// note: the indexes are 1-based (they are what a reviewer counts when they
+// count frames) and joined into a readable list.
 func frameIndexList(indexes []int) string {
 	parts := make([]string, 0, len(indexes))
 	for _, index := range indexes {
@@ -274,9 +276,8 @@ func frameIndexList(indexes []int) string {
 	return strings.Join(parts, "、")
 }
 
-// frameIndexSpan names a contiguous 1-based frame range. The dash says "all of
-// these"; frameIndexList would name only the two endpoints and read as though
-// just those two frames failed.
+// frameIndexSpan names a contiguous 1-based frame range; the dash means "all
+// of these", which two endpoint indexes alone would not convey.
 func frameIndexSpan(first, last int) string {
 	if first == last {
 		return strconv.Itoa(first)

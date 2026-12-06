@@ -25,7 +25,7 @@ import (
 // against the real database, and only the frame extraction and the vision model
 // are substitutes, so `go test` needs neither ffmpeg nor a running Ollama.
 type fakeExtractor struct {
-	dir    string // 测试的 t.TempDir(); fake 不拥有目录, Cleanup 空操作
+	dir    string // the owning test's t.TempDir(); the fake never owns or removes it
 	frames [][]byte
 	err    error
 }
@@ -45,7 +45,8 @@ func (f fakeExtractor) Extract(ctx context.Context, p string, iv float64, mx int
 	return videoframe.NewExtractedFrames(paths, ""), nil
 }
 
-// tagsPayload 生成 count 条「主体/前缀i=值i」的合法答案。
+// tagsPayload builds a valid answer with count entries in category 主体, tags
+// named {prefix}{i} with value 值{i}.
 func tagsPayload(prefix string, count int) string {
 	var b strings.Builder
 	b.WriteString(`{"tags":[`)
@@ -59,7 +60,7 @@ func tagsPayload(prefix string, count int) string {
 	return b.String()
 }
 
-// threeFrameVideo 注册一个视频并配好三帧互不相同的 fakeExtractor。
+// threeFrameVideo registers a video backed by a fakeExtractor of three distinct frames.
 func threeFrameVideo(t *testing.T, svc *ai.Service) *model.File {
 	t.Helper()
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
@@ -79,9 +80,9 @@ const suggestionsJSON = `{"tags":[{"category":"主体","tag":"猫","value":"橘�
 // review-facing noise at all.
 const matchedJSON = `{"tags":[{"category":"主体","tag":"猫","value":"橘色"}]}`
 
-// workerFixture 给每个测试独立 scan root、fresh 库与配好的模型名。chdir 是管线可测的前提：
-// File.FilePath 相对 cwd（processTask 就这样解析），worker 读的媒体必须活在 Go 事后清理的
-// 目录里。
+// workerFixture gives each test its own scan root, fresh database, and configured model
+// name. The chdir is what makes the pipeline testable: File.FilePath is relative to the
+// cwd, so the media the worker reads lives in a directory Go cleans up afterwards.
 func workerFixture(t *testing.T) {
 	t.Helper()
 	t.Chdir(t.TempDir())
@@ -91,10 +92,9 @@ func workerFixture(t *testing.T) {
 	}
 }
 
-// seedTagLibrary creates the pre-existing library the model is shown and allowed to
-// match against: one category with one tag. Anything the suggestions below name
-// besides 「主体/猫」 is a term the model invented, which is a review decision and not
-// this pipeline's business.
+// seedTagLibrary creates the library the model is shown and allowed to match against:
+// one category with one tag. Anything else a suggestion names is a term the model
+// invented, which is a review decision, not this pipeline's business.
 func seedTagLibrary(t *testing.T) *model.Tag {
 	t.Helper()
 	if _, err := newCategorySvc(t).AddCategory("主体", ""); err != nil {
@@ -192,10 +192,9 @@ func (b *lineBuffer) containing(substr string) []string {
 	return hits
 }
 
-// captureLogs redirects the standard logger for the rest of one test. The worker
-// logs what it writes into a task's Error column, and that line belongs in the
-// operator's log, not in `go test` output: capturing it keeps the output pristine
-// and turns it into something a test can assert on.
+// captureLogs redirects the standard logger for the rest of one test: the worker logs
+// the failures it writes into a task's Error column, and capturing them keeps `go test`
+// output pristine while making the line assertable.
 func captureLogs(t *testing.T) *lineBuffer {
 	t.Helper()
 	buf := &lineBuffer{}
@@ -246,11 +245,11 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 	})
 	svc.StopWorker()
 
-	// 逐帧识别: 图片任务 1 次, 视频任务过滤后 2 帧各 1 次。
+	// Per-frame recognition: one call for the picture, one call per surviving video frame.
 	if got := client.callCount(); got != 3 {
 		t.Errorf("模型被调用 %d 次, want 3 (图片 1 次 + 视频 2 帧各 1 次)", got)
 	}
-	// 图片只有一帧(直接读文件), 视频三帧去重后两帧(走抽帧 + 过滤)。
+	// The picture is one frame read directly; the video goes through extract plus dedupe.
 	if got := newestTask(t, picture.FileID).FrameCount; got != 1 {
 		t.Errorf("图片任务 FrameCount = %d, want 1", got)
 	}
@@ -267,7 +266,7 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 		if hit.ReviewStatus != ai.ReviewPending || invented.ReviewStatus != ai.ReviewPending {
 			t.Errorf("%s 建议状态 = %q/%q, want 全部 %q", file.FilePath, hit.ReviewStatus, invented.ReviewStatus, ai.ReviewPending)
 		}
-		// 原始三列与生效三列同值入库: 审核之前 Final* 就是模型写的那套。
+		// Before any review, the Final* columns carry exactly what the model wrote.
 		for _, item := range suggestions {
 			if item.FinalCategoryName != item.CategoryName || item.FinalTagName != item.TagName || item.FinalValue != item.TagValue {
 				t.Errorf("建议 %s/%s 的 Final* 与原始值不一致: %s/%s(%q vs %q)",
@@ -284,7 +283,8 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 		if hit.MatchedTagID == nil || *hit.MatchedTagID != matched.TagID {
 			t.Errorf("「主体/猫」MatchedTagID = %v, want %d", derefAny(hit.MatchedTagID), matched.TagID)
 		}
-		// 模型编出来的分类原样入库, 不建分类、不建标签, 只留一个待审新词。
+		// An invented category is stored verbatim: no category or tag is created,
+		// just one pending new term.
 		if invented.CategoryName != "材质" || invented.TagName != "皮革" || invented.TagValue != "" {
 			t.Errorf("陌生分类的建议被改写了: %+v", invented)
 		}
@@ -293,7 +293,8 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 		}
 	}
 
-	// 降噪责任: 陌生分类要在日志里汇总点名, 措辞与行数不是契约。
+	// The unknown category must be named in the aggregate log line; wording and line
+	// count are not a contract.
 	if len(logs.containing("材质")) == 0 {
 		t.Error("陌生分类的汇总日志缺失")
 	}
@@ -306,10 +307,9 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 
 	svc := newAISvc(t)
 	defer svc.StopWorker()
-	// Stopping before starting is a no-op, and it must stay one that spends
-	// nothing: there is no live run to stop, and the real shutdown further
-	// down still has to be able to stop — and wait for — the pair started
-	// later, which surfaces as a hung test binary when it cannot.
+	// StopWorker before any StartWorker is a no-op, and must stay one: there is no
+	// live run to stop, and the real shutdown below has to stop and wait for the pair
+	// started later, or the test binary hangs.
 	svc.StopWorker()
 	client := &scriptedClient{fallbackErr: errors.New("模型不可达")}
 	svc.Client = client
@@ -339,7 +339,7 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 		t.Error("失败没有留下操作日志")
 	}
 
-	// 抽帧失败同样只留下失败原因: 视频分支的另一半。
+	// An extraction failure leaves the reason and nothing else behind.
 	movie := registerMedia(t, "b.mp4", []byte("dummy video content"))
 	client.setFallback(matchedJSON, nil)
 	svc.Extractor = fakeExtractor{err: errors.New("抽不出帧")}
@@ -358,8 +358,9 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 		t.Errorf("模型被调用 %d 次, want 1 (抽帧失败的任务不该问模型)", got)
 	}
 
-	// 失败历史不改写: 重试是一条新任务。停掉 worker 才能看到它停在 queued 的那一瞬间
-	// —— 这也是 StopWorker 幂等性的用武之地(下面 defer 里那次调用是空操作)。
+	// A retry is a new task row; failed history is never rewritten. The worker is
+	// stopped first so the retry sits observably at queued, and stopping an
+	// already-stopped run is a no-op (the deferred call below).
 	svc.StopWorker()
 	if err := svc.RetryTask(failed); err != nil {
 		t.Fatalf("RetryTask: %v", err)
@@ -389,7 +390,7 @@ func TestWorker_RestartMarksRunningFailedAndResumesQueued(t *testing.T) {
 	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
 
-	// 上一次进程被杀时留下的现场: 一条卡在 running 的、一条还没轮到的。
+	// The state an interrupted process leaves behind: one row stuck at running, one never reached.
 	interrupted := registerMedia(t, "old.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	resumed := registerMedia(t, "new.jpg", imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)))
 	stuck := seedTask(t, interrupted.FileID, ai.TaskRunning)
@@ -427,11 +428,9 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	// Recognize, so the first three run at their normal length.
 	hold := make(chan struct{})
 	releaseHold := sync.OnceFunc(func() { close(hold) })
-	// Deferred here — not in a t.Cleanup, which only runs after the deferred
-	// StopWorker above — so LIFO order releases the parked Recognize *before*
-	// that StopWorker waits for the goroutine: an assertion failing between the
-	// gate and its release then fails fast instead of hanging the binary for a
-	// task that will never be let go.
+	// Deferred here — not in a t.Cleanup, which runs only after the deferred StopWorker —
+	// so LIFO order releases the parked Recognize before StopWorker joins the goroutine:
+	// an assertion failing between the gate and its release fails fast instead of hanging.
 	defer releaseHold()
 	client := &scriptedClient{fallback: matchedJSON, dwell: dwell, hold: hold, holdFrom: 3}
 	svc.Client = client
@@ -463,7 +462,8 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	if len(calls) != 3 {
 		t.Fatalf("模型被调用 %d 次, want 3", len(calls))
 	}
-	// 调用区间互不重叠 = 同一时刻只有一个识别在跑，不并发占用显存。
+	// Non-overlapping call windows: only one recognition runs at a time, never two
+	// competing for VRAM.
 	for i := 1; i < len(calls); i++ {
 		if calls[i].start.Before(calls[i-1].end) {
 			t.Errorf("第 %d 次调用在第 %d 次结束前就开始了(%s → %s 撞上 %s → %s): 识别并发跑了",
@@ -477,9 +477,9 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 		}
 	}
 
-	// 关停语义: StopWorker 必须等到 goroutine 真的退出。第四个文件的识别被 hold 卡在
-	// Recognize 里, 于是「还没退出」是可以确定性观察的 —— worker 只在 hold 上阻塞,
-	// 别处都不会。
+	// StopWorker must not return until the goroutine has really exited. The fourth call
+	// is parked in Recognize and the worker blocks only on hold, so "not exited yet"
+	// is deterministically observable here.
 	last := registerMedia(t, "d.jpg", imgtest.EncodeFrame(t, imgtest.TintGray, imgtest.BandBrightness(0b1010_1010)))
 	if _, err := svc.EnqueuePaths([]string{"d.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
@@ -495,10 +495,11 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	case <-stopped:
 		t.Fatal("StopWorker 在识别还在进行的时候就返回了 (没有等 goroutine 退出)")
 	case <-time.After(100 * time.Millisecond):
-		// 还在跑, 正是想要的。
+		// still running, which is the point.
 	}
 
-	// 放开在飞的任务: 它得跑完, 不能被关停打断 —— 半截识别比慢一点的退出糟糕得多。
+	// Release the in-flight task: it must run to completion, never be cut off
+	// mid-recognition.
 	releaseHold()
 	select {
 	case <-stopped:
@@ -554,7 +555,7 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	case <-stopped:
 		t.Fatal("StopWorker 在在飞任务还卡在 Recognize 里的时候就返回了")
 	case <-time.After(100 * time.Millisecond):
-		// 还在跑, 正是想要的。
+		// still running, which is the point.
 	}
 
 	releaseHold()
@@ -567,7 +568,7 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	if got := newestTask(t, inFlight.FileID); got.Status != ai.TaskDone {
 		t.Errorf("关停时在飞的任务 %+v, want 跑完变成 done", got)
 	}
-	// 关停只停在任务边界：剩下的 queued 必须原样留在队列里。
+	// Shutdown stops only at a task boundary; remaining queued rows stay in the queue.
 	for _, file := range []*model.File{waiting1, waiting2} {
 		if got := newestTask(t, file.FileID); got.Status != ai.TaskQueued {
 			t.Errorf("%s 的任务关停后变成 %q, want 仍是 %q (关停不该清空队列)", file.FilePath, got.Status, ai.TaskQueued)
@@ -580,7 +581,7 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 		t.Errorf("模型被调用 %d 次, want 1 (关停后不该再认领新任务)", got)
 	}
 
-	// 留在队列不是丢了: 下一次 StartWorker 自动把它们接上。
+	// Queued rows survive the stop; the next StartWorker resumes them.
 	svc.StartWorker()
 	waitFor(t, "重开后两条 queued 任务被接着跑完", func() bool {
 		return statusOf(t, waiting1.FileID) == ai.TaskDone && statusOf(t, waiting2.FileID) == ai.TaskDone
@@ -591,11 +592,9 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	}
 }
 
-// TestWorker_StartStopStart pins the per-run lifecycle: stop/done and the
-// once-guard all belong to one start→stop cycle, so a second StartWorker on
-// the same Service gets a stop channel the second StopWorker really closes.
-// A spent service-level guard would leave the second stop waiting on a channel
-// nobody closes, so the stop is awaited through a watchdog.
+// TestWorker_StartStopStart pins the per-run lifecycle: stop/done and the once-guard
+// belong to one start→stop cycle, so the second StopWorker closes a channel its own
+// StartWorker created. A second stop nobody closes would hang, hence the watchdog wait.
 func TestWorker_StartStopStart(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
@@ -617,8 +616,8 @@ func TestWorker_StartStopStart(t *testing.T) {
 		t.Fatalf("第一轮模型被调用 %d 次, want 1", got)
 	}
 
-	// 第二轮: 同一个 Service 重新 start, 新 worker 消费新入队的行, 新的一对
-	// stop/done 也真的停得下来。
+	// Round two on the same Service: the new worker consumes newly queued rows and
+	// the fresh stop/done pair really stops.
 	second := registerMedia(t, "b.jpg", imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)))
 	if _, err := svc.EnqueuePaths([]string{"b.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
@@ -648,13 +647,13 @@ func TestWorker_StartStopStart(t *testing.T) {
 			t.Errorf("%s 有 %d 条待审建议, want 1", file.FilePath, len(got))
 		}
 	}
-	// 对已经停掉的 run 再停一次依然是无害的空等待(幂等)。
+	// Stopping an already-stopped run stays a harmless no-op (idempotent).
 	svc.StopWorker()
 }
 
-// TestWorker_RebuildsClientFromSettingsPerTask 钉生产每任务都走、此前无人测的分支：svc.Client
-// 为 nil 时 recognize 按当前 Settings() 现建客户端。证据是报错里的地址——先死端口，改配置
-// 重跑后只点名新端口；两端口均 loopback 且无监听。
+// TestWorker_RebuildsClientFromSettingsPerTask pins the production path where a nil
+// svc.Client makes recognize build a client from the current Settings() per task. The
+// failure's address is the evidence: it names the port configured now, never the old one.
 func TestWorker_RebuildsClientFromSettingsPerTask(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -718,16 +717,16 @@ func TestWorker_RebuildsClientFromSettingsPerTask(t *testing.T) {
 	}
 }
 
-// TestWorker_OversizedSuggestionSetIsTruncatedAndReported 钉住 maxTaskSuggestions 让
-// all-or-nothing 保持结构性：超限答案恰好落一批（模型序）并写进 Error，既不补第二条
-// 非事务 INSERT，也不静默丢弃。
+// TestWorker_OversizedSuggestionSetIsTruncatedAndReported pins that an oversized answer
+// lands as exactly one batch, truncated to maxTaskSuggestions in model order and reported
+// in Error — never a second non-transactional insert, never a silent drop.
 func TestWorker_OversizedSuggestionSetIsTruncatedAndReported(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	// 60 valid entries inside the seeded category: above the 50-row cap, and
-	// above the boundary they would have been split across batches at 100.
+	// 60 valid entries inside the seeded category: above the 50-row cap, yet below the
+	// repository's 100-row batch boundary, so one batch must cover everything kept.
 	payload := tagsPayload("标签", 60)
 
 	svc := newAISvc(t)
@@ -759,10 +758,9 @@ func TestWorker_OversizedSuggestionSetIsTruncatedAndReported(t *testing.T) {
 	}
 }
 
-// TestWorker_PerFrameCallsOneImageEach pins the core shape of per-frame recognition:
-// every kept frame gets exactly one Recognize carrying exactly one image, the task
-// still reports the frame count of every frame it fed, and the three identical
-// answers fold into one review row through mergeRawTags.
+// TestWorker_PerFrameCallsOneImageEach pins the shape of per-frame recognition: each kept
+// frame gets exactly one Recognize carrying exactly one image, FrameCount counts every fed
+// frame, and identical answers fold into one review row through mergeRawTags.
 func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -784,7 +782,7 @@ func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
 	if got := client.callCount(); got != 3 {
 		t.Errorf("模型被调用 %d 次, want 3 (三帧各一次)", got)
 	}
-	// 逐帧喂图的直接证据: 每次调用只收到一张图。
+	// Direct evidence of per-frame feeding: every call receives exactly one image.
 	counts := client.recordedImageCounts()
 	if len(counts) != 3 {
 		t.Fatalf("记录了 %d 次调用的图片数, want 3", len(counts))
@@ -802,11 +800,9 @@ func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
 	}
 }
 
-// TestWorker_BadFrameIsolated pins the partial-failure semantics: one broken
-// frame — a client error or an unparsable answer, same shape — must not fail
-// the whole task. The run continues, the surviving frames still reach the
-// review queue, the task lands on done, and the Error column names the lost
-// frame — the same 「done + Error 说明」 precedent the truncation note uses.
+// TestWorker_BadFrameIsolated pins partial-failure semantics: one broken frame — a client
+// error or an unparsable answer, same shape — must not fail the task. The run continues,
+// surviving frames reach review, the task lands on done, and Error names the lost frame.
 func TestWorker_BadFrameIsolated(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -837,7 +833,7 @@ func TestWorker_BadFrameIsolated(t *testing.T) {
 			waitFor(t, "坏一帧的视频任务变成 done", func() bool { return statusOf(t, movie.FileID) == ai.TaskDone })
 			svc.StopWorker()
 
-			// 失败帧之后的帧继续跑: 三次调用一次都不能少。
+			// Frames after the bad one keep running: all three calls must happen.
 			if got := client.callCount(); got != 3 {
 				t.Errorf("模型被调用 %d 次, want 3 (失败帧不截断后续帧)", got)
 			}
@@ -845,7 +841,8 @@ func TestWorker_BadFrameIsolated(t *testing.T) {
 				t.Errorf("待审建议 %d 条, want 1 (好帧的答案照常入库)", len(got))
 			}
 			task := newestTask(t, movie.FileID)
-			// 注记须点名失败帧(2)与失败比例; 句式不是契约。
+			// The note must name the failed frame (2) and the failure ratio; the
+			// phrasing is not a contract.
 			for _, want := range []string{"2", "1/3"} {
 				if !strings.Contains(task.Error, want) {
 					t.Errorf("Error = %q, want 含 %q", task.Error, want)
@@ -855,9 +852,9 @@ func TestWorker_BadFrameIsolated(t *testing.T) {
 	}
 }
 
-// TestWorker_AllFramesFail pins the other half: with no frame surviving there is
-// nothing to persist, so the task fails with the pinned summary that wraps (not
-// flattens) the first reason.
+// TestWorker_AllFramesFail pins the all-failed case: with no frame surviving there is
+// nothing to persist, so the task fails with the pinned summary that wraps (not flattens)
+// the first reason.
 func TestWorker_AllFramesFail(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -876,7 +873,8 @@ func TestWorker_AllFramesFail(t *testing.T) {
 	svc.StopWorker()
 
 	task := newestTask(t, movie.FileID)
-	// 注记须带上帧数(3)与首条原因; 句式不是契约。
+	// The note must carry the frame count (3) and the first reason; the phrasing is
+	// not a contract.
 	for _, want := range []string{"3", "模型不可达"} {
 		if !strings.Contains(task.Error, want) {
 			t.Errorf("Error = %q, want 含 %q", task.Error, want)
@@ -887,11 +885,9 @@ func TestWorker_AllFramesFail(t *testing.T) {
 	}
 }
 
-// TestWorker_MergedSetTruncatedAfterDedupe pins the order of the pipeline's
-// last two folds: merge first, cap second. Two frames answer 40 distinct tags each,
-// so the merged set is 80 — the cap cuts it to 50 and the note must report 80/30,
-// which only holds if truncation counts the merged set rather than one frame's
-// answer (a per-frame cap would have written all 80).
+// TestWorker_MergedSetTruncatedAfterDedupe pins the order of the pipeline's last two
+// folds: merge first, cap second. Two frames of 40 distinct tags merge to 80, so the cap
+// writes 50 and the note reports 80/30 — impossible if the cap were applied per frame.
 func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -899,7 +895,8 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 
 	svc := newAISvc(t)
 	defer svc.StopWorker()
-	// 不用 threeFrameVideo: 这个测试钉的是两帧 × 40 条, 帧数不能被 helper 钉死成三。
+	// Not threeFrameVideo: this test pins two frames of 40 tags each, so the frame
+	// count must not be fixed at three by the helper.
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
 		imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)),
 		imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)),
@@ -924,9 +921,9 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 	}
 }
 
-// 整个功能赖以站立的不变量：一次完成的识别不改动标签库与文件自身的标签分毫——模型的所有
-// 提案都坐在审核队列里，只有人工通过才入库。若在构建建议时就建标签，其余只看队列不看库的
-// 测试会全部放行，本测试是那道哨兵。
+// The invariant the whole feature stands on: a completed recognition never touches the tag
+// library or the file's own tags — every proposal waits in the review queue until a human
+// approves it. Without this check, stray writes at suggestion time stay invisible.
 func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -1025,9 +1022,8 @@ func equalNames(a, b []string) bool {
 }
 
 // A panic inside one recognition must neither leave its row at "running" nor take the
-// process down: this feature runs inside the WebUI, so a third panic path would be an
-// outage. The row has to land on the same terminal failure an ordinary error produces
-// and the next queued file still has to be recognised.
+// process down — this feature runs inside the WebUI. The row lands on the same terminal
+// failure an ordinary error produces, and the next queued file is still recognised.
 func TestWorker_PanicFailsTaskAndKeepsWorkerAlive(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -1064,9 +1060,8 @@ func TestWorker_PanicFailsTaskAndKeepsWorkerAlive(t *testing.T) {
 	}
 }
 
-// The retry button's other half: a "running" row nobody in this process is executing
-// — a previous process's, or one whose failure write failed — is never claimed again,
-// so RetryTask is the only control left for it.
+// A "running" row nobody in this process is executing — a previous process's, or one
+// whose failure write failed — is never claimed again, so RetryTask is its only recovery.
 func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -1100,7 +1095,7 @@ func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
 	}
 
 	// queued is not stalled, it is waiting its turn; done is finished. Neither is
-	// retryable, so the widened gate did not become a rewrite button.
+	// retryable, so RetryTask cannot rewrite rows that are not actually stalled.
 	if err := svc.RetryTask(queued.TaskID); err == nil {
 		t.Error("重试 queued 任务竟然成功了")
 	} else if !errors.Is(err, serr.Conflict) {
@@ -1108,8 +1103,8 @@ func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
 	}
 }
 
-// …and the guard that makes the widening safe: the row the worker is inside right now
-// keeps its suggestions and its single model run, so it is refused.
+// The guard that makes recovery safe: a row the worker is inside right now keeps its
+// suggestions and its single model run, so RetryTask refuses it.
 func TestRetryTask_RefusesLiveRunningTask(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -1181,9 +1176,9 @@ func derefAny(id *uint) any {
 	return *id
 }
 
-// 与 TestWorker_EmptyModelConfigFails 同形，但逐个端点类型验证：缺的是
-// 「当前端点」的模型名——fixture 种下的 ollama_model 不能满足 openai/anthropic
-// 的检查，配置缺失必须在建客户端（以及 fake seam）之前拦下。
+// TestWorker_EmptyModelConfigFailsPerProvider checks each provider in turn: the missing
+// model name is the current endpoint's (the fixture's ollama_model cannot cover openai or
+// anthropic) and must stop the task before any client — hence the fake seam — is built.
 func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 	for _, tc := range []struct{ provider, label string }{
 		{ai.ProviderOllama, "Ollama"},
@@ -1198,12 +1193,13 @@ func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 				t.Fatalf("set ai_provider: %v", err)
 			}
 			if tc.provider == ai.ProviderOllama {
-				// 识图端点的模型名由 fixture 种下，要显式清空（配置页可以做到的事）。
+				// The fixture seeded the vision model name, so it must be cleared
+				// explicitly — what the config page can do.
 				if err := newConfigSvc(t).Set(ai.KeyOllamaModel, ""); err != nil {
 					t.Fatalf("clear ollama_model: %v", err)
 				}
 			}
-			// 其余端点的模型名默认 ""（未配置），无需再清空。
+			// The other providers default to an empty (unconfigured) model name already.
 
 			svc := newAISvc(t)
 			defer svc.StopWorker()
@@ -1219,7 +1215,8 @@ func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 			waitFor(t, "缺模型名的任务变成 failed", func() bool { return statusOf(t, picture.FileID) == ai.TaskFailed })
 
 			task := newestTask(t, picture.FileID)
-			// 错误须点名缺模型名的端点, 其余措辞不是契约。
+			// The error must name the provider whose model is missing; the rest of the
+			// wording is not a contract.
 			if !strings.Contains(task.Error, tc.label) {
 				t.Errorf("Error = %q, want 点名 %s 端点", task.Error, tc.label)
 			}
@@ -1237,11 +1234,9 @@ func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 	}
 }
 
-// TestWorker_ProviderDispatchFollowsConfig pins dispatch + per-task rebuild in
-// one pipeline run: every leg edits config while no worker runs, retries the
-// same file, and the failure must name the port of the endpoint the config now
-// selects — never the previous one. Leg 4 plants garbage ai_provider and must
-// land back on the ollama URL (read-side fallback reaching dispatch).
+// TestWorker_ProviderDispatchFollowsConfig pins dispatch and per-task rebuild in one run:
+// every leg edits config while no worker runs, retries the same file, and the failure names
+// the port the config now selects (garbage ai_provider falls back to the ollama URL).
 func TestWorker_ProviderDispatchFollowsConfig(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
@@ -1311,7 +1306,7 @@ func TestWorker_ProviderDispatchFollowsConfig(t *testing.T) {
 		t.Errorf("Error = %q, want 只点名 anthropic 端口 %s", task.Error, anthropicPort)
 	}
 
-	// 非法端点类型回落 ollama：回到第一条腿配置的 ollama 地址。
+	// An invalid provider falls back to ollama: the first leg's address answers again.
 	seedRaw(t, ai.KeyProvider, "bogus")
 	retry()
 	task = failOnce("非法端点类型回落到 ollama")

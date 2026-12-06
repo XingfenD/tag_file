@@ -1,13 +1,6 @@
-/* ═══════════════════════════════════════════
-   TagFile — directoryTree 共享组件 (Alpine.js)
-   完整折叠目录树的机制单源：全树加载（GET /api/files）、逐级排序、
-   <details>/<summary> 渲染、折叠记忆（tagfile_tree_open:*，两页互通）、
-   未索引子项懒加载（GET /api/files/expand?dir=）、文件行构造。
-   差异全部走 config 闭包注入（列表页 = 原生导航 + 勾选列；工作台 =
-   就地换文件 + 当前路径高亮 + 加载完成回调），页面不复制任何树逻辑。
-
-   响应式边界：树节点保存在闭包裸数组中，x-html 仅依赖 renderToken 与 cfg.sort()，
-   refreshFileRow 就地更新单行 outerHTML，不重绘整棵树也不丢失懒加载行。 */
+/* directoryTree 共享组件（Alpine.js）：完整折叠目录树的机制单源——全树加载、逐级排序、
+   <details> 渲染、折叠记忆、未索引子项懒加载、文件行构造——页面差异全部走 cfg 闭包注入，不复制树逻辑。
+   响应式边界：树节点住闭包裸数组，x-html 只依赖 renderToken 与 cfg.sort()，refreshFileRow 就地换单行。 */
 
 /* 文件树快捷过滤：indexed（已入库文件）/ ai（有 AI 状态的已索引文件），
    其余一律放行。懒展开的未索引行不经此过滤，恒显示。 */
@@ -99,11 +92,9 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      /* Recursive render — Alpine has no recursive templates。
-         x-html 求值即渲染：读 renderToken 与 cfg.sort() 建立依赖，其余
-         （节点数据）刻意不走代理；每次求值后在 nextTick 重挂监听、回放
-         懒追加行、同步勾选。afterRender 只动 DOM 不回写状态，无循环。
-         depth 写进 details 的 --td：目录行吸顶时按深度错开，黏出层级栈。 */
+      /* 递归渲染（Alpine 无递归模板）：x-html 求值即渲染，只依赖 renderToken 与 cfg.sort()，
+         节点数据刻意不走代理；nextTick 里重挂监听、回放懒追加行，afterRender 只动 DOM 不回写状态。
+         depth 写进 details 的 --td，供目录行吸顶时按深度错开。 */
       currentFilter: function() {
         return cfg.filter ? cfg.filter() : 'all';
       },
@@ -153,11 +144,9 @@ document.addEventListener('alpine:init', function() {
         return sorted.map(function(n) { return nodeRender(n, 0).html; }).join('');
       },
 
-      /* 文件行的唯一构造器：整棵树（treeHtml）和懒加载追加的行（expandDir）共用
-         同一个，两边的格子数与顺序才可能一致。n 只要求 name/path/indexed，其余字段
-         （tag_cnt/tag_done/ai_status/file_size）缺省即不渲染对应格子。
-         data-file-path 是行身份契约：reveal 高亮、refreshFileRow 就地换行、
-         onFileClick 取路径都按它定位（值经 escHtml，含引号/emoji 的路径也安全）。 */
+      /* 文件行的唯一构造器：整棵树与懒加载追加行共用，两边格子数与顺序才可能一致；
+         字段缺省即不渲染对应格子。data-file-path 是行身份契约（值经 escHtml）：
+         reveal 高亮、refreshFileRow 就地换行、onFileClick 取路径都按它定位。 */
       fileRowHtml: function(n) {
         var cls = 'tree-file' + (n.indexed ? '' : ' tree-unindexed');
         var nameHtml = n.indexed
@@ -399,9 +388,8 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── 工作台侧：定位当前文件 ──
-         展开祖先目录逐个置 open=true——toggle 监听顺势写记忆并按需懒加载
-         未索引子项；已展开的没有事件，天然幂等。定位一律遍历比对属性，
-         不用 CSS 选择器拼路径（文件名里的引号/反斜杠会咬人）。 */
+         逐个置 open=true 展开祖先目录：toggle 监听顺势写记忆并懒加载子项，已展开无事件天然幂等；
+         定位一律遍历比对属性，不用 CSS 选择器拼路径（文件名里的引号/反斜杠会咬人）。 */
       reveal: function(path) {
         if (!path) return;
         var container = this.$el.querySelector('.tree-root');
@@ -454,11 +442,9 @@ document.addEventListener('alpine:init', function() {
         this.positionBand(null);
       },
 
-      /* 当前行色带：住在 #wb-dir-tree 里的单个绝对定位元素，切换文件时平移到
-         新行（transform 过渡），首次落位不带滑动。行在收起的目录里或找不到行时
-         隐去。x-html 只换 .tree-root 的 innerHTML，色带是它的兄弟，重渲染不会丢。
-         纵向位置双轨测量：行或祖先动画在途时走 offsetTop 布局链（rect 会被
-         transform 带偏），静止时直接量视觉矩形（布局值偶发滞后可纠回）。 */
+      /* 当前行色带：#wb-dir-tree 里的单个绝对定位元素，是 x-html 容器 .tree-root 的兄弟，
+         重渲染不丢；行收起或找不到即隐去。纵向双轨测量：动画在途走 offsetTop 布局链
+         （rect 会被 transform 带偏），静止时直接量视觉矩形。 */
       positionBand: function(row) {
         var host = this.$el;
         var band = host.querySelector('.tree-current-band');

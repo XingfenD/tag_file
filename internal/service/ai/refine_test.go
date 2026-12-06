@@ -126,7 +126,8 @@ func enableRefine(t *testing.T) {
 // frameCodes returns n band codes that survive the dedupe filter pairwise: two
 // codes of equal parity differ in at least two of the eight bands (their XOR
 // has even popcount), and two bands apart is 16 of the 64 hash bits, above the
-// default threshold of 10 — the mechanism pinned by TestFilterSimilarFrames.
+// default threshold of 10 — the mechanism pinned by
+// TestFilterSimilarFrames_WrapsDecodeFailure.
 func frameCodes(t *testing.T, n int) []uint8 {
 	t.Helper()
 	codes := make([]uint8, 0, n)
@@ -939,8 +940,8 @@ func TestRefineTask_NormalizesSourceChain(t *testing.T) {
 // The read-decide-write runs under enqueueMu, so a double click cannot land two
 // queued rows: the loser waits on the mutex, then its in-flight guard sees the
 // winner's row. Without the lock both callers would pass the guard on the same
-// snapshot and both insert — the same failure TestEnqueuePaths_ConcurrentCallers
-// pins for the batch path.
+// snapshot and both insert — the same failure
+// TestEnqueuePaths_ConcurrentCallersQueueOnce pins for the batch path.
 func TestRefineTask_ConcurrentClicks(t *testing.T) {
 	setupTestDB(t)
 	enableRefine(t)

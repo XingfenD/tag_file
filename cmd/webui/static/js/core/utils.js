@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — Shared Utilities
-   Loaded after api.js, before stores.js
-   ═══════════════════════════════════════════ */
+/* TagFile 共享工具：在 api.js 之后、stores.js 之前加载。 */
 
 /* ── HTML / JS String Escaping ── */
 function escHtml(s) {
@@ -90,12 +87,9 @@ function encodePath(path) {
   return path.split('/').map(function(s) { return encodeURIComponent(s); }).join('/');
 }
 
-/* ── 状态徽章（跨页共享的唯一一份映射） ──
-   任务状态与文件 AI 状态共用同一 badgeClass + label：配色唯一来源是 tags.css 的
-   badge-ai-*，每个状态只写一次，详情页/侧栏/待审队列同时生效。queued/done 属于
-   任务维度，AI 维度只认后四个；文件树另用紧凑圆点，不读这里的 badgeClass。
-   状态缺失（ai_status 是 omitempty，即从未识别过）或表里没有的值一律返回 null/''，
-   调用方据此「不渲染徽章」——不发明第五种状态。 */
+/* ── 状态徽章（任务状态与文件 AI 状态跨页共享的唯一映射）──
+   配色唯一来源是 tags.css 的 badge-ai-*，详情页/侧栏/待审队列同时生效。
+   状态缺失（ai_status omitempty）或表里没有的值一律返回 null/''，调用方据此不渲染徽章。 */
 var STATUS_META = {
   queued:   { label: '排队中',   badgeClass: 'badge-ai-pending' },
   running:  { label: '识别中',   badgeClass: 'badge-ai-running' },
@@ -143,10 +137,8 @@ function skipSummary(skipped) {
 }
 
 /* ── API 包络播报 ──
-   respond 信封的 ok/msg 两分支 + fallback 文案是全站最高频的样板：d.msg 优先、
-   无则用调用点的 fallback，成功 okType 默认 success（删除类传 'info'）。
-   返回 d.ok 布尔，调用方决定刷新或（弹窗 onSave 里）return false。
-   d 允许 undefined：与 API.post「非 2xx 也回 json」的现实对齐，空对象按失败播报。 */
+   respond 信封 ok/msg 两分支的全站单源：d.msg 优先、无则用调用点 fallback，
+   返回 d.ok 布尔供调用方决定刷新。d 允许 undefined（非 2xx 也回 json），按失败播报。 */
 function reportResult(d, okFallback, failFallback, okType) {
   if (d && d.ok) { showToast(d.msg || okFallback, okType || 'success'); return true; }
   showToast((d && d.msg) || failFallback, 'error');
@@ -154,10 +146,8 @@ function reportResult(d, okFallback, failFallback, okType) {
 }
 
 /* ── 删除确认统一骨架 ──
-   showConfirm+API.del+reportResult 的全站单源：参数永远在 URL query
-   （Go 只解析 POST/PUT/PATCH body，API.del 无 body）；成功播报默认 'info'
-   （删除类语义归一）；reject 走 API.onError，失败不执行任何刷新。
-   opts.name 是被删实体名，模态把它渲染成芯片。 */
+   showConfirm+API.del+reportResult 的全站单源：参数永远在 URL query（API.del 无 body）；
+   成功播报默认 'info'，失败不执行任何刷新；opts.name 是被删实体名，渲染成芯片。 */
 function confirmDelete(msg, url, opts) {
   opts = opts || {};
   showConfirm(msg, function() {
@@ -334,13 +324,9 @@ function clampToLastPage(pagination, page) {
   return page > 1 && pages > 0 && page > pages ? pages : null;
 }
 
-/* 分页加载器的 spec：{url|fetch, pageKey, itemsKey(状态键), dataKey(信封键,缺省 items),
-   pagKey, loadingKey, errMsg, warnMsg, after, clamp, stampKey, stampOf, errKey, netErrMsg}。
-   silent 轮询不翻 loading、不弹 toast、reject 只 console.warn；越界时退到最后一页重取
-   （items 与 pagination 必须同源）。errKey 把失败写进页面状态键（错误横幅页用），
-   替代 toast/onError。stampKey+stampOf(items, pagination) 是推送刷新的指纹去重：指纹
-   （须覆盖渲染用到的全部字段与分页位置）没变就跳过赋值与 after——相同字符串重复赋给
-   x-html 也会重建 DOM，重复的推送/静默刷新落到空闲页面上必须一个节点都不动。 */
+/* 分页加载单源。spec 键：{url|fetch, pageKey, itemsKey, dataKey, pagKey, loadingKey, errMsg, warnMsg,
+   after, clamp, stampKey, stampOf, errKey, netErrMsg}；silent 轮询不翻 loading、不弹 toast。越界时对齐到服务端
+   已夹回的末页；stampKey+stampOf 是指纹去重：指纹没变就跳过赋值——相同字符串重复赋给 x-html 也会重建 DOM。 */
 async function loadPaged(self, spec, silent) {
   var pageKey = spec.pageKey || 'page';
   var itemsKey = spec.itemsKey || 'items';
@@ -367,7 +353,7 @@ async function loadPaged(self, spec, silent) {
     if (spec.clamp !== false) {
       var last = clampToLastPage(d.pagination, self[pageKey]);
       /* 后端 loadPaged 越界时已按夹回的页码读回数据，响应里的 rows 就是
-         末页内容；这里只把本地页号对齐，不再重发请求。 */
+         末页内容；这里只把本地页号对齐，无需重发请求。 */
       if (last) self[pageKey] = last;
     }
     var items = d[dataKey] || [];

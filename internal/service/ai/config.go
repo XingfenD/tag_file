@@ -50,10 +50,9 @@ const (
 // above, so both enums can never drift apart.
 const RefineOff = "off"
 
-// Default values as stored in the config table. config.Service.SeedDefaults
-// seeds a fresh database from these and Settings falls back to them, so the
-// two can never disagree; an empty model of the active provider means
-// "not configured" and the recognition path reports it.
+// Default values as stored in the config table: config.Service.SeedDefaults
+// seeds a fresh database from these and Settings falls back to them, so the two
+// can never disagree. An empty model of the active provider means "not configured".
 const (
 	DefaultProvider = ProviderOllama
 
@@ -71,16 +70,14 @@ const (
 	DefaultAnthropicModel  = ""
 	DefaultAnthropicAPIKey = ""
 
-	DefaultFrameInterval = "10" // 定点数 wire：整数 10 = 1.0 秒（Shift=1）
+	DefaultFrameInterval = "10" // fixed-point wire: 10 means 1.0s at Shift=1
 	DefaultDiffThreshold = "10"
 	DefaultMaxFrames     = "10"
 )
 
-// FrameIntervalShift is the fixed-point decimal shift for ai_frame_interval.
-// The stored wire is an integer n meaning n / 10^FrameIntervalShift seconds, so
-// Shift=1 turns the legacy seconds value "1" into the wire "10" (still 1.0s).
-// It lives here next to the key and default it scales; the declaration in
-// config_schema.go references it.
+// FrameIntervalShift is the fixed-point decimal shift for ai_frame_interval:
+// the stored wire is an integer n meaning n / 10^FrameIntervalShift seconds.
+// It lives here next to the key and default it scales.
 const FrameIntervalShift = 1
 
 // Numeric setting bounds shared by runtime fallback and configschema validation:
@@ -169,9 +166,7 @@ func (s Settings) refineEndpoint() EndpointConfig {
 
 // Settings reads one snapshot of the config table and never fails: a missing
 // key, a read error or an unparseable/non-positive/out-of-range number falls
-// back to its default. A zero diff threshold falls back too, since 0 would keep
-// every frame and defeat the dedupe filter, and one above 64 for the mirror-image
-// reason.
+// back to its default, e.g. a diff threshold of 0 or above 64 defeats the dedupe filter.
 func (s *Service) Settings() Settings {
 	values := s.configValues()
 	return Settings{
@@ -225,9 +220,8 @@ func (s *Service) configValues() map[string]string {
 	return values
 }
 
-// providerSetting 读 ai_provider：封闭枚举，未知值（含空串、大小写漂移）
-// 与 intSetting 的非法数同形——记一行日志并回落 ollama，绝不把非法值
-// 传给分派开关。
+// providerSetting reads ai_provider as a closed enum; an unknown value logs one
+// line and falls back to ollama rather than reaching the dispatch switch.
 func providerSetting(values map[string]string) string {
 	raw := stringSetting(values, KeyProvider, DefaultProvider)
 	switch raw {
@@ -238,9 +232,9 @@ func providerSetting(values map[string]string) string {
 	return DefaultProvider
 }
 
-// refineProviderSetting 读 ai_refine_provider：封闭枚举 = Provider* 三值加
-// off，非法值与 providerSetting 同形——记一行日志并回落 off（默认即单段，
-// 非法值绝不启用整理）。
+// refineProviderSetting reads ai_refine_provider as a closed enum (Provider*
+// plus off); an invalid value logs one line and falls back to off, so it can
+// never enable stage two.
 func refineProviderSetting(values map[string]string) string {
 	raw := stringSetting(values, KeyRefineProvider, DefaultRefineProvider)
 	switch raw {
@@ -257,8 +251,8 @@ func RefineEnabled(settings Settings) bool {
 	return settings.Refine.Provider != RefineOff
 }
 
-// checkRefineModel 镜像 checkProviderModel，管整理端点：off 无模型可要求；
-// 已选端点的模型名为空是配置错误，任务必须报错而不是静默回落单段。
+// checkRefineModel validates the refine endpoint: off requires no model, and
+// an empty model on a chosen provider is a config error, not a silent fallback.
 func checkRefineModel(settings Settings) error {
 	if settings.Refine.Provider == RefineOff {
 		return nil
@@ -274,9 +268,8 @@ func stringSetting(values map[string]string, key string, def string) string {
 }
 
 // intSetting reads a positive int that must not exceed upperBound. Anything
-// else - missing key, read error, unparseable text, non-positive or out-of-range
-// number - is unusable and takes the same logged fallback to def, so no caller
-// has to remember which out-of-range direction clamps and which falls back.
+// else — missing key, read error, unparseable text, non-positive or
+// out-of-range number — is unusable and takes the same logged fallback to def.
 func intSetting(values map[string]string, key string, def int, upperBound int) int {
 	raw, ok := values[key]
 	if !ok {
@@ -291,10 +284,8 @@ func intSetting(values map[string]string, key string, def int, upperBound int) i
 }
 
 // shiftedIntSetting reads a fixed-point integer wire and returns its display
-// value (n / 10^shift). A missing key, a read error, an unparseable wire
-// (including a legacy decimal like "0.5") or a non-positive value is unusable
-// and takes the same logged fallback as intSetting: no caller has to remember
-// which direction clamps and which falls back.
+// value (n / 10^shift). A missing key, a read error, an unparseable wire or a
+// non-positive value takes the same logged fallback as intSetting.
 func shiftedIntSetting(values map[string]string, key string, def float64, shift int) float64 {
 	raw, ok := values[key]
 	if !ok {

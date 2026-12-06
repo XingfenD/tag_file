@@ -114,8 +114,7 @@ func TestSectionRailTargetsExist(t *testing.T) {
 }
 
 // 模板引用的每个图标都必须在 sprite 里存在：断链的 <use href="#i-x"> 在浏览器里
-// 只是安静地画不出东西。JS 侧的 iconHtml/iconForMime/iconForName 由
-// tests/js/utils.test.mjs 实际执行后比对同一份 sprite 名单。
+// 只是安静地画不出东西。
 func TestTemplateIconsExistInSprite(t *testing.T) {
 	defined := spriteIconNames(t)
 	if len(defined) == 0 {

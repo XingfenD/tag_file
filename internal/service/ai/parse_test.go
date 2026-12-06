@@ -24,8 +24,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// These tests run in the in-package test package because TestMatchTag calls the
-// unexported s.matchTag; Go cannot reach an unexported method from ai_test.
+// These tests run in the in-package test package because
+// TestMatchTag_HitsOnlyWithinCategory calls the unexported s.matchTag; Go
+// cannot reach an unexported method from ai_test.
 
 // promptDBs maps the current test name to the database setupTagLibraryDB
 // registered, so in-package helpers that only carry *testing.T resolve their

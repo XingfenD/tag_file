@@ -1,10 +1,6 @@
-/* ═══════════════════════════════════════════
-   TagFile — Config Page (Alpine.js, 通用指令执行器)
-   ═══════════════════════════════════════════
-
-   页面是 /api/config/schema 下发规则的通用执行器：控件、文案、校验都读服务端
-   指令，本地 ruleCheckers 只镜像指令原语的校验语义，未知 kind 放行并由服务端
-   拒绝。条件字段按 show_if 序位分槽，切换控制键时原位互换。 */
+/* TagFile Config Page（Alpine.js）：/api/config/schema 下发规则的通用执行器，
+   控件、文案、校验都读服务端指令；ruleCheckers 只镜像指令原语的校验语义，
+   未知 kind 放行并由服务端拒绝。 */
 
 /* 本地可执行的 validate 指令注册表。值级指令收到存储形态串（Int 已换算
    回整数，边界在显示单位判定）；失败文案不在此处——显示下发的 rule.message。 */
@@ -168,12 +164,9 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── 条件字段分槽布局 ──
-         同一 show_if.key 的条件字段按「同 equals 内的出现序」分槽：第 i 个
-         地址同槽、第 i 个模型同槽……每槽是 layout 里一个条目，候选字段在槽内
-         原位互换；当前取值在某槽没有候选时整槽收起（模板对槽做
-         x-show="slotVisible(entry, g)"），其余字段相对位置不动。
-         切换控制键（如推理端点类型）时段位出现/消失是正常语义，
-         不用隐形占位行撑高——空白比跳动更难看。 */
+         同一 show_if.key 的条件字段按「同 equals 内的出现序」入槽（第 i 个地址同槽、
+         第 i 个模型同槽）：每槽是 layout 一个条目，候选在槽内原位互换，无候选时整槽收起。
+         切换控制键时段位出现/消失是正常语义，不用隐形占位行撑高。 */
       buildLayout: function(boxes) {
         var layout = [];
         var zones = {};      // show_if.key -> 该控制键的槽条目数组
@@ -206,10 +199,8 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── input box → 字段模型 ──
-         widget：Single 取 rules 里第一个非空 widget（后端已按
-         secret>oneof 优先级排序），无则按结构默认——这些是
-         HTML 原语级映射，属前端结构知识。shift/options 直接从指令
-         Params 读，不另存一份。Int 显示值 = 存储整数 / 10^shift。 */
+         widget：Single 取 rules 里第一个非空 widget（后端已按 secret>oneof 排序），
+         无则按容器/类型回退；shift/options 直接从指令 Params 读，不另存一份。 */
       buildField: function(f) {
         var field = {
           key: f.key, label: f.label, description: f.description || '',
@@ -298,8 +289,8 @@ document.addEventListener('alpine:init', function() {
 
       /* ── 定点数换算 ── */
 
-      /* 存储整数 → 显示值：非整数存量（legacy/损坏 wire）原样展示，
-         交服务端 invalid/invalid_reason 标记，前端不静默改写。 */
+      /* 存储整数 → 显示值：非法存量串原样展示，由服务端 invalid/invalid_reason
+         标记，前端不静默改写。 */
       storedToDisplay: function(stored, shift) {
         var s = stored == null ? '' : String(stored);
         if (s === '' || !/^-?\d+$/.test(s)) return s;
@@ -450,8 +441,7 @@ document.addEventListener('alpine:init', function() {
             if (f.value != null && f.value !== '') payload[f.key] = f.value;
           } else {
             var wire = this.wireValue(f);
-            // A non-numeric Int must reach the server as the offending value so
-            // it is rejected as invalid, not silently dropped into "缺少字段".
+            // 非数字的 Int 必须原样送达服务端判为 invalid，不能被静默丢成「缺少字段」。
             payload[f.key] = wire === null ? String(f.value == null ? '' : f.value) : wire;
           }
         }
