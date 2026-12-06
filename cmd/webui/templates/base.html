@@ -57,7 +57,7 @@
                     <span class="theme-toggle-label"><span class="theme-label-light">浅色</span><span class="theme-label-dark">深色</span></span>
                 </button>
             </div>
-            <span class="sidebar-version">core {{.CoreVersion}} &middot; webui {{.WebuiVersion}}</span>
+            <span class="sidebar-version" x-data x-show="$store.nav.label()" x-text="$store.nav.label()"></span>
         </div>
     </aside>
     <div class="sidebar-overlay" aria-hidden="true"></div>

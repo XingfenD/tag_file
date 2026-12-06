@@ -69,6 +69,12 @@ document.addEventListener('alpine:init', function() {
   Alpine.store('nav', {
     pending: 0,
     running: 0,
+    coreVersion: '',
+    webuiVersion: '',
+    label: function() {
+      if (!this.coreVersion || !this.webuiVersion) return '';
+      return 'core ' + this.coreVersion + ' · webui ' + this.webuiVersion;
+    },
     refresh: async function() {
       try {
         var d = await API.get('/api/stats');
@@ -79,11 +85,23 @@ document.addEventListener('alpine:init', function() {
       } catch (e) {
         console.warn('[nav] 角标刷新失败，下一次继续:', e);
       }
+    },
+    refreshMeta: async function() {
+      try {
+        var d = await API.get('/api/meta');
+        if (d && d.ok && d.meta) {
+          this.coreVersion = d.meta.core_version || '';
+          this.webuiVersion = d.meta.webui_version || '';
+        }
+      } catch (e) {
+        console.warn('[nav] 元信息拉取失败，下一次继续:', e);
+      }
     }
   });
 
   var nav = Alpine.store('nav');
   nav.refresh();
+  nav.refreshMeta();
   subscribeEvents('/api/ai/events', {
     onEvent: function() { nav.refresh(); },
     onFallback: function() { nav.refresh(); },

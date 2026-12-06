@@ -56,9 +56,7 @@ func dict(kv ...any) (map[string]any, error) {
 }
 
 type Server struct {
-	pages        map[string]*template.Template
-	CoreVersion  string
-	WebuiVersion string
+	pages map[string]*template.Template
 }
 
 func NewServer(pages map[string]*template.Template) *Server {
@@ -85,8 +83,6 @@ func (s *Server) Render(c *gin.Context, page string, data map[string]any) {
 	if data == nil {
 		data = map[string]any{}
 	}
-	data["CoreVersion"] = s.CoreVersion
-	data["WebuiVersion"] = s.WebuiVersion
 	data["Nav"] = Nav()
 	tmpl := s.pages[page]
 	if tmpl == nil {

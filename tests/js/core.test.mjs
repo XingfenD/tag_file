@@ -300,3 +300,30 @@ test('fallback polling tracks the shortest active interval across subscribe and 
     t.state.registered[2].id,
   ]);
 });
+
+/* ── nav store: 版本号来自 /api/meta，模板零注入 ── */
+test('nav store: label() renders versions fetched from /api/meta', async () => {
+  const { stores } = mountAlpine(['core/nav.js'], null, {
+    stubs: {
+      API: {
+        get: async (url) => url === '/api/meta'
+          ? { ok: true, msg: 'ok', meta: { core_version: '1.5.0', webui_version: '6.14.0' } }
+          : { ok: true, stats: {} },
+      },
+      subscribeEvents: () => () => {},
+    },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(stores.nav.label(), 'core 1.5.0 · webui 6.14.0');
+});
+
+test('nav store: label() stays empty before meta arrives or on failure', async () => {
+  const { stores } = mountAlpine(['core/nav.js'], null, {
+    stubs: {
+      API: { get: async () => { throw new Error('offline'); } },
+      subscribeEvents: () => () => {},
+    },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(stores.nav.label(), '');
+});

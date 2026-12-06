@@ -31,13 +31,15 @@ type Pagination struct {
 }
 
 type Router struct {
-	CategorySvc *categorySvc.Service
-	TagSvc      *tagSvc.Service
-	FileSvc     *fileSvc.Service
-	SearchSvc   *searchSvc.Service
-	ConfigSvc   *configSvc.Service
-	ExportSvc   *exportSvc.Service
-	AISvc       *aiSvc.Service
+	CategorySvc  *categorySvc.Service
+	TagSvc       *tagSvc.Service
+	FileSvc      *fileSvc.Service
+	SearchSvc    *searchSvc.Service
+	ConfigSvc    *configSvc.Service
+	ExportSvc    *exportSvc.Service
+	AISvc        *aiSvc.Service
+	CoreVersion  string
+	WebuiVersion string
 }
 
 func NewRouter(
@@ -48,21 +50,28 @@ func NewRouter(
 	cfs *configSvc.Service,
 	es *exportSvc.Service,
 	as *aiSvc.Service,
+	coreVersion string,
+	webuiVersion string,
 ) *Router {
 	return &Router{
-		CategorySvc: cs,
-		TagSvc:      ts,
-		FileSvc:     fs,
-		SearchSvc:   ss,
-		ConfigSvc:   cfs,
-		ExportSvc:   es,
-		AISvc:       as,
+		CategorySvc:  cs,
+		TagSvc:       ts,
+		FileSvc:      fs,
+		SearchSvc:    ss,
+		ConfigSvc:    cfs,
+		ExportSvc:    es,
+		AISvc:        as,
+		CoreVersion:  coreVersion,
+		WebuiVersion: webuiVersion,
 	}
 }
 
 func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 	// Home console aggregate
 	api.GET("/stats", rt.HandleStats)
+
+	// Runtime metadata for the frontend (versions, ...)
+	api.GET("/meta", rt.HandleMeta)
 
 	// Categories
 	cats := api.Group("/categories")

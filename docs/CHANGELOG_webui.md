@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.14.1] - 2026-12-07
+
+### Changed / 变更
+
+- The sidebar version string now comes from GET /api/meta fetched by the nav store at boot instead of being injected into base.html by the Go renderer.
+- 侧边栏版本号改由 nav store 启动时 GET /api/meta 拉取渲染，Go 渲染层不再向模板注入版本数据。
+
 ## [6.14.0] - 2026-12-07
 
 ### Changed / 变更

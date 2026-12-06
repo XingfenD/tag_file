@@ -329,7 +329,7 @@ func newWorkspaceEngine(t *testing.T) (*gin.Engine, string, *gorm.DB) {
 	a := app.New(db, app.WithWorkspace(ws, filepath.Join(ws, ".tagfile")))
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	NewRouter(a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI).RegisterRoutes(r.Group("/api"))
+	NewRouter(a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI, "", "").RegisterRoutes(r.Group("/api"))
 	return r, ws, db
 }
 
