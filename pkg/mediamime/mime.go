@@ -1,45 +1,78 @@
-// Package mediamime 判定文件扩展名对应的内容类型，并把 MIME 串归类为
-// image / video / audio。Go 内置 MIME 表缺这些常见媒体扩展，而
-// /etc/mime.types 在 musl 容器里根本不存在、在 macOS 上也未必覆盖——
-// 一旦落空、类型按字面扩展入库（".mp4"），按「video/」前缀的媒体分类与
-// video/mp4 可播映射就会失配。内建兜底表优先，环境 MIME 表作为补充。
+// Package mediamime maps media file extensions to MIME types and coarse kinds.
 package mediamime
 
 import (
 	"mime"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
-var fallback = map[string]string{
-	".mp4":  "video/mp4",
-	".m4v":  "video/mp4",
-	".mov":  "video/quicktime",
-	".webm": "video/webm",
-	".mkv":  "video/x-matroska",
-	".avi":  "video/x-msvideo",
-	".ogv":  "video/ogg",
-	".mp3":  "audio/mpeg",
-	".m4a":  "audio/mp4",
-	".aac":  "audio/aac",
-	".wav":  "audio/wav",
-	".flac": "audio/flac",
-	".opus": "audio/opus",
-	".ogg":  "audio/ogg",
+const (
+	KindImage = "image"
+	KindVideo = "video"
+	KindAudio = "audio"
+)
+
+type mediaType struct {
+	mime string
+	kind string
 }
 
-// TypeByExtension 按「媒体兜底表 → 系统/Go 内置 MIME 表 → 小写扩展名」
-// 的顺序返回 path 扩展名对应的内容类型。兜底表优先，避免环境表把 .webm
-// 这类双用途扩展归到错误的大类（Go 1.25 起 TypeByExtension(".webm") 是 audio/webm）。
+var byExt = map[string]mediaType{
+	".jpg":  {"image/jpeg", KindImage},
+	".jpeg": {"image/jpeg", KindImage},
+	".png":  {"image/png", KindImage},
+	".webp": {"image/webp", KindImage},
+	".mp4":  {"video/mp4", KindVideo},
+	".m4v":  {"video/mp4", KindVideo},
+	".mov":  {"video/quicktime", KindVideo},
+	".webm": {"video/webm", KindVideo},
+	".mkv":  {"video/x-matroska", KindVideo},
+	".avi":  {"video/x-msvideo", KindVideo},
+	".ogv":  {"video/ogg", KindVideo},
+	".mp3":  {"audio/mpeg", KindAudio},
+	".m4a":  {"audio/mp4", KindAudio},
+	".aac":  {"audio/aac", KindAudio},
+	".wav":  {"audio/wav", KindAudio},
+	".flac": {"audio/flac", KindAudio},
+	".opus": {"audio/opus", KindAudio},
+	".ogg":  {"audio/ogg", KindAudio},
+}
+
+// TypeByExtension checks the table before the environment so system data
+// cannot mis-file dual-use extensions (Go 1.25 maps .webm to audio/webm);
+// unknown extensions fall back to the lowercased extension itself.
 func TypeByExtension(path string) string {
 	ext := strings.ToLower(filepath.Ext(path))
-	if t, ok := fallback[ext]; ok {
-		return t
+	if t, ok := byExt[ext]; ok {
+		return t.mime
 	}
 	if t := mime.TypeByExtension(ext); t != "" {
 		return t
 	}
 	return ext
+}
+
+// KindByExtension is table-only — no system MIME lookup — so the accepted
+// set stays deterministic across environments.
+func KindByExtension(path string) (string, bool) {
+	t, ok := byExt[strings.ToLower(filepath.Ext(path))]
+	if !ok {
+		return "", false
+	}
+	return t.kind, true
+}
+
+func ExtsByKind(kind string) []string {
+	out := make([]string, 0, len(byExt))
+	for ext, t := range byExt {
+		if t.kind == kind {
+			out = append(out, strings.TrimPrefix(ext, "."))
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 var playableVideos = map[string]bool{

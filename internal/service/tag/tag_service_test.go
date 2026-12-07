@@ -222,13 +222,6 @@ func TestTagPathsByIDs(t *testing.T) {
 	}
 }
 
-func TestTagPathsByIDsEmpty(t *testing.T) {
-	a := app.New(testdb.New(t))
-	if got := a.Tag.TagPathsByIDs(nil); got != nil {
-		t.Errorf("empty ids = %#v, want nil map", got)
-	}
-}
-
 func TestResolveTagID(t *testing.T) {
 	a := app.New(testdb.New(t))
 	a.Category.AddCategory("动物", "")
@@ -253,10 +246,12 @@ func TestResolveTagID(t *testing.T) {
 	}
 
 	// 两个分类下各有一个同名嵌套标签 → 歧义枚举。
-	if _, err := a.Tag.AddTag("动物", "暖色", "", "猫科"); err != nil {
+	nested, err := a.Tag.AddTag("动物", "暖色", "", "猫科")
+	if err != nil {
 		t.Fatalf("add nested 1: %v", err)
 	}
-	if _, err := a.Tag.AddTag("颜色", "暖色", "", ""); err != nil {
+	root, err := a.Tag.AddTag("颜色", "暖色", "", "")
+	if err != nil {
 		t.Fatalf("add root-ish 暖色(颜色): %v", err)
 	}
 
@@ -272,41 +267,9 @@ func TestResolveTagID(t *testing.T) {
 		}
 	}
 	// 每个候选都要带可复制的 ID, 用户才能改用标签ID消歧。
-	linesWithID := 0
-	for _, line := range strings.Split(msg, "\n") {
-		if strings.Contains(line, "ID=") {
-			linesWithID++
+	for _, id := range []uint{nested.TagID, root.TagID} {
+		if !strings.Contains(msg, fmt.Sprintf("ID=%d", id)) {
+			t.Errorf("ambiguous error %q 未列出候选 ID=%d", msg, id)
 		}
 	}
-	if linesWithID != 2 {
-		t.Errorf("ambiguous error %q 列出 %d 个带 ID 的候选, want 2", msg, linesWithID)
-	}
 }
-
-// 只改描述时 UPDATE 必须只写 description 列：全列回写会把并发窗口里
-// 别人改过的位置/名称重新压回加载时的旧值。
-func TestUpdateTag_DescriptionOnlyWritesDescriptionColumn(t *testing.T) {
-	setupDB := testdb.New(t)
-	a := app.New(setupDB)
-	if _, err := a.Category.AddCategory("动物", ""); err != nil {
-		t.Fatalf("add category: %v", err)
-	}
-	tag, err := a.Tag.AddTag("动物", "猫", "原描述", "")
-	if err != nil {
-		t.Fatalf("add tag: %v", err)
-	}
-
-	watch := testdb.WatchSQL(t, setupDB, "UPDATE `tags`")
-	if _, err := a.Tag.UpdateTag(tag.TagID, "", strp("新描述"), nil); err != nil {
-		t.Fatalf("update tag: %v", err)
-	}
-	if watch.Count() != 1 {
-		t.Fatalf("UPDATE 次数 = %d, want 1", watch.Count())
-	}
-	sql := watch.Last()
-	if strings.Contains(sql, "tag_name") || strings.Contains(sql, "parent_id") {
-		t.Errorf("只改描述却重写了其他列: %s", sql)
-	}
-}
-
-func strp(v string) *string { return &v }

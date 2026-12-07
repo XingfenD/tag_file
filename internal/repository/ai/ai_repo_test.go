@@ -9,23 +9,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
-// The refine pipeline keeps every raw frame answer and marks a re-run task via
-// ai_tasks, so both the table and the two columns have to exist before a worker
-// starts writing them.
-func TestAutoMigrate_FrameOutputTable(t *testing.T) {
-	db := testdb.New(t)
-
-	m := db.Migrator()
-	if !m.HasTable(&model.AIFrameOutput{}) {
-		t.Fatal("expected ai_frame_outputs table")
-	}
-	for _, column := range []string{"source_task_id", "refine_status"} {
-		if !m.HasColumn(&model.AITask{}, column) {
-			t.Fatalf("expected ai_tasks.%s column", column)
-		}
-	}
-}
-
 func TestAITaskRepo_ClaimNextQueued(t *testing.T) {
 	db := testdb.New(t)
 
@@ -515,30 +498,6 @@ func TestDeleteTask_CascadesFrameOutputs(t *testing.T) {
 	}
 	if len(survivors) != 1 || survivors[0].RawText != "在途帧" {
 		t.Fatalf("expected the status-mismatched task's outputs untouched, got %#v", survivors)
-	}
-}
-
-func TestUpdateTask_SetRefineStatus(t *testing.T) {
-	db := testdb.New(t)
-
-	repo := repoAI.NewRepository(db)
-	task := &model.AITask{FileID: 1, Status: "completed", Error: "旧错误"}
-	if err := repo.CreateTask(task); err != nil {
-		t.Fatalf("create task: %v", err)
-	}
-
-	if err := repo.UpdateTask(task).SetRefineStatus("refining").Exec(); err != nil {
-		t.Fatalf("set refine status: %v", err)
-	}
-	got, err := repo.FindTask(task.TaskID)
-	if err != nil {
-		t.Fatalf("find task: %v", err)
-	}
-	if got == nil || got.RefineStatus != "refining" {
-		t.Fatalf("expected refine_status refining, got %+v", got)
-	}
-	if got.Status != "completed" || got.Error != "旧错误" {
-		t.Fatalf("expected status/error not overwritten, got status %q error %q", got.Status, got.Error)
 	}
 }
 

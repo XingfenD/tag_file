@@ -15,11 +15,9 @@ import (
 // only; showinfo never prints a negative or hex timestamp.
 var candidateTimePattern = regexp.MustCompile(`pts_time:([0-9]+(?:\.[0-9]+)?)`)
 
-// probeDuration asks ffprobe how long the video is, in seconds. Every failure
-// — ffprobe missing, non-zero exit, unparsable or non-positive output, the
-// context ending first — logs and returns 0, which callers read as "stay on
-// the configured interval": probing is an optimisation, never a reason for
-// Extract to fail.
+// probeDuration returns the video's duration in seconds. Every failure logs and
+// returns 0, which callers read as "keep the configured interval": probing is an
+// optimisation, never a reason for Extract to fail.
 func probeDuration(ctx context.Context, videoPath string, opts ExtractOptions) float64 {
 	if _, err := exec.LookPath("ffprobe"); err != nil {
 		logf(opts, "ffprobe not found, keeping the configured interval: %v", err)
@@ -50,11 +48,9 @@ func probeDuration(ctx context.Context, videoPath string, opts ExtractOptions) f
 	return duration
 }
 
-// adaptiveInterval stretches the configured sampling interval so that a video
-// whose duration is known yields about maxFrames*multiplier periodic candidates
-// spread over its whole runtime instead of clustering at the start. Without a
-// duration (ffprobe missing or broken) it is the configured interval, and the
-// candidate thinning in Extract takes over the coverage job.
+// adaptiveInterval stretches the interval so a video of known duration yields about
+// maxFrames*multiplier candidates spread over its whole runtime; an unknown duration
+// keeps the configured interval and lets Extract's thinning cover it.
 func adaptiveInterval(configInterval, duration float64, maxFrames, multiplier int) float64 {
 	if duration <= 0 {
 		return configInterval
@@ -65,11 +61,9 @@ func adaptiveInterval(configInterval, duration float64, maxFrames, multiplier in
 	return configInterval
 }
 
-// extractTimeout is the wall-clock ceiling for one extraction of a video this
-// long. Two times the duration covers the first pass (a full decode) plus the
-// second pass (one fast seek per candidate) even on a busy machine, clamped
-// into [floor, cap]; duration 0 — everything ffprobe could not answer — takes
-// the floor.
+// extractTimeout is the wall-clock ceiling for one extraction: 2×duration covers
+// the full decode plus one seek per candidate, clamped into [floor, cap]; an
+// unknown duration takes the floor.
 func extractTimeout(duration float64, floor, cap time.Duration) time.Duration {
 	if math.IsNaN(duration) || duration <= 0 {
 		return floor

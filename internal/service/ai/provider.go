@@ -112,7 +112,6 @@ func newRefineClient(settings Settings) VisionClient {
 	return buildClient(settings.refineEndpoint(), vlm.JSONModeTextOnly)
 }
 
-// newVisionClient builds the client for the configured vision endpoint.
 func newVisionClient(settings Settings) VisionClient {
 	return buildClient(settings.visionEndpoint(), visionJSONMode(settings))
 }

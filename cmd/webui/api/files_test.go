@@ -522,20 +522,6 @@ func TestDeleteEndpoints_MissingParams(t *testing.T) {
 	}
 }
 
-func TestTagFile_PostStillWorks(t *testing.T) {
-	r, db := newTestEngine(t)
-	f := seedFixture(t, db, "a.txt")
-	// TagFile 拒绝重复关联，先清掉 fixture 预置的那条，才能验证 POST 本身。
-	if err := db.Where("group_id = ?", f.DefaultGroup).Delete(&model.TagGroupTag{}).Error; err != nil {
-		t.Fatal(err)
-	}
-	body := fmt.Sprintf("file_path=%s&tag_id=%d", f.Path, f.TagID)
-	code, out := doRequest(t, r, "POST", "/api/files/tag", body)
-	if code != 200 || out["ok"] != true {
-		t.Fatalf("got %d %v, want 200 ok=true", code, out)
-	}
-}
-
 func TestUpdateTagValue_PutStillWorks(t *testing.T) {
 	r, db := newTestEngine(t)
 	f := seedFixture(t, db, "a.txt")

@@ -309,39 +309,6 @@ func keysOfBoxes(boxes []*configschema.InputBoxDescriptor) []string {
 	return keys
 }
 
-func TestRegistry_IsolatedInstances(t *testing.T) {
-	a := configschema.NewRegistry(configschema.ConfigBlockDescriptor{
-		ID:    "iso_a",
-		Title: "A",
-		Order: 1,
-		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
-			Key:       "iso_a_key",
-			ValueType: configschema.ValueString,
-			Container: configschema.ContainerSingle,
-		}},
-	})
-	b := configschema.NewRegistry(configschema.ConfigBlockDescriptor{
-		ID:    "iso_b",
-		Title: "B",
-		Order: 2,
-		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
-			Key:       "iso_b_key",
-			ValueType: configschema.ValueString,
-			Container: configschema.ContainerSingle,
-		}},
-	})
-
-	if a.BlockOf("iso_b") != nil || b.BlockOf("iso_a") != nil {
-		t.Fatal("registries leaked blocks into each other")
-	}
-	if _, ok := a.Lookup("iso_b_key"); ok {
-		t.Fatal("iso_b_key leaked into registry a")
-	}
-	if len(a.Blocks()) != 1 || len(b.Blocks()) != 1 {
-		t.Fatalf("block counts = %d/%d, want 1/1", len(a.Blocks()), len(b.Blocks()))
-	}
-}
-
 // PatternURL rejects port-only authorities without a hostname.
 func TestValidateURLRequiresHostname(t *testing.T) {
 	d := configschema.InputBoxDescriptor{

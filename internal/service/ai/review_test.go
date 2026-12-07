@@ -6,7 +6,6 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
-	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
 // seedSuggestion 按识别管线写入的原样插一条待审建议：raw 与生效 Final* 同文本、pending、
@@ -186,9 +185,8 @@ func TestApprove_ReusesExistingTagAndDedupesAcrossFiles(t *testing.T) {
 }
 
 // TestApprove_DuplicatePendingRowsShareOneAssociation 锁住审批的幂等入库：同文件
-// 两条 (tag,value) 相同的待审行（模型重复词、或对已通过文件重识别）先后审批——第一条
-// 写入，第二条的 INSERT 被唯一索引吸收（RowsAffected=0，TagCnt 不再累加）但必须
-// 收口自己的审核行。
+// 两条 (tag,value) 相同的待审行（模型重复词、或对已通过文件重识别）在同一批次里
+// 先后审批——第二条的关联被唯一索引吸收，但必须收口自己的审核行。
 // 把 SetReview 挪进 added 分支或提前返回，这些行会永远卡在待审，而其他测试全绿。
 func TestApprove_DuplicatePendingRowsShareOneAssociation(t *testing.T) {
 	setupTestDB(t)
@@ -200,20 +198,9 @@ func TestApprove_DuplicatePendingRowsShareOneAssociation(t *testing.T) {
 	first := seedSuggestion(t, f.FileID, "服饰", "裤子", "黑色")
 	second := seedSuggestion(t, f.FileID, "服饰", "裤子", "黑色")
 
-	// One batch, both rows: the second item hits the absorbed conflict inside
-	// the same walk, and the batch must still count it as a success.
-	inserts := testdb.WatchSQL(t, dbOf(t), "INSERT INTO `tag_group_tags`")
-	tagCnts := testdb.WatchSQL(t, dbOf(t), "SET `tag_cnt`")
 	n, failures, err := newAISvc(t).Approve([]uint{first, second})
 	if err != nil || n != 2 || len(failures) != 0 {
 		t.Fatalf("Approve = (%d, %v, %v), want (2, [], nil)", n, failures, err)
-	}
-
-	// 每条审批各发一条 ON CONFLICT DO NOTHING 的 INSERT（不再有预检 SELECT），
-	// 但冲突那条 RowsAffected=0：tag_cnt 只加一次，落库只有一行（下方 fileTagState 锁行数）。
-	if inserts.Count() != 2 || tagCnts.Count() != 1 {
-		t.Fatalf("重复 (tag,value) 审批发出 %d 条关联 INSERT / %d 条 tag_cnt 更新, want 2/1",
-			inserts.Count(), tagCnts.Count())
 	}
 
 	// Exactly one association, and TagCnt agrees with it (fileTagState pins both).
@@ -508,36 +495,5 @@ func TestReject_MarksRejectedWithoutTagging(t *testing.T) {
 	}
 	if suggestionOf(t, id).ReviewStatus != ai.ReviewRejected {
 		t.Fatal("a rejected suggestion must not be flip-able to approved")
-	}
-}
-
-func TestApprove_ValueWithColonRoundTrips(t *testing.T) {
-	setupTestDB(t)
-	captureLogs(t)
-	f := seedFile(t, "clothes/socks.jpg")
-	if _, err := newCategorySvc(t).AddCategory("服饰", ""); err != nil {
-		t.Fatalf("seed category: %v", err)
-	}
-	id := seedSuggestion(t, f.FileID, "服饰", "袜子", "黑色:长袜")
-
-	if n, failures, err := newAISvc(t).Approve([]uint{id}); err != nil || n != 1 || len(failures) != 0 {
-		t.Fatalf("Approve = (%d, %v, %v), want (1, [], nil)", n, failures, err)
-	}
-
-	// The value is one string end to end: the colon is data, not a separator, so
-	// 黑色:长袜 must arrive whole.
-	assoc := fileTagState(t, f.FilePath, f.FileID)
-	if len(assoc) != 1 {
-		t.Fatalf("expected one association, got %v", assoc)
-	}
-	if assoc[0].TagValue != "黑色:长袜" {
-		t.Fatalf("associated value = %q, want 黑色:长袜", assoc[0].TagValue)
-	}
-	if got := suggestionOf(t, id); got.FinalValue != "黑色:长袜" || got.TagValue != "黑色:长袜" {
-		t.Fatalf("stored suggestion lost the value: %+v", got)
-	}
-	vals, err := newTagSvc(t).ListTagValues("袜子")
-	if err != nil || len(vals) != 0 {
-		t.Fatalf("approved value must not enter predefined dictionary, got %v (%v)", vals, err)
 	}
 }

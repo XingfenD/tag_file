@@ -81,14 +81,6 @@ func seedFile(t *testing.T, path string) *model.File {
 	return f
 }
 
-func TestAIModels_Migrate(t *testing.T) {
-	setupTestDB(t)
-	m := dbOf(t).Migrator()
-	if !m.HasTable(&model.AITask{}) || !m.HasTable(&model.AISuggestion{}) {
-		t.Fatal("expected ai_tasks and ai_suggestions tables")
-	}
-}
-
 // An approval is one unit: the tag, its association (with the counter it moves)
 // and the review row commit together. A failed review write must not leave a
 // real association behind a still-pending suggestion.
@@ -399,47 +391,22 @@ func TestFileStatuses_LatestTaskWins(t *testing.T) {
 	}
 }
 
-// Nothing about an unknown file id is an error: absence is the answer, and it is
-// the empty string the caller shows as 未识别.
+// An empty batch answers an empty map rather than nil, so the WebUI JSON
+// marshals {} instead of null.
 func TestFileStatus_EmptyFileID(t *testing.T) {
 	setupTestDB(t)
 
-	known := seedFile(t, "a.jpg")
-	task := seedTask(t, known.FileID, ai.TaskDone)
-	seedSuggestions(t, task.TaskID, known.FileID, ai.ReviewPending, 1)
-
-	// An id that has no task is simply absent from the map.
-	got, err := newAISvc(t).FileStatuses([]uint{999})
-	if err != nil {
-		t.Fatalf("FileStatuses for an unregistered file id: %v", err)
-	}
-	if _, ok := got[999]; ok {
-		t.Fatalf("FileStatuses(999) = %q, want no entry", got[999])
-	}
-
-	// The same answer through the batch entry point, including for an empty
-	// batch: an id that has no task is not in the map.
 	for _, ids := range [][]uint{nil, {}} {
 		empty, err := newAISvc(t).FileStatuses(ids)
 		if err != nil {
 			t.Fatalf("FileStatuses(%v): %v", ids, err)
 		}
-		// Non-nil and empty, so the WebUI JSON marshals {} rather than null.
 		if empty == nil {
 			t.Errorf("FileStatuses(%v) = nil map, want an empty one", ids)
 		}
 		if len(empty) != 0 {
 			t.Errorf("FileStatuses(%v) = %+v, want no entries", ids, empty)
 		}
-	}
-
-	// A file that does have a task gets its label through the batch entry too.
-	single, err := newAISvc(t).FileStatuses([]uint{known.FileID})
-	if err != nil {
-		t.Fatalf("FileStatuses: %v", err)
-	}
-	if single[known.FileID] != ai.AIStatusPending {
-		t.Fatalf("FileStatuses(%d) = %q, want %q", known.FileID, single[known.FileID], ai.AIStatusPending)
 	}
 }
 

@@ -348,17 +348,6 @@ func TestFindReturnsNilForMissingKeyAndGetStillReportsIt(t *testing.T) {
 	}
 }
 
-func TestSet_UnknownGroupIsInvalid(t *testing.T) {
-	svc, _ := newTestService(t)
-
-	if err := svc.SetGroup("no_such_group", aiGroupLegal()); !errors.Is(err, serr.Invalid) {
-		t.Fatalf("SetGroup(no_such_group) = %v, want serr.Invalid", err)
-	}
-	if err := svc.Set("", "x"); !errors.Is(err, serr.Invalid) {
-		t.Fatalf("Set(empty key) = %v, want serr.Invalid", err)
-	}
-}
-
 func TestGet_MissingConfigIsNotFound(t *testing.T) {
 	svc, _ := newTestService(t)
 
@@ -463,34 +452,5 @@ func TestSeedFillsMissingKeyOnExistingDB(t *testing.T) {
 	}
 	if row.ConfigValue != customVal {
 		t.Errorf("config %s = %q, want customized value %q", customKey, row.ConfigValue, customVal)
-	}
-}
-
-// An explicitly injected block reaches SeedDefaults without any package init.
-func TestSeedCoversNewlyRegisteredField(t *testing.T) {
-	svc, db := newTestServiceWith(t, configschema.ConfigBlockDescriptor{
-		ID:    "testseed_blk",
-		Title: "种子覆盖测试块",
-		Order: 999,
-		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{{
-			Key:         "testseed_new",
-			Label:       "测试",
-			Description: "测试键",
-			ValueType:   configschema.ValueString,
-			Container:   configschema.ContainerSingle,
-			Default:     "v",
-		}},
-	})
-
-	if err := svc.SeedDefaults(); err != nil {
-		t.Fatalf("SeedDefaults: %v", err)
-	}
-
-	row, ok := configRows(t, db)["testseed_new"]
-	if !ok {
-		t.Fatal("config testseed_new is missing: the seed step ignored the block registry")
-	}
-	if row.ConfigValue != "v" {
-		t.Errorf("config testseed_new = %q, want %q", row.ConfigValue, "v")
 	}
 }

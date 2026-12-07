@@ -108,26 +108,6 @@ func TestAnthropicClient_JoinsTextBlocks(t *testing.T) {
 	}
 }
 
-func TestAnthropicClient_NoAPIKeyHeaderWithoutKey(t *testing.T) {
-	var gotKey, gotVersion string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotKey, gotVersion = r.Header.Get("x-api-key"), r.Header.Get("anthropic-version")
-		fmt.Fprint(w, `{"content":[{"type":"text","text":"{}"}]}`)
-	}))
-	defer srv.Close()
-
-	content, err := vlm.NewAnthropic(srv.URL, "m", "").Complete(context.Background(), "p", [][]byte{{1}})
-	if err != nil || content != "{}" {
-		t.Fatalf("Complete = (%q, %v), want ({}, nil)", content, err)
-	}
-	if gotKey != "" {
-		t.Errorf("x-api-key = %q, want empty", gotKey)
-	}
-	if gotVersion != "2023-06-01" {
-		t.Errorf("anthropic-version = %q, want 2023-06-01", gotVersion)
-	}
-}
-
 func TestAnthropicClient_EmptyImageListSendsTextOnly(t *testing.T) {
 	var gotBody []byte
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

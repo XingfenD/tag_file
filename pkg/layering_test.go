@@ -1,9 +1,6 @@
 package pkg_test
 
-// The layering rule this repository keeps: pkg/* is reusable outside tag_file
-// and therefore must never import internal/*. This test makes the rule
-// permanent instead of a convention that erodes one convenient import at a
-// time.
+// pkg/doc.go states the layering rule; this test enforces it.
 
 import (
 	"go/parser"
