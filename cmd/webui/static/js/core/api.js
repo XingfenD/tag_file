@@ -34,6 +34,11 @@ var API = {
         return API._json(r);
     },
 
+    async upload(url, formData) {
+        var r = await fetch(url, {method:'POST', body: formData});
+        return API._json(r);
+    },
+
     /* ── 全量标签（扁平）的标准映射：all=1 单请求取回，不走分页循环 ── */
     async loadAllTags() {
         var data = await API.get('/api/tags?view=flat&all=1');

@@ -15,10 +15,9 @@ type anthropicClient struct {
 	cfg     clientConfig
 }
 
-// NewAnthropic returns a client for the Anthropic Messages API. baseURL is the
-// configured root ("https://api.anthropic.com"), with or without a trailing
-// slash; the client appends /v1/messages. An empty apiKey sends no x-api-key
-// header at all, while the anthropic-version header is sent either way.
+// NewAnthropic's baseURL is the root without a version prefix; the client appends
+// /v1/messages. An empty apiKey sends no x-api-key header, while anthropic-version
+// is sent either way.
 func NewAnthropic(baseURL, model, apiKey string, opts ...Option) Client {
 	return &anthropicClient{
 		baseURL: strings.TrimRight(baseURL, "/"),

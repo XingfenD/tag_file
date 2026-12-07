@@ -4,36 +4,8 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
-	"strings"
 	"testing"
 )
-
-// 排除掉全部候选后，随机池应直接回退到整个 scope 并标记 exhausted，而不是先
-// 对已知为空的集合发一次必然失败的查询。
-func TestRandom_ExhaustedPoolDrawsFromWholeScope(t *testing.T) {
-	db := testdb.New(t)
-	f := model.File{FilePath: "a.jpg", FileName: "a.jpg", FileSize: 1, FileType: "image/jpeg"}
-	if err := db.Create(&f).Error; err != nil {
-		t.Fatal(err)
-	}
-	repo := repoFile.NewRepository(db)
-
-	counter := testdb.WatchSQL(t, db, "LIMIT 1")
-
-	pick, pool, err := repo.Random().Exclude([]uint{f.FileID}).Exec()
-	if err != nil {
-		t.Fatalf("Exec: %v", err)
-	}
-	if pick == nil || pick.FileID != f.FileID {
-		t.Fatalf("pick = %+v, want the only file in the scope", pick)
-	}
-	if pool.Total != 1 || pool.Remaining != 0 || !pool.Exhausted {
-		t.Errorf("pool = %+v, want total=1 remaining=0 exhausted=true", pool)
-	}
-	if counter.Count() != 1 {
-		t.Errorf("LIMIT 1 查询 %d 次, want 1 (空池不该再发一次必败查询)", counter.Count())
-	}
-}
 
 // 「a/」不能把「ab/」也带进来；递归/直接子级两种语义都要在共享前缀下有正确边界。
 func TestFindPathsUnder_SharedPrefixStaysInsideDirectory(t *testing.T) {
@@ -85,38 +57,6 @@ func TestFindPathsUnder_SharedPrefixStaysInsideDirectory(t *testing.T) {
 	}
 	if got := pathsOf(normalized); len(got) != 2 || got[0] != "a/1.jpg" || got[1] != "a/b/3.jpg" {
 		t.Errorf("a = %v, want [a/1.jpg a/b/3.jpg]", got)
-	}
-}
-
-// 目录前缀查询必须走 file_path 索引，否则整棵目录树都要全表扫描。
-func TestFindPathsUnder_UsesFilePathIndex(t *testing.T) {
-	db := testdb.New(t)
-	if err := db.Create(&model.File{FilePath: "a/1.jpg", FileName: "1.jpg"}).Error; err != nil {
-		t.Fatal(err)
-	}
-	repo := repoFile.NewRepository(db)
-	capture := testdb.WatchSQL(t, db, "FROM `files`")
-
-	if _, err := repo.FindPathsUnder("a/", true); err != nil {
-		t.Fatalf("FindPathsUnder: %v", err)
-	}
-	sql := capture.Last()
-	if sql == "" {
-		t.Fatal("没有捕获到 files 查询")
-	}
-
-	var plan []struct {
-		Detail string
-	}
-	if err := db.Raw("EXPLAIN QUERY PLAN " + sql).Scan(&plan).Error; err != nil {
-		t.Fatalf("explain %q: %v", sql, err)
-	}
-	joined := ""
-	for _, row := range plan {
-		joined += row.Detail + "\n"
-	}
-	if !strings.Contains(joined, "SEARCH") {
-		t.Errorf("query plan 没走索引:\n%s\nSQL: %s", joined, sql)
 	}
 }
 

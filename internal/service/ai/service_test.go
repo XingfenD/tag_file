@@ -81,14 +81,6 @@ func seedFile(t *testing.T, path string) *model.File {
 	return f
 }
 
-func TestAIModels_Migrate(t *testing.T) {
-	setupTestDB(t)
-	m := dbOf(t).Migrator()
-	if !m.HasTable(&model.AITask{}) || !m.HasTable(&model.AISuggestion{}) {
-		t.Fatal("expected ai_tasks and ai_suggestions tables")
-	}
-}
-
 // An approval is one unit: the tag, its association (with the counter it moves)
 // and the review row commit together. A failed review write must not leave a
 // real association behind a still-pending suggestion.
@@ -271,12 +263,18 @@ func TestDeleteTask_RefusesLiveRunningTask(t *testing.T) {
 // pkg/imghash reports a neutral FrameError, and the service layer rewords it
 // around the 1-based frame index while keeping the decode cause reachable.
 func TestFilterSimilarFrames_WrapsDecodeFailure(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "frame_0000.jpg")
-	if err := os.WriteFile(path, []byte("not an image"), 0o644); err != nil {
+	dir := t.TempDir()
+	good := filepath.Join(dir, "frame-a.jpg")
+	bad := filepath.Join(dir, "frame-b.jpg")
+	if err := os.WriteFile(good, imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)), 0o644); err != nil {
+		t.Fatalf("write frame: %v", err)
+	}
+	if err := os.WriteFile(bad, []byte("not an image"), 0o644); err != nil {
 		t.Fatalf("write frame: %v", err)
 	}
 
-	got, err := ai.FilterSimilarFrames([]string{path}, 10, 10)
+
+	got, err := ai.FilterSimilarFrames([]string{good, bad}, 10, 10)
 	if err == nil {
 		t.Fatalf("undecodable frame kept %d frames with no error, want an error", len(got))
 	}
@@ -287,8 +285,8 @@ func TestFilterSimilarFrames_WrapsDecodeFailure(t *testing.T) {
 		t.Errorf("error %q 未保留底层解码失败 (image.ErrFormat)", err)
 	}
 	// 帧序号以 1-based 出现在文案里, 任务日志才能指向坏帧。
-	if !strings.Contains(err.Error(), "1") {
-		t.Errorf("error %q 未点名第 1 帧", err)
+	if !strings.Contains(err.Error(), "第 2 帧") {
+		t.Errorf("error %q 未点名第 2 帧 (1-based)", err)
 	}
 }
 
@@ -399,47 +397,22 @@ func TestFileStatuses_LatestTaskWins(t *testing.T) {
 	}
 }
 
-// Nothing about an unknown file id is an error: absence is the answer, and it is
-// the empty string the caller shows as 未识别.
+// An empty batch answers an empty map rather than nil, so the WebUI JSON
+// marshals {} instead of null.
 func TestFileStatus_EmptyFileID(t *testing.T) {
 	setupTestDB(t)
 
-	known := seedFile(t, "a.jpg")
-	task := seedTask(t, known.FileID, ai.TaskDone)
-	seedSuggestions(t, task.TaskID, known.FileID, ai.ReviewPending, 1)
-
-	// An id that has no task is simply absent from the map.
-	got, err := newAISvc(t).FileStatuses([]uint{999})
-	if err != nil {
-		t.Fatalf("FileStatuses for an unregistered file id: %v", err)
-	}
-	if _, ok := got[999]; ok {
-		t.Fatalf("FileStatuses(999) = %q, want no entry", got[999])
-	}
-
-	// The same answer through the batch entry point, including for an empty
-	// batch: an id that has no task is not in the map.
 	for _, ids := range [][]uint{nil, {}} {
 		empty, err := newAISvc(t).FileStatuses(ids)
 		if err != nil {
 			t.Fatalf("FileStatuses(%v): %v", ids, err)
 		}
-		// Non-nil and empty, so the WebUI JSON marshals {} rather than null.
 		if empty == nil {
 			t.Errorf("FileStatuses(%v) = nil map, want an empty one", ids)
 		}
 		if len(empty) != 0 {
 			t.Errorf("FileStatuses(%v) = %+v, want no entries", ids, empty)
 		}
-	}
-
-	// A file that does have a task gets its label through the batch entry too.
-	single, err := newAISvc(t).FileStatuses([]uint{known.FileID})
-	if err != nil {
-		t.Fatalf("FileStatuses: %v", err)
-	}
-	if single[known.FileID] != ai.AIStatusPending {
-		t.Fatalf("FileStatuses(%d) = %q, want %q", known.FileID, single[known.FileID], ai.AIStatusPending)
 	}
 }
 

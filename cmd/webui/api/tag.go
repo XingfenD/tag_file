@@ -7,7 +7,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// TagItem is the JSON representation of a tag.
 type TagItem struct {
 	ID       uint   `json:"id"`
 	Name     string `json:"name"`
@@ -134,7 +133,6 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	})
 }
 
-// convertTagTree recursively converts service-level TagTreeNode to API-level TagTreeItem.
 func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTreeItem {
 	items := make([]*TagTreeItem, 0, len(nodes))
 	for _, n := range nodes {

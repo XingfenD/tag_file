@@ -4,7 +4,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 )
 
-// CreateFrameOutput inserts one raw frame answer and backfills OutputID.
+// CreateFrameOutput backfills OutputID on the passed row.
 func (r *Repository) CreateFrameOutput(o *model.AIFrameOutput) error {
 	return r.db.Create(o).Error
 }

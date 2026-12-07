@@ -2,6 +2,62 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.5] - 2026-12-07
+
+### Fixed / 修复
+
+- Search and file-info queries no longer swallow tag-loading failures: `SearchByQuery`/`SearchByQueryPaged` and `GetFileInfo` return the underlying error instead of silently reporting empty tags, so a broken tag lookup is no longer indistinguishable from an untagged file.
+- 搜索与文件详情不再吞掉标签加载失败：`SearchByQuery`/`SearchByQueryPaged` 与 `GetFileInfo` 直接返回底层错误，不再静默报空标签，「查标签失败」与「未打标」就此可区分。
+
+## [1.7.4] - 2026-12-07
+
+### Changed / 变更
+
+- Comments that restated signatures, narrated steps or floated dangling design notes are cut down to the single invariant each still pins (backfills, the like-escape-free absence rules, lock/pointer reasons, the root-tag gate).
+- 复述签名、逐步叙述算法与悬空设计注记的注释被削减，每条只保留其钉住的单一不变量（回填、缺失即不在结果、锁与指针的存在理由、根标签唯一闸门）。
+
+## [1.7.3] - 2026-12-07
+
+### Removed / 移除
+
+- The unused `SearchOperation` builder in the file repository is deleted; its unescaped LIKE patterns were superseded by `internal/repository/search`.
+- 删除文件仓储中未被使用的 `SearchOperation` 构造器；其未转义 LIKE 的老实现早已被 `internal/repository/search` 取代。
+
+## [1.7.2] - 2026-12-07
+
+### Changed / 变更
+
+- AI error-text assertions replace bare digit substrings with fragments bound to their counters, an injected cause marker, and a 1-based frame index that a 0-based regression cannot match.
+- AI 错误文案断言将裸数字子串替换为绑定量词的片段、注入的原因标记，以及 0-based 回归无法命中的 1-based 帧序号断言。
+
+## [1.7.1] - 2026-12-07
+
+### Changed / 变更
+
+- Tests that restated the schema enumerations against their own source constants are removed, keeping only the behavioural contracts.
+- 移除用测试复述 schema 枚举与源常量对照的用例，仅保留行为契约。
+
+## [1.7.0] - 2026-12-07
+
+### Added / 新增
+
+- The search service exports its condition schema (types with their legal ops, in order) and the AI service exports the task, file-level and refine status enumerations, as the single source served to the WebUI.
+- 搜索服务导出条件 schema（类型与各自合法操作符，含顺序），AI 服务导出任务、文件级与精筛状态枚举，作为下发 WebUI 的唯一来源。
+
+## [1.6.2] - 2026-12-07
+
+### Changed / 变更
+
+- The test suite drops the cases that only restated AutoMigrate, pass-through wrappers, constants and SQL shape, keeping the assertions that pin behaviour; source comments are trimmed to the invariants they state.
+- 测试套件移除仅复述 AutoMigrate、直通包装、常量与 SQL 形状的用例，保留钉住行为的断言；源码注释精简为所陈述的不变量。
+
+## [1.6.1] - 2026-12-07
+
+### Changed / 变更
+
+- `pkg/mediamime` now owns the single extension→(MIME, kind) media table; `ai.IsMediaFile`/`MediaExts` derive from it and keep only the "model accepts image/video" decision, so the enqueue gate is table-only and deterministic across environments, and the set gains `.ogv`.
+- `pkg/mediamime` 成为唯一的「扩展名→(MIME, 大类)」媒体表；`ai.IsMediaFile`/`MediaExts` 由其派生，仅保留「模型接受 image/video」这一决策，入队闸门只查表、跨环境确定，可识别集新增 `.ogv`。
+
 ## [1.6.0] - 2026-12-07
 
 ### Changed / 变更

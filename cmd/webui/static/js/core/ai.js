@@ -1,9 +1,8 @@
 /* TagFile AI 审核共享件：状态徽章映射、批量跳过播报、审核提交与建议编辑
    弹窗，详情页与待审队列共用这一份。在 utils.js 之后加载。 */
 
-/* ── 状态徽章（任务状态与文件 AI 状态跨页共享的唯一映射）──
-   配色唯一来源是 tags.css 的 badge-ai-*，详情页/侧栏/待审队列同时生效。
-   状态缺失（ai_status omitempty）或表里没有的值一律返回 null/''，调用方据此不渲染徽章。 */
+/* ── 状态徽章（合法枚举由 /api/ai/schema 下发，这里只有文案与样式映射）──
+   配色唯一来源是 tags.css 的 badge-ai-*。 */
 var STATUS_META = {
   queued:   { label: '排队中',   badgeClass: 'badge-ai-pending' },
   running:  { label: '识别中',   badgeClass: 'badge-ai-running' },
@@ -13,7 +12,20 @@ var STATUS_META = {
   approved: { label: 'AI 通过',  badgeClass: 'badge-ai-approved' }
 };
 
-var AI_STATUS_KEYS = { running: true, pending: true, approved: true, failed: true };
+/* AI_SCHEMA.ai_statuses 是文件级徽章的域；未加载时视为空域，徽章不渲染。 */
+var AI_SCHEMA = null;
+var aiSchemaPromise = null;
+
+function ensureAiSchema() {
+  if (AI_SCHEMA) return Promise.resolve(AI_SCHEMA);
+  if (!aiSchemaPromise) {
+    aiSchemaPromise = API.get('/api/ai/schema').then(function(d) {
+      AI_SCHEMA = (d && d.ok && d.ai_statuses) ? d : null;
+      return AI_SCHEMA;
+    }).catch(function() { AI_SCHEMA = null; return null; });
+  }
+  return aiSchemaPromise;
+}
 
 function statusMeta(status) {
   if (!status) return null;
@@ -22,7 +34,9 @@ function statusMeta(status) {
 }
 
 function aiStatusMeta(status) {
-  return AI_STATUS_KEYS[status] ? statusMeta(status) : null;
+  if (!AI_SCHEMA || !status) return null;
+  if (AI_SCHEMA.ai_statuses.indexOf(status) < 0) return null;
+  return statusMeta(status);
 }
 
 function aiBadgeClass(status) {

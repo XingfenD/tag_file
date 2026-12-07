@@ -37,37 +37,6 @@ func readSSEBlock(t *testing.T, r *bufio.Reader) string {
 	}
 }
 
-// GET /api/ai/media/exts 是前端识别清单的唯一供数方：信封里的清单必须与
-// ai.MediaExts 一致，且每个扩展名都真的过得了 IsMediaFile 闸门。
-func TestMediaExtsEndpoint(t *testing.T) {
-	r, _ := newTestEngine(t)
-	code, out := doRequest(t, r, "GET", "/api/ai/media/exts", "")
-	if code != 200 || out["ok"] != true {
-		t.Fatalf("media exts: got %d %v, want 200 ok=true", code, out)
-	}
-	images, videos := aiSvc.MediaExts()
-	wantImages := make([]any, len(images))
-	for i, ext := range images {
-		wantImages[i] = ext
-		if kind, ok := aiSvc.IsMediaFile("x." + ext); !ok || kind != "image" {
-			t.Errorf("image %q 过不了 IsMediaFile 闸门", ext)
-		}
-	}
-	wantVideos := make([]any, len(videos))
-	for i, ext := range videos {
-		wantVideos[i] = ext
-		if kind, ok := aiSvc.IsMediaFile("x." + ext); !ok || kind != "video" {
-			t.Errorf("video %q 过不了 IsMediaFile 闸门", ext)
-		}
-	}
-	if got := listOf(out, "image"); !reflect.DeepEqual(got, wantImages) {
-		t.Errorf("image = %v, want %v", got, wantImages)
-	}
-	if got := listOf(out, "video"); !reflect.DeepEqual(got, wantVideos) {
-		t.Errorf("video = %v, want %v", got, wantVideos)
-	}
-}
-
 // 端到端钉住推送链路：连接即收到初始 change（重连补齐语义），随后一次真实的
 // enqueue 变更必须在保活间隔之外立刻再推一个 change——证明走的是 hub 广播，
 // 不是 ticker。

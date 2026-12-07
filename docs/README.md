@@ -46,12 +46,12 @@ tagfile category list
 
 ### 2. Create Tags
 
-Tags belong to a category. Tag names must be unique within the same category.
+Tags belong to a category. Root tag names are globally unique; nested tag names are unique under their parent.
 
 ```bash
 tagfile tag add "Animal Type" Cat
 tagfile tag add "Animal Type" Dog
-tagfile tag add "Animal Type" Cat "Golden Retriever"   # create a child tag with --parent
+tagfile tag add "Animal Type" Golden Retriever --parent Cat   # create a child tag
 tagfile tag add "Scene Content" Playing
 tagfile tag add "Scene Content" Outdoor
 tagfile tag add "File Type" Video
@@ -129,9 +129,11 @@ tagfile help
     list     List all categories
 
   tag        Manage tags
-    add      Add a tag
+    add      Add a tag (--parent to nest under another tag)
     remove   Remove a tag
+    update   Update a tag's name, description or parent
     list     List tags
+    value    Manage a tag's predefined values (add/remove/list)
 
   file       Manage files
     scan     Scan directory and register files
@@ -139,11 +141,19 @@ tagfile help
     list     List registered files
     tag      Tag a file
     untag    Remove a tag from a file
+    done     Mark a file's tagging state
     info     View file details
+    tags     List a file's tags
+    exists   Check whether a file is registered
+    diff     Compare a directory against the index
+    group    Manage tag groups (add/remove/list/tag/untag)
     search   Search files by name
 
   search     Search files by tags
     tag      Tag-based search (--and / --or / --not)
+    query    Structured JSON query search
+
+  export     Export the database as SQL
 
   config     Manage configuration
     set      Set a config value
@@ -154,7 +164,7 @@ tagfile help
 
 ## How It Works
 
-Each directory has its own `.tag_file.db` (SQLite). Files are indexed in-place (no moving). External imports are copied into the current directory.
+Each directory has its own `.tagfile/tagfile.db` (SQLite). Files are indexed in-place (no moving). External imports are copied into the current directory.
 
 ```bash
 # In the directory you want to manage
@@ -170,7 +180,7 @@ tagfile search tag Cat
 
 ```bash
 make build    # build
-make test     # run tests (47 total)
+make test     # run tests
 make demo     # create demo workspace
 make clean    # clean up
 make install  # install to GOPATH

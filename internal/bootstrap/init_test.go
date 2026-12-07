@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,8 +28,9 @@ func requireUsableDB(t *testing.T, db *gorm.DB) {
 	if db == nil {
 		t.Fatal("db = nil, want an open handle")
 	}
-	if !db.Migrator().HasTable(&model.File{}) {
-		t.Fatal("migrate did not create the files table")
+	var f model.File
+	if err := db.First(&f).Error; !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatalf("files table is not readable: %v", err)
 	}
 }
 

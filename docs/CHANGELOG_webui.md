@@ -2,6 +2,55 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.4] - 2026-12-07
+
+### Changed / 变更
+
+- The three id parsers fold onto a single `parseIDs` core — a result shorter than the input means a malformed entry and the batch is refused; the batch-id 400 no longer echoes the offending value.
+- 三个 ID 解析器收敛为单一 `parseIDs` 内核：解析结果短于输入即含坏值、整单拒绝；批量 ID 的 400 文案不再回显坏值。
+
+## [6.16.3] - 2026-12-07
+
+### Changed / 变更
+
+- API layer comments drop the route section labels and the "is the JSON representation of" doc lines, keeping only the wire invariants.
+- API 层删除路由段落标签与「is the JSON representation of」式 doc，仅保留线上契约不变量。
+
+## [6.16.2] - 2026-12-07
+
+### Fixed / 修复
+
+- Home import now posts through the new `API.upload`, so a non-JSON gateway response degrades to the standard failure envelope instead of throwing.
+- 首页导入改走新增的 `API.upload`，非 JSON 的网关响应降级为标准失败信封，不再抛异常。
+
+## [6.16.1] - 2026-12-07
+
+### Changed / 变更
+
+- Frontend tests drop the assertions that mirror the label copy tables, keeping only the schema-driven behaviour.
+- 前端测试移除复述文案对照表的断言，仅保留 schema 驱动的行为。
+
+## [6.16.0] - 2026-12-07
+
+### Changed / 变更
+
+- New `/api/search/schema` and `/api/ai/schema` endpoints; the search builder and AI status badges now read the legal type/op and status sets from the server instead of mirroring them in JavaScript.
+- 新增 `/api/search/schema` 与 `/api/ai/schema` 接口；搜索构建器与 AI 状态徽章改为从服务端读取合法的类型/操作符与状态集合，不再在 JS 里镜像。
+
+## [6.15.2] - 2026-12-07
+
+### Changed / 变更
+
+- API tests drop the cases that restated the schema projection, the media extension list and a POST that never read the database; handler comments are trimmed to the invariants they state.
+- 接口测试移除复述 schema 投影、媒体扩展名清单与未读库校验的 POST 用例；handler 注释精简为所陈述的不变量。
+
+## [6.15.1] - 2026-12-07
+
+### Changed / 变更
+
+- `GET /api/ai/media/exts` now serves extensions from the shared `pkg/mediamime` table, so the media list gains `.ogv` alongside the unchanged image/video kinds.
+- `GET /api/ai/media/exts` 改为由 `pkg/mediamime` 共享表供数，媒体清单在原有图片/视频大类下新增 `.ogv`。
+
 ## [6.15.0] - 2026-12-07
 
 ### Changed / 变更

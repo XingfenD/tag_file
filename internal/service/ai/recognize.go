@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/pkg/mediamime"
 )
 
 // maxTaskSuggestions caps stored proposals per task below the repository's
@@ -149,7 +150,7 @@ func (s *Service) loadFrames(ctx context.Context, file *model.File, settings Set
 	root := s.fileSvc.WorkspaceRoot()
 	path := filepath.Join(root, file.FilePath)
 
-	if kind == kindImage {
+	if kind == mediamime.KindImage {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return nil, fmt.Errorf("读取图片 %s 失败: %w", file.FilePath, err)

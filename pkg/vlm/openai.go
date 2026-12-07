@@ -15,11 +15,9 @@ type openAIClient struct {
 	cfg     clientConfig
 }
 
-// NewOpenAI returns a client for one OpenAI-compatible server. baseURL is the
-// configured root already carrying its version prefix
-// ("https://api.openai.com/v1"), with or without a trailing slash; the client
-// only appends /chat/completions. An empty apiKey sends no Authorization
-// header at all, which is what local servers that need no auth expect.
+// NewOpenAI's baseURL is the root already carrying its version prefix, with or
+// without a trailing slash; the client only appends /chat/completions. An empty
+// apiKey sends no Authorization header at all.
 func NewOpenAI(baseURL, model, apiKey string, opts ...Option) Client {
 	return &openAIClient{
 		baseURL: strings.TrimRight(baseURL, "/"),

@@ -54,7 +54,6 @@ func (r *Repository) DeleteGroup(groupID uint) error {
 	})
 }
 
-// DefaultGroupPair maps file_id -> default group.
 type DefaultGroupPair struct {
 	FileID  uint
 	GroupID uint
@@ -73,9 +72,8 @@ func (r *Repository) FindDefaultGroupsBatch(fileIDs []uint) ([]DefaultGroupPair,
 	return rows, err
 }
 
-// TagsByGroupIDs loads tags for multiple groups in a single query.
-// Returns map[groupID] -> []Tag. A tag applied with several values appears
-// once per group: the association rows differ, the tag does not.
+// A tag applied with several values appears once per group: the association
+// rows differ, the tag does not.
 func (r *Repository) TagsByGroupIDs(groupIDs []uint) (map[uint][]model.Tag, error) {
 	if len(groupIDs) == 0 {
 		return nil, nil
@@ -138,7 +136,6 @@ func (r *Repository) FindGroups(fileID uint) ([]model.TagGroup, error) {
 	return groups, err
 }
 
-// FindGroupsWithCounts returns all groups for a file with tag counts in a single query.
 func (r *Repository) FindGroupsWithCounts(fileID uint) ([]struct {
 	Group    model.TagGroup
 	TagCount int64

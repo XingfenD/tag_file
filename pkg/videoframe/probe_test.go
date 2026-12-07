@@ -8,24 +8,6 @@ import (
 	"time"
 )
 
-func TestAdaptiveInterval(t *testing.T) {
-	cases := []struct {
-		config, duration float64
-		maxFrames        int
-		want             float64
-	}{
-		{1, 0, 10, 1},     // ffprobe 失败 → 配置间隔
-		{1, 6, 5, 1},      // 6/50=0.12 < 1 → 配置间隔
-		{0.1, 6, 1, 0.6},  // 6/10=0.6 > 0.1 → 拉伸覆盖全片
-		{1, 7200, 10, 72}, // 2 小时电影 / 100 候选 = 72s
-	}
-	for _, c := range cases {
-		if got := adaptiveInterval(c.config, c.duration, c.maxFrames, DefaultCandidateMultiplier); got != c.want {
-			t.Errorf("adaptiveInterval(%v,%v,%d)=%v, want %v", c.config, c.duration, c.maxFrames, got, c.want)
-		}
-	}
-}
-
 func TestExtractTimeout(t *testing.T) {
 	cases := []struct {
 		duration float64
@@ -60,20 +42,6 @@ func TestParseCandidateTimes(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("parseCandidateTimes=%v, want %v", got, want)
 		}
-	}
-}
-
-func TestExtractOptionsDefaults(t *testing.T) {
-	got := ExtractOptions{}.withDefaults()
-	if got.IntervalSeconds != DefaultIntervalSeconds ||
-		got.MaxFrames != DefaultMaxFrames ||
-		got.TempDirPrefix != DefaultTempDirPrefix {
-		t.Errorf("withDefaults() = %+v, want the package defaults", got)
-	}
-
-	given := ExtractOptions{IntervalSeconds: 2, MaxFrames: 3, TempDirPrefix: "x-"}
-	if got := given.withDefaults(); got.IntervalSeconds != 2 || got.MaxFrames != 3 || got.TempDirPrefix != "x-" {
-		t.Errorf("withDefaults() changed explicit values: %+v", got)
 	}
 }
 

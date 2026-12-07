@@ -40,10 +40,8 @@ func clampRunes(text string, budget int) string {
 	return string(runes[:budget])
 }
 
-// ParseSuggestions 容忍模型输出的常见毛病，按序：先删独立的 markdown 围栏行，再取
-// 第一个 { 到最后一个 } 当对象；第三道容错只在 JSON 语法错误（非类型错误）时触发，
-// 把 ["category":…] 式的元素方括号改成对象再重解析。仍失败就记任务错误——悄悄产出
-// 零建议与“真没找到”在界面上无法区分。
+// ParseSuggestions 容忍模型输出的常见毛病（围栏、外层散文、["category":…] 式方括号），
+// 全部救不回来才报错：悄悄产出零建议与“真没找到”在界面上无法区分。
 func ParseSuggestions(output string) ([]RawTag, error) {
 	text := stripFences(output)
 	start, end := strings.Index(text, "{"), strings.LastIndex(text, "}")
@@ -90,8 +88,7 @@ func ParseSuggestions(output string) ([]RawTag, error) {
 }
 
 // stripFences 只删不含花括号的围栏行：小模型会把整段答案内联（```json {"tags":…}），
-// 删这种带括号的行等于扔掉 JSON，后续花括号切片救不回来；删无括号行既不移动切片窗口，
-// 也不改变错误摘录引用的原文（围栏原样保留在报错里）。
+// 删这种带括号的行等于扔掉 JSON，后续花括号切片救不回来。
 func stripFences(text string) string {
 	lines := strings.Split(text, "\n")
 	kept := lines[:0]
@@ -136,7 +133,6 @@ func outputSnippet(output string) string {
 // spelling.
 type tagLibrary map[string]map[string]uint
 
-// loadTagLibrary reads every tag in one query.
 func (s *Service) loadTagLibrary() (tagLibrary, error) {
 	tags, _, err := s.tagSvc.ListTags("", 0, 0)
 	if err != nil {

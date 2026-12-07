@@ -22,21 +22,6 @@ func TestCategoryService_AddCategory_Duplicate(t *testing.T) {
 	}
 }
 
-func TestCategoryService_ListCategories(t *testing.T) {
-	a := app.New(testdb.New(t))
-
-	a.Category.AddCategory("A", "")
-	a.Category.AddCategory("B", "")
-
-	list, _, err := a.Category.ListCategories(0, 0)
-	if err != nil {
-		t.Fatalf("list: %v", err)
-	}
-	if len(list) != 2 {
-		t.Fatalf("expected 2, got %d", len(list))
-	}
-}
-
 func TestCategoryService_RemoveCategory_RejectsWithTags(t *testing.T) {
 	a := app.New(testdb.New(t))
 

@@ -5,7 +5,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// CategoryItem is the JSON representation of a tag category.
 type CategoryItem struct {
 	ID   uint   `json:"id"`
 	Name string `json:"name"`
@@ -41,7 +40,7 @@ func (rt *Router) HandleListCategories(c *gin.Context) {
 	})
 }
 
-// listCategories returns categorized items with pagination. pageSize 0 returns all rows.
+// pageSize 0 returns all rows.
 func (rt *Router) listCategories(q string, page, pageSize int) ([]CategoryItem, Pagination, error) {
 	load := func(offset, limit int) ([]model.TagCategory, int64, error) {
 		if q != "" {

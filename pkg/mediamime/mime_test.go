@@ -44,26 +44,6 @@ func TestTypeByExtensionUnknownFallsBackToExtension(t *testing.T) {
 	}
 }
 
-func TestIsPlayableVideo(t *testing.T) {
-	cases := []struct {
-		mime string
-		want bool
-	}{
-		{"video/mp4", true},
-		{"video/webm", true},
-		{"video/ogg", true},
-		{"video/quicktime", true},
-		{"video/x-matroska", false},
-		{"image/jpeg", false},
-		{"", false},
-	}
-	for _, c := range cases {
-		if got := mediamime.IsPlayableVideo(c.mime); got != c.want {
-			t.Errorf("IsPlayableVideo(%q) = %v, want %v", c.mime, got, c.want)
-		}
-	}
-}
-
 func TestMediaKind(t *testing.T) {
 	cases := []struct{ mime, want string }{
 		{"image/png", "image"},

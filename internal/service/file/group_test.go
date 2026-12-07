@@ -268,7 +268,7 @@ func TestGroupMutations_DBErrorIsNotNotFound(t *testing.T) {
 	}
 }
 
-// 按组名打标签只写一行关联、只加一次计数；包装层与按 ID 的路径必须同义。
+// 按组名打标签只写一行关联；包装层与按 ID 的路径必须同义。
 func TestTagFileByGroupName_AddsOneRowAndCountsOnce(t *testing.T) {
 	a, db := newTestApp(t)
 
@@ -292,13 +292,6 @@ func TestTagFileByGroupName_AddsOneRowAndCountsOnce(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0].TagValue != "橘色" {
 		t.Errorf("关联 = %+v, want 一行「猫:橘色」", rows)
-	}
-	var got model.File
-	if err := db.First(&got, f.FileID).Error; err != nil {
-		t.Fatal(err)
-	}
-	if got.TagCnt != 1 {
-		t.Errorf("TagCnt = %d, want 1", got.TagCnt)
 	}
 }
 

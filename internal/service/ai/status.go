@@ -27,6 +27,22 @@ const (
 	AIStatusApproved = "approved"
 )
 
+// TaskStatuses/AIStatuses/RefineStatuses are the ordered enumerations served
+// to the WebUI; literals are forbidden so the constants above stay the source.
+func TaskStatuses() []string {
+	return []string{TaskQueued, TaskRunning, TaskDone, TaskFailed}
+}
+
+// Rejected suggestions never derive a file status, so ReviewRejected has no
+// counterpart in AIStatuses.
+func AIStatuses() []string {
+	return []string{AIStatusRunning, AIStatusFailed, AIStatusPending, AIStatusApproved}
+}
+
+func RefineStatuses() []string {
+	return []string{RefinePending, RefineDone, RefineFailed}
+}
+
 // FileStatuses 由两张 AI 表推导展示标签，判据是文件最新（max task id）的任务：
 // 无任务不进 map（UI 显示未识别）；queued/running → Running；failed → Failed；done
 // 且有待审 → Pending，否则 Approved。两表各一次批量读、限定请求 id，归并在内存完成。
@@ -51,20 +67,18 @@ func (s *Service) FileStatuses(fileIDs []uint) (map[uint]string, error) {
 		if task == nil {
 			continue
 		}
-		// Only task.Status decides; an unexpected value leaves the file out of
-		// the map rather than guessing. Not `task.Error != ""`: a done task can
-		// carry text there when the model answer exceeded maxTaskSuggestions and
-		// the discarded remainder was recorded alongside kept proposals.
+		// Only task.Status decides; an unexpected value leaves the file out of the
+		// map. Not `task.Error != ""`: a done task can carry text there when the
+		// answer exceeded maxTaskSuggestions and the discarded remainder was recorded.
 		switch task.Status {
 		case TaskQueued, TaskRunning:
 			statuses[fileID] = AIStatusRunning
 		case TaskFailed:
 			statuses[fileID] = AIStatusFailed
 		case TaskDone:
-			// The pending count is per file while the rule above is about the
-			// newest task; an older run's leftover proposals cannot be
-			// attributed here because every path that queues a replacement
-			// clears the file's pending proposals first (see enqueue.go).
+			// Pending is per file while the rule above is about the newest task; an
+			// older run's leftovers cannot be attributed here because every path that
+			// queues a replacement clears the file's pending proposals first (enqueue.go).
 			if pending[fileID] > 0 {
 				statuses[fileID] = AIStatusPending
 			} else {

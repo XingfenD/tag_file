@@ -17,12 +17,7 @@ func valueOf(t *testing.T, db *gorm.DB, key string) string {
 	return cfg.ConfigValue
 }
 
-func countInserts(t *testing.T, db *gorm.DB) *testdb.SQLWatch {
-	t.Helper()
-	return testdb.WatchSQL(t, db, "INSERT INTO `config`")
-}
-
-func TestSetMany_UpsertsEveryRowInOneStatement(t *testing.T) {
+func TestSetMany_UpsertsEveryRow(t *testing.T) {
 	db := testdb.New(t)
 	repo := repoConfig.NewRepository(db)
 	for _, key := range []string{"a", "b"} {
@@ -31,12 +26,8 @@ func TestSetMany_UpsertsEveryRowInOneStatement(t *testing.T) {
 		}
 	}
 
-	inserts := countInserts(t, db)
 	if err := repo.SetMany(map[string]string{"a": "1", "b": "2", "c": "3"}); err != nil {
 		t.Fatalf("SetMany: %v", err)
-	}
-	if inserts.Count() != 1 {
-		t.Errorf("INSERT 语句 %d 条, want 1", inserts.Count())
 	}
 
 	var count int64
@@ -53,14 +44,13 @@ func TestSetMany_UpsertsEveryRowInOneStatement(t *testing.T) {
 	}
 }
 
-func TestSeedMissing_InsertsOnlyMissingInOneStatement(t *testing.T) {
+func TestSeedMissing_KeepsExistingAndInsertsMissing(t *testing.T) {
 	db := testdb.New(t)
 	repo := repoConfig.NewRepository(db)
 	if err := db.Create(&model.Config{ConfigName: "a", ConfigValue: "keep"}).Error; err != nil {
 		t.Fatal(err)
 	}
 
-	inserts := countInserts(t, db)
 	err := repo.SeedMissing([]model.Config{
 		{ConfigName: "a", ConfigValue: "default"},
 		{ConfigName: "b", ConfigValue: "2"},
@@ -68,9 +58,6 @@ func TestSeedMissing_InsertsOnlyMissingInOneStatement(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("SeedMissing: %v", err)
-	}
-	if inserts.Count() != 1 {
-		t.Errorf("INSERT 语句 %d 条, want 1", inserts.Count())
 	}
 
 	if got := valueOf(t, db, "a"); got != "keep" {

@@ -1,7 +1,6 @@
 package configschema
 
 import (
-	"reflect"
 	"testing"
 )
 
@@ -24,6 +23,24 @@ func kindsOf(rules []Rule) []string {
 	return kinds
 }
 
+// 规则按 kind 消费，发射顺序不是契约。
+func sameKinds(got, want []string) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	counts := make(map[string]int, len(got))
+	for _, k := range got {
+		counts[k]++
+	}
+	for _, k := range want {
+		counts[k]--
+		if counts[k] < 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func TestRulesOfDecomposition(t *testing.T) {
 	t.Run("Int 单值带排他下界与 Shift", func(t *testing.T) {
 		rs := RulesOf(InputBoxDescriptor{
@@ -33,7 +50,7 @@ func TestRulesOfDecomposition(t *testing.T) {
 				Min: Ptr(0.0), MinExclusive: true, Shift: 1,
 			}},
 		})
-		if got := kindsOf(rs.Rules); !reflect.DeepEqual(got, []string{"int", "int_range"}) {
+		if got := kindsOf(rs.Rules); !sameKinds(got, []string{"int", "int_range"}) {
 			t.Fatalf("Rules 应为 [int int_range]，实际为 %v", got)
 		}
 		r := findRule(t, rs.Rules, RuleIntRange)
@@ -56,7 +73,7 @@ func TestRulesOfDecomposition(t *testing.T) {
 				Required: true, Pattern: PatternURL,
 			}},
 		})
-		if got := kindsOf(rs.Rules); !reflect.DeepEqual(got, []string{"required", "pattern"}) {
+		if got := kindsOf(rs.Rules); !sameKinds(got, []string{"required", "pattern"}) {
 			t.Fatalf("Rules 应为 [required pattern]，实际为 %v", got)
 		}
 		r := findRule(t, rs.Rules, RulePattern)
@@ -77,7 +94,7 @@ func TestRulesOfDecomposition(t *testing.T) {
 				Pattern: StringPattern{Expr: expr},
 			}},
 		})
-		if got := kindsOf(rs.Rules); !reflect.DeepEqual(got, []string{"pattern"}) {
+		if got := kindsOf(rs.Rules); !sameKinds(got, []string{"pattern"}) {
 			t.Fatalf("Rules 应为 [pattern]，实际为 %v", got)
 		}
 		r := findRule(t, rs.Rules, RulePattern)
@@ -97,7 +114,7 @@ func TestRulesOfDecomposition(t *testing.T) {
 				Options: []Option{{Value: "a", Label: "A"}, {Value: "b", Label: "B"}},
 			}},
 		})
-		if got := kindsOf(rs.Rules); !reflect.DeepEqual(got, []string{"oneof"}) {
+		if got := kindsOf(rs.Rules); !sameKinds(got, []string{"oneof"}) {
 			t.Fatalf("Rules 应为 [oneof]，实际为 %v", got)
 		}
 		r := findRule(t, rs.Rules, RuleOneOf)
@@ -115,7 +132,7 @@ func TestRulesOfDecomposition(t *testing.T) {
 				Secret: true,
 			}},
 		})
-		if got := kindsOf(rs.Rules); !reflect.DeepEqual(got, []string{"secret"}) {
+		if got := kindsOf(rs.Rules); !sameKinds(got, []string{"secret"}) {
 			t.Fatalf("Rules 应为 [secret]，实际为 %v", got)
 		}
 		r := findRule(t, rs.Rules, RuleSecret)
@@ -135,7 +152,7 @@ func TestRulesOfDecomposition(t *testing.T) {
 				ValidRegex: true,
 			}},
 		})
-		if got := kindsOf(rs.Rules); !reflect.DeepEqual(got, []string{"regex"}) {
+		if got := kindsOf(rs.Rules); !sameKinds(got, []string{"regex"}) {
 			t.Fatalf("Rules 应为 [regex]，实际为 %v", got)
 		}
 	})
@@ -151,7 +168,7 @@ func TestRulesOfDecomposition(t *testing.T) {
 		} {
 			t.Run(c.name, func(t *testing.T) {
 				rs := RulesOf(c.d)
-				if got := kindsOf(rs.Rules); !reflect.DeepEqual(got, c.want) {
+				if got := kindsOf(rs.Rules); !sameKinds(got, c.want) {
 					t.Fatalf("Rules 应为 %v，实际为 %v", c.want, got)
 				}
 			})

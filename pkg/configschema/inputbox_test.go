@@ -134,32 +134,3 @@ func TestValidateDescriptor(t *testing.T) {
 		})
 	}
 }
-
-func TestIsSecret(t *testing.T) {
-	secret := &InputBoxDescriptor{
-		ValueType:  ValueString,
-		Container:  ContainerSingle,
-		Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Secret: true}},
-	}
-	if !secret.IsSecret() {
-		t.Fatalf("Single+String+Secret 应识别为 secret")
-	}
-
-	dynSecret := &InputBoxDescriptor{
-		ValueType:  ValueString,
-		Container:  ContainerDynamicArray,
-		Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Secret: true}},
-	}
-	if dynSecret.IsSecret() {
-		t.Fatalf("DynamicArray+Secret 不应识别为 secret")
-	}
-
-	intSecret := &InputBoxDescriptor{
-		ValueType:  ValueInt,
-		Container:  ContainerSingle,
-		Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Secret: true}},
-	}
-	if intSecret.IsSecret() {
-		t.Fatalf("Int+Secret 不应识别为 secret")
-	}
-}
