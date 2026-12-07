@@ -51,20 +51,18 @@ func (s *Service) FileStatuses(fileIDs []uint) (map[uint]string, error) {
 		if task == nil {
 			continue
 		}
-		// Only task.Status decides; an unexpected value leaves the file out of
-		// the map rather than guessing. Not `task.Error != ""`: a done task can
-		// carry text there when the model answer exceeded maxTaskSuggestions and
-		// the discarded remainder was recorded alongside kept proposals.
+		// Only task.Status decides; an unexpected value leaves the file out of the
+		// map. Not `task.Error != ""`: a done task can carry text there when the
+		// answer exceeded maxTaskSuggestions and the discarded remainder was recorded.
 		switch task.Status {
 		case TaskQueued, TaskRunning:
 			statuses[fileID] = AIStatusRunning
 		case TaskFailed:
 			statuses[fileID] = AIStatusFailed
 		case TaskDone:
-			// The pending count is per file while the rule above is about the
-			// newest task; an older run's leftover proposals cannot be
-			// attributed here because every path that queues a replacement
-			// clears the file's pending proposals first (see enqueue.go).
+			// Pending is per file while the rule above is about the newest task; an
+			// older run's leftovers cannot be attributed here because every path that
+			// queues a replacement clears the file's pending proposals first (enqueue.go).
 			if pending[fileID] > 0 {
 				statuses[fileID] = AIStatusPending
 			} else {

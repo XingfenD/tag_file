@@ -101,7 +101,6 @@ func toInt64(v any) int64 {
 	}
 }
 
-// toStringSlice converts a []any (from JSON array) to []string.
 func toStringSlice(v any) []string {
 	switch arr := v.(type) {
 	case []any:
@@ -119,7 +118,6 @@ func toStringSlice(v any) []string {
 	}
 }
 
-// parseDate parses an ISO date string to time.Time.
 func parseDate(s string) (time.Time, error) {
 	layouts := []string{"2006-01-02", "2006-01-02T15:04:05", time.RFC3339}
 	for _, layout := range layouts {

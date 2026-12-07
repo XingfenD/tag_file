@@ -136,7 +136,6 @@ func outputSnippet(output string) string {
 // spelling.
 type tagLibrary map[string]map[string]uint
 
-// loadTagLibrary reads every tag in one query.
 func (s *Service) loadTagLibrary() (tagLibrary, error) {
 	tags, _, err := s.tagSvc.ListTags("", 0, 0)
 	if err != nil {
