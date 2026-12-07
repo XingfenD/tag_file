@@ -62,7 +62,7 @@ CLI 随后打印「无标签」，与真的未打标完全一样。
 
 | 位置 | 说明 |
 |---|---|
-| `internal/repository/file/query.go:93-126` | `SearchOperation` 及其 5 个方法，零调用者。CLI 与 WebUI 搜索都走 `internal/repository/search`。共 34 行 |
+| `internal/repository/file/query.go:93-126` | ✅ 已删除（core 1.7.3）。~~`SearchOperation` 及其 5 个方法，零调用者。CLI 与 WebUI 搜索都走 `internal/repository/search`。共 34 行~~ |
 | `internal/service/file/maintain_test.go:256` | `func leaf(p string)` 无任何调用者 |
 | `cmd/cli/commands/search/search.go:160` + `:69-74` | `--or` 标志可证明是空操作：`logic := "or"` 已是默认，`else if searchOrFlag { logic = "or" }` 又赋一遍同值。附带 `--and --or` 同传静默按 `and` 处理，不报错 |
 | `cmd/cli/commands/file/file.go:382` | `file search <kw>` 是 `search query` 的硬编码特例（写死 `{Type:"filename", Op:"contains"}`） |
@@ -192,7 +192,7 @@ for _, want := range []string{"3", "模型不可达"}
 ## 八、建议处理顺序
 
 1. **契约逃逸**：`export.go:16`、`file_detail.go:165,260` 改走 `respondServiceErr`（同时堵住内部错误文本外泄）
-2. **删死代码**：`SearchOperation`（34 行）、`leaf`、`--or` 空标志、`file search`、三个未用 GORM 关联字段
+2. **删死代码**：~~`SearchOperation`（34 行）~~ ✅、`leaf`、`--or` 空标志、`file search`、三个未用 GORM 关联字段
 3. **修弱断言**：~~`service_test.go:282`、`worker_test.go:710,740,781` 的裸数字 `Contains`~~ ✅；`maintain_test.go:189` 的同义反复 `want`
 4. **补 `internal/service/export` 测试**——SQL 转义零覆盖
 5. **加跨语言契约测试**：~~`CONDITION_TYPES` vs `validOpsByType`、`STATUS_META` vs `status.go`~~ ✅ 已改为服务端 schema 下发（见 3.1）

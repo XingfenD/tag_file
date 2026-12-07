@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.3] - 2026-12-07
+
+### Removed / 移除
+
+- The unused `SearchOperation` builder in the file repository is deleted; its unescaped LIKE patterns were superseded by `internal/repository/search`.
+- 删除文件仓储中未被使用的 `SearchOperation` 构造器；其未转义 LIKE 的老实现早已被 `internal/repository/search` 取代。
+
 ## [1.7.2] - 2026-12-07
 
 ### Changed / 变更
