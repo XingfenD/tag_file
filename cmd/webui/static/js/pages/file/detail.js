@@ -107,7 +107,8 @@ document.addEventListener('alpine:init', function() {
       },
 
       bootstrap: async function() {
-        this.allTags = await API.loadAllTagsSafe();
+        var tags = await Promise.all([ensureAiSchema(), API.loadAllTagsSafe()]);
+        this.allTags = tags[1];
         if (this.recommend) {
           await this.nextFile();
           return;

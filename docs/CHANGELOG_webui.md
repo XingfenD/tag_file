@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.0] - 2026-12-07
+
+### Changed / 变更
+
+- New `/api/search/schema` and `/api/ai/schema` endpoints; the search builder and AI status badges now read the legal type/op and status sets from the server instead of mirroring them in JavaScript.
+- 新增 `/api/search/schema` 与 `/api/ai/schema` 接口；搜索构建器与 AI 状态徽章改为从服务端读取合法的类型/操作符与状态集合，不再在 JS 里镜像。
+
 ## [6.15.2] - 2026-12-07
 
 ### Changed / 变更

@@ -27,6 +27,23 @@ const (
 	AIStatusApproved = "approved"
 )
 
+// TaskStatuses/AIStatuses/RefineStatuses are the ordered legal-value
+// enumerations served to the WebUI; literals are forbidden here so the
+// constants above stay the single source.
+func TaskStatuses() []string {
+	return []string{TaskQueued, TaskRunning, TaskDone, TaskFailed}
+}
+
+// AIStatuses lists file-level display states. Rejected suggestions never
+// derive a file status, so ReviewRejected has no counterpart here.
+func AIStatuses() []string {
+	return []string{AIStatusRunning, AIStatusFailed, AIStatusPending, AIStatusApproved}
+}
+
+func RefineStatuses() []string {
+	return []string{RefinePending, RefineDone, RefineFailed}
+}
+
 // FileStatuses 由两张 AI 表推导展示标签，判据是文件最新（max task id）的任务：
 // 无任务不进 map（UI 显示未识别）；queued/running → Running；failed → Failed；done
 // 且有待审 → Pending，否则 Approved。两表各一次批量读、限定请求 id，归并在内存完成。

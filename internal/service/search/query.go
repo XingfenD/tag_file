@@ -40,16 +40,47 @@ func validateQuery(q *SearchQuery) error {
 	return validateConditions(q.Conditions)
 }
 
-// Each type accepts only the ops its clause builder understands; an op from
-// another type's set would otherwise match the wrong branch. A type missing
-// from the table is an invalid type.
-var validOpsByType = map[string]map[string]bool{
-	"filename":  {"contains": true, "not_contains": true, "equals": true},
-	"tag":       {"has": true, "not_has": true},
-	"tag_value": {"has": true, "not_has": true},
-	"size":      {"gt": true, "gte": true, "lt": true, "lte": true},
-	"ext":       {"in": true, "not_in": true},
-	"date":      {"gt": true, "gte": true, "lt": true, "lte": true},
+// schemaTable is the single source of legal condition types and ops. Order is
+// part of the wire contract for the builder UI (map iteration would shuffle
+// it); an op from another type's set would match the wrong clause-builder
+// branch, so per-type op sets are validated strictly.
+var schemaTable = []struct {
+	typ string
+	ops []string
+}{
+	{"filename", []string{"contains", "not_contains", "equals"}},
+	{"tag", []string{"has", "not_has"}},
+	{"tag_value", []string{"has", "not_has"}},
+	{"size", []string{"gt", "gte", "lt", "lte"}},
+	{"ext", []string{"in", "not_in"}},
+	{"date", []string{"gt", "gte", "lt", "lte"}},
+}
+
+var validOpsByType = func() map[string]map[string]bool {
+	m := make(map[string]map[string]bool, len(schemaTable))
+	for _, e := range schemaTable {
+		ops := make(map[string]bool, len(e.ops))
+		for _, op := range e.ops {
+			ops[op] = true
+		}
+		m[e.typ] = ops
+	}
+	return m
+}()
+
+// SchemaType is one condition type with its legal ops for UI consumption.
+type SchemaType struct {
+	Type string   `json:"type"`
+	Ops  []string `json:"ops"`
+}
+
+// Schema is the search builder schema as an ordered snapshot of schemaTable.
+func Schema() []SchemaType {
+	out := make([]SchemaType, 0, len(schemaTable))
+	for _, e := range schemaTable {
+		out = append(out, SchemaType{Type: e.typ, Ops: append([]string(nil), e.ops...)})
+	}
+	return out
 }
 
 func validateConditions(conditions []SearchCondition) error {

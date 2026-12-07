@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.0] - 2026-12-07
+
+### Added / 新增
+
+- The search service exports its condition schema (types with their legal ops, in order) and the AI service exports the task, file-level and refine status enumerations, as the single source served to the WebUI.
+- 搜索服务导出条件 schema（类型与各自合法操作符，含顺序），AI 服务导出任务、文件级与精筛状态枚举，作为下发 WebUI 的唯一来源。
+
 ## [1.6.2] - 2026-12-07
 
 ### Changed / 变更

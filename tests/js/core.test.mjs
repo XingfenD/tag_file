@@ -300,3 +300,27 @@ test('fallback polling tracks the shortest active interval across subscribe and 
     t.state.registered[2].id,
   ]);
 });
+
+test('ai badges render only server-declared file statuses', async () => {
+  const s = loadCore(['utils.js', 'ai.js'], {
+    API: {
+      get: async (url) => url === '/api/ai/schema'
+        ? { ok: true, ai_statuses: ['running', 'failed', 'pending', 'approved'] }
+        : { ok: true },
+    },
+  });
+  assert.equal(aiBadgeVisible(s, 'pending'), false, 'schema 未加载前徽章不渲染');
+
+  await s.ensureAiSchema();
+
+  assert.equal(s.AI_SCHEMA.ai_statuses.length, 4);
+  assert.equal(s.aiBadgeText('pending'), '待审');
+  assert.equal(s.aiBadgeClass('approved'), 'badge-ai-approved');
+  assert.equal(s.aiBadgeText('rejected'), '', 'rejected 不在服务端文件级枚举内，不得出徽章');
+  assert.equal(s.aiBadgeText('queued'), '', 'queued 是任务态，不是文件态');
+  assert.equal(s.statusMeta('queued').label, '排队中', '任务徽章文案不受 ai_statuses 过滤');
+});
+
+function aiBadgeVisible(sandbox, status) {
+  return !!sandbox.aiBadgeText(status);
+}

@@ -134,6 +134,7 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		ai.DELETE("/tasks/:id", rt.HandleDeleteAITask)
 		ai.GET("/suggestions", rt.HandleListAISuggestions)
 		ai.GET("/media/exts", rt.HandleMediaExts)
+		ai.GET("/schema", rt.HandleAISchema)
 		ai.PUT("/suggestions/:id", rt.HandleUpdateAISuggestion)
 		ai.POST("/suggestions/approve", rt.HandleApproveAISuggestions)
 		ai.POST("/suggestions/reject", rt.HandleRejectAISuggestions)
@@ -143,6 +144,7 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 	// Export and Search
 	api.GET("/export", rt.HandleExport)
 	api.POST("/search", rt.HandleSearch)
+	api.GET("/search/schema", rt.HandleSearchSchema)
 }
 
 func respondOK(c *gin.Context, msg string, extra ...map[string]any) {
