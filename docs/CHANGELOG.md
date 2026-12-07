@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.6.2] - 2026-12-07
+
+### Changed / 变更
+
+- The test suite drops the cases that only restated AutoMigrate, pass-through wrappers, constants and SQL shape, keeping the assertions that pin behaviour; source comments are trimmed to the invariants they state.
+- 测试套件移除仅复述 AutoMigrate、直通包装、常量与 SQL 形状的用例，保留钉住行为的断言；源码注释精简为所陈述的不变量。
+
 ## [1.6.1] - 2026-12-07
 
 ### Changed / 变更

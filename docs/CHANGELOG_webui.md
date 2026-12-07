@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.15.2] - 2026-12-07
+
+### Changed / 变更
+
+- API tests drop the cases that restated the schema projection, the media extension list and a POST that never read the database; handler comments are trimmed to the invariants they state.
+- 接口测试移除复述 schema 投影、媒体扩展名清单与未读库校验的 POST 用例；handler 注释精简为所陈述的不变量。
+
 ## [6.15.1] - 2026-12-07
 
 ### Changed / 变更
