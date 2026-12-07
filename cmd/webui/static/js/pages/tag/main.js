@@ -3,18 +3,6 @@
    State, CRUD, Tree/Flat Views, SortableJS Drag
    ═══════════════════════════════════════════ */
 
-/* ── 事件委托单源（data-action 方言）──
-   root 上监听 evtName，命中 [data-action] 且表里有对应 handler 才调用。
-   只覆盖单 data-action 场景；复合选择器与 once-bound 特例保持各页自写。 */
-function delegate(root, evtName, handlers) {
-  root.addEventListener(evtName, function(e) {
-    var el = e.target.closest('[data-action]');
-    if (!el) return;
-    var fn = handlers[el.getAttribute('data-action')];
-    if (fn) fn(el, e);
-  });
-}
-
 document.addEventListener('alpine:init', function() {
   Alpine.data('tagPage', function() {
     return {
@@ -116,13 +104,19 @@ document.addEventListener('alpine:init', function() {
       /* ── Initialization ── */
       init: function() {
         var self = this;
-        /* 事件委托单源 delegate：x-html 生成的行没有 Alpine 作用域 */
-        delegate(this.$el, 'click', {
+        /* x-html 生成的行没有 Alpine 作用域，行内操作靠 data-action 点击委托 */
+        var actions = {
           'toggle-collapse': function(el, e) { e.preventDefault(); self.toggleCollapse(el.getAttribute('data-tag-id')); },
           'remove-value': function(el, e) { e.preventDefault(); self.removeTagValue(el.getAttribute('data-tag-name'), el.getAttribute('data-value')); },
           'edit': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.editTreeTag(n.id, n.name); },
           'add-child': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.quickAddChild(n.name, n.cid); },
           'delete': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.deleteTag(n.id, n.name); }
+        };
+        this.$el.addEventListener('click', function(e) {
+          var el = e.target.closest('[data-action]');
+          if (!el) return;
+          var fn = actions[el.getAttribute('data-action')];
+          if (fn) fn(el, e);
         });
         this.$watch('tree', () => {
           this.tagIndex = this._flattenTree();

@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.5] - 2026-12-07
+
+### Changed / 变更
+
+- The single-consumer fake shared parts are inlined back into their pages: `pagedList` becomes categoryPage state, `delegate` becomes the tag page's click handler, and the misleading 单源 wording is dropped; `loadPaged` remains the one real shared list mechanism.
+- 只有单一用户的伪共享件内联回页面：`pagedList` 回归 categoryPage 状态、`delegate` 回归标签页点击委托，删除「单源」误导措辞；列表机制的唯一共享层保留为 `loadPaged`。
+
 ## [6.16.4] - 2026-12-07
 
 ### Changed / 变更

@@ -93,7 +93,7 @@ spec._seq = seq;
 
 ### 3.3 前端
 
-- `pages/category/main.js:7-37 pagedList` 和 `pages/tag/main.js:9-16 delegate` 都自称「单源」共享件，实际各只有一个消费者；而 `search/main.js:38-47`、`review/main.js:8-34`、`tag/main.js:202-224` 各自手写了等价的列表状态
+- ~~`pages/category/main.js:7-37 pagedList` 和 `pages/tag/main.js:9-16 delegate` 都自称「单源」共享件，实际各只有一个消费者；而 `search/main.js:38-47`、`review/main.js:8-34`、`tag/main.js:202-224` 各自手写了等价的列表状态~~ ✅ 已修复（webui 6.16.5）：抽象点选高了，两个伪共享件内联回唯一消费者，「单源」措辞删除；列表状态的真正共享层 `loadPaged` 不动
 - 标签组创建/删除：`pages/file/detail.js:555-585` vs `pages/file/groups.js:44-71`
 - `applySort` + `readSortState` 初始化：`pages/file/tree.js:24-37` vs `pages/file/detail.js:85-87,181-184`
 - 两个指纹实现：`detail.js:26-47 detailStamp` vs `review/main.js:14,25` 的 `JSON.stringify`

@@ -79,7 +79,7 @@ test('silent loadPaged stays quiet on a failed envelope too', async () => {
   assert.deepEqual(self.items, ['旧行']);
 });
 
-test('pagedList clearSearch resets query/page and goToPage keeps query', async () => {
+test('categoryPage clearSearch resets query/page and goToPage keeps query', async () => {
   const urls = [];
   const { obj: self } = mountAlpine(['pages/category/main.js'], 'categoryPage', {
     core: ['utils.js', 'paged.js'],
@@ -103,7 +103,7 @@ test('pagedList clearSearch resets query/page and goToPage keeps query', async (
   assert.equal(urlParts(urls[1]).get('q'), '尾巴');
 });
 
-test('pagedList.doSearch trims query, resets page and refreshes', async () => {
+test('categoryPage.doSearch trims query, resets page and refreshes', async () => {
   const urls = [];
   const { obj: self } = mountAlpine(['pages/category/main.js'], 'categoryPage', {
     core: ['utils.js', 'paged.js'],
