@@ -7,7 +7,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// TagItem is the JSON representation of a tag.
 type TagItem struct {
 	ID       uint   `json:"id"`
 	Name     string `json:"name"`

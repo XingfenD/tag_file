@@ -5,7 +5,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// CategoryItem is the JSON representation of a tag category.
 type CategoryItem struct {
 	ID   uint   `json:"id"`
 	Name string `json:"name"`

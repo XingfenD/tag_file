@@ -67,13 +67,10 @@ func NewRouter(
 }
 
 func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
-	// Home console aggregate
 	api.GET("/stats", rt.HandleStats)
 
-	// Runtime metadata for the frontend (versions, ...)
 	api.GET("/meta", rt.HandleMeta)
 
-	// Categories
 	cats := api.Group("/categories")
 	{
 		cats.GET("", rt.HandleListCategories)
@@ -82,7 +79,6 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		cats.DELETE("/:id", rt.HandleRemoveCategory)
 	}
 
-	// Tags
 	tags := api.Group("/tags")
 	{
 		tags.GET("", rt.HandleListTags)
@@ -95,7 +91,6 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		tags.DELETE("/values", rt.HandleRemoveTagValue)
 	}
 
-	// Files
 	files := api.Group("/files")
 	{
 		files.GET("", rt.HandleFileTree)
@@ -116,14 +111,12 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		files.PUT("/rename", rt.HandleRenameFile)
 	}
 
-	// Config
 	cfg := api.Group("/config")
 	{
 		cfg.GET("/schema", rt.HandleConfigSchema)
 		cfg.POST("/group", rt.HandleSetConfigGroup)
 	}
 
-	// AI recognition
 	ai := api.Group("/ai")
 	{
 		ai.POST("/tasks", rt.HandleEnqueueAITasks)
@@ -141,7 +134,6 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		ai.GET("/events", rt.HandleAIEvents)
 	}
 
-	// Export and Search
 	api.GET("/export", rt.HandleExport)
 	api.POST("/search", rt.HandleSearch)
 	api.GET("/search/schema", rt.HandleSearchSchema)

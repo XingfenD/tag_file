@@ -33,16 +33,11 @@ type Service struct {
 	// task marker); see worker.go's workerCore.
 	w *workerCore
 
-	// enqueueMu 串行化 Enqueue*/RetryTask 的“先快照后插入”门（库内无等价约束，
-	// 并发双方都会判定“无既往任务”而重复入队）；整批持锁，按文件加锁挡不住
-	// 快照插进别人批次空隙。worker 的认领有条件更新兜底，不走此锁。
-	// 用指针是为了 WithTx 的浅拷贝仍共享同一道门。
+	// enqueueMu 串行化 Enqueue*/RetryTask 的“先快照后插入”（库内无等价约束，
+	// worker 认领有条件更新兜底、不走此锁）；指针让 WithTx 的浅拷贝共享同一道门。
 	enqueueMu *sync.Mutex
 
-	// changeBus is the broadcast behind SubscribeChange; every mutation of
-	// task or suggestion state calls notifyChange, which subscribers turn into
-	// pushed refreshes. A pointer so WithTx's shallow copy
-	// of the service still publishes to the same subscribers.
+	// 指针让 WithTx 的浅拷贝仍把变化发布给同一批订阅者。
 	changeBus *eventbus.Bus
 }
 

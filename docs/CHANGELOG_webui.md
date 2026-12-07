@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.3] - 2026-12-07
+
+### Changed / 变更
+
+- API layer comments drop the route section labels and the "is the JSON representation of" doc lines, keeping only the wire invariants.
+- API 层删除路由段落标签与「is the JSON representation of」式 doc，仅保留线上契约不变量。
+
 ## [6.16.2] - 2026-12-07
 
 ### Fixed / 修复

@@ -98,10 +98,9 @@ func (op *FindOperation) All() ([]model.Tag, error) {
 	return tags, err
 }
 
-// ByParentAndName is the root-tag uniqueness gate: with a nil parentID it matches
-// root tags across ALL categories, because root tag names are globally unique (a
-// deliberate product rule, not an oversight) — never narrow it with catID. Nested
-// tags are the exception: they are scoped to their parent.
+// ByParentAndName is the root-tag uniqueness gate: nil parentID matches root
+// tags across ALL categories — root names are globally unique (product rule,
+// never narrow it with catID). Nested tags are scoped to their parent.
 func (op *FindOperation) ByParentAndName(parentID *uint, name string) *FindOperation {
 	op.pID = parentID
 	op.name = &name
@@ -148,11 +147,8 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 	return op
 }
 
-// tagPathOrderSub materialises each tag's display path ("父 / 子") in a
-// recursive CTE so paged reads can ORDER BY the path itself instead of the
-// insertion id. Roots anchor the walk; a tag whose parent row is gone falls
-// back to its own name (matching TagPathsByIDs), and a LEFT JOIN keeps rows a
-// parent cycle could hide from the recursion.
+// 分页读按显示路径（而非插入 id）排序；孤父或成环被递归藏起的标签回退为
+// 自身名字，与 TagPathsByIDs 保持一致。
 const tagPathOrderSub = `(
 	SELECT tags.*, COALESCE(tp.path, tags.tag_name) AS path
 	FROM tags

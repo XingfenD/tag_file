@@ -12,12 +12,11 @@ import (
 // batchSize keeps one statement under SQLite's bound-variable limit.
 const batchSize = 100
 
-// CreateSuggestions batch-inserts suggestions and backfills each SuggestionID.
+// CreateSuggestions backfills each SuggestionID in the passed items.
 func (r *Repository) CreateSuggestions(items []model.AISuggestion) error {
 	return r.db.CreateInBatches(&items, batchSize).Error
 }
 
-// CountSuggestionsByStatus counts review rows in one state.
 func (r *Repository) CountSuggestionsByStatus(status string) (int64, error) {
 	var n int64
 	err := r.db.Model(&model.AISuggestion{}).Where("review_status = ?", status).Count(&n).Error

@@ -164,11 +164,11 @@ for _, want := range []string{"3", "模型不可达"}
 
 ---
 
-## 六、注释
+## 六、注释 — ✅ 已修复（core 1.7.4 / webui 6.16.3）
 
 禁用模式已清零。早先 grep 命中的 `原样` / `原串` 是「verbatim」义而非「原先」，合规。
 
-残留的是「复述代码」和「超长」两类：
+~~残留的是「复述代码」和「超长」两类：~~ 三处名单（复述签名、逐步叙述超长、悬空设计注记）所列位置已全部删改：复述句删除或压成单条不变量，长注削到 ≤3 行且只留 why，`ai/query.go` 的透传注记整体移除。
 
 - **复述签名的 doc 注释**：`cmd/webui/api/{file_detail.go:16, tag.go:10, file_group.go:7, category.go:8, file_tree.go:8,26}`、`internal/repository/{taggroup/group.go:63,76-78,141, ai/suggestion.go:15,20, ai/task.go:11,191, ai/frame_output.go:7, file/query.go:57}`；`cmd/webui/api/api.go:70,73,76,85,98,119,126,143` 的 `// Categories` / `// Tags` / `// Files` 逐字复述下一行的 `api.Group(...)`
 - **逐步叙述算法（违反 1–3 行规则）**：`internal/service/ai/parse.go:43-46,92-94`、`internal/service/ai/refine_task.go:10-13`、`internal/repository/tag/query.go:101-104,151-155`、`internal/service/ai/service.go:36-46`（一个字段挂两段注释）

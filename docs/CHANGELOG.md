@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.4] - 2026-12-07
+
+### Changed / 变更
+
+- Comments that restated signatures, narrated steps or floated dangling design notes are cut down to the single invariant each still pins (backfills, the like-escape-free absence rules, lock/pointer reasons, the root-tag gate).
+- 复述签名、逐步叙述算法与悬空设计注记的注释被削减，每条只保留其钉住的单一不变量（回填、缺失即不在结果、锁与指针的存在理由、根标签唯一闸门）。
+
 ## [1.7.3] - 2026-12-07
 
 ### Removed / 移除

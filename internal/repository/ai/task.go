@@ -8,7 +8,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// CreateTask inserts one recognition task and backfills TaskID.
+// CreateTask backfills TaskID on the passed row.
 func (r *Repository) CreateTask(t *model.AITask) error {
 	return r.db.Create(t).Error
 }
@@ -188,7 +188,6 @@ func (r *Repository) FailRunning(reason string) (int64, error) {
 	return res.RowsAffected, res.Error
 }
 
-// CountTasksByStatus counts task rows in one state.
 func (r *Repository) CountTasksByStatus(status string) (int64, error) {
 	var n int64
 	err := r.db.Model(&model.AITask{}).Where("status = ?", status).Count(&n).Error

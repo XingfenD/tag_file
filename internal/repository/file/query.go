@@ -54,8 +54,7 @@ func (op *FindOperation) Exec() (*model.File, error) {
 	return &file, err
 }
 
-// FindByIDs loads file rows for the given ids in one query. A missing id is
-// simply absent from the result.
+// A missing id is simply absent from the result.
 func (r *Repository) FindByIDs(ids []uint) ([]model.File, error) {
 	if len(ids) == 0 {
 		return nil, nil

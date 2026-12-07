@@ -13,9 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// FileItem is the JSON representation of an indexed file.
-// AIStatus is the derived AI tagging label (running/failed/pending/approved);
-// a file that has never been recognised has no status and omits the key.
+// AIStatus is the derived AI tagging label (running/failed/pending/approved).
 type FileItem struct {
 	ID       uint   `json:"id"`
 	Path     string `json:"path"`
