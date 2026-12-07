@@ -71,8 +71,13 @@ func TestFileTagValuesByFileGroup_KeepsValuesPerFileAndTag(t *testing.T) {
 	if len(values) != 2 {
 		t.Fatalf("标签 %d 的值 = %v, want 两个值", tag.TagID, values)
 	}
-	if values[0] != "橘色" || values[1] != "黑色" {
-		t.Errorf("值 = %v, want [橘色 黑色]", values)
+	// 查询不带 ORDER BY，值之间的先后不是契约。
+	seen := map[string]bool{}
+	for _, v := range values {
+		seen[v] = true
+	}
+	if !seen["橘色"] || !seen["黑色"] {
+		t.Errorf("值 = %v, want 橘色 与 黑色 各一条", values)
 	}
 }
 
