@@ -1,9 +1,8 @@
 /* TagFile AI 审核共享件：状态徽章映射、批量跳过播报、审核提交与建议编辑
    弹窗，详情页与待审队列共用这一份。在 utils.js 之后加载。 */
 
-/* ── 状态徽章（合法值枚举来自 /api/ai/schema，这里只维护文案与样式映射）──
-   配色唯一来源是 tags.css 的 badge-ai-*，详情页/侧栏/待审队列同时生效。
-   文案缺项或状态不在服务端枚举内一律返回 null/''，调用方据此不渲染徽章。 */
+/* ── 状态徽章（合法枚举由 /api/ai/schema 下发，这里只有文案与样式映射）──
+   配色唯一来源是 tags.css 的 badge-ai-*。 */
 var STATUS_META = {
   queued:   { label: '排队中',   badgeClass: 'badge-ai-pending' },
   running:  { label: '识别中',   badgeClass: 'badge-ai-running' },
@@ -13,8 +12,7 @@ var STATUS_META = {
   approved: { label: 'AI 通过',  badgeClass: 'badge-ai-approved' }
 };
 
-/* AI_SCHEMA.ai_statuses 是服务端文件级状态枚举（单源）；未加载前按空集处理，
-   徽章不渲染——与状态缺失的既有降级行为一致。 */
+/* AI_SCHEMA.ai_statuses 是文件级徽章的域；未加载时视为空域，徽章不渲染。 */
 var AI_SCHEMA = null;
 var aiSchemaPromise = null;
 

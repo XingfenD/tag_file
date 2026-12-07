@@ -40,10 +40,8 @@ func validateQuery(q *SearchQuery) error {
 	return validateConditions(q.Conditions)
 }
 
-// schemaTable is the single source of legal condition types and ops. Order is
-// part of the wire contract for the builder UI (map iteration would shuffle
-// it); an op from another type's set would match the wrong clause-builder
-// branch, so per-type op sets are validated strictly.
+// schemaTable is the single source of legal condition types and ops. The
+// order is a wire contract: the builder dropdowns render it verbatim.
 var schemaTable = []struct {
 	typ string
 	ops []string
@@ -68,13 +66,11 @@ var validOpsByType = func() map[string]map[string]bool {
 	return m
 }()
 
-// SchemaType is one condition type with its legal ops for UI consumption.
 type SchemaType struct {
 	Type string   `json:"type"`
 	Ops  []string `json:"ops"`
 }
 
-// Schema is the search builder schema as an ordered snapshot of schemaTable.
 func Schema() []SchemaType {
 	out := make([]SchemaType, 0, len(schemaTable))
 	for _, e := range schemaTable {

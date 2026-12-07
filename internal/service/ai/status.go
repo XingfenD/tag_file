@@ -27,15 +27,14 @@ const (
 	AIStatusApproved = "approved"
 )
 
-// TaskStatuses/AIStatuses/RefineStatuses are the ordered legal-value
-// enumerations served to the WebUI; literals are forbidden here so the
-// constants above stay the single source.
+// TaskStatuses/AIStatuses/RefineStatuses are the ordered enumerations served
+// to the WebUI; literals are forbidden so the constants above stay the source.
 func TaskStatuses() []string {
 	return []string{TaskQueued, TaskRunning, TaskDone, TaskFailed}
 }
 
-// AIStatuses lists file-level display states. Rejected suggestions never
-// derive a file status, so ReviewRejected has no counterpart here.
+// Rejected suggestions never derive a file status, so ReviewRejected has no
+// counterpart in AIStatuses.
 func AIStatuses() []string {
 	return []string{AIStatusRunning, AIStatusFailed, AIStatusPending, AIStatusApproved}
 }

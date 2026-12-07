@@ -18,9 +18,8 @@ function decodeSearchState(token) {
   }
 }
 
-/* 条件类型/操作符的合法值与顺序由 /api/search/schema 下发（服务端单源），
-   这里只维护 (type, op) → 中文文案：size 与 date 共用 gt/gte/lt/lte 但文案
-   不同，必须按二元组查。schema 里新出现的 key 缺对照时显示原始 key。 */
+/* 合法值与顺序由 /api/search/schema 下发，这里只有 key → 中文文案。
+   size 与 date 共用 gt/gte/lt/lte 而文案不同，必须按 (type, op) 二元组查。 */
 var SEARCH_TYPE_LABELS = {
     filename: '文件名', tag: '标签', tag_value: '标签值',
     size: '文件大小', ext: '文件类型', date: '修改日期'
@@ -34,8 +33,7 @@ var SEARCH_OP_LABELS = {
     date:      {gt: '晚于', gte: '不早于', lt: '早于', lte: '不晚于'}
 };
 
-/* SEARCH_SCHEMA 是 /api/search/schema 的 [{type, ops:[...]}] 快照，
-   未加载/拉取失败时为空，构建器回退单条 filename 行。 */
+/* SEARCH_SCHEMA = /api/search/schema 的 [{type, ops}]；未加载时为 null。 */
 var SEARCH_SCHEMA = null;
 
 function schemaTypes() {
