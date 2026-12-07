@@ -49,20 +49,18 @@ func (s *Service) GetFileInfo(path string) (*model.File, []model.Tag, map[uint][
 	}
 	group, err := s.tagGroupRepo.FindDefaultGroup(file.FileID)
 	if err != nil {
-		log.Printf("[file] GetFileInfo: find default group: %v", err)
-		return file, nil, nil, nil
+		return nil, nil, nil, fmt.Errorf("查询默认标签组失败: %w", err)
 	}
 	if group == nil {
 		return file, nil, nil, nil
 	}
 	tags, err := s.tagGroupRepo.GetTags(group.GroupID)
 	if err != nil {
-		log.Printf("[file] GetFileInfo: get tags: %v", err)
-		return file, nil, nil, nil
+		return nil, nil, nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	valMap, err := s.tagGroupRepo.GetFileTagValues(file.FileID, group.GroupID)
 	if err != nil {
-		valMap = make(map[uint][]string)
+		return nil, nil, nil, fmt.Errorf("查询标签值失败: %w", err)
 	}
 	return file, tags, valMap, nil
 }

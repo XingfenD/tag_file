@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.5] - 2026-12-07
+
+### Fixed / 修复
+
+- Search and file-info queries no longer swallow tag-loading failures: `SearchByQuery`/`SearchByQueryPaged` and `GetFileInfo` return the underlying error instead of silently reporting empty tags, so a broken tag lookup is no longer indistinguishable from an untagged file.
+- 搜索与文件详情不再吞掉标签加载失败：`SearchByQuery`/`SearchByQueryPaged` 与 `GetFileInfo` 直接返回底层错误，不再静默报空标签，「查标签失败」与「未打标」就此可区分。
+
 ## [1.7.4] - 2026-12-07
 
 ### Changed / 变更

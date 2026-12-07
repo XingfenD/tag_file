@@ -45,12 +45,10 @@ spec._seq = seq;
 
 ~~`fetch(...)` + `r.json()` 在非 JSON 响应（如反代返回的 502 HTML）上会抛异常，而 `API._json` 会降级成 `{ok:false, msg:'HTTP 502'}`。应补 `API.upload(url, formData)`。~~ 已补 `API.upload(url, formData)`（POST multipart，走 `_json` 降级），首页导入改走该方法。
 
-### 1.5 搜索/列表层静默吞错，用户无法区分「没标签」和「查标签失败」
+### 1.5 搜索/列表层静默吞错，用户无法区分「没标签」和「查标签失败」 — ✅ 已修复（core 1.7.5）
 
-- `internal/service/search/service.go:65-68,82-92`：`loadTagsOrFallback` 在标签加载失败时 `log.Printf` 后返回空标签
-- `internal/service/file/list.go:50-66`：`GetFileInfo` 返回 `(file, nil, nil, nil)`
-
-CLI 随后打印「无标签」，与真的未打标完全一样。
+~~- `internal/service/search/service.go:65-68,82-92`：`loadTagsOrFallback` 在标签加载失败时 `log.Printf` 后返回空标签
+- `internal/service/file/list.go:50-66`：`GetFileInfo` 返回 `(file, nil, nil, nil)`~~ `loadTagsOrFallback` 已删除，`loadTagsForFiles` 的三类失败（默认组 / 标签 / 标签值）与 `GetFileInfo` 的标签查询失败一律裹错误上抛；CLI 与 WebUI 走既有 `err` 分支报「查标签失败」。
 
 ### 1.6 `internal/service/export` 覆盖率 0%
 
