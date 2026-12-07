@@ -246,10 +246,12 @@ func TestResolveTagID(t *testing.T) {
 	}
 
 	// 两个分类下各有一个同名嵌套标签 → 歧义枚举。
-	if _, err := a.Tag.AddTag("动物", "暖色", "", "猫科"); err != nil {
+	nested, err := a.Tag.AddTag("动物", "暖色", "", "猫科")
+	if err != nil {
 		t.Fatalf("add nested 1: %v", err)
 	}
-	if _, err := a.Tag.AddTag("颜色", "暖色", "", ""); err != nil {
+	root, err := a.Tag.AddTag("颜色", "暖色", "", "")
+	if err != nil {
 		t.Fatalf("add root-ish 暖色(颜色): %v", err)
 	}
 
@@ -265,13 +267,9 @@ func TestResolveTagID(t *testing.T) {
 		}
 	}
 	// 每个候选都要带可复制的 ID, 用户才能改用标签ID消歧。
-	linesWithID := 0
-	for _, line := range strings.Split(msg, "\n") {
-		if strings.Contains(line, "ID=") {
-			linesWithID++
+	for _, id := range []uint{nested.TagID, root.TagID} {
+		if !strings.Contains(msg, fmt.Sprintf("ID=%d", id)) {
+			t.Errorf("ambiguous error %q 未列出候选 ID=%d", msg, id)
 		}
-	}
-	if linesWithID != 2 {
-		t.Errorf("ambiguous error %q 列出 %d 个带 ID 的候选, want 2", msg, linesWithID)
 	}
 }

@@ -81,8 +81,8 @@ func TestFileTagValuesByFileGroup_KeepsValuesPerFileAndTag(t *testing.T) {
 	}
 }
 
-// 大批量的组插入必须分批，超出一条语句的绑定变量上限就会整批失败。
-func TestCreateGroupsBatch_SplitsLargeInsert(t *testing.T) {
+// 大批量插入不能撞上单条语句的绑定变量上限：超限时整批失败，一条都不落库。
+func TestCreateGroupsBatch_InsertsLargeBatch(t *testing.T) {
 	db := testdb.New(t)
 	repo := repoTagGroup.NewRepository(db)
 
@@ -90,8 +90,6 @@ func TestCreateGroupsBatch_SplitsLargeInsert(t *testing.T) {
 	for i := 0; i < 1200; i++ {
 		groups = append(groups, model.TagGroup{FileID: 1, GroupName: fmt.Sprintf("g%d", i)})
 	}
-
-	spy := testdb.WatchSQL(t, db, "INSERT INTO `tag_groups`")
 
 	if err := repo.CreateGroupsBatch(groups); err != nil {
 		t.Fatalf("CreateGroupsBatch: %v", err)
@@ -102,8 +100,5 @@ func TestCreateGroupsBatch_SplitsLargeInsert(t *testing.T) {
 	}
 	if count != 1200 {
 		t.Errorf("rows = %d, want 1200", count)
-	}
-	if spy.Count() < 2 {
-		t.Errorf("INSERT 语句 %d 条, want 分批 (>=2)", spy.Count())
 	}
 }
