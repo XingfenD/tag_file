@@ -26,7 +26,7 @@ const (
 // Extract 返回覆盖全视频的候选帧路径（时间序；scratch 目录移交调用方 Cleanup）。
 // 两遍 ffmpeg：第一遍只解码不落盘，select 按“探测时长拉宽的间隔 + 场景切换层”选候选，
 // showinfo 打印时间戳；第二遍按幸存时间戳 fast-seek 各写一张 JPEG。候选预算刻意宽松。
-func (e *FFmpegExtractor) Extract(ctx context.Context, videoPath string, opts ExtractOptions) (extracted *ExtractedFrames, err error) {
+func Extract(ctx context.Context, videoPath string, opts ExtractOptions) (extracted *ExtractedFrames, err error) {
 	opts = opts.withDefaults()
 
 	if _, err := exec.LookPath("ffmpeg"); err != nil {

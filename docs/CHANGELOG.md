@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.10] - 2026-12-07
+
+### Removed / 移除
+
+- `videoframe.Extractor`/`FFmpegExtractor`: the single-implementation interface with no fake and no second consumer, duplicating the real seam `ai.FrameExtractor`; ffmpeg extraction is now the plain `videoframe.Extract` function.
+- 删除 `videoframe.Extractor`/`FFmpegExtractor`：单实现、无 fake、无第二消费者的重复接缝（真接缝在 `ai.FrameExtractor`），抽帧入口改为包级函数 `videoframe.Extract`。
+
 ## [1.7.9] - 2026-12-07
 
 ### Removed / 移除

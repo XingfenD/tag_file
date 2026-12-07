@@ -67,7 +67,7 @@ spec._seq = seq;
 | `internal/model/ai.go:17`、`tag_group.go:13`、`tag_value.go:11` | `AITask.File` / `TagGroup.File` / `TagValue.Tag` 关联字段从未 Preload 或读取。API 走 DTO，模型不直接 marshal，所以 `json:"file"` 标签也是死的 |
 | `internal/service/file/tree.go:30-33,39` | `DirContents.Indexed`、`UnindexedFile.Type` 仅测试读取 |
 | `internal/service/file/dirs.go:18` | `SuggestDirs(limit int)` 的 limit 生产侧只传 `0`，只有 `TestSuggestDirs_RespectsLimit` 传 `2`——参数为测试而存在 |
-| `pkg/videoframe/options.go:142-153` | `Extractor` 接口只有 `FFmpegExtractor` 一个实现且无 fake；`internal/service/ai/frames.go:17-28` 立刻又包一层 `ai.FrameExtractor`——同一个接缝两层接口 |
+| ~~`pkg/videoframe/options.go:142-153`：`Extractor` 接口只有 `FFmpegExtractor` 一个实现且无 fake；`internal/service/ai/frames.go:17-28` 立刻又包一层 `ai.FrameExtractor`——同一个接缝两层接口~~ | ✅ 已删除（core 1.7.10）。内层接口、无状态 struct 与构造器移除，抽帧改为包级函数 `videoframe.Extract`，`ai.frameExtractor` 直调；真接缝 `ai.FrameExtractor`（有 fake）保留 |
 | `internal/service/search/service.go:15-19` | `TagGroupReader` 只有 `file.Service` 一个实现、无 fake；其方法还是对 repository 的纯直通 |
 
 ---

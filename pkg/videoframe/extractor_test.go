@@ -51,7 +51,7 @@ func TestFFmpegExtractor_ExtractsFramesInTimeOrder(t *testing.T) {
 	videoPath := filepath.Join(t.TempDir(), "ramp.mp4")
 	writeRampClip(t, videoPath)
 
-	extracted, err := videoframe.NewFFmpegExtractor().Extract(context.Background(), videoPath, videoframe.ExtractOptions{
+	extracted, err := videoframe.Extract(context.Background(), videoPath, videoframe.ExtractOptions{
 		IntervalSeconds: 1,
 		MaxFrames:       5,
 		TempDirPrefix:   testTempPrefix,
@@ -115,7 +115,7 @@ func TestFFmpegExtractor_CallerDeadlineIsNotBlamedOnInternalTimeout(t *testing.T
 	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
 	defer cancel()
 
-	_, err := videoframe.NewFFmpegExtractor().Extract(ctx, videoPath, videoframe.ExtractOptions{IntervalSeconds: 1, MaxFrames: 5})
+	_, err := videoframe.Extract(ctx, videoPath, videoframe.ExtractOptions{IntervalSeconds: 1, MaxFrames: 5})
 	if err == nil {
 		t.Fatal("Extract with a 1 ms deadline returned no error, want the run cut short")
 	}
@@ -135,7 +135,7 @@ func TestFFmpegExtractor_MissingVideo(t *testing.T) {
 		t.Skip("no ffmpeg")
 	}
 
-	extracted, err := videoframe.NewFFmpegExtractor().Extract(context.Background(), filepath.Join(t.TempDir(), "missing.mp4"), videoframe.ExtractOptions{IntervalSeconds: 1, MaxFrames: 5})
+	extracted, err := videoframe.Extract(context.Background(), filepath.Join(t.TempDir(), "missing.mp4"), videoframe.ExtractOptions{IntervalSeconds: 1, MaxFrames: 5})
 	if err == nil {
 		t.Fatalf("extract from a missing video returned %d frames and no error", len(extracted.Paths))
 	}
@@ -232,7 +232,7 @@ func TestFFmpegExtractor_SceneCutsCoveredEvenWithCoarseInterval(t *testing.T) {
 	videoPath := filepath.Join(t.TempDir(), "cuts.mp4")
 	writeCutClip(t, videoPath)
 	// 配置间隔 5s: 周期采样只取 t=0, 蓝段(2-4s)全靠硬切检测捕获。
-	extracted, err := videoframe.NewFFmpegExtractor().Extract(context.Background(), videoPath, videoframe.ExtractOptions{IntervalSeconds: 5, MaxFrames: 10})
+	extracted, err := videoframe.Extract(context.Background(), videoPath, videoframe.ExtractOptions{IntervalSeconds: 5, MaxFrames: 10})
 	if err != nil {
 		t.Fatalf("Extract: %v", err)
 	}
@@ -273,7 +273,7 @@ func TestFFmpegExtractor_AdaptiveIntervalCoversTail(t *testing.T) {
 	// 不钉绝对时间戳与固定亮度窗口：gte 在 10fps PTS 上有浮点漂移，mpeg4 受限范围 Y 解码
 	// 拉伸后高亮饱和到 255。钉的是预算内全片覆盖：候选不止一两张、≤预算、亮度随帧序严格
 	// 递增、尾帧到后段；拉伸计算由 TestAdaptiveInterval 单独把守。
-	extracted, err := videoframe.NewFFmpegExtractor().Extract(context.Background(), videoPath, videoframe.ExtractOptions{IntervalSeconds: 0.1, MaxFrames: 1})
+	extracted, err := videoframe.Extract(context.Background(), videoPath, videoframe.ExtractOptions{IntervalSeconds: 0.1, MaxFrames: 1})
 	if err != nil {
 		t.Fatalf("Extract: %v", err)
 	}
@@ -313,7 +313,7 @@ func TestFFmpegExtractor_CandidatesThinnedToBudgetStillCoverTail(t *testing.T) {
 	// 有 ffprobe: 间隔 0.6s → 10 周期候选 + 2 硬切(2s/4s) = 12 > 预算 10 → 薄化。
 	// 无 ffprobe: 间隔停在 0.1s → ~60 候选, 同样薄化到 10——本测试不 skip ffprobe,
 	// 顺带验证降级路径。两种情况尾帧都必须落在绿段(4-6s)。
-	extracted, err := videoframe.NewFFmpegExtractor().Extract(context.Background(), videoPath, videoframe.ExtractOptions{IntervalSeconds: 0.1, MaxFrames: 1})
+	extracted, err := videoframe.Extract(context.Background(), videoPath, videoframe.ExtractOptions{IntervalSeconds: 0.1, MaxFrames: 1})
 	if err != nil {
 		t.Fatalf("Extract: %v", err)
 	}

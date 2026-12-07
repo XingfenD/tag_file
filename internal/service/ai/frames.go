@@ -14,9 +14,7 @@ import (
 // The extractor itself knows nothing about tag_file; this wrapper supplies the
 // business defaults (scratch directory name, log prefix) and words its errors
 // for the task log and the review queue.
-type frameExtractor struct {
-	inner videoframe.Extractor
-}
+type frameExtractor struct{}
 
 var _ FrameExtractor = (*frameExtractor)(nil)
 
@@ -24,7 +22,7 @@ var _ FrameExtractor = (*frameExtractor)(nil)
 // for video files. ffmpeg is an external dependency: when it is missing Extract
 // says so instead of pretending the video had no frames.
 func NewFFmpegExtractor() FrameExtractor {
-	return &frameExtractor{inner: videoframe.NewFFmpegExtractor()}
+	return &frameExtractor{}
 }
 
 // Extract pulls candidate frames out of one video; ownership of the scratch
@@ -35,7 +33,7 @@ func (e *frameExtractor) Extract(ctx context.Context, videoPath string, interval
 	// the caller's limit.
 	callerCtx := ctx
 
-	extracted, err := e.inner.Extract(ctx, videoPath, videoframe.ExtractOptions{
+	extracted, err := videoframe.Extract(ctx, videoPath, videoframe.ExtractOptions{
 		IntervalSeconds: intervalSeconds,
 		MaxFrames:       maxFrames,
 		TempDirPrefix:   "tagfile-ai-",
