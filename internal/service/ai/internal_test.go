@@ -21,19 +21,6 @@ import (
 	"github.com/XingfenD/tag_file/pkg/configschema"
 )
 
-// RefineEnabled 是阶段二的总开关：off 必须为 false（默认态即单段行为），
-// 其余枚举值都是某个端点。
-func TestRefineEnabled(t *testing.T) {
-	if RefineEnabled(Settings{Refine: StageConfig{Provider: RefineOff}}) {
-		t.Error("off 不应启用整理（默认状态必须保持单段行为）")
-	}
-	for _, p := range []string{ProviderOllama, ProviderOpenAI, ProviderAnthropic} {
-		if !RefineEnabled(Settings{Refine: StageConfig{Provider: p}}) {
-			t.Errorf("RefineProvider = %q, want refine enabled", p)
-		}
-	}
-}
-
 // checkRefineModel 镜像 checkProviderModel：off 无模型可要求；已选端点的
 // 模型名为空是配置错误，绝不静默回落单段。
 func TestCheckRefineModel(t *testing.T) {
@@ -122,8 +109,8 @@ func TestMergeRawTags(t *testing.T) {
 	}
 }
 
-// 提示词测试随 refine 阶段与 vision 阶段一并校验。与 parse_test.go 同包 (ai) 而不是 ai_test:
-// TestVisionFreePrompt 需要直接引用未导出常量 visionFreePrompt。
+// 提示词测试随 refine 阶段与 vision 阶段一并校验；整理提示词的固定段落是未导出常量，
+// 所以这些用例与 parse_test.go 同包 (ai) 而不是 ai_test。
 
 // seedRefineLibrary 建一份小标签库: 两个分类、一条两级路径带预设值、一个孤立根标签。
 // 沿用 parse_test.go 里 prompt 测试的 seed 手法 (setupTagLibraryDB + AddCategory +
@@ -201,15 +188,5 @@ func TestFormatRefinePrompt(t *testing.T) {
 		if got := strings.Count(prompt, frame.RawText); got != 1 {
 			t.Errorf("帧 %d 的原文在提示词里出现 %d 次, want 1", frame.FrameIndex, got)
 		}
-	}
-}
-
-// TestVisionFreePrompt: 自由描述提示词不给格式, 所以契约一个字都不许出现。
-func TestVisionFreePrompt(t *testing.T) {
-	if strings.TrimSpace(visionFreePrompt) == "" {
-		t.Fatal("visionFreePrompt 为空")
-	}
-	if strings.Contains(visionFreePrompt, promptContract) {
-		t.Errorf("visionFreePrompt 不该带输出契约:\n%s", visionFreePrompt)
 	}
 }

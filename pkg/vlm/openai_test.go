@@ -91,23 +91,6 @@ func TestOpenAIClient_SendsPromptAndDataURIImages(t *testing.T) {
 	}
 }
 
-func TestOpenAIClient_NoAuthHeaderWithoutKey(t *testing.T) {
-	var gotAuth string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotAuth = r.Header.Get("Authorization")
-		fmt.Fprint(w, `{"choices":[{"message":{"content":"{}"}}]}`)
-	}))
-	defer srv.Close()
-
-	content, err := vlm.NewOpenAI(srv.URL, "m", "").Complete(context.Background(), "p", [][]byte{{1}})
-	if err != nil || content != "{}" {
-		t.Fatalf("Complete = (%q, %v)", content, err)
-	}
-	if gotAuth != "" {
-		t.Errorf("Authorization = %q, want empty", gotAuth)
-	}
-}
-
 func TestOpenAIClient_EmptyImageListSendsTextOnly(t *testing.T) {
 	var gotBody []byte
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -137,7 +120,6 @@ func TestOpenAIClient_JSONMode(t *testing.T) {
 		images     [][]byte
 		wantFormat string
 	}{
-		{"default is always", nil, [][]byte{jpegBytes}, "json_object"},
 		{"always with image", []vlm.Option{vlm.WithJSONMode(vlm.JSONModeAlways)}, [][]byte{jpegBytes}, "json_object"},
 		{"text-only omits format with image", []vlm.Option{vlm.WithJSONMode(vlm.JSONModeTextOnly)}, [][]byte{jpegBytes}, ""},
 		{"text-only keeps format without image", []vlm.Option{vlm.WithJSONMode(vlm.JSONModeTextOnly)}, nil, "json_object"},

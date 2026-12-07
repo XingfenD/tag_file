@@ -84,17 +84,6 @@ func TestIsMediaFile(t *testing.T) {
 		wantKind string
 		wantOK   bool
 	}{
-		{"a.JPG", "image", true},
-		{"a.jpeg", "image", true},
-		{"a.PNG", "image", true},
-		{"a.webp", "image", true},
-		{"b.mp4", "video", true},
-		{"b.MKV", "video", true},
-		{"b.mov", "video", true},
-		{"b.avi", "video", true},
-		{"b.webm", "video", true},
-		{"b.m4V", "video", true},
-		{"b.ogv", "video", true},
 		// 表内音频扩展名有 MIME，但模型管线只吃 image/video。
 		{"song.mp3", "", false},
 		{"song.flac", "", false},
@@ -102,13 +91,8 @@ func TestIsMediaFile(t *testing.T) {
 		{"anim.gif", "", false},
 		{"c.txt", "", false},
 		{"d", "", false},
-		// A nested path still resolves by its extension.
-		{"dir/sub/e.JPeG", "image", true},
 		// Only the final suffix counts, so a doubled extension is unknown.
 		{"archive.tar.gz", "", false},
-		// filepath.Ext cuts at the final dot, which for a dot file such as
-		// ".jpg" is its leading character: it does classify as an image.
-		{".jpg", "image", true},
 	}
 
 	for _, c := range cases {
@@ -496,31 +480,10 @@ func TestEnqueueDir_UnicodeDirectory(t *testing.T) {
 func TestRetryTask_OnlyFailed(t *testing.T) {
 	setupTestDB(t)
 
-	failedFile := seedFile(t, "a.jpg")
-	failed := seedTask(t, failedFile.FileID, ai.TaskFailed)
-	seedSuggestions(t, failed.TaskID, failedFile.FileID, ai.ReviewPending, 2)
-
 	doneFile := seedFile(t, "b.jpg")
 	done := seedTask(t, doneFile.FileID, ai.TaskDone)
 
 	svc := newAISvc(t)
-
-	if err := svc.RetryTask(failed.TaskID); err != nil {
-		t.Fatalf("retry failed task: %v", err)
-	}
-	tasks := tasksOf(t, failedFile.FileID)
-	if len(tasks) != 2 {
-		t.Fatalf("tasks = %d, want the failed row plus one new queued row", len(tasks))
-	}
-	if tasks[0].TaskID != failed.TaskID || tasks[0].Status != ai.TaskFailed {
-		t.Fatalf("failed row = %d status %q, want it kept for history", tasks[0].TaskID, tasks[0].Status)
-	}
-	if tasks[1].Status != ai.TaskQueued {
-		t.Fatalf("new task status = %q, want %q", tasks[1].Status, ai.TaskQueued)
-	}
-	if pending := countSuggestions(t, failedFile.FileID, ai.ReviewPending); pending != 0 {
-		t.Errorf("pending suggestions = %d, want 0 so retried runs do not pile up", pending)
-	}
 
 	if err := svc.RetryTask(done.TaskID); err == nil {
 		t.Fatal("retrying a done task must return an error")

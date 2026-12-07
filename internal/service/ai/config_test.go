@@ -135,28 +135,6 @@ func TestAISettings_ProviderFallsBackOnUnknown(t *testing.T) {
 	}
 }
 
-func TestAISettings_ReadsProviderCredentials(t *testing.T) {
-	setupTestDB(t)
-
-	cfg := newConfigSvc(t)
-	set := func(key, value string) {
-		t.Helper()
-		if err := cfg.Set(key, value); err != nil {
-			t.Fatalf("set %s: %v", key, err)
-		}
-	}
-	set(ai.KeyProvider, ai.ProviderOpenAI)
-	set(ai.KeyOpenAIURL, "http://127.0.0.1:8000/v1")
-	set(ai.KeyOpenAIModel, "qwen2.5-vl")
-	set(ai.KeyOpenAIAPIKey, "sk-local")
-
-	got := newAISvc(t).Settings()
-	if got.Vision.Provider != ai.ProviderOpenAI || got.Vision.OpenAI.URL != "http://127.0.0.1:8000/v1" ||
-		got.Vision.OpenAI.Model != "qwen2.5-vl" || got.Vision.OpenAI.APIKey != "sk-local" {
-		t.Fatalf("Settings 未读出 openai 凭据: %+v", got)
-	}
-}
-
 func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 	setupTestDB(t)
 

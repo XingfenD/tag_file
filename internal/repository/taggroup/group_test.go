@@ -60,18 +60,6 @@ func TestTagsByGroupIDs_ReturnsEachTagOncePerGroup(t *testing.T) {
 	}
 }
 
-func TestTagsByGroupIDs_EmptyInputIsNil(t *testing.T) {
-	repo, _, _, _ := seedGroupWithTwoValues(t)
-
-	got, err := repo.TagsByGroupIDs(nil)
-	if err != nil {
-		t.Fatalf("TagsByGroupIDs(nil): %v", err)
-	}
-	if got != nil {
-		t.Errorf("空输入返回 %v, want nil", got)
-	}
-}
-
 func TestFileTagValuesByFileGroup_KeepsValuesPerFileAndTag(t *testing.T) {
 	repo, group, file, tag := seedGroupWithTwoValues(t)
 

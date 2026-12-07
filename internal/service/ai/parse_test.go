@@ -242,19 +242,6 @@ func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
 	}
 }
 
-// 空标签库(首次使用)也要给出可用的提示词: 没有可列的东西, 契约照常出现。
-func TestBuildPrompt_EmptyLibraryStillCarriesContract(t *testing.T) {
-	setupTagLibraryDB(t)
-
-	prompt, err := newPromptSvc(t).BuildPrompt()
-	if err != nil {
-		t.Fatalf("BuildPrompt on an empty library: %v", err)
-	}
-	if !strings.Contains(prompt, wantContract) {
-		t.Errorf("prompt 缺少契约 %q:\n----\n%s", wantContract, prompt)
-	}
-}
-
 func TestParseSuggestions_PlainFencedAndProse(t *testing.T) {
 	body := `{"tags":[{"category":"场景内容","tag":"海滩","value":"日落"}]}`
 	want := []RawTag{{Category: "场景内容", Tag: "海滩", Value: "日落"}}

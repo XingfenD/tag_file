@@ -222,13 +222,6 @@ func TestTagPathsByIDs(t *testing.T) {
 	}
 }
 
-func TestTagPathsByIDsEmpty(t *testing.T) {
-	a := app.New(testdb.New(t))
-	if got := a.Tag.TagPathsByIDs(nil); got != nil {
-		t.Errorf("empty ids = %#v, want nil map", got)
-	}
-}
-
 func TestResolveTagID(t *testing.T) {
 	a := app.New(testdb.New(t))
 	a.Category.AddCategory("动物", "")

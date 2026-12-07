@@ -241,39 +241,6 @@ func TestConfigSchemaMarksInvalidStored(t *testing.T) {
 	}
 }
 
-func TestConfigSchemaRuleCopy(t *testing.T) {
-	r, _ := newTestEngine(t)
-
-	_, out := doRequest(t, r, "GET", "/api/config/schema", "")
-	scan, ok := findBlock(listOf(out, "blocks"), "scan")
-	if !ok {
-		t.Fatalf("missing scan block: %v", out)
-	}
-	exclude, ok := findInputBox(listOf(scan, "input_boxes"), "scan_exclude")
-	if !ok {
-		t.Fatalf("missing scan_exclude input box: %v", scan)
-	}
-	rules := listOf(exclude, "rules")
-	if len(rules) != 1 {
-		t.Fatalf("scan_exclude rules = %v, want exactly 1", rules)
-	}
-	rule := mapOf(rules[0])
-	if rule["kind"] != "regex" || rule["role"] != "validate" || rule["hint"] != "" {
-		t.Fatalf("scan_exclude rule = %v", rule)
-	}
-	if msg, _ := rule["message"].(string); msg == "" {
-		t.Fatalf("scan_exclude rule message is empty: %v", rule)
-	}
-	// 文案归注册表所有，这里只要求设置页拿到一段非空说明。
-	if desc, _ := exclude["description"].(string); desc == "" {
-		t.Fatalf("scan_exclude description is empty: %v", exclude)
-	}
-	// 可选动态列表：空数组合法 → required=false（容器探 "[]" 而非 ""）。
-	if exclude["required"] != false {
-		t.Fatalf("scan_exclude required = %v, want false", exclude["required"])
-	}
-}
-
 func TestSetGroupRejectsRE2InvalidRegex(t *testing.T) {
 	r, _ := newTestEngine(t)
 

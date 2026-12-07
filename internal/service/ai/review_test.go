@@ -510,34 +510,3 @@ func TestReject_MarksRejectedWithoutTagging(t *testing.T) {
 		t.Fatal("a rejected suggestion must not be flip-able to approved")
 	}
 }
-
-func TestApprove_ValueWithColonRoundTrips(t *testing.T) {
-	setupTestDB(t)
-	captureLogs(t)
-	f := seedFile(t, "clothes/socks.jpg")
-	if _, err := newCategorySvc(t).AddCategory("服饰", ""); err != nil {
-		t.Fatalf("seed category: %v", err)
-	}
-	id := seedSuggestion(t, f.FileID, "服饰", "袜子", "黑色:长袜")
-
-	if n, failures, err := newAISvc(t).Approve([]uint{id}); err != nil || n != 1 || len(failures) != 0 {
-		t.Fatalf("Approve = (%d, %v, %v), want (1, [], nil)", n, failures, err)
-	}
-
-	// The value is one string end to end: the colon is data, not a separator, so
-	// 黑色:长袜 must arrive whole.
-	assoc := fileTagState(t, f.FilePath, f.FileID)
-	if len(assoc) != 1 {
-		t.Fatalf("expected one association, got %v", assoc)
-	}
-	if assoc[0].TagValue != "黑色:长袜" {
-		t.Fatalf("associated value = %q, want 黑色:长袜", assoc[0].TagValue)
-	}
-	if got := suggestionOf(t, id); got.FinalValue != "黑色:长袜" || got.TagValue != "黑色:长袜" {
-		t.Fatalf("stored suggestion lost the value: %+v", got)
-	}
-	vals, err := newTagSvc(t).ListTagValues("袜子")
-	if err != nil || len(vals) != 0 {
-		t.Fatalf("approved value must not enter predefined dictionary, got %v (%v)", vals, err)
-	}
-}

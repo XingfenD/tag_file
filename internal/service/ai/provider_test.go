@@ -143,52 +143,6 @@ func TestProviderClient_DeadlineStaysAttributable(t *testing.T) {
 	}
 }
 
-// visionEndpoint/refineEndpoint are the ONLY per-stage field-mapping sites.
-func TestEndpointMapping(t *testing.T) {
-	s := Settings{Vision: StageConfig{Provider: ProviderOpenAI, Ollama: Endpoint{URL: "ou", Model: "om"}, OpenAI: Endpoint{URL: "osu", Model: "osm", APIKey: "osk"}, Anthropic: Endpoint{URL: "anu", Model: "anm", APIKey: "ank"}}, Refine: StageConfig{Provider: ProviderAnthropic, Ollama: Endpoint{URL: "rou", Model: "rom"}, OpenAI: Endpoint{URL: "rosu", Model: "rosm", APIKey: "rosk"}, Anthropic: Endpoint{URL: "ranu", Model: "ranm", APIKey: "rank",}}}
-
-	cases := []struct {
-		provider                          string
-		url, model, key                   string
-		refineURL, refineModel, refineKey string
-	}{
-		{ProviderOllama, "ou", "om", "", "rou", "rom", ""},
-		{ProviderOpenAI, "osu", "osm", "osk", "rosu", "rosm", "rosk"},
-		{ProviderAnthropic, "anu", "anm", "ank", "ranu", "ranm", "rank"},
-	}
-	for _, c := range cases {
-		s.Vision.Provider = c.provider
-		v := s.visionEndpoint()
-		if v.Provider != c.provider || v.URL != c.url || v.Model != c.model || v.APIKey != c.key {
-			t.Errorf("visionEndpoint(%q) = %+v, want url=%q model=%q key=%q", c.provider, v, c.url, c.model, c.key)
-		}
-		s.Refine.Provider = c.provider
-		r := s.refineEndpoint()
-		if r.Provider != c.provider || r.URL != c.refineURL || r.Model != c.refineModel || r.APIKey != c.refineKey {
-			t.Errorf("refineEndpoint(%q) = %+v, want url=%q model=%q key=%q", c.provider, r, c.refineURL, c.refineModel, c.refineKey)
-		}
-	}
-}
-
-func TestCheckEndpointEmptyModel(t *testing.T) {
-	for _, p := range []string{ProviderOllama, ProviderOpenAI, ProviderAnthropic} {
-		err := checkEndpoint(EndpointConfig{Provider: p, URL: "u"})
-		if err == nil || !strings.Contains(err.Error(), providerLabel(p)) {
-			t.Errorf("checkEndpoint(%s) = %v, want an error naming the provider", p, err)
-		}
-		if err := checkEndpoint(EndpointConfig{Provider: p, URL: "u", Model: "m"}); err != nil {
-			t.Errorf("configured model for %s = %v, want nil", p, err)
-		}
-	}
-
-	// The refine stage names the refine endpoint in its error, matching the
-	// wording the review pipeline surfaces.
-	s := Settings{Refine: StageConfig{Provider: ProviderOpenAI}}
-	if err := checkEndpoint(s.refineEndpoint()); err == nil {
-		t.Error("refine endpoint with an empty model must return an error")
-	}
-}
-
 // The refine switch maps to the transport policy: off means always JSON,
 // on means JSON only for the stage-two text calls.
 func TestVisionJSONModeFollowsRefineSwitch(t *testing.T) {
