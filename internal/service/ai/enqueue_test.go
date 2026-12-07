@@ -94,6 +94,12 @@ func TestIsMediaFile(t *testing.T) {
 		{"b.avi", "video", true},
 		{"b.webm", "video", true},
 		{"b.m4V", "video", true},
+		{"b.ogv", "video", true},
+		// 表内音频扩展名有 MIME，但模型管线只吃 image/video。
+		{"song.mp3", "", false},
+		{"song.flac", "", false},
+		// 表外扩展即便系统 MIME 表认识也不入队，闸门必须跨环境确定。
+		{"anim.gif", "", false},
 		{"c.txt", "", false},
 		{"d", "", false},
 		// A nested path still resolves by its extension.

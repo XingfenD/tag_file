@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.15.1] - 2026-12-07
+
+### Changed / 变更
+
+- `GET /api/ai/media/exts` now serves extensions from the shared `pkg/mediamime` table, so the media list gains `.ogv` alongside the unchanged image/video kinds.
+- `GET /api/ai/media/exts` 改为由 `pkg/mediamime` 共享表供数，媒体清单在原有图片/视频大类下新增 `.ogv`。
+
 ## [6.15.0] - 2026-12-07
 
 ### Changed / 变更
