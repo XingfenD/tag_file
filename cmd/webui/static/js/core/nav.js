@@ -5,8 +5,8 @@
    Ctrl/Cmd+K 由 stores.js 的全局键处理器打开。
    ═══════════════════════════════════════════ */
 
-/* 全站入口清单由 base.html 从 handlers.Pages 注入，路由与标签不在此处复制。 */
-var COMMAND_ITEMS = (typeof window !== 'undefined' && window.TAGFILE_COMMAND_ITEMS) || [];
+/* 导航清单唯一来源是 core/routes.js，base.html 保证本文件在其后加载。 */
+var COMMAND_ITEMS = navCommandItems();
 
 /* 空查询返回全部；否则按标签或提示做大小写不敏感的子串匹配。 */
 function commandMatches(items, query) {
@@ -26,6 +26,16 @@ function navBadgeTitle(pending, running) {
 }
 
 document.addEventListener('alpine:init', function() {
+  /* 侧边栏渲染数据：清单来自 routes.js，高亮 key 按当前路径推导。
+     SPA 内 pushState 只发生在详情工作台子路由之间，归属同为 files，
+     初始化时求值一次与整页刷新语义一致。 */
+  Alpine.data('sidebarNav', function() {
+    return {
+      items: TAGFILE_NAV_ITEMS,
+      activeKey: navActiveForPath(window.location.pathname)
+    };
+  });
+
   /* ── Command palette ── */
   Alpine.store('palette', {
     open: false,
@@ -69,6 +79,12 @@ document.addEventListener('alpine:init', function() {
   Alpine.store('nav', {
     pending: 0,
     running: 0,
+    coreVersion: '',
+    webuiVersion: '',
+    label: function() {
+      if (!this.coreVersion || !this.webuiVersion) return '';
+      return 'core ' + this.coreVersion + ' · webui ' + this.webuiVersion;
+    },
     refresh: async function() {
       try {
         var d = await API.get('/api/stats');
@@ -79,11 +95,23 @@ document.addEventListener('alpine:init', function() {
       } catch (e) {
         console.warn('[nav] 角标刷新失败，下一次继续:', e);
       }
+    },
+    refreshMeta: async function() {
+      try {
+        var d = await API.get('/api/meta');
+        if (d && d.ok && d.meta) {
+          this.coreVersion = d.meta.core_version || '';
+          this.webuiVersion = d.meta.webui_version || '';
+        }
+      } catch (e) {
+        console.warn('[nav] 元信息拉取失败，下一次继续:', e);
+      }
     }
   });
 
   var nav = Alpine.store('nav');
   nav.refresh();
+  nav.refreshMeta();
   subscribeEvents('/api/ai/events', {
     onEvent: function() { nav.refresh(); },
     onFallback: function() { nav.refresh(); },

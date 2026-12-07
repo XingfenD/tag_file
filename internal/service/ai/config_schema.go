@@ -182,7 +182,7 @@ func (set providerFieldSet) inputBoxes() []*configschema.InputBoxDescriptor {
 			Container:   configschema.ContainerSingle,
 			Default:     input.Default,
 			Constraint: configschema.InputBoxConstraintDescriptor{
-				StringConstraint: &configschema.StringConstraintDescriptor{Required: true, Format: configschema.FormatURL},
+				StringConstraint: &configschema.StringConstraintDescriptor{Required: true, Pattern: configschema.PatternURL},
 			},
 		})
 	}

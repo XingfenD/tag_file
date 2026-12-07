@@ -342,14 +342,13 @@ func TestRegistry_IsolatedInstances(t *testing.T) {
 	}
 }
 
-// Host keeps the port, so a port-only authority still has a non-empty Host and
-// must be refused on its empty hostname.
+// PatternURL rejects port-only authorities without a hostname.
 func TestValidateURLRequiresHostname(t *testing.T) {
 	d := configschema.InputBoxDescriptor{
 		ValueType: configschema.ValueString,
 		Container: configschema.ContainerSingle,
 		Constraint: configschema.InputBoxConstraintDescriptor{
-			StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL},
+			StringConstraint: &configschema.StringConstraintDescriptor{Pattern: configschema.PatternURL},
 		},
 	}
 	for _, v := range []string{"http://:8080", "https://:443/path"} {
@@ -360,6 +359,7 @@ func TestValidateURLRequiresHostname(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
+	emailPattern := configschema.StringPattern{Expr: `^[^@\s]+@[^@\s]+\.[^@\s]+$`}
 	cases := []struct {
 		name  string
 		d     configschema.InputBoxDescriptor
@@ -371,15 +371,24 @@ func TestValidate(t *testing.T) {
 			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Required: true}}}, "", false},
 
 		{"url 合法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
-			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL}}}, "http://127.0.0.1:11434", true},
-		{"url 空串非法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
-			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL}}}, "", false},
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Pattern: configschema.PatternURL}}}, "http://127.0.0.1:11434", true},
+		{"url IPv6 合法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Pattern: configschema.PatternURL}}}, "http://[::1]:11434/v1", true},
+		{"url 非必填空串合法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Pattern: configschema.PatternURL}}}, "", true},
+		{"url 必填空串非法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Required: true, Pattern: configschema.PatternURL}}}, "", false},
 		{"url 无 scheme 非法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
-			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL}}}, "127.0.0.1:11434", false},
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Pattern: configschema.PatternURL}}}, "127.0.0.1:11434", false},
 		{"url ftp 非法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
-			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL}}}, "ftp://x/y", false},
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Pattern: configschema.PatternURL}}}, "ftp://x/y", false},
 		{"url 无主机名非法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
-			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatURL}}}, "http://", false},
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Pattern: configschema.PatternURL}}}, "http://", false},
+
+		{"自定义正则合法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Pattern: emailPattern}}}, "a@b.com", true},
+		{"自定义正则非法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Pattern: emailPattern}}}, "not-an-email", false},
 
 		{"int 闭区间收 64", configschema.InputBoxDescriptor{ValueType: configschema.ValueInt, Container: configschema.ContainerSingle,
 			Constraint: configschema.InputBoxConstraintDescriptor{IntConstraint: &configschema.IntConstraintDescriptor{Min: configschema.Ptr(1.0), Max: configschema.Ptr(64.0)}}}, "64", true},
@@ -408,18 +417,18 @@ func TestValidate(t *testing.T) {
 			}}}, "c", false},
 
 		{"动态数组合法正则", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
-			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `["^\\.","^x$"]`, true},
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{ValidRegex: true}}}, `["^\\.","^x$"]`, true},
 		{"动态数组空数组合法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
-			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `[]`, true},
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{ValidRegex: true}}}, `[]`, true},
 		{"动态数组非 JSON 拒", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
-			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `not json`, false},
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{ValidRegex: true}}}, `not json`, false},
 		{"动态数组非数组 JSON 拒", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
-			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `{"a":1}`, false},
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{ValidRegex: true}}}, `{"a":1}`, false},
 		{"动态数组 JSON null 拒", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray}, `null`, false},
 		{"动态数组非法正则项拒", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
-			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `["("]`, false},
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{ValidRegex: true}}}, `["("]`, false},
 		{"动态数组第二项非法正则", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerDynamicArray,
-			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex}}}, `["^x$","("]`, false},
+			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{ValidRegex: true}}}, `["^x$","("]`, false},
 
 		{"secret 任意串合法", configschema.InputBoxDescriptor{ValueType: configschema.ValueString, Container: configschema.ContainerSingle,
 			Constraint: configschema.InputBoxConstraintDescriptor{StringConstraint: &configschema.StringConstraintDescriptor{Secret: true}}}, "sk-xxx", true},

@@ -14,10 +14,10 @@ const (
 	RuleRequired RuleKind = "required"  // 非空
 	RuleInt      RuleKind = "int"       // 整数形态（ValueType 内建）
 	RuleIntRange RuleKind = "int_range" // 显示单位边界 + Shift 换算
-	RuleURL      RuleKind = "url"       // http/https + 主机名
-	RuleRegex    RuleKind = "regex"     // 可编译为正则（项级）
-	RuleOneOf    RuleKind = "oneof"     // 枚举成员（渲染效果：select）
-	RuleSecret   RuleKind = "secret"    // 掩码 + 留空不覆盖（渲染效果：password）
+	RulePattern  RuleKind = "pattern"   // 正则匹配
+	RuleRegex    RuleKind = "regex"     // 取值本身须可编译为正则
+	RuleOneOf    RuleKind = "oneof"     // 枚举成员
+	RuleSecret   RuleKind = "secret"    // 掩码 + 留空不覆盖
 )
 
 // RuleRole 是指令的角色分类：校验或行为。
@@ -28,14 +28,13 @@ const (
 	RoleBehavior RuleRole = "behavior"
 )
 
-// Rule 是一条规则指令，供消费方渲染控件与本地预校验使用。
+// Rule 是一条规则指令，描述校验或行为约束。
 type Rule struct {
 	Kind    RuleKind
 	Role    RuleRole
 	Params  map[string]string
 	Hint    string
 	Message string
-	Widget  string
 }
 
 // RuleSet 是一个输入框分解出的规则集合。
@@ -47,18 +46,17 @@ type ruleDef struct {
 	Role    RuleRole
 	Hint    string
 	Message string
-	Widget  string
 }
 
-// ruleDefs 是原语的文案与渲染元数据单源，schema 契约与服务端 Validate 共用这些文案模板。
+// ruleDefs 是原语的文案与元数据单源，schema 契约与服务端 Validate 共用这些文案模板。
 var ruleDefs = map[RuleKind]ruleDef{
 	RuleRequired: {Role: RoleValidate, Message: "取值不能为空"},
 	RuleInt:      {Role: RoleValidate, Message: "取值必须是整数"},
 	RuleIntRange: {Role: RoleValidate, Message: "取值超出合法范围，应为 {{range}}"},
-	RuleURL:      {Role: RoleValidate, Message: "取值必须是合法的 http 或 https 地址"},
+	RulePattern:  {Role: RoleValidate, Message: "取值格式不正确"},
 	RuleRegex:    {Role: RoleValidate, Message: "不是合法的正则表达式"},
-	RuleOneOf:    {Role: RoleValidate, Message: "取值必须是以下之一: {{candidates}}", Widget: "select"},
-	RuleSecret:   {Role: RoleBehavior, Hint: "已设置，留空不修改", Widget: "password"},
+	RuleOneOf:    {Role: RoleValidate, Message: "取值必须是以下之一: {{candidates}}"},
+	RuleSecret:   {Role: RoleBehavior, Hint: "已设置，留空不修改"},
 }
 
 // RulesOf 把类型化描述符投影为规则集，输出顺序稳定。
@@ -89,10 +87,10 @@ func stringRulesOf(c *StringConstraintDescriptor) []Rule {
 	if c.Required {
 		rules = append(rules, makeRule(RuleRequired, nil))
 	}
-	switch c.Format {
-	case FormatURL:
-		rules = append(rules, makeRule(RuleURL, nil))
-	case FormatRegex:
+	if c.Pattern.Expr != "" {
+		rules = append(rules, patternRule(c.Pattern))
+	}
+	if c.ValidRegex {
 		rules = append(rules, makeRule(RuleRegex, nil))
 	}
 	if c.Secret {
@@ -102,6 +100,24 @@ func stringRulesOf(c *StringConstraintDescriptor) []Rule {
 		rules = append(rules, oneOfRule(c.Options))
 	}
 	return rules
+}
+
+func patternMessage(p StringPattern) string {
+	if p.Message != "" {
+		return p.Message
+	}
+	return ruleDefs[RulePattern].Message
+}
+
+func patternRule(p StringPattern) Rule {
+	def := ruleDefs[RulePattern]
+	return Rule{
+		Kind:    RulePattern,
+		Role:    def.Role,
+		Params:  map[string]string{"pattern": p.Expr},
+		Hint:    def.Hint,
+		Message: patternMessage(p),
+	}
 }
 
 func intRangeParams(c *IntConstraintDescriptor) map[string]string {
@@ -148,7 +164,6 @@ func oneOfRule(options []Option) Rule {
 		Params:  oneOfParams(options),
 		Hint:    def.Hint,
 		Message: strings.ReplaceAll(def.Message, "{{candidates}}", joinOptionValues(options)),
-		Widget:  def.Widget,
 	}
 }
 
@@ -160,7 +175,6 @@ func makeRule(kind RuleKind, params map[string]string) Rule {
 		Params:  params,
 		Hint:    def.Hint,
 		Message: renderMessage(def, params),
-		Widget:  def.Widget,
 	}
 }
 

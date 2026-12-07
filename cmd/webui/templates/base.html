@@ -39,16 +39,17 @@
     <button type="button" id="sidebar-toggle" aria-label="菜单" aria-controls="sidebar-nav">{{template "icon" (dict "Name" "menu")}}</button>
     <aside class="sidebar">
         <div class="sidebar-brand"><span class="brand-text"><img class="brand-logo" src="/static/favicon.svg" alt=""><span class="brand-words">Tag<span>File</span></span></span><button type="button" id="nav-collapse" title="折叠/展开导航" aria-label="折叠导航">{{template "icon" (dict "Name" "chevron-left")}}</button></div>
-        <nav id="sidebar-nav">
-            {{- range .Nav}}
-            <a href="{{.Route}}" title="{{.NavLabel}}" class="{{if eq $.Active .Active}}active{{end}}">
-                {{template "icon" (dict "Name" .NavIcon "Class" "nav-icon")}} <span class="nav-label">{{.NavLabel}}</span>
-                {{- if eq .Active "review"}}
-                <span class="nav-badge" x-data x-show="$store.nav.pending > 0" x-text="$store.nav.pending"
-                      :title="navBadgeTitle($store.nav.pending, $store.nav.running)"></span>
-                {{- end}}
-            </a>
-            {{- end}}
+        <nav id="sidebar-nav" x-data="sidebarNav()">
+            <template x-for="item in items" :key="item.route">
+                <a :href="item.route" :title="item.label" :class="{active: item.active === activeKey}">
+                    <svg class="icon nav-icon" aria-hidden="true"><use :href="'#i-' + item.icon"/></svg>
+                    <span class="nav-label" x-text="item.label"></span>
+                    <template x-if="item.active === 'review'">
+                        <span class="nav-badge" x-show="$store.nav.pending > 0" x-text="$store.nav.pending"
+                              :title="navBadgeTitle($store.nav.pending, $store.nav.running)"></span>
+                    </template>
+                </a>
+            </template>
         </nav>
         <div class="sidebar-footer">
             <div class="theme-toggle">
@@ -57,7 +58,7 @@
                     <span class="theme-toggle-label"><span class="theme-label-light">浅色</span><span class="theme-label-dark">深色</span></span>
                 </button>
             </div>
-            <span class="sidebar-version">core {{.CoreVersion}} &middot; webui {{.WebuiVersion}}</span>
+            <span class="sidebar-version" x-data x-show="$store.nav.label()" x-text="$store.nav.label()"></span>
         </div>
     </aside>
     <div class="sidebar-overlay" aria-hidden="true"></div>
@@ -155,10 +156,7 @@
     <script src="/static/js/core/events.js"></script>
     <script src="/static/js/core/lightbox.js"></script>
     <script src="/static/js/core/stores.js"></script>
-    <script>
-      // 导航清单的唯一来源是 handlers.Pages，命令面板读这里。
-      window.TAGFILE_COMMAND_ITEMS = {{commandItemsJSON .Nav}};
-    </script>
+    <script src="/static/js/core/routes.js"></script>
     <script src="/static/js/core/nav.js"></script>
     <script src="/static/js/core/scrollspy.js"></script>
     <script src="/static/js/core/components.js"></script>
@@ -166,6 +164,7 @@
     <script src="/static/js/core/sidebar.js"></script>
     <script>
       // 窄屏抽屉：开=body.sidebar-open；遮罩 / Esc / 点导航链接三路收起。
+      // 导航链接由 Alpine 渲染，收起走 document 级事件委托。
       (function () {
         function close() { document.body.classList.remove('sidebar-open'); }
         document.getElementById('sidebar-toggle').addEventListener('click', function () {
@@ -173,7 +172,9 @@
         });
         document.querySelector('.sidebar-overlay').addEventListener('click', close);
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
-        document.querySelectorAll('.sidebar nav a').forEach(function (a) { a.addEventListener('click', close); });
+        document.addEventListener('click', function (e) {
+          if (e.target.closest && e.target.closest('.sidebar nav a')) close();
+        });
       })();
     </script>
 </body>

@@ -36,7 +36,7 @@ func newTestEngineWithBlocks(t *testing.T, blocks ...configschema.ConfigBlockDes
 func newEngine(a *app.App) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	NewRouter(a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI).RegisterRoutes(r.Group("/api"))
+	NewRouter(a.Category, a.Tag, a.File, a.Search, a.Config, a.Export, a.AI, "", "").RegisterRoutes(r.Group("/api"))
 	return r
 }
 

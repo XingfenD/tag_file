@@ -16,8 +16,7 @@
     </div>
 
     <div class="config-field-control">
-        {{/* 控件由 f.widget 单一分派：指令渲染效果优先（password/select），
-            结构默认兜底（number/rows/input）。 */}}
+        {{/* 控件由 f.widget 单一分派（password/select/number/rows/input），由前端按 schema 语义推导。 */}}
         <template x-if="f.widget === 'input'">
             <input type="text" x-model="f.value" :disabled="!schemaLoaded" @input="touch(f)">
         </template>

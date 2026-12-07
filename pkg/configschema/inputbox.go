@@ -3,6 +3,7 @@ package configschema
 import (
 	"errors"
 	"fmt"
+	"regexp"
 )
 
 // ValueType 是输入框取值的基本类型；小数用 Int + Shift 定点表示，存储与传输一律整数。
@@ -55,21 +56,25 @@ type IntConstraintDescriptor struct {
 	Shift                      int // 小数位偏移，≥0；0 = 纯整数
 }
 
-// StringFormat 是 string 值的语法格式约束。
-type StringFormat string
+// StringPattern 描述 string 值的正则匹配约束；Expr 需兼容 Go RE2 与 JS RegExp 公共子集。
+type StringPattern struct {
+	Expr    string // 正则表达式；为空表示无正则约束
+	Message string // 可选；为空时回退至 RulePattern 默认文案
+}
 
-const (
-	FormatNone  StringFormat = ""
-	FormatURL   StringFormat = "url"
-	FormatRegex StringFormat = "regex" // 仅 DynamicArray 的项约束可用
-)
+// PatternURL 是常用 http/https 地址的正则预设；校验器仅按 Expr 匹配，不感知预设名称。
+var PatternURL = StringPattern{
+	Expr:    `^[Hh][Tt][Tt][Pp][Ss]?://(\[[^\]]+\]|[^/\s:@?#]+)(:\d+)?([/?#][^\s]*)?$`,
+	Message: "取值必须是合法的 http 或 https 地址",
+}
 
 // StringConstraintDescriptor 是 string 值的约束；Required/Options/Secret 仅 Single 可用。
 type StringConstraintDescriptor struct {
-	Required bool // 空串非法（仅 Single）
-	Format   StringFormat
-	Options  []Option // 非空表示枚举（仅 Single）
-	Secret   bool     // 掩码 + 留空不覆盖（仅 Single）
+	Required   bool          // 空串非法（仅 Single）
+	Pattern    StringPattern // 正则匹配约束；空串跳过，非空由 Required 控制
+	ValidRegex bool          // 取值本身须可编译为正则表达式
+	Options    []Option      // 非空表示枚举（仅 Single）
+	Secret     bool          // 掩码 + 留空不覆盖（仅 Single）
 }
 
 var errConstraintMismatch = errors.New("约束与值类型/容器类型不匹配")
@@ -137,13 +142,13 @@ func validateStringConstraint(c *StringConstraintDescriptor, container Container
 	if c == nil {
 		return nil
 	}
-	switch c.Format {
-	case FormatNone, FormatURL, FormatRegex:
-	default:
-		return fmt.Errorf("未知的字符串格式 '%s'", c.Format)
+	if c.Pattern.Expr == "" && c.Pattern.Message != "" {
+		return errors.New("Pattern 声明了 Message 但 Expr 为空")
 	}
-	if c.Format == FormatRegex && container == ContainerSingle {
-		return errors.New("regex 格式仅 DynamicArray 的项约束可用")
+	if c.Pattern.Expr != "" {
+		if _, err := regexp.Compile(c.Pattern.Expr); err != nil {
+			return fmt.Errorf("Pattern 正则非法: %w", err)
+		}
 	}
 	if container != ContainerSingle && (c.Required || len(c.Options) > 0 || c.Secret) {
 		return errors.New("Required/Options/Secret 仅 Single 可用")

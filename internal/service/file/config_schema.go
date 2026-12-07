@@ -30,7 +30,7 @@ func ConfigBlock() configschema.ConfigBlockDescriptor {
 				Container:   configschema.ContainerDynamicArray,
 				Default:     string(excludeDefault),
 				Constraint: configschema.InputBoxConstraintDescriptor{
-					StringConstraint: &configschema.StringConstraintDescriptor{Format: configschema.FormatRegex},
+					StringConstraint: &configschema.StringConstraintDescriptor{ValidRegex: true},
 				},
 			},
 		},

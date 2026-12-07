@@ -23,7 +23,7 @@ func renderPageContent(t *testing.T, page string) string {
 		t.Fatalf("parse %s: %v", page, err)
 	}
 	var buf bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&buf, "content", map[string]any{"Active": page}); err != nil {
+	if err := tmpl.ExecuteTemplate(&buf, "content", nil); err != nil {
 		t.Fatalf("render %s: %v", page, err)
 	}
 	return buf.String()

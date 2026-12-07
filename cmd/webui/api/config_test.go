@@ -169,14 +169,27 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 		t.Fatalf("ollama_url value = %v, want default", url["value"])
 	}
 
-	// 无参数规则（url）的 params 必须是 {} 而非 null。
-	urlRule, ok := findRule(listOf(url, "rules"), "url")
+	// 无参数规则（required）的 params 必须是 {} 而非 null。
+	reqRule, ok := findRule(listOf(url, "rules"), "required")
 	if !ok {
-		t.Fatalf("ollama_url rules missing url: %v", url["rules"])
+		t.Fatalf("ollama_url rules missing required: %v", url["rules"])
 	}
-	urlParams := mapOf(urlRule["params"])
-	if urlParams == nil || len(urlParams) != 0 {
-		t.Fatalf("url rule params = %#v, want empty object {}", urlRule["params"])
+	reqParams := mapOf(reqRule["params"])
+	if reqParams == nil || len(reqParams) != 0 {
+		t.Fatalf("required rule params = %#v, want empty object {}", reqRule["params"])
+	}
+
+	// 格式约束以通用 pattern 规则下发，params.pattern 携带正则字符串。
+	patRule, ok := findRule(listOf(url, "rules"), "pattern")
+	if !ok {
+		t.Fatalf("ollama_url rules missing pattern: %v", url["rules"])
+	}
+	patParams := mapOf(patRule["params"])
+	if pat, _ := patParams["pattern"].(string); pat == "" {
+		t.Fatalf("pattern rule params = %#v, want non-empty pattern", patRule["params"])
+	}
+	if msg, _ := patRule["message"].(string); msg == "" {
+		t.Fatalf("pattern rule message is empty: %v", patRule)
 	}
 
 	// int_range 规则携带定点偏移与显示单位边界：shift=1、min_exclusive=true。
@@ -320,13 +333,13 @@ func TestListConfigMasksSecret(t *testing.T) {
 		t.Fatalf("schema has_value = %v, want true", f["has_value"])
 	}
 
-	// secret 描述符投影含 kind=secret、widget=password、hint「已设置，留空不修改」。
+	// secret 描述符投影为 behavior 规则，带非空占位提示。
 	secretRule, ok := findRule(listOf(f, "rules"), "secret")
 	if !ok {
 		t.Fatalf("secret input box rules missing secret: %v", f["rules"])
 	}
-	if secretRule["role"] != "behavior" || secretRule["widget"] != "password" {
-		t.Fatalf("secret rule role/widget = %v/%v, want behavior/password", secretRule["role"], secretRule["widget"])
+	if secretRule["role"] != "behavior" || secretRule["hint"] == "" {
+		t.Fatalf("secret rule role/hint = %v/%v, want behavior + non-empty hint", secretRule["role"], secretRule["hint"])
 	}
 }
 
@@ -387,8 +400,8 @@ func TestConfigSchemaMasksSecretDefault(t *testing.T) {
 	if !ok {
 		t.Fatalf("secret input box rules missing secret: %v", f["rules"])
 	}
-	if secretRule["role"] != "behavior" || secretRule["widget"] != "password" {
-		t.Fatalf("secret rule role/widget = %v/%v, want behavior/password", secretRule["role"], secretRule["widget"])
+	if secretRule["role"] != "behavior" || secretRule["hint"] == "" {
+		t.Fatalf("secret rule role/hint = %v/%v, want behavior + non-empty hint", secretRule["role"], secretRule["hint"])
 	}
 }
 
