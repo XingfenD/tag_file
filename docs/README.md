@@ -144,7 +144,6 @@ tagfile help
     done     Mark a file's tagging state
     info     View file details
     tags     List a file's tags
-    exists   Check whether a file is registered
     diff     Compare a directory against the index
     group    Manage tag groups (add/remove/list/tag/untag)
     search   Search files by name

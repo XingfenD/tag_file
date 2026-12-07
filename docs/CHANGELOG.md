@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.9] - 2026-12-07
+
+### Removed / 移除
+
+- `tagfile file exists`: its exit-code-as-answer contract was the only reason the CLI layer still needed `os.Exit`; the command and its now-unused `file.Service.IsIndexed` are gone (`info`/`diff` cover the same questions), READMEs updated.
+- 删除 `tagfile file exists`：其「退出码作答」契约本是命令层残留 `os.Exit` 的唯一理由，命令与其唯一消费者 `file.Service.IsIndexed` 一并移除（同一问题由 `info`/`diff` 覆盖），README 同步。
+
 ## [1.7.8] - 2026-12-07
 
 ### Changed / 变更

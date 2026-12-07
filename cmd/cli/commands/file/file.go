@@ -215,25 +215,6 @@ func NewCmd(a *app.App) *cobra.Command {
 		},
 	}
 
-	fileExistsCmd := &cobra.Command{
-		Use:   "exists <文件路径>",
-		Short: "判断文件是否已索引",
-		Long:  `检查指定文件是否已在数据库中注册。`,
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			indexed, err := a.File.IsIndexed(args[0])
-			if err != nil {
-				return err
-			}
-			if !indexed {
-				fmt.Printf("未索引: %s\n", args[0])
-				os.Exit(1)
-			}
-			fmt.Printf("已索引: %s\n", args[0])
-			return nil
-		},
-	}
-
 	fileDiffCmd := &cobra.Command{
 		Use:   "diff [目录]",
 		Short: "列出未索引的文件",
@@ -408,7 +389,6 @@ func NewCmd(a *app.App) *cobra.Command {
 
 	fileCmd.AddCommand(fileScanCmd)
 	fileCmd.AddCommand(fileDiffCmd)
-	fileCmd.AddCommand(fileExistsCmd)
 	fileCmd.AddCommand(fileImportCmd)
 	fileCmd.AddCommand(fileListCmd)
 	fileCmd.AddCommand(fileTagCmd)

@@ -83,7 +83,7 @@ spec._seq = seq;
 ### 3.2 Go 侧
 
 - ~~**三个 ID 解析器，三种行为**：`api.go:193 parseIDQuery`（逗号列表，遇坏值 400）、`file_detail.go:101 parseIDList`（逗号列表，静默跳过坏值 + 截断 500）、`ai.go:466 parseIDSlice`（可重复表单数组，遇坏值 400）~~ ✅ 已修复（webui 6.16.4）：解析循环收敛为单一 `parseIDs` 内核，「GET 逗号单值 / POST 重复表单键」写在 `api.go` 注释里；「拒绝整单（结果短于输入即拒）vs 静默丢弃」是提示与指令的语义差，保留为调用点的显式选择而非缺陷
-- ~~**CLI 错误样板 ×16**：`fmt.Fprintln(os.Stderr, "错误:", err); os.Exit(1)` 散布在 `tag.go`(9)、`config.go`(4)、`category.go`(3)~~ ✅ 已修复（core 1.7.6）：三个文件改 `RunE` 返回错误，`错误:` 前缀只留在 `cmd/cli/main.go` 的中央出口；`file exists` 以退出码作答的裸 `os.Exit(1)` 是有意的 Unix 语义，保留
+- ~~**CLI 错误样板 ×16**：`fmt.Fprintln(os.Stderr, "错误:", err); os.Exit(1)` 散布在 `tag.go`(9)、`config.go`(4)、`category.go`(3)~~ ✅ 已修复（core 1.7.6）：三个文件改 `RunE` 返回错误，`错误:` 前缀只留在 `cmd/cli/main.go` 的中央出口；`file exists` 的 `os.Exit(1)` 当时作为有意 Unix 语义保留，后随命令整体删除（core 1.7.9）
 - **「resolve 文件→标签→区分 NotFound」8 行块 ×4**：`service/file/tag.go:29-49,97-120`、`service/file/group.go:132-138,168-174`
 - **「按名查标签 + 未命中」×4**：`service/tag/service.go:339-400`、`service/tag/resolve.go:21`
 - **「GROUP BY file_id → 删行 → `MAX(tag_cnt-n,0)` 递减」×2**：`repository/tag/mutation.go:139-173`、`repository/taggroup/group.go:27-52`
@@ -106,7 +106,7 @@ spec._seq = seq;
 - **`internal/repository/search/repo.go:98-185` `buildLeaf`**：88 行、5 层嵌套 switch；`size` 与 `date` 两个分支结构完全相同，只差列名和值。应抽 `comparisonOps` 表 + `map[string]func` 分派
 - **`internal/service/tag/service.go:153-257` `UpdateTag`**：105 行，用 nil 指针当控制流（`newParentTagName` 在 174、180 行被置 nil 表示「已处理」，183 行再判一次），外加三个 `*Changed` 布尔门控最终写入
 - **`cmd/cli/commands/file/file.go:16` `NewCmd`**：430 行，所有子命令内联
-- **CLI 三套错误约定并存**：`file` / `search` / `export` 用 `RunE` + `return err`；`tag` / `category` / `config` 用 `Run` + `os.Exit(1)`（绕过 `main.go:50-53` 已有的 `Execute()` 错误路径，且不可测、跳过 defer 清理）；`file.go:239` 甚至在 `RunE` 内部再 `os.Exit(1)`
+- ~~**CLI 三套错误约定并存**：`file` / `search` / `export` 用 `RunE` + `return err`；`tag` / `category` / `config` 用 `Run` + `os.Exit(1)`（绕过 `main.go:50-53` 已有的 `Execute()` 错误路径，且不可测、跳过 defer 清理）；`file.go:239` 甚至在 `RunE` 内部再 `os.Exit(1)`~~ ✅ 已修复（core 1.7.6/1.7.9）：tag/category/config 改 `RunE`，错误前缀收进 main 中央出口；`file exists` 连同其命令层 `os.Exit` 一并删除（`IsIndexed` 随之移除）
 - **`pkg/configschema/rules.go` + `internal/service/config/service.go:299-326`**：`oneOfParams` 把选项 JSON 编码进 `Rule.Params`，`ruleSetRequired` 再 `json.Unmarshal` 回来判断 required——用序列化往返当真相源。应直接从 `*d.Constraint.StringConstraint` 算
 - **`cmd/webui/api/file_tree.go:69-114`**：目录树的 `file_count` / `done_count` / `tag_cnt` 上卷在 HTTP 层算，`file.TreeNode` 没有这些字段，第二个入口必须重写一遍
 - **`cmd/webui/api/tag.go:27-135`**：108 行 handler 里做了视图分派、id→name 桥接（因为 `ListTagTree` 按名、`ListTagsByCategoryID` 按 id），还打了 `:117-120` 的补丁绕过 `listTags` 未 Preload
@@ -194,6 +194,6 @@ for _, want := range []string{"3", "模型不可达"}
 3. **修弱断言**：~~`service_test.go:282`、`worker_test.go:710,740,781` 的裸数字 `Contains`~~ ✅；`maintain_test.go:189` 的同义反复 `want`
 4. **补 `internal/service/export` 测试**——SQL 转义零覆盖
 5. **加跨语言契约测试**：~~`CONDITION_TYPES` vs `validOpsByType`、`STATUS_META` vs `status.go`~~ ✅ 已改为服务端 schema 下发（见 3.1）
-6. **统一 CLI 错误约定**：全改 `RunE`，删掉 16 处 `os.Exit(1)`
+6. **统一 CLI 错误约定**：~~全改 `RunE`，删掉 16 处 `os.Exit(1)`~~ ✅（core 1.7.6/1.7.9）
 7. **前端**：`sortable.min.js` 按页下沉；`SEARCH_SPEC` 移进 `Alpine.data` 工厂；~~`home/main.js:88` 改走 `API`~~ ✅
 8. **修 README**（两份）+ `Dockerfile.demo` 注释 ✅

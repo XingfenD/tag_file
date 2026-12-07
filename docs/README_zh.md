@@ -103,7 +103,7 @@ tagfile config unset mykey
 | `category {add,remove,list}` | 管理分类项 |
 | `tag {add,remove,update,list}` | 管理标签（`add --parent` 创建子标签） |
 | `tag value {add,remove,list}` | 管理标签的预定义值 |
-| `file {scan,import,list,tag,untag,done,info,tags,exists,diff,search}` | 文件管理 |
+| `file {scan,import,list,tag,untag,done,info,tags,diff,search}` | 文件管理 |
 | `file group {add,remove,list,tag,untag}` | 管理标签组 |
 | `search tag <标签> --and/--or/--not` | 标签搜索 |
 | `search query [文件]` | 结构化 JSON 查询搜索 |

@@ -33,15 +33,6 @@ func (s *Service) ListFiles(offset, limit int) ([]model.File, int64, error) {
 	return list, total, nil
 }
 
-func (s *Service) IsIndexed(path string) (bool, error) {
-	file, err := s.fileRepo.Find().ByPath(path).Exec()
-	if err != nil {
-		log.Printf("[file] IsIndexed: %v", err)
-		return false, fmt.Errorf("查询文件失败: %w", err)
-	}
-	return file != nil, nil
-}
-
 func (s *Service) GetFileInfo(path string) (*model.File, []model.Tag, map[uint][]string, error) {
 	file, err := s.mustFile(path)
 	if err != nil {
