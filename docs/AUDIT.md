@@ -76,12 +76,9 @@ CLI 随后打印「无标签」，与真的未打标完全一样。
 
 ## 三、重复逻辑
 
-### 3.1 跨语言契约重复，且无任何测试守护（最危险）
+### 3.1 跨语言契约重复，且无任何测试守护（最危险） — ✅ 已修复（core 1.7 / webui 6.16）
 
-- `cmd/webui/static/js/pages/search/main.js:21-28` `CONDITION_TYPES` 与 `internal/service/search/query.go:45-53` `validOpsByType`：6 个 type × 完全相同的 op 集合，JS / Go 各写一份。服务端加一个 op，前端查询构建器会静默无法发出。
-- `cmd/webui/static/js/core/ai.js:7-16` `STATUS_META` / `AI_STATUS_KEYS` 镜像 `internal/service/ai/status.go:16-27`。
-
-建议由 `/api/search/schema` 下发，或加一个 Go 测试解析 JS 文件做比对。
+~~`CONDITION_TYPES` 与 `validOpsByType`、`STATUS_META` / `AI_STATUS_KEYS` 与 `status.go` 各写一份。~~ 现由 `/api/search/schema` 与 `/api/ai/schema` 下发合法值与顺序（服务端单源：`search.Schema()`、`ai.TaskStatuses()/AIStatuses()/RefineStatuses()`），前端只保留 key → 中文文案映射，未知 key 显示原文、未知状态不出徽章。
 
 > `rejected` 未出现在 `STATUS_META` **不是** bug：`FileStatuses`（`status.go:35-73`）只可能产出 `running` / `failed` / `pending` / `approved`。前端是对的。
 
@@ -198,7 +195,7 @@ for _, want := range []string{"3", "模型不可达"}
 2. **删死代码**：`SearchOperation`（34 行）、`leaf`、`--or` 空标志、`file search`、三个未用 GORM 关联字段
 3. **修弱断言**：`service_test.go:282`、`worker_test.go:710,740,781` 的裸数字 `Contains`；`maintain_test.go:189` 的同义反复 `want`
 4. **补 `internal/service/export` 测试**——SQL 转义零覆盖
-5. **加跨语言契约测试**：`CONDITION_TYPES` vs `validOpsByType`、`STATUS_META` vs `status.go`
+5. **加跨语言契约测试**：~~`CONDITION_TYPES` vs `validOpsByType`、`STATUS_META` vs `status.go`~~ ✅ 已改为服务端 schema 下发（见 3.1）
 6. **统一 CLI 错误约定**：全改 `RunE`，删掉 16 处 `os.Exit(1)`
 7. **前端**：`sortable.min.js` 按页下沉；`SEARCH_SPEC` 移进 `Alpine.data` 工厂；`home/main.js:88` 改走 `API`
 8. **修 README**（两份）+ `Dockerfile.demo` 注释
