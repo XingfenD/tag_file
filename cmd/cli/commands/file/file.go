@@ -176,16 +176,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			}
 			if len(tags) > 0 {
 				fmt.Println("标签:")
-				for _, t := range tags {
-					vals := valMap[t.TagID]
-					if len(vals) > 0 {
-						for _, v := range vals {
-							fmt.Printf("  [%s] %s:%s\n", t.Category.CategoryName, t.TagName, v)
-						}
-					} else {
-						fmt.Printf("  [%s] %s\n", t.Category.CategoryName, t.TagName)
-					}
-				}
+				util.PrintTagLines(tags, valMap)
 			} else {
 				fmt.Println("标签:     无")
 			}
@@ -397,16 +388,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			}
 			for _, r := range results {
 				fmt.Printf("%s (%s)\n", r.File.FilePath, util.FormatSize(r.File.FileSize))
-				for _, t := range r.Tags {
-					vals := r.ValMap[t.TagID]
-					if len(vals) > 0 {
-						for _, v := range vals {
-							fmt.Printf("  [%s] %s:%s\n", t.Category.CategoryName, t.TagName, v)
-						}
-					} else {
-						fmt.Printf("  [%s] %s\n", t.Category.CategoryName, t.TagName)
-					}
-				}
+				util.PrintTagLines(r.Tags, r.ValMap)
 			}
 			return nil
 		},

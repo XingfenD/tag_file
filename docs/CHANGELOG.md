@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.7] - 2026-12-07
+
+### Changed / 变更
+
+- The four CLI tag-printing loops collapse into `util.PrintTagLines`, and `search by-tag`/`query` now print applied tag values like `file info`/`file search` already did.
+- CLI 四处标签打印循环收敛为 `util.PrintTagLines`，`search by-tag`/`query` 与 `file info`/`file search` 一致地输出标签值。
+
 ## [1.7.6] - 2026-12-07
 
 ### Changed / 变更

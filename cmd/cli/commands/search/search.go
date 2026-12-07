@@ -94,9 +94,7 @@ func NewCmd(a *app.App) *cobra.Command {
 
 			for _, r := range results {
 				fmt.Printf("\n%s  (%s)\n", r.File.FilePath, util.FormatSize(r.File.FileSize))
-				for _, t := range r.Tags {
-					fmt.Printf("  [%s] %s\n", t.Category.CategoryName, t.TagName)
-				}
+				util.PrintTagLines(r.Tags, r.ValMap)
 			}
 			return nil
 		},
@@ -148,9 +146,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			fmt.Printf("找到 %d 个文件:\n", len(results))
 			for _, r := range results {
 				fmt.Printf("\n%s  (%s)\n", r.File.FilePath, util.FormatSize(r.File.FileSize))
-				for _, t := range r.Tags {
-					fmt.Printf("  [%s] %s\n", t.Category.CategoryName, t.TagName)
-				}
+				util.PrintTagLines(r.Tags, r.ValMap)
 			}
 			return nil
 		},
