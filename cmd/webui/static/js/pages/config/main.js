@@ -22,10 +22,9 @@ var ruleCheckers = {
     }
     return true;
   },
-  url:          function (v, p) {
-    if (v === '') return false;
-    if (!/^https?:\/\//i.test(v)) return false;
-    return /^https?:\/\/[^/\s]+/i.test(v);
+  pattern:      function (v, p) {
+    if (v === '' || !p.pattern) return true;
+    try { return new RegExp(p.pattern).test(v); } catch (e) { return true; }
   },
   regex:        function (v, p) {
     try { new RegExp(v); return true; } catch (e) { return false; }

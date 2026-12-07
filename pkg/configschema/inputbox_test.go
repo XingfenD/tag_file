@@ -42,20 +42,35 @@ func TestValidateDescriptor(t *testing.T) {
 			Container:  ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{IntConstraint: &IntConstraintDescriptor{Min: Ptr(1.0), Max: Ptr(1.0)}},
 		}, true},
-		{"未知字符串格式", InputBoxDescriptor{
+		{"Pattern 正则非法", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerSingle,
-			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Format: "yaml"}},
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Pattern: StringPattern{Expr: "("}}},
 		}, false},
-		{"Single 配 Format regex", InputBoxDescriptor{
+		{"Pattern 仅有 Message 无 Expr", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerSingle,
-			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Format: FormatRegex}},
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Pattern: StringPattern{Message: "格式错误"}}},
 		}, false},
-		{"DynamicArray 配 Format regex", InputBoxDescriptor{
+		{"Single 配 Pattern", InputBoxDescriptor{
+			ValueType:  ValueString,
+			Container:  ContainerSingle,
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Pattern: PatternURL}},
+		}, true},
+		{"DynamicArray 配 Pattern", InputBoxDescriptor{
 			ValueType:  ValueString,
 			Container:  ContainerDynamicArray,
-			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Format: FormatRegex}},
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Pattern: StringPattern{Expr: `^[a-z]+$`}}},
+		}, true},
+		{"Single 配 ValidRegex", InputBoxDescriptor{
+			ValueType:  ValueString,
+			Container:  ContainerSingle,
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{ValidRegex: true}},
+		}, true},
+		{"DynamicArray 配 ValidRegex", InputBoxDescriptor{
+			ValueType:  ValueString,
+			Container:  ContainerDynamicArray,
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{ValidRegex: true}},
 		}, true},
 		{"DynamicArray 配 Required", InputBoxDescriptor{
 			ValueType:  ValueString,

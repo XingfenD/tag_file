@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -85,12 +84,16 @@ func validateStringValue(c *StringConstraintDescriptor, value string) error {
 	if c.Required && value == "" {
 		return errors.New(ruleDefs[RuleRequired].Message)
 	}
-	switch c.Format {
-	case FormatURL:
-		if err := validateURL(value); err != nil {
-			return err
+	if c.Pattern.Expr != "" && value != "" {
+		matched, err := regexp.MatchString(c.Pattern.Expr, value)
+		if err != nil {
+			return fmt.Errorf("正则约束非法: %w", err)
 		}
-	case FormatRegex:
+		if !matched {
+			return errors.New(patternMessage(c.Pattern))
+		}
+	}
+	if c.ValidRegex {
 		if _, err := regexp.Compile(value); err != nil {
 			return errors.New(ruleDefs[RuleRegex].Message)
 		}
@@ -102,25 +105,6 @@ func validateStringValue(c *StringConstraintDescriptor, value string) error {
 			}
 		}
 		return errors.New(strings.ReplaceAll(ruleDefs[RuleOneOf].Message, "{{candidates}}", joinOptionValues(c.Options)))
-	}
-	return nil
-}
-
-func validateURL(v string) error {
-	if v == "" {
-		return errors.New("取值必须是 http 或 https 地址，不能为空")
-	}
-	u, err := url.Parse(v)
-	if err != nil {
-		return errors.New(ruleDefs[RuleURL].Message)
-	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return errors.New("取值必须以 http:// 或 https:// 开头")
-	}
-	// Host keeps the port, so "http://:8080" passes a Host check; only
-	// Hostname tells an empty host apart.
-	if u.Hostname() == "" {
-		return errors.New("取值必须包含主机名")
 	}
 	return nil
 }

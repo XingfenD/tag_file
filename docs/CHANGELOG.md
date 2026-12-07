@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.6.0] - 2026-12-07
+
+### Changed / 变更
+
+- configschema replaces the `StringFormat` enum and `RuleURL` with generic regex matching (`StringPattern`, `PatternURL` preset, `RulePattern`) plus a separate `ValidRegex` check for regex-valued fields, leaving empty-string enforcement to `Required`.
+- configschema 移除 `StringFormat` 枚举与 `RuleURL`，改用通用正则匹配（`StringPattern`、`PatternURL` 预设、`RulePattern`）并独立 `ValidRegex` 校验正则类型字段，空串判定统一交由 `Required` 控制。
+
 ## [1.5.0] - 2026-12-07
 
 ### Changed / 变更

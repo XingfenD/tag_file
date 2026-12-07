@@ -48,16 +48,44 @@ func TestRulesOfDecomposition(t *testing.T) {
 		}
 	})
 
-	t.Run("String 单值 Required 加 url", func(t *testing.T) {
+	t.Run("String 单值 Required 加 Pattern", func(t *testing.T) {
 		rs := RulesOf(InputBoxDescriptor{
 			ValueType: ValueString,
 			Container: ContainerSingle,
 			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{
-				Required: true, Format: FormatURL,
+				Required: true, Pattern: PatternURL,
 			}},
 		})
-		if got := kindsOf(rs.Rules); !reflect.DeepEqual(got, []string{"required", "url"}) {
-			t.Fatalf("Rules 应为 [required url]，实际为 %v", got)
+		if got := kindsOf(rs.Rules); !reflect.DeepEqual(got, []string{"required", "pattern"}) {
+			t.Fatalf("Rules 应为 [required pattern]，实际为 %v", got)
+		}
+		r := findRule(t, rs.Rules, RulePattern)
+		if r.Params["pattern"] != PatternURL.Expr {
+			t.Fatalf("pattern 参数应为 %q，实际为 %q", PatternURL.Expr, r.Params["pattern"])
+		}
+		if r.Message != PatternURL.Message {
+			t.Fatalf("pattern 文案应为 %q，实际为 %q", PatternURL.Message, r.Message)
+		}
+	})
+
+	t.Run("String 自定义 Pattern 无 Message 使用默认文案", func(t *testing.T) {
+		expr := `^[^@\s]+@[^@\s]+\.[^@\s]+$`
+		rs := RulesOf(InputBoxDescriptor{
+			ValueType: ValueString,
+			Container: ContainerSingle,
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{
+				Pattern: StringPattern{Expr: expr},
+			}},
+		})
+		if got := kindsOf(rs.Rules); !reflect.DeepEqual(got, []string{"pattern"}) {
+			t.Fatalf("Rules 应为 [pattern]，实际为 %v", got)
+		}
+		r := findRule(t, rs.Rules, RulePattern)
+		if r.Params["pattern"] != expr {
+			t.Fatalf("pattern 参数应为 %q，实际为 %q", expr, r.Params["pattern"])
+		}
+		if r.Message == "" {
+			t.Fatalf("pattern 默认文案不能为空")
 		}
 	})
 
@@ -110,7 +138,7 @@ func TestRulesOfDecomposition(t *testing.T) {
 			ValueType: ValueString,
 			Container: ContainerDynamicArray,
 			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{
-				Format: FormatRegex,
+				ValidRegex: true,
 			}},
 		})
 		if got := kindsOf(rs.Rules); !reflect.DeepEqual(got, []string{"regex"}) {

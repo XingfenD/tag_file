@@ -14,8 +14,8 @@ const (
 	RuleRequired RuleKind = "required"  // 非空
 	RuleInt      RuleKind = "int"       // 整数形态（ValueType 内建）
 	RuleIntRange RuleKind = "int_range" // 显示单位边界 + Shift 换算
-	RuleURL      RuleKind = "url"       // http/https + 主机名
-	RuleRegex    RuleKind = "regex"     // 可编译为正则（项级）
+	RulePattern  RuleKind = "pattern"   // 正则匹配
+	RuleRegex    RuleKind = "regex"     // 取值本身须可编译为正则
 	RuleOneOf    RuleKind = "oneof"     // 枚举成员（渲染效果：select）
 	RuleSecret   RuleKind = "secret"    // 掩码 + 留空不覆盖（渲染效果：password）
 )
@@ -55,7 +55,7 @@ var ruleDefs = map[RuleKind]ruleDef{
 	RuleRequired: {Role: RoleValidate, Message: "取值不能为空"},
 	RuleInt:      {Role: RoleValidate, Message: "取值必须是整数"},
 	RuleIntRange: {Role: RoleValidate, Message: "取值超出合法范围，应为 {{range}}"},
-	RuleURL:      {Role: RoleValidate, Message: "取值必须是合法的 http 或 https 地址"},
+	RulePattern:  {Role: RoleValidate, Message: "取值格式不正确"},
 	RuleRegex:    {Role: RoleValidate, Message: "不是合法的正则表达式"},
 	RuleOneOf:    {Role: RoleValidate, Message: "取值必须是以下之一: {{candidates}}", Widget: "select"},
 	RuleSecret:   {Role: RoleBehavior, Hint: "已设置，留空不修改", Widget: "password"},
@@ -89,10 +89,10 @@ func stringRulesOf(c *StringConstraintDescriptor) []Rule {
 	if c.Required {
 		rules = append(rules, makeRule(RuleRequired, nil))
 	}
-	switch c.Format {
-	case FormatURL:
-		rules = append(rules, makeRule(RuleURL, nil))
-	case FormatRegex:
+	if c.Pattern.Expr != "" {
+		rules = append(rules, patternRule(c.Pattern))
+	}
+	if c.ValidRegex {
 		rules = append(rules, makeRule(RuleRegex, nil))
 	}
 	if c.Secret {
@@ -102,6 +102,25 @@ func stringRulesOf(c *StringConstraintDescriptor) []Rule {
 		rules = append(rules, oneOfRule(c.Options))
 	}
 	return rules
+}
+
+func patternMessage(p StringPattern) string {
+	if p.Message != "" {
+		return p.Message
+	}
+	return ruleDefs[RulePattern].Message
+}
+
+func patternRule(p StringPattern) Rule {
+	def := ruleDefs[RulePattern]
+	return Rule{
+		Kind:    RulePattern,
+		Role:    def.Role,
+		Params:  map[string]string{"pattern": p.Expr},
+		Hint:    def.Hint,
+		Message: patternMessage(p),
+		Widget:  def.Widget,
+	}
 }
 
 func intRangeParams(c *IntConstraintDescriptor) map[string]string {

@@ -111,3 +111,30 @@ test('dynamic array rows use the shared rules for local validation', () => {
   assert.match(message, /1/, 'error must name the offending row');
   assert.equal(m.rowInvalid(f, 1), false);
 });
+
+test('pattern rule validates arbitrary regex and leaves emptiness to required', () => {
+  const m = mount();
+  const pat = {
+    kind: 'pattern', role: 'validate',
+    params: { pattern: '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$' },
+    message: 'invalid email',
+  };
+  const optional = m.buildField({
+    key: 'contact', label: '', description: '', value_type: 'String',
+    container: 'Single', default: '', unit: '', show_if: null,
+    rules: [pat], value: '', has_value: false, invalid: false, invalid_reason: '', required: false,
+  });
+  assert.equal(m.fieldError(optional), '');
+  optional.value = 'not-an-email';
+  assert.equal(m.fieldError(optional), 'invalid email');
+  optional.value = 'a@b.com';
+  assert.equal(m.fieldError(optional), '');
+
+  const required = m.buildField({
+    key: 'contact_req', label: '', description: '', value_type: 'String',
+    container: 'Single', default: '', unit: '', show_if: null,
+    rules: [{ kind: 'required', role: 'validate', params: {}, message: 'empty' }, pat],
+    value: '', has_value: false, invalid: false, invalid_reason: '', required: true,
+  });
+  assert.equal(m.fieldError(required), 'empty');
+});

@@ -2,40 +2,15 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
-## [6.14.5] - 2026-12-07
+## [6.15.0] - 2026-12-07
 
 ### Changed / 变更
 
-- fileDetailPage() takes no arguments and derives recommend mode solely from location.pathname; nav.js consumes routes.js directly without load-order guards, and the JS tests mount pages via stubbed window.location.
-- fileDetailPage() 取消全部入参，推荐模式只由 location.pathname 判定；nav.js 直接引用 routes.js 清单、去掉加载顺序守卫；JS 测试改用 window.location 桩驱动页面模式。
+- Go page templates now render with zero backend data: sidebar version metadata comes from `GET /api/meta`, navigation and the command palette render from `core/routes.js` (gated against `handlers.Pages` by `fe-check`), `handlers.Render` takes no data, and `fileDetailPage()` derives recommend mode from `location.pathname`.
+- Go 页面模板改为零后端数据渲染：侧边栏版本由 `GET /api/meta` 获取，导航与命令面板由前端 `core/routes.js` 渲染（并由 `fe-check` 校验与 `handlers.Pages` 一致），`handlers.Render` 移除数据入参，`fileDetailPage()` 按 `location.pathname` 判定推荐模式。
 
-## [6.14.4] - 2026-12-07
-
-### Changed / 变更
-
-- Review follow-up: routes.js palette tests derive their query from item data instead of hardcoded Chinese copy, and fe-check now gates every nav route in routes.js against the handlers.Pages registry.
-- 评审收尾：routes.js 命令面板测试改用条目自身数据派生查询词、不再钉死中文文案；fe-check 新增 routes.js 导航路由必须在 handlers.Pages 注册的一致性闸门。
-
-## [6.14.3] - 2026-12-07
-
-### Changed / 变更
-
-- Page templates render with zero backend data: handlers.Render takes no data argument and PageDef keeps only Name/Route, while fileDetailPage() detects recommend mode from location.pathname; AGENTS.md records the new pages invariant.
-- 模板渲染彻底零后端数据：handlers.Render 不再接收数据、PageDef 仅剩 Name/Route，fileDetailPage() 按 location.pathname 自行判定推荐模式；AGENTS.md 同步更新 WebUI pages 不变量。
-
-## [6.14.2] - 2026-12-07
-
-### Changed / 变更
-
-- Sidebar navigation, active highlighting, and the command palette are rendered by core/routes.js in the browser; handlers.Pages keeps only template-and-route mapping, and base.html no longer receives Nav or any window-injected globals.
-- 侧边栏导航、高亮与命令面板改由前端 core/routes.js 渲染；handlers.Pages 仅保留路由→模板映射，base.html 不再接收 Nav 或任何 window 注入的全局变量。
-
-## [6.14.1] - 2026-12-07
-
-### Changed / 变更
-
-- The sidebar version string now comes from GET /api/meta fetched by the nav store at boot instead of being injected into base.html by the Go renderer.
-- 侧边栏版本号改由 nav store 启动时 GET /api/meta 拉取渲染，Go 渲染层不再向模板注入版本数据。
+- The config page replaces the dedicated `url` rule checker with a generic `pattern` regex checker driven by schema rule parameters.
+- 配置页移除专用的 `url` 校验器，改由通用 `pattern` 校验器按 schema 下发的正则参数执行本地预检。
 
 ## [6.14.0] - 2026-12-07
 
