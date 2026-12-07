@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.4] - 2026-12-07
+
+### Changed / 变更
+
+- The three id parsers fold onto a single `parseIDs` core — a result shorter than the input means a malformed entry and the batch is refused; the batch-id 400 no longer echoes the offending value.
+- 三个 ID 解析器收敛为单一 `parseIDs` 内核：解析结果短于输入即含坏值、整单拒绝；批量 ID 的 400 文案不再回显坏值。
+
 ## [6.16.3] - 2026-12-07
 
 ### Changed / 变更

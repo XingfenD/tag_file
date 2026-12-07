@@ -2,7 +2,6 @@ package api
 
 import (
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -460,23 +459,18 @@ func (rt *Router) HandleRejectAISuggestions(c *gin.Context) {
 // Helpers
 // ---------------------------------------------------------------------------
 
-// parseIDSlice reads a repeatable id field. A value that never was an id has
-// no `failures` entry to report, so the whole request is refused with the
-// standard 400 shape; the second return reports that a response was written.
+// parseIDSlice refuses the whole batch on a bad id: a dropped entry would
+// silently vanish instead of getting a `failures` row.
 func parseIDSlice(c *gin.Context, key string) ([]uint, bool) {
-	raw := c.PostFormArray(key)
-	if len(raw) == 0 {
+	raws := c.PostFormArray(key)
+	if len(raws) == 0 {
 		respondErr(c, "参数不完整: 未选择任何建议")
 		return nil, false
 	}
-	ids := make([]uint, 0, len(raw))
-	for _, item := range raw {
-		id, err := strconv.ParseUint(item, 10, 64)
-		if err != nil || id == 0 {
-			respondErr(c, "无效的建议ID: "+item)
-			return nil, false
-		}
-		ids = append(ids, uint(id))
+	ids := parseIDs(raws, len(raws))
+	if len(ids) != len(raws) {
+		respondErr(c, "无效的建议ID")
+		return nil, false
 	}
 	return ids, true
 }

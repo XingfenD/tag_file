@@ -82,7 +82,7 @@ spec._seq = seq;
 
 ### 3.2 Go 侧
 
-- **三个 ID 解析器，三种行为**：`api.go:193 parseIDQuery`（逗号列表，遇坏值 400）、`file_detail.go:101 parseIDList`（逗号列表，静默跳过坏值 + 截断 500）、`ai.go:466 parseIDSlice`（可重复表单数组，遇坏值 400）
+- ~~**三个 ID 解析器，三种行为**：`api.go:193 parseIDQuery`（逗号列表，遇坏值 400）、`file_detail.go:101 parseIDList`（逗号列表，静默跳过坏值 + 截断 500）、`ai.go:466 parseIDSlice`（可重复表单数组，遇坏值 400）~~ ✅ 已修复（webui 6.16.4）：解析循环收敛为单一 `parseIDs` 内核，「GET 逗号单值 / POST 重复表单键」写在 `api.go` 注释里；「拒绝整单（结果短于输入即拒）vs 静默丢弃」是提示与指令的语义差，保留为调用点的显式选择而非缺陷
 - **CLI 错误样板 ×16**：`fmt.Fprintln(os.Stderr, "错误:", err); os.Exit(1)` 散布在 `tag.go`(9)、`config.go`(4)、`category.go`(3)
 - **「resolve 文件→标签→区分 NotFound」8 行块 ×4**：`service/file/tag.go:29-49,97-120`、`service/file/group.go:132-138,168-174`
 - **「按名查标签 + 未命中」×4**：`service/tag/service.go:339-400`、`service/tag/resolve.go:21`

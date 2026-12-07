@@ -184,6 +184,26 @@ func respondStatus(c *gin.Context, msg string, ok bool, status int, extra ...map
 	c.JSON(status, resp)
 }
 
+// Batch ids arrive comma-separated in GET query, as repeated form keys in POST bodies.
+// parseIDs drops malformed entries; a caller whose result is shorter than its
+// input met a bad value and can refuse the batch by comparing lengths.
+
+// parseIDs parses raw id strings, capping the result at max.
+func parseIDs(raws []string, max int) []uint {
+	ids := make([]uint, 0, len(raws))
+	for _, raw := range raws {
+		n, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 64)
+		if err != nil || n == 0 {
+			continue
+		}
+		ids = append(ids, uint(n))
+		if len(ids) >= max {
+			break
+		}
+	}
+	return ids
+}
+
 func parseIDQuery(c *gin.Context, key, emptyMsg, badMsg string) ([]uint, bool) {
 	raw := c.Query(key)
 	if raw == "" {
@@ -191,14 +211,10 @@ func parseIDQuery(c *gin.Context, key, emptyMsg, badMsg string) ([]uint, bool) {
 		return nil, false
 	}
 	parts := strings.Split(raw, ",")
-	ids := make([]uint, 0, len(parts))
-	for _, part := range parts {
-		n, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64)
-		if err != nil || n == 0 {
-			respondErr(c, badMsg)
-			return nil, false
-		}
-		ids = append(ids, uint(n))
+	ids := parseIDs(parts, len(parts))
+	if len(ids) != len(parts) {
+		respondErr(c, badMsg)
+		return nil, false
 	}
 	return ids, true
 }
