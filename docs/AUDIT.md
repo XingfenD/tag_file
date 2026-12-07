@@ -1,0 +1,204 @@
+# 代码质量审计 / Code Quality Audit
+
+审计日期：2026-12-07 · 范围：`internal/`、`pkg/`、`cmd/`（含前端资产与 `tests/js`）
+
+## 基线
+
+`go vet ./...` ✅ · `go test ./... -count=1` ✅ · `bash scripts/check_frontend.sh` ✅ · `node --test tests/js/*.test.mjs`（110 passed）✅
+
+无 linter、无 CI。以下结论均经实际读取文件与 grep 验证。
+
+## 总体判断
+
+维护状态良好。AGENTS.md 禁用的历史性/过程性注释已清零（`不再|改为|以前|之前|原先|迁移后|回归门|闸门|评审哨兵|Task N|Wave N|superpowers` 在生产代码中零命中）。三个 layering 测试使用 `go/parser` AST 而非正则，且都有 `scanned == 0` 防空洞守卫，属于正面范例。
+
+问题集中在四类：残留死代码、跨层契约被绕过、同一逻辑抄 2–4 份、少量会误判的弱断言。
+
+---
+
+## 一、契约与正确性（优先修复）
+
+### 1.1 `cmd/webui/api/export.go:16` 绕过 `respondServiceErr`，并把内部错误原文拼进 500 响应
+
+```go
+respondInternalErr(c, "导出失败: "+err.Error())
+```
+
+`ExportSvc` 抛出的 `serr.Invalid` / `serr.NotFound` 本应映射为 400 / 404，这里一律 500，且原始内部错误文本直接回给客户端。改为 `respondServiceErr(c, err)`。
+
+### 1.2 `cmd/webui/api/file_detail.go:165` 与 `:260` 用 `respondNotFound` 自行构造 404
+
+`FileSvc.FindByPath` / `FindByID` 对缺失行返回 `(nil, nil)`，于是 handler 自行决定状态码与文案，绕开了 AGENTS.md 规定的 `serr.NotFoundf` → `respondServiceErr` 链路。应让两个 finder 返回 `serr.NotFoundf`。
+
+`respondNotFound` / `respondInternalErr` 在全库只有这 3 处「逃逸」用法，其余都在 `respondServiceErr` 内部——它们目前实质是契约的后门。
+
+### 1.3 `cmd/webui/static/js/core/paged.js:49-50` 往模块级共享对象写序号（潜在 bug）
+
+```js
+var seq = (spec._seq || 0) + 1;
+spec._seq = seq;
+```
+
+`SEARCH_SPEC` 是 `pages/search/main.js:38` 的模块级单例。两个 `searchPage` 实例会共享计数器，可能互相丢弃响应。当前只有一个搜索页所以未爆发，但同仓库的 `review/main.js:8` 已经把 spec 放进 `Alpine.data` 工厂里——正确写法就在隔壁。
+
+### 1.4 `cmd/webui/static/js/pages/home/main.js:88` 是唯一绕过 `API` 的裸 `fetch`
+
+`fetch(...)` + `r.json()` 在非 JSON 响应（如反代返回的 502 HTML）上会抛异常，而 `API._json` 会降级成 `{ok:false, msg:'HTTP 502'}`。应补 `API.upload(url, formData)`。
+
+### 1.5 搜索/列表层静默吞错，用户无法区分「没标签」和「查标签失败」
+
+- `internal/service/search/service.go:65-68,82-92`：`loadTagsOrFallback` 在标签加载失败时 `log.Printf` 后返回空标签
+- `internal/service/file/list.go:50-66`：`GetFileInfo` 返回 `(file, nil, nil, nil)`
+
+CLI 随后打印「无标签」，与真的未打标完全一样。
+
+### 1.6 `internal/service/export` 覆盖率 0%
+
+`formatInsert` / `formatValue` / `escapeString` / `quoteCols` 负责拼 SQL dump，转义写错就是导出文件损坏或语法错误。`internal/repository/export` 有 72.7% 覆盖，但真正做转义的服务层一个测试都没有。
+
+---
+
+## 二、死代码（可直接删）
+
+| 位置 | 说明 |
+|---|---|
+| `internal/repository/file/query.go:93-126` | `SearchOperation` 及其 5 个方法，零调用者。CLI 与 WebUI 搜索都走 `internal/repository/search`。共 34 行 |
+| `internal/service/file/maintain_test.go:256` | `func leaf(p string)` 无任何调用者 |
+| `cmd/cli/commands/search/search.go:160` + `:69-74` | `--or` 标志可证明是空操作：`logic := "or"` 已是默认，`else if searchOrFlag { logic = "or" }` 又赋一遍同值。附带 `--and --or` 同传静默按 `and` 处理，不报错 |
+| `cmd/cli/commands/file/file.go:382` | `file search <kw>` 是 `search query` 的硬编码特例（写死 `{Type:"filename", Op:"contains"}`） |
+| `internal/model/ai.go:17`、`tag_group.go:13`、`tag_value.go:11` | `AITask.File` / `TagGroup.File` / `TagValue.Tag` 关联字段从未 Preload 或读取。API 走 DTO，模型不直接 marshal，所以 `json:"file"` 标签也是死的 |
+| `internal/service/file/tree.go:30-33,39` | `DirContents.Indexed`、`UnindexedFile.Type` 仅测试读取 |
+| `internal/service/file/dirs.go:18` | `SuggestDirs(limit int)` 的 limit 生产侧只传 `0`，只有 `TestSuggestDirs_RespectsLimit` 传 `2`——参数为测试而存在 |
+| `pkg/videoframe/options.go:142-153` | `Extractor` 接口只有 `FFmpegExtractor` 一个实现且无 fake；`internal/service/ai/frames.go:17-28` 立刻又包一层 `ai.FrameExtractor`——同一个接缝两层接口 |
+| `internal/service/search/service.go:15-19` | `TagGroupReader` 只有 `file.Service` 一个实现、无 fake；其方法还是对 repository 的纯直通 |
+
+---
+
+## 三、重复逻辑
+
+### 3.1 跨语言契约重复，且无任何测试守护（最危险）
+
+- `cmd/webui/static/js/pages/search/main.js:21-28` `CONDITION_TYPES` 与 `internal/service/search/query.go:45-53` `validOpsByType`：6 个 type × 完全相同的 op 集合，JS / Go 各写一份。服务端加一个 op，前端查询构建器会静默无法发出。
+- `cmd/webui/static/js/core/ai.js:7-16` `STATUS_META` / `AI_STATUS_KEYS` 镜像 `internal/service/ai/status.go:16-27`。
+
+建议由 `/api/search/schema` 下发，或加一个 Go 测试解析 JS 文件做比对。
+
+> `rejected` 未出现在 `STATUS_META` **不是** bug：`FileStatuses`（`status.go:35-73`）只可能产出 `running` / `failed` / `pending` / `approved`。前端是对的。
+
+### 3.2 Go 侧
+
+- **三个 ID 解析器，三种行为**：`api.go:193 parseIDQuery`（逗号列表，遇坏值 400）、`file_detail.go:101 parseIDList`（逗号列表，静默跳过坏值 + 截断 500）、`ai.go:466 parseIDSlice`（可重复表单数组，遇坏值 400）
+- **CLI 错误样板 ×16**：`fmt.Fprintln(os.Stderr, "错误:", err); os.Exit(1)` 散布在 `tag.go`(9)、`config.go`(4)、`category.go`(3)
+- **「resolve 文件→标签→区分 NotFound」8 行块 ×4**：`service/file/tag.go:29-49,97-120`、`service/file/group.go:132-138,168-174`
+- **「按名查标签 + 未命中」×4**：`service/tag/service.go:339-400`、`service/tag/resolve.go:21`
+- **「GROUP BY file_id → 删行 → `MAX(tag_cnt-n,0)` 递减」×2**：`repository/tag/mutation.go:139-173`、`repository/taggroup/group.go:27-52`
+- **CLI 标签/值打印循环 ×4**：`file.go:177-191` vs `:398-410`、`search.go:95-100` vs `:149-154`
+- **两个 range 描述器**：`pkg/configschema/rules.go:192-209` 的 `describeRuleRange` 与 `describeIntRange`
+- **`dbOf` / `graphOf` 是同一段祖先名回溯算法**：`service/ai/service_test.go:33-56` 与 `service/file/workspace_test.go:69-120` 逐字相同，只差存储类型。Go 泛型可一行抽进 `internal/testdb`
+
+### 3.3 前端
+
+- `pages/category/main.js:7-37 pagedList` 和 `pages/tag/main.js:9-16 delegate` 都自称「单源」共享件，实际各只有一个消费者；而 `search/main.js:38-47`、`review/main.js:8-34`、`tag/main.js:202-224` 各自手写了等价的列表状态
+- 标签组创建/删除：`pages/file/detail.js:555-585` vs `pages/file/groups.js:44-71`
+- `applySort` + `readSortState` 初始化：`pages/file/tree.js:24-37` vs `pages/file/detail.js:85-87,181-184`
+- 两个指纹实现：`detail.js:26-47 detailStamp` vs `review/main.js:14,25` 的 `JSON.stringify`
+- `catch (e) { API.onError(e) }` 重复约 15 次
+
+---
+
+## 四、僵硬 / 不优雅
+
+- **`internal/repository/search/repo.go:98-185` `buildLeaf`**：88 行、5 层嵌套 switch；`size` 与 `date` 两个分支结构完全相同，只差列名和值。应抽 `comparisonOps` 表 + `map[string]func` 分派
+- **`internal/service/tag/service.go:153-257` `UpdateTag`**：105 行，用 nil 指针当控制流（`newParentTagName` 在 174、180 行被置 nil 表示「已处理」，183 行再判一次），外加三个 `*Changed` 布尔门控最终写入
+- **`cmd/cli/commands/file/file.go:16` `NewCmd`**：430 行，所有子命令内联
+- **CLI 三套错误约定并存**：`file` / `search` / `export` 用 `RunE` + `return err`；`tag` / `category` / `config` 用 `Run` + `os.Exit(1)`（绕过 `main.go:50-53` 已有的 `Execute()` 错误路径，且不可测、跳过 defer 清理）；`file.go:239` 甚至在 `RunE` 内部再 `os.Exit(1)`
+- **`pkg/configschema/rules.go` + `internal/service/config/service.go:299-326`**：`oneOfParams` 把选项 JSON 编码进 `Rule.Params`，`ruleSetRequired` 再 `json.Unmarshal` 回来判断 required——用序列化往返当真相源。应直接从 `*d.Constraint.StringConstraint` 算
+- **`cmd/webui/api/file_tree.go:69-114`**：目录树的 `file_count` / `done_count` / `tag_cnt` 上卷在 HTTP 层算，`file.TreeNode` 没有这些字段，第二个入口必须重写一遍
+- **`cmd/webui/api/tag.go:27-135`**：108 行 handler 里做了视图分派、id→name 桥接（因为 `ListTagTree` 按名、`ListTagsByCategoryID` 按 id），还打了 `:117-120` 的补丁绕过 `listTags` 未 Preload
+- **路由 if 阶梯**：`core/routes.js:18-25` 硬编码 `/files/detail/`、`/files/groups/`、`/files/recommend` 前缀，而其余全来自 `TAGFILE_NAV_ITEMS`；`detail.js:50` 和 `:119` 又各自重新推导一遍
+- **`cmd/webui/templates/base.html:34` `sortable.min.js` 是阻塞式非 defer 脚本，9 个页面全加载**，但 `Sortable` 只在 `tag/main.js:388` 用到——而紧邻上一行的 `alpinejs.min.js` 却是 `defer`。`photoswipe.css`（7.2 KB）同理，只有 `core/lightbox.js` 用。应按页下沉或加 `defer`
+- **`internal/model/migrate.go` vs `migration.go`**：命名极易混淆，前者是 AutoMigrate 入口，后者是 `DataMigration` 模型
+
+---
+
+## 五、过拟合 / 弱断言的测试
+
+### 5.1 几乎必然通过的裸数字子串断言（最高危）
+
+```go
+// internal/service/ai/service_test.go:282
+if !strings.Contains(err.Error(), "1") {   // 路径是 .../frame_0000.jpg，任何含数字的错误都过
+// internal/service/ai/worker_test.go:710
+for _, want := range []string{"2", "1/3"}  // "2" 匹配几乎任何错误文本
+// internal/service/ai/worker_test.go:740
+for _, want := range []string{"3", "模型不可达"}
+// internal/service/ai/worker_test.go:781
+!strings.Contains(task.Error, "80") || !strings.Contains(task.Error, "30")
+```
+
+改成给 fake 注入唯一标记串再断言，或暴露结构化 `TaskError{Frame, Failed, Total}` 断言字段。
+
+### 5.2 `want` 复刻生产公式（同义反复）
+
+```go
+// internal/service/file/maintain_test.go:189
+"doc/readme.md": mediamime.TypeByExtension("doc/readme.md"),
+```
+
+`RepairFileTypes` 调的就是这个函数。硬编码 `"text/markdown"`。
+
+### 5.3 其余
+
+- **分页路径序被断言两次**：`internal/repository/tag/query_test.go:106` 与 `cmd/webui/api/tags_test.go:152`，都用同一个「倒序插入」技巧。API 那个额外覆盖了 wire `path` 字段与 HTTP 分页管道，所以不是纯重复——建议削成冒烟检查（只比页 1 末与页 2 首），而非直接删
+- **「无选择器必须报错」三个包各写一遍**：`internal/repository/{tag,file,category}/query_test.go`
+- **「错误点名所选 provider」断言四处**：`internal/service/ai/provider_test.go:48,53,164`、`worker_test.go:1075`、`refine_test.go:575`
+- **`tests/js/paged.test.mjs:30`** 给 `API.fileDetail` 传 `{sort:'size', order:'desc'}`，而它忽略这两个参数——断言只因 URL 里恰好没有排序参数而通过。读起来像排序受支持
+- **`tests/js` 八个近乎相同的 mount 包装**各自重实现 map 版 `localStorage` / `sessionStorage` stub（`detailflow.test.mjs` 写了两次），`fakeRoot()` 有两种不同形状。应收进 `tests/js/helpers.mjs`
+- **`cmd/cli/layering_test.go:36`** 用 `strings.Contains(path, repoImport)`，而 `internal/service/layering_test.go:55` 正确用 `strings.HasPrefix`——前者对假想的 `internal/repositoryfoo` 会误报
+
+### 5.4 检查过并确认良好的部分
+
+- `cmd/webui/templates_test.go`：`html.Parse` 走 DOM 节点 + 模板 AST，`:113` 有 `checked == 0` 守卫
+- `cmd/webui/pages_test.go:49`：用 `struct{}{}` 触发求值失败来强制「模板零后端数据」
+- 三个 layering 测试：AST + 防空洞守卫
+- `pkg/vlm/*_test.go`：stub server 捕获并断言出站请求而非回显
+- `internal/service/ai/worker_test.go:789`：强负向状态测试
+- 未发现：无断言的测试、build tag 屏蔽的测试、孤立 `t.Skip`、对 `.html`/`.js`/`.css` 源码的正则扫描、对中文 UI 文案的精确断言
+
+---
+
+## 六、注释
+
+禁用模式已清零。早先 grep 命中的 `原样` / `原串` 是「verbatim」义而非「原先」，合规。
+
+残留的是「复述代码」和「超长」两类：
+
+- **复述签名的 doc 注释**：`cmd/webui/api/{file_detail.go:16, tag.go:10, file_group.go:7, category.go:8, file_tree.go:8,26}`、`internal/repository/{taggroup/group.go:63,76-78,141, ai/suggestion.go:15,20, ai/task.go:11,191, ai/frame_output.go:7, file/query.go:57}`；`cmd/webui/api/api.go:70,73,76,85,98,119,126,143` 的 `// Categories` / `// Tags` / `// Files` 逐字复述下一行的 `api.Group(...)`
+- **逐步叙述算法（违反 1–3 行规则）**：`internal/service/ai/parse.go:43-46,92-94`、`internal/service/ai/refine_task.go:10-13`、`internal/repository/tag/query.go:101-104,151-155`、`internal/service/ai/service.go:36-46`（一个字段挂两段注释）
+- **悬空设计注记**：`internal/service/ai/query.go:14-15`，唯一内容是「这些是直通，好让 HTTP 不 import repo」
+
+---
+
+## 七、文档漂移
+
+两份 README 都存在事实错误：
+
+- **`docs/README.md:49`、`docs/README_zh.md:39,114`**：「标签名在同分类项下唯一」——错。`cmd/cli/commands/tag/tag.go:30` 的 Long 明写「根标签名全局唯一，嵌套标签在父级下唯一」，AGENTS.md 也把它列为不可随意放宽的不变量
+- **`docs/README.md:54`、`docs/README_zh.md:44`**：`tagfile tag add "Animal Type" Cat "Golden Retriever"` 用了三个位置参数，而 `tagAddCmd` 是 `cobra.ExactArgs(2)`——这条示例根本跑不通；注释还写着「通过 `--parent` 创建子标签」却没用该标志
+- **数据库路径**：两份都写 `.tag_file.db`，真实是 `.tagfile/tagfile.db`（`internal/bootstrap/init.go:20`）。中文版自相矛盾——第 112 行写 `.tag_file.db`，第 137 行写 `/data/.tagfile/tagfile.db`
+- **`docs/README.md:173`**：「make test # run tests (47 total)」——严重过时
+- **命令总览漏掉约 17 个子命令**：`file {done,tags,exists,diff,group}`、`tag {update,value}`、`export`、`search query`
+- **`Dockerfile.demo:3-4` 注释事实错误**：「重启容器即回到初始数据」——`docker restart` 保留可写层，只有 `docker rm` 后重新 `run` 才重置
+
+---
+
+## 八、建议处理顺序
+
+1. **契约逃逸**：`export.go:16`、`file_detail.go:165,260` 改走 `respondServiceErr`（同时堵住内部错误文本外泄）
+2. **删死代码**：`SearchOperation`（34 行）、`leaf`、`--or` 空标志、`file search`、三个未用 GORM 关联字段
+3. **修弱断言**：`service_test.go:282`、`worker_test.go:710,740,781` 的裸数字 `Contains`；`maintain_test.go:189` 的同义反复 `want`
+4. **补 `internal/service/export` 测试**——SQL 转义零覆盖
+5. **加跨语言契约测试**：`CONDITION_TYPES` vs `validOpsByType`、`STATUS_META` vs `status.go`
+6. **统一 CLI 错误约定**：全改 `RunE`，删掉 16 处 `os.Exit(1)`
+7. **前端**：`sortable.min.js` 按页下沉；`SEARCH_SPEC` 移进 `Alpine.data` 工厂；`home/main.js:88` 改走 `API`
+8. **修 README**（两份）+ `Dockerfile.demo` 注释
