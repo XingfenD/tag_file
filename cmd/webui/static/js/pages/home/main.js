@@ -85,8 +85,7 @@ document.addEventListener('alpine:init', function() {
         if (this.importing || !form) return;
         this.importing = true;
         try {
-          var r = await fetch('/api/files/import', { method: 'POST', body: new FormData(form) });
-          var data = await r.json();
+          var data = await API.upload('/api/files/import', new FormData(form));
           if (reportResult(data, '', '')) this.refreshStats();
         } catch (e) {
           API.onError(e);

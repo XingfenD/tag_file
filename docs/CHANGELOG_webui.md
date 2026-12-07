@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.2] - 2026-12-07
+
+### Fixed / 修复
+
+- Home import now posts through the new `API.upload`, so a non-JSON gateway response degrades to the standard failure envelope instead of throwing.
+- 首页导入改走新增的 `API.upload`，非 JSON 的网关响应降级为标准失败信封，不再抛异常。
+
 ## [6.16.1] - 2026-12-07
 
 ### Changed / 变更

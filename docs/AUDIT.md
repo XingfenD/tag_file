@@ -41,9 +41,9 @@ spec._seq = seq;
 
 `SEARCH_SPEC` 是 `pages/search/main.js:38` 的模块级单例。两个 `searchPage` 实例会共享计数器，可能互相丢弃响应。当前只有一个搜索页所以未爆发，但同仓库的 `review/main.js:8` 已经把 spec 放进 `Alpine.data` 工厂里——正确写法就在隔壁。
 
-### 1.4 `cmd/webui/static/js/pages/home/main.js:88` 是唯一绕过 `API` 的裸 `fetch`
+### 1.4 `cmd/webui/static/js/pages/home/main.js:88` 是唯一绕过 `API` 的裸 `fetch` — ✅ 已修复（webui 6.16.2）
 
-`fetch(...)` + `r.json()` 在非 JSON 响应（如反代返回的 502 HTML）上会抛异常，而 `API._json` 会降级成 `{ok:false, msg:'HTTP 502'}`。应补 `API.upload(url, formData)`。
+~~`fetch(...)` + `r.json()` 在非 JSON 响应（如反代返回的 502 HTML）上会抛异常，而 `API._json` 会降级成 `{ok:false, msg:'HTTP 502'}`。应补 `API.upload(url, formData)`。~~ 已补 `API.upload(url, formData)`（POST multipart，走 `_json` 降级），首页导入改走该方法。
 
 ### 1.5 搜索/列表层静默吞错，用户无法区分「没标签」和「查标签失败」
 
@@ -197,5 +197,5 @@ for _, want := range []string{"3", "模型不可达"}
 4. **补 `internal/service/export` 测试**——SQL 转义零覆盖
 5. **加跨语言契约测试**：~~`CONDITION_TYPES` vs `validOpsByType`、`STATUS_META` vs `status.go`~~ ✅ 已改为服务端 schema 下发（见 3.1）
 6. **统一 CLI 错误约定**：全改 `RunE`，删掉 16 处 `os.Exit(1)`
-7. **前端**：`sortable.min.js` 按页下沉；`SEARCH_SPEC` 移进 `Alpine.data` 工厂；`home/main.js:88` 改走 `API`
+7. **前端**：`sortable.min.js` 按页下沉；`SEARCH_SPEC` 移进 `Alpine.data` 工厂；~~`home/main.js:88` 改走 `API`~~ ✅
 8. **修 README**（两份）+ `Dockerfile.demo` 注释 ✅
