@@ -9,8 +9,8 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Go page templates now render with zero backend data: sidebar version metadata comes from `GET /api/meta`, navigation and the command palette render from `core/routes.js` (gated against `handlers.Pages` by `fe-check`), `handlers.Render` takes no data, and `fileDetailPage()` derives recommend mode from `location.pathname`.
 - Go 页面模板改为零后端数据渲染：侧边栏版本由 `GET /api/meta` 获取，导航与命令面板由前端 `core/routes.js` 渲染（并由 `fe-check` 校验与 `handlers.Pages` 一致），`handlers.Render` 移除数据入参，`fileDetailPage()` 按 `location.pathname` 判定推荐模式。
 
-- The config page replaces the dedicated `url` rule checker with a generic `pattern` regex checker driven by schema rule parameters.
-- 配置页移除专用的 `url` 校验器，改由通用 `pattern` 校验器按 schema 下发的正则参数执行本地预检。
+- The config page replaces the dedicated `url` rule checker with a generic `pattern` regex checker and derives form widgets solely from `value_type`, `container`, and `rules`.
+- 配置页移除专用的 `url` 校验器、改由通用 `pattern` 校验器按正则参数预检，并完全由前端按 `value_type`、`container` 与 `rules` 推导表单控件。
 
 ## [6.14.0] - 2026-12-07
 

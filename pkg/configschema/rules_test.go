@@ -101,9 +101,6 @@ func TestRulesOfDecomposition(t *testing.T) {
 			t.Fatalf("Rules 应为 [oneof]，实际为 %v", got)
 		}
 		r := findRule(t, rs.Rules, RuleOneOf)
-		if r.Widget != "select" {
-			t.Fatalf("oneof 渲染效果应为 select，实际为 %q", r.Widget)
-		}
 		want := `[{"value":"a","label":"A"},{"value":"b","label":"B"}]`
 		if r.Params["options"] != want {
 			t.Fatalf("options 参数应为 %s，实际为 %s", want, r.Params["options"])
@@ -124,9 +121,6 @@ func TestRulesOfDecomposition(t *testing.T) {
 		r := findRule(t, rs.Rules, RuleSecret)
 		if r.Role != RoleBehavior {
 			t.Fatalf("secret 角色应为 behavior，实际为 %q", r.Role)
-		}
-		if r.Widget != "password" {
-			t.Fatalf("secret 渲染效果应为 password，实际为 %q", r.Widget)
 		}
 		if r.Hint == "" {
 			t.Fatalf("secret hint must be non-empty")

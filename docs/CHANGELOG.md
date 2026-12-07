@@ -9,6 +9,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 - configschema replaces the `StringFormat` enum and `RuleURL` with generic regex matching (`StringPattern`, `PatternURL` preset, `RulePattern`) plus a separate `ValidRegex` check for regex-valued fields, leaving empty-string enforcement to `Required`.
 - configschema 移除 `StringFormat` 枚举与 `RuleURL`，改用通用正则匹配（`StringPattern`、`PatternURL` 预设、`RulePattern`）并独立 `ValidRegex` 校验正则类型字段，空串判定统一交由 `Required` 控制。
 
+- `configschema.Rule` and `config.SchemaRuleView` drop the UI-only `Widget` field so the schema API returns semantic types and rules only.
+- `configschema.Rule` 与 `config.SchemaRuleView` 移除仅用于前端的 `Widget` 字段，配置 schema 接口仅返回语义类型与规则。
+
 ## [1.5.0] - 2026-12-07
 
 ### Changed / 变更

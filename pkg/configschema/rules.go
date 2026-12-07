@@ -16,8 +16,8 @@ const (
 	RuleIntRange RuleKind = "int_range" // 显示单位边界 + Shift 换算
 	RulePattern  RuleKind = "pattern"   // 正则匹配
 	RuleRegex    RuleKind = "regex"     // 取值本身须可编译为正则
-	RuleOneOf    RuleKind = "oneof"     // 枚举成员（渲染效果：select）
-	RuleSecret   RuleKind = "secret"    // 掩码 + 留空不覆盖（渲染效果：password）
+	RuleOneOf    RuleKind = "oneof"     // 枚举成员
+	RuleSecret   RuleKind = "secret"    // 掩码 + 留空不覆盖
 )
 
 // RuleRole 是指令的角色分类：校验或行为。
@@ -28,14 +28,13 @@ const (
 	RoleBehavior RuleRole = "behavior"
 )
 
-// Rule 是一条规则指令，供消费方渲染控件与本地预校验使用。
+// Rule 是一条规则指令，描述校验或行为约束。
 type Rule struct {
 	Kind    RuleKind
 	Role    RuleRole
 	Params  map[string]string
 	Hint    string
 	Message string
-	Widget  string
 }
 
 // RuleSet 是一个输入框分解出的规则集合。
@@ -47,18 +46,17 @@ type ruleDef struct {
 	Role    RuleRole
 	Hint    string
 	Message string
-	Widget  string
 }
 
-// ruleDefs 是原语的文案与渲染元数据单源，schema 契约与服务端 Validate 共用这些文案模板。
+// ruleDefs 是原语的文案与元数据单源，schema 契约与服务端 Validate 共用这些文案模板。
 var ruleDefs = map[RuleKind]ruleDef{
 	RuleRequired: {Role: RoleValidate, Message: "取值不能为空"},
 	RuleInt:      {Role: RoleValidate, Message: "取值必须是整数"},
 	RuleIntRange: {Role: RoleValidate, Message: "取值超出合法范围，应为 {{range}}"},
 	RulePattern:  {Role: RoleValidate, Message: "取值格式不正确"},
 	RuleRegex:    {Role: RoleValidate, Message: "不是合法的正则表达式"},
-	RuleOneOf:    {Role: RoleValidate, Message: "取值必须是以下之一: {{candidates}}", Widget: "select"},
-	RuleSecret:   {Role: RoleBehavior, Hint: "已设置，留空不修改", Widget: "password"},
+	RuleOneOf:    {Role: RoleValidate, Message: "取值必须是以下之一: {{candidates}}"},
+	RuleSecret:   {Role: RoleBehavior, Hint: "已设置，留空不修改"},
 }
 
 // RulesOf 把类型化描述符投影为规则集，输出顺序稳定。
@@ -119,7 +117,6 @@ func patternRule(p StringPattern) Rule {
 		Params:  map[string]string{"pattern": p.Expr},
 		Hint:    def.Hint,
 		Message: patternMessage(p),
-		Widget:  def.Widget,
 	}
 }
 
@@ -167,7 +164,6 @@ func oneOfRule(options []Option) Rule {
 		Params:  oneOfParams(options),
 		Hint:    def.Hint,
 		Message: strings.ReplaceAll(def.Message, "{{candidates}}", joinOptionValues(options)),
-		Widget:  def.Widget,
 	}
 }
 
@@ -179,7 +175,6 @@ func makeRule(kind RuleKind, params map[string]string) Rule {
 		Params:  params,
 		Hint:    def.Hint,
 		Message: renderMessage(def, params),
-		Widget:  def.Widget,
 	}
 }
 

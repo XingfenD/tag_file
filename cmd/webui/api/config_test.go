@@ -333,13 +333,13 @@ func TestListConfigMasksSecret(t *testing.T) {
 		t.Fatalf("schema has_value = %v, want true", f["has_value"])
 	}
 
-	// secret 描述符投影含 kind=secret、widget=password、hint「已设置，留空不修改」。
+	// secret 描述符投影为 behavior 规则，带非空占位提示。
 	secretRule, ok := findRule(listOf(f, "rules"), "secret")
 	if !ok {
 		t.Fatalf("secret input box rules missing secret: %v", f["rules"])
 	}
-	if secretRule["role"] != "behavior" || secretRule["widget"] != "password" {
-		t.Fatalf("secret rule role/widget = %v/%v, want behavior/password", secretRule["role"], secretRule["widget"])
+	if secretRule["role"] != "behavior" || secretRule["hint"] == "" {
+		t.Fatalf("secret rule role/hint = %v/%v, want behavior + non-empty hint", secretRule["role"], secretRule["hint"])
 	}
 }
 
@@ -400,8 +400,8 @@ func TestConfigSchemaMasksSecretDefault(t *testing.T) {
 	if !ok {
 		t.Fatalf("secret input box rules missing secret: %v", f["rules"])
 	}
-	if secretRule["role"] != "behavior" || secretRule["widget"] != "password" {
-		t.Fatalf("secret rule role/widget = %v/%v, want behavior/password", secretRule["role"], secretRule["widget"])
+	if secretRule["role"] != "behavior" || secretRule["hint"] == "" {
+		t.Fatalf("secret rule role/hint = %v/%v, want behavior + non-empty hint", secretRule["role"], secretRule["hint"])
 	}
 }
 

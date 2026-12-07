@@ -209,7 +209,6 @@ type SchemaRuleView struct {
 	Params  map[string]string `json:"params"`
 	Hint    string            `json:"hint"`
 	Message string            `json:"message"`
-	Widget  string            `json:"widget"`
 }
 
 type SchemaConditionView struct {
@@ -339,7 +338,6 @@ func schemaRuleViews(rules []configschema.Rule) []SchemaRuleView {
 			Params:  params,
 			Hint:    r.Hint,
 			Message: r.Message,
-			Widget:  r.Widget,
 		})
 	}
 	return out

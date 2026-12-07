@@ -1,5 +1,5 @@
-/* TagFile Config Page（Alpine.js）：/api/config/schema 下发规则的通用执行器，
-   控件、文案、校验都读服务端指令；ruleCheckers 只镜像指令原语的校验语义，
+/* TagFile Config Page（Alpine.js）：按 /api/config/schema 下发的类型、容器与规则
+   推导控件并执行本地预校验；ruleCheckers 镜像指令原语的校验语义，
    未知 kind 放行并由服务端拒绝。 */
 
 /* 本地可执行的 validate 指令注册表。值级指令收到存储形态串（Int 已换算
@@ -194,8 +194,8 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── input box → 字段模型 ──
-         widget：Single 取 rules 里第一个非空 widget（后端已按 secret>oneof 排序），
-         无则按容器/类型回退；shift/options 直接从指令 Params 读，不另存一份。 */
+         widget 由前端按 container / rules / value_type 推导；
+         shift/options 直接从指令 Params 读，不另存一份。 */
       buildField: function(f) {
         var field = {
           key: f.key, label: f.label, description: f.description || '',
@@ -222,21 +222,16 @@ document.addEventListener('alpine:init', function() {
       },
 
       widgetOf: function(f) {
-        if (f.container === 'Single') {
-          var w = this.widgetFromRules(f.rules);
-          if (w) return w;
-        }
         if (f.container === 'DynamicArray') return 'rows';
+        if (f.container === 'Single') {
+          if (findRule(f.rules, 'secret')) return 'password';
+          if (findRule(f.rules, 'oneof')) return 'select';
+        }
         if (f.value_type === 'Int') return 'number';
         return 'input';
       },
 
-      widgetFromRules: function(rules) {
-        var r = findRule(rules, function(x) { return x.widget; });
-        return r ? r.widget : '';
-      },
-
-      /* 后端把 widget 指令限定在 Single，行内只按类型回退。 */
+      /* 行内输入按值类型推导控件。 */
       rowWidget: function(f) {
         if (f.value_type === 'Int') return 'number';
         return 'input';

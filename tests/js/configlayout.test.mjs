@@ -138,3 +138,21 @@ test('pattern rule validates arbitrary regex and leaves emptiness to required', 
   });
   assert.equal(m.fieldError(required), 'empty');
 });
+
+test('buildField derives widgets from container, rules and value_type', () => {
+  const m = mount();
+  const mk = (extra) => m.buildField({
+    key: 'k', label: '', description: '', value_type: 'String',
+    container: 'Single', default: '', unit: '', show_if: null,
+    rules: [], value: '', has_value: false, invalid: false, invalid_reason: '', required: false,
+    ...extra,
+  });
+
+  assert.equal(mk({}).widget, 'input');
+  assert.equal(mk({ value_type: 'Int', value: '1' }).widget, 'number');
+  assert.equal(mk({ container: 'DynamicArray', value: '[]' }).widget, 'rows');
+  assert.equal(mk({ rules: [{ kind: 'secret', role: 'behavior', params: {}, hint: 'set' }] }).widget, 'password');
+  assert.equal(mk({
+    rules: [{ kind: 'oneof', role: 'validate', params: { options: '[{"value":"a","label":"A"}]' } }],
+  }).widget, 'select');
+});
