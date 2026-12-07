@@ -97,20 +97,6 @@ test('opsOf follows the row type and setRowType resets the row', () => {
   assert.equal(row.unit, '1048576');
 });
 
-test('type and op labels resolve through the frontend copy tables', () => {
-  const obj = loadSearchPage();
-  const row = obj.root.conditions[0];
-
-  const firstType = obj.typeOptions()[0];
-  assert.equal(firstType.value, 'filename');
-  assert.equal(firstType.label, '文件名');
-  obj.setRowType(row, 'date');
-  const firstOp = obj.opsOf(row)[0];
-  assert.equal(firstOp.value, 'gt');
-  assert.equal(firstOp.label, '晚于',
-    'date 的 gt 必须走 (type, op) 二元组文案，而不是 size 的「大于」');
-});
-
 test('without a fetched schema the builder degrades to the filename fallback', () => {
   const obj = loadSearchPage();
   obj._sandbox.SEARCH_SCHEMA = null;

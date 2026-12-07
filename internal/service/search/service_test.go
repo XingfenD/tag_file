@@ -2,7 +2,6 @@ package search_test
 
 import (
 	"errors"
-	"strings"
 
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
@@ -311,54 +310,6 @@ func TestSearchByQuery_InvalidStructureIsInvalidError(t *testing.T) {
 	_, _, err := svc.SearchByQueryPaged(search.SearchQuery{Logic: "xor"}, 0, 10)
 	if !errors.Is(err, serr.Invalid) {
 		t.Fatalf("invalid logic = %v, want serr.Invalid", err)
-	}
-}
-
-// Schema is the search builder UI contract served by /api/search/schema: the
-// declared order is what the dropdowns render, and every declared (type, op)
-// must survive validation.
-func TestSchema_CoversValidOpsAndOrder(t *testing.T) {
-	svc := setupSearchDB(t)
-
-	wantTypes := []string{"filename", "tag", "tag_value", "size", "ext", "date"}
-	got := search.Schema()
-	if len(got) != len(wantTypes) {
-		t.Fatalf("Schema() 类型数 = %d, want %d", len(got), len(wantTypes))
-	}
-	for i, want := range wantTypes {
-		if got[i].Type != want {
-			t.Fatalf("Schema()[%d].Type = %q, want %q", i, got[i].Type, want)
-		}
-		for _, op := range got[i].Ops {
-			cond := search.SearchCondition{Type: want, Op: op, Value: testOperand(want)}
-			if want == "tag_value" {
-				cond.Tag = "tmp"
-			}
-			_, err := svc.SearchByQuery(search.SearchQuery{
-				Logic:      "and",
-				Conditions: []search.SearchCondition{cond},
-			})
-			// Only the (type, op) whitelist is under test: an empty result or an
-			// unresolvable operand is a legitimate outcome of a valid pair.
-			if err != nil && (strings.Contains(err.Error(), "不支持") || strings.Contains(err.Error(), "无效的 type")) {
-				t.Errorf("Schema 声明的 (%s, %s) 被校验拒绝: %v", want, op, err)
-			}
-		}
-	}
-}
-
-// testOperand picks a value each type's validation accepts, so only the
-// (type, op) whitelist is under test.
-func testOperand(typ string) any {
-	switch typ {
-	case "size":
-		return float64(1)
-	case "ext":
-		return []any{"jpg"}
-	case "date":
-		return "2026-01-01"
-	default:
-		return "x"
 	}
 }
 

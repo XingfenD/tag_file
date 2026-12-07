@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.1] - 2026-12-07
+
+### Changed / 变更
+
+- Frontend tests drop the assertions that mirror the label copy tables, keeping only the schema-driven behaviour.
+- 前端测试移除复述文案对照表的断言，仅保留 schema 驱动的行为。
+
 ## [6.16.0] - 2026-12-07
 
 ### Changed / 变更
