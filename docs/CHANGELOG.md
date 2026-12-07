@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.8] - 2026-12-07
+
+### Changed / 变更
+
+- The three verbatim copies of the ancestor-walking test-fixture registry (`dbOf`, `promptDBOf`, `graphOf`) collapse into one generic `testdb.Fixture[T]`; no test behavior changes.
+- 三份逐字重复的「按测试名向祖先回溯取 fixture」注册表（`dbOf`/`promptDBOf`/`graphOf`）收敛为泛型 `testdb.Fixture[T]`，测试行为不变。
+
 ## [1.7.7] - 2026-12-07
 
 ### Changed / 变更

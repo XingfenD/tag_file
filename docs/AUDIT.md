@@ -89,7 +89,7 @@ spec._seq = seq;
 - **「GROUP BY file_id → 删行 → `MAX(tag_cnt-n,0)` 递减」×2**：`repository/tag/mutation.go:139-173`、`repository/taggroup/group.go:27-52`
 - ~~**CLI 标签/值打印循环 ×4**：`file.go:177-191` vs `:398-410`、`search.go:95-100` vs `:149-154`~~ ✅ 已修复（core 1.7.7）：收敛为 `util.PrintTagLines`，search 两个命令顺带补上此前漏打的标签值
 - **两个 range 描述器**：`pkg/configschema/rules.go:192-209` 的 `describeRuleRange` 与 `describeIntRange`
-- **`dbOf` / `graphOf` 是同一段祖先名回溯算法**：`service/ai/service_test.go:33-56` 与 `service/file/workspace_test.go:69-120` 逐字相同，只差存储类型。Go 泛型可一行抽进 `internal/testdb`
+- ~~**`dbOf` / `graphOf` 是同一段祖先名回溯算法**：`service/ai/service_test.go:33-56` 与 `service/file/workspace_test.go:69-120` 逐字相同，只差存储类型。Go 泛型可一行抽进 `internal/testdb`~~ ✅ 已修复（core 1.7.8）：实际有三份拷贝（`parse_test.go` 的 `promptDBOf` 漏计），全部收敛为泛型 `testdb.Fixture[T]` 的 Put/Get
 
 ### 3.3 前端
 

@@ -30,29 +30,16 @@ import (
 // Helpers that only carry *testing.T reach the live handle this way instead of
 // threading a second parameter through every call, and no test can see another
 // test's handle.
-var dbs sync.Map // test name -> *gorm.DB
+var dbs testdb.Fixture[*gorm.DB]
 
 func setupTestDB(t *testing.T) {
 	t.Helper()
-	db := testdb.New(t)
-	dbs.Store(t.Name(), db)
-	t.Cleanup(func() { dbs.Delete(t.Name()) })
+	dbs.Put(t, testdb.New(t))
 }
 
 func dbOf(t *testing.T) *gorm.DB {
 	t.Helper()
-	for name := t.Name(); name != ""; {
-		if v, ok := dbs.Load(name); ok {
-			return v.(*gorm.DB)
-		}
-		if i := strings.LastIndex(name, "/"); i >= 0 {
-			name = name[:i]
-		} else {
-			break
-		}
-	}
-	t.Fatal("no fixture database for this test; call setupTestDB first")
-	return nil
+	return dbs.Get(t, "no fixture database for this test; call setupTestDB first")
 }
 
 // newConfigSvc and friends expose single services of the production graph;
