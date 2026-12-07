@@ -1,6 +1,4 @@
-# 演示镜像：把 scripts/setup_demo_workspace.sh 生成的工作区烘进镜像，
-# 启动后直接是带文件、标签、识别任务和待审建议的状态，不需要挂载任何目录。
-# 容器里的写入只落在镜像的可写层，重启容器即回到初始数据。
+# 演示镜像，具有展示系统功能的完整数据
 FROM golang:1.25-alpine AS builder
 
 WORKDIR /src

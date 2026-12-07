@@ -36,12 +36,12 @@ tagfile category list
 
 ### 2. 创建标签
 
-标签必须归属某个分类项，同分类项下标签名唯一。
+标签必须归属某个分类项。根标签名全局唯一，嵌套标签名在父标签下唯一。
 
 ```bash
 tagfile tag add 动物类型 猫
 tagfile tag add 动物类型 狗
-tagfile tag add 动物类型 猫 金毛    # 通过 --parent 创建子标签
+tagfile tag add 动物类型 金毛 --parent 猫    # 创建子标签
 tagfile tag add 场景内容 玩耍
 tagfile tag list                    # 列出所有标签（使用 --tree 查看树状结构）
 tagfile tag list 动物类型           # 按分类项过滤
@@ -101,17 +101,21 @@ tagfile config unset mykey
 | 命令 | 说明 |
 |---|---|
 | `category {add,remove,list}` | 管理分类项 |
-| `tag {add,remove,list}` | 管理标签 |
-| `file {scan,import,list,tag,untag,info,search}` | 文件管理 |
+| `tag {add,remove,update,list}` | 管理标签（`add --parent` 创建子标签） |
+| `tag value {add,remove,list}` | 管理标签的预定义值 |
+| `file {scan,import,list,tag,untag,done,info,tags,exists,diff,search}` | 文件管理 |
+| `file group {add,remove,list,tag,untag}` | 管理标签组 |
 | `search tag <标签> --and/--or/--not` | 标签搜索 |
+| `search query [文件]` | 结构化 JSON 查询搜索 |
+| `export [文件路径]` | 导出数据库为 SQL |
 | `config {set,get,list,unset}` | 配置管理 |
 | `completion {bash,zsh,fish,powershell}` | 生成 shell 补全脚本 |
 
 ## 工作原理
 
-- 每个目录独立一个 `.tag_file.db`（SQLite）
+- 每个目录独立一个 `.tagfile/tagfile.db`（SQLite）
 - 文件只索引不移动（外部导入时复制到当前目录）
-- 分类项名称全局唯一，标签名在同分类项下唯一
+- 分类项名称全局唯一；根标签名全局唯一，嵌套标签名在父标签下唯一
 
 ## 开发
 

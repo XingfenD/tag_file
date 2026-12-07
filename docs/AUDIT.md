@@ -176,7 +176,7 @@ for _, want := range []string{"3", "模型不可达"}
 
 ---
 
-## 七、文档漂移
+## 七、文档漂移 — ✅ 已修复
 
 两份 README 都存在事实错误：
 
@@ -198,4 +198,4 @@ for _, want := range []string{"3", "模型不可达"}
 5. **加跨语言契约测试**：~~`CONDITION_TYPES` vs `validOpsByType`、`STATUS_META` vs `status.go`~~ ✅ 已改为服务端 schema 下发（见 3.1）
 6. **统一 CLI 错误约定**：全改 `RunE`，删掉 16 处 `os.Exit(1)`
 7. **前端**：`sortable.min.js` 按页下沉；`SEARCH_SPEC` 移进 `Alpine.data` 工厂；`home/main.js:88` 改走 `API`
-8. **修 README**（两份）+ `Dockerfile.demo` 注释
+8. **修 README**（两份）+ `Dockerfile.demo` 注释 ✅
