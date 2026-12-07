@@ -41,14 +41,14 @@ organize your files more efficiently without changing their physical location.`,
 func main() {
 	db, err := bootstrap.InitDB()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, "错误:", err)
 		os.Exit(1)
 	}
 
 	application := app.New(db)
 	application.Boot()
 	if err := newRootCmd(application).Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, "错误:", err)
 		os.Exit(1)
 	}
 }

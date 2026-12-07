@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.6] - 2026-12-07
+
+### Changed / 变更
+
+- The 16 hand-rolled `Fprintln+os.Exit` error blocks in the tag/config/category CLI commands become `RunE` returns, and the `错误:` prefix now lives solely in the single `main.go` exit path, unifying error output across all commands.
+- tag/config/category 的 16 处手写「打印+os.Exit」错误样板改为 RunE 返回，`错误:` 前缀收进 main 的唯一出口，全命令报错格式就此统一。
+
 ## [1.7.5] - 2026-12-07
 
 ### Fixed / 修复
