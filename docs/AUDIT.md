@@ -120,7 +120,7 @@ CLI 随后打印「无标签」，与真的未打标完全一样。
 
 ## 五、过拟合 / 弱断言的测试
 
-### 5.1 几乎必然通过的裸数字子串断言（最高危）
+### 5.1 几乎必然通过的裸数字子串断言（最高危） — ✅ 已修复（core 1.7.2）
 
 ```go
 // internal/service/ai/service_test.go:282
@@ -133,7 +133,7 @@ for _, want := range []string{"3", "模型不可达"}
 !strings.Contains(task.Error, "80") || !strings.Contains(task.Error, "30")
 ```
 
-改成给 fake 注入唯一标记串再断言，或暴露结构化 `TaskError{Frame, Failed, Total}` 断言字段。
+~~改成给 fake 注入唯一标记串再断言，或暴露结构化 `TaskError{Frame, Failed, Total}` 断言字段。~~ 四处均已改为断言绑定上下文的结构片段：坏帧移至第 2 位并断言 `第 2 帧`（0-based 回归必挂）；比例断言保留 `1/3` 并补注入原因 `模型抽风` 的回显；`3` → `3 帧`；`80`/`30` → `80 条`/`30 条`。测试意图均保留，无可整条删除项。
 
 ### 5.2 `want` 复刻生产公式（同义反复）
 
@@ -193,7 +193,7 @@ for _, want := range []string{"3", "模型不可达"}
 
 1. **契约逃逸**：`export.go:16`、`file_detail.go:165,260` 改走 `respondServiceErr`（同时堵住内部错误文本外泄）
 2. **删死代码**：`SearchOperation`（34 行）、`leaf`、`--or` 空标志、`file search`、三个未用 GORM 关联字段
-3. **修弱断言**：`service_test.go:282`、`worker_test.go:710,740,781` 的裸数字 `Contains`；`maintain_test.go:189` 的同义反复 `want`
+3. **修弱断言**：~~`service_test.go:282`、`worker_test.go:710,740,781` 的裸数字 `Contains`~~ ✅；`maintain_test.go:189` 的同义反复 `want`
 4. **补 `internal/service/export` 测试**——SQL 转义零覆盖
 5. **加跨语言契约测试**：~~`CONDITION_TYPES` vs `validOpsByType`、`STATUS_META` vs `status.go`~~ ✅ 已改为服务端 schema 下发（见 3.1）
 6. **统一 CLI 错误约定**：全改 `RunE`，删掉 16 处 `os.Exit(1)`

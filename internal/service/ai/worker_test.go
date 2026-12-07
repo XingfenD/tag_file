@@ -674,13 +674,14 @@ func TestWorker_BadFrameIsolated(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		script func() *scriptedClient
+		want   []string
 	}{
 		{"client error", func() *scriptedClient {
 			return &scriptedClient{fallback: matchedJSON, errs: map[int]error{2: errors.New("模型抽风")}}
-		}},
+		}, []string{"第 2 帧", "1/3", "模型抽风"}},
 		{"bad json", func() *scriptedClient {
 			return &scriptedClient{fallback: matchedJSON, outs: map[int]string{2: "这不是 JSON"}}
-		}},
+		}, []string{"第 2 帧", "1/3"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			workerFixture(t)
@@ -707,7 +708,7 @@ func TestWorker_BadFrameIsolated(t *testing.T) {
 				t.Errorf("待审建议 %d 条, want 1 (好帧的答案照常入库)", len(got))
 			}
 			task := newestTask(t, movie.FileID)
-			for _, want := range []string{"2", "1/3"} {
+			for _, want := range tc.want {
 				if !strings.Contains(task.Error, want) {
 					t.Errorf("Error = %q, want 含 %q", task.Error, want)
 				}
@@ -737,7 +738,7 @@ func TestWorker_AllFramesFail(t *testing.T) {
 	svc.StopWorker()
 
 	task := newestTask(t, movie.FileID)
-	for _, want := range []string{"3", "模型不可达"} {
+	for _, want := range []string{"3 帧", "模型不可达"} {
 		if !strings.Contains(task.Error, want) {
 			t.Errorf("Error = %q, want 含 %q", task.Error, want)
 		}
@@ -778,7 +779,7 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 		t.Fatalf("待审建议 %d 条, want 恰好 50 (合并去重后才截断)", len(got))
 	}
 	task := newestTask(t, movie.FileID)
-	if !strings.Contains(task.Error, "80") || !strings.Contains(task.Error, "30") {
+	if !strings.Contains(task.Error, "80 条") || !strings.Contains(task.Error, "30 条") {
 		t.Errorf("截断未按合并后的 80/30 报告: Error = %q", task.Error)
 	}
 }

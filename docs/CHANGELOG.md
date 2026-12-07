@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.2] - 2026-12-07
+
+### Changed / 变更
+
+- AI error-text assertions replace bare digit substrings with fragments bound to their counters, an injected cause marker, and a 1-based frame index that a 0-based regression cannot match.
+- AI 错误文案断言将裸数字子串替换为绑定量词的片段、注入的原因标记，以及 0-based 回归无法命中的 1-based 帧序号断言。
+
 ## [1.7.1] - 2026-12-07
 
 ### Changed / 变更
