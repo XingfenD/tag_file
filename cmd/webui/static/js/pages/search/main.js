@@ -62,9 +62,9 @@ var SIZE_UNITS = [
 
 var HISTORY_KEY = 'tagfile_search_history';
 
-/* 搜索页取数信封：数据键是 results、loading 翻转走 searching，
+/* 搜索页取数加载器：数据键是 results、loading 翻转走 searching，
    成功后才记 searched 并落历史（两者都读 this._lastQuery）。 */
-var SEARCH_SPEC = {
+var SEARCH_LOADER = createListLoader({
   fetch: function(self) {
     return API.post('/api/search', { query: JSON.stringify(self._lastQuery), page: self.page, page_size: 20 });
   },
@@ -73,7 +73,7 @@ var SEARCH_SPEC = {
   loadingKey: 'searching',
   errMsg: '搜索失败',
   after: function(self) { self.searched = true; self.saveHistory(self._lastQuery); }
-};
+});
 var MAX_HISTORY = 10;
 
 /* 行的稳定标识：x-for 的 :key 与删除时的定位都靠它，
@@ -270,7 +270,7 @@ document.addEventListener('alpine:init', function() {
         this.page = page || 1;
         this._lastQuery = query;
         this.syncUrl();
-        await loadPaged(this, SEARCH_SPEC, false);
+        await SEARCH_LOADER.load(this, false);
       },
 
       /* ── History ── */

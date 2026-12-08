@@ -28,7 +28,7 @@ test('loadPaged clamps the local page onto the backend answer without refetching
     },
   });
   const self = { page: 3, items: [], pagination: {}, loading: false };
-  await s.loadPaged(self, { url: '/api/x' }, false);
+  await s.createListLoader({ url: '/api/x' }).load(self, false);
   assert.equal(urls.length, 1);
   assert.equal(urlParts(urls[0]).get('page'), '3');
   assert.deepEqual(self.items, ['尾巴行']);
@@ -44,7 +44,7 @@ test('silent loadPaged keeps loading untouched, toasts nothing, warns on reject'
     console: { warn: (...a) => warns.push(a) },
   });
   const self = { page: 1, items: [], pagination: {}, loading: false };
-  await s.loadPaged(self, { url: '/api/x', warnMsg }, true);
+  await s.createListLoader({ url: '/api/x', warnMsg }).load(self, true);
   assert.equal(self.loading, false);
   assert.deepEqual(toasts, []);
   // 静默失败留一条 console.warn: 前缀是调用方给的, 错误本身作为独立参数递出去。
@@ -60,7 +60,7 @@ test('failed envelope toasts d.msg and keeps items on screen', async () => {
     showToast: (m, t) => toasts.push([m, t]),
   });
   const self = { page: 1, items: ['旧行'], pagination: {}, loading: false };
-  await s.loadPaged(self, { url: '/api/x', errMsg: '加载失败' }, false);
+  await s.createListLoader({ url: '/api/x', errMsg: '加载失败' }).load(self, false);
   assert.deepEqual(toasts, [['数据库锁', 'error']]);
   assert.deepEqual(self.items, ['旧行']);
   assert.equal(self.loading, false);
@@ -73,7 +73,7 @@ test('silent loadPaged stays quiet on a failed envelope too', async () => {
     showToast: (m, t) => toasts.push([m, t]),
   });
   const self = { page: 1, items: ['旧行'], pagination: {}, loading: false };
-  await s.loadPaged(self, { url: '/api/x' }, true);
+  await s.createListLoader({ url: '/api/x' }).load(self, true);
   assert.deepEqual(toasts, []);
   assert.equal(self.loading, false);
   assert.deepEqual(self.items, ['旧行']);
@@ -134,12 +134,13 @@ test('stamp guard skips assignment and after when data is unchanged', async () =
   const s = loadCore(['utils.js', 'paged.js'], { API: { onError: () => {} } });
   const self = { page: 1, items: [], pagination: {}, loading: false, stamp: '' };
   const spec = stampSpec(async () => ({ ok: true, items: rows.slice(), pagination: { page: 1, total: 2 } }), () => { afters++; });
-  await s.loadPaged(self, spec, true);
+  const loader = s.createListLoader(spec);
+  await loader.load(self, true);
   const firstItems = self.items, firstPag = self.pagination;
   assert.equal(afters, 1);
   assert.equal(self.stamp, '1|2|a,b');
   // 第二次返回内容相同的新数组：引用必须原封不动（相同字符串重复赋值即重建 DOM）。
-  await s.loadPaged(self, spec, true);
+  await loader.load(self, true);
   assert.equal(self.items, firstItems);
   assert.equal(self.pagination, firstPag);
   assert.equal(afters, 1);
@@ -151,9 +152,10 @@ test('stamp guard lets a real data change through', async () => {
   const s = loadCore(['utils.js', 'paged.js'], { API: { onError: () => {} } });
   const self = { page: 1, items: [], pagination: {}, loading: false, stamp: '' };
   const spec = stampSpec(async () => payload, () => { afters++; });
-  await s.loadPaged(self, spec, true);
+  const loader = s.createListLoader(spec);
+  await loader.load(self, true);
   payload = { ok: true, items: ['a', 'c'], pagination: { page: 1, total: 2 } };
-  await s.loadPaged(self, spec, true);
+  await loader.load(self, true);
   assert.equal(self.items.join(','), 'a,c');
   assert.equal(self.stamp, '1|2|a,c');
   assert.equal(afters, 2);
@@ -164,11 +166,12 @@ test('stamp guard treats a pagination-only move as a change', async () => {
   const s = loadCore(['utils.js', 'paged.js'], { API: { onError: () => {} } });
   const self = { page: 1, items: [], pagination: {}, loading: false, stamp: '' };
   const spec = stampSpec(async () => payload);
-  await s.loadPaged(self, spec, true);
+  const loader = s.createListLoader(spec);
+  await loader.load(self, true);
   const firstPag = self.pagination;
   payload = { ok: true, items: ['a'], pagination: { page: 2, total: 4 } };
   self.page = 2;
-  await s.loadPaged(self, spec, true);
+  await loader.load(self, true);
   assert.notEqual(self.pagination, firstPag);
   assert.equal(self.pagination.page, 2);
 });
@@ -178,10 +181,27 @@ test('specs without stampKey keep assigning unconditionally (backward compatible
     API: { get: async () => ({ ok: true, items: ['x'], pagination: { page: 1 } }), onError: () => {} },
   });
   const self = { page: 1, items: [], pagination: {}, loading: false };
-  await s.loadPaged(self, { url: '/api/x' }, true);
+  const loader = s.createListLoader({ url: '/api/x' });
+  await loader.load(self, true);
   const first = self.items;
-  await s.loadPaged(self, { url: '/api/x' }, true);
+  await loader.load(self, true);
   assert.notEqual(self.items, first);
+});
+
+test('one loader serves every instance of a shared list', async () => {
+  let resolveReq;
+  const pending = new Promise(r => { resolveReq = r; });
+  const s = loadCore(['utils.js', 'paged.js'], { API: { onError: () => {} } });
+  const loader = s.createListLoader({ fetch: () => pending });
+  const a = { page: 1, items: [], pagination: {}, loading: true };
+  const b = { page: 1, items: [], pagination: {}, loading: true };
+  const la = loader.load(a, false);
+  const lb = loader.load(b, false);
+  resolveReq({ ok: true, items: ['新行'], pagination: {} });
+  await Promise.all([la, lb]);
+  // 后发起的 B 落地；先发起的 A 被判过期，不写任何状态。
+  assert.deepEqual(a.items, []);
+  assert.deepEqual(Array.from(b.items), ['新行']);
 });
 
 test('decodePath returns the raw value for malformed URIs', () => {

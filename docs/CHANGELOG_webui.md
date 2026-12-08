@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.9] - 2026-12-08
+
+### Changed / 变更
+
+- The paged concurrency guard moves from the caller's spec object into a `createListLoader(spec)` closure: sequence numbers can no longer be shared by accident between component instances, and search/category/tag/review all load through loaders.
+- 分页并发序号从调用方的 spec 对象收进 `createListLoader(spec)` 闭包：两个组件实例再也不可能意外互吞响应，search/category/tag/review 四处全部改经 loader 加载。
+
 ## [6.16.8] - 2026-12-08
 
 ### Changed / 变更

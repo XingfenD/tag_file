@@ -186,7 +186,7 @@ document.addEventListener('alpine:init', function() {
         var effView = this.query ? 'flat' : this.view;
         this.view = effView;
         var self = this;
-        var spec = this._pageSpec || (this._pageSpec = {
+        var loader = this._loader || (this._loader = createListLoader({
           fetch: function() {
             var params = 'view=' + self.view;
             if (self.category) params += '&category_id=' + self.category;
@@ -197,7 +197,8 @@ document.addEventListener('alpine:init', function() {
           errKey: 'error',
           netErrMsg: '网络请求失败',
           after: function(s) { s._afterLoad(); }
-        });
+        }));
+        var spec = loader.spec;
         if (effView === 'tree') {
           spec.itemsKey = 'tree';
           spec.dataKey = 'tree';
@@ -207,7 +208,7 @@ document.addEventListener('alpine:init', function() {
           spec.dataKey = 'items';
           spec.clamp = true;
         }
-        return loadPaged(this, spec, silent);
+        return loader.load(this, silent);
       },
 
       _afterLoad: function() {

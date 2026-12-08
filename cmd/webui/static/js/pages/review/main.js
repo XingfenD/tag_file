@@ -6,14 +6,14 @@
 document.addEventListener('alpine:init', function() {
   Alpine.data('reviewPage', function() {
   var LISTS = {
-    tasks: {
+    tasks: createListLoader({
       url: '/api/ai/tasks',
       pageKey: 'taskPage', itemsKey: 'tasks', pagKey: 'taskPagination', loadingKey: 'taskLoading',
       errMsg: '任务加载失败', warnMsg: '[review] 任务静默刷新失败，下一次继续:',
       stampKey: 'taskStamp',
       stampOf: function(items, p) { return JSON.stringify([items, p]); }
-    },
-    suggestions: {
+    }),
+    suggestions: createListLoader({
       fetch: function(s) {
         var url = '/api/ai/suggestions?page=' + s.sugPage;
         if (s.sugFilter === 'reuse' || s.sugFilter === 'new') url += '&match=' + s.sugFilter;
@@ -30,7 +30,7 @@ document.addEventListener('alpine:init', function() {
         });
         p.pruneSelected();
       }
-    }
+    })
   };
 
   var sel = createSelection('selected');
@@ -97,11 +97,11 @@ document.addEventListener('alpine:init', function() {
       },
 
       loadTasks: async function(silent) {
-        return loadPaged(this, LISTS.tasks, silent);
+        return LISTS.tasks.load(this, silent);
       },
 
       loadSuggestions: async function(silent) {
-        return loadPaged(this, LISTS.suggestions, silent);
+        return LISTS.suggestions.load(this, silent);
       },
 
       /* 推送到达：两张表都静默重取，stampOf 保证未变更的表零重赋。 */

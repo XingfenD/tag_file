@@ -5,12 +5,12 @@
 document.addEventListener('alpine:init', function() {
   Alpine.data('categoryPage', function() {
     /* searchForm/pager partial 方言：queryInput/doSearch/goToPage/pagination */
-    var spec = {
+    var loader = createListLoader({
       fetch: function(s) {
         return API.get('/api/categories?page=' + s.page +
           (s.q ? '&q=' + encodeURIComponent(s.q) : ''));
       }
-    };
+    });
     return {
       q: '',
       queryInput: '',
@@ -21,7 +21,7 @@ document.addEventListener('alpine:init', function() {
       addName: '',
       addDesc: '',
 
-      refresh: async function(silent) { return loadPaged(this, spec, silent); },
+      refresh: async function(silent) { return loader.load(this, silent); },
       doSearch: function() {
         this.q = (this.queryInput || '').trim();
         this.page = 1;

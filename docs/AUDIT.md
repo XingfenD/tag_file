@@ -32,14 +32,14 @@ respondInternalErr(c, "导出失败: "+err.Error())
 
 ~~`respondNotFound` / `respondInternalErr` 在全库只有这 3 处「逃逸」用法，其余都在 `respondServiceErr` 内部——它们目前实质是契约的后门。~~ 后门已关死：全库直调仅剩 `respondServiceErr` 内部，AGENTS.md 增补「缺失行回 serr.NotFoundf、respond* 仅限出口内部调用」不变量。
 
-### 1.3 `cmd/webui/static/js/core/paged.js:49-50` 往模块级共享对象写序号（潜在 bug）
+### 1.3 `cmd/webui/static/js/core/paged.js` 往模块级共享对象写序号（潜在 bug） — ✅ 已修复（webui 6.16.9）
 
 ```js
 var seq = (spec._seq || 0) + 1;
 spec._seq = seq;
 ```
 
-`SEARCH_SPEC` 是 `pages/search/main.js:38` 的模块级单例。两个 `searchPage` 实例会共享计数器，可能互相丢弃响应。当前只有一个搜索页所以未爆发，但同仓库的 `review/main.js:8` 已经把 spec 放进 `Alpine.data` 工厂里——正确写法就在隔壁。
+~~`SEARCH_SPEC` 是 `pages/search/main.js:38` 的模块级单例。两个 `searchPage` 实例会共享计数器，可能互相丢弃响应。当前只有一个搜索页所以未爆发，但同仓库的 `review/main.js:8` 已经把 spec 放进 `Alpine.data` 工厂里——正确写法就在隔壁。~~ 并发门改由 `createListLoader(spec)` 的闭包私有，序号不再写在 spec 上；search/category/tag/review 四处调用点全量迁到 loader，共享与否成为调用点的显式选择，误用结构不复存在。
 
 ### 1.4 `cmd/webui/static/js/pages/home/main.js:88` 是唯一绕过 `API` 的裸 `fetch` — ✅ 已修复（webui 6.16.2）
 
@@ -195,5 +195,5 @@ for _, want := range []string{"3", "模型不可达"}
 4. **补 `internal/service/export` 测试**——SQL 转义零覆盖
 5. **加跨语言契约测试**：~~`CONDITION_TYPES` vs `validOpsByType`、`STATUS_META` vs `status.go`~~ ✅ 已改为服务端 schema 下发（见 3.1）
 6. **统一 CLI 错误约定**：~~全改 `RunE`，删掉 16 处 `os.Exit(1)`~~ ✅（core 1.7.6/1.7.9）
-7. **前端**：`sortable.min.js` 按页下沉；`SEARCH_SPEC` 移进 `Alpine.data` 工厂；~~`home/main.js:88` 改走 `API`~~ ✅
+7. **前端**：`sortable.min.js` 按页下沉；~~`SEARCH_SPEC` 移进 `Alpine.data` 工厂~~ ✅（以 loader 收口，见 1.3）；~~`home/main.js:88` 改走 `API`~~ ✅
 8. **修 README**（两份）+ `Dockerfile.demo` 注释 ✅
