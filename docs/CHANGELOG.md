@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.12] - 2026-12-08
+
+### Changed / 变更
+
+- `search.buildLeaf` collapses the duplicated `size`/`date` operator ladders into a `comparisonOps` allowlist and the `tag`/`tag_value` branches into one subquery builder; `tag.UpdateTag` extracts `resolveParentChange` so the `newParentTagName` parameter is no longer reassigned as internal control flow.
+- `search.buildLeaf` 的 `size`/`date` 重复运算阶梯收敛为 `comparisonOps` 白名单，`tag`/`tag_value` 分支共用一个子查询构造；`tag.UpdateTag` 抽出 `resolveParentChange`，`newParentTagName` 参数不再被重新赋值当控制流。
+
 ## [1.7.11] - 2026-12-07
 
 ### Removed / 移除

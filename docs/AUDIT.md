@@ -103,8 +103,8 @@ spec._seq = seq;
 
 ## 四、僵硬 / 不优雅
 
-- **`internal/repository/search/repo.go:98-185` `buildLeaf`**：88 行、5 层嵌套 switch；`size` 与 `date` 两个分支结构完全相同，只差列名和值。应抽 `comparisonOps` 表 + `map[string]func` 分派
-- **`internal/service/tag/service.go:153-257` `UpdateTag`**：105 行，用 nil 指针当控制流（`newParentTagName` 在 174、180 行被置 nil 表示「已处理」，183 行再判一次），外加三个 `*Changed` 布尔门控最终写入
+- ~~**`internal/repository/search/repo.go:98-185` `buildLeaf`**：88 行、5 层嵌套 switch；`size` 与 `date` 两个分支结构完全相同，只差列名和值。应抽 `comparisonOps` 表 + `map[string]func` 分派~~ ✅ 已修复（core 1.7.12）：`size`/`date` 收敛为 `comparisonOps` 白名单 + `comparisonClause`；顺带把结构相同的 `tag`/`tag_value` 合并为单个分支（可选 `tag_value` 条件）
+- ~~**`internal/service/tag/service.go:153-257` `UpdateTag`**：105 行，用 nil 指针当控制流（`newParentTagName` 在 174、180 行被置 nil 表示「已处理」，183 行再判一次），外加三个 `*Changed` 布尔门控最终写入~~ ✅ 已修复（core 1.7.12）：父标签解析抽为 `resolveParentChange`，参数不再被改写，nil 语义只在入口判一次；`*Changed` 布尔保留（定向写入列是有意契约）
 - **`cmd/cli/commands/file/file.go:16` `NewCmd`**：430 行，所有子命令内联
 - ~~**CLI 三套错误约定并存**：`file` / `search` / `export` 用 `RunE` + `return err`；`tag` / `category` / `config` 用 `Run` + `os.Exit(1)`（绕过 `main.go:50-53` 已有的 `Execute()` 错误路径，且不可测、跳过 defer 清理）；`file.go:239` 甚至在 `RunE` 内部再 `os.Exit(1)`~~ ✅ 已修复（core 1.7.6/1.7.9）：tag/category/config 改 `RunE`，错误前缀收进 main 中央出口；`file exists` 连同其命令层 `os.Exit` 一并删除（`IsIndexed` 随之移除）
 - **`pkg/configschema/rules.go` + `internal/service/config/service.go:299-326`**：`oneOfParams` 把选项 JSON 编码进 `Rule.Params`，`ruleSetRequired` 再 `json.Unmarshal` 回来判断 required——用序列化往返当真相源。应直接从 `*d.Constraint.StringConstraint` 算

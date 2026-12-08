@@ -109,44 +109,24 @@ func (r *Repository) buildLeaf(n FilterNode) (*gorm.DB, error) {
 			return db.Where("file_name = ?", n.StrVal), nil
 		}
 
-	case "tag":
-		switch n.Op {
-		case "has", "not_has":
-			if len(n.TagIDs) == 0 {
-				return tagAbsenceClause(db, n.Op), nil
-			}
-			sub := r.db.Table("tag_group_tags").Select("DISTINCT file_id").Where("tag_id IN ?", n.TagIDs)
-			if n.Op == "has" {
-				return db.Where("file_id IN (?)", sub), nil
-			}
-			return db.Where("file_id NOT IN (?)", sub), nil
+	case "tag", "tag_value":
+		if n.Op != "has" && n.Op != "not_has" {
+			break
 		}
-
-	case "tag_value":
-		switch n.Op {
-		case "has", "not_has":
-			if len(n.TagIDs) == 0 {
-				return tagAbsenceClause(db, n.Op), nil
-			}
-			sub := r.db.Table("tag_group_tags").Select("DISTINCT file_id").
-				Where("tag_id IN ? AND tag_value = ?", n.TagIDs, n.StrVal)
-			if n.Op == "has" {
-				return db.Where("file_id IN (?)", sub), nil
-			}
-			return db.Where("file_id NOT IN (?)", sub), nil
+		if len(n.TagIDs) == 0 {
+			return tagAbsenceClause(db, n.Op), nil
 		}
+		sub := r.db.Table("tag_group_tags").Select("DISTINCT file_id").Where("tag_id IN ?", n.TagIDs)
+		if n.Type == "tag_value" {
+			sub = sub.Where("tag_value = ?", n.StrVal)
+		}
+		if n.Op == "has" {
+			return db.Where("file_id IN (?)", sub), nil
+		}
+		return db.Where("file_id NOT IN (?)", sub), nil
 
 	case "size":
-		switch n.Op {
-		case "gt":
-			return db.Where("file_size > ?", n.IntVal), nil
-		case "gte":
-			return db.Where("file_size >= ?", n.IntVal), nil
-		case "lt":
-			return db.Where("file_size < ?", n.IntVal), nil
-		case "lte":
-			return db.Where("file_size <= ?", n.IntVal), nil
-		}
+		return comparisonClause(db, "file_size", n.Op, n.IntVal)
 
 	case "ext":
 		switch n.Op {
@@ -169,19 +149,28 @@ func (r *Repository) buildLeaf(n FilterNode) (*gorm.DB, error) {
 		}
 
 	case "date":
-		switch n.Op {
-		case "gt":
-			return db.Where("updated_at > ?", n.TimeVal), nil
-		case "gte":
-			return db.Where("updated_at >= ?", n.TimeVal), nil
-		case "lt":
-			return db.Where("updated_at < ?", n.TimeVal), nil
-		case "lte":
-			return db.Where("updated_at <= ?", n.TimeVal), nil
-		}
+		return comparisonClause(db, "updated_at", n.Op, n.TimeVal)
 	}
 
 	return nil, fmt.Errorf("无法构建搜索条件: type=%s op=%s", n.Type, n.Op)
+}
+
+// comparisonOps are the shared numeric/time operators; the column name is the
+// only caller parameter that selects the SQL identifier, so it must stay a
+// constant from call sites, never user input.
+var comparisonOps = map[string]string{
+	"gt":  ">",
+	"gte": ">=",
+	"lt":  "<",
+	"lte": "<=",
+}
+
+func comparisonClause(db *gorm.DB, column, op string, val any) (*gorm.DB, error) {
+	sqlOp, ok := comparisonOps[op]
+	if !ok {
+		return nil, fmt.Errorf("无法构建搜索条件: op=%s", op)
+	}
+	return db.Where(column+" "+sqlOp+" ?", val), nil
 }
 
 // tagAbsenceClause maps an unresolved tag set onto a tautology or contradiction

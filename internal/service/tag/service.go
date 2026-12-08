@@ -166,54 +166,12 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, 
 		nameChanged = true
 	}
 
-	parentChanged := false
-	if newParentTagName != nil {
-		if tag.ParentID != nil {
-			oldParent, _ := s.tagRepo.ByID(*tag.ParentID).Exec()
-			if oldParent != nil && oldParent.TagName == *newParentTagName {
-				newParentTagName = nil
-			}
-		}
-		if newParentTagName != nil && *newParentTagName == "" {
-			tag.ParentID = nil
-			parentChanged = true
-			newParentTagName = nil
-		}
+	parentChanged, newParentID, err := s.resolveParentChange(tag, newParentTagName)
+	if err != nil {
+		return nil, err
 	}
-	if newParentTagName != nil {
-		parents, err := s.tagRepo.Find().Preload("Category").ByName(*newParentTagName).All()
-		if err != nil {
-			log.Printf("[tag] UpdateTag: find parent: %v", err)
-			return nil, fmt.Errorf("查询父标签失败: %w", err)
-		}
-		if len(parents) == 0 {
-			return nil, serr.NotFoundf("父标签 '%s' 不存在", *newParentTagName)
-		}
-		var parent *model.Tag
-		for i := range parents {
-			if parents[i].CategoryID == tag.CategoryID {
-				parent = &parents[i]
-				break
-			}
-		}
-		if parent == nil {
-			return nil, serr.Invalidf("不能跨分类移动标签（'%s' 属于 '%s'，当前标签属于 '%s'）", *newParentTagName, parents[0].Category.CategoryName, tag.Category.CategoryName)
-		}
-		if parent.TagID == tagID {
-			return nil, serr.Invalidf("不能将自己设为父标签")
-		}
-		descIDs, err := s.tagRepo.GetDescendantIDs(tagID)
-		if err != nil {
-			log.Printf("[tag] UpdateTag: find descendants: %v", err)
-			return nil, fmt.Errorf("查询子孙标签失败: %w", err)
-		}
-		for _, id := range descIDs {
-			if id == parent.TagID {
-				return nil, serr.Invalidf("不能将子孙标签设为父标签（循环引用）")
-			}
-		}
-		tag.ParentID = &parent.TagID
-		parentChanged = true
+	if parentChanged {
+		tag.ParentID = newParentID
 	}
 
 	descChanged := false
@@ -254,6 +212,56 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, 
 		return nil, fmt.Errorf("更新标签失败: %w", err)
 	}
 	return tag, nil
+}
+
+// resolveParentChange interprets the newParentTagName contract: nil means no
+// parent change requested, empty string moves the tag to root, otherwise the
+// name must resolve to a same-category ancestor-free tag.
+func (s *Service) resolveParentChange(tag *model.Tag, newParentTagName *string) (bool, *uint, error) {
+	if newParentTagName == nil {
+		return false, nil, nil
+	}
+	if tag.ParentID != nil {
+		oldParent, _ := s.tagRepo.ByID(*tag.ParentID).Exec()
+		if oldParent != nil && oldParent.TagName == *newParentTagName {
+			return false, nil, nil
+		}
+	}
+	if *newParentTagName == "" {
+		return true, nil, nil
+	}
+	parents, err := s.tagRepo.Find().Preload("Category").ByName(*newParentTagName).All()
+	if err != nil {
+		log.Printf("[tag] UpdateTag: find parent: %v", err)
+		return false, nil, fmt.Errorf("查询父标签失败: %w", err)
+	}
+	if len(parents) == 0 {
+		return false, nil, serr.NotFoundf("父标签 '%s' 不存在", *newParentTagName)
+	}
+	var parent *model.Tag
+	for i := range parents {
+		if parents[i].CategoryID == tag.CategoryID {
+			parent = &parents[i]
+			break
+		}
+	}
+	if parent == nil {
+		return false, nil, serr.Invalidf("不能跨分类移动标签（'%s' 属于 '%s'，当前标签属于 '%s'）", *newParentTagName, parents[0].Category.CategoryName, tag.Category.CategoryName)
+	}
+	if parent.TagID == tag.TagID {
+		return false, nil, serr.Invalidf("不能将自己设为父标签")
+	}
+	descIDs, err := s.tagRepo.GetDescendantIDs(tag.TagID)
+	if err != nil {
+		log.Printf("[tag] UpdateTag: find descendants: %v", err)
+		return false, nil, fmt.Errorf("查询子孙标签失败: %w", err)
+	}
+	for _, id := range descIDs {
+		if id == parent.TagID {
+			return false, nil, serr.Invalidf("不能将子孙标签设为父标签（循环引用）")
+		}
+	}
+	return true, &parent.TagID, nil
 }
 
 func (s *Service) ListTagTree(categoryName string) ([]TagTreeNode, error) {
