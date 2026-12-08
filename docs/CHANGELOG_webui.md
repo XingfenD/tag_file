@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.12] - 2026-12-08
+
+### Fixed / 修复
+
+- The in-page table of contents sends its first entry back to the top of the page, so the page header expands fully again instead of freezing slightly collapsed.
+- 页内目录点击第一项时改为回到页首，标题栏不再停在微微收缩的状态，恢复完全展开。
+
 ## [6.16.11] - 2026-12-08
 
 ### Changed / 变更
