@@ -54,8 +54,7 @@ func (op *FindOperation) Exec() (*model.File, error) {
 	return &file, err
 }
 
-// FindByIDs loads file rows for the given ids in one query. A missing id is
-// simply absent from the result.
+// A missing id is simply absent from the result.
 func (r *Repository) FindByIDs(ids []uint) ([]model.File, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -88,41 +87,6 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 func (op *ListOperation) Exec() ([]model.File, int64, error) {
 	return sharedrepo.Page[model.File](
 		op.repo.db.Model(&model.File{}), op.repo.db, "file_path", op.offset, op.limit)
-}
-
-type SearchOperation struct {
-	repo    *Repository
-	keyword string
-	offset  int
-	limit   int
-}
-
-func (r *Repository) Search() *SearchOperation {
-	return &SearchOperation{repo: r}
-}
-
-func (op *SearchOperation) ByName(kw string) *SearchOperation {
-	op.keyword = kw
-	return op
-}
-
-func (op *SearchOperation) Offset(n int) *SearchOperation {
-	op.offset = n
-	return op
-}
-
-func (op *SearchOperation) Limit(n int) *SearchOperation {
-	op.limit = n
-	return op
-}
-
-func (op *SearchOperation) Exec() ([]model.File, int64, error) {
-	pattern := "%" + op.keyword + "%"
-	like := "file_name LIKE ? OR file_path LIKE ?"
-	return sharedrepo.Page[model.File](
-		op.repo.db.Model(&model.File{}).Where(like, pattern, pattern),
-		op.repo.db.Where(like, pattern, pattern),
-		"file_path", op.offset, op.limit)
 }
 
 // RandomPool describes the candidate set a random pick was drawn from.

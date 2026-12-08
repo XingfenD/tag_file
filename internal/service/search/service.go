@@ -64,7 +64,7 @@ func (s *Service) loadTagsForFiles(files []model.File) ([]FileWithTags, error) {
 
 	valuesByFile, err := s.groups.FileTagValuesByFileGroup(fileIDs, groupIDs)
 	if err != nil {
-		log.Printf("[search] loadTagsForFiles: batch tag values: %v", err)
+		return nil, fmt.Errorf("查询标签值失败: %w", err)
 	}
 
 	result := make([]FileWithTags, 0, len(files))
@@ -77,18 +77,6 @@ func (s *Service) loadTagsForFiles(files []model.File) ([]FileWithTags, error) {
 		}
 	}
 	return result, nil
-}
-
-func (s *Service) loadTagsOrFallback(files []model.File, op string) []FileWithTags {
-	result, err := s.loadTagsForFiles(files)
-	if err != nil {
-		log.Printf("[search] %s: load tags: %v", op, err)
-		result = make([]FileWithTags, len(files))
-		for i, f := range files {
-			result[i] = FileWithTags{File: f}
-		}
-	}
-	return result
 }
 
 // SearchByQuery executes a structured SearchQuery and returns files with tags.
@@ -104,7 +92,7 @@ func (s *Service) SearchByQuery(query SearchQuery) ([]FileWithTags, error) {
 		return nil, fmt.Errorf("搜索失败: %w", err)
 	}
 
-	return s.loadTagsOrFallback(files, "SearchByQuery"), nil
+	return s.loadTagsForFiles(files)
 }
 
 // SearchByQueryPaged executes a structured SearchQuery with SQL-level pagination.
@@ -122,7 +110,11 @@ func (s *Service) SearchByQueryPaged(query SearchQuery, offset, limit int) ([]Fi
 		return nil, 0, nil
 	}
 
-	return s.loadTagsOrFallback(files, "SearchByQueryPaged"), total, nil
+	results, err := s.loadTagsForFiles(files)
+	if err != nil {
+		return nil, 0, err
+	}
+	return results, total, nil
 }
 
 func (s *Service) compileQuery(query SearchQuery) (repoSearch.FilterGroup, error) {

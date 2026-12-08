@@ -70,8 +70,6 @@ document.addEventListener('alpine:init', function() {
           var skipped = d.skipped || [];
           if (skipped.length > 0) showToast(skipSummary(skipped), 'info');
           this.reloadTree();
-        } catch (e) {
-          API.onError(e);
         } finally {
           this.aiSubmitting = false;
         }

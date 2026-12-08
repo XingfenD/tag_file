@@ -6,14 +6,29 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 func (s *Service) FindByPath(path string) (*model.File, error) {
-	return s.fileRepo.Find().ByPath(path).Exec()
+	file, err := s.fileRepo.Find().ByPath(path).Exec()
+	if err != nil {
+		return nil, err
+	}
+	if file == nil {
+		return nil, serr.NotFoundf("文件 '%s' 未注册", path)
+	}
+	return file, nil
 }
 
 func (s *Service) FindByID(id uint) (*model.File, error) {
-	return s.fileRepo.Find().ByID(id).Exec()
+	file, err := s.fileRepo.Find().ByID(id).Exec()
+	if err != nil {
+		return nil, err
+	}
+	if file == nil {
+		return nil, serr.NotFoundf("文件 %d 不存在", id)
+	}
+	return file, nil
 }
 
 func (s *Service) FindByIDs(ids []uint) ([]model.File, error) {
@@ -33,15 +48,6 @@ func (s *Service) ListFiles(offset, limit int) ([]model.File, int64, error) {
 	return list, total, nil
 }
 
-func (s *Service) IsIndexed(path string) (bool, error) {
-	file, err := s.fileRepo.Find().ByPath(path).Exec()
-	if err != nil {
-		log.Printf("[file] IsIndexed: %v", err)
-		return false, fmt.Errorf("查询文件失败: %w", err)
-	}
-	return file != nil, nil
-}
-
 func (s *Service) GetFileInfo(path string) (*model.File, []model.Tag, map[uint][]string, error) {
 	file, err := s.mustFile(path)
 	if err != nil {
@@ -49,20 +55,18 @@ func (s *Service) GetFileInfo(path string) (*model.File, []model.Tag, map[uint][
 	}
 	group, err := s.tagGroupRepo.FindDefaultGroup(file.FileID)
 	if err != nil {
-		log.Printf("[file] GetFileInfo: find default group: %v", err)
-		return file, nil, nil, nil
+		return nil, nil, nil, fmt.Errorf("查询默认标签组失败: %w", err)
 	}
 	if group == nil {
 		return file, nil, nil, nil
 	}
 	tags, err := s.tagGroupRepo.GetTags(group.GroupID)
 	if err != nil {
-		log.Printf("[file] GetFileInfo: get tags: %v", err)
-		return file, nil, nil, nil
+		return nil, nil, nil, fmt.Errorf("查询标签失败: %w", err)
 	}
 	valMap, err := s.tagGroupRepo.GetFileTagValues(file.FileID, group.GroupID)
 	if err != nil {
-		valMap = make(map[uint][]string)
+		return nil, nil, nil, fmt.Errorf("查询标签值失败: %w", err)
 	}
 	return file, tags, valMap, nil
 }

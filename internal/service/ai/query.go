@@ -11,9 +11,6 @@ import (
 // SuggestionFileSummary 是分组审核页一个文件的命中建议数。
 type SuggestionFileSummary = repoAI.SuggestionFileSummary
 
-// 只读透传，让 HTTP 层不直接 import internal/repository/ai；
-// 返回形状与过滤语义以 repository/ai 的文档为准。
-
 func (s *Service) ListTasks(status string, offset, limit int) ([]model.AITask, int64, error) {
 	return s.aiRepo.ListTasks().ByStatus(status).Offset(offset).Limit(limit).Exec()
 }

@@ -30,29 +30,16 @@ import (
 // Helpers that only carry *testing.T reach the live handle this way instead of
 // threading a second parameter through every call, and no test can see another
 // test's handle.
-var dbs sync.Map // test name -> *gorm.DB
+var dbs testdb.Fixture[*gorm.DB]
 
 func setupTestDB(t *testing.T) {
 	t.Helper()
-	db := testdb.New(t)
-	dbs.Store(t.Name(), db)
-	t.Cleanup(func() { dbs.Delete(t.Name()) })
+	dbs.Put(t, testdb.New(t))
 }
 
 func dbOf(t *testing.T) *gorm.DB {
 	t.Helper()
-	for name := t.Name(); name != ""; {
-		if v, ok := dbs.Load(name); ok {
-			return v.(*gorm.DB)
-		}
-		if i := strings.LastIndex(name, "/"); i >= 0 {
-			name = name[:i]
-		} else {
-			break
-		}
-	}
-	t.Fatal("no fixture database for this test; call setupTestDB first")
-	return nil
+	return dbs.Get(t, "no fixture database for this test; call setupTestDB first")
 }
 
 // newConfigSvc and friends expose single services of the production graph;
@@ -263,12 +250,18 @@ func TestDeleteTask_RefusesLiveRunningTask(t *testing.T) {
 // pkg/imghash reports a neutral FrameError, and the service layer rewords it
 // around the 1-based frame index while keeping the decode cause reachable.
 func TestFilterSimilarFrames_WrapsDecodeFailure(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "frame_0000.jpg")
-	if err := os.WriteFile(path, []byte("not an image"), 0o644); err != nil {
+	dir := t.TempDir()
+	good := filepath.Join(dir, "frame-a.jpg")
+	bad := filepath.Join(dir, "frame-b.jpg")
+	if err := os.WriteFile(good, imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)), 0o644); err != nil {
+		t.Fatalf("write frame: %v", err)
+	}
+	if err := os.WriteFile(bad, []byte("not an image"), 0o644); err != nil {
 		t.Fatalf("write frame: %v", err)
 	}
 
-	got, err := ai.FilterSimilarFrames([]string{path}, 10, 10)
+
+	got, err := ai.FilterSimilarFrames([]string{good, bad}, 10, 10)
 	if err == nil {
 		t.Fatalf("undecodable frame kept %d frames with no error, want an error", len(got))
 	}
@@ -279,8 +272,8 @@ func TestFilterSimilarFrames_WrapsDecodeFailure(t *testing.T) {
 		t.Errorf("error %q 未保留底层解码失败 (image.ErrFormat)", err)
 	}
 	// 帧序号以 1-based 出现在文案里, 任务日志才能指向坏帧。
-	if !strings.Contains(err.Error(), "1") {
-		t.Errorf("error %q 未点名第 1 帧", err)
+	if !strings.Contains(err.Error(), "第 2 帧") {
+		t.Errorf("error %q 未点名第 2 帧 (1-based)", err)
 	}
 }
 

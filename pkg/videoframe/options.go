@@ -5,7 +5,6 @@
 package videoframe
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -136,18 +135,4 @@ func (e *ExtractedFrames) Cleanup() {
 	}
 	os.RemoveAll(e.dir)
 	e.dir = ""
-}
-
-// Extractor pulls frames out of a video file.
-type Extractor interface {
-	Extract(ctx context.Context, videoPath string, opts ExtractOptions) (*ExtractedFrames, error)
-}
-
-// FFmpegExtractor implements Extractor with the ffmpeg and ffprobe binaries
-// found in PATH. It holds no state, so one value serves every call.
-type FFmpegExtractor struct{}
-
-// NewFFmpegExtractor returns the default extractor.
-func NewFFmpegExtractor() Extractor {
-	return &FFmpegExtractor{}
 }

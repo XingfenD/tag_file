@@ -15,28 +15,48 @@ var API = {
         }
     },
 
+    /* 动词契约：永不 reject，成败只看 ok 与 net。传输层失败（fetch reject / 非 2xx）
+       回 net:true 信封，播报策略留给调用点（toast / errKey / 静默）。 */
+    _netEnvelope(e) {
+        return { ok: false, net: true, msg: (e && e.message) || '请求失败', err: e };
+    },
+
+    /* loadAllTags 的传输失败哨兵，与「空标签表」区分开。 */
+    NET: [],
+
     /* ── 动词：POST/PUT 走 x-www-form-urlencoded，DELETE 无 body、参数在 URL ── */
     async get(url) {
-        var r = await fetch(url);
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
+        var r;
+        try { r = await fetch(url); } catch (e) { return API._netEnvelope(e); }
+        if (!r.ok) return { ok: false, net: true, msg: 'HTTP ' + r.status };
+        return API._json(r);
     },
     async post(url, data) {
-        var r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: new URLSearchParams(data)});
+        var r;
+        try { r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: new URLSearchParams(data)}); } catch (e) { return API._netEnvelope(e); }
         return API._json(r);
     },
     async put(url, data) {
-        var r = await fetch(url, {method:'PUT', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: new URLSearchParams(data)});
+        var r;
+        try { r = await fetch(url, {method:'PUT', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: new URLSearchParams(data)}); } catch (e) { return API._netEnvelope(e); }
         return API._json(r);
     },
     async del(url) {
-        var r = await fetch(url, {method:'DELETE'});
+        var r;
+        try { r = await fetch(url, {method:'DELETE'}); } catch (e) { return API._netEnvelope(e); }
+        return API._json(r);
+    },
+
+    async upload(url, formData) {
+        var r;
+        try { r = await fetch(url, {method:'POST', body: formData}); } catch (e) { return API._netEnvelope(e); }
         return API._json(r);
     },
 
     /* ── 全量标签（扁平）的标准映射：all=1 单请求取回，不走分页循环 ── */
     async loadAllTags() {
         var data = await API.get('/api/tags?view=flat&all=1');
+        if (data.net) return API.NET;
         var items = (data && data.items) || [];
         var all = [];
         for (var i = 0; i < items.length; i++) {
@@ -48,11 +68,8 @@ var API = {
 
     /* 拉全量标签的优雅降级版：失败回空数组——页面只是没有补全候选，不该中断加载。 */
     async loadAllTagsSafe() {
-        try {
-            return await API.loadAllTags();
-        } catch (e) {
-            return [];
-        }
+        var all = await API.loadAllTags();
+        return all === API.NET ? [] : all;
     },
 
     async fileDetail(path, opts) {
@@ -87,5 +104,4 @@ var API = {
    tree.js 用 mediaExtsReady 等清单就位再渲染勾选列；拉取失败退化为仅
    展示格式的图标分类。 */
 API.mediaExtsReady = API.get('/api/ai/media/exts')
-    .then(function (d) { if (d && d.ok) setMediaExts(d.image || [], d.video || []); })
-    .catch(function (e) { console.warn('[api] 拉取媒体扩展清单失败:', e); });
+    .then(function (d) { if (d && d.ok) setMediaExts(d.image || [], d.video || []); });

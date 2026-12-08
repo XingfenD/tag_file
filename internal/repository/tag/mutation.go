@@ -85,8 +85,7 @@ func (op *UpdateOperation) Exec() error {
 
 type DeleteOperation struct {
 	repo *Repository
-	id   *uint
-	name *string
+	ids  []uint
 }
 
 func (r *Repository) Delete() *DeleteOperation {
@@ -94,12 +93,11 @@ func (r *Repository) Delete() *DeleteOperation {
 }
 
 func (op *DeleteOperation) ByID(id uint) *DeleteOperation {
-	op.id = &id
-	return op
+	return op.ByIDs([]uint{id})
 }
 
-func (op *DeleteOperation) ByName(name string) *DeleteOperation {
-	op.name = &name
+func (op *DeleteOperation) ByIDs(ids []uint) *DeleteOperation {
+	op.ids = ids
 	return op
 }
 
@@ -117,19 +115,13 @@ func (op *DeleteOperation) ExecCount() (int64, error) {
 // AutoMigrate emits no useful constraints), so skipping any step leaves rows
 // that keep presenting a deleted tag as still applied to a file.
 func (op *DeleteOperation) exec() (int64, error) {
-	if op.id == nil && op.name == nil {
-		return 0, errors.New("Delete: ID 或名称未设置")
+	if len(op.ids) == 0 {
+		return 0, errors.New("Delete: ID 未设置")
 	}
 	var deleted int64
 	err := op.repo.db.Transaction(func(tx *gorm.DB) error {
-		targets := tx.Model(&model.Tag{})
-		if op.id != nil {
-			targets = targets.Where("tag_id = ?", *op.id)
-		} else {
-			targets = targets.Where("tag_name = ?", *op.name)
-		}
 		var ids []uint
-		if err := targets.Pluck("tag_id", &ids).Error; err != nil {
+		if err := tx.Model(&model.Tag{}).Where("tag_id IN ?", op.ids).Pluck("tag_id", &ids).Error; err != nil {
 			return err
 		}
 		if len(ids) == 0 {

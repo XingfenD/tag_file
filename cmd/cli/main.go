@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/XingfenD/tag_file/cmd/cli/commands/tag"
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/bootstrap"
+	svctag "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/spf13/cobra"
 )
 
@@ -41,14 +43,23 @@ organize your files more efficiently without changing their physical location.`,
 func main() {
 	db, err := bootstrap.InitDB()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, "错误:", err)
 		os.Exit(1)
 	}
 
 	application := app.New(db)
 	application.Boot()
 	if err := newRootCmd(application).Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		var amb *svctag.AmbiguousTagError
+		if errors.As(err, &amb) {
+			fmt.Fprintf(os.Stderr, "标签 '%s' 存在多个匹配:\n", amb.Name)
+			for _, c := range amb.Candidates {
+				fmt.Fprintf(os.Stderr, "  ID=%-4d 分类=%s 路径=%s\n", c.ID, c.Category, c.Path)
+			}
+			fmt.Fprintln(os.Stderr, "请把命令中的标签名换成上表 ID 后重试（tagfile tag list 可按分类列出全部标签）")
+			os.Exit(1)
+		}
+		fmt.Fprintln(os.Stderr, "错误:", err)
 		os.Exit(1)
 	}
 }

@@ -4,6 +4,7 @@ package api
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -67,13 +68,10 @@ func NewRouter(
 }
 
 func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
-	// Home console aggregate
 	api.GET("/stats", rt.HandleStats)
 
-	// Runtime metadata for the frontend (versions, ...)
 	api.GET("/meta", rt.HandleMeta)
 
-	// Categories
 	cats := api.Group("/categories")
 	{
 		cats.GET("", rt.HandleListCategories)
@@ -82,7 +80,6 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		cats.DELETE("/:id", rt.HandleRemoveCategory)
 	}
 
-	// Tags
 	tags := api.Group("/tags")
 	{
 		tags.GET("", rt.HandleListTags)
@@ -95,7 +92,6 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		tags.DELETE("/values", rt.HandleRemoveTagValue)
 	}
 
-	// Files
 	files := api.Group("/files")
 	{
 		files.GET("", rt.HandleFileTree)
@@ -116,14 +112,12 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		files.PUT("/rename", rt.HandleRenameFile)
 	}
 
-	// Config
 	cfg := api.Group("/config")
 	{
 		cfg.GET("/schema", rt.HandleConfigSchema)
 		cfg.POST("/group", rt.HandleSetConfigGroup)
 	}
 
-	// AI recognition
 	ai := api.Group("/ai")
 	{
 		ai.POST("/tasks", rt.HandleEnqueueAITasks)
@@ -134,15 +128,16 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		ai.DELETE("/tasks/:id", rt.HandleDeleteAITask)
 		ai.GET("/suggestions", rt.HandleListAISuggestions)
 		ai.GET("/media/exts", rt.HandleMediaExts)
+		ai.GET("/schema", rt.HandleAISchema)
 		ai.PUT("/suggestions/:id", rt.HandleUpdateAISuggestion)
 		ai.POST("/suggestions/approve", rt.HandleApproveAISuggestions)
 		ai.POST("/suggestions/reject", rt.HandleRejectAISuggestions)
 		ai.GET("/events", rt.HandleAIEvents)
 	}
 
-	// Export and Search
 	api.GET("/export", rt.HandleExport)
 	api.POST("/search", rt.HandleSearch)
+	api.GET("/search/schema", rt.HandleSearchSchema)
 }
 
 func respondOK(c *gin.Context, msg string, extra ...map[string]any) {
@@ -165,8 +160,6 @@ func respondInternalErr(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, false, http.StatusInternalServerError, extra...)
 }
 
-// respondServiceErr maps a service failure onto its status: a known kind keeps
-// its code, anything else is an internal error rather than a client mistake.
 func respondServiceErr(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, serr.NotFound):
@@ -176,7 +169,8 @@ func respondServiceErr(c *gin.Context, err error) {
 	case errors.Is(err, serr.Invalid):
 		respondErr(c, err.Error())
 	default:
-		respondInternalErr(c, err.Error())
+		log.Printf("[api] %s %s: internal error: %v", c.Request.Method, c.Request.URL.Path, err)
+		respondInternalErr(c, "服务器内部错误")
 	}
 }
 
@@ -190,6 +184,26 @@ func respondStatus(c *gin.Context, msg string, ok bool, status int, extra ...map
 	c.JSON(status, resp)
 }
 
+// Batch ids arrive comma-separated in GET query, as repeated form keys in POST bodies.
+// parseIDs drops malformed entries; a caller whose result is shorter than its
+// input met a bad value and can refuse the batch by comparing lengths.
+
+// parseIDs parses raw id strings, capping the result at max.
+func parseIDs(raws []string, max int) []uint {
+	ids := make([]uint, 0, len(raws))
+	for _, raw := range raws {
+		n, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 64)
+		if err != nil || n == 0 {
+			continue
+		}
+		ids = append(ids, uint(n))
+		if len(ids) >= max {
+			break
+		}
+	}
+	return ids
+}
+
 func parseIDQuery(c *gin.Context, key, emptyMsg, badMsg string) ([]uint, bool) {
 	raw := c.Query(key)
 	if raw == "" {
@@ -197,14 +211,10 @@ func parseIDQuery(c *gin.Context, key, emptyMsg, badMsg string) ([]uint, bool) {
 		return nil, false
 	}
 	parts := strings.Split(raw, ",")
-	ids := make([]uint, 0, len(parts))
-	for _, part := range parts {
-		n, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64)
-		if err != nil || n == 0 {
-			respondErr(c, badMsg)
-			return nil, false
-		}
-		ids = append(ids, uint(n))
+	ids := parseIDs(parts, len(parts))
+	if len(ids) != len(parts) {
+		respondErr(c, badMsg)
+		return nil, false
 	}
 	return ids, true
 }

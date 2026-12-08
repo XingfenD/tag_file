@@ -3,18 +3,6 @@
    State, CRUD, Tree/Flat Views, SortableJS Drag
    ═══════════════════════════════════════════ */
 
-/* ── 事件委托单源（data-action 方言）──
-   root 上监听 evtName，命中 [data-action] 且表里有对应 handler 才调用。
-   只覆盖单 data-action 场景；复合选择器与 once-bound 特例保持各页自写。 */
-function delegate(root, evtName, handlers) {
-  root.addEventListener(evtName, function(e) {
-    var el = e.target.closest('[data-action]');
-    if (!el) return;
-    var fn = handlers[el.getAttribute('data-action')];
-    if (fn) fn(el, e);
-  });
-}
-
 document.addEventListener('alpine:init', function() {
   Alpine.data('tagPage', function() {
     return {
@@ -96,12 +84,8 @@ document.addEventListener('alpine:init', function() {
 
       /* 过滤视图下的变更也要回写侧栏：单独取一次未过滤的树。 */
       reloadSideCounts: async function() {
-        try {
-          var data = await API.get('/api/tags?view=tree');
-          if (data.ok && data.view === 'tree') this.updateSideCounts(data.tree || []);
-        } catch (e) {
-          /* 计数只是辅助信息，失败不打断主视图。 */
-        }
+        var data = await API.get('/api/tags?view=tree');
+        if (data.ok && data.view === 'tree') this.updateSideCounts(data.tree || []);
       },
 
       sidebarItems: function() {
@@ -116,13 +100,19 @@ document.addEventListener('alpine:init', function() {
       /* ── Initialization ── */
       init: function() {
         var self = this;
-        /* 事件委托单源 delegate：x-html 生成的行没有 Alpine 作用域 */
-        delegate(this.$el, 'click', {
+        /* x-html 生成的行没有 Alpine 作用域，行内操作靠 data-action 点击委托 */
+        var actions = {
           'toggle-collapse': function(el, e) { e.preventDefault(); self.toggleCollapse(el.getAttribute('data-tag-id')); },
-          'remove-value': function(el, e) { e.preventDefault(); self.removeTagValue(el.getAttribute('data-tag-name'), el.getAttribute('data-value')); },
+          'remove-value': function(el, e) { e.preventDefault(); self.removeTagValue(el.closest('.tag-tree-node').getAttribute('data-tag-id'), el.getAttribute('data-value')); },
           'edit': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.editTreeTag(n.id, n.name); },
           'add-child': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.quickAddChild(n.name, n.cid); },
           'delete': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.deleteTag(n.id, n.name); }
+        };
+        this.$el.addEventListener('click', function(e) {
+          var el = e.target.closest('[data-action]');
+          if (!el) return;
+          var fn = actions[el.getAttribute('data-action')];
+          if (fn) fn(el, e);
         });
         this.$watch('tree', () => {
           this.tagIndex = this._flattenTree();
@@ -186,9 +176,6 @@ document.addEventListener('alpine:init', function() {
           var catResp = await API.get('/api/categories?all=1');
           this.categories = (catResp && catResp.items) || [];
           await this.refresh();
-        } catch (e) {
-          console.error('Init error:', e);
-          this.error = '加载失败，请刷新页面重试';
         } finally {
           this.loading = false;
         }
@@ -199,7 +186,7 @@ document.addEventListener('alpine:init', function() {
         var effView = this.query ? 'flat' : this.view;
         this.view = effView;
         var self = this;
-        var spec = this._pageSpec || (this._pageSpec = {
+        var loader = this._loader || (this._loader = createListLoader({
           fetch: function() {
             var params = 'view=' + self.view;
             if (self.category) params += '&category_id=' + self.category;
@@ -210,7 +197,8 @@ document.addEventListener('alpine:init', function() {
           errKey: 'error',
           netErrMsg: '网络请求失败',
           after: function(s) { s._afterLoad(); }
-        });
+        }));
+        var spec = loader.spec;
         if (effView === 'tree') {
           spec.itemsKey = 'tree';
           spec.dataKey = 'tree';
@@ -220,7 +208,7 @@ document.addEventListener('alpine:init', function() {
           spec.dataKey = 'items';
           spec.clamp = true;
         }
-        return loadPaged(this, spec, silent);
+        return loader.load(this, silent);
       },
 
       _afterLoad: function() {
@@ -258,12 +246,9 @@ document.addEventListener('alpine:init', function() {
           if (!seen[item.id]) { seen[item.id] = true; ids.push(item.id); }
         });
         if (ids.length === 0) { this.valuesMap = {}; return; }
-        try {
-          var data = await API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')));
-          this.valuesMap = data.values || {};
-        } catch (e) {
-          this.valuesMap = {};
-        }
+        var data = await API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')));
+        if (data.net) API.onError(data.err || data);
+        this.valuesMap = data.ok ? (data.values || {}) : {};
       },
 
       valuesOf: function(id) {
@@ -315,7 +300,7 @@ document.addEventListener('alpine:init', function() {
           var hasChildren = n.children && n.children.length > 0;
           var isCollapsed = self.collapsed[t.id];
           var chips = (self.valuesOf(t.id) || []).map(function(v) {
-            return '<span class="tag tag-clickable" data-tag-name="' + escHtml(t.name) + '" data-value="' + escHtml(v.value) + '" data-action="remove-value" title="点击删除">' +
+            return '<span class="tag tag-clickable" data-value="' + escHtml(v.value) + '" data-action="remove-value" title="点击删除">' +
               escHtml(v.value) + ' <span class="tag-remove">' + iconHtml('close') + '</span></span>';
           }).join('');
           var children = '';
@@ -336,7 +321,7 @@ document.addEventListener('alpine:init', function() {
             '<span class="tag-tree-name">' + escHtml(t.name) + '</span>' +
             '<span class="text-muted tag-tree-cat">(' + escHtml(self.catName(t.cid)) + ')</span>' +
             '<span class="text-muted tag-tree-id">#' + t.id + '</span>' +
-            '<span class="tag-tree-values" data-tag-name="' + escHtml(t.name) + '">' + chips + '</span>' +
+            '<span class="tag-tree-values">' + chips + '</span>' +
             '<span class="tree-actions">' +
             '<a href="#" data-action="edit" class="btn btn-default btn-xs">编辑</a>' +
             '<a href="#" data-action="add-child" class="btn btn-primary btn-xs">+</a>' +
@@ -573,7 +558,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── Tag values ── */
-      addTagValueModal: function(tagName) {
+      addTagValueModal: function(tagID, tagName) {
         var self = this;
         Modal.show({
           title: '添加预设值',
@@ -584,16 +569,16 @@ document.addEventListener('alpine:init', function() {
           saveLabel: '添加',
           onSave: async function(values) {
             var val = values.value.trim();
-            var resp = await API.post('/api/tags/values', { tag_name: tagName, value: val });
+            var resp = await API.post('/api/tags/values', { tag_id: tagID, value: val });
             if (!reportResult(resp, '预设值已添加', '添加失败')) return false;
             self.refresh();
           }
         });
       },
 
-      removeTagValue: function(tagName, val) {
+      removeTagValue: function(tagID, val) {
         var self = this;
-        var params = 'tag_name=' + encodeURIComponent(tagName) + '&value=' + encodeURIComponent(val);
+        var params = 'tag_id=' + encodeURIComponent(tagID) + '&value=' + encodeURIComponent(val);
         confirmDelete('确定删除值 ' + val + '？', '/api/tags/values?' + params, {
           name: val, okMsg: '预设值已删除', failMsg: '删除失败', onOk: function() { self.refresh(); }
         });

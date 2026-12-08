@@ -4,7 +4,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// GroupItem is the JSON representation of a tag group.
 type GroupItem struct {
 	ID        uint   `json:"id"`
 	Name      string `json:"name"`

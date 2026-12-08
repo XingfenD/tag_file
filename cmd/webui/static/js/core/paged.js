@@ -1,5 +1,5 @@
-/* TagFile 分页/多选机制单源：页码条、越界对齐、可见区选区与 loadPaged
-   加载器。在 utils.js 之后加载。 */
+/* TagFile 分页/多选机制单源：页码条、越界对齐、可见区选区与列表加载器
+   工厂。在 utils.js 之后加载。 */
 
 /* ── 分页加载单源 ── */
 /* 返回项的 key 供 Alpine x-for 使用，同一页不会重复。 */
@@ -36,7 +36,7 @@ function clampToLastPage(pagination, page) {
 /* 分页加载单源。spec 键：{url|fetch, pageKey, itemsKey, dataKey, pagKey, loadingKey, errMsg, warnMsg,
    after, clamp, stampKey, stampOf, errKey, netErrMsg}；silent 轮询不翻 loading、不弹 toast。越界时对齐到服务端
    已夹回的末页；stampKey+stampOf 是指纹去重：指纹没变就跳过赋值——相同字符串重复赋给 x-html 也会重建 DOM。 */
-async function loadPaged(self, spec, silent) {
+async function pagedLoad(self, spec, silent, seqRef) {
   var pageKey = spec.pageKey || 'page';
   var itemsKey = spec.itemsKey || 'items';
   var dataKey = spec.dataKey || 'items';
@@ -44,25 +44,22 @@ async function loadPaged(self, spec, silent) {
   var loadingKey = spec.loadingKey || 'loading';
   var errMsg = spec.errMsg || '加载失败';
   var fetch = spec.fetch || function(s) { return API.get(spec.url + '?page=' + s[pageKey]); };
-  /* 同一列表可能有并发请求（翻页、过滤、SSE 静默刷新）。序号挂在 spec 上，
-     只有最后一次发起的请求能写状态；先到但已过期的响应直接丢弃。 */
-  var seq = (spec._seq || 0) + 1;
-  spec._seq = seq;
-  function stale() { return spec._seq !== seq; }
+
+  var seq = seqRef.v + 1;
+  seqRef.v = seq;
+  function stale() { return seqRef.v !== seq; }
   if (!silent) self[loadingKey] = true;
   try {
     var d = await fetch(self);
     if (stale()) return;
     if (!d.ok) {
-      if (spec.errKey) self[spec.errKey] = d.msg || errMsg;
+      if (spec.errKey) self[spec.errKey] = (d.net && spec.netErrMsg) ? spec.netErrMsg : (d.msg || errMsg);
       else if (!silent) showToast(d.msg || errMsg, 'error');
       return;
     }
     if (spec.errKey) self[spec.errKey] = '';
     if (spec.clamp !== false) {
       var last = clampToLastPage(d.pagination, self[pageKey]);
-      /* 后端 loadPaged 越界时已按夹回的页码读回数据，响应里的 rows 就是
-         末页内容；这里只把本地页号对齐，无需重发请求。 */
       if (last) self[pageKey] = last;
     }
     var items = d[dataKey] || [];
@@ -89,6 +86,14 @@ async function loadPaged(self, spec, silent) {
        可见加载前头，两者都拒绝清除会让「加载中」永久停留。 */
     if (!stale()) self[loadingKey] = false;
   }
+}
+
+function createListLoader(spec) {
+  var seqRef = { v: 0 };
+  return {
+    spec: spec,
+    load: function(self, silent) { return pagedLoad(self, spec, silent, seqRef); }
+  };
 }
 
 /* 可见 id 序列里 from..to 的闭区间（方向无关）；任一端不在列表时退化为

@@ -2,6 +2,132 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.17] - 2026-12-08
+
+### Changed / 变更
+
+- Ambiguous by-name tag lookups return a structured `AmbiguousTagError` (candidate id/category/path) instead of a pre-rendered message; the CLI's central exit renders the candidate table with a retry-with-ID instruction, `tag remove` is now strict (no more delete-every-same-name), and `tag update` accepts a name plus a `--tag-id` escape hatch.
+- 按名歧义改为结构化 `AmbiguousTagError`（候选含 ID/分类/路径），CLI 中央出口统一渲染候选表并提示「换成 ID 重跑」；`tag remove` 收紧为唯一定位（不再同名全删），`tag update` 支持名称入参并用 `--tag-id` 兜底。
+
+## [1.7.16] - 2026-12-08
+
+### Changed / 变更
+
+- `tag` repository deletes only by primary keys (`ByID`/`ByIDs`): the `ByName` multi-row selector is gone and `Service.RemoveTag` resolves name→ids itself, keeping the repo layer's write-by-id rule whole.
+- `tag` 仓库删除器只按主键定位（`ByID`/`ByIDs`）：`ByName` 批删选择器移除，名→ID 解析上移到 `Service.RemoveTag`，补齐仓库层「写路径只按 ID」的最后一条例外。
+
+## [1.7.15] - 2026-12-08
+
+### Added / 新增
+
+- `tag.Service.AddTagValueByID`/`RemoveTagValueByID`/`ListTagValuesByID`: id-targeted preset-value methods (existence checked via `FindByID`) behind the WebUI's switched `/api/tags/values` endpoints, which now take `tag_id` instead of `tag_name`.
+- 新增 `tag.Service.AddTagValueByID`/`RemoveTagValueByID`/`ListTagValuesByID`：按 ID 定位的预设值方法（经 `FindByID` 校验存在性），WebUI `/api/tags/values` 三端点随之改收 `tag_id`。
+
+## [1.7.14] - 2026-12-08
+
+### Changed / 变更
+
+- Tag-by-name lookups converge on the strict `tagByNameStrict` kernel (miss → NotFound, multiple → ambiguity listing): `AddTagValue`/`RemoveTagValue` no longer guess `tags[0]` when a nested name repeats, and the parent lookup in `UpdateTag` shares the same resolution.
+- 按名查标签收敛为严格解析内核 `tagByNameStrict`（未命中 NotFound、多命中列候选报歧义）：`AddTagValue`/`RemoveTagValue` 不再在同名多候选时猜 `tags[0]`，`UpdateTag` 的父标签查找同用该内核。
+
+## [1.7.13] - 2026-12-08
+
+### Changed / 变更
+
+- `file.Service.FindByPath`/`FindByID` answer `serr.NotFoundf` for a missing row instead of `(nil, nil)`, matching `mustFile`; the AI call sites fold their nil branches into the error path.
+- `file.Service.FindByPath`/`FindByID` 对缺失行改回 `serr.NotFoundf`（不再 `(nil, nil)`），与 `mustFile` 同构；ai 包调用方的 nil 分支并入错误路径。
+
+## [1.7.12] - 2026-12-08
+
+### Changed / 变更
+
+- `search.buildLeaf` collapses the duplicated `size`/`date` operator ladders into a `comparisonOps` allowlist and the `tag`/`tag_value` branches into one subquery builder; `tag.UpdateTag` extracts `resolveParentChange` so the `newParentTagName` parameter is no longer reassigned as internal control flow.
+- `search.buildLeaf` 的 `size`/`date` 重复运算阶梯收敛为 `comparisonOps` 白名单，`tag`/`tag_value` 分支共用一个子查询构造；`tag.UpdateTag` 抽出 `resolveParentChange`，`newParentTagName` 参数不再被重新赋值当控制流。
+
+## [1.7.11] - 2026-12-07
+
+### Removed / 移除
+
+- `TestRepairFileTypesBackfillsBareExtensions`'s tautological `want` entry calling `mediamime.TypeByExtension` — the same function under repair, so the assertion could never fail; the `.md` case shares the untouched fallback branch with the hardcoded unknown-extension case and needs no separate expectation.
+- 删除 `TestRepairFileTypesBackfillsBareExtensions` 里复刻被测函数 `mediamime.TypeByExtension` 的同义反复 `want` 项（断言永真）；`.md` 与已硬编码的未知扩展名走同一条不动的 fallback 分支，无需单独期望值。
+
+## [1.7.10] - 2026-12-07
+
+### Removed / 移除
+
+- `videoframe.Extractor`/`FFmpegExtractor`: the single-implementation interface with no fake and no second consumer, duplicating the real seam `ai.FrameExtractor`; ffmpeg extraction is now the plain `videoframe.Extract` function.
+- 删除 `videoframe.Extractor`/`FFmpegExtractor`：单实现、无 fake、无第二消费者的重复接缝（真接缝在 `ai.FrameExtractor`），抽帧入口改为包级函数 `videoframe.Extract`。
+
+## [1.7.9] - 2026-12-07
+
+### Removed / 移除
+
+- `tagfile file exists`: its exit-code-as-answer contract was the only reason the CLI layer still needed `os.Exit`; the command and its now-unused `file.Service.IsIndexed` are gone (`info`/`diff` cover the same questions), READMEs updated.
+- 删除 `tagfile file exists`：其「退出码作答」契约本是命令层残留 `os.Exit` 的唯一理由，命令与其唯一消费者 `file.Service.IsIndexed` 一并移除（同一问题由 `info`/`diff` 覆盖），README 同步。
+
+## [1.7.8] - 2026-12-07
+
+### Changed / 变更
+
+- The three verbatim copies of the ancestor-walking test-fixture registry (`dbOf`, `promptDBOf`, `graphOf`) collapse into one generic `testdb.Fixture[T]`; no test behavior changes.
+- 三份逐字重复的「按测试名向祖先回溯取 fixture」注册表（`dbOf`/`promptDBOf`/`graphOf`）收敛为泛型 `testdb.Fixture[T]`，测试行为不变。
+
+## [1.7.7] - 2026-12-07
+
+### Changed / 变更
+
+- The four CLI tag-printing loops collapse into `util.PrintTagLines`, and `search by-tag`/`query` now print applied tag values like `file info`/`file search` already did.
+- CLI 四处标签打印循环收敛为 `util.PrintTagLines`，`search by-tag`/`query` 与 `file info`/`file search` 一致地输出标签值。
+
+## [1.7.6] - 2026-12-07
+
+### Changed / 变更
+
+- The 16 hand-rolled `Fprintln+os.Exit` error blocks in the tag/config/category CLI commands become `RunE` returns, and the `错误:` prefix now lives solely in the single `main.go` exit path, unifying error output across all commands.
+- tag/config/category 的 16 处手写「打印+os.Exit」错误样板改为 RunE 返回，`错误:` 前缀收进 main 的唯一出口，全命令报错格式就此统一。
+
+## [1.7.5] - 2026-12-07
+
+### Fixed / 修复
+
+- Search and file-info queries no longer swallow tag-loading failures: `SearchByQuery`/`SearchByQueryPaged` and `GetFileInfo` return the underlying error instead of silently reporting empty tags, so a broken tag lookup is no longer indistinguishable from an untagged file.
+- 搜索与文件详情不再吞掉标签加载失败：`SearchByQuery`/`SearchByQueryPaged` 与 `GetFileInfo` 直接返回底层错误，不再静默报空标签，「查标签失败」与「未打标」就此可区分。
+
+## [1.7.4] - 2026-12-07
+
+### Changed / 变更
+
+- Comments that restated signatures, narrated steps or floated dangling design notes are cut down to the single invariant each still pins (backfills, the like-escape-free absence rules, lock/pointer reasons, the root-tag gate).
+- 复述签名、逐步叙述算法与悬空设计注记的注释被削减，每条只保留其钉住的单一不变量（回填、缺失即不在结果、锁与指针的存在理由、根标签唯一闸门）。
+
+## [1.7.3] - 2026-12-07
+
+### Removed / 移除
+
+- The unused `SearchOperation` builder in the file repository is deleted; its unescaped LIKE patterns were superseded by `internal/repository/search`.
+- 删除文件仓储中未被使用的 `SearchOperation` 构造器；其未转义 LIKE 的老实现早已被 `internal/repository/search` 取代。
+
+## [1.7.2] - 2026-12-07
+
+### Changed / 变更
+
+- AI error-text assertions replace bare digit substrings with fragments bound to their counters, an injected cause marker, and a 1-based frame index that a 0-based regression cannot match.
+- AI 错误文案断言将裸数字子串替换为绑定量词的片段、注入的原因标记，以及 0-based 回归无法命中的 1-based 帧序号断言。
+
+## [1.7.1] - 2026-12-07
+
+### Changed / 变更
+
+- Tests that restated the schema enumerations against their own source constants are removed, keeping only the behavioural contracts.
+- 移除用测试复述 schema 枚举与源常量对照的用例，仅保留行为契约。
+
+## [1.7.0] - 2026-12-07
+
+### Added / 新增
+
+- The search service exports its condition schema (types with their legal ops, in order) and the AI service exports the task, file-level and refine status enumerations, as the single source served to the WebUI.
+- 搜索服务导出条件 schema（类型与各自合法操作符，含顺序），AI 服务导出任务、文件级与精筛状态枚举，作为下发 WebUI 的唯一来源。
+
 ## [1.6.2] - 2026-12-07
 
 ### Changed / 变更

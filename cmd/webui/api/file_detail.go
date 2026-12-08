@@ -3,7 +3,6 @@ package api
 import (
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -13,9 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// FileItem is the JSON representation of an indexed file.
-// AIStatus is the derived AI tagging label (running/failed/pending/approved);
-// a file that has never been recognised has no status and omits the key.
+// AIStatus is the derived AI tagging label (running/failed/pending/approved).
 type FileItem struct {
 	ID       uint   `json:"id"`
 	Path     string `json:"path"`
@@ -96,27 +93,6 @@ type FileDetailData struct {
 // maxRandomExclude bounds the already-shown id list a client may send.
 const maxRandomExclude = 500
 
-// parseIDList reads a comma-separated id query param, ignoring malformed and
-// non-positive entries and capping the result length.
-func parseIDList(param string, max int) []uint {
-	if param == "" {
-		return nil
-	}
-	parts := strings.Split(param, ",")
-	ids := make([]uint, 0, len(parts))
-	for _, p := range parts {
-		n, err := strconv.ParseUint(strings.TrimSpace(p), 10, 64)
-		if err != nil || n == 0 {
-			continue
-		}
-		ids = append(ids, uint(n))
-		if len(ids) >= max {
-			break
-		}
-	}
-	return ids
-}
-
 // wildcardPathParam strips the leading "/" that gin wildcard params include
 // and URL-unescapes the relative file path for DB lookup.
 func wildcardPathParam(c *gin.Context) string {
@@ -129,7 +105,7 @@ func wildcardPathParam(c *gin.Context) string {
 
 // HandleFileRandom 抽一个待打标文件（?scope=&exclude=），跳过已给过的 id。
 func (rt *Router) HandleFileRandom(c *gin.Context) {
-	pick, err := rt.FileSvc.RandomFile(c.Query("scope"), parseIDList(c.Query("exclude"), maxRandomExclude))
+	pick, err := rt.FileSvc.RandomFile(c.Query("scope"), parseIDs(strings.Split(c.Query("exclude"), ","), maxRandomExclude))
 	if err != nil {
 		respondServiceErr(c, err)
 		return
@@ -159,10 +135,6 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	file, err := rt.FileSvc.FindByPath(filePath)
 	if err != nil {
 		respondServiceErr(c, err)
-		return
-	}
-	if file == nil {
-		respondNotFound(c, fmt.Sprintf("文件 '%s' 未注册", filePath))
 		return
 	}
 
@@ -254,10 +226,6 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 	f, err := rt.FileSvc.FindByID(id)
 	if err != nil {
 		respondServiceErr(c, err)
-		return
-	}
-	if f == nil {
-		respondNotFound(c, "文件不存在")
 		return
 	}
 	c.File(rt.FileSvc.ResolveAbsPath(f.FilePath))

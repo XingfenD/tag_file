@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
@@ -71,7 +70,7 @@ type wsGraph struct {
 	db  *gorm.DB
 }
 
-var wsGraphs sync.Map
+var wsGraphs testdb.Fixture[*wsGraph]
 
 // newTestApp builds one isolated graph and returns its database handle too.
 func newTestApp(t *testing.T) (*app.App, *gorm.DB) {
@@ -98,25 +97,13 @@ func setupWorkspace(t *testing.T) string {
 	a := app.New(db)
 	a.Boot()
 	g := &wsGraph{app: a, db: db}
-	wsGraphs.Store(t.Name(), g)
-	t.Cleanup(func() { wsGraphs.Delete(t.Name()) })
+	wsGraphs.Put(t, g)
 	return ws
 }
 
 func graphOf(t *testing.T) *wsGraph {
 	t.Helper()
-	for name := t.Name(); name != ""; {
-		if v, ok := wsGraphs.Load(name); ok {
-			return v.(*wsGraph)
-		}
-		if i := strings.LastIndex(name, "/"); i >= 0 {
-			name = name[:i]
-		} else {
-			break
-		}
-	}
-	t.Fatal("no workspace graph for this test; call setupWorkspace first")
-	return nil
+	return wsGraphs.Get(t, "no workspace graph for this test; call setupWorkspace first")
 }
 
 func touch(t *testing.T, rel string) {

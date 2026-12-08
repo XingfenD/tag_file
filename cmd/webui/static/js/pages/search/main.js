@@ -18,14 +18,43 @@ function decodeSearchState(token) {
   }
 }
 
-var CONDITION_TYPES = {
-    filename:  {label: '文件名',   ops: [{v:'contains',l:'包含'},{v:'not_contains',l:'不包含'},{v:'equals',l:'等于'}]},
-    tag:       {label: '标签',     ops: [{v:'has',l:'包含'},{v:'not_has',l:'不包含'}]},
-    tag_value: {label: '标签值',   ops: [{v:'has',l:'包含'},{v:'not_has',l:'不包含'}]},
-    size:      {label: '文件大小', ops: [{v:'gt',l:'大于'},{v:'gte',l:'大于等于'},{v:'lt',l:'小于'},{v:'lte',l:'小于等于'}]},
-    ext:       {label: '文件类型', ops: [{v:'in',l:'属于'},{v:'not_in',l:'不属于'}]},
-    date:      {label: '修改日期', ops: [{v:'gt',l:'晚于'},{v:'gte',l:'不早于'},{v:'lt',l:'早于'},{v:'lte',l:'不晚于'}]}
+/* 合法值与顺序由 /api/search/schema 下发，这里只有 key → 中文文案。
+   size 与 date 共用 gt/gte/lt/lte 而文案不同，必须按 (type, op) 二元组查。 */
+var SEARCH_TYPE_LABELS = {
+    filename: '文件名', tag: '标签', tag_value: '标签值',
+    size: '文件大小', ext: '文件类型', date: '修改日期'
 };
+var SEARCH_OP_LABELS = {
+    filename:  {contains: '包含', not_contains: '不包含', equals: '等于'},
+    tag:       {has: '包含', not_has: '不包含'},
+    tag_value: {has: '包含', not_has: '不包含'},
+    size:      {gt: '大于', gte: '大于等于', lt: '小于', lte: '小于等于'},
+    ext:       {in: '属于', not_in: '不属于'},
+    date:      {gt: '晚于', gte: '不早于', lt: '早于', lte: '不晚于'}
+};
+
+/* SEARCH_SCHEMA = /api/search/schema 的 [{type, ops}]；未加载时为 null。 */
+var SEARCH_SCHEMA = null;
+
+function schemaTypes() {
+  return SEARCH_SCHEMA || [];
+}
+
+function schemaOpsOf(type) {
+  var list = SEARCH_SCHEMA || [];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].type === type) return list[i].ops;
+  }
+  return list.length ? list[0].ops : ['contains'];
+}
+
+function searchTypeLabel(type) {
+  return SEARCH_TYPE_LABELS[type] || type;
+}
+
+function searchOpLabel(type, op) {
+  return (SEARCH_OP_LABELS[type] || {})[op] || op;
+}
 
 var SIZE_UNITS = [
     {v:1, l:'B'}, {v:1024, l:'KB'}, {v:1048576, l:'MB'}, {v:1073741824, l:'GB'}
@@ -33,9 +62,9 @@ var SIZE_UNITS = [
 
 var HISTORY_KEY = 'tagfile_search_history';
 
-/* 搜索页取数信封：数据键是 results、loading 翻转走 searching，
+/* 搜索页取数加载器：数据键是 results、loading 翻转走 searching，
    成功后才记 searched 并落历史（两者都读 this._lastQuery）。 */
-var SEARCH_SPEC = {
+var SEARCH_LOADER = createListLoader({
   fetch: function(self) {
     return API.post('/api/search', { query: JSON.stringify(self._lastQuery), page: self.page, page_size: 20 });
   },
@@ -44,7 +73,7 @@ var SEARCH_SPEC = {
   loadingKey: 'searching',
   errMsg: '搜索失败',
   after: function(self) { self.searched = true; self.saveHistory(self._lastQuery); }
-};
+});
 var MAX_HISTORY = 10;
 
 /* 行的稳定标识：x-for 的 :key 与删除时的定位都靠它，
@@ -84,10 +113,16 @@ document.addEventListener('alpine:init', function() {
       history: [],
       resultView: 'list',
 
-      init: function() {
+      init: async function() {
         this.loadHistory();
         this.fetchAllTags();
+        await this.fetchSchema();
         this.restoreFromUrl();
+      },
+
+      fetchSchema: async function() {
+        var d = await API.get('/api/search/schema');
+        if (d && d.ok && Array.isArray(d.types) && d.types.length) SEARCH_SCHEMA = d.types;
       },
 
       /* 搜索条件与视图写回 URL：刷新保留、复制链接可分享。 */
@@ -150,13 +185,16 @@ document.addEventListener('alpine:init', function() {
 
       /* ── selectMenu 的选项与写回：行对象直接进参数，无路径寻址 ── */
       typeOptions: function() {
-        return Object.keys(CONDITION_TYPES).map(function(k) {
-          return { value: k, label: CONDITION_TYPES[k].label };
+        return schemaTypes().map(function(t) {
+          return { value: t.type, label: searchTypeLabel(t.type) };
         });
       },
       opsOf: function(row) {
-        var def = CONDITION_TYPES[row && row.type] || CONDITION_TYPES.filename;
-        return def.ops.map(function(o) { return { value: o.v, label: o.l }; });
+        var type = row && row.type;
+        if (!schemaTypes().some(function(t) { return t.type === type; })) type = 'filename';
+        return schemaOpsOf(type).map(function(op) {
+          return { value: op, label: searchOpLabel(type, op) };
+        });
       },
       unitOptions: function() {
         return SIZE_UNITS.map(function(u) { return { value: String(u.v), label: u.l }; });
@@ -164,7 +202,7 @@ document.addEventListener('alpine:init', function() {
       setRowType: function(row, v) {
         row.type = v;
         // 操作符集合随类型变：旧 op 不在新集合里会让 listbox 显示空标签；取值也一并清空。
-        row.op = (CONDITION_TYPES[v] || CONDITION_TYPES.filename).ops[0].v;
+        row.op = schemaOpsOf(v)[0];
         row.value = '';
         row.tag = '';
         row.num = '1';
@@ -232,7 +270,7 @@ document.addEventListener('alpine:init', function() {
         this.page = page || 1;
         this._lastQuery = query;
         this.syncUrl();
-        await loadPaged(this, SEARCH_SPEC, false);
+        await SEARCH_LOADER.load(this, false);
       },
 
       /* ── History ── */
@@ -317,11 +355,11 @@ function queryToSummary(query) {
       if (c.conditions) {
         parts.push('(' + conditionsToSummary(c) + ')');
       } else {
-        var typeName = CONDITION_TYPES[c.type] ? CONDITION_TYPES[c.type].label : c.type;
+        var typeName = searchTypeLabel(c.type);
         var opName = '';
-        var typeOps = CONDITION_TYPES[c.type] ? CONDITION_TYPES[c.type].ops : [];
+        var typeOps = schemaTypes().some(function(t) { return t.type === c.type; }) ? schemaOpsOf(c.type) : [];
         for (var j = 0; j < typeOps.length; j++) {
-          if (typeOps[j].v === c.op) { opName = typeOps[j].l; break; }
+          if (typeOps[j] === c.op) { opName = searchOpLabel(c.type, c.op); break; }
         }
         var val = c.type === 'tag_value'
           ? ((c.tag || '') + (c.value ? '=' + c.value : ''))

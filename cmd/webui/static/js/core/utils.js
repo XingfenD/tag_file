@@ -106,7 +106,7 @@ function confirmDelete(msg, url, opts) {
   showConfirm(msg, function() {
     API.del(url).then(function(d) {
       if (reportResult(d, opts.okMsg || '', opts.failMsg || '', opts.okType || 'info') && opts.onOk) opts.onOk();
-    }).catch(API.onError);
+    });
   }, null, opts.name, opts.confirm);
 }
 

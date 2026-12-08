@@ -5,7 +5,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// FileTreeNode represents a node in the filesystem tree.
 // AIStatus is only ever set on file leaves; a directory has no status of its
 // own.
 type FileTreeNode struct {
@@ -23,7 +22,6 @@ type FileTreeNode struct {
 	Children  []*FileTreeNode `json:"children,omitempty"`
 }
 
-// DirEntry represents a file entry in a directory listing.
 type DirEntry struct {
 	Name string `json:"name"`
 	Path string `json:"path"`

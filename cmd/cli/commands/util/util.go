@@ -1,6 +1,13 @@
 package util
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"os"
+
+	"github.com/XingfenD/tag_file/internal/model"
+	svctag "github.com/XingfenD/tag_file/internal/service/tag"
+)
 
 func FormatSize(size int64) string {
 	const unit = 1024
@@ -13,6 +20,28 @@ func FormatSize(size int64) string {
 		exp++
 	}
 	return fmt.Sprintf("%.1f %cB", float64(size)/float64(div), "KMGTPE"[exp])
+}
+
+func PrintTagLines(tags []model.Tag, valMap map[uint][]string) {
+	for _, t := range tags {
+		vals := valMap[t.TagID]
+		if len(vals) == 0 {
+			fmt.Printf("  [%s] %s\n", t.Category.CategoryName, t.TagName)
+			continue
+		}
+		for _, v := range vals {
+			fmt.Printf("  [%s] %s:%s\n", t.Category.CategoryName, t.TagName, v)
+		}
+	}
+}
+
+// HintRetryByID prints a command-specific rerun hint when a tag name resolved
+// ambiguously; other errors pass through untouched.
+func HintRetryByID(err error, hint string) {
+	var amb *svctag.AmbiguousTagError
+	if errors.As(err, &amb) {
+		fmt.Fprintln(os.Stderr, hint)
+	}
 }
 
 // Truncate keeps the tail of s within maxLen characters, prefixing an ellipsis

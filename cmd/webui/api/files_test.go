@@ -171,6 +171,10 @@ func TestFileDetailReportsGroupQueryFailure(t *testing.T) {
 	if code != 500 || out["ok"] != false {
 		t.Fatalf("got %d %v, want 500 ok=false when the group query fails", code, out)
 	}
+
+	if out["msg"] != "服务器内部错误" {
+		t.Errorf("msg = %q, want generic internal error text", out["msg"])
+	}
 }
 
 // Page parsing is uniform across the API: a malformed page falls back to page 1
@@ -490,7 +494,7 @@ func TestRemoveGroup_QueryParams(t *testing.T) {
 func TestRemoveTagValue_QueryParams(t *testing.T) {
 	r, db := newTestEngine(t)
 	f := seedFixture(t, db, "a.txt")
-	code, out := doRequest(t, r, "DELETE", "/api/tags/values?tag_name=tmp&value=v1", "")
+	code, out := doRequest(t, r, "DELETE", fmt.Sprintf("/api/tags/values?tag_id=%d&value=v1", f.TagID), "")
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}

@@ -2,6 +2,83 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.10] - 2026-12-08
+
+### Changed / 变更
+
+- Preset-value calls address tags by id: the tag page's add/remove-value actions and the detail page's value-choice fetch send `tag_id`, so nested same-name tags can no longer make a value land on the wrong tag.
+- 预设值操作改按标签 ID 定位：标签页的加值/删值与详情页的候选值拉取都传 `tag_id`，嵌套同名标签不再可能把值落到错误的标签上。
+
+## [6.16.9] - 2026-12-08
+
+### Changed / 变更
+
+- The paged concurrency guard moves from the caller's spec object into a `createListLoader(spec)` closure: sequence numbers can no longer be shared by accident between component instances, and search/category/tag/review all load through loaders.
+- 分页并发序号从调用方的 spec 对象收进 `createListLoader(spec)` 闭包：两个组件实例再也不可能意外互吞响应，search/category/tag/review 四处全部改经 loader 加载。
+
+## [6.16.8] - 2026-12-08
+
+### Changed / 变更
+
+- Detail/raw handlers drop their hand-built 404s: the missing-row status now comes from `serr.NotFoundf` through `respondServiceErr`, leaving no direct caller of `respondNotFound`/`respondInternalErr` outside the error exit.
+- 详情与原文 handler 删除自构造 404：缺失行的状态码改由 `serr.NotFoundf` 经 `respondServiceErr` 给出，`respondNotFound`/`respondInternalErr` 不再有出口之外的直调。
+
+## [6.16.7] - 2026-12-08
+
+### Changed / 变更
+
+- Internal error text no longer reaches clients: `respondServiceErr` logs untyped errors server-side and answers a generic 500 message, `HandleExport` routes through it instead of concatenating the raw error into the response, and the search 400 drops the JSON-parse detail.
+- 内部错误原文不再外泄：`respondServiceErr` 对未分型错误改为服务端日志留原文、响应回通用 500 话术；`HandleExport` 改走该出口，搜索 400 去掉 JSON 解析细节。
+
+## [6.16.6] - 2026-12-08
+
+### Changed / 变更
+
+- API verbs (`get/post/put/del/upload`) never reject: transport failures come back as an `{ok:false, net:true}` envelope, so the per-call `catch { API.onError(e) }` boilerplate is gone from all pages; each call site keeps its own failure voice (toast, inline error, or silent).
+- API 动词（`get/post/put/del/upload`）不再 reject：传输层失败回 `{ok:false, net:true}` 信封，各页面约十八处 `catch { API.onError(e) }` 样板随之删除；失败播报方式（toast / 行内错误 / 静默）仍由各调用点自定。
+
+## [6.16.5] - 2026-12-07
+
+### Changed / 变更
+
+- The single-consumer fake shared parts are inlined back into their pages: `pagedList` becomes categoryPage state, `delegate` becomes the tag page's click handler, and the misleading 单源 wording is dropped; `loadPaged` remains the one real shared list mechanism.
+- 只有单一用户的伪共享件内联回页面：`pagedList` 回归 categoryPage 状态、`delegate` 回归标签页点击委托，删除「单源」误导措辞；列表机制的唯一共享层保留为 `loadPaged`。
+
+## [6.16.4] - 2026-12-07
+
+### Changed / 变更
+
+- The three id parsers fold onto a single `parseIDs` core — a result shorter than the input means a malformed entry and the batch is refused; the batch-id 400 no longer echoes the offending value.
+- 三个 ID 解析器收敛为单一 `parseIDs` 内核：解析结果短于输入即含坏值、整单拒绝；批量 ID 的 400 文案不再回显坏值。
+
+## [6.16.3] - 2026-12-07
+
+### Changed / 变更
+
+- API layer comments drop the route section labels and the "is the JSON representation of" doc lines, keeping only the wire invariants.
+- API 层删除路由段落标签与「is the JSON representation of」式 doc，仅保留线上契约不变量。
+
+## [6.16.2] - 2026-12-07
+
+### Fixed / 修复
+
+- Home import now posts through the new `API.upload`, so a non-JSON gateway response degrades to the standard failure envelope instead of throwing.
+- 首页导入改走新增的 `API.upload`，非 JSON 的网关响应降级为标准失败信封，不再抛异常。
+
+## [6.16.1] - 2026-12-07
+
+### Changed / 变更
+
+- Frontend tests drop the assertions that mirror the label copy tables, keeping only the schema-driven behaviour.
+- 前端测试移除复述文案对照表的断言，仅保留 schema 驱动的行为。
+
+## [6.16.0] - 2026-12-07
+
+### Changed / 变更
+
+- New `/api/search/schema` and `/api/ai/schema` endpoints; the search builder and AI status badges now read the legal type/op and status sets from the server instead of mirroring them in JavaScript.
+- 新增 `/api/search/schema` 与 `/api/ai/schema` 接口；搜索构建器与 AI 状态徽章改为从服务端读取合法的类型/操作符与状态集合，不再在 JS 里镜像。
+
 ## [6.15.2] - 2026-12-07
 
 ### Changed / 变更

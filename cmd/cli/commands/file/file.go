@@ -14,6 +14,16 @@ import (
 )
 
 func NewCmd(a *app.App) *cobra.Command {
+	// 按名解析失败时补一句本命令的 ID 重跑提示；候选表由 main 的中央出口渲染。
+	resolveTag := func(ref string) (uint, error) {
+		id, err := a.Tag.ResolveTagID(ref)
+		if err != nil {
+			util.HintRetryByID(err, "请重试并把 <标签名或ID> 换成上表 ID")
+			return 0, err
+		}
+		return id, nil
+	}
+
 	fileCmd := &cobra.Command{
 		Use:   "file",
 		Short: "管理文件",
@@ -99,7 +109,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			filePath := args[0]
-			tagID, err := a.Tag.ResolveTagID(args[1])
+			tagID, err := resolveTag(args[1])
 			if err != nil {
 				return err
 			}
@@ -123,7 +133,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			filePath := args[0]
-			tagID, err := a.Tag.ResolveTagID(args[1])
+			tagID, err := resolveTag(args[1])
 			if err != nil {
 				return err
 			}
@@ -176,16 +186,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			}
 			if len(tags) > 0 {
 				fmt.Println("标签:")
-				for _, t := range tags {
-					vals := valMap[t.TagID]
-					if len(vals) > 0 {
-						for _, v := range vals {
-							fmt.Printf("  [%s] %s:%s\n", t.Category.CategoryName, t.TagName, v)
-						}
-					} else {
-						fmt.Printf("  [%s] %s\n", t.Category.CategoryName, t.TagName)
-					}
-				}
+				util.PrintTagLines(tags, valMap)
 			} else {
 				fmt.Println("标签:     无")
 			}
@@ -220,25 +221,6 @@ func NewCmd(a *app.App) *cobra.Command {
 			if limit > 0 {
 				fmt.Printf("--- %d/%d ---\n", len(list), total)
 			}
-			return nil
-		},
-	}
-
-	fileExistsCmd := &cobra.Command{
-		Use:   "exists <文件路径>",
-		Short: "判断文件是否已索引",
-		Long:  `检查指定文件是否已在数据库中注册。`,
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			indexed, err := a.File.IsIndexed(args[0])
-			if err != nil {
-				return err
-			}
-			if !indexed {
-				fmt.Printf("未索引: %s\n", args[0])
-				os.Exit(1)
-			}
-			fmt.Printf("已索引: %s\n", args[0])
 			return nil
 		},
 	}
@@ -344,7 +326,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "给标签组打标",
 		Args:  cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			tagID, err := a.Tag.ResolveTagID(args[2])
+			tagID, err := resolveTag(args[2])
 			if err != nil {
 				return err
 			}
@@ -366,7 +348,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "从标签组移除标签",
 		Args:  cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			tagID, err := a.Tag.ResolveTagID(args[2])
+			tagID, err := resolveTag(args[2])
 			if err != nil {
 				return err
 			}
@@ -397,16 +379,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			}
 			for _, r := range results {
 				fmt.Printf("%s (%s)\n", r.File.FilePath, util.FormatSize(r.File.FileSize))
-				for _, t := range r.Tags {
-					vals := r.ValMap[t.TagID]
-					if len(vals) > 0 {
-						for _, v := range vals {
-							fmt.Printf("  [%s] %s:%s\n", t.Category.CategoryName, t.TagName, v)
-						}
-					} else {
-						fmt.Printf("  [%s] %s\n", t.Category.CategoryName, t.TagName)
-					}
-				}
+				util.PrintTagLines(r.Tags, r.ValMap)
 			}
 			return nil
 		},
@@ -426,7 +399,6 @@ func NewCmd(a *app.App) *cobra.Command {
 
 	fileCmd.AddCommand(fileScanCmd)
 	fileCmd.AddCommand(fileDiffCmd)
-	fileCmd.AddCommand(fileExistsCmd)
 	fileCmd.AddCommand(fileImportCmd)
 	fileCmd.AddCommand(fileListCmd)
 	fileCmd.AddCommand(fileTagCmd)

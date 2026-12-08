@@ -170,11 +170,7 @@ func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 
 	file, err := s.fileSvc.FindByID(suggestion.FileID)
 	if err != nil {
-		return fmt.Errorf("读取文件 %d 失败: %w", suggestion.FileID, err)
-	}
-	if file == nil {
-		// The row outlived its file (deleted or unindexed since recognition).
-		return fmt.Errorf("文件 %d 已不在库里, 无法关联标签", suggestion.FileID)
+		return err
 	}
 
 	tag, err := s.resolveOrCreateTag(suggestion.FinalCategoryName, suggestion.FinalTagName)

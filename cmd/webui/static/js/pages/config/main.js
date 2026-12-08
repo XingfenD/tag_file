@@ -126,23 +126,19 @@ document.addEventListener('alpine:init', function() {
 
       /* ── schema 加载（整页加载守卫）── */
       loadSchema: async function() {
-        try {
-          var d = await API.get('/api/config/schema');
-          if (!d.ok) {
-            this.schemaLoaded = false;
-            this.schemaLoadError = d.msg || '配置 schema 加载失败';
-            return;
-          }
-          this.applySchema(d.blocks || []);
-          this.schemaLoaded = true;
-          this.schemaLoadError = '';
-          var self = this;
-          this.$nextTick(function() { self.observeCards(); });
-        } catch (err) {
-          API.onError(err);
+        var d = await API.get('/api/config/schema');
+        if (d.net) API.onError(d.err || d);
+        if (!d.ok) {
           this.schemaLoaded = false;
-          this.schemaLoadError = '配置 schema 加载失败：' + (err.message || '请求出错');
+          this.schemaLoadError = d.net ? '配置 schema 加载失败：请求出错'
+            : (d.msg || '配置 schema 加载失败');
+          return;
         }
+        this.applySchema(d.blocks || []);
+        this.schemaLoaded = true;
+        this.schemaLoadError = '';
+        var self = this;
+        this.$nextTick(function() { self.observeCards(); });
       },
 
       applySchema: function(blocks) {
@@ -428,6 +424,11 @@ document.addEventListener('alpine:init', function() {
         g.saving = true;
         try {
           var d = await API.post('/api/config/group', payload);
+          if (d.net) {
+            for (var n = 0; n < g.input_boxes.length; n++) g.input_boxes[n].failMsg = '';
+            API.onError(d.err || d);
+            return;
+          }
           if (d.ok) {
             showToast(d.msg || '已保存', 'success');
             await this.refreshGroup(g);
@@ -444,8 +445,6 @@ document.addEventListener('alpine:init', function() {
             }
             showToast(failures.length ? failures[0].msg : (d.msg || '保存失败'), 'error');
           }
-        } catch (err) {
-          API.onError(err);
         } finally {
           g.saving = false;
         }
@@ -469,8 +468,7 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         try {
           var d = await API.get('/api/config/schema');
-          if (!d.ok) return;
-          var blocks = d.blocks || [];
+          if (!d.ok) return;          var blocks = d.blocks || [];
           for (var i = 0; i < blocks.length; i++) {
             if (blocks[i].id === g.id) {
               g.input_boxes = (blocks[i].input_boxes || [])

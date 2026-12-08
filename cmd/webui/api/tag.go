@@ -7,7 +7,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// TagItem is the JSON representation of a tag.
 type TagItem struct {
 	ID       uint   `json:"id"`
 	Name     string `json:"name"`
@@ -220,12 +219,11 @@ type tagValueItem struct {
 }
 
 func (rt *Router) HandleListTagValues(c *gin.Context) {
-	tagName := c.Query("tag_name")
-	if tagName == "" {
-		respondErr(c, "缺少 tag_name 参数")
+	tagID, ok := parseUintQuery(c, "tag_id", "无效的标签 ID")
+	if !ok {
 		return
 	}
-	values, err := rt.TagSvc.ListTagValues(tagName)
+	values, err := rt.TagSvc.ListTagValuesByID(tagID)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
@@ -265,13 +263,16 @@ func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
 }
 
 func (rt *Router) HandleAddTagValue(c *gin.Context) {
-	tagName := c.PostForm("tag_name")
-	val := c.PostForm("value")
-	if tagName == "" || val == "" {
-		respondErr(c, "标签名和值不能为空")
+	tagID, ok := parseUintForm(c, "tag_id", "无效的标签 ID")
+	if !ok {
 		return
 	}
-	if _, err := rt.TagSvc.AddTagValue(tagName, val); err != nil {
+	val := c.PostForm("value")
+	if val == "" {
+		respondErr(c, "值不能为空")
+		return
+	}
+	if _, err := rt.TagSvc.AddTagValueByID(tagID, val); err != nil {
 		respondServiceErr(c, err)
 		return
 	}
@@ -279,13 +280,16 @@ func (rt *Router) HandleAddTagValue(c *gin.Context) {
 }
 
 func (rt *Router) HandleRemoveTagValue(c *gin.Context) {
-	tagName := c.Query("tag_name")
-	val := c.Query("value")
-	if tagName == "" || val == "" {
-		respondErr(c, "标签名和值不能为空")
+	tagID, ok := parseUintQuery(c, "tag_id", "无效的标签 ID")
+	if !ok {
 		return
 	}
-	if err := rt.TagSvc.RemoveTagValue(tagName, val); err != nil {
+	val := c.Query("value")
+	if val == "" {
+		respondErr(c, "值不能为空")
+		return
+	}
+	if err := rt.TagSvc.RemoveTagValueByID(tagID, val); err != nil {
 		respondServiceErr(c, err)
 		return
 	}

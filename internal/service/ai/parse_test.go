@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
-	"sync"
 	"testing"
 	"unicode/utf8"
 
@@ -31,29 +30,16 @@ import (
 // promptDBs maps the current test name to the database setupTagLibraryDB
 // registered, so in-package helpers that only carry *testing.T resolve their
 // own fixture instead of sharing one mutable package handle.
-var promptDBs sync.Map
+var promptDBs testdb.Fixture[*gorm.DB]
 
 func setupTagLibraryDB(t *testing.T) {
 	t.Helper()
-	db := testdb.New(t)
-	promptDBs.Store(t.Name(), db)
-	t.Cleanup(func() { promptDBs.Delete(t.Name()) })
+	promptDBs.Put(t, testdb.New(t))
 }
 
 func promptDBOf(t *testing.T) *gorm.DB {
 	t.Helper()
-	for name := t.Name(); name != ""; {
-		if v, ok := promptDBs.Load(name); ok {
-			return v.(*gorm.DB)
-		}
-		if i := strings.LastIndex(name, "/"); i >= 0 {
-			name = name[:i]
-		} else {
-			break
-		}
-	}
-	t.Fatal("no fixture database for this test; call setupTagLibraryDB first")
-	return nil
+	return promptDBs.Get(t, "no fixture database for this test; call setupTagLibraryDB first")
 }
 
 func newPromptCategorySvc(t *testing.T) *categorySvc.Service {

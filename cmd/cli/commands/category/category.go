@@ -2,7 +2,6 @@ package category
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/spf13/cobra"
@@ -23,14 +22,13 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "新增分类项",
 		Long:  `新增一个标签分类项，名称全局唯一。`,
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
-			name := args[0]
-			category, err := a.Category.AddCategory(name, "")
+		RunE: func(cmd *cobra.Command, args []string) error {
+			category, err := a.Category.AddCategory(args[0], "")
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			fmt.Printf("分类项 '%s' 已创建 (ID: %d)\n", category.CategoryName, category.CategoryID)
+			return nil
 		},
 	}
 
@@ -39,13 +37,12 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "删除分类项",
 		Long:  `删除指定名称的分类项，需要先删除该分类项下的所有标签。`,
 		Args:  cobra.ExactArgs(1),
-		Run: func(cmd *cobra.Command, args []string) {
-			name := args[0]
-			if err := a.Category.RemoveCategory(name); err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := a.Category.RemoveCategory(args[0]); err != nil {
+				return err
 			}
-			fmt.Printf("分类项 '%s' 已删除\n", name)
+			fmt.Printf("分类项 '%s' 已删除\n", args[0])
+			return nil
 		},
 	}
 
@@ -54,17 +51,16 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "列出所有分类项",
 		Long:  `列出当前数据库中的所有标签分类项。支持 --limit/--offset 分页。`,
 		Args:  cobra.NoArgs,
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			limit, _ := cmd.Flags().GetInt("limit")
 			offset, _ := cmd.Flags().GetInt("offset")
 			list, total, err := a.Category.ListCategories(offset, limit)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "错误:", err)
-				os.Exit(1)
+				return err
 			}
 			if len(list) == 0 {
 				fmt.Println("暂无分类项")
-				return
+				return nil
 			}
 			fmt.Printf("%-4s %-20s %s\n", "ID", "名称", "描述")
 			for _, c := range list {
@@ -73,6 +69,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			if limit > 0 {
 				fmt.Printf("--- %d/%d ---\n", len(list), total)
 			}
+			return nil
 		},
 	}
 
