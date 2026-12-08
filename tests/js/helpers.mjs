@@ -31,6 +31,16 @@ export function loadPage(files, stubs = {}) {
   return runScripts(files, path.join(STATIC_JS, 'pages'), stubs);
 }
 
+export function mapStore(init = {}) {
+  const store = { ...init };
+  return {
+    store,
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: (k) => { delete store[k]; },
+  };
+}
+
 /* 挂载一个或多个脚本并实例化指定 Alpine.data 组件（relPaths 支持单文件或数组）。
    支持 Alpine.data / Alpine.store / Alpine.effect，返回 { obj, sandbox, stores, factories }。
    opts.props 在 init 之前合并进实例（$el、$dispatch 等）；opts.initialize
@@ -65,8 +75,8 @@ export function mountAlpine(relPaths, componentName, { core = [], stubs = {}, ar
     ...(stubs.Alpine || {}),
   };
   const sandbox = loadCore(core, {
-    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    localStorage: mapStore(),
+    sessionStorage: mapStore(),
     ...stubs,
     document: doc,
     Alpine: alpine,

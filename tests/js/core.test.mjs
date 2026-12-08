@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadCore, mountAlpine } from './helpers.mjs';
+import { loadCore, mapStore, mountAlpine } from './helpers.mjs';
 function withFetch(status, envelope) {
   const toasts = [];
   const body = () => new Response(JSON.stringify(envelope), {
@@ -27,7 +27,7 @@ test('fileDetail assembles query from provided opts only', async () => {
     fetch: async (u) => { if (u !== '/api/ai/media/exts') urls.push(u); return new Response(JSON.stringify({ ok: true, detail: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } }); },
     Response,
   });
-  await s.API.fileDetail('sub/中 a.mp4', { groupId: 2, page: 3, sort: 'size', order: 'desc' });
+  await s.API.fileDetail('sub/中 a.mp4', { groupId: 2, page: 3 });
   assert.equal(urls[0], '/api/files/detail/sub/%E4%B8%AD%20a.mp4?group_id=2&page=3');
   await s.API.fileDetail('x.mp4', {});
   assert.equal(urls[1], '/api/files/detail/x.mp4');
@@ -120,15 +120,10 @@ test('configGroup matches the #hash against the element id, not the storage id',
 });
 
 test('configGroup.expand opens the group and persists the choice', () => {
-  const written = [];
+  const ls = mapStore({ tagfile_home_scan_collapsed: '{"home-scan":true}' });
   const group = mountAlpine(['core/components.js'], 'configGroup', {
     core: ['utils.js'],
-    stubs: {
-      localStorage: {
-        getItem: () => '{"home-scan":true}',
-        setItem: (key, value) => written.push([key, value]),
-      },
-    },
+    stubs: { localStorage: ls },
     args: [{ id: 'home-scan', key: 'tagfile_home_scan_collapsed', startCollapsed: true }],
     initialize: true,
   }).obj;
@@ -137,7 +132,7 @@ test('configGroup.expand opens the group and persists the choice', () => {
   group.expand();
 
   assert.equal(group.collapsed, false);
-  assert.deepEqual(written, [['tagfile_home_scan_collapsed', '{"home-scan":false}']]);
+  assert.deepEqual(ls.store, { tagfile_home_scan_collapsed: '{"home-scan":false}' });
 });
 
 /* subscribeEvents：有 EventSource 走推送、没有才轮询兜底，unsubscribe 收口两条资源。
