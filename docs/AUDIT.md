@@ -148,7 +148,7 @@ for _, want := range []string{"3", "模型不可达"}
 - **「无选择器必须报错」三个包各写一遍**：`internal/repository/{tag,file,category}/query_test.go`
 - **「错误点名所选 provider」断言四处**：`internal/service/ai/provider_test.go:48,53,164`、`worker_test.go:1075`、`refine_test.go:575`
 - **`tests/js/paged.test.mjs:30`** 给 `API.fileDetail` 传 `{sort:'size', order:'desc'}`，而它忽略这两个参数——断言只因 URL 里恰好没有排序参数而通过。读起来像排序受支持
-- **`tests/js` 八个近乎相同的 mount 包装**各自重实现 map 版 `localStorage` / `sessionStorage` stub（`detailflow.test.mjs` 写了两次），`fakeRoot()` 有两种不同形状。应收进 `tests/js/helpers.mjs`
+- ~~**`tests/js` 八个近乎相同的 mount 包装**各自重实现 map 版 `localStorage` / `sessionStorage` stub（`detailflow.test.mjs` 写了两次），`fakeRoot()` 有两种不同形状。应收进 `tests/js/helpers.mjs`~~ ✅ 已修复：真正重复的内脏是存储桩，已收进 `tests/js/helpers.mjs` 的 `mapStore(init)`（`mountAlpine` 的默认桩同源），detailflow 两处、paged、core 的手写版全部改用它；`paged.test.mjs` 的 `fakeRoot()` 全库零引用——「两种形状」实际只有一处且从未被调用，按死代码删除。各页 mount 包装保留：注入的 stub 与返回形状本就不同，再套一层通用 wrapper 只增加开关参数、不减行数
 - **`cmd/cli/layering_test.go:36`** 用 `strings.Contains(path, repoImport)`，而 `internal/service/layering_test.go:55` 正确用 `strings.HasPrefix`——前者对假想的 `internal/repositoryfoo` 会误报
 
 ### 5.4 检查过并确认良好的部分

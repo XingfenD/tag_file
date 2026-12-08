@@ -92,10 +92,7 @@ test('tagSearch Escape is consumed by the open list and bubbles when closed', ()
 function loadReviewPage() {
   const { obj } = mountAlpine(['pages/review/main.js'], 'reviewPage', {
     core: ['utils.js', 'ai.js', 'paged.js', 'components.js'],
-    stubs: {
-      window: {},
-      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-    },
+    stubs: { window: {} },
   });
   return obj;
 }

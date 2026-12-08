@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadCore, mountAlpine } from './helpers.mjs';
+import { loadCore, mapStore, mountAlpine } from './helpers.mjs';
 // 按参数名读 URL，不耦合查询串的拼接顺序。
 function urlParts(raw) {
   const u = new URL(raw, 'http://local');
@@ -233,25 +233,16 @@ test('readStoredJSON falls back on missing key, bad JSON and null', () => {
 });
 
 test('readSortState mirrors the sortControls key schema', () => {
-  const store = {};
-  const s = loadCore(['utils.js', 'paged.js'], {
-    sessionStorage: { getItem: (k) => (k in store ? store[k] : null) },
-  });
+  const ss = mapStore();
+  const s = loadCore(['utils.js', 'paged.js'], { sessionStorage: ss });
   let st = s.readSortState('tagfile_tree', { field: 'name', order: 'asc' });
   assert.deepEqual({ ...st }, { field: 'name', order: 'asc' });
-  store['tagfile_tree_sort_field'] = 'size';
-  store['tagfile_tree_sort_order'] = 'desc';
+  ss.store['tagfile_tree_sort_field'] = 'size';
+  ss.store['tagfile_tree_sort_order'] = 'desc';
   st = s.readSortState('tagfile_tree', { field: 'name', order: 'asc' });
   assert.deepEqual({ ...st }, { field: 'size', order: 'desc' });
 });
 
-function fakeRoot() {
-  const listeners = {};
-  return {
-    addEventListener: (evt, fn) => { listeners[evt] = fn; },
-    fire: (evt, e) => listeners[evt](e),
-  };
-}
 test('createSelection single-sources toggle/toggleAll/prune/allSelected', () => {
   const s = loadCore(['utils.js', 'paged.js']);
   const bag = Object.assign({ suggestions: [] }, s.createSelection('selected'));

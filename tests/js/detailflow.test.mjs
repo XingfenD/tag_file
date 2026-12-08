@@ -1,21 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadCore, mountAlpine } from './helpers.mjs';
+import { loadCore, mapStore, mountAlpine } from './helpers.mjs';
 function loadDetailPage(extra = {}) {
-  const storage = {};
   const { obj, sandbox } = mountAlpine('pages/file/detail.js', 'fileDetailPage', {
     core: ['utils.js', 'ai.js', 'paged.js'],
     stubs: {
       window: { location: { pathname: '/files/detail/x' }, addEventListener: () => {} },
-      localStorage: {
-        getItem: (k) => (k in storage ? storage[k] : null),
-        setItem: (k, v) => { storage[k] = String(v); },
-        removeItem: (k) => { delete storage[k]; },
-      },
+      localStorage: mapStore(),
       ...extra,
     },
   });
-  return { obj, sandbox, storage };
+  return { obj, sandbox };
 }
 
 // ── Pure helpers ──
@@ -317,12 +312,7 @@ test('re-recognition clears the pending section optimistically', async () => {
 });
 
 function loadFilePage(pathname) {
-  const sessionStorage = {
-    store: {},
-    getItem(k) { return Object.prototype.hasOwnProperty.call(this.store, k) ? this.store[k] : null; },
-    setItem(k, v) { this.store[k] = String(v); },
-    removeItem(k) { delete this.store[k]; },
-  };
+  const sessionStorage = mapStore();
   const { factories, sandbox } = mountAlpine(['pages/file/recommend.js', 'pages/file/detail.js'], null, {
     core: ['utils.js', 'ai.js', 'paged.js', 'stores.js', 'api.js'],
     stubs: {
