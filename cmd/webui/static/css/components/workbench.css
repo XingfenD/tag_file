@@ -1,9 +1,3 @@
-/* ═══════════════════════════════════════════
-   TagFile — Detail Workbench（详情页工作台）
-   命令头 + 内容舞台 + 打标面板。玻璃配方住 card.css（.panel/.card），
-   这里只写工作台自己的布局与舞台语言。
-   ═══════════════════════════════════════════ */
-
 @layer components {
   .wb {
     display: flex;
@@ -12,10 +6,10 @@
     flex: 1;
     min-height: 0;
   }
+  .wb.is-switching .stage-view { opacity: 0.72; transition: opacity 0.15s ease; }
+  .wb.is-switching .tag-panel-body { opacity: 0.65; pointer-events: none; transition: opacity 0.15s ease; }
 
-  /* ── 命令头 ──
-     z-index 抬高：范围下拉要盖过下方两块玻璃面板（backdrop-filter 自成
-     层叠上下文，面板内部的 z-index 出不去，只能在兄弟层级上压过去）。 */
+  /* 抬高 z-index 让范围下拉盖过下方两块带 backdrop-filter 的面板。 */
   .wb-head { position: relative; z-index: 2; margin-bottom: 0; }
 
   .wb-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
@@ -24,8 +18,6 @@
 
   .wb-name-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
-  /* 文件名即重命名入口：展示态是折行的文本 span，长名字完整可见；
-     点击切成单行输入框（省略号截断），编辑结束回到展示态 */
   .wb-name { min-width: 0; max-width: 100%; }
   .wb-name .inline-edit-display,
   .wb-name .inline-edit-input {
@@ -67,12 +59,8 @@
   .wb-pipeline-title .icon { width: 14px; height: 14px; }
   .wb-rec-counts { font-size: var(--text-xs); }
 
-  /* ── 两栏主体 ── */
   .wb-body { display: flex; gap: 18px; flex: 1; min-height: 0; }
 
-  /* ── 内容舞台 ──
-     媒体沉在一块深色底上（两个主题共用——看片的地方本来就是暗房），
-     青色微光从顶部打下来，与全站 accent 同源。 */
   .stage-panel {
     flex: 1; min-width: 0;
     display: flex; flex-direction: column;
@@ -92,11 +80,10 @@
       linear-gradient(165deg, #142824, #0c1a1e 70%, #10201d);
   }
 
-  /* Alpine x-if 只认单根：底+主体两层包进 contents 层，定位仍归 .stage-view。 */
+  /* Alpine x-if 只认单根，display: contents 让两层直接参与 .stage-view 定位。 */
   .stage-layer { display: contents; }
 
-  /* 氛围底：媒体自身的模糊放大拷贝铺满舞台。竖图/横条任何比例都铺满舞台；
-     外扩 36px 把模糊白边顶到 .stage-panel 的 overflow 裁切线外。 */
+  /* 外扩 36px 将 blur 白边顶到 .stage-panel 裁切线外。 */
   .stage-ambient {
     position: absolute; inset: -36px;
     width: auto; height: auto;
@@ -105,7 +92,6 @@
     pointer-events: none;
   }
 
-  /* 主体保持方角，仅配投影。 */
   .stage-media {
     position: relative;
     max-width: 100%; max-height: 100%;
@@ -113,13 +99,11 @@
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
     transition: opacity 0.25s ease;
   }
-  /* 只有位图靠解码完成信号淡入：视频在 loadeddata 之前可能长时间不可见，
-     隐藏它会连原生控制条一起藏掉。 */
+  /* 仅位图用透明淡入；隐藏 <video> 会连原生控制条一起藏掉。 */
   img.stage-media { opacity: 0; }
   img.stage-media.is-loaded { opacity: 1; }
   .stage-view img.stage-media { cursor: zoom-in; }
 
-  /* 视频的放大入口是独立小钮：画面归原生控制条，点画面是播停。 */
   .stage-expand {
     position: absolute; top: 12px; right: 12px; z-index: 3;
     display: inline-flex; align-items: center; justify-content: center;
@@ -131,14 +115,12 @@
     opacity: 0; transition: opacity var(--transition-fast);
   }
   .stage-view:hover .stage-expand { opacity: 1; }
-  /* 触屏无 hover、键盘用户要看得见落点：按钮在这两种情形常显。 */
   @media (hover: none) {
     .stage-expand { opacity: 1; }
   }
   .stage-expand:focus-visible { opacity: 1; }
   .stage-expand .icon { width: 15px; height: 15px; }
 
-  /* PhotoSwipe 里本地视频的挂载样式（contentLoad 注入的 <video>）。 */
   .pswp__video { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; background: #000; }
 
   .stage-view audio { width: min(420px, 100%); }
@@ -163,7 +145,6 @@
   .stage-type .icon { width: 14px; height: 14px; }
   .stage-size { font-family: var(--font-mono); }
 
-  /* ── 打标面板 ── */
   .tag-panel {
     width: 340px; flex-shrink: 0;
     display: flex; flex-direction: column;
@@ -194,14 +175,12 @@
   .tag-add-value { flex: 1; min-width: 0; }
   .tag-add-row .btn { flex-shrink: 0; }
 
-  /* 最近使用标签：一行可点芯片，直接把常用标签再贴一次。 */
   .recent-tags {
     display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
     margin-bottom: 10px;
   }
   .recent-tags .tag { cursor: pointer; }
 
-  /* 推荐进度：剩余/总数倒推已推荐百分比。 */
   .rec-progress {
     flex-basis: 100%;
     height: 4px; margin-top: 6px;
@@ -240,7 +219,6 @@
   .ft-row-sub { display: flex; align-items: center; gap: 8px; margin-top: 3px; min-width: 0; }
   .ft-cat { font-size: var(--text-xs); color: var(--ink-muted); flex-shrink: 0; }
 
-  /* 值是一枚可编辑的小片：空值露出「添加值」提示，点击即改 */
   .ft-value { min-width: 0; max-width: 70%; }
   .ft-value .inline-edit-input {
     font-size: var(--text-xs);
@@ -262,9 +240,6 @@
   }
   .ft-value .inline-edit-input.editing:focus { box-shadow: 0 0 0 2px var(--accent-glow); }
 
-  /* ── AI 待审分区 ──
-     内嵌在 .tag-list 顶部、与已有标签共用滚动区；行沿用 .ft-row 双行紧凑
-     排版，细分隔线把两段分开。无待审建议时模板整块不渲染。 */
   .ai-sug-section {
     padding-bottom: 6px;
     margin-bottom: 6px;
@@ -295,7 +270,6 @@
     overflow-wrap: anywhere; min-width: 0;
   }
 
-  /* 面板宽度固定，副行允许换行、分类名可收缩省略，决策按钮不会被裁出面板 */
   .ai-sug-row .ft-row-sub { flex-wrap: wrap; }
   .ai-sug-row .ft-cat {
     min-width: 0; flex-shrink: 1;
@@ -311,14 +285,9 @@
   .tag-panel .pagination { margin: 12px auto 4px; }
   .tag-panel > .empty { padding: 32px 16px; }
 
-  /* ── 响应式 ──
-     ≤1100px：舞台与打标面板上下叠，主区恢复自然滚动；
-     ≤768px 的整页堆叠由 layout.css 的 .detail-layout 规则接管。 */
-  /* ── 侧栏目录树 ── 窄栏里的紧凑适配：字号降档、缩进减半、行距收紧；
-     当前文件由一条通栏色带指示：单个绝对定位元素平移到当前行
-     （滚动定位归 JS 的 scrollIntoView，色带住在滚动内容里随之移动）。 */
   .dir-sidebar .tree-summary { font-size: var(--text-sm); padding: 4px 6px; }
   .dir-sidebar .tree-file { font-size: var(--text-sm); padding: 3px 6px; gap: 6px; }
+  .dir-sidebar .tree-file:not(.tree-unindexed) { cursor: pointer; }
   .dir-sidebar .tree-children { padding-left: 12px; }
   .dir-sidebar .tree-size { font-size: var(--text-2xs); }
   .dir-sidebar #wb-dir-tree { position: relative; z-index: 0; }

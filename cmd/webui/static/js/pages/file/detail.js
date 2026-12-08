@@ -1,11 +1,3 @@
-/* ═══════════════════════════════════════════
-   TagFile — File Detail Workbench (Alpine.js)
-   流水线：推荐 → 看内容 → 打标 → 完成并下一个；
-   推荐阶段的状态与抽题逻辑在 pages/file/recommend.js（buildRecommendMixin）。
-   也支持从 URL / 目录侧栏直接打开某个文件。
-   ═══════════════════════════════════════════ */
-
-/* 秒数 → m:ss / h:mm:ss；非数值（元数据未就绪）返回空串。 */
 function formatDuration(totalSeconds) {
   var n = Number(totalSeconds);
   if (!isFinite(n) || n < 0) return '';
@@ -20,9 +12,6 @@ function formatDuration(totalSeconds) {
 
 document.addEventListener('alpine:init', function() {
 
-  /* 推送刷新的指纹去重（paged.js 加载器 stampOf 的详情版）：指纹覆盖工作台渲染读到的
-     全部字段——文件身份/状态、媒体能力、组、待审建议、当前页标签、分页位置。
-     重复的推送/静默刷新落到空闲页面时指纹不变，不重画任何节点。 */
   function detailStamp(d) {
     var f = d.file || {};
     var parts = [
@@ -58,6 +47,7 @@ document.addEventListener('alpine:init', function() {
       sortOrder: 'asc',
       allTags: [],
       loading: true,
+      switching: false,
       error: '',
       addTagValue: '',
       tagValueChoices: [],
@@ -70,7 +60,6 @@ document.addEventListener('alpine:init', function() {
       aiWorking: false,
       aiReviewBusy: false,
       aiSub: null,
-      /* 舞台媒体的解码完成标记：模板用 @load 置 true，换文件时清零重播淡入。 */
       stageLoaded: false,
 
       init: function() {
@@ -89,8 +78,6 @@ document.addEventListener('alpine:init', function() {
         this._onPopState = () => this.onPopState();
         window.addEventListener('popstate', this._onPopState);
 
-        /* AI 状态与别处审核落库都走 SSE 推送：change 事件只意味着「重读详情」，
-           指纹没变就不落位。订阅/兜底机制单源在 core/events.js 的 subscribeEvents。 */
         var self = this;
         this.aiSub = subscribeEvents('/api/ai/events', {
           onEvent: function() { self.silentRefresh(); },
@@ -116,34 +103,42 @@ document.addEventListener('alpine:init', function() {
         this.load();
       },
 
+      resetDraftState: function() {
+        this.addTagSelectedId = 0;
+        this.addTagSelectedName = '';
+        this.addTagValue = '';
+        this.tagValueChoices = [];
+        this.addTagReset = (this.addTagReset || 0) + 1;
+        this.stageLoaded = false;
+        this.stageMeta = '';
+      },
+
+      beginSwitch: function(newPath) {
+        this.filePath = newPath;
+        this.currentGroupID = 0;
+        this.currentPage = 1;
+        this._reqSeq = (this._reqSeq || 0) + 1;
+        this.error = '';
+        this.resetDraftState();
+        this.revealSidebar();
+        if (this.detail) this.switching = true;
+        else this.loading = true;
+        this.load();
+      },
+
       onPopState: function() {
         if (window.location.pathname.indexOf('/files/detail/') !== 0) {
           if (this.recommend) this.nextFile();
           return;
         }
-        this.filePath = pathFromLocation('/files/detail/');
-        this.currentGroupID = 0;
-        this.currentPage = 1;
-        this._reqSeq = (this._reqSeq || 0) + 1;
-        this.loading = true;
-        this.load();
+        this.beginSwitch(pathFromLocation('/files/detail/'));
       },
 
       navigateToFile: function(newPath) {
-        this.filePath = newPath;
-        this.currentGroupID = 0;
-        this.currentPage = 1;
-        this._reqSeq = (this._reqSeq || 0) + 1;
         history.pushState({ filePath: newPath }, '', '/files/detail/' + encodePath(newPath));
-        /* loading 翻 true 让工作台整块重挂载，一次性复位所有子组件的本地态
-           （输入草稿、下拉开合、滚动位置）；数据层的陈旧值另有 inlineEdit 的
-           effect 与 _reqSeq 序号各自兜底。 */
-        this.loading = true;
-        this.load();
+        this.beginSwitch(newPath);
       },
 
-      /* 全屏查看器入口：图片/可播视频才响应（src 只有数字 id，无需转义）；
-         音频与非媒体没有可放大的画面，直接不响应。查看器本体在 core/lightbox.js。 */
       openViewer: function() {
         if (!this.detail) return;
         var f = this.detail.file;
@@ -153,12 +148,7 @@ document.addEventListener('alpine:init', function() {
         MediaViewer.open({ type: isImg ? 'image' : 'video', src: '/api/files/raw/' + f.id, alt: f.name });
       },
 
-      /* ── 侧栏目录树（directoryTree 组件实例经 DOM 查询获取：
-          x-ref 不跨嵌套 x-data）──
-         查询走 document：这些方法也会被树组件作用域里的闭包（onFileClick/onLoaded）
-         调起，那时 this.$el 是 #wb-dir-tree 本身，从它内部再也找不到自己。
-         revealSidebar 在详情落位后把当前文件展开定位；组件未加载/未就绪静默跳过
-         （其 afterRender 会按 getCurrent 补上高亮）。 */
+      // 经 document 查树实例：x-ref 不跨嵌套 x-data，且树回调中 this.$el 是树自身。
       treeApi: function() {
         var el = document.getElementById('wb-dir-tree');
         return el ? Alpine.$data(el) : null;
@@ -166,7 +156,7 @@ document.addEventListener('alpine:init', function() {
 
       revealSidebar: function() {
         var t = this.treeApi();
-        if (!t || t.loading) return;   // 空树上 reveal 是无害 no-op；就绪与否只看 loading
+        if (!t || t.loading) return;
         t.reveal(this.filePath);
       },
 
@@ -176,17 +166,12 @@ document.addEventListener('alpine:init', function() {
         t.refreshFileRow({path: f.path, tag_cnt: f.tag_cnt, tag_done: f.tag_done, ai_status: f.ai_status});
       },
 
-      /* sortControls 组件的 onChange 落点：镜像回页面属性供目录树组件的 sort
-         闭包读取（变更即触发组件重渲染）。存储写入与文案都由控件负责。
-         排序只作用于目录树，不触发详情重取。 */
       applySort: function(field, order) {
         this.sortField = field;
         this.sortOrder = order;
       },
 
-      /* 详情抓取单源：越界页码自动回退到末页，applyDetail 负责首组自选与指纹记录。
-         seq/path 快照挡住迟到的旧文件响应：慢请求落在 navigateToFile 之后不能再落位。
-         silent 推送刷新额外做指纹去重：指纹没变一个节点都不动。 */
+      // seq/path 快照挡住迟到的旧文件响应。
       fetchDetail: async function(opts) {
         var silent = !!(opts && opts.silent);
         var seq = this._reqSeq;
@@ -200,7 +185,6 @@ document.addEventListener('alpine:init', function() {
         if (!data.detail) return { err: '' };
         var d = data.detail;
         if (silent && detailStamp(d) === this.detailStamp) return { unchanged: true };
-        /* 后端已按夹回的页码返回末页行数据，这里只对齐本地页号。 */
         var last = clampToLastPage(d.pagination, this.currentPage);
         if (last) this.currentPage = last;
         this.applyDetail(d);
@@ -211,28 +195,33 @@ document.addEventListener('alpine:init', function() {
         if (this.currentGroupID === 0 && d.groups && d.groups.length > 0) {
           this.currentGroupID = d.groups[0].id;
         }
-        if (!this.detail || this.detail.file.id !== d.file.id) {
+        var switched = !this.detail || this.detail.file.id !== d.file.id;
+        if (switched) {
           this.stageLoaded = false;
           this.stageMeta = '';
         }
         this.detail = d;
         this.detailStamp = detailStamp(d);
-        /* 打标/删标也经这条重取路径（reloadGroupsAndTags）：先把当前行按新
-           tag_cnt 重画，再展开定位，侧栏计数才会就地跟着变。 */
         var self = this;
         this.refreshSidebarRow(d.file);
-        this.$nextTick(function() { self.revealSidebar(); });
+        this.$nextTick(function() {
+          self.revealSidebar();
+          if (switched && typeof document !== 'undefined' && document.querySelector) {
+            var list = document.querySelector('.tag-panel .tag-list');
+            if (list) list.scrollTop = 0;
+            var img = document.querySelector('.stage-view img.stage-media');
+            if (img && img.complete && img.naturalWidth > 0 && !self.stageLoaded) {
+              self.onMediaLoad({ target: img });
+            }
+          }
+        });
       },
 
-      /* 推送到达：静默重取当前详情，指纹没变一个节点都不动；变了才落位。
-         不翻 loading、不弹 toast、不碰加标签表单——工作台正在被打字。 */
       silentRefresh: async function() {
-        if (this.loading || !this.detail || !this.filePath) return;
+        if (this.loading || this.switching || !this.detail || !this.filePath) return;
         await this.fetchDetail({ silent: true });
       },
 
-      /* f 与侧栏树行镜像同字段单源（tag_done / ai_status 共用）：页面数据改完
-         重算指纹，树里那一行就地重建。 */
       mirrorFileField: function(f, key, val) {
         f[key] = val;
         this.detailStamp = detailStamp(this.detail);
@@ -242,7 +231,10 @@ document.addEventListener('alpine:init', function() {
       load: async function() {
         var seq = this._reqSeq;
         var r = await this.fetchDetail();
-        if (seq === this._reqSeq) this.loading = false;
+        if (seq === this._reqSeq) {
+          this.loading = false;
+          this.switching = false;
+        }
         if (r.stale) return;
         if (r.detail === undefined) { this.error = r.err || '文件不存在'; return; }
         this.error = '';
@@ -268,19 +260,25 @@ document.addEventListener('alpine:init', function() {
         this.reloadGroupsAndTags();
       },
 
-      /* ── Rename（文件名行内编辑）──
-         inlineEdit 的 onSave 要 throw 语义触发回滚；成功后整页跳转新路径
-         （重命名改变了 URL 本体，pushState 不足以重挂载工作台）。 */
+      // onSave 依赖 throw 触发 inlineEdit 回滚。
       renameFile: async function(newName) {
         var f = this.detail.file;
         var resp = await API.put('/api/files/rename', { file_path: f.path, new_name: newName });
         reportResultOrThrow(resp, '', '重命名失败');
         var idx = f.path.lastIndexOf('/');
         var newPath = idx >= 0 ? f.path.substring(0, idx + 1) + newName : newName;
-        window.location.href = fileDetailHref(newPath);
+        this.filePath = newPath;
+        f.path = newPath;
+        f.name = newName;
+        this.detailStamp = detailStamp(this.detail);
+        if (typeof history !== 'undefined' && history.replaceState) {
+          history.replaceState({ filePath: newPath }, '', fileDetailHref(newPath));
+        }
+        var t = this.treeApi();
+        if (t && t.load) await t.load({ silent: true });
+        this.revealSidebar();
       },
 
-      /* ── 键盘流：/ 聚焦标签输入，Cmd/Ctrl+Enter 完成，[ / ] 切换相邻文件 ── */
       onKeydown: function(e) {
         var t = e.target || {};
         var tag = String(t.tagName || '').toLowerCase();
@@ -316,7 +314,6 @@ document.addEventListener('alpine:init', function() {
         if (next && next !== this.filePath) this.navigateToFile(next);
       },
 
-      /* 舞台脚下的补充信息：图片尺寸或视频时长，元数据到达后才出现。 */
       onMediaLoad: function(e) {
         var el = e.target || {};
         if (el.tagName === 'IMG' && el.naturalWidth) {
@@ -335,7 +332,6 @@ document.addEventListener('alpine:init', function() {
         this.mirrorFileField(f, 'tag_done', next);
       },
 
-      /* ai_status 与 tag_done 独立；徽章样式和文案统一由 core/utils.js 的 aiStatusMeta 提供。 */
       aiActionLabel: function() {
         var s = (this.detail && this.detail.file && this.detail.file.ai_status) || '';
         return (!s || s === 'failed') ? 'AI 识别' : '重新识别';
@@ -345,7 +341,6 @@ document.addEventListener('alpine:init', function() {
         if (this.aiWorking || !this.detail) return;
         var f = this.detail.file;
         var s = f.ai_status || '';
-        // 已有结果的（running/pending/approved）重跑会丢掉未审核的建议，先确认再带 force=true
         var force = s !== '' && s !== 'failed';
         if (!force) { this.submitAiTask(false); return; }
         var self = this;
@@ -358,7 +353,6 @@ document.addEventListener('alpine:init', function() {
         var f = this.detail.file;
         this.aiWorking = true;
         try {
-          // paths 用重复键形式，单个文件也只走这一条路径；force 只认字面量 "true"
           var p = new URLSearchParams();
           p.append('paths', f.path);
           if (force) p.append('force', 'true');
@@ -367,8 +361,6 @@ document.addEventListener('alpine:init', function() {
           var mine = (d.skipped || []).filter(function(s) { return s.path === f.path; });
           if (mine.length > 0) { showToast('已跳过: ' + (mine[0].reason || '未知原因'), 'error'); return; }
           showToast(d.msg || '已加入队列', 'success');
-          // 乐观更新，照 toggleTagDone 的写法；详情页是 pushState 导航，不能整页刷新。
-          // 重跑会丢弃旧建议：待审区先清空，SSE 到达后以服务端为准。
           if (this.detail) this.detail.pending_suggestions = [];
           this.mirrorFileField(f, 'ai_status', 'running');
         } finally {
@@ -376,10 +368,6 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      /* ── AI 待审建议 ──
-         审核写操作复用 /api/ai/suggestions/{approve,reject}；成功后
-         reloadGroupsAndTags() 一次重取同时刷新待审区、已有标签、头部徽章
-         与左侧目录树行。 */
       pendingSuggestions: function() {
         return (this.detail && this.detail.pending_suggestions) || [];
       },
@@ -407,7 +395,6 @@ document.addEventListener('alpine:init', function() {
         return this.postSuggestionReview([id], kind);
       },
 
-      /* 全部通过直接提交；全部拒绝不可逆，先弹确认防误清。 */
       reviewAllSuggestions: function(kind) {
         var ids = this.pendingSuggestions().map(function(s) { return s.suggestion_id; });
         if (!ids.length) return;
@@ -423,16 +410,12 @@ document.addEventListener('alpine:init', function() {
         openSuggestionEditModal(item, this.allTags, function() { self.reloadGroupsAndTags(); });
       },
 
-      /* ── Tag adding ── */
       onTagPicked: function(evt) {
         this.addTagSelectedId = parseInt(evt.id) || 0;
         this.addTagSelectedName = evt.name || '';
         this.loadTagValueChoices(parseInt(evt.id) || 0);
       },
 
-      /* ── 最近使用标签 ──
-         localStorage 只有 id/name 两个字段；点击芯片直接为当前文件贴标，
-         省掉「搜索 → 选中 → 添加」三步。上限 8 条，重复使用前置。 */
       readRecentTags: function() {
         try {
           var raw = localStorage.getItem('tagfile_recent_tags');
@@ -456,9 +439,7 @@ document.addEventListener('alpine:init', function() {
         this.recentTags = list.slice(0, 8);
         try {
           localStorage.setItem('tagfile_recent_tags', JSON.stringify(this.recentTags));
-        } catch (e) {
-          /* 隐私模式禁写：芯片仍在本次会话内可用。 */
-        }
+        } catch (e) {}
       },
 
       quickAddRecent: async function(tag) {
@@ -519,7 +500,6 @@ document.addEventListener('alpine:init', function() {
         this.reloadGroupsAndTags();
       },
 
-      /* ── Groups ── */
       showAddGroup: function() {
         var self = this;
         Modal.show({

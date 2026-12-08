@@ -350,9 +350,13 @@ func TestFileRawServesFromTheWorkspace(t *testing.T) {
 	f := model.File{FilePath: "media/a.txt", FileName: "a.txt", FileSize: 5, FileType: "text/plain"}
 	mustCreate(t, db, &f)
 
-	code, _ := doRawRequest(t, r, "/api/files/raw/1")
-	if code != 200 {
-		t.Fatalf("raw status = %d, want 200 from the injected workspace", code)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/files/raw/1", nil))
+	if w.Code != 200 {
+		t.Fatalf("raw status = %d, want 200 from the injected workspace", w.Code)
+	}
+	if cc := w.Header().Get("Cache-Control"); !strings.Contains(cc, "max-age=") {
+		t.Errorf("Cache-Control = %q, want private cache lifetime for raw previews", cc)
 	}
 }
 

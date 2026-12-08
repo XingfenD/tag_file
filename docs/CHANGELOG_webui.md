@@ -2,6 +2,18 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.13] - 2026-12-09
+
+### Fixed / 修复
+
+- `directoryTree` captures its host element at init so `afterRender` and sidebar navigation bindings work reliably when `x-html` evaluates on `.tree-root`, eliminating full-page reloads when switching files in the detail sidebar.
+- `directoryTree` 在初始化时固定宿主元素，修复 `x-html` 在 `.tree-root` 上求值导致 `afterRender` 与页内点击拦截失效的问题，消除详情页侧栏切文件时的整页重载。
+
+### Changed / 变更
+
+- File detail switching now uses a `switching` transition without unmounting the workbench, highlights the sidebar target immediately, supports full-row clicks, updates sidebar indicators and ancestor counts in place, renames files without reloading, skips unindexed `/api/files/expand` probes in the detail sidebar, remembers tree scroll position, and adds `Cache-Control: private, max-age=60` to `/api/files/raw/:id`.
+- 文件详情切换改为 `switching` 热过渡不再卸载工作台，点击侧栏整行可立即乐观高亮，行状态与祖先目录计数就地差量更新，重命名改为原地同步，详情侧栏跳过未索引目录探测并记忆滚动位置，`/api/files/raw/:id` 增加 `Cache-Control: private, max-age=60` 缓存头。
+
 ## [6.16.12] - 2026-12-08
 
 ### Fixed / 修复
