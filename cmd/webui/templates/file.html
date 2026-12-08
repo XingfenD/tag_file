@@ -23,6 +23,7 @@
     </div>
     <div id="file-tree" x-data="directoryTree({
              picks: true,
+             scrollKey: 'tagfile_tree_scroll',
              sort: () => ({field: sortField, order: sortOrder}),
              filter: () => treeFilter,
              onTogglePick: (path, checked) => togglePick(path, checked),

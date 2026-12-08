@@ -1,13 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — 随机推荐流水线（fileDetailPage 的 recommend 模式 mixin）
-   职责：抽题范围（recScope）、已见持久化（sessionStorage tagfile_recommend_seen）、
-   流水线主按钮（doneAndNext：先标记完成再抽下一个）。
-   契约：buildRecommendMixin() 每页实例调用一次（getter 与可变默认随之独立），
-   经 Object.defineProperties 挂进 detail.js 的工厂返回值；方法体内依赖宿主
-   共享面——loading、error、detail、filePath、currentGroupID、currentPage、
-   load()、mirrorFileField()。
-   加载契约：file_detail.html 必须先于 pages/file/detail.js 加载本文件。
-   ═══════════════════════════════════════════ */
+/* fileDetailPage 的 recommend 模式 mixin；需在 pages/file/detail.js 之前加载。 */
 
 /* Same cap as maxRandomExclude on the server. */
 var RECOMMEND_SEEN_CAP = 500;
@@ -46,7 +37,8 @@ return {
 
   nextFile: async function() {
     sessionStorage.setItem('tagfile_recommend_scope', this.recScope);
-    this.loading = true;
+    if (this.detail) this.switching = true;
+    else this.loading = true;
     this.error = '';
     this.recEmpty = false;
     try {
@@ -83,6 +75,9 @@ return {
       this.filePath = data.file.path;
       this.currentGroupID = 0;
       this.currentPage = 1;
+      this._reqSeq = (this._reqSeq || 0) + 1;
+      this.resetDraftState();
+      this.revealSidebar();
       history.pushState({ filePath: data.file.path }, '', '/files/detail/' + encodePath(data.file.path));
       await this.load();
     } catch (e) {
@@ -91,11 +86,10 @@ return {
       API.onError(e);
     } finally {
       this.loading = false;
+      this.switching = false;
     }
   },
 
-  /* 流水线主按钮：未完成 → 标记完成再抽下一个；已完成 → 直接下一个。
-     标记失败就停在当前文件，不吞掉错误继续抽。 */
   doneAndNext: async function() {
     if (this.pipelineBusy || !this.detail) return;
     if (this.detail.file.tag_done) { this.nextFile(); return; }

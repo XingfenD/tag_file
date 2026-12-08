@@ -396,3 +396,210 @@ test('groups page reads groups from the detail response, not a second request', 
   assert.equal(obj.error, '');
   assert.equal(obj.loading, false);
 });
+
+test('navigateToFile keeps the workbench mounted via switching, resets draft and reveals sidebar immediately', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const reveals = [];
+  const pushed = [];
+  const fileA = { id: 1, path: 'a.jpg', name: 'a.jpg', size: 10, type: 'image/jpeg', tag_cnt: 0, tag_done: false, ai_status: '' };
+  const fileB = { id: 2, path: 'b.jpg', name: 'b.jpg', size: 12, type: 'image/jpeg', tag_cnt: 1, tag_done: true, ai_status: '' };
+  const { obj } = loadDetailPage({
+    history: { pushState: (...args) => pushed.push(args) },
+    API: {
+      fileDetail: async () => gate.then(() => ({ ok: true, detail: detailData([], { file: fileB }) })),
+    },
+  });
+  obj.$nextTick = (fn) => fn();
+  obj.revealSidebar = () => reveals.push(obj.filePath);
+  obj.refreshSidebarRow = () => {};
+  obj.detail = detailData([], { file: fileA });
+  obj.loading = false;
+  obj.filePath = 'a.jpg';
+  obj.addTagSelectedId = 9;
+  obj.addTagValue = 'draft';
+  obj.tagValueChoices = [{ value: 'x' }];
+  obj.stageLoaded = true;
+  obj.stageMeta = '100×100';
+
+  obj.navigateToFile('b.jpg');
+
+  assert.equal(obj.loading, false, 'switching files must not fall back to cold loading');
+  assert.equal(obj.switching, true);
+  assert.equal(obj.addTagSelectedId, 0);
+  assert.equal(obj.addTagValue, '');
+  assert.deepEqual([...obj.tagValueChoices], []);
+  assert.equal(obj.stageLoaded, false);
+  assert.equal(obj.stageMeta, '');
+  assert.equal(reveals[0], 'b.jpg', 'sidebar highlights target path before the detail request returns');
+  assert.equal(pushed[0][2], '/files/detail/b.jpg');
+
+  release();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(obj.switching, false);
+  assert.equal(obj.detail.file.id, 2);
+});
+
+test('renameFile updates url, detail and sidebar in place without a full reload', async () => {
+  const replaced = [];
+  const treeLoads = [];
+  const reveals = [];
+  const { obj } = loadDetailPage({
+    history: { replaceState: (...args) => replaced.push(args) },
+    API: {
+      put: async () => ({ ok: true, msg: '文件已重命名为 «new.jpg»' }),
+    },
+  });
+  obj.filePath = 'sub/old.jpg';
+  obj.detail = detailData([], {
+    file: { id: 1, path: 'sub/old.jpg', name: 'old.jpg', size: 10, type: 'image/jpeg', tag_cnt: 0, tag_done: false, ai_status: '' },
+  });
+  obj.treeApi = () => ({ load: async (opts) => treeLoads.push(opts) });
+  obj.revealSidebar = () => reveals.push(obj.filePath);
+
+  await obj.renameFile('new.jpg');
+
+  assert.equal(obj.filePath, 'sub/new.jpg');
+  assert.equal(obj.detail.file.path, 'sub/new.jpg');
+  assert.equal(obj.detail.file.name, 'new.jpg');
+  assert.equal(replaced[0][2], '/files/detail/sub/new.jpg');
+  assert.deepEqual(JSON.parse(JSON.stringify(treeLoads)), [{ silent: true }]);
+  assert.deepEqual(reveals, ['sub/new.jpg']);
+});
+
+function mountTree(cfg = {}, { apiGet, el, document: docStub } = {}) {
+  return mountAlpine('core/tree.js', 'directoryTree', {
+    core: ['utils.js'],
+    args: [cfg],
+    props: { $el: el || { querySelector: () => null }, $nextTick: (fn) => fn() },
+    stubs: {
+      ...(docStub ? { document: docStub } : {}),
+      API: {
+        get: apiGet || (async () => ({ ok: true, tree: [] })),
+        mediaExtsReady: Promise.resolve(),
+      },
+    },
+  });
+}
+
+test('refreshFileRow skips unchanged payloads and updates only indicator plus ancestor totals on change', async () => {
+  const tree = [
+    {
+      name: 'dir', path: 'dir', is_dir: true, indexed: false, tag_cnt: 1, file_count: 1, done_count: 0,
+      children: [
+        { id: 1, name: 'a.jpg', path: 'dir/a.jpg', is_dir: false, indexed: true, tag_cnt: 1, tag_done: false, ai_status: '' },
+      ],
+    },
+  ];
+  let indReplaced = 0;
+  let rowReplaced = 0;
+  let dirInserted = '';
+  const fakeInd = { replaceWith: () => { indReplaced++; }, remove: () => {} };
+  const fakeRow = {
+    getAttribute: (k) => (k === 'data-file-path' ? 'dir/a.jpg' : ''),
+    querySelector: (sel) => (sel === '.tree-ind' ? fakeInd : null),
+    appendChild: () => { indReplaced++; },
+    replaceWith: () => { rowReplaced++; },
+  };
+  const fakeSummary = {
+    querySelectorAll: () => [],
+    insertAdjacentHTML: (_pos, html) => { dirInserted = html; },
+  };
+  const fakeDir = {
+    getAttribute: (k) => (k === 'data-tree-path' ? 'dir' : ''),
+    querySelector: () => fakeSummary,
+  };
+  const fakeContainer = {
+    querySelectorAll: (sel) => (sel === '.tree-file' ? [fakeRow] : sel === '.tree-dir' ? [fakeDir] : []),
+  };
+  const { obj } = mountTree({}, {
+    apiGet: async () => ({ ok: true, tree }),
+    el: { querySelector: () => fakeContainer },
+    document: { createElement: () => ({ innerHTML: '', firstElementChild: { tag: 'ind' } }) },
+  });
+  await obj.load();
+
+  obj.refreshFileRow({ path: 'dir/a.jpg', tag_cnt: 1, tag_done: false, ai_status: '' });
+  assert.equal(indReplaced, 0);
+  assert.equal(rowReplaced, 0);
+
+  obj.refreshFileRow({ path: 'dir/a.jpg', tag_cnt: 3, tag_done: true, ai_status: 'pending' });
+  assert.equal(indReplaced, 1, 'indicator element updates in place');
+  assert.equal(rowReplaced, 0, 'file row and its thumbnail img are never replaced');
+  assert.ok(dirInserted.includes('1/1'), 'ancestor directory ratio reflects updated done_count');
+});
+
+test('directoryTree with lazyUnindexed:false skips /api/files/expand when directories are open', () => {
+  const expandCalls = [];
+  const fakeDir = {
+    open: true,
+    dataset: {},
+    getAttribute: (k) => (k === 'data-tree-path' ? 'sub' : ''),
+    querySelector: () => null,
+    addEventListener: () => {},
+  };
+  const fakeContainer = {
+    dataset: {},
+    querySelectorAll: (sel) => (sel === '.tree-dir[data-tree-path]' ? [fakeDir] : []),
+    closest: () => null,
+    addEventListener: () => {},
+  };
+  const { obj } = mountTree({ lazyUnindexed: false }, {
+    apiGet: async (url) => {
+      if (url.startsWith('/api/files/expand')) expandCalls.push(url);
+      return { ok: true, tree: [] };
+    },
+    el: { querySelector: () => fakeContainer },
+  });
+  obj.afterRender();
+  assert.deepEqual(expandCalls, []);
+});
+
+test('directoryTree binds in-place file click even when treeHtml runs with .tree-root as $el', () => {
+  const listeners = {};
+  const clicked = [];
+  const fakeContainer = {
+    dataset: {},
+    classList: { contains: (c) => c === 'tree-root' },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest: () => null,
+    addEventListener: (evt, fn) => { listeners[evt] = fn; },
+  };
+  const fakeHost = {
+    querySelector: (sel) => (sel === '.tree-root' ? fakeContainer : null),
+  };
+  const { obj } = mountTree({ onFileClick: (node) => clicked.push(node) }, {
+    el: fakeHost,
+    apiGet: async () => ({ ok: true, tree: [] }),
+  });
+  obj.init();
+
+  // Mirror Alpine evaluating x-html="treeHtml()" on the child .tree-root element.
+  const childScope = Object.create(obj);
+  childScope.$el = fakeContainer;
+  childScope.treeHtml();
+
+  assert.equal(typeof listeners.click, 'function', 'click delegation must bind onto .tree-root');
+
+  let prevented = 0;
+  const fakeLink = { textContent: 'b.mp4' };
+  const fakeRow = {
+    getAttribute: (k) => (k === 'data-file-path' ? 'dir/b.mp4' : ''),
+    querySelector: () => fakeLink,
+  };
+  listeners.click({
+    button: 0, metaKey: false, ctrlKey: false, shiftKey: false,
+    preventDefault: () => { prevented++; },
+    target: {
+      closest: (sel) => {
+        if (sel === '.tree-file:not(.tree-unindexed)') return fakeRow;
+        if (sel === '.tree-file a') return fakeLink;
+        return null;
+      },
+    },
+  });
+
+  assert.equal(prevented, 1, 'anchor click must prevent native page reload');
+  assert.deepEqual(JSON.parse(JSON.stringify(clicked)), [{ path: 'dir/b.mp4', name: 'b.mp4' }]);
+});

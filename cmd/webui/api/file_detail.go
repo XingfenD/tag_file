@@ -138,7 +138,6 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		return
 	}
 
-	// Groups (single query with tag counts)
 	groupsWithCounts, err := rt.FileSvc.ListGroupsWithCounts(filePath)
 	if err != nil {
 		respondServiceErr(c, err)
@@ -228,6 +227,7 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
+	c.Header("Cache-Control", "private, max-age=60")
 	c.File(rt.FileSvc.ResolveAbsPath(f.FilePath))
 }
 
@@ -272,7 +272,6 @@ func (rt *Router) HandleImportFile(c *gin.Context) {
 	respondOK(c, "文件 «"+file.FileName+"» 已导入")
 }
 
-// HandleFileDone sets or clears tag_done (done=false).
 func (rt *Router) HandleFileDone(c *gin.Context) {
 	filePath := c.PostForm("file_path")
 	if filePath == "" {
@@ -291,7 +290,6 @@ func (rt *Router) HandleFileDone(c *gin.Context) {
 	}
 }
 
-// HandleRenameFile renames on disk and updates the index.
 func (rt *Router) HandleRenameFile(c *gin.Context) {
 	filePath := c.PostForm("file_path")
 	newName := c.PostForm("new_name")

@@ -1,9 +1,24 @@
-/* directoryTree 共享组件（Alpine.js）：完整折叠目录树的机制单源——全树加载、逐级排序、
-   <details> 渲染、折叠记忆、未索引子项懒加载、文件行构造——页面差异全部走 cfg 闭包注入，不复制树逻辑。
-   响应式边界：树节点住闭包裸数组，x-html 只依赖 renderToken 与 cfg.sort()，refreshFileRow 就地换单行。 */
+/* 树节点不进 Alpine 响应式代理；x-html 只随 renderToken 与 cfg.sort() 重绘。 */
 
-/* 文件树快捷过滤：indexed（已入库文件）/ ai（有 AI 状态的已索引文件），
-   其余一律放行。懒展开的未索引行不经此过滤，恒显示。 */
+function countSubtreeAi(node) {
+  var total = { pending: 0, running: 0, failed: 0 };
+  if (!node || !node.children) return total;
+  function walk(arr) {
+    for (var i = 0; i < arr.length; i++) {
+      var c = arr[i];
+      if (c.is_dir) {
+        if (c.children) walk(c.children);
+      } else if (c.indexed) {
+        if (c.ai_status === 'pending') total.pending++;
+        else if (c.ai_status === 'running') total.running++;
+        else if (c.ai_status === 'failed') total.failed++;
+      }
+    }
+  }
+  walk(node.children);
+  return total;
+}
+
 function treeNodeMatches(n, filter) {
   if (!n) return false;
   if (filter === 'indexed') return !!n.indexed;
@@ -13,7 +28,6 @@ function treeNodeMatches(n, filter) {
 
 document.addEventListener('alpine:init', function() {
 
-  /* 状态 → 颜色单一映射：文件圆点、目录环心、悬停气泡共用。 */
   var STATUS_COLOR = {
     done: 'var(--success)',
     pending: 'var(--warning)',
@@ -24,36 +38,47 @@ document.addEventListener('alpine:init', function() {
 
   Alpine.data('directoryTree', function(cfg) {
     cfg = cfg || {};
-    var nodes = [];        // 裸数组 = 唯一数据源（不进响应式图）
-    var lazyHtml = {};     // dirPath -> 未索引行的追加 HTML（重建后回放）
+    // 宿主元素：x-html 求值时 this.$el 会指向子元素 .tree-root，不能依赖动态 $el。
+    var rootEl = null;
+    var nodes = [];
+    var lazyHtml = {};
+    var scrollRestored = false;
+
+    function hostEl(ctx) {
+      return rootEl || (ctx && ctx.$el) || null;
+    }
+
+    function treeRoot(ctx) {
+      var el = hostEl(ctx);
+      if (!el) return null;
+      if (el.classList && el.classList.contains('tree-root')) return el;
+      return el.querySelector ? el.querySelector('.tree-root') : null;
+    }
 
     return {
-      renderToken: 0,      // 整树重渲染的唯一显式扳机（load/refresh 后 bump）
+      renderToken: 0,
       loading: true,
       error: '',
       isEmpty: true,
       expandedDirs: new Set(),
 
       init: function() {
+        rootEl = this.$el || null;
         this.load();
       },
 
-      load: async function() {
-        this.loading = true;
+      load: async function(opts) {
+        var silent = !!(opts && opts.silent);
+        if (!silent) this.loading = true;
         var data = await API.get('/api/files');
-        // 勾选列按识别清单判定，清单没落地就渲染会少一排复选框。
-        await API.mediaExtsReady;
-        /* 成败只看 ok：空工作区可能回 null 树，msg 是成功提示不是错误文案，
-           空态由 isEmpty 呈现。 */
-        if (data.net) {
+        if (API.mediaExtsReady) await API.mediaExtsReady;
+        if (data.net || !data.ok) {
+          if (silent && nodes.length > 0) return;
           nodes = [];
-          this.error = '加载失败';
-        } else if (data.ok) {
+          this.error = data.net ? '加载失败' : (data.msg || '加载失败');
+        } else {
           nodes = data.tree || [];
           this.error = '';
-        } else {
-          nodes = [];
-          this.error = data.msg || '加载失败';
         }
         this.expandedDirs = new Set();
         lazyHtml = {};
@@ -63,8 +88,6 @@ document.addEventListener('alpine:init', function() {
         this.renderToken++;
       },
 
-      /* 排序状态归页面（各自的存储键与控件），组件每次渲染现读闭包：
-         闭包在元素作用域编译，读到的是合并代理上的响应式属性。 */
       sortedNodes: function(list) {
         if (!list) return list;
         var st = cfg.sort ? cfg.sort() : { field: 'name', order: 'asc' };
@@ -92,9 +115,6 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      /* 递归渲染（Alpine 无递归模板）：x-html 求值即渲染，只依赖 renderToken 与 cfg.sort()，
-         节点数据刻意不走代理；nextTick 里重挂监听、回放懒追加行，afterRender 只动 DOM 不回写状态。
-         depth 写进 details 的 --td，供目录行吸顶时按深度错开。 */
       currentFilter: function() {
         return cfg.filter ? cfg.filter() : 'all';
       },
@@ -124,14 +144,20 @@ document.addEventListener('alpine:init', function() {
           });
           if (filter !== 'all' && childHtml.length === 0) return { html: '', ai: totalAi };
           var children = childHtml.length ? '<div class="tree-children">' + childHtml.join('') + '</div>' : '';
-          var html = '<details class="tree-dir" data-tree-path="' + escHtml(n.path || '') + '" style="--td:' + depth + '">' +
+          var dirPath = n.path || '';
+          var openAttr = '';
+          try {
+            if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('tagfile_tree_open:' + dirPath) === '1') {
+              openAttr = ' open';
+            }
+          } catch (e) {}
+          var html = '<details class="tree-dir"' + openAttr + ' data-tree-path="' + escHtml(dirPath) + '" style="--td:' + depth + '">' +
             '<summary class="tree-summary"><span class="tree-caret">' + iconHtml('chevron-right') + '</span>' +
             '<span class="tree-dir-name">' + escHtml(n.name) + '/</span>' +
             self.dirStatusHtml(n, totalAi) + '</summary>' +
             children + '</details>';
           return { html: html, ai: totalAi };
         }
-        /* 落位 DOM（afterRender）后再报 onLoaded，保证首文件 reveal 看到的是就绪 DOM。 */
         this.$nextTick(function() {
           self.afterRender();
           if (self._pendingLoaded) {
@@ -144,16 +170,12 @@ document.addEventListener('alpine:init', function() {
         return sorted.map(function(n) { return nodeRender(n, 0).html; }).join('');
       },
 
-      /* 文件行的唯一构造器：整棵树与懒加载追加行共用，两边格子数与顺序才可能一致；
-         字段缺省即不渲染对应格子。data-file-path 是行身份契约（值经 escHtml）：
-         reveal 高亮、refreshFileRow 就地换行、onFileClick 取路径都按它定位。 */
       fileRowHtml: function(n) {
         var cls = 'tree-file' + (n.indexed ? '' : ' tree-unindexed');
         var nameHtml = n.indexed
           ? '<a href="' + fileDetailHref(n.path) + '">' + escHtml(n.name) + '</a>'
           : '<span>' + escHtml(n.name) + '</span>';
         var icon = n.indexed ? fileThumbHtml(n.id, n.name, 'file-thumb-sm file-thumb-preview') : '';
-        /* 勾选列只给已索引的 AI 媒体文件渲染复选框，其余文件不可入队。 */
         var pick = cfg.picks ? '<span class="tree-pick">' +
           ((n.indexed && this.isAiMedia(n.name))
             ? '<input type="checkbox" data-ai-pick="1" data-path="' + escHtml(n.path || '') + '" title="选中后可批量识别">'
@@ -168,9 +190,6 @@ document.addEventListener('alpine:init', function() {
           '</div>';
       },
 
-      /* ── 文件状态指示器（拼色圆点内嵌标签数）──
-         未索引：灰空心环；已完成：绿；待审：黄；识别中：青脉冲；识别失败：红。
-         两项状态共存时 135° 双拼色；tag_cnt > 0 时放大圆点并将等宽数字嵌入其中。 */
       fileStatusHtml: function(n) {
         var states = [];
         if (!n.indexed) {
@@ -213,9 +232,6 @@ document.addEventListener('alpine:init', function() {
           '" data-tree-tip="' + escHtml(JSON.stringify(tipRows)) + '">' + dotHtml + '</span>';
       },
 
-      /* ── 目录聚合状态（15px 环形进度点 + 轻等宽比例）──
-         环弧度反映子树已完成比例；环心 5px 色点聚合子树 AI 活跃态（失败 > 识别中 > 待审）；
-         累计标签数与明细收进悬停玻璃气泡，行内只保留进度环与 done/total。 */
       dirStatusHtml: function(n, precomputedAi) {
         var hasFiles = typeof n.file_count === 'number';
         var total = hasFiles ? Math.max(0, Number(n.file_count) || 0) : 0;
@@ -285,7 +301,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       afterRender: function() {
-        var container = this.$el.querySelector('.tree-root');
+        var container = treeRoot(this);
         if (!container) return;
         if (cfg.picks) {
           this.bindPickEvents(container);
@@ -293,26 +309,53 @@ document.addEventListener('alpine:init', function() {
         }
         this.bindNavEvents(container);
         this.bindTipEvents(container);
+        this.bindScrollMemory(container);
         var self = this;
+        var allowLazy = cfg.lazyUnindexed !== false;
         container.querySelectorAll('.tree-dir[data-tree-path]').forEach(function(el) {
           var dirPath = el.getAttribute('data-tree-path');
           var key = 'tagfile_tree_open:' + dirPath;
-          if (sessionStorage.getItem(key) === '1') el.open = true;
           if (el.open && lazyHtml[dirPath] && !hasLazy(el)) self.insertLazy(el, lazyHtml[dirPath]);
+          if (allowLazy && el.open && !self.expandedDirs.has(dirPath) && !lazyHtml[dirPath]) {
+            self.expandDir(el, dirPath);
+          }
           if (el.dataset.toggleWired === '1') return;
           el.dataset.toggleWired = '1';
           el.addEventListener('toggle', function() {
-            sessionStorage.setItem(key, el.open ? '1' : '0');
+            try { sessionStorage.setItem(key, el.open ? '1' : '0'); } catch (e) {}
             self.syncBand(container);
-            if (el.open && !self.expandedDirs.has(dirPath) && !lazyHtml[dirPath]) {
+            if (allowLazy && el.open && !self.expandedDirs.has(dirPath) && !lazyHtml[dirPath]) {
               self.expandDir(el, dirPath);
             }
           });
         });
+        if (cfg.scrollKey && !scrollRestored) {
+          scrollRestored = true;
+          this.restoreScroll(container);
+        }
         if (cfg.getCurrent) this.markCurrent(cfg.getCurrent(), container);
       },
 
-      /* x-html 只换 innerHTML，容器本身不重渲染：事件委托绑一次。 */
+      bindScrollMemory: function(container) {
+        if (!cfg.scrollKey) return;
+        var host = container.closest('.dir-section, #file-tree');
+        if (!host || host.dataset.scrollMemBound === '1') return;
+        host.dataset.scrollMemBound = '1';
+        var key = cfg.scrollKey;
+        host.addEventListener('scroll', function() {
+          try { sessionStorage.setItem(key, String(Math.round(host.scrollTop || 0))); } catch (e) {}
+        }, { passive: true });
+      },
+
+      restoreScroll: function(container) {
+        var host = container.closest('.dir-section, #file-tree');
+        if (!host) return;
+        try {
+          var saved = parseInt(sessionStorage.getItem(cfg.scrollKey), 10);
+          if (isFinite(saved) && saved > 0) host.scrollTop = saved;
+        } catch (e) {}
+      },
+
       bindPickEvents: function(container) {
         if (container.dataset.aiPickBound === '1') return;
         container.dataset.aiPickBound = '1';
@@ -326,7 +369,6 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      /* 勾选状态由页面单向同步到 DOM：复选框自身就是视图状态，不为它重渲染整棵树。 */
       syncPicks: function(container) {
         var picked = cfg.getPicks ? cfg.getPicks() : [];
         container.querySelectorAll('input[data-ai-pick]').forEach(function(el) {
@@ -334,23 +376,25 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      /* 文件点击：cfg.onFileClick 存在则拦下 <a> 就地换文件（href 保留，
-         中键/新标签页仍走原生导航）；不传则维持整页跳转。 */
       bindNavEvents: function(container) {
         if (!cfg.onFileClick) return;
         if (container.dataset.navBound === '1') return;
         container.dataset.navBound = '1';
         container.addEventListener('click', function(e) {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+          if (e.target.closest('input[data-ai-pick]')) return;
+          var row = e.target.closest('.tree-file:not(.tree-unindexed)');
+          if (!row) return;
           var a = e.target.closest('.tree-file a');
-          if (!a) return;
-          e.preventDefault();
-          var row = a.closest('.tree-file');
-          cfg.onFileClick({ path: row ? row.getAttribute('data-file-path') : '', name: a.textContent });
+          if (a) e.preventDefault();
+          var link = a || row.querySelector('.tree-name a');
+          cfg.onFileClick({
+            path: row.getAttribute('data-file-path') || '',
+            name: link ? link.textContent : ''
+          });
         });
       },
 
-      /* 单实例 fixed 玻璃气泡：挂在 body 上，不被侧栏/文件树 overflow 裁切。 */
       bindTipEvents: function(container) {
         if (container.dataset.tipBound === '1') return;
         container.dataset.tipBound = '1';
@@ -387,12 +431,10 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      /* ── 工作台侧：定位当前文件 ──
-         逐个置 open=true 展开祖先目录：toggle 监听顺势写记忆并懒加载子项，已展开无事件天然幂等；
-         定位一律遍历比对属性，不用 CSS 选择器拼路径（文件名里的引号/反斜杠会咬人）。 */
+      // 按属性遍历定位，避免文件名中的引号/反斜杠破坏 CSS 选择器。
       reveal: function(path) {
         if (!path) return;
-        var container = this.$el.querySelector('.tree-root');
+        var container = treeRoot(this);
         if (!container) return;
         var segs = path.split('/');
         var acc = '';
@@ -425,9 +467,6 @@ document.addEventListener('alpine:init', function() {
         this.settleBand();
       },
 
-      /* 布局变了就重新落位色带：折叠/展开目录、懒加载追加行都会移动当前行的
-         位置。按 getCurrent 的路径找行，不按 .tree-current 类——整树重渲染后
-         类随旧 DOM 一起换掉，色带不该因此消失。 */
       syncBand: function(container) {
         var path = cfg.getCurrent ? cfg.getCurrent() : '';
         if (path) {
@@ -442,21 +481,17 @@ document.addEventListener('alpine:init', function() {
         this.positionBand(null);
       },
 
-      /* 当前行色带：#wb-dir-tree 里的单个绝对定位元素，是 x-html 容器 .tree-root 的兄弟，
-         重渲染不丢；行收起或找不到即隐去。纵向双轨测量：动画在途走 offsetTop 布局链
-         （rect 会被 transform 带偏），静止时直接量视觉矩形。 */
       positionBand: function(row) {
-        var host = this.$el;
+        var host = hostEl(this);
+        if (!host) return;
         var band = host.querySelector('.tree-current-band');
         if (!band) {
           band = document.createElement('div');
           band.className = 'tree-current-band no-move';
           host.appendChild(band);
         }
-        /* 收起的 details 走 content-visibility: hidden——行仍保留最后一次的
-           布局尺寸，量高判不出不可见，按祖先的折叠状态判定。 */
+        // 收起的 details 走 content-visibility: hidden，行仍保留旧高度，需检查祖先折叠态。
         if (!row || row.offsetHeight === 0 || row.closest('details:not([open])')) {
-          /* 隐藏时归零高度与偏移，避免残留的 translateY 撑大 .dir-section 的可滚高度。 */
           band.classList.add('hidden', 'no-move');
           band.style.height = '0px';
           band.style.transform = 'translateY(0)';
@@ -464,11 +499,10 @@ document.addEventListener('alpine:init', function() {
         }
         var y, a;
         if (row.getAnimations && row.getAnimations({ subtree: true }).length) {
-          /* 入场动画在途：rect 含动画 transform 的视觉位移，走布局链。 */
+          // 入场动画在途时 rect 含 transform 偏移，改走 offsetTop 布局链。
           y = 0;
           for (a = row; a && a !== host; a = a.offsetParent) y += a.offsetTop;
         } else {
-          /* 无动画：视觉矩形即真值，直接量，布局链偶发滞后也纠得回。 */
           y = row.getBoundingClientRect().top - host.getBoundingClientRect().top;
         }
         band.style.height = row.offsetHeight + 'px';
@@ -480,14 +514,12 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
-      /* 渲染后落点待稳：details 惰性渲染、行入场动画、懒追加回放都发生在
-         落位之后的拍，同一拍量到的 offsetTop 可能是旧布局值。整树渲染与
-         reveal 之后延时复查一次落位；稳态不产出任何重写。 */
+      // 延迟复查落位，修正 details 惰性渲染与懒追加行带来的布局偏移。
       settleBand: function() {
-        var self = this, host = this.$el;
+        var self = this;
         if (this._settleTimer) clearTimeout(this._settleTimer);
         this._settleTimer = setTimeout(function() {
-          var container = host.querySelector('.tree-root');
+          var container = treeRoot(self);
           if (container) self.syncBand(container);
         }, 600);
       },
@@ -496,44 +528,87 @@ document.addEventListener('alpine:init', function() {
         if (this._settleTimer) clearTimeout(this._settleTimer);
       },
 
-      /* 乐观更新单行：裸数组里的节点直接改（不经响应式代理 → 不触发重渲染），
-         再按 data-file-path 换掉那一行的 outerHTML。整树不动、滚动位置不丢、
-         懒追加行完好。节点或行找不到（未扫入/已删/目录收起）静默跳过。 */
+      // 仅替换 .tree-ind，避免重建整行导致缩略图闪烁。
       refreshFileRow: function(fields) {
         if (!fields || !fields.path) return;
-        function find(list) {
+        function find(list, trail) {
           for (var i = 0; i < list.length; i++) {
             var n = list[i];
-            if (!n.is_dir && n.path === fields.path) return n;
-            if (n.children) { var hit = find(n.children); if (hit) return hit; }
+            if (!n.is_dir && n.path === fields.path) return { node: n, ancestors: trail };
+            if (n.children) {
+              var hit = find(n.children, trail.concat([n]));
+              if (hit) return hit;
+            }
           }
           return null;
         }
-        var node = find(nodes);
-        if (!node) return;
+        var found = find(nodes, []);
+        if (!found) return;
+        var node = found.node;
+        var oldTagCnt = Number(node.tag_cnt) || 0;
+        var oldDone = !!node.tag_done;
+        var oldAi = node.ai_status || '';
+
+        var changed = false;
+        Object.keys(fields).forEach(function(k) {
+          if (k === 'path') return;
+          var prev = node[k];
+          var next = fields[k];
+          if (k === 'tag_cnt') {
+            if ((Number(prev) || 0) !== (Number(next) || 0)) changed = true;
+          } else if (k === 'tag_done') {
+            if (!!prev !== !!next) changed = true;
+          } else if (k === 'ai_status') {
+            if ((prev || '') !== (next || '')) changed = true;
+          } else if (prev !== next) {
+            changed = true;
+          }
+        });
+        if (!changed) return;
+
         Object.keys(fields).forEach(function(k) { node[k] = fields[k]; });
-        var container = this.$el.querySelector('.tree-root');
+        var dTag = (Number(node.tag_cnt) || 0) - oldTagCnt;
+        var dDone = (node.tag_done ? 1 : 0) - (oldDone ? 1 : 0);
+        var aiChanged = (node.ai_status || '') !== oldAi;
+
+        found.ancestors.forEach(function(anc) {
+          if (dTag) anc.tag_cnt = Math.max(0, (Number(anc.tag_cnt) || 0) + dTag);
+          if (dDone) anc.done_count = Math.max(0, (Number(anc.done_count) || 0) + dDone);
+        });
+
+        var container = treeRoot(this);
         if (!container) return;
         var rows = container.querySelectorAll('.tree-file');
         for (var i = 0; i < rows.length; i++) {
           if (rows[i].getAttribute('data-file-path') === fields.path) {
-            /* 就地重画不重放行级淡入动画：新行插进来不该再演一遍入场。 */
-            var wasCurrent = rows[i].classList.contains('tree-current');
-            var tmp = document.createElement('div');
-            tmp.innerHTML = this.fileRowHtml(node);
-            var fresh = tmp.firstElementChild;
-            fresh.style.animation = 'none';
-            if (wasCurrent) fresh.classList.add('tree-current');
-            rows[i].replaceWith(fresh);
-            if (wasCurrent) this.positionBand(fresh);
-            if (cfg.picks) this.syncPicks(container);
-            return;
+            var oldInd = rows[i].querySelector('.tree-ind');
+            var indHtml = this.fileStatusHtml(node);
+            if (indHtml) {
+              var tmp = document.createElement('div');
+              tmp.innerHTML = indHtml;
+              var freshInd = tmp.firstElementChild;
+              if (oldInd) oldInd.replaceWith(freshInd);
+              else rows[i].appendChild(freshInd);
+            } else if (oldInd) {
+              oldInd.remove();
+            }
+            break;
           }
+        }
+        if ((dTag || dDone || aiChanged) && found.ancestors.length) {
+          var self = this;
+          found.ancestors.forEach(function(anc) {
+            var dirEl = self.findDirEl(anc.path || '');
+            var summary = dirEl && dirEl.querySelector(':scope > .tree-summary');
+            if (!summary) return;
+            summary.querySelectorAll('.tree-dir-ratio, .tree-dir-ind').forEach(function(el) { el.remove(); });
+            summary.insertAdjacentHTML('beforeend', self.dirStatusHtml(anc, countSubtreeAi(anc)));
+          });
         }
       },
 
       findDirEl: function(dirPath) {
-        var container = this.$el.querySelector('.tree-root');
+        var container = treeRoot(this);
         if (!container) return null;
         var dirs = container.querySelectorAll('.tree-dir');
         for (var i = 0; i < dirs.length; i++) {
@@ -561,18 +636,15 @@ document.addEventListener('alpine:init', function() {
         var html = '';
         for (var i = 0; i < data.unindexed.length; i++) {
           var u = data.unindexed[i];
-          // 与整棵树同一个行构造器：格子数、顺序逐一对齐，追加进来的行不会
-          // 比上面的行左移（未索引 => 没有勾选框，也没有徽章可渲染）。
           html += this.fileRowHtml({ name: u.name, path: u.path, indexed: false, file_size: u.size });
         }
         if (!html) return;
         lazyHtml[dirPath] = (lazyHtml[dirPath] || '') + html;
-        // 请求在途时树可能已重渲染（load/排序）：detailsEl 可能已脱离文档，
-        // 插之前重新按路径取活节点，取不到就只缓存（afterRender 会回放）。
+        // 请求在途树可能已重绘，重新按路径取活节点。
         var live = this.findDirEl(dirPath);
         if (live && !hasLazy(live)) {
           this.insertLazy(live, html);
-          var cont = this.$el.querySelector('.tree-root');
+          var cont = treeRoot(this);
           if (cont) this.syncBand(cont);
         }
       }
