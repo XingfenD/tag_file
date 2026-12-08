@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.18] - 2026-12-08
+
+### Removed / 移除
+
+- The three layering guard tests (`cmd/cli`, `internal/service`, `pkg`) are deleted, along with the `pkg/doc.go` sentence claiming a test enforces the rule; the layering boundaries become a review-upheld convention.
+- 删除 `cmd/cli`、`internal/service`、`pkg` 三个分层守卫测试，`pkg/doc.go` 中「有测试强制该规则」的表述一并去掉；分层边界改由评审维护。
+
 ## [1.7.17] - 2026-12-08
 
 ### Changed / 变更

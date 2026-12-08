@@ -10,7 +10,7 @@
 
 ## 总体判断
 
-维护状态良好。AGENTS.md 禁用的历史性/过程性注释已清零（`不再|改为|以前|之前|原先|迁移后|回归门|闸门|评审哨兵|Task N|Wave N|superpowers` 在生产代码中零命中）。三个 layering 测试使用 `go/parser` AST 而非正则，且都有 `scanned == 0` 防空洞守卫，属于正面范例。
+维护状态良好。AGENTS.md 禁用的历史性/过程性注释已清零（`不再|改为|以前|之前|原先|迁移后|回归门|闸门|评审哨兵|Task N|Wave N|superpowers` 在生产代码中零命中）。
 
 问题集中在四类：残留死代码、跨层契约被绕过、同一逻辑抄 2–4 份、少量会误判的弱断言。
 
@@ -149,13 +149,12 @@ for _, want := range []string{"3", "模型不可达"}
 - ~~**「错误点名所选 provider」断言四处**：`internal/service/ai/provider_test.go:48,53,164`、`worker_test.go:1075`、`refine_test.go:575`~~ ✅ 已核实为**不合并**：五处断言分属两个不同的生产文案源与三个层次——`vlm_adapter.go:44,46` 的客户端包装（provider_test:48,53 表驱动 ×3 provider × 缺模型/缺地址）、`provider.go:80` 的 `checkEndpoint`（provider_test:164 钉未知 provider 回落、worker_test 钉识图阶段选中的端点、refine_test 钉整理阶段选中的端点）。worker 那条路径根本不会建客户端（`callCount()==0` 同用例内断言），因此客户端层文案只能由 provider_test 直达，两侧互不覆盖。
 - ~~**`tests/js/paged.test.mjs:30`** 给 `API.fileDetail` 传 `{sort:'size', order:'desc'}`，而它忽略这两个参数——断言只因 URL 里恰好没有排序参数而通过。读起来像排序受支持~~ ✅ 已修复：幻影入参删除，用例只传 `groupId`/`page`。核实范围比审计更大：`api.js:75-85` 只读这两个键，全仓两个调用点（`pages/file/detail.js:194`、`groups.js:26`）都没传过 sort/order，且 `cmd/webui/api` 的 detail handler 里查不到任何 `sort`——详情接口没有排序面。另：审计写的行号已失效，该用例现居 `tests/js/core.test.mjs:24-39`。
 - ~~**`tests/js` 八个近乎相同的 mount 包装**各自重实现 map 版 `localStorage` / `sessionStorage` stub（`detailflow.test.mjs` 写了两次），`fakeRoot()` 有两种不同形状。应收进 `tests/js/helpers.mjs`~~ ✅ 已修复：真正重复的内脏是存储桩，已收进 `tests/js/helpers.mjs` 的 `mapStore(init)`（`mountAlpine` 的默认桩同源），detailflow 两处、paged、core 的手写版全部改用它；`paged.test.mjs` 的 `fakeRoot()` 全库零引用——「两种形状」实际只有一处且从未被调用，按死代码删除。各页 mount 包装保留：注入的 stub 与返回形状本就不同，再套一层通用 wrapper 只增加开关参数、不减行数
-- **`cmd/cli/layering_test.go:36`** 用 `strings.Contains(path, repoImport)`，而 `internal/service/layering_test.go:55` 正确用 `strings.HasPrefix`——前者对假想的 `internal/repositoryfoo` 会误报
+- ~~**`cmd/cli/layering_test.go:36`** 用 `strings.Contains(path, repoImport)`，而 `internal/service/layering_test.go:55` 正确用 `strings.HasPrefix`——前者对假想的 `internal/repositoryfoo` 会误报~~ ✅ 已处理：三个 layering 守卫测试（`cmd/cli`、`internal/service`、`pkg`）整体删除，分层边界改由评审维护；`pkg/doc.go` 的「有测试强制」表述同步移除。
 
 ### 5.4 检查过并确认良好的部分
 
 - `cmd/webui/templates_test.go`：`html.Parse` 走 DOM 节点 + 模板 AST，`:113` 有 `checked == 0` 守卫
 - `cmd/webui/pages_test.go:49`：用 `struct{}{}` 触发求值失败来强制「模板零后端数据」
-- 三个 layering 测试：AST + 防空洞守卫
 - `pkg/vlm/*_test.go`：stub server 捕获并断言出站请求而非回显
 - `internal/service/ai/worker_test.go:789`：强负向状态测试
 - 未发现：无断言的测试、build tag 屏蔽的测试、孤立 `t.Skip`、对 `.html`/`.js`/`.css` 源码的正则扫描、对中文 UI 文案的精确断言
