@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.11] - 2026-12-08
+
+### Changed / 变更
+
+- The flat-tag pagination HTTP test drops the page-head assertion that restates the repository's full ordering, keeping page size, the nested `path` composition and the cross-page boundary; the detail query test stops passing sort options the endpoint never reads.
+- 标签平铺分页的 HTTP 用例删去复述仓储全序的页头断言，仅保留页长、嵌套 `path` 拼接与跨页边界；详情查询用例不再传接口根本不读的排序参数。
+
 ## [6.16.10] - 2026-12-08
 
 ### Changed / 变更

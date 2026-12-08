@@ -27,7 +27,7 @@ test('fileDetail assembles query from provided opts only', async () => {
     fetch: async (u) => { if (u !== '/api/ai/media/exts') urls.push(u); return new Response(JSON.stringify({ ok: true, detail: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } }); },
     Response,
   });
-  await s.API.fileDetail('sub/中 a.mp4', { groupId: 2, page: 3, sort: 'size', order: 'desc' });
+  await s.API.fileDetail('sub/中 a.mp4', { groupId: 2, page: 3 });
   assert.equal(urls[0], '/api/files/detail/sub/%E4%B8%AD%20a.mp4?group_id=2&page=3');
   await s.API.fileDetail('x.mp4', {});
   assert.equal(urls[1], '/api/files/detail/x.mp4');

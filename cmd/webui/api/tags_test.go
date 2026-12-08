@@ -147,8 +147,6 @@ func treeHasDescription(nodes []any, want string) bool {
 	return false
 }
 
-// 平铺分页跨页必须是全局路径序：插入序刻意倒置，第 1 页应装满路径小的
-// 标签，第 2 页首个路径不得比第 1 页末个更小。
 func TestListTagsFlatPagesFollowGlobalPathOrder(t *testing.T) {
 	r, db := newTestEngine(t)
 	cat := model.TagCategory{CategoryName: "颜色"}
@@ -184,8 +182,8 @@ func TestListTagsFlatPagesFollowGlobalPathOrder(t *testing.T) {
 	if len(p1) != 10 || len(p2) != 3 {
 		t.Fatalf("页长 = %d/%d, want 10/3", len(p1), len(p2))
 	}
-	if p1[0] != "alpha" || p1[1] != "alpha / aa-child" {
-		t.Errorf("第 1 页开头 = %v, want alpha、alpha / aa-child (插入序是 z 优先)", p1[:2])
+	if p1[1] != "alpha / aa-child" {
+		t.Errorf("页 1 第 2 项 = %q, want 嵌套标签的父路径拼接", p1[1])
 	}
 	if p1[len(p1)-1] >= p2[0] {
 		t.Errorf("跨页失序: 页1末=%q 页2首=%q", p1[len(p1)-1], p2[0])

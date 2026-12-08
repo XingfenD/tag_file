@@ -144,10 +144,10 @@ for _, want := range []string{"3", "模型不可达"}
 
 ### 5.3 其余
 
-- **分页路径序被断言两次**：`internal/repository/tag/query_test.go:106` 与 `cmd/webui/api/tags_test.go:152`，都用同一个「倒序插入」技巧。API 那个额外覆盖了 wire `path` 字段与 HTTP 分页管道，所以不是纯重复——建议削成冒烟检查（只比页 1 末与页 2 首），而非直接删
-- **「无选择器必须报错」三个包各写一遍**：`internal/repository/{tag,file,category}/query_test.go`
-- **「错误点名所选 provider」断言四处**：`internal/service/ai/provider_test.go:48,53,164`、`worker_test.go:1075`、`refine_test.go:575`
-- **`tests/js/paged.test.mjs:30`** 给 `API.fileDetail` 传 `{sort:'size', order:'desc'}`，而它忽略这两个参数——断言只因 URL 里恰好没有排序参数而通过。读起来像排序受支持
+- ~~**分页路径序被断言两次**：`internal/repository/tag/query_test.go:106` 与 `cmd/webui/api/tags_test.go:152`，都用同一个「倒序插入」技巧。API 那个额外覆盖了 wire `path` 字段与 HTTP 分页管道，所以不是纯重复——建议削成冒烟检查（只比页 1 末与页 2 首），而非直接删~~ ✅ 已修复（webui 6.16.11）：削掉重叠的那一半——API 用例删除与仓储全序重复的页头断言，只留页长、`path` 拼父名、跨页边界三项。「倒序插入」夹具两边都保留：它们是两个不同层的独立证据，不是重复。
+- ~~**「无选择器必须报错」三个包各写一遍**：`internal/repository/{tag,file,category}/query_test.go`~~ ✅ 已核实为**不合并**：三包里实为四处独立的生产防护子句（`file/query.go:34`、`category/query.go:32`、`category/mutation.go:82`、`tag/mutation.go:118`），测试的形状重复只是镜像生产的形状重复。抽公共断言会把「每个仓储包各自的防护都被守一遍」从结构强制退化为「记得去调 helper」，正是这类负向门最不该有的性质。
+- ~~**「错误点名所选 provider」断言四处**：`internal/service/ai/provider_test.go:48,53,164`、`worker_test.go:1075`、`refine_test.go:575`~~ ✅ 已核实为**不合并**：五处断言分属两个不同的生产文案源与三个层次——`vlm_adapter.go:44,46` 的客户端包装（provider_test:48,53 表驱动 ×3 provider × 缺模型/缺地址）、`provider.go:80` 的 `checkEndpoint`（provider_test:164 钉未知 provider 回落、worker_test 钉识图阶段选中的端点、refine_test 钉整理阶段选中的端点）。worker 那条路径根本不会建客户端（`callCount()==0` 同用例内断言），因此客户端层文案只能由 provider_test 直达，两侧互不覆盖。
+- ~~**`tests/js/paged.test.mjs:30`** 给 `API.fileDetail` 传 `{sort:'size', order:'desc'}`，而它忽略这两个参数——断言只因 URL 里恰好没有排序参数而通过。读起来像排序受支持~~ ✅ 已修复：幻影入参删除，用例只传 `groupId`/`page`。核实范围比审计更大：`api.js:75-85` 只读这两个键，全仓两个调用点（`pages/file/detail.js:194`、`groups.js:26`）都没传过 sort/order，且 `cmd/webui/api` 的 detail handler 里查不到任何 `sort`——详情接口没有排序面。另：审计写的行号已失效，该用例现居 `tests/js/core.test.mjs:24-39`。
 - ~~**`tests/js` 八个近乎相同的 mount 包装**各自重实现 map 版 `localStorage` / `sessionStorage` stub（`detailflow.test.mjs` 写了两次），`fakeRoot()` 有两种不同形状。应收进 `tests/js/helpers.mjs`~~ ✅ 已修复：真正重复的内脏是存储桩，已收进 `tests/js/helpers.mjs` 的 `mapStore(init)`（`mountAlpine` 的默认桩同源），detailflow 两处、paged、core 的手写版全部改用它；`paged.test.mjs` 的 `fakeRoot()` 全库零引用——「两种形状」实际只有一处且从未被调用，按死代码删除。各页 mount 包装保留：注入的 stub 与返回形状本就不同，再套一层通用 wrapper 只增加开关参数、不减行数
 - **`cmd/cli/layering_test.go:36`** 用 `strings.Contains(path, repoImport)`，而 `internal/service/layering_test.go:55` 正确用 `strings.HasPrefix`——前者对假想的 `internal/repositoryfoo` 会误报
 
