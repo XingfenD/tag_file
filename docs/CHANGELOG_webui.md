@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.8] - 2026-12-08
+
+### Changed / 变更
+
+- Detail/raw handlers drop their hand-built 404s: the missing-row status now comes from `serr.NotFoundf` through `respondServiceErr`, leaving no direct caller of `respondNotFound`/`respondInternalErr` outside the error exit.
+- 详情与原文 handler 删除自构造 404：缺失行的状态码改由 `serr.NotFoundf` 经 `respondServiceErr` 给出，`respondNotFound`/`respondInternalErr` 不再有出口之外的直调。
+
 ## [6.16.7] - 2026-12-08
 
 ### Changed / 变更

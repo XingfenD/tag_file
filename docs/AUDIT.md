@@ -26,11 +26,11 @@ respondInternalErr(c, "导出失败: "+err.Error())
 
 ~~`ExportSvc` 抛出的 `serr.Invalid` / `serr.NotFound` 本应映射为 400 / 404，这里一律 500，且原始内部错误文本直接回给客户端。改为 `respondServiceErr(c, err)`。~~ 改为 `respondServiceErr(c, err)`；口径同时全站统一：`respondServiceErr` 的未分型分支不再回显 `err.Error()`，改为服务端日志留原文、响应回「服务器内部错误」；`search.go` 拼 `json.Unmarshal` 原文的 400 一并去掉。AGENTS.md 契约条目同步。
 
-### 1.2 `cmd/webui/api/file_detail.go:165` 与 `:260` 用 `respondNotFound` 自行构造 404
+### 1.2 `cmd/webui/api/file_detail.go` 用 `respondNotFound` 自行构造 404 — ✅ 已修复（core 1.7.13 / webui 6.16.8）
 
-`FileSvc.FindByPath` / `FindByID` 对缺失行返回 `(nil, nil)`，于是 handler 自行决定状态码与文案，绕开了 AGENTS.md 规定的 `serr.NotFoundf` → `respondServiceErr` 链路。应让两个 finder 返回 `serr.NotFoundf`。
+~~`FileSvc.FindByPath` / `FindByID` 对缺失行返回 `(nil, nil)`，于是 handler 自行决定状态码与文案，绕开了 AGENTS.md 规定的 `serr.NotFoundf` → `respondServiceErr` 链路。应让两个 finder 返回 `serr.NotFoundf`。~~ 两个 finder 已按 `mustFile` 先例改回 `serr.NotFoundf`，handler 删掉 nil 分支；ai 包 `recognize.go`/`review.go` 的同义 nil 检查随之并入 err 路径。
 
-`respondNotFound` / `respondInternalErr` 在全库只有这 3 处「逃逸」用法，其余都在 `respondServiceErr` 内部——它们目前实质是契约的后门。
+~~`respondNotFound` / `respondInternalErr` 在全库只有这 3 处「逃逸」用法，其余都在 `respondServiceErr` 内部——它们目前实质是契约的后门。~~ 后门已关死：全库直调仅剩 `respondServiceErr` 内部，AGENTS.md 增补「缺失行回 serr.NotFoundf、respond* 仅限出口内部调用」不变量。
 
 ### 1.3 `cmd/webui/static/js/core/paged.js:49-50` 往模块级共享对象写序号（潜在 bug）
 
@@ -189,7 +189,7 @@ for _, want := range []string{"3", "模型不可达"}
 
 ## 八、建议处理顺序
 
-1. **契约逃逸**：~~`export.go:16`~~ ✅（webui 6.16.7，含内部错误原文不再外泄的全站统一）；`file_detail.go:165,260` 改走 `respondServiceErr`
+1. **契约逃逸**：~~`export.go:16`~~ ✅（webui 6.16.7，含内部错误原文不再外泄的全站统一）；~~`file_detail.go:165,260`~~ ✅（core 1.7.13 / webui 6.16.8）
 2. **删死代码**：~~`SearchOperation`（34 行）~~ ✅、`leaf`、`--or` 空标志、`file search`、三个未用 GORM 关联字段
 3. **修弱断言**：~~`service_test.go:282`、`worker_test.go:710,740,781` 的裸数字 `Contains`~~ ✅；~~`maintain_test.go:189` 的同义反复 `want`~~ ✅（删除）
 4. **补 `internal/service/export` 测试**——SQL 转义零覆盖

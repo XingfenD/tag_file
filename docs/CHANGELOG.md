@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.13] - 2026-12-08
+
+### Changed / 变更
+
+- `file.Service.FindByPath`/`FindByID` answer `serr.NotFoundf` for a missing row instead of `(nil, nil)`, matching `mustFile`; the AI call sites fold their nil branches into the error path.
+- `file.Service.FindByPath`/`FindByID` 对缺失行改回 `serr.NotFoundf`（不再 `(nil, nil)`），与 `mustFile` 同构；ai 包调用方的 nil 分支并入错误路径。
+
 ## [1.7.12] - 2026-12-08
 
 ### Changed / 变更

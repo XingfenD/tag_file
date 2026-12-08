@@ -65,11 +65,7 @@ func (s *Service) recognize(task *model.AITask) error {
 func (s *Service) recognizeVisionTask(task *model.AITask) error {
 	file, err := s.fileSvc.FindByID(task.FileID)
 	if err != nil {
-		return fmt.Errorf("查询文件 %d 失败: %w", task.FileID, err)
-	}
-	if file == nil {
-		// Enqueued and then deleted or unindexed; the row outlived the file.
-		return fmt.Errorf("文件 %d 已不在库里, 无法识别", task.FileID)
+		return err
 	}
 
 	settings := s.Settings()

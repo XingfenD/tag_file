@@ -6,14 +6,29 @@ import (
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 func (s *Service) FindByPath(path string) (*model.File, error) {
-	return s.fileRepo.Find().ByPath(path).Exec()
+	file, err := s.fileRepo.Find().ByPath(path).Exec()
+	if err != nil {
+		return nil, err
+	}
+	if file == nil {
+		return nil, serr.NotFoundf("文件 '%s' 未注册", path)
+	}
+	return file, nil
 }
 
 func (s *Service) FindByID(id uint) (*model.File, error) {
-	return s.fileRepo.Find().ByID(id).Exec()
+	file, err := s.fileRepo.Find().ByID(id).Exec()
+	if err != nil {
+		return nil, err
+	}
+	if file == nil {
+		return nil, serr.NotFoundf("文件 %d 不存在", id)
+	}
+	return file, nil
 }
 
 func (s *Service) FindByIDs(ids []uint) ([]model.File, error) {

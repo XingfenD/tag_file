@@ -137,10 +137,6 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	if file == nil {
-		respondNotFound(c, fmt.Sprintf("文件 '%s' 未注册", filePath))
-		return
-	}
 
 	// Groups (single query with tag counts)
 	groupsWithCounts, err := rt.FileSvc.ListGroupsWithCounts(filePath)
@@ -230,10 +226,6 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 	f, err := rt.FileSvc.FindByID(id)
 	if err != nil {
 		respondServiceErr(c, err)
-		return
-	}
-	if f == nil {
-		respondNotFound(c, "文件不存在")
 		return
 	}
 	c.File(rt.FileSvc.ResolveAbsPath(f.FilePath))
