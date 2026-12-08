@@ -22,7 +22,7 @@ function ensureAiSchema() {
     aiSchemaPromise = API.get('/api/ai/schema').then(function(d) {
       AI_SCHEMA = (d && d.ok && d.ai_statuses) ? d : null;
       return AI_SCHEMA;
-    }).catch(function() { AI_SCHEMA = null; return null; });
+    });
   }
   return aiSchemaPromise;
 }

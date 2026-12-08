@@ -86,25 +86,17 @@ document.addEventListener('alpine:init', function() {
       return 'core ' + this.coreVersion + ' · webui ' + this.webuiVersion;
     },
     refresh: async function() {
-      try {
-        var d = await API.get('/api/stats');
-        if (d && d.ok && d.stats) {
-          this.pending = d.stats.pending_suggestions || 0;
-          this.running = d.stats.running_tasks || 0;
-        }
-      } catch (e) {
-        console.warn('[nav] 角标刷新失败，下一次继续:', e);
+      var d = await API.get('/api/stats');
+      if (d && d.ok && d.stats) {
+        this.pending = d.stats.pending_suggestions || 0;
+        this.running = d.stats.running_tasks || 0;
       }
     },
     refreshMeta: async function() {
-      try {
-        var d = await API.get('/api/meta');
-        if (d && d.ok && d.meta) {
-          this.coreVersion = d.meta.core_version || '';
-          this.webuiVersion = d.meta.webui_version || '';
-        }
-      } catch (e) {
-        console.warn('[nav] 元信息拉取失败，下一次继续:', e);
+      var d = await API.get('/api/meta');
+      if (d && d.ok && d.meta) {
+        this.coreVersion = d.meta.core_version || '';
+        this.webuiVersion = d.meta.webui_version || '';
       }
     }
   });

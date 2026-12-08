@@ -146,15 +146,10 @@ document.addEventListener('alpine:init', function() {
       loadDirOptions: async function() {
         if (this.dirLoaded || this.dirLoading) return;
         this.dirLoading = true;
-        try {
-          var d = await API.get('/api/files/dirs');
-          if (d && d.ok) this.dirOptions = d.dirs || [];
-          this.dirLoaded = true;
-        } catch (err) {
-          // 联想候选拉取失败不打扰用户，下次聚焦再试。
-        } finally {
-          this.dirLoading = false;
-        }
+        var d = await API.get('/api/files/dirs');
+        if (d && d.ok) this.dirOptions = d.dirs || [];
+        this.dirLoaded = true;
+        this.dirLoading = false;
       },
 
       closeDir: function() {
@@ -197,8 +192,6 @@ document.addEventListener('alpine:init', function() {
           var skipped = d.skipped || [];
           if (skipped.length > 0) showToast(skipSummary(skipped), 'info');
           this.refresh();
-        } catch (err) {
-          API.onError(err);
         } finally {
           this.submitting = false;
         }
@@ -228,42 +221,30 @@ document.addEventListener('alpine:init', function() {
       },
 
       showTaskRaw: async function(t) {
-        try {
-          var d = await API.get('/api/ai/tasks/' + t.task_id + '/raw');
-          if (!d.ok) { showToast(d.msg || '原文加载失败', 'error'); return; }
-          var items = d.items || [];
-          var fields = items.map(function(it) {
-            return { type: 'static', name: 'raw-' + it.frame_index,
-                     label: '第 ' + it.frame_index + ' 帧', value: it.raw_text };
-          });
-          if (fields.length === 0) fields = [{ type: 'static', name: 'raw', value: '(无原文)' }];
-          Modal.show({
-            title: '任务 #' + t.task_id + ' · 识图原文',
-            size: 'lg',
-            fields: fields,
-            saveLabel: '关闭'
-          });
-        } catch (err) {
-          API.onError(err);
-        }
+        var d = await API.get('/api/ai/tasks/' + t.task_id + '/raw');
+        if (!d.ok) { showToast(d.msg || '原文加载失败', 'error'); return; }
+        var items = d.items || [];
+        var fields = items.map(function(it) {
+          return { type: 'static', name: 'raw-' + it.frame_index,
+                   label: '第 ' + it.frame_index + ' 帧', value: it.raw_text };
+        });
+        if (fields.length === 0) fields = [{ type: 'static', name: 'raw', value: '(无原文)' }];
+        Modal.show({
+          title: '任务 #' + t.task_id + ' · 识图原文',
+          size: 'lg',
+          fields: fields,
+          saveLabel: '关闭'
+        });
       },
 
       retryTask: async function(taskID) {
-        try {
-          var d = await API.post('/api/ai/tasks/retry', { task_id: taskID });
-          if (reportResult(d, '任务已重新加入队列', '重试失败')) this.refresh();
-        } catch (err) {
-          API.onError(err);
-        }
+        var d = await API.post('/api/ai/tasks/retry', { task_id: taskID });
+        if (reportResult(d, '任务已重新加入队列', '重试失败')) this.refresh();
       },
 
       refineTask: async function(taskID) {
-        try {
-          var d = await API.post('/api/ai/tasks/refine', { task_id: taskID });
-          if (reportResult(d, '任务已加入重新整理队列', '重新整理失败')) this.refresh();
-        } catch (err) {
-          API.onError(err);
-        }
+        var d = await API.post('/api/ai/tasks/refine', { task_id: taskID });
+        if (reportResult(d, '任务已加入重新整理队列', '重新整理失败')) this.refresh();
       },
 
       deleteTask: function(t) {
@@ -357,8 +338,6 @@ document.addEventListener('alpine:init', function() {
           if (!await submitAiReview(ids, kind, { batch: opts.batch })) return;
           if (opts.clearSelection) this.selected = [];
           this.refresh();
-        } catch (err) {
-          API.onError(err);
         } finally {
           this.busy = false;
         }

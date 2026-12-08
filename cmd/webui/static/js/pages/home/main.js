@@ -26,23 +26,19 @@ document.addEventListener('alpine:init', function() {
       },
 
       refreshStats: async function() {
-        try {
-          var data = await API.get('/api/stats');
-          if (!data || !data.ok || !data.stats) {
-            this.fail();
-            return;
-          }
-          var s = data.stats;
-          this.files = s.files || 0;
-          this.done = s.done_files || 0;
-          this.categories = s.categories || 0;
-          this.tags = s.tags || 0;
-          this.configs = s.configs || 0;
-          this.pending = s.pending_suggestions || 0;
-          this.running = s.running_tasks || 0;
-        } catch (e) {
+        var data = await API.get('/api/stats');
+        if (!data || !data.ok || !data.stats) {
           this.fail();
+          return;
         }
+        var s = data.stats;
+        this.files = s.files || 0;
+        this.done = s.done_files || 0;
+        this.categories = s.categories || 0;
+        this.tags = s.tags || 0;
+        this.configs = s.configs || 0;
+        this.pending = s.pending_suggestions || 0;
+        this.running = s.running_tasks || 0;
       },
 
       fail: function() {
@@ -69,8 +65,6 @@ document.addEventListener('alpine:init', function() {
         try {
           var data = await API.post('/api/files/scan', { dir: this.scanDir });
           if (reportResult(data, '', '')) this.refreshStats();
-        } catch (e) {
-          API.onError(e);
         } finally {
           this.scanning = false;
         }
@@ -87,8 +81,6 @@ document.addEventListener('alpine:init', function() {
         try {
           var data = await API.upload('/api/files/import', new FormData(form));
           if (reportResult(data, '', '')) this.refreshStats();
-        } catch (e) {
-          API.onError(e);
         } finally {
           this.importing = false;
         }

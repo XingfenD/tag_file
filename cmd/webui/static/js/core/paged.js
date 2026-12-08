@@ -54,7 +54,7 @@ async function loadPaged(self, spec, silent) {
     var d = await fetch(self);
     if (stale()) return;
     if (!d.ok) {
-      if (spec.errKey) self[spec.errKey] = d.msg || errMsg;
+      if (spec.errKey) self[spec.errKey] = (d.net && spec.netErrMsg) ? spec.netErrMsg : (d.msg || errMsg);
       else if (!silent) showToast(d.msg || errMsg, 'error');
       return;
     }

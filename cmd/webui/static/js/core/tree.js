@@ -40,22 +40,20 @@ document.addEventListener('alpine:init', function() {
 
       load: async function() {
         this.loading = true;
-        try {
-          var data = await API.get('/api/files');
-          // 勾选列按识别清单判定，清单没落地就渲染会少一排复选框。
-          await API.mediaExtsReady;
-          /* 成败只看 ok：空工作区可能回 null 树，msg 是成功提示不是错误文案，
-             空态由 isEmpty 呈现。 */
-          if (data.ok) {
-            nodes = data.tree || [];
-            this.error = '';
-          } else {
-            nodes = [];
-            this.error = data.msg || '加载失败';
-          }
-        } catch (e) {
+        var data = await API.get('/api/files');
+        // 勾选列按识别清单判定，清单没落地就渲染会少一排复选框。
+        await API.mediaExtsReady;
+        /* 成败只看 ok：空工作区可能回 null 树，msg 是成功提示不是错误文案，
+           空态由 isEmpty 呈现。 */
+        if (data.net) {
           nodes = [];
           this.error = '加载失败';
+        } else if (data.ok) {
+          nodes = data.tree || [];
+          this.error = '';
+        } else {
+          nodes = [];
+          this.error = data.msg || '加载失败';
         }
         this.expandedDirs = new Set();
         lazyHtml = {};
@@ -557,29 +555,25 @@ document.addEventListener('alpine:init', function() {
 
       expandDir: async function(detailsEl, dirPath) {
         this.expandedDirs.add(dirPath);
-        try {
-          var data = await API.get('/api/files/expand?dir=' + encodeURIComponent(dirPath));
-          if (!data.ok || !data.unindexed) return;
+        var data = await API.get('/api/files/expand?dir=' + encodeURIComponent(dirPath));
+        if (!data.ok || !data.unindexed) return;
 
-          var html = '';
-          for (var i = 0; i < data.unindexed.length; i++) {
-            var u = data.unindexed[i];
-            // 与整棵树同一个行构造器：格子数、顺序逐一对齐，追加进来的行不会
-            // 比上面的行左移（未索引 => 没有勾选框，也没有徽章可渲染）。
-            html += this.fileRowHtml({ name: u.name, path: u.path, indexed: false, file_size: u.size });
-          }
-          if (!html) return;
-          lazyHtml[dirPath] = (lazyHtml[dirPath] || '') + html;
-          // 请求在途时树可能已重渲染（load/排序）：detailsEl 可能已脱离文档，
-          // 插之前重新按路径取活节点，取不到就只缓存（afterRender 会回放）。
-          var live = this.findDirEl(dirPath);
-          if (live && !hasLazy(live)) {
-            this.insertLazy(live, html);
-            var cont = this.$el.querySelector('.tree-root');
-            if (cont) this.syncBand(cont);
-          }
-        } catch (e) {
-          console.error('expand dir failed:', e);
+        var html = '';
+        for (var i = 0; i < data.unindexed.length; i++) {
+          var u = data.unindexed[i];
+          // 与整棵树同一个行构造器：格子数、顺序逐一对齐，追加进来的行不会
+          // 比上面的行左移（未索引 => 没有勾选框，也没有徽章可渲染）。
+          html += this.fileRowHtml({ name: u.name, path: u.path, indexed: false, file_size: u.size });
+        }
+        if (!html) return;
+        lazyHtml[dirPath] = (lazyHtml[dirPath] || '') + html;
+        // 请求在途时树可能已重渲染（load/排序）：detailsEl 可能已脱离文档，
+        // 插之前重新按路径取活节点，取不到就只缓存（afterRender 会回放）。
+        var live = this.findDirEl(dirPath);
+        if (live && !hasLazy(live)) {
+          this.insertLazy(live, html);
+          var cont = this.$el.querySelector('.tree-root');
+          if (cont) this.syncBand(cont);
         }
       }
     };

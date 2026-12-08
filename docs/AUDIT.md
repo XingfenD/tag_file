@@ -97,7 +97,7 @@ spec._seq = seq;
 - 标签组创建/删除：`pages/file/detail.js:555-585` vs `pages/file/groups.js:44-71`
 - `applySort` + `readSortState` 初始化：`pages/file/tree.js:24-37` vs `pages/file/detail.js:85-87,181-184`
 - 两个指纹实现：`detail.js:26-47 detailStamp` vs `review/main.js:14,25` 的 `JSON.stringify`
-- `catch (e) { API.onError(e) }` 重复约 15 次
+- ~~`catch (e) { API.onError(e) }` 重复约 15 次~~ ✅ 已修复（webui 6.16.6）：API 动词改为永不 reject、传输失败回 `{ok:false, net:true}` 信封，18 处样板 catch 删除；`loadPaged` 保留 catch 兜自定义 `spec.fetch`，`paged.js` 的 `netErrMsg` 经 `d.net` 生效
 
 ---
 

@@ -121,10 +121,8 @@ document.addEventListener('alpine:init', function() {
       },
 
       fetchSchema: async function() {
-        try {
-          var d = await API.get('/api/search/schema');
-          if (d && d.ok && Array.isArray(d.types) && d.types.length) SEARCH_SCHEMA = d.types;
-        } catch (e) { /* 拉不到时构建器只留 filename 回退行 */ }
+        var d = await API.get('/api/search/schema');
+        if (d && d.ok && Array.isArray(d.types) && d.types.length) SEARCH_SCHEMA = d.types;
       },
 
       /* 搜索条件与视图写回 URL：刷新保留、复制链接可分享。 */

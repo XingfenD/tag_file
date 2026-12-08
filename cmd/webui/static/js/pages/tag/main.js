@@ -84,12 +84,8 @@ document.addEventListener('alpine:init', function() {
 
       /* 过滤视图下的变更也要回写侧栏：单独取一次未过滤的树。 */
       reloadSideCounts: async function() {
-        try {
-          var data = await API.get('/api/tags?view=tree');
-          if (data.ok && data.view === 'tree') this.updateSideCounts(data.tree || []);
-        } catch (e) {
-          /* 计数只是辅助信息，失败不打断主视图。 */
-        }
+        var data = await API.get('/api/tags?view=tree');
+        if (data.ok && data.view === 'tree') this.updateSideCounts(data.tree || []);
       },
 
       sidebarItems: function() {
@@ -180,9 +176,6 @@ document.addEventListener('alpine:init', function() {
           var catResp = await API.get('/api/categories?all=1');
           this.categories = (catResp && catResp.items) || [];
           await this.refresh();
-        } catch (e) {
-          console.error('Init error:', e);
-          this.error = '加载失败，请刷新页面重试';
         } finally {
           this.loading = false;
         }
@@ -252,12 +245,9 @@ document.addEventListener('alpine:init', function() {
           if (!seen[item.id]) { seen[item.id] = true; ids.push(item.id); }
         });
         if (ids.length === 0) { this.valuesMap = {}; return; }
-        try {
-          var data = await API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')));
-          this.valuesMap = data.values || {};
-        } catch (e) {
-          this.valuesMap = {};
-        }
+        var data = await API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')));
+        if (data.net) API.onError(data.err || data);
+        this.valuesMap = data.ok ? (data.values || {}) : {};
       },
 
       valuesOf: function(id) {

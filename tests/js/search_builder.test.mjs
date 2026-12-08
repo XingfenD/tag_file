@@ -122,7 +122,7 @@ test('fetchSchema installs the served snapshot', async () => {
 test('a failed fetchSchema leaves the builder degraded', async () => {
   const obj = loadSearchPage();
   obj._sandbox.SEARCH_SCHEMA = null;
-  obj._sandbox.API = { get: async () => { throw new Error('HTTP 500'); } };
+  obj._sandbox.API = { get: async () => ({ ok: false, net: true, msg: 'HTTP 500' }) };
 
   await obj.fetchSchema();
 

@@ -196,7 +196,7 @@ document.addEventListener('alpine:init', function() {
           page: this.currentPage || 1
         });
         if (seq !== this._reqSeq || path !== this.filePath) return { stale: true };
-        if (!data.ok) return { err: data.msg || '文件不存在' };
+        if (!data.ok) return { err: (data.net ? '加载失败' : data.msg) || '文件不存在' };
         if (!data.detail) return { err: '' };
         var d = data.detail;
         if (silent && detailStamp(d) === this.detailStamp) return { unchanged: true };
@@ -228,11 +228,7 @@ document.addEventListener('alpine:init', function() {
          不翻 loading、不弹 toast、不碰加标签表单——工作台正在被打字。 */
       silentRefresh: async function() {
         if (this.loading || !this.detail || !this.filePath) return;
-        try {
-          await this.fetchDetail({ silent: true });
-        } catch (e) {
-          console.warn('[detail] 静默刷新失败，下一次继续:', e);
-        }
+        await this.fetchDetail({ silent: true });
       },
 
       /* f 与侧栏树行镜像同字段单源（tag_done / ai_status 共用）：页面数据改完
@@ -245,26 +241,16 @@ document.addEventListener('alpine:init', function() {
 
       load: async function() {
         var seq = this._reqSeq;
-        try {
-          var r = await this.fetchDetail();
-          if (r.stale) return;
-          if (r.detail === undefined) { this.error = r.err || '文件不存在'; return; }
-          this.error = '';
-        } catch (err) {
-          var isHTTPErr = err && err.message && /^HTTP /.test(err.message);
-          this.error = isHTTPErr ? '文件不存在' : '加载失败';
-        } finally {
-          if (seq === this._reqSeq) this.loading = false;
-        }
+        var r = await this.fetchDetail();
+        if (seq === this._reqSeq) this.loading = false;
+        if (r.stale) return;
+        if (r.detail === undefined) { this.error = r.err || '文件不存在'; return; }
+        this.error = '';
       },
 
       reloadGroupsAndTags: async function() {
-        try {
-          var r = await this.fetchDetail();
-          if (r.detail === undefined) return;
-        } catch (e) {
-          this.error = '加载失败';
-        }
+        var r = await this.fetchDetail();
+        if (r.detail === undefined) return;
       },
 
       tagCount: function() {
@@ -344,13 +330,9 @@ document.addEventListener('alpine:init', function() {
       toggleTagDone: async function() {
         var f = this.detail.file;
         var next = !f.tag_done;
-        try {
-          var resp = await API.post('/api/files/done', { file_path: f.path, done: next ? 'true' : 'false' });
-          if (!reportResult(resp, '', '')) return;
-          this.mirrorFileField(f, 'tag_done', next);
-        } catch (e) {
-          API.onError(e);
-        }
+        var resp = await API.post('/api/files/done', { file_path: f.path, done: next ? 'true' : 'false' });
+        if (!reportResult(resp, '', '')) return;
+        this.mirrorFileField(f, 'tag_done', next);
       },
 
       /* ai_status 与 tag_done 独立；徽章样式和文案统一由 core/utils.js 的 aiStatusMeta 提供。 */
@@ -389,8 +371,6 @@ document.addEventListener('alpine:init', function() {
           // 重跑会丢弃旧建议：待审区先清空，SSE 到达后以服务端为准。
           if (this.detail) this.detail.pending_suggestions = [];
           this.mirrorFileField(f, 'ai_status', 'running');
-        } catch (e) {
-          API.onError(e);
         } finally {
           this.aiWorking = false;
         }
@@ -418,8 +398,6 @@ document.addEventListener('alpine:init', function() {
         try {
           if (!await submitAiReview(ids, kind)) return;
           this.reloadGroupsAndTags();
-        } catch (e) {
-          API.onError(e);
         } finally {
           this.aiReviewBusy = false;
         }
@@ -485,50 +463,39 @@ document.addEventListener('alpine:init', function() {
 
       quickAddRecent: async function(tag) {
         if (!tag || !tag.id) return;
-        try {
-          var body = { file_path: this.filePath, tag_id: tag.id, tag_value: '' };
-          if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
-          var data = await API.post('/api/files/tag', body);
-          if (!reportResult(data, '标签已添加', '')) return;
-          this.rememberTag(tag);
-          this.reloadGroupsAndTags();
-        } catch (e) {
-          API.onError(e);
-        }
+        var body = { file_path: this.filePath, tag_id: tag.id, tag_value: '' };
+        if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
+        var data = await API.post('/api/files/tag', body);
+        if (!reportResult(data, '标签已添加', '')) return;
+        this.rememberTag(tag);
+        this.reloadGroupsAndTags();
       },
 
       loadTagValueChoices: async function(tagName) {
         this.addTagValue = '';
         if (!tagName) { this.tagValueChoices = []; return; }
-        try {
-          var data = await API.get('/api/tags/values?tag_name=' + encodeURIComponent(tagName));
-          this.tagValueChoices = data.values || [];
-        } catch (e) {
-          this.tagValueChoices = [];
-        }
+        var data = await API.get('/api/tags/values?tag_name=' + encodeURIComponent(tagName));
+        if (data.net) API.onError(data.err || data);
+        this.tagValueChoices = data.ok ? (data.values || []) : [];
       },
 
       submitAddTag: async function() {
         if (!this.addTagSelectedId) { showToast('请从下拉列表中选择标签', 'error'); return; }
-        try {
-          var body = {
-            file_path: this.filePath,
-            tag_id: this.addTagSelectedId,
-            tag_value: this.addTagValue
-          };
-          if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
-          var data = await API.post('/api/files/tag', body);
-          if (!reportResult(data, '标签已添加', '')) return;
-          this.rememberTag({ id: this.addTagSelectedId, name: this.addTagSelectedName });
-          this.addTagSelectedId = 0;
-          this.addTagSelectedName = '';
-          this.addTagValue = '';
-          this.tagValueChoices = [];
-          this.addTagReset = (this.addTagReset || 0) + 1;
-          this.reloadGroupsAndTags();
-        } catch (e) {
-          API.onError(e);
-        }
+        var body = {
+          file_path: this.filePath,
+          tag_id: this.addTagSelectedId,
+          tag_value: this.addTagValue
+        };
+        if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
+        var data = await API.post('/api/files/tag', body);
+        if (!reportResult(data, '标签已添加', '')) return;
+        this.rememberTag({ id: this.addTagSelectedId, name: this.addTagSelectedName });
+        this.addTagSelectedId = 0;
+        this.addTagSelectedName = '';
+        this.addTagValue = '';
+        this.tagValueChoices = [];
+        this.addTagReset = (this.addTagReset || 0) + 1;
+        this.reloadGroupsAndTags();
       },
 
       removeFileTag: function(t) {

@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.6] - 2026-12-08
+
+### Changed / 变更
+
+- API verbs (`get/post/put/del/upload`) never reject: transport failures come back as an `{ok:false, net:true}` envelope, so the per-call `catch { API.onError(e) }` boilerplate is gone from all pages; each call site keeps its own failure voice (toast, inline error, or silent).
+- API 动词（`get/post/put/del/upload`）不再 reject：传输层失败回 `{ok:false, net:true}` 信封，各页面约十八处 `catch { API.onError(e) }` 样板随之删除；失败播报方式（toast / 行内错误 / 静默）仍由各调用点自定。
+
 ## [6.16.5] - 2026-12-07
 
 ### Changed / 变更

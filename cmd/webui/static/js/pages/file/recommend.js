@@ -53,6 +53,12 @@ return {
       var url = '/api/files/random?scope=' + encodeURIComponent(this.recScope);
       if (this.recSeen.length) url += '&exclude=' + this.recSeen.join(',');
       var data = await API.get(url);
+      if (data.net) {
+        this.error = '加载失败';
+        this.detail = null;
+        API.onError(data.err || data);
+        return;
+      }
       if (!data.ok) {
         this.error = data.msg || '推荐失败';
         this.detail = null;
@@ -99,8 +105,6 @@ return {
       if (!reportResult(resp, '', '')) return;
       this.mirrorFileField(this.detail.file, 'tag_done', true);
       await this.nextFile();
-    } catch (e) {
-      API.onError(e);
     } finally {
       this.pipelineBusy = false;
     }

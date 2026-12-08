@@ -23,33 +23,23 @@ document.addEventListener('alpine:init', function() {
 
       load: async function() {
         this.loading = true;
-        try {
-          var detailData = await API.fileDetail(this.filePath);
-          if (detailData.ok && detailData.detail) {
-            this.fileName = detailData.detail.file.name;
-            this.groups = detailData.detail.groups || [];
-            this.error = '';
-          } else {
-            this.groups = [];
-            this.error = '加载失败';
-          }
-        } catch (e) {
+        var detailData = await API.fileDetail(this.filePath);
+        if (detailData.ok && detailData.detail) {
+          this.fileName = detailData.detail.file.name;
+          this.groups = detailData.detail.groups || [];
+          this.error = '';
+        } else {
           this.groups = [];
           this.error = '加载失败';
-        } finally {
-          this.loading = false;
         }
+        this.loading = false;
       },
 
       submitAddGroup: async function() {
-        try {
-          var data = await API.post('/api/files/group', { file_path: this.filePath, group_name: this.newGroupName });
-          if (!reportResult(data, '', '')) return;
-          this.newGroupName = '';
-          this.load();
-        } catch (e) {
-          API.onError(e);
-        }
+        var data = await API.post('/api/files/group', { file_path: this.filePath, group_name: this.newGroupName });
+        if (!reportResult(data, '', '')) return;
+        this.newGroupName = '';
+        this.load();
       },
 
       renameGroup: async function(g, newVal) {
