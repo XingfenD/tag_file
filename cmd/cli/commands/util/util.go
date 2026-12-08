@@ -1,9 +1,12 @@
 package util
 
 import (
+	"errors"
 	"fmt"
+	"os"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	svctag "github.com/XingfenD/tag_file/internal/service/tag"
 )
 
 func FormatSize(size int64) string {
@@ -29,6 +32,15 @@ func PrintTagLines(tags []model.Tag, valMap map[uint][]string) {
 		for _, v := range vals {
 			fmt.Printf("  [%s] %s:%s\n", t.Category.CategoryName, t.TagName, v)
 		}
+	}
+}
+
+// HintRetryByID prints a command-specific rerun hint when a tag name resolved
+// ambiguously; other errors pass through untouched.
+func HintRetryByID(err error, hint string) {
+	var amb *svctag.AmbiguousTagError
+	if errors.As(err, &amb) {
+		fmt.Fprintln(os.Stderr, hint)
 	}
 }
 

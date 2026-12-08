@@ -1,10 +1,13 @@
 package tag_test
 
 import (
+	"errors"
+	"strconv"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
+	svctag "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/testdb"
 	"gorm.io/gorm"
 )
@@ -112,9 +115,9 @@ func TestRemoveTagByID_ReparentsChildrenToRoot(t *testing.T) {
 	}
 }
 
-// `tag remove <name>` documents that it deletes the name in every category;
-// each of those tags has to cascade the same way.
-func TestRemoveTag_ByName_CascadesEveryCategory(t *testing.T) {
+// An ambiguous name is refused with the candidate list; deleting by each
+// candidate ID must still cascade every association and counter the same way.
+func TestRemoveTag_AmbiguousNameThenByID_Cascades(t *testing.T) {
 	db := testdb.New(t)
 	appA := app.New(db)
 
@@ -135,9 +138,21 @@ func TestRemoveTag_ByName_CascadesEveryCategory(t *testing.T) {
 	mustRow(t, db, &model.TagGroupTag{GroupID: group.GroupID, FileID: f.FileID, TagID: tagB.TagID})
 
 	svc := appA.Tag
-	count, err := svc.RemoveTag("urgent")
-	if err != nil {
-		t.Fatalf("remove by name: %v", err)
+	_, err := svc.RemoveTag("urgent")
+	var amb *svctag.AmbiguousTagError
+	if !errors.As(err, &amb) {
+		t.Fatalf("remove ambiguous name = %v, want AmbiguousTagError", err)
+	}
+	if len(amb.Candidates) != 2 {
+		t.Fatalf("candidates = %d, want 2", len(amb.Candidates))
+	}
+	var count int64
+	for _, c := range amb.Candidates {
+		n, err := svc.RemoveTag(strconv.FormatUint(uint64(c.ID), 10))
+		if err != nil {
+			t.Fatalf("remove by id %d: %v", c.ID, err)
+		}
+		count += n
 	}
 	if count != 2 {
 		t.Fatalf("deleted %d tags, want 2", count)

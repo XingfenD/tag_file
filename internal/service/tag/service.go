@@ -92,23 +92,20 @@ func (s *Service) FindByCategoryNameAndName(categoryName, tagName string) (*mode
 	return tag, nil
 }
 
+// RemoveTag deletes the one tag named tagName (with its subtree); an ambiguous
+// name answers AmbiguousTagError instead of mass-deleting every match.
 func (s *Service) RemoveTag(tagName string) (int64, error) {
-	tags, err := s.tagRepo.Find().ByName(tagName).All()
+	tagID, err := s.ResolveTagID(tagName)
 	if err != nil {
-		log.Printf("[tag] RemoveTag: find: %v", err)
-		return 0, fmt.Errorf("查询标签失败: %w", err)
+		return 0, err
 	}
-	if len(tags) == 0 {
-		return 0, serr.NotFoundf("标签 '%s' 不存在", tagName)
-	}
-	ids := make([]uint, len(tags))
-	for i, t := range tags {
-		ids[i] = t.TagID
-	}
-	count, err := s.tagRepo.Delete().ByIDs(ids).ExecCount()
+	count, err := s.tagRepo.Delete().ByID(tagID).ExecCount()
 	if err != nil {
 		log.Printf("[tag] RemoveTag: %v", err)
 		return 0, fmt.Errorf("删除标签失败: %w", err)
+	}
+	if count == 0 {
+		return 0, serr.NotFoundf("标签 '%s' 不存在", tagName)
 	}
 	return count, nil
 }
@@ -362,7 +359,7 @@ func (s *Service) tagByNameStrict(name string) (*model.Tag, error) {
 	case 1:
 		return &tags[0], nil
 	default:
-		return nil, ambiguousTagError(name, tags)
+		return nil, s.ambiguousTagError(name, tags)
 	}
 }
 

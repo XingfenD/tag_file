@@ -2,12 +2,12 @@ package tag_test
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/XingfenD/tag_file/internal/model"
+	svctag "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
@@ -134,12 +134,19 @@ func TestListTagValues_AmbiguousNameIsInvalid(t *testing.T) {
 	}
 
 	_, err = a.Tag.ListTagValues("毛")
-	if !errors.Is(err, serr.Invalid) {
-		t.Fatalf("ListTagValues(毛) = %v, want serr.Invalid", err)
+	var amb *svctag.AmbiguousTagError
+	if !errors.As(err, &amb) {
+		t.Fatalf("ListTagValues(毛) = %v, want AmbiguousTagError", err)
 	}
-	if !strings.Contains(err.Error(), fmt.Sprintf("%d", first.TagID)) ||
-		!strings.Contains(err.Error(), fmt.Sprintf("%d", second.TagID)) {
-		t.Errorf("错误要列出全部匹配 ID: %v", err)
+	// 每个候选都要带可复制的 ID, 用户才能改用标签ID消歧。
+	byID := map[uint]bool{}
+	for _, c := range amb.Candidates {
+		byID[c.ID] = true
+	}
+	for _, id := range []uint{first.TagID, second.TagID} {
+		if !byID[id] {
+			t.Errorf("候选缺少 ID %d: %+v", id, amb.Candidates)
+		}
 	}
 }
 
@@ -255,21 +262,36 @@ func TestResolveTagID(t *testing.T) {
 		t.Fatalf("add root-ish 暖色(颜色): %v", err)
 	}
 
-	// 「暖色」在动物(嵌套)与颜色(根)各一 → 多匹配。
+	// 「暖色」在动物(嵌套)与颜色(根)各一 → 结构化歧义错误，候选带可复制的 ID。
 	_, err = a.Tag.ResolveTagID("暖色")
 	if !errors.Is(err, serr.Invalid) {
 		t.Fatalf("ambiguous name = %v, want serr.Invalid", err)
 	}
-	msg := err.Error()
-	for _, category := range []string{"动物", "颜色"} {
-		if !strings.Contains(msg, category) {
-			t.Errorf("ambiguous error %q, want 列出分类 %q", msg, category)
+	var amb *svctag.AmbiguousTagError
+	if !errors.As(err, &amb) {
+		t.Fatalf("ambiguous name = %T, want *tag.AmbiguousTagError", err)
+	}
+	if len(amb.Candidates) != 2 {
+		t.Fatalf("candidates = %d, want 2", len(amb.Candidates))
+	}
+	wantCats := map[string]bool{"动物": false, "颜色": false}
+	for _, c := range amb.Candidates {
+		if _, ok := wantCats[c.Category]; ok {
+			wantCats[c.Category] = true
 		}
 	}
-	// 每个候选都要带可复制的 ID, 用户才能改用标签ID消歧。
+	for cat, seen := range wantCats {
+		if !seen {
+			t.Errorf("候选缺少分类 %q: %+v", cat, amb.Candidates)
+		}
+	}
+	byID := map[uint]bool{}
+	for _, c := range amb.Candidates {
+		byID[c.ID] = true
+	}
 	for _, id := range []uint{nested.TagID, root.TagID} {
-		if !strings.Contains(msg, fmt.Sprintf("ID=%d", id)) {
-			t.Errorf("ambiguous error %q 未列出候选 ID=%d", msg, id)
+		if !byID[id] {
+			t.Errorf("候选缺少 ID %d: %+v", id, amb.Candidates)
 		}
 	}
 }

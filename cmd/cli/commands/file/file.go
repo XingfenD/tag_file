@@ -14,6 +14,16 @@ import (
 )
 
 func NewCmd(a *app.App) *cobra.Command {
+	// 按名解析失败时补一句本命令的 ID 重跑提示；候选表由 main 的中央出口渲染。
+	resolveTag := func(ref string) (uint, error) {
+		id, err := a.Tag.ResolveTagID(ref)
+		if err != nil {
+			util.HintRetryByID(err, "请重试并把 <标签名或ID> 换成上表 ID")
+			return 0, err
+		}
+		return id, nil
+	}
+
 	fileCmd := &cobra.Command{
 		Use:   "file",
 		Short: "管理文件",
@@ -99,7 +109,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			filePath := args[0]
-			tagID, err := a.Tag.ResolveTagID(args[1])
+			tagID, err := resolveTag(args[1])
 			if err != nil {
 				return err
 			}
@@ -123,7 +133,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			filePath := args[0]
-			tagID, err := a.Tag.ResolveTagID(args[1])
+			tagID, err := resolveTag(args[1])
 			if err != nil {
 				return err
 			}
@@ -316,7 +326,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "给标签组打标",
 		Args:  cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			tagID, err := a.Tag.ResolveTagID(args[2])
+			tagID, err := resolveTag(args[2])
 			if err != nil {
 				return err
 			}
@@ -338,7 +348,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		Short: "从标签组移除标签",
 		Args:  cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			tagID, err := a.Tag.ResolveTagID(args[2])
+			tagID, err := resolveTag(args[2])
 			if err != nil {
 				return err
 			}

@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.17] - 2026-12-08
+
+### Changed / 变更
+
+- Ambiguous by-name tag lookups return a structured `AmbiguousTagError` (candidate id/category/path) instead of a pre-rendered message; the CLI's central exit renders the candidate table with a retry-with-ID instruction, `tag remove` is now strict (no more delete-every-same-name), and `tag update` accepts a name plus a `--tag-id` escape hatch.
+- 按名歧义改为结构化 `AmbiguousTagError`（候选含 ID/分类/路径），CLI 中央出口统一渲染候选表并提示「换成 ID 重跑」；`tag remove` 收紧为唯一定位（不再同名全删），`tag update` 支持名称入参并用 `--tag-id` 兜底。
+
 ## [1.7.16] - 2026-12-08
 
 ### Changed / 变更

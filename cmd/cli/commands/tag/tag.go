@@ -38,9 +38,9 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	tagRemoveCmd := &cobra.Command{
-		Use:   "remove <标签名>",
+		Use:   "remove <标签名或ID>",
 		Short: "删除标签",
-		Long:  `删除指定名称的标签。若多个分类项下有同名标签，将全部删除。`,
+		Long:  `删除指定标签（连同其子标签）。名称须能唯一确定一个标签，同名多标签会列出候选并提示改用 ID。`,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
@@ -54,14 +54,23 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	tagUpdateCmd := &cobra.Command{
-		Use:   "update <标签ID>",
+		Use:   "update <标签ID或标签名>",
 		Short: "更新标签",
-		Long:  `更新标签的名称、描述或父标签。--name 新名称，--desc 新描述，--parent 新父标签名。`,
+		Long:  `更新标签的名称、描述或父标签。--name 新名称，--desc 新描述，--parent 新父标签名；名称有歧义时用 --tag-id 定位。`,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, err := strconv.ParseUint(args[0], 10, 32)
-			if err != nil {
-				return fmt.Errorf("无效的标签ID: %w", err)
+			tagID := uint(0)
+			if id, err := strconv.ParseUint(args[0], 10, 32); err == nil {
+				tagID = uint(id)
+			} else if cmd.Flags().Changed("tag-id") {
+				id, _ := cmd.Flags().GetUint("tag-id")
+				tagID = id
+			} else {
+				tag, err := a.Tag.ResolveTagID(args[0])
+				if err != nil {
+					return err
+				}
+				tagID = tag
 			}
 			newName, _ := cmd.Flags().GetString("name")
 			newDesc, _ := cmd.Flags().GetString("desc")
@@ -74,7 +83,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			if cmd.Flags().Changed("parent") {
 				newParentPtr = &newParent
 			}
-			tag, err := a.Tag.UpdateTag(uint(id), newName, newDescPtr, newParentPtr)
+			tag, err := a.Tag.UpdateTag(tagID, newName, newDescPtr, newParentPtr)
 			if err != nil {
 				return err
 			}
@@ -197,6 +206,7 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	tagAddCmd.Flags().String("parent", "", "父标签名")
+	tagUpdateCmd.Flags().Uint("tag-id", 0, "按 ID 定位标签（名称有歧义时使用）")
 	tagUpdateCmd.Flags().String("name", "", "新标签名")
 	tagUpdateCmd.Flags().String("desc", "", "新描述")
 	tagUpdateCmd.Flags().String("parent", "", "新父标签名")
