@@ -415,13 +415,13 @@ document.addEventListener('alpine:init', function() {
      锚点在模板里静态列好，组件只负责滚到目标并反向高亮当前区块；
      观察与吸顶留白由 core/scrollspy.js 统一处理。 */
   Alpine.data('sectionNav', function() {
+    var targets = [];
     return {
       active: '',
       disconnect: null,
 
       init: function() {
         var self = this;
-        var targets = [];
         Array.prototype.forEach.call(this.$el.querySelectorAll('[data-target]'), function(a) {
           var el = document.getElementById(a.getAttribute('data-target'));
           if (el) targets.push(el);
@@ -439,6 +439,13 @@ document.addEventListener('alpine:init', function() {
         var el = document.getElementById(id);
         if (!el) return;
         this.active = id;
+        /* 首块在标题栏展开时就贴着内容顶端：按 scroll-margin 对齐会多滚
+           几十像素，标题栏停在刚收缩一点的位置；直接回顶。 */
+        var main = document.querySelector('.main');
+        if (main && targets.length && el === targets[0]) {
+          main.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     };

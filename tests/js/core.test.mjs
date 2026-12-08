@@ -312,3 +312,40 @@ test('ai badges render only server-declared file statuses', async () => {
   assert.equal(s.aiBadgeText('rejected'), '', 'rejected 不在服务端文件级枚举内，不得出徽章');
   assert.equal(s.aiBadgeText('queued'), '', 'queued 是任务态，不是文件态');
 });
+
+/* 页面目录条目按 scroll-margin-top 对齐区块，让开吸顶标题栏。 */
+function sectionNav(ids) {
+  const calls = { top: [], into: [] };
+  const els = {};
+  ids.forEach((id) => {
+    els[id] = { id, scrollIntoView: (o) => calls.into.push([id, o.block, o.behavior]) };
+  });
+  const obj = mountAlpine(['core/components.js'], 'sectionNav', {
+    core: ['scrollspy.js'],
+    stubs: {
+      document: {
+        getElementById: (id) => els[id] || null,
+        querySelector: (sel) => (sel === '.main'
+          ? { scrollTo: (o) => calls.top.push([o.top, o.behavior]) }
+          : null),
+      },
+    },
+    props: { $el: { querySelectorAll: () => ids.map((id) => ({ getAttribute: () => id })) } },
+    initialize: true,
+  }).obj;
+  return { obj, calls };
+}
+
+test('sectionNav returns the first entry to the page top', () => {
+  const { obj, calls } = sectionNav(['home-overview', 'home-workflows']);
+  obj.jump('home-overview');
+  assert.deepEqual(calls.top, [[0, 'smooth']]);
+  assert.deepEqual(calls.into, []);
+});
+
+test('sectionNav keeps scroll-margin alignment for the remaining entries', () => {
+  const { obj, calls } = sectionNav(['home-overview', 'home-workflows']);
+  obj.jump('home-workflows');
+  assert.deepEqual(calls.top, []);
+  assert.deepEqual(calls.into, [['home-workflows', 'start', 'smooth']]);
+});
