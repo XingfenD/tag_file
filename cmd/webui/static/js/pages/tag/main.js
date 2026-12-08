@@ -103,7 +103,7 @@ document.addEventListener('alpine:init', function() {
         /* x-html 生成的行没有 Alpine 作用域，行内操作靠 data-action 点击委托 */
         var actions = {
           'toggle-collapse': function(el, e) { e.preventDefault(); self.toggleCollapse(el.getAttribute('data-tag-id')); },
-          'remove-value': function(el, e) { e.preventDefault(); self.removeTagValue(el.getAttribute('data-tag-name'), el.getAttribute('data-value')); },
+          'remove-value': function(el, e) { e.preventDefault(); self.removeTagValue(el.closest('.tag-tree-node').getAttribute('data-tag-id'), el.getAttribute('data-value')); },
           'edit': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.editTreeTag(n.id, n.name); },
           'add-child': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.quickAddChild(n.name, n.cid); },
           'delete': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.deleteTag(n.id, n.name); }
@@ -300,7 +300,7 @@ document.addEventListener('alpine:init', function() {
           var hasChildren = n.children && n.children.length > 0;
           var isCollapsed = self.collapsed[t.id];
           var chips = (self.valuesOf(t.id) || []).map(function(v) {
-            return '<span class="tag tag-clickable" data-tag-name="' + escHtml(t.name) + '" data-value="' + escHtml(v.value) + '" data-action="remove-value" title="点击删除">' +
+            return '<span class="tag tag-clickable" data-value="' + escHtml(v.value) + '" data-action="remove-value" title="点击删除">' +
               escHtml(v.value) + ' <span class="tag-remove">' + iconHtml('close') + '</span></span>';
           }).join('');
           var children = '';
@@ -321,7 +321,7 @@ document.addEventListener('alpine:init', function() {
             '<span class="tag-tree-name">' + escHtml(t.name) + '</span>' +
             '<span class="text-muted tag-tree-cat">(' + escHtml(self.catName(t.cid)) + ')</span>' +
             '<span class="text-muted tag-tree-id">#' + t.id + '</span>' +
-            '<span class="tag-tree-values" data-tag-name="' + escHtml(t.name) + '">' + chips + '</span>' +
+            '<span class="tag-tree-values">' + chips + '</span>' +
             '<span class="tree-actions">' +
             '<a href="#" data-action="edit" class="btn btn-default btn-xs">编辑</a>' +
             '<a href="#" data-action="add-child" class="btn btn-primary btn-xs">+</a>' +
@@ -558,7 +558,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── Tag values ── */
-      addTagValueModal: function(tagName) {
+      addTagValueModal: function(tagID, tagName) {
         var self = this;
         Modal.show({
           title: '添加预设值',
@@ -569,16 +569,16 @@ document.addEventListener('alpine:init', function() {
           saveLabel: '添加',
           onSave: async function(values) {
             var val = values.value.trim();
-            var resp = await API.post('/api/tags/values', { tag_name: tagName, value: val });
+            var resp = await API.post('/api/tags/values', { tag_id: tagID, value: val });
             if (!reportResult(resp, '预设值已添加', '添加失败')) return false;
             self.refresh();
           }
         });
       },
 
-      removeTagValue: function(tagName, val) {
+      removeTagValue: function(tagID, val) {
         var self = this;
-        var params = 'tag_name=' + encodeURIComponent(tagName) + '&value=' + encodeURIComponent(val);
+        var params = 'tag_id=' + encodeURIComponent(tagID) + '&value=' + encodeURIComponent(val);
         confirmDelete('确定删除值 ' + val + '？', '/api/tags/values?' + params, {
           name: val, okMsg: '预设值已删除', failMsg: '删除失败', onOk: function() { self.refresh(); }
         });

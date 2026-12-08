@@ -427,7 +427,7 @@ document.addEventListener('alpine:init', function() {
       onTagPicked: function(evt) {
         this.addTagSelectedId = parseInt(evt.id) || 0;
         this.addTagSelectedName = evt.name || '';
-        this.loadTagValueChoices(evt.name);
+        this.loadTagValueChoices(parseInt(evt.id) || 0);
       },
 
       /* ── 最近使用标签 ──
@@ -471,10 +471,10 @@ document.addEventListener('alpine:init', function() {
         this.reloadGroupsAndTags();
       },
 
-      loadTagValueChoices: async function(tagName) {
+      loadTagValueChoices: async function(tagID) {
         this.addTagValue = '';
-        if (!tagName) { this.tagValueChoices = []; return; }
-        var data = await API.get('/api/tags/values?tag_name=' + encodeURIComponent(tagName));
+        if (!tagID) { this.tagValueChoices = []; return; }
+        var data = await API.get('/api/tags/values?tag_id=' + tagID);
         if (data.net) API.onError(data.err || data);
         this.tagValueChoices = data.ok ? (data.values || []) : [];
       },

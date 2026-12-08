@@ -85,7 +85,7 @@ spec._seq = seq;
 - ~~**三个 ID 解析器，三种行为**：`api.go:193 parseIDQuery`（逗号列表，遇坏值 400）、`file_detail.go:101 parseIDList`（逗号列表，静默跳过坏值 + 截断 500）、`ai.go:466 parseIDSlice`（可重复表单数组，遇坏值 400）~~ ✅ 已修复（webui 6.16.4）：解析循环收敛为单一 `parseIDs` 内核，「GET 逗号单值 / POST 重复表单键」写在 `api.go` 注释里；「拒绝整单（结果短于输入即拒）vs 静默丢弃」是提示与指令的语义差，保留为调用点的显式选择而非缺陷
 - ~~**CLI 错误样板 ×16**：`fmt.Fprintln(os.Stderr, "错误:", err); os.Exit(1)` 散布在 `tag.go`(9)、`config.go`(4)、`category.go`(3)~~ ✅ 已修复（core 1.7.6）：三个文件改 `RunE` 返回错误，`错误:` 前缀只留在 `cmd/cli/main.go` 的中央出口；`file exists` 的 `os.Exit(1)` 当时作为有意 Unix 语义保留，后随命令整体删除（core 1.7.9）
 - **「resolve 文件→标签→区分 NotFound」8 行块 ×4**：`service/file/tag.go:29-49,97-120`、`service/file/group.go:132-138,168-174`
-- **「按名查标签 + 未命中」×4**：`service/tag/service.go:339-400`、`service/tag/resolve.go:21`
+- ~~**「按名查标签 + 未命中」×4**：`service/tag/service.go:339-400`、`service/tag/resolve.go:21`~~ ✅ 已修复（core 1.7.14）：收敛为严格解析内核 `tagByNameStrict`（0 命中 NotFound、多命中歧义报错、预载 Category）；`AddTagValue`/`RemoveTagValue` 顺带丢掉「同名取 `tags[0]`」的猜测语义，`resolveParentChange` 亦复用该内核（NotFound 换「父标签」文案）。`AddTag` 的 `ByNameAndCategory` 是分类内定域查找，语义不同，保留。后续（core 1.7.15/1.7.16）：WebUI 预设值端点改收 `tag_id`，`Delete().ByName` 选择器删除、名→ID 解析上移服务层，「repo 写路径只按主键/行」正式成为不变量
 - **「GROUP BY file_id → 删行 → `MAX(tag_cnt-n,0)` 递减」×2**：`repository/tag/mutation.go:139-173`、`repository/taggroup/group.go:27-52`
 - ~~**CLI 标签/值打印循环 ×4**：`file.go:177-191` vs `:398-410`、`search.go:95-100` vs `:149-154`~~ ✅ 已修复（core 1.7.7）：收敛为 `util.PrintTagLines`，search 两个命令顺带补上此前漏打的标签值
 - **两个 range 描述器**：`pkg/configschema/rules.go:192-209` 的 `describeRuleRange` 与 `describeIntRange`

@@ -1,6 +1,7 @@
 package tag
 
 import (
+	"errors"
 	"fmt"
 	"log"
 
@@ -92,13 +93,22 @@ func (s *Service) FindByCategoryNameAndName(categoryName, tagName string) (*mode
 }
 
 func (s *Service) RemoveTag(tagName string) (int64, error) {
-	count, err := s.tagRepo.Delete().ByName(tagName).ExecCount()
+	tags, err := s.tagRepo.Find().ByName(tagName).All()
+	if err != nil {
+		log.Printf("[tag] RemoveTag: find: %v", err)
+		return 0, fmt.Errorf("查询标签失败: %w", err)
+	}
+	if len(tags) == 0 {
+		return 0, serr.NotFoundf("标签 '%s' 不存在", tagName)
+	}
+	ids := make([]uint, len(tags))
+	for i, t := range tags {
+		ids[i] = t.TagID
+	}
+	count, err := s.tagRepo.Delete().ByIDs(ids).ExecCount()
 	if err != nil {
 		log.Printf("[tag] RemoveTag: %v", err)
 		return 0, fmt.Errorf("删除标签失败: %w", err)
-	}
-	if count == 0 {
-		return 0, serr.NotFoundf("标签 '%s' 不存在", tagName)
 	}
 	return count, nil
 }
@@ -230,23 +240,15 @@ func (s *Service) resolveParentChange(tag *model.Tag, newParentTagName *string) 
 	if *newParentTagName == "" {
 		return true, nil, nil
 	}
-	parents, err := s.tagRepo.Find().Preload("Category").ByName(*newParentTagName).All()
+	parent, err := s.tagByNameStrict(*newParentTagName)
 	if err != nil {
-		log.Printf("[tag] UpdateTag: find parent: %v", err)
-		return false, nil, fmt.Errorf("查询父标签失败: %w", err)
-	}
-	if len(parents) == 0 {
-		return false, nil, serr.NotFoundf("父标签 '%s' 不存在", *newParentTagName)
-	}
-	var parent *model.Tag
-	for i := range parents {
-		if parents[i].CategoryID == tag.CategoryID {
-			parent = &parents[i]
-			break
+		if errors.Is(err, serr.NotFound) {
+			return false, nil, serr.NotFoundf("父标签 '%s' 不存在", *newParentTagName)
 		}
+		return false, nil, err
 	}
-	if parent == nil {
-		return false, nil, serr.Invalidf("不能跨分类移动标签（'%s' 属于 '%s'，当前标签属于 '%s'）", *newParentTagName, parents[0].Category.CategoryName, tag.Category.CategoryName)
+	if parent.CategoryID != tag.CategoryID {
+		return false, nil, serr.Invalidf("不能跨分类移动标签（'%s' 属于 '%s'，当前标签属于 '%s'）", *newParentTagName, parent.Category.CategoryName, tag.Category.CategoryName)
 	}
 	if parent.TagID == tag.TagID {
 		return false, nil, serr.Invalidf("不能将自己设为父标签")
@@ -344,18 +346,41 @@ func (s *Service) SearchTags(keyword string, offset, limit int) ([]model.Tag, in
 	return s.tagRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
 }
 
-func (s *Service) AddTagValue(tagName string, value string) (*model.TagValue, error) {
-	tags, err := s.tagRepo.Find().ByName(tagName).All()
+// tagByNameStrict is the single by-name tag resolution: nested names repeat
+// across parents/categories, so a miss answers NotFound and multiple matches
+// answer an ambiguity error listing candidates — callers never pick blindly.
+// The returned tag carries its preloaded Category.
+func (s *Service) tagByNameStrict(name string) (*model.Tag, error) {
+	tags, err := s.tagRepo.Find().ByName(name).Preload("Category").All()
 	if err != nil {
-		log.Printf("[tag] AddTagValue: find tag: %v", err)
+		log.Printf("[tag] find by name: %v", err)
 		return nil, fmt.Errorf("查询标签失败: %w", err)
 	}
-	if len(tags) == 0 {
-		return nil, serr.NotFoundf("标签 '%s' 不存在", tagName)
+	switch len(tags) {
+	case 0:
+		return nil, serr.NotFoundf("标签 '%s' 不存在", name)
+	case 1:
+		return &tags[0], nil
+	default:
+		return nil, ambiguousTagError(name, tags)
 	}
-	tag := tags[0]
+}
 
-	existing, err := s.tagRepo.FindValueByName(tag.TagID, value)
+func (s *Service) AddTagValue(tagName string, value string) (*model.TagValue, error) {
+	tag, err := s.tagByNameStrict(tagName)
+	if err != nil {
+		return nil, err
+	}
+	return s.AddTagValueByID(tag.TagID, value)
+}
+
+// AddTagValueByID targets one tag without name resolution; the WebUI passes
+// tag ids so nested same-name tags can never be guessed apart.
+func (s *Service) AddTagValueByID(tagID uint, value string) (*model.TagValue, error) {
+	if _, err := s.FindByID(tagID); err != nil {
+		return nil, err
+	}
+	existing, err := s.tagRepo.FindValueByName(tagID, value)
 	if err != nil {
 		log.Printf("[tag] AddTagValue: check dup: %v", err)
 		return nil, fmt.Errorf("查询标签值失败: %w", err)
@@ -364,7 +389,7 @@ func (s *Service) AddTagValue(tagName string, value string) (*model.TagValue, er
 		return nil, serr.Conflictf("标签值 '%s' 已存在", value)
 	}
 
-	val := &model.TagValue{TagID: tag.TagID, Value: value}
+	val := &model.TagValue{TagID: tagID, Value: value}
 	if err := s.tagRepo.CreateValue(val); err != nil {
 		log.Printf("[tag] AddTagValue: create: %v", err)
 		return nil, fmt.Errorf("创建标签值失败: %w", err)
@@ -373,16 +398,19 @@ func (s *Service) AddTagValue(tagName string, value string) (*model.TagValue, er
 }
 
 func (s *Service) RemoveTagValue(tagName string, value string) error {
-	tags, err := s.tagRepo.Find().ByName(tagName).All()
+	tag, err := s.tagByNameStrict(tagName)
 	if err != nil {
-		log.Printf("[tag] RemoveTagValue: find tag: %v", err)
-		return fmt.Errorf("查询标签失败: %w", err)
+		return err
 	}
-	if len(tags) == 0 {
-		return serr.NotFoundf("标签 '%s' 不存在", tagName)
-	}
+	return s.RemoveTagValueByID(tag.TagID, value)
+}
 
-	val, err := s.tagRepo.FindValueByName(tags[0].TagID, value)
+// RemoveTagValueByID targets one tag without name resolution.
+func (s *Service) RemoveTagValueByID(tagID uint, value string) error {
+	if _, err := s.FindByID(tagID); err != nil {
+		return err
+	}
+	val, err := s.tagRepo.FindValueByName(tagID, value)
 	if err != nil {
 		log.Printf("[tag] RemoveTagValue: find value: %v", err)
 		return fmt.Errorf("查询标签值失败: %w", err)
@@ -394,17 +422,16 @@ func (s *Service) RemoveTagValue(tagName string, value string) error {
 }
 
 func (s *Service) ListTagValues(tagName string) ([]model.TagValue, error) {
-	tags, err := s.tagRepo.Find().ByName(tagName).Preload("Category").All()
+	tag, err := s.tagByNameStrict(tagName)
 	if err != nil {
-		return nil, fmt.Errorf("查询标签失败: %w", err)
+		return nil, err
 	}
-	if len(tags) == 0 {
-		return nil, serr.NotFoundf("标签 '%s' 不存在", tagName)
-	}
-	if len(tags) > 1 {
-		return nil, ambiguousTagError(tagName, tags)
-	}
-	return s.tagRepo.ListValues(tags[0].TagID)
+	return s.tagRepo.ListValues(tag.TagID)
+}
+
+// ListTagValuesByID targets one tag without name resolution.
+func (s *Service) ListTagValuesByID(tagID uint) ([]model.TagValue, error) {
+	return s.tagRepo.ListValues(tagID)
 }
 
 // ListTagValuesBatch returns preset values keyed by tag id. Presets belong to a

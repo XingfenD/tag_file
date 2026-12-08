@@ -494,7 +494,7 @@ func TestRemoveGroup_QueryParams(t *testing.T) {
 func TestRemoveTagValue_QueryParams(t *testing.T) {
 	r, db := newTestEngine(t)
 	f := seedFixture(t, db, "a.txt")
-	code, out := doRequest(t, r, "DELETE", "/api/tags/values?tag_name=tmp&value=v1", "")
+	code, out := doRequest(t, r, "DELETE", fmt.Sprintf("/api/tags/values?tag_id=%d&value=v1", f.TagID), "")
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}

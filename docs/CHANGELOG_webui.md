@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.10] - 2026-12-08
+
+### Changed / 变更
+
+- Preset-value calls address tags by id: the tag page's add/remove-value actions and the detail page's value-choice fetch send `tag_id`, so nested same-name tags can no longer make a value land on the wrong tag.
+- 预设值操作改按标签 ID 定位：标签页的加值/删值与详情页的候选值拉取都传 `tag_id`，嵌套同名标签不再可能把值落到错误的标签上。
+
 ## [6.16.9] - 2026-12-08
 
 ### Changed / 变更

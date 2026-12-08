@@ -2,6 +2,27 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.16] - 2026-12-08
+
+### Changed / 变更
+
+- `tag` repository deletes only by primary keys (`ByID`/`ByIDs`): the `ByName` multi-row selector is gone and `Service.RemoveTag` resolves name→ids itself, keeping the repo layer's write-by-id rule whole.
+- `tag` 仓库删除器只按主键定位（`ByID`/`ByIDs`）：`ByName` 批删选择器移除，名→ID 解析上移到 `Service.RemoveTag`，补齐仓库层「写路径只按 ID」的最后一条例外。
+
+## [1.7.15] - 2026-12-08
+
+### Added / 新增
+
+- `tag.Service.AddTagValueByID`/`RemoveTagValueByID`/`ListTagValuesByID`: id-targeted preset-value methods (existence checked via `FindByID`) behind the WebUI's switched `/api/tags/values` endpoints, which now take `tag_id` instead of `tag_name`.
+- 新增 `tag.Service.AddTagValueByID`/`RemoveTagValueByID`/`ListTagValuesByID`：按 ID 定位的预设值方法（经 `FindByID` 校验存在性），WebUI `/api/tags/values` 三端点随之改收 `tag_id`。
+
+## [1.7.14] - 2026-12-08
+
+### Changed / 变更
+
+- Tag-by-name lookups converge on the strict `tagByNameStrict` kernel (miss → NotFound, multiple → ambiguity listing): `AddTagValue`/`RemoveTagValue` no longer guess `tags[0]` when a nested name repeats, and the parent lookup in `UpdateTag` shares the same resolution.
+- 按名查标签收敛为严格解析内核 `tagByNameStrict`（未命中 NotFound、多命中列候选报歧义）：`AddTagValue`/`RemoveTagValue` 不再在同名多候选时猜 `tags[0]`，`UpdateTag` 的父标签查找同用该内核。
+
 ## [1.7.13] - 2026-12-08
 
 ### Changed / 变更
