@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.11] - 2026-12-07
+
+### Removed / 移除
+
+- `TestRepairFileTypesBackfillsBareExtensions`'s tautological `want` entry calling `mediamime.TypeByExtension` — the same function under repair, so the assertion could never fail; the `.md` case shares the untouched fallback branch with the hardcoded unknown-extension case and needs no separate expectation.
+- 删除 `TestRepairFileTypesBackfillsBareExtensions` 里复刻被测函数 `mediamime.TypeByExtension` 的同义反复 `want` 项（断言永真）；`.md` 与已硬编码的未知扩展名走同一条不动的 fallback 分支，无需单独期望值。
+
 ## [1.7.10] - 2026-12-07
 
 ### Removed / 移除

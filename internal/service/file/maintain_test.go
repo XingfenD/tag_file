@@ -10,7 +10,6 @@ import (
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/service/file"
 	"github.com/XingfenD/tag_file/internal/testdb"
-	"github.com/XingfenD/tag_file/pkg/mediamime"
 )
 
 // seedFile writes a file row directly so the tag counter and done flag can be
@@ -158,9 +157,6 @@ func TestRandomFile_DrawsVary(t *testing.T) {
 	}
 }
 
-// 启动修复把裸扩展名类型（如 MIME 表不可用时 mime.TypeByExtension 落空留下的）
-// 重算成规范 MIME 型；已经是 MIME 型的、以及兜底表外合法的裸扩展名（如 .md）
-// 一律不动。
 func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 	db := testdb.New(t)
 	a := app.New(db)
@@ -186,7 +182,6 @@ func TestRepairFileTypesBackfillsBareExtensions(t *testing.T) {
 		"vid/clip.mp4":                "video/mp4",
 		"vid/clip.mov":                "video/quicktime",
 		"pic/photo.jpg":               "image/jpeg",
-		"doc/readme.md":               mediamime.TypeByExtension("doc/readme.md"),
 		"doc/notes.tagfileunknownext": ".tagfileunknownext",
 	}
 	for path, typ := range want {
