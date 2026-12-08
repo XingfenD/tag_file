@@ -4,6 +4,7 @@ package api
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -159,8 +160,6 @@ func respondInternalErr(c *gin.Context, msg string, extra ...map[string]any) {
 	respondStatus(c, msg, false, http.StatusInternalServerError, extra...)
 }
 
-// respondServiceErr maps a service failure onto its status: a known kind keeps
-// its code, anything else is an internal error rather than a client mistake.
 func respondServiceErr(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, serr.NotFound):
@@ -170,7 +169,8 @@ func respondServiceErr(c *gin.Context, err error) {
 	case errors.Is(err, serr.Invalid):
 		respondErr(c, err.Error())
 	default:
-		respondInternalErr(c, err.Error())
+		log.Printf("[api] %s %s: internal error: %v", c.Request.Method, c.Request.URL.Path, err)
+		respondInternalErr(c, "服务器内部错误")
 	}
 }
 

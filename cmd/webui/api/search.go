@@ -31,7 +31,7 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 
 	var query searchSvc.SearchQuery
 	if err := json.Unmarshal([]byte(queryStr), &query); err != nil {
-		respondErr(c, "无效的查询格式: "+err.Error())
+		respondErr(c, "无效的查询格式")
 		return
 	}
 

@@ -18,13 +18,13 @@
 
 ## 一、契约与正确性（优先修复）
 
-### 1.1 `cmd/webui/api/export.go:16` 绕过 `respondServiceErr`，并把内部错误原文拼进 500 响应
+### 1.1 `cmd/webui/api/export.go:16` 绕过 `respondServiceErr`，并把内部错误原文拼进 500 响应 — ✅ 已修复（webui 6.16.7）
 
 ```go
 respondInternalErr(c, "导出失败: "+err.Error())
 ```
 
-`ExportSvc` 抛出的 `serr.Invalid` / `serr.NotFound` 本应映射为 400 / 404，这里一律 500，且原始内部错误文本直接回给客户端。改为 `respondServiceErr(c, err)`。
+~~`ExportSvc` 抛出的 `serr.Invalid` / `serr.NotFound` 本应映射为 400 / 404，这里一律 500，且原始内部错误文本直接回给客户端。改为 `respondServiceErr(c, err)`。~~ 改为 `respondServiceErr(c, err)`；口径同时全站统一：`respondServiceErr` 的未分型分支不再回显 `err.Error()`，改为服务端日志留原文、响应回「服务器内部错误」；`search.go` 拼 `json.Unmarshal` 原文的 400 一并去掉。AGENTS.md 契约条目同步。
 
 ### 1.2 `cmd/webui/api/file_detail.go:165` 与 `:260` 用 `respondNotFound` 自行构造 404
 
@@ -189,7 +189,7 @@ for _, want := range []string{"3", "模型不可达"}
 
 ## 八、建议处理顺序
 
-1. **契约逃逸**：`export.go:16`、`file_detail.go:165,260` 改走 `respondServiceErr`（同时堵住内部错误文本外泄）
+1. **契约逃逸**：~~`export.go:16`~~ ✅（webui 6.16.7，含内部错误原文不再外泄的全站统一）；`file_detail.go:165,260` 改走 `respondServiceErr`
 2. **删死代码**：~~`SearchOperation`（34 行）~~ ✅、`leaf`、`--or` 空标志、`file search`、三个未用 GORM 关联字段
 3. **修弱断言**：~~`service_test.go:282`、`worker_test.go:710,740,781` 的裸数字 `Contains`~~ ✅；~~`maintain_test.go:189` 的同义反复 `want`~~ ✅（删除）
 4. **补 `internal/service/export` 测试**——SQL 转义零覆盖

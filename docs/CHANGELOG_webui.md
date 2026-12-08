@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.7] - 2026-12-08
+
+### Changed / 变更
+
+- Internal error text no longer reaches clients: `respondServiceErr` logs untyped errors server-side and answers a generic 500 message, `HandleExport` routes through it instead of concatenating the raw error into the response, and the search 400 drops the JSON-parse detail.
+- 内部错误原文不再外泄：`respondServiceErr` 对未分型错误改为服务端日志留原文、响应回通用 500 话术；`HandleExport` 改走该出口，搜索 400 去掉 JSON 解析细节。
+
 ## [6.16.6] - 2026-12-08
 
 ### Changed / 变更

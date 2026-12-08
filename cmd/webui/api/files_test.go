@@ -171,6 +171,10 @@ func TestFileDetailReportsGroupQueryFailure(t *testing.T) {
 	if code != 500 || out["ok"] != false {
 		t.Fatalf("got %d %v, want 500 ok=false when the group query fails", code, out)
 	}
+
+	if out["msg"] != "服务器内部错误" {
+		t.Errorf("msg = %q, want generic internal error text", out["msg"])
+	}
 }
 
 // Page parsing is uniform across the API: a malformed page falls back to page 1
