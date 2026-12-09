@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.26] - 2026-12-09
+
+### Added / 新增
+
+- Home console subscribes to `/api/ai/events`: the first paint prints stats directly, later pushes refresh and count-up animate the numbers.
+- 首页控制台订阅 `/api/ai/events`：首帧数字直出，后续推送刷新时统计数走 count-up 跳动。
+
 ## [6.16.25] - 2026-12-09
 
 ### Added / 新增

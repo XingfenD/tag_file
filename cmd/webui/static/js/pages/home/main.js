@@ -14,6 +14,8 @@ document.addEventListener('alpine:init', function() {
       running: '-',
       loading: true,
       error: '',
+      statsReady: false,
+      statsSub: null,
 
       scanDir: '',
       scanning: false,
@@ -21,9 +23,34 @@ document.addEventListener('alpine:init', function() {
       importPath: '',
 
       /* 首页只看 /api/stats 的聚合数：拉全树再递归计数会把首屏成本绑在库的
-         大小上；扫描/导入成功后也只重取这一个接口。 */
+         大小上；扫描/导入成功后也只重取这一个接口。首帧数字直出，之后的推送
+         刷新走 count-up，避免后台 AI 改数时控制台无声跳变。 */
       init: function() {
+        var self = this;
+        this.statsSub = subscribeEvents('/api/ai/events', {
+          onEvent: function() { return self.refreshStats(); },
+          onFallback: function() { return self.refreshStats(); },
+          interval: 5000
+        });
         return this.refreshStats();
+      },
+
+      destroy: function() {
+        if (this.statsSub) this.statsSub();
+      },
+
+      countTo: function(key, target) {
+        var from = typeof this[key] === 'number' ? this[key] : 0;
+        if (from === target) { this[key] = target; return; }
+        var self = this;
+        var steps = 12;
+        var i = 0;
+        var timer = setInterval(function() {
+          i++;
+          var p = i / steps;
+          self[key] = Math.round(from + (target - from) * (1 - Math.pow(1 - p, 3)));
+          if (i >= steps) { clearInterval(timer); self[key] = target; }
+        }, 30);
       },
 
       refreshStats: async function() {
@@ -34,13 +61,21 @@ document.addEventListener('alpine:init', function() {
           return;
         }
         var s = data.stats;
-        this.files = s.files || 0;
-        this.done = s.done_files || 0;
-        this.categories = s.categories || 0;
-        this.tags = s.tags || 0;
-        this.configs = s.configs || 0;
-        this.pending = s.pending_suggestions || 0;
-        this.running = s.running_tasks || 0;
+        var pairs = [
+          ['files', s.files || 0],
+          ['done', s.done_files || 0],
+          ['categories', s.categories || 0],
+          ['tags', s.tags || 0],
+          ['configs', s.configs || 0],
+          ['pending', s.pending_suggestions || 0],
+          ['running', s.running_tasks || 0],
+        ];
+        var self = this;
+        pairs.forEach(function(p) {
+          if (self.statsReady) self.countTo(p[0], p[1]);
+          else self[p[0]] = p[1];
+        });
+        this.statsReady = true;
         this.error = '';
         this.loading = false;
       },
