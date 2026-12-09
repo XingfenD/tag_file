@@ -397,6 +397,82 @@ test('groups page reads groups from the detail response, not a second request', 
   assert.equal(obj.loading, false);
 });
 
+test('inline group rename saves trimmed changes and ignores no-op blurs', async () => {
+  const puts = [];
+  let reloads = 0;
+  const { obj } = loadDetailPage({
+    API: {
+      put: async (url, body) => {
+        puts.push({ url, file_path: body.get('file_path'), group_name: body.get('group_name') });
+        return { ok: true, msg: '标签组已重命名' };
+      },
+    },
+  });
+  obj.$nextTick = (fn) => fn();
+  obj.filePath = 'dir/a.jpg';
+  const group = { id: 4, name: '元数据', is_default: false, tag_count: 2 };
+  obj.detail = detailData([], { groups: [{ id: 1, name: 'default', is_default: true, tag_count: 1 }, group] });
+  obj.reloadGroupsAndTags = async () => { reloads++; };
+
+  // Unchanged name exits edit mode without hitting the network.
+  obj.startRenameGroup(group);
+  assert.equal(obj.editingGroupID, 4);
+  assert.equal(obj.editingGroupName, '元数据');
+  await obj.commitRenameGroup(group);
+  assert.equal(obj.editingGroupID, 0);
+  assert.equal(puts.length, 0);
+
+  // Real rename PUTs the trimmed name, updates local label and reloads.
+  obj.startRenameGroup(group);
+  obj.editingGroupName = '  拍摄参数  ';
+  await obj.commitRenameGroup(group);
+  assert.deepEqual(puts, [{ url: '/api/files/group/4', file_path: 'dir/a.jpg', group_name: '拍摄参数' }]);
+  assert.equal(group.name, '拍摄参数');
+  assert.equal(reloads, 1);
+});
+
+test('inline group add creates and switches to the new group, while empty blur cancels quietly', async () => {
+  const posts = [];
+  const switched = [];
+  const { obj } = loadDetailPage({
+    API: {
+      post: async (url, body) => {
+        posts.push({ url, body });
+        return { ok: true, msg: '标签组已创建' };
+      },
+    },
+  });
+  obj.$nextTick = (fn) => fn();
+  obj.filePath = 'dir/a.jpg';
+  obj.currentGroupID = 1;
+  obj.detail = detailData([]);
+  obj.reloadGroupsAndTags = async () => {
+    obj.detail.groups = [
+      { id: 1, name: 'default', is_default: true, tag_count: 1 },
+      { id: 9, name: '版本v2', is_default: false, tag_count: 0 },
+    ];
+  };
+  obj.switchGroup = (id) => { switched.push(id); obj.currentGroupID = id; };
+
+  // Empty blur exits add mode without posting or toasting an error.
+  obj.startAddGroup();
+  assert.equal(obj.addingGroup, true);
+  obj.newGroupName = '   ';
+  await obj.commitAddGroup();
+  assert.equal(obj.addingGroup, false);
+  assert.equal(posts.length, 0);
+
+  // Non-empty submit creates the group and activates its tab.
+  obj.startAddGroup();
+  obj.newGroupName = ' 版本v2 ';
+  await obj.commitAddGroup();
+  assert.equal(obj.addingGroup, false);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].url, '/api/files/group');
+  assert.deepEqual(JSON.parse(JSON.stringify(posts[0].body)), { file_path: 'dir/a.jpg', group_name: '版本v2' });
+  assert.deepEqual(switched, [9]);
+});
+
 test('navigateToFile keeps the workbench mounted via switching, resets draft and reveals sidebar immediately', async () => {
   let release;
   const gate = new Promise((r) => { release = r; });
@@ -419,6 +495,10 @@ test('navigateToFile keeps the workbench mounted via switching, resets draft and
   obj.addTagSelectedId = 9;
   obj.addTagValue = 'draft';
   obj.tagValueChoices = [{ value: 'x' }];
+  obj.editingGroupID = 4;
+  obj.editingGroupName = '改名草稿';
+  obj.addingGroup = true;
+  obj.newGroupName = '新建草稿';
   obj.stageLoaded = true;
   obj.stageMeta = '100×100';
 
@@ -429,6 +509,9 @@ test('navigateToFile keeps the workbench mounted via switching, resets draft and
   assert.equal(obj.addTagSelectedId, 0);
   assert.equal(obj.addTagValue, '');
   assert.deepEqual([...obj.tagValueChoices], []);
+  assert.equal(obj.editingGroupID, 0);
+  assert.equal(obj.addingGroup, false);
+  assert.equal(obj.newGroupName, '');
   assert.equal(obj.stageLoaded, false);
   assert.equal(obj.stageMeta, '');
   assert.equal(reveals[0], 'b.jpg', 'sidebar highlights target path before the detail request returns');

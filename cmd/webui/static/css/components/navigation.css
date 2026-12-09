@@ -99,22 +99,52 @@
     cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px;
     transition: color var(--transition), border-color var(--transition); text-decoration: none;
     display: inline-flex; align-items: center; gap: 4px;
+    user-select: none;
   }
 
   .tab:hover { color: var(--ink); }
   .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-glow); border-radius: var(--radius-xs) var(--radius-xs) 0 0; }
+  .tab.is-editing { padding-top: 3px; padding-bottom: 3px; cursor: default; }
 
-  .tab .tab-close { display: inline-flex; align-items: center; opacity: 0.4; cursor: pointer; transition: opacity var(--transition); }
-  .tab .tab-close .icon { width: 11px; height: 11px; }
-  .tab .tab-close:hover { opacity: 1; color: var(--danger); }
+  .tab-main { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+  .tab-name { max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-badge { height: 15px; min-width: 0; padding: 0 4px; font-size: var(--text-2xs); }
+  .tab-count {
+    font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .tab.active .tab-count { color: var(--accent); opacity: 0.85; }
+
+  .tab-action {
+    appearance: none; -webkit-appearance: none;
+    background: none; border: none; padding: 2px; border-radius: var(--radius-xs);
+    display: inline-flex; align-items: center; justify-content: center;
+    color: inherit; opacity: 0.4; cursor: pointer;
+    transition: opacity var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
+  }
+  .tab-action .icon { width: 11px; height: 11px; }
+  .tab .tab-edit:hover, .tab .tab-edit:focus-visible { opacity: 1; color: var(--accent); background: var(--accent-bg); outline: none; }
+  .tab .tab-close:hover, .tab .tab-close:focus-visible { opacity: 1; color: var(--danger); background: var(--danger-bg); outline: none; }
+
+  .tab-inline-input {
+    width: 108px; padding: 2px 7px;
+    font-size: var(--text-sm); line-height: 1.35;
+    border-radius: var(--radius-xs); border: 1px solid var(--accent);
+    background-color: var(--glass-bg-strong); color: var(--ink);
+    box-shadow: 0 0 0 2px var(--accent-glow);
+  }
 
   .tab-add {
+    appearance: none; -webkit-appearance: none;
+    background: none; border: none;
     display: inline-flex; align-items: center; justify-content: center;
     padding: 4px 8px; color: var(--ink-muted);
     cursor: pointer; border-radius: var(--radius-sm); transition: all var(--transition);
   }
   .tab-add .icon { width: 12px; height: 12px; }
   .tab-add:hover { background: var(--accent-bg); color: var(--accent); }
+  .tab-add:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-glow); color: var(--accent); }
 
   /* ── Segmented Control ── */
   .segmented {

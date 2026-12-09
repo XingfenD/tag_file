@@ -54,6 +54,11 @@ document.addEventListener('alpine:init', function() {
       addTagSelectedId: 0,
       addTagSelectedName: '',
       addTagReset: 0,
+      editingGroupID: 0,
+      editingGroupName: '',
+      addingGroup: false,
+      newGroupName: '',
+      groupSaving: false,
       recentTags: [],
       stageMeta: '',
       recommend: isRecommend,
@@ -109,6 +114,10 @@ document.addEventListener('alpine:init', function() {
         this.addTagValue = '';
         this.tagValueChoices = [];
         this.addTagReset = (this.addTagReset || 0) + 1;
+        this.editingGroupID = 0;
+        this.editingGroupName = '';
+        this.addingGroup = false;
+        this.newGroupName = '';
         this.stageLoaded = false;
         this.stageMeta = '';
       },
@@ -500,30 +509,97 @@ document.addEventListener('alpine:init', function() {
         this.reloadGroupsAndTags();
       },
 
-      showAddGroup: function() {
-        var self = this;
-        Modal.show({
-          title: '创建标签组',
-          fields: [
-            { label: '标签组名称', name: 'group_name', required: true, placeholder: '例如: 元数据' }
-          ],
-          saveLabel: '创建',
-          onSave: async function(values) {
-            var data = await API.post('/api/files/group', {
-              file_path: self.filePath,
-              group_name: values.group_name.trim()
-            });
-            if (!reportResult(data, '', '')) return false;
-            self.reloadGroupsAndTags();
+      startRenameGroup: function(g) {
+        if (!g || this.groupSaving) return;
+        this.addingGroup = false;
+        this.newGroupName = '';
+        this.editingGroupID = g.id;
+        this.editingGroupName = g.name || '';
+        this.$nextTick(function() {
+          var input = typeof document !== 'undefined' && document.getElementById
+            ? document.getElementById('tab-rename-' + g.id) : null;
+          if (input) {
+            input.focus();
+            if (input.select) input.select();
           }
         });
+      },
+
+      cancelRenameGroup: function() {
+        this.editingGroupID = 0;
+        this.editingGroupName = '';
+      },
+
+      commitRenameGroup: async function(g) {
+        if (!g || this.editingGroupID !== g.id || this.groupSaving) return;
+        var next = (this.editingGroupName || '').trim();
+        this.editingGroupID = 0;
+        this.editingGroupName = '';
+        if (!next || next === g.name) return;
+        this.groupSaving = true;
+        try {
+          var body = new URLSearchParams();
+          body.set('file_path', this.filePath);
+          body.set('group_name', next);
+          var data = await API.put('/api/files/group/' + g.id, body);
+          if (!reportResult(data, '标签组已重命名', '重命名失败')) return;
+          g.name = next;
+          if (this.detail) this.detailStamp = detailStamp(this.detail);
+          await this.reloadGroupsAndTags();
+        } finally {
+          this.groupSaving = false;
+        }
+      },
+
+      startAddGroup: function() {
+        if (this.groupSaving) return;
+        this.editingGroupID = 0;
+        this.editingGroupName = '';
+        this.addingGroup = true;
+        this.newGroupName = '';
+        this.$nextTick(function() {
+          var input = typeof document !== 'undefined' && document.getElementById
+            ? document.getElementById('tab-add-input') : null;
+          if (input) input.focus();
+        });
+      },
+
+      cancelAddGroup: function() {
+        this.addingGroup = false;
+        this.newGroupName = '';
+      },
+
+      commitAddGroup: async function() {
+        if (!this.addingGroup || this.groupSaving) return;
+        var name = (this.newGroupName || '').trim();
+        this.addingGroup = false;
+        this.newGroupName = '';
+        if (!name) return;
+        this.groupSaving = true;
+        try {
+          var data = await API.post('/api/files/group', {
+            file_path: this.filePath,
+            group_name: name
+          });
+          if (!reportResult(data, '', '创建失败')) return;
+          await this.reloadGroupsAndTags();
+          var groups = (this.detail && this.detail.groups) || [];
+          for (var i = 0; i < groups.length; i++) {
+            if (groups[i].name === name && groups[i].id !== this.currentGroupID) {
+              this.switchGroup(groups[i].id);
+              break;
+            }
+          }
+        } finally {
+          this.groupSaving = false;
+        }
       },
 
       removeGroup: function(groupID, groupName) {
         var self = this;
         var params = new URLSearchParams();
         params.set('file_path', self.filePath);
-        confirmDelete('确定删除标签组 ' + groupName + '？', '/api/files/group/' + groupID + '?' + params.toString(), {
+        confirmDelete('确定删除标签组 ' + groupName + '？组内所有标签也会被移除。', '/api/files/group/' + groupID + '?' + params.toString(), {
           name: groupName, okMsg: '标签组已删除', failMsg: '',
           onOk: function() {
             if (self.currentGroupID === groupID) self.currentGroupID = 0;

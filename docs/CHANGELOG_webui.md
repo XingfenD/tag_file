@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.15] - 2026-12-09
+
+### Changed / 变更
+
+- Tag-group tabs on the detail workbench edit in place: rename via an inline input (Enter/blur commits trimmed changes, Esc cancels) and create via an inline input that switches to the new group, replacing both modals; tabs gain `role=tablist`, focus rings, a per-tab tag count and a dedicated edit icon, and the default-group badge turns neutral.
+- 详情页标签组页签改为原位内联编辑：重命名用内联输入框（Enter/失焦提交 trim 后的变更，Esc 取消），新建也在页签行内完成并自动切到新组，两处模态弹窗随之删除；页签补 `role=tablist`、焦点环、标签计数与编辑图标，默认组徽章改为中性色。
+
 ## [6.16.14] - 2026-12-09
 
 ### Changed / 变更
