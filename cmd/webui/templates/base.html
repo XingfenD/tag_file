@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="/static/css/components/card.css">
     <link rel="stylesheet" href="/static/css/components/workbench.css">
     <link rel="stylesheet" href="/static/css/components/modal.css">
+    <link rel="stylesheet" href="/static/css/components/skeleton.css">
     <link rel="stylesheet" href="/static/css/core/animations.css">
     <link rel="stylesheet" href="/static/vendor/photoswipe.css">
     <script src="/static/js/core/theme.js"></script>
@@ -138,7 +139,7 @@
                     </template>
                 </form>
             </div>
-            <div class="modal-loader" x-show="$store.modal.loading">...</div>
+            {{template "skeleton" (dict "Variant" "rows" "Count" 3 "Compact" true "Class" "skel-modal" "Show" "$store.modal.loading")}}
             <div class="modal-footer">
                 <!-- 只读详情模态（无 onSave）只留一个关闭按钮，取消是冗余 -->
                 <button class="decision-btn decision-btn--neutral" x-show="$store.modal.onSave" @click="$store.modal.close()">取消</button>

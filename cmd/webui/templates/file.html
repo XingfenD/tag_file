@@ -29,7 +29,7 @@
              onTogglePick: (path, checked) => togglePick(path, checked),
              getPicks: () => selectedPaths
          })">
-        {{template "empty" (dict "Text" "加载中..." "Icon" "file" "Show" "loading")}}
+        {{template "skeleton" (dict "Variant" "rows" "Count" 8 "Show" "loading")}}
         {{template "empty" (dict "TextExpr" "error" "Icon" "warning" "Show" "!loading && error")}}
         {{template "empty" (dict "Text" "暂无文件" "Icon" "file" "Hint" "在首页「扫描与导入」中添加文件" "Show" "!loading && !error && isEmpty")}}
         <div class="tree-root" x-show="!loading && !error" x-html="treeHtml()"></div>

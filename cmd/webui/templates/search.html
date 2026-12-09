@@ -58,17 +58,19 @@
 <div id="search-results" data-section>
     <!-- 结果区只有一块面板：没搜、没命中、有命中都在同一个容器里换内容 -->
     <div class="card">
-        <div class="card-header">
-            <h3 class="card-title" x-show="searched && results.length > 0"
+        <div class="card-header" x-show="!searching && searched && results.length > 0">
+            <h3 class="card-title"
                 x-text="'搜索结果 (' + pagination.total + ' 个文件)'"></h3>
-            <div class="segmented" id="result-view-toggle" x-show="searched && results.length > 0">
+            <div class="segmented" id="result-view-toggle">
                 <button type="button" :class="{active: resultView === 'list'}" @click="setResultView('list')">列表</button>
                 <button type="button" :class="{active: resultView === 'grid'}" @click="setResultView('grid')">缩略图</button>
             </div>
         </div>
-        {{template "empty" (dict "Text" "添加条件开始搜索" "Icon" "search" "Show" "!searched")}}
-        {{template "empty" (dict "Text" "未找到匹配文件" "Icon" "search" "Hint" "尝试调整搜索条件" "Show" "searched && results.length === 0")}}
-        <div class="result-list" :class="{'result-grid': resultView === 'grid'}">
+        {{template "skeleton" (dict "Variant" "rows" "Count" 5 "Show" "searching && resultView === 'list'")}}
+        {{template "skeleton" (dict "Variant" "cards" "Count" 6 "Show" "searching && resultView === 'grid'")}}
+        {{template "empty" (dict "Text" "添加条件开始搜索" "Icon" "search" "Show" "!searching && !searched")}}
+        {{template "empty" (dict "Text" "未找到匹配文件" "Icon" "search" "Hint" "尝试调整搜索条件" "Show" "!searching && searched && results.length === 0")}}
+        <div class="result-list" :class="{'result-grid': resultView === 'grid'}" x-show="!searching && results.length > 0">
         <template x-for="item in results" :key="item.file.id">
             <div class="result-item">
                 <div class="result-head">

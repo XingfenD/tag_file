@@ -14,7 +14,7 @@
                      onFileClick: (node) => { if (node.path !== filePath) navigateToFile(node.path); },
                      onLoaded: () => revealSidebar()
                  })">
-                {{template "empty" (dict "Text" "加载中..." "Icon" "file" "Show" "loading")}}
+                {{template "skeleton" (dict "Variant" "rows" "Count" 8 "Compact" true "Show" "loading")}}
                 {{template "empty" (dict "TextExpr" "error" "Icon" "warning" "Show" "!loading && error")}}
                 <div class="tree-root" x-show="!loading && !error" x-html="treeHtml()"></div>
             </div>
@@ -24,10 +24,11 @@
          title="拖动调节目录栏宽度，双击恢复默认"></div>
 
     <main class="detail-main">
-        <div class="card" x-show="(loading && !detail) || error || (recommend && recEmpty)">
-            {{template "empty" (dict "Text" "加载中..." "Icon" "file" "Show" "loading && !detail")}}
-            {{template "empty" (dict "Text" "这个范围内没有可推荐的文件" "Icon" "dice" "Show" "!loading && !switching && recommend && recEmpty")}}
-            {{template "empty" (dict "TextExpr" "error" "Icon" "warning" "Hint" "请刷新重试，或返回文件列表确认文件状态" "Show" "!loading && !switching && error")}}
+        {{template "skeleton" (dict "Variant" "stage" "Show" "loading && !detail")}}
+
+        <div class="card" x-show="!loading && !switching && (error || (recommend && recEmpty))">
+            {{template "empty" (dict "Text" "这个范围内没有可推荐的文件" "Icon" "dice" "Show" "recommend && recEmpty")}}
+            {{template "empty" (dict "TextExpr" "error" "Icon" "warning" "Hint" "请刷新重试，或返回文件列表确认文件状态" "Show" "error")}}
         </div>
 
         <template x-if="!error && !(recommend && recEmpty) && detail">

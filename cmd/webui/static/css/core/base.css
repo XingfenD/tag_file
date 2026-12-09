@@ -100,7 +100,6 @@
   .gap-2 { gap: 8px; }
   .cursor-pointer { cursor: pointer; }
 
-  .loading-hint { color: var(--ink-muted); font-size: var(--text-sm); padding: 8px 0; }
   .flex-between { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 }
 
@@ -110,11 +109,13 @@
   :root {
     --glass-bg: #ffffff; --glass-bg-strong: #ffffff;
     --surface: #f2f5f4; --sidebar-bg: #14201e;
+    --skel-bg: #dce5e2; --skel-sheen: #eef3f1;
     --bg-ambient: none;
   }
   [data-theme="dark"] {
     --glass-bg: #1c2a28; --glass-bg-strong: #20302d;
     --surface: #1a2725; --sidebar-bg: #0a1211;
+    --skel-bg: #263936; --skel-sheen: #324a46;
   }
   *, *::before, *::after {
     backdrop-filter: none !important;

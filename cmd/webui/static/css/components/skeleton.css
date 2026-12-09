@@ -1,0 +1,232 @@
+/* ═══════════════════════════════════════════
+   TagFile — Skeleton Shimmer（玻璃流光骨架屏）
+   三种形态：rows（列表/树/表格/侧栏）、cards（网格/分组卡）、stage（工作台与媒体舞台）
+   ═══════════════════════════════════════════ */
+
+@layer components {
+  .skel {
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .skel-bar {
+    position: relative;
+    overflow: hidden;
+    display: block;
+    background: var(--skel-bg);
+    border-radius: var(--radius-xs);
+  }
+
+  /* 流光用独立伪元素平移而非 background-position，全程走合成层。 */
+  .skel-bar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, var(--skel-sheen) 50%, transparent 100%);
+    transform: translateX(-100%);
+    animation: skelShimmer 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .skel-pill { border-radius: var(--radius-pill); }
+
+  /* ── rows：列表 / 树 / 表格 / 侧栏 ── */
+  .skel-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px 0;
+  }
+
+  .skel-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: var(--tree-row-h, 31px);
+    padding: 0 6px;
+  }
+
+  .skel-lead {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
+  .skel-main {
+    height: 12px;
+    width: 56%;
+  }
+
+  .skel-tail {
+    height: 10px;
+    width: 52px;
+    margin-left: auto;
+    flex: none;
+  }
+
+  /* 错落行宽模拟真实列表/树层次，避免死板的等宽砖块。 */
+  .skel-row:nth-child(6n+1) .skel-main { width: 64%; }
+  .skel-row:nth-child(6n+2) .skel-main { width: 46%; }
+  .skel-row:nth-child(6n+3) .skel-main { width: 72%; }
+  .skel-row:nth-child(6n+4) .skel-main { width: 52%; }
+  .skel-row:nth-child(6n+5) .skel-main { width: 68%; }
+  .skel-row:nth-child(6n+6) .skel-main { width: 40%; }
+
+  .skel-row:nth-child(3n+2) .skel-tail { width: 40px; }
+  .skel-row:nth-child(3n+3) .skel-tail { width: 64px; }
+
+  .skel-compact {
+    gap: 3px;
+    padding: 2px 0;
+  }
+  .skel-compact .skel-row {
+    height: 26px;
+    gap: 8px;
+    padding: 0 6px;
+  }
+  .skel-compact .skel-lead { width: 13px; height: 13px; }
+  .skel-compact .skel-main { height: 11px; }
+  .skel-compact .skel-tail { width: 28px; height: 10px; }
+
+  .skel-dropdown { padding: 6px 8px; }
+  .skel-dropdown .skel-tail { display: none; }
+
+  .skel-modal { padding: 14px 0 24px; gap: 10px; }
+  .skel-modal .skel-row { height: 34px; padding: 0; }
+  .skel-modal .skel-lead, .skel-modal .skel-tail { display: none; }
+  .skel-modal .skel-main { height: 16px; width: 100%; }
+  .skel-modal .skel-row:nth-child(3n+1) .skel-main { width: 42%; height: 12px; }
+
+  /* ── cards：缩略图网格 / 竖排分组卡 ── */
+  .skel-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 12px;
+  }
+
+  .skel-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .skel-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .skel-thumb {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+
+  .skel-card-title { height: 13px; flex: 1; max-width: 72%; }
+  .skel-card-line { height: 10px; width: 88%; }
+  .skel-card-line-short { width: 58%; }
+  .skel-card-tags { display: flex; gap: 6px; margin-top: 2px; }
+  .skel-card-tags .skel-bar { height: 18px; width: 48px; }
+  .skel-card-tags .skel-bar:last-child { width: 64px; }
+
+  /* 配置页分组卡栈：镜像 .card 面板节奏，首屏不留整块空白。 */
+  .skel-cards--stack {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .skel-cards--stack .skel-card {
+    padding: 22px 26px;
+    gap: 14px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    opacity: 1;
+    animation: none;
+  }
+
+  .skel-cards--stack .skel-thumb { display: none; }
+  .skel-cards--stack .skel-card-title { height: 16px; max-width: 160px; }
+  .skel-cards--stack .skel-card-line { height: 32px; width: 100%; border-radius: var(--radius-sm); }
+  .skel-cards--stack .skel-card-line-short { width: 76%; }
+  .skel-cards--stack .skel-card-tags { display: none; }
+
+  /* ── stage：工作台首屏（头卡 + 暗底媒体舞台 + 右侧标签栏） ── */
+  .skel-stage .card,
+  .skel-stage .stage-panel,
+  .skel-stage .tag-panel {
+    opacity: 1;
+    animation: none;
+  }
+
+  .skel-stage .card:hover {
+    transform: none;
+    box-shadow: var(--glass-shadow);
+    border-color: var(--glass-border);
+  }
+
+  .skel-stage-title { height: 22px; width: min(260px, 70%); }
+  .skel-stage-path { height: 12px; width: min(360px, 90%); margin-top: 8px; }
+  .skel-stage-btn { height: var(--ctrl-h-sm); width: 76px; border-radius: var(--radius-sm); }
+  .skel-stage-btn-lg { width: 96px; }
+
+  /* 暗底媒体舞台需要偏亮的冰霜反光，避免普通浅色 token 融进深青底色里。 */
+  .skel-stage-view {
+    --skel-bg: rgba(230, 240, 238, 0.08);
+    --skel-sheen: rgba(230, 240, 238, 0.16);
+  }
+
+  .skel-stage-canvas {
+    width: min(68%, 420px);
+    aspect-ratio: 4 / 3;
+    max-height: 70%;
+    border-radius: var(--radius);
+  }
+
+  .skel-stage-foot-bar { height: 11px; width: 54px; }
+  .skel-stage-foot-meta { height: 11px; width: 96px; margin-left: auto; }
+
+  .skel-stage-aside-title { height: 14px; width: 88px; }
+
+  .skel-stage-aside-body {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .skel-stage-tabs { display: flex; gap: 8px; }
+  .skel-stage-tab { height: 26px; width: 68px; border-radius: var(--radius-sm); }
+  .skel-stage-input { height: var(--ctrl-h); width: 100%; border-radius: var(--radius-sm); }
+
+  /* ── 首页统计数行内占位条：与 40px 衬线数字等高，数字落位不跳版 ── */
+  .skel-stat {
+    display: inline-block;
+    width: 64px;
+    height: 36px;
+    vertical-align: middle;
+    border-radius: var(--radius-sm);
+  }
+
+  .skel-stat-inline {
+    display: inline-block;
+    width: 44px;
+    height: 13px;
+    vertical-align: -2px;
+  }
+
+  @media (max-width: 768px) {
+    .skel-cards--stack .skel-card { padding: 16px; }
+  }
+
+  @media (max-width: 600px) {
+    .skel-stat { width: 52px; height: 28px; }
+  }
+}

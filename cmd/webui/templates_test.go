@@ -238,3 +238,144 @@ func collectStringNodes(n parse.Node, out map[string]bool) {
 		}
 	}
 }
+
+func nodeAttr(n *html.Node, key string) (string, bool) {
+	for _, a := range n.Attr {
+		if a.Key == key {
+			return a.Val, true
+		}
+	}
+	return "", false
+}
+
+func hasClass(n *html.Node, cls string) bool {
+	val, ok := nodeAttr(n, "class")
+	if !ok {
+		return false
+	}
+	for _, f := range strings.Fields(val) {
+		if f == cls {
+			return true
+		}
+	}
+	return false
+}
+
+func countByClass(root *html.Node, cls string) int {
+	n := 0
+	var walk func(*html.Node)
+	walk = func(cur *html.Node) {
+		if cur.Type == html.ElementNode && hasClass(cur, cls) {
+			n++
+		}
+		for c := cur.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return n
+}
+
+func firstElementByClass(root *html.Node, cls string) *html.Node {
+	var found *html.Node
+	var walk func(*html.Node)
+	walk = func(cur *html.Node) {
+		if found != nil {
+			return
+		}
+		if cur.Type == html.ElementNode && hasClass(cur, cls) {
+			found = cur
+			return
+		}
+		for c := cur.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(root)
+	return found
+}
+
+// skeleton partial 承载 rows / cards / stage 三种形态及无障碍契约（role=status + aria-busy=true）。
+func TestSkeletonPartialVariants(t *testing.T) {
+	tmpl, err := template.New("skel").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/partials/skeleton.html")
+	if err != nil {
+		t.Fatalf("parse skeleton partial: %v", err)
+	}
+	render := func(data map[string]any) *html.Node {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := tmpl.ExecuteTemplate(&buf, "skeleton", data); err != nil {
+			t.Fatalf("execute skeleton(%v): %v", data, err)
+		}
+		return parseHTML(t, "skeleton", buf.String())
+	}
+
+	rowsDoc := render(map[string]any{"Variant": "rows", "Count": 4, "Compact": true, "Show": "loading", "Id": "s-rows"})
+	rowsRoot := firstElementByClass(rowsDoc, "skel")
+	if rowsRoot == nil {
+		t.Fatal("rows variant did not render .skel root")
+	}
+	if !hasClass(rowsRoot, "skel-rows") || !hasClass(rowsRoot, "skel-compact") {
+		t.Errorf("rows root classes missing skel-rows/skel-compact")
+	}
+	if role, _ := nodeAttr(rowsRoot, "role"); role != "status" {
+		t.Errorf("rows role = %q, want status", role)
+	}
+	if busy, _ := nodeAttr(rowsRoot, "aria-busy"); busy != "true" {
+		t.Errorf("rows aria-busy = %q, want true", busy)
+	}
+	if show, _ := nodeAttr(rowsRoot, "x-show"); show != "loading" {
+		t.Errorf("rows x-show = %q, want loading", show)
+	}
+	if id, _ := nodeAttr(rowsRoot, "id"); id != "s-rows" {
+		t.Errorf("rows id = %q, want s-rows", id)
+	}
+	if got := countByClass(rowsDoc, "skel-row"); got != 4 {
+		t.Errorf("rows count = %d, want 4", got)
+	}
+
+	cardsDoc := render(map[string]any{"Variant": "cards", "Count": 3, "Class": "skel-cards--stack"})
+	cardsRoot := firstElementByClass(cardsDoc, "skel")
+	if cardsRoot == nil || !hasClass(cardsRoot, "skel-cards") || !hasClass(cardsRoot, "skel-cards--stack") {
+		t.Fatal("cards variant did not render .skel-cards with extra class")
+	}
+	if got := countByClass(cardsDoc, "skel-card"); got != 3 {
+		t.Errorf("cards count = %d, want 3", got)
+	}
+
+	stageDoc := render(map[string]any{"Variant": "stage", "Show": "loading && !detail"})
+	stageRoot := firstElementByClass(stageDoc, "skel-stage")
+	if stageRoot == nil {
+		t.Fatal("stage variant did not render .skel-stage root")
+	}
+	for _, cls := range []string{"wb-head", "stage-panel", "tag-panel"} {
+		if firstElementByClass(stageRoot, cls) == nil {
+			t.Errorf("stage skeleton missing workbench counterpart .%s", cls)
+		}
+	}
+}
+
+// 异步列表/详情/配置/搜索页均挂有对应形态的骨架屏占位，而非回退到空态文案。
+func TestPagesRenderExpectedSkeletonVariants(t *testing.T) {
+	want := map[string][]string{
+		"file":        {"skel-rows"},
+		"file_detail": {"skel-rows", "skel-stage"},
+		"tag":         {"skel-rows"},
+		"review":      {"skel-rows"},
+		"config":      {"skel-rows", "skel-cards"},
+		"search":      {"skel-rows", "skel-cards"},
+	}
+	for page, classes := range want {
+		doc := parseHTML(t, page, renderPageContent(t, page))
+		for _, cls := range classes {
+			el := firstElementByClass(doc, cls)
+			if el == nil {
+				t.Errorf("%s: missing skeleton variant .%s", page, cls)
+				continue
+			}
+			if busy, _ := nodeAttr(el, "aria-busy"); busy != "true" {
+				t.Errorf("%s: .%s missing aria-busy=true", page, cls)
+			}
+		}
+	}
+}

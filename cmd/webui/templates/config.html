@@ -3,11 +3,11 @@
 
 <div x-data="configPage()" class="config-layout split-layout">
 
-<!-- ── 加载守卫：schema 读取完成前整页输入/保存禁用 ── -->
-<div class="flash flash-warning config-load-guard" x-show="!schemaLoaded" x-cloak>
-    <div><span x-text="schemaLoadError || '配置正在加载中…'"></span></div>
-    <div x-show="schemaLoadError">此时下面的输入值不能当作库里已保存的配置（读取还没完成，显示的可能只是内置默认值）；为避免用默认值覆盖真实配置，所有输入与保存已禁用。</div>
-    <button type="button" class="btn btn-default btn-sm" x-show="schemaLoadError" @click="loadSchema()">重新加载</button>
+<!-- ── 加载失败守卫：仅在 schema 拉取失败时提示，加载中由骨架屏占位 ── -->
+<div class="flash flash-warning config-load-guard" x-show="!schemaLoaded && schemaLoadError" x-cloak>
+    <div><span x-text="schemaLoadError"></span></div>
+    <div>此时下面的输入值不能当作库里已保存的配置（读取还没完成，显示的可能只是内置默认值）；为避免用默认值覆盖真实配置，所有输入与保存已禁用。</div>
+    <button type="button" class="btn btn-default btn-sm" @click="loadSchema()">重新加载</button>
 </div>
 
 <div class="config-rail">
@@ -16,7 +16,8 @@
     </div>
     <aside class="panel dir-sidebar">
         <div class="dir-section-title">配置目录</div>
-        <nav class="section-nav-list">
+        {{template "skeleton" (dict "Variant" "rows" "Count" 5 "Compact" true "Show" "!schemaLoaded && !schemaLoadError")}}
+        <nav class="section-nav-list" x-show="schemaLoaded">
             <template x-for="g in blocks" :key="'nav-' + g.id">
                 <a href="#" class="section-nav-item" :class="{active: activeNav === 'config-card-' + g.id}"
                    x-show="groupVisible(g)" @click.prevent="jumpTo('config-card-' + g.id)">
@@ -32,6 +33,7 @@
      title="拖动调节配置目录宽度，双击恢复默认"></div>
 
 <div class="config-content split-main">
+    {{template "skeleton" (dict "Variant" "cards" "Count" 3 "Class" "skel-cards--stack" "Show" "!schemaLoaded && !schemaLoadError")}}
     <!-- ── 按 schema 渲染的配置块卡片 ── -->
     <template x-for="g in blocks" :key="g.id">
         {{template "config_group"}}

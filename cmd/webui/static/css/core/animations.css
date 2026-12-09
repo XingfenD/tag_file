@@ -35,6 +35,11 @@
     to { opacity: 1; transform: translateY(0); }
   }
 
+  @keyframes skelShimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
+
   /* ── Staggered Card Reveal ── */
   .card {
     opacity: 0;
@@ -82,5 +87,6 @@
   .toast, .toast-leaving { animation: none; }
   .stage-media { opacity: 1; }
   .toast-progress { display: none; }
+  .skel-bar::after { display: none; }
   .theme-toggle-icon svg { transition: none; }
 }

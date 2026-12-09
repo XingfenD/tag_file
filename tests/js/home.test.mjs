@@ -28,6 +28,7 @@ test('home reads one stats request and renders every console number', async () =
   });
   await obj.init();
 
+  assert.equal(obj.loading, false);
   assert.deepEqual(calls, ['/api/stats']);
   assert.equal(obj.files, 8);
   assert.equal(obj.done, 2);
@@ -77,4 +78,28 @@ test('the scan shortcut expands the scan card before scrolling to it', () => {
 
   assert.deepEqual(dispatched, [['expand-section', 'home-scan']]);
   assert.deepEqual(structuredClone(scrolled), [{ behavior: 'smooth', block: 'start' }]);
+});
+
+test('home clears loading state even when stats fail and resets error on recovery', async () => {
+  let ok = false;
+  const { obj } = mountAlpine('pages/home/main.js', 'homePage', {
+    core: ['utils.js'],
+    stubs: {
+      API: {
+        get: async () => (ok ? { ok: true, stats: { files: 3 } } : { ok: false }),
+      },
+    },
+  });
+  assert.equal(obj.loading, true);
+
+  await obj.refreshStats();
+  assert.equal(obj.loading, false);
+  assert.equal(obj.files, '?');
+  assert.ok(obj.error);
+
+  ok = true;
+  await obj.refreshStats();
+  assert.equal(obj.loading, false);
+  assert.equal(obj.files, 3);
+  assert.equal(obj.error, '');
 });

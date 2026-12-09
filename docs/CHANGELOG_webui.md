@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.20] - 2026-12-09
+
+### Changed / 变更
+
+- Replaced fake `empty` loaders, `.loading-hint`, `.modal-loader`, and ad-hoc loading copy across all pages with a shared glass shimmer `skeleton` partial (`rows`, `cards`, `stage`) and inline stat placeholders, supporting light/dark themes, reduced motion, and reduced transparency.
+- 新增玻璃流光骨架屏原语 `skeleton`（`rows` / `cards` / `stage` 三种形态及首页统计行内占位），统一替代全站以 `empty`、`.loading-hint`、`.modal-loader` 与零散文案充当的加载态，适配浅深色主题与减少动效/透明降级。
+
 ## [6.16.19] - 2026-12-09
 
 ### Fixed / 修复

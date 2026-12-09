@@ -11,9 +11,9 @@
                     @click="catEditor.startAdd()">{{template "icon" (dict "Name" "plus")}}</button>
         </div>
         <div class="dir-section">
-            <ul id="side-category-list" class="dir-file-list">
-                <!-- 只在分类首次加载期间出现；切分类刷新走标签列表的 loading，不碰这条。 -->
-                <li class="loading-hint" x-show="catsLoading">加载中...</li>
+            <!-- 只在分类首次加载期间出现；切分类刷新走标签列表的 loading，不碰这条。 -->
+            {{template "skeleton" (dict "Variant" "rows" "Count" 5 "Compact" true "Show" "catsLoading")}}
+            <ul id="side-category-list" class="dir-file-list" x-show="!catsLoading">
                 <template x-for="c in sidebarItems()" :key="'c' + c.id">
                     <li class="side-category-item" tabindex="0"
                         :class="{active: category === String(c.id), 'is-editing': catEditor.editing === c.id}"
@@ -82,7 +82,7 @@
         </div>
 
         <div id="tag-list-wrap">
-            {{template "empty" (dict "Text" "加载中..." "Icon" "tag" "Show" "loading")}}
+            {{template "skeleton" (dict "Variant" "rows" "Count" 8 "Show" "loading")}}
             {{template "empty" (dict "TextExpr" "error" "Show" "!loading && error")}}
             {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Show" "!loading && !error && view === 'tree' && tree.length === 0")}}
             {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Show" "!loading && !error && view === 'flat' && flatItems.length === 0")}}

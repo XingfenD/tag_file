@@ -126,6 +126,7 @@ document.addEventListener('alpine:init', function() {
 
       /* ── schema 加载（整页加载守卫）── */
       loadSchema: async function() {
+        if (!this.schemaLoaded) this.schemaLoadError = '';
         var d = await API.get('/api/config/schema');
         if (d.net) API.onError(d.err || d);
         if (!d.ok) {

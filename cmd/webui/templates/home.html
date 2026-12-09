@@ -11,27 +11,27 @@
     <div id="home-overview" data-section>
         <div class="stats">
             <a class="panel stat-card" href="/files">
-                <div class="num"><span x-text="files">-</span></div>
+                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="files">-</span></div>
                 <div class="label">{{template "icon" (dict "Name" "file")}} 已索引文件</div>
             </a>
             <a class="panel stat-card" href="/review#ai-sug-card">
-                <div class="num"><span x-text="pending">-</span></div>
+                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="pending">-</span></div>
                 <div class="label">{{template "icon" (dict "Name" "clipboard-check")}} 待审建议</div>
             </a>
             <a class="panel stat-card" href="/review#ai-task-card">
-                <div class="num"><span x-text="running">-</span></div>
+                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="running">-</span></div>
                 <div class="label">{{template "icon" (dict "Name" "clipboard")}} 运行中任务</div>
             </a>
             <a class="panel stat-card" href="/tags">
-                <div class="num"><span x-text="categories">-</span></div>
+                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="categories">-</span></div>
                 <div class="label">{{template "icon" (dict "Name" "layers")}} 分类标签</div>
             </a>
             <a class="panel stat-card" href="/tags">
-                <div class="num"><span x-text="tags">-</span></div>
+                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="tags">-</span></div>
                 <div class="label">{{template "icon" (dict "Name" "tag")}} 标签总数</div>
             </a>
             <a class="panel stat-card" href="/config">
-                <div class="num"><span x-text="configs">-</span></div>
+                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="configs">-</span></div>
                 <div class="label">{{template "icon" (dict "Name" "settings")}} 配置项</div>
             </a>
         </div>
@@ -40,8 +40,9 @@
             <div class="flex-between">
                 <span class="label">打标完成度</span>
                 <span class="stat-readout">
-                    <span class="text-muted fs-sm"><span x-text="done">-</span> / <span x-text="files">-</span></span>
-                    <span class="stat-pct" x-text="completionPct() + '%'"></span>
+                    <span class="skel-bar skel-stat-inline" x-show="loading" aria-hidden="true"></span>
+                    <span class="text-muted fs-sm" x-show="!loading"><span x-text="done">-</span> / <span x-text="files">-</span></span>
+                    <span class="stat-pct" x-show="!loading" x-text="completionPct() + '%'"></span>
                 </span>
             </div>
             <div class="stats-progress"><span :style="'width:' + completionPct() + '%'"></span></div>

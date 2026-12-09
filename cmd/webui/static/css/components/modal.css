@@ -54,7 +54,6 @@
     display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 20px;
     padding-top: 16px; border-top: 1px solid var(--border);
   }
-  .modal-loader { text-align: center; padding: 40px 0; font-size: var(--text-lg); color: var(--ink-muted); }
   .modal-form .form-group { margin-bottom: 14px; }
   .modal-form .form-group label { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--ink-light); margin-bottom: 4px; }
   .modal-form .form-group input,

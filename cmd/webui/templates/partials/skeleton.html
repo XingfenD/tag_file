@@ -1,0 +1,83 @@
+{{define "skeleton"}}
+{{/* 用法：{{template "skeleton" (dict "Variant" "rows" "Count" 8 "Show" "loading")}}
+    参数：Variant=rows（默认，列表/树/表格/侧栏）| cards（网格/分组卡）| stage（详情工作台首屏）；
+    Count=rows/cards 条数（默认 rows=5、cards=6）；Compact=rows 紧凑档；
+    Show=根节点 x-show 表达式；Id=可选 id；Class=附加类名。 */}}
+{{- $variant := or .Variant "rows" -}}
+{{- if eq $variant "stage" -}}
+<div{{with .Id}} id="{{.}}"{{end}} class="skel skel-stage wb split-main{{with .Class}} {{.}}{{end}}" role="status" aria-busy="true" aria-label="加载中"{{with .Show}} x-show="{{.}}"{{end}}>
+    <div class="card card-slim wb-head">
+        <div class="wb-head-row">
+            <div class="wb-identity">
+                <span class="skel-bar skel-stage-title"></span>
+                <span class="skel-bar skel-stage-path"></span>
+            </div>
+            <div class="toolbar wb-actions">
+                <span class="skel-bar skel-stage-btn"></span>
+                <span class="skel-bar skel-stage-btn skel-stage-btn-lg"></span>
+            </div>
+        </div>
+    </div>
+    <div class="wb-body">
+        <div class="panel stage-panel">
+            <div class="stage-view skel-stage-view">
+                <span class="skel-bar skel-stage-canvas"></span>
+            </div>
+            <div class="stage-foot">
+                <span class="skel-bar skel-stage-foot-bar"></span>
+                <span class="skel-bar skel-stage-foot-meta"></span>
+            </div>
+        </div>
+        <div class="panel tag-panel">
+            <div class="tag-panel-head">
+                <span class="skel-bar skel-stage-aside-title"></span>
+            </div>
+            <div class="skel-stage-aside-body">
+                <div class="skel-stage-tabs">
+                    <span class="skel-bar skel-stage-tab"></span>
+                    <span class="skel-bar skel-stage-tab"></span>
+                </div>
+                <span class="skel-bar skel-stage-input"></span>
+                <div class="skel-rows skel-compact">
+                    {{- range 5}}
+                    <div class="skel-row">
+                        <span class="skel-bar skel-main"></span>
+                        <span class="skel-bar skel-tail"></span>
+                    </div>
+                    {{- end}}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{{- else if eq $variant "cards" -}}
+{{- $n := or .Count 6 -}}
+<div{{with .Id}} id="{{.}}"{{end}} class="skel skel-cards{{with .Class}} {{.}}{{end}}" role="status" aria-busy="true" aria-label="加载中"{{with .Show}} x-show="{{.}}"{{end}}>
+    {{- range $n}}
+    <div class="skel-card">
+        <div class="skel-card-head">
+            <span class="skel-bar skel-thumb"></span>
+            <span class="skel-bar skel-card-title"></span>
+        </div>
+        <span class="skel-bar skel-card-line"></span>
+        <span class="skel-bar skel-card-line skel-card-line-short"></span>
+        <div class="skel-card-tags">
+            <span class="skel-bar skel-pill"></span>
+            <span class="skel-bar skel-pill"></span>
+        </div>
+    </div>
+    {{- end}}
+</div>
+{{- else -}}
+{{- $n := or .Count 5 -}}
+<div{{with .Id}} id="{{.}}"{{end}} class="skel skel-rows{{if .Compact}} skel-compact{{end}}{{with .Class}} {{.}}{{end}}" role="status" aria-busy="true" aria-label="加载中"{{with .Show}} x-show="{{.}}"{{end}}>
+    {{- range $n}}
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    {{- end}}
+</div>
+{{- end -}}
+{{end}}

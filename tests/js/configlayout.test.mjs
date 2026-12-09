@@ -156,3 +156,26 @@ test('buildField derives widgets from container, rules and value_type', () => {
     rules: [{ kind: 'oneof', role: 'validate', params: { options: '[{"value":"a","label":"A"}]' } }],
   }).widget, 'select');
 });
+
+test('loadSchema clears stale load error while retrying an unloaded schema', async () => {
+  let resolveReq;
+  const { obj } = mountAlpine('pages/config/main.js', 'configPage', {
+    stubs: {
+      API: {
+        get: () => new Promise((r) => { resolveReq = r; }),
+        onError: () => {},
+      },
+    },
+  });
+  obj.schemaLoaded = false;
+  obj.schemaLoadError = 'previous error';
+  obj.$nextTick = () => {};
+
+  const pending = obj.loadSchema();
+  assert.equal(obj.schemaLoadError, '');
+
+  resolveReq({ ok: true, blocks: [] });
+  await pending;
+  assert.equal(obj.schemaLoaded, true);
+  assert.equal(obj.schemaLoadError, '');
+});

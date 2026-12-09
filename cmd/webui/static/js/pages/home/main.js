@@ -12,6 +12,7 @@ document.addEventListener('alpine:init', function() {
       configs: '-',
       pending: '-',
       running: '-',
+      loading: true,
       error: '',
 
       scanDir: '',
@@ -29,6 +30,7 @@ document.addEventListener('alpine:init', function() {
         var data = await API.get('/api/stats');
         if (!data || !data.ok || !data.stats) {
           this.fail();
+          this.loading = false;
           return;
         }
         var s = data.stats;
@@ -39,6 +41,8 @@ document.addEventListener('alpine:init', function() {
         this.configs = s.configs || 0;
         this.pending = s.pending_suggestions || 0;
         this.running = s.running_tasks || 0;
+        this.error = '';
+        this.loading = false;
       },
 
       fail: function() {
