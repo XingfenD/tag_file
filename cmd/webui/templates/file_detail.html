@@ -142,22 +142,13 @@
                                                 </span>
                                             </template>
                                             <template x-if="groupEditor.editing === g.id">
-                                                <input type="text" class="tab-inline-input" x-init="$el.focus(); $el.select()"
-                                                       x-model="groupEditor.draft" aria-label="标签组名称"
-                                                       @click.stop @dblclick.stop
-                                                       @keydown.enter.prevent="groupEditor.commitRename(g)"
-                                                       @keydown.escape.stop.prevent="groupEditor.cancelRename()"
-                                                       @blur="groupEditor.commitRename(g)">
+                                                {{template "inlineRowInput" (dict "Model" "groupEditor.draft" "OnEnter" "groupEditor.commitRename(g)" "OnEscape" "groupEditor.cancelRename()" "OnBlur" "groupEditor.commitRename(g)" "AriaLabel" "标签组名称" "Select" true)}}
                                             </template>
                                         </div>
                                     </template>
                                     <template x-if="groupEditor.adding">
                                         <div class="tab is-editing">
-                                            <input type="text" class="tab-inline-input" x-init="$el.focus()"
-                                                   x-model="groupEditor.newName" placeholder="新标签组..." aria-label="新标签组名称"
-                                                   @keydown.enter.prevent="groupEditor.commitAdd()"
-                                                   @keydown.escape.stop.prevent="groupEditor.cancelAdd()"
-                                                   @blur="groupEditor.commitAdd()">
+                                            {{template "inlineRowInput" (dict "Model" "groupEditor.newName" "OnEnter" "groupEditor.commitAdd()" "OnEscape" "groupEditor.cancelAdd()" "OnBlur" "groupEditor.commitAdd()" "AriaLabel" "新标签组名称" "Placeholder" "新标签组...")}}
                                         </div>
                                     </template>
                                     <button type="button" class="tab-add" x-show="!groupEditor.adding" title="添加标签组" aria-label="添加标签组"

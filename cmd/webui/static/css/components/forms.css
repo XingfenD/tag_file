@@ -14,7 +14,8 @@
     letter-spacing: 0.4px; text-transform: uppercase;
   }
 
-  input, .select-menu-trigger {
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.input-inline)),
+  .select-menu-trigger {
     padding: 6px 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -29,13 +30,14 @@
     transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
   }
 
-  input:focus, .select-menu-trigger:focus {
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.input-inline)):focus,
+  .select-menu-trigger:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-glow);
     background-color: var(--glass-bg-strong);
   }
 
-  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.input-inline)),
   .select-menu-trigger {
     min-height: var(--ctrl-h);
   }
@@ -133,9 +135,8 @@
   .sort-select .select-menu-trigger:focus { border-color: var(--accent); color: var(--ink); }
 
   /* ── Checkbox 全局单源 ──
-     通用 input 样式（padding 7×10、glass 背景、blur）不适用于复选框：
-     统一为 16px 方形，去掉内边距与背景模糊。勾选态自绘（appearance:none +
-     mask 勾），勾的缩放过渡挂在 ::after 上，随 :checked 触发。 */
+     底座选择器已排除 checkbox：这里自绘 16px 方形，勾选态用 mask 勾，
+     缩放过渡挂在 ::after 上，随 :checked 触发。 */
   input[type="checkbox"] {
     appearance: none; -webkit-appearance: none;
     position: relative;
@@ -178,24 +179,25 @@
     border-color: var(--accent);
   }
 
-  /* Inline Edit — always an <input>, readonly=text, click=edit */
-  .inline-edit-input {
-    width: 100%; padding: 0; margin: 0;
-    border: none; border-bottom: 1px solid transparent;
-    background: transparent;
-    font: inherit; font-size: inherit; color: inherit;
-    outline: none; box-shadow: none;
-    cursor: pointer;
+  /* ── 行内可编辑原语（.input-inline）──
+     点击即改的单元格（inlineEditCell）与原位新建/改名的输入框（inlineRowInput）共用。
+     常态 [readonly] 隐形、悬停给浅框提示可点；去 readonly 即编辑态。
+     两态同内边距同行高，文字不随状态跳动；高度不参与 --ctrl-h 契约。 */
+  .input-inline {
+    width: 100%; padding: 2px 7px; line-height: 1.35;
+    border: 1px solid var(--accent); border-radius: var(--radius-sm);
+    background: var(--glass-bg-strong); color: var(--ink);
+    font-family: var(--font-sans); font-size: var(--text-sm);
+    outline: none;
+    transition: border-color var(--transition-fast), background-color var(--transition-fast),
+                box-shadow var(--transition-fast);
   }
-  .inline-edit-input.editing {
-    cursor: text;
-    border-bottom: 1px dashed var(--border);
+  .input-inline:focus { box-shadow: 0 0 0 2px var(--accent-glow); }
+  .input-inline[readonly] {
+    border-color: transparent; background: transparent;
+    cursor: pointer; box-shadow: none;
   }
-  .inline-edit-input.editing:focus {
-    border-bottom-color: var(--accent);
-    border-bottom-style: solid;
-    box-shadow: none;
-  }
+  .input-inline[readonly]:hover { border-color: var(--border); background: var(--glass-bg); }
 
 
   /* 弹窗只读字段限定在 .modal-form 内，避免影响行内编辑的 readonly input。 */

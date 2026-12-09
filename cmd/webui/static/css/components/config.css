@@ -158,15 +158,7 @@
     flex-shrink: 0;
   }
   .config-filter { flex: none; }
-  .config-filter input {
-    width: 100%;
-    padding: 8px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--glass-bg);
-    color: var(--ink);
-    font-size: var(--text-md);
-  }
+  .config-filter input { width: 100%; }
   /* 未保存点：与非法计数徽章并排，保存后随 refreshed 字段消失。 */
   .nav-dirty {
     width: 7px; height: 7px; flex: none;

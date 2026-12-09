@@ -144,14 +144,7 @@
   .tab .tab-edit:hover, .tab .tab-edit:focus-visible { opacity: 1; color: var(--accent); background: var(--accent-bg); outline: none; }
   .tab .tab-close:hover, .tab .tab-close:focus-visible { opacity: 1; color: var(--danger); background: var(--danger-bg); outline: none; }
 
-  .tab-inline-input {
-    padding: 2px 6px;
-    font-family: var(--font-sans); font-size: var(--text-sm); line-height: 1.35;
-    border: 1px solid var(--accent); border-radius: var(--radius-sm);
-    background: var(--surface); color: var(--ink); outline: none;
-    box-shadow: 0 0 0 2px var(--accent-glow);
-  }
-  .tab .tab-inline-input { width: 108px; }
+  .tab .input-inline { width: 108px; }
 
   /* ── Segmented Control ── */
   .segmented {

@@ -7,10 +7,25 @@
 <span x-data="inlineEdit({ value: () => ({{.Value}}), onSave: {{.OnSave}} })"
       @click.outside="editing && save()">
     {{if .Wrap}}<span class="inline-edit-display" x-show="!editing" x-text="display" @click="enter"></span>{{end}}
-    <input x-ref="input" x-model="value" class="inline-edit-input" :class="{editing: editing}"
+    <input x-ref="input" x-model="value" class="input-inline"
            {{with .Placeholder}}placeholder="{{.}}"{{end}}
            {{if .Wrap}}x-show="editing"
            {{end}}readonly="readonly" :readonly="!editing" @click="enter"
            @blur="editing && save()" @keydown="onKeydown">
 </span>
+{{end}}
+
+{{define "inlineRowInput"}}
+{{/* 用法：{{template "inlineRowInput" (dict "Model" "catEditor.draft" "OnEnter" "catEditor.commitRename(c)" "OnEscape" "catEditor.cancelRename()" "OnBlur" "catEditor.commitRename(c)" "AriaLabel" "分类名称" "Select" true)}}
+    行内新建/改名的输入框（页签、分类侧栏）：x-if 条件挂载即聚焦，Enter/失焦提交，Esc 取消。
+    Model=双向绑定表达式；OnEnter/OnEscape/OnBlur=事件表达式；
+    Select=true 时聚焦并全选（改名），否则只聚焦（新建）；
+    Class=可选附加类，只承载宽度等布局；Placeholder=可选。 */}}
+<input type="text" class="input-inline{{with .Class}} {{.}}{{end}}"{{with .Placeholder}} placeholder="{{.}}"{{end}} aria-label="{{.AriaLabel}}"
+       x-init="$el.focus();{{if .Select}} $el.select();{{end}}"
+       x-model="{{.Model}}"
+       @click.stop @dblclick.stop
+       @keydown.enter.prevent="{{.OnEnter}}"
+       @keydown.escape.stop.prevent="{{.OnEscape}}"
+       @blur="{{.OnBlur}}">
 {{end}}

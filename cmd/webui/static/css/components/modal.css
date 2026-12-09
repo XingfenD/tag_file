@@ -65,13 +65,12 @@
   .cmd-palette-input {
     width: 100%;
     padding: 10px 12px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius);
     border: 1px solid var(--border);
     background: var(--glass-bg-strong);
     color: var(--ink);
     font-size: var(--text-md);
   }
-  .cmd-palette-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .cmd-palette-list { margin-top: 10px; max-height: 320px; overflow-y: auto; }
   .cmd-palette-item {
     display: flex; align-items: baseline; justify-content: space-between; gap: 12px;

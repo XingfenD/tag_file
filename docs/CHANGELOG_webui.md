@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.16] - 2026-12-09
+
+### Changed / 变更
+
+- The exposed-input base is now a zero-specificity `:where(...)` that excludes `.input-inline`, so classed inputs are no longer overridden by the 34px floor or the base focus ring. Every inline editor (table cells, group tabs, category sidebar) collapses onto one `.input-inline` primitive — invisible while readonly, accent-framed while editing — and the four hand-written row inputs move into a new `inlineRowInput` partial; the config filter and command-palette inputs stop re-declaring the base box.
+- 直接暴露的输入框底座收进零特指度的 `:where(...)` 并排除 `.input-inline`，带类名的输入框不再被 34px 下限与底座焦点环反盖；所有行内编辑（表格单元格、标签组页签、分类侧栏）收敛到唯一原语 `.input-inline`（常态 readonly 隐形、编辑态主色描边），四处手写行内输入框收进新 partial `inlineRowInput`；配置页筛选框与命令面板输入框不再重复声明底座盒模型。
+
 ## [6.16.15] - 2026-12-09
 
 ### Changed / 变更

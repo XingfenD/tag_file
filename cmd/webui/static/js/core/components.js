@@ -126,7 +126,7 @@ document.addEventListener('alpine:init', function() {
   /* ── Inline Edit ──
      用法见 templates/partials/inline_edit.html（inlineEditCell partial，四处行内编辑单元格单源）。
      裸写骨架：<span x-data="inlineEdit({ value: () => t.name, onSave: (v) => rename(v) })">
-       <input x-ref="input" x-model="value" class="inline-edit-input" :class="{editing: editing}"
+       <input x-ref="input" x-model="value" class="input-inline"
               readonly="readonly" :readonly="!editing"
               @click="enter" @blur="editing && save()"
               @click.outside="editing && save()" @keydown="onKeydown">
