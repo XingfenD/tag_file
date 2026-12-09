@@ -45,15 +45,6 @@ document.addEventListener('alpine:init', function() {
         return null;
       },
 
-      currentCategory: function() {
-        if (!this.category) return null;
-        return this.categoryByID(Number(this.category));
-      },
-
-      catCount: function(cid) {
-        return (this.sideCounts || {})[cid] || 0;
-      },
-
       catName: function(cid) {
         var cat = this.categoryByID(cid);
         return cat ? cat.name : '';
@@ -304,17 +295,6 @@ document.addEventListener('alpine:init', function() {
         /* 底部新建标签表单只校验非空，留着旧 id 会 POST 已删除的分类。 */
         if (String(this.addCategoryID) === String(id)) this.addCategoryID = '';
         this.refresh();
-      },
-
-      saveCategoryDesc: async function(value) {
-        var cat = this.currentCategory();
-        if (!cat) return;
-        var next = String(value == null ? '' : value).trim();
-        /* name 必带：服务端用它拼成功文案；description 空串也要发，才能清空。 */
-        var resp = await API.put('/api/categories/' + cat.id, { name: cat.name, description: next });
-        reportResultOrThrow(resp, '描述已更新', '更新失败');
-        cat.desc = next;
-        await this.reloadCategories();
       },
 
       /* 扁平视图的 q 一定回平铺、树视图无 q 回树，响应视图可在请求前定死。 */

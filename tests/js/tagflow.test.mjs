@@ -100,7 +100,7 @@ test('the edit modal sends the parent tag name, not its full path', () => {
   assert.equal(obj.parentOf({ path: 'C', name: 'C' }), '');
 });
 
-/* ── 分类侧栏：行内改名 / 新建 / 删除 / 详情卡描述 ── */
+/* ── 分类侧栏：行内改名 / 新建 / 删除 ── */
 
 function loadCategoryPage(extra = {}) {
   const { obj } = loadTagPage(extra);
@@ -178,26 +178,4 @@ test('removing a category drops the filter and the pending add-form category', a
   assert.equal(obj.editingCatID, null);
   assert.equal(obj.categories.length, 1);
   assert.equal(refreshes, 1);
-});
-
-test('the category description save throws on failure and reloads without refreshing the list', async () => {
-  const puts = [];
-  let ok = false, refreshes = 0;
-  const obj = loadCategoryPage({
-    API: {
-      put: async (url, body) => { puts.push({ url, body }); return { ok }; },
-      get: async () => ({ ok: true, items: [{ id: 1, name: 'A', desc: '新描述' }] }),
-    },
-  });
-  obj.refresh = () => { refreshes++; };
-  obj.categories = [{ id: 1, name: 'A', desc: '' }];
-  obj.category = '1';
-
-  await assert.rejects(() => obj.saveCategoryDesc('x'));
-
-  ok = true;
-  await obj.saveCategoryDesc('  新描述  ');
-  assert.deepEqual(JSON.parse(JSON.stringify(puts[1].body)), { name: 'A', description: '新描述' });
-  assert.equal(obj.categories[0].desc, '新描述');
-  assert.equal(refreshes, 0);
 });

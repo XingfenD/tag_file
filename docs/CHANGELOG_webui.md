@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.18] - 2026-12-09
+
+### Removed / 移除
+
+- The selected-category detail card is dropped; category management stays in the tag page sidebar (inline rename, delete, add).
+- 移除「当前选中分类」详情卡，分类管理只保留在标签页侧栏（内联改名、删除、新建）。
+
 ## [6.16.17] - 2026-12-09
 
 ### Fixed / 修复

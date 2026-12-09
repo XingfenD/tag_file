@@ -75,23 +75,6 @@
             {{template "searchForm" (dict "FormId" "tag-search-form" "Placeholder" "搜索标签..." "ClearExpr" "query" "ClearId" "clear-search-btn")}}
         </div>
 
-        <div class="card-section cat-detail" x-show="category !== '' && currentCategory()">
-            <div class="cat-detail-head">
-                <h4 class="cat-detail-title">
-                    {{template "icon" (dict "Name" "folder" "Class" "folder-icon")}}
-                    <span x-text="currentCategory() ? currentCategory().name : ''"></span>
-                </h4>
-                <span class="cat-detail-meta">
-                    <span class="cat-count" x-text="catCount(category)"></span>
-                    <span class="text-muted" x-text="'#' + (currentCategory() ? currentCategory().id : '')"></span>
-                </span>
-            </div>
-            <div class="cat-detail-row">
-                <span class="cat-detail-label">描述</span>
-                {{template "inlineEditCell" (dict "Value" "currentCategory() ? (currentCategory().desc || '') : ''" "OnSave" "(v) => saveCategoryDesc(v)" "Placeholder" "添加描述")}}
-            </div>
-        </div>
-
         <!-- Drop zones (fixed above the scrolling list) -->
         <div class="drop-zone-row" x-show="!loading && !error && view === 'tree'">
             <div id="drag-root-zone" class="drop-zone">

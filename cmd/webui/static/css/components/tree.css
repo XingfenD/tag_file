@@ -335,14 +335,4 @@
   .side-cat-add:hover, .side-cat-add:focus-visible {
     color: var(--accent); background: var(--accent-bg); outline: none;
   }
-
-  /* 内容区的当前分类详情卡 */
-  .cat-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .cat-detail-title {
-    display: flex; align-items: center; gap: 6px; margin: 0;
-    font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 500; color: var(--ink);
-  }
-  .cat-detail-meta { display: inline-flex; align-items: center; gap: 8px; }
-  .cat-detail-row { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
-  .cat-detail-label { flex-shrink: 0; font-size: var(--text-2xs); color: var(--ink-muted); }
 }
