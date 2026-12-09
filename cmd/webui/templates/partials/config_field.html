@@ -2,8 +2,7 @@
 <div class="config-field" :class="{'config-field-invalid': fieldInvalid(f)}" x-show="fieldVisible(f, g)">
     <div class="config-field-label">
         <span x-text="f.label"></span>
-        <span class="badge config-field-req" :class="f.required ? 'badge-red' : 'badge-optional'"
-              x-text="f.required ? '必填' : '选填'"></span>
+        <span class="badge config-field-req badge-red" x-show="f.required" x-cloak>必填</span>
         <template x-if="f.description">
             <span class="info-tip" x-data="infoTip" tabindex="0"
                   @pointerenter="enter($event)" @pointerleave="leave($event)"
@@ -18,15 +17,27 @@
     <div class="config-field-control">
         {{/* 控件由 f.widget 单一分派（password/select/number/rows/input），由前端按 schema 语义推导。 */}}
         <template x-if="f.widget === 'input'">
-            <input type="text" x-model="f.value" :disabled="!schemaLoaded" @input="touch(f)">
+            <div class="config-field-inputwrap">
+                <input type="text" x-model="f.value" :disabled="!schemaLoaded" @input="touch(f)">
+                <span class="config-field-unit" x-show="f.unit" x-cloak x-text="f.unit"></span>
+            </div>
         </template>
         <template x-if="f.widget === 'password'">
-            <input type="password" x-model="f.value" :disabled="!schemaLoaded"
-                   :placeholder="f.has_value ? secretHint(f) : ''" @input="touch(f)">
+            <div class="config-field-inputwrap" x-data="{ reveal: false }">
+                <input :type="reveal ? 'text' : 'password'" x-model="f.value" :disabled="!schemaLoaded"
+                       :placeholder="f.has_value ? secretHint(f) : ''" @input="touch(f)">
+                <button type="button" class="config-eye" :aria-label="reveal ? '隐藏密钥' : '显示密钥'"
+                        :disabled="!schemaLoaded" @click="reveal = !reveal">
+                    <svg class="icon" aria-hidden="true"><use :href="reveal ? '#i-eye-off' : '#i-eye'"/></svg>
+                </button>
+            </div>
         </template>
         <template x-if="f.widget === 'number'">
             <!-- 不设 min/max/step：浏览器步进网格会误杀合法存量值，边界交给 JS 判定，服务端兜底 -->
-            <input type="number" x-model="f.value" :disabled="!schemaLoaded" @input="touch(f)">
+            <div class="config-field-inputwrap">
+                <input type="number" x-model="f.value" :disabled="!schemaLoaded" @input="touch(f)">
+                <span class="config-field-unit" x-show="f.unit" x-cloak x-text="f.unit"></span>
+            </div>
         </template>
         <template x-if="f.widget === 'select'">
             {{template "selectMenuField" (dict "DataExpr" "options: () => f.options, value: () => f.value, onChange: v => f.value = v" "OnChange" "touch(f)" "DisabledBind" "!schemaLoaded" "KeyExpr" "f.key + '_' + o.value")}}

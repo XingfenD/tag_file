@@ -111,6 +111,35 @@
     padding-top: 6px; flex-wrap: wrap;
   }
   .config-field-req { flex-shrink: 0; }
+  /* 单位后缀与眼睛按钮：控件本体保持 100% 宽，附加物贴右侧不挤压输入区。 */
+  .config-field-inputwrap { display: flex; align-items: center; gap: 6px; }
+  .config-field-inputwrap > input { flex: 1; min-width: 0; }
+  .config-field-unit { color: var(--ink-muted); font-size: var(--text-sm); white-space: nowrap; }
+  .config-eye {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; flex: none;
+    border: none; background: transparent; cursor: pointer;
+    color: var(--ink-muted);
+    border-radius: var(--radius-xs);
+    transition: color var(--transition-fast), background var(--transition-fast);
+  }
+  .config-eye:hover { color: var(--ink); background: var(--surface); }
+  .config-eye:disabled { opacity: 0.45; cursor: default; }
+
+  /* 未保存提示条：贴在滚动区底部，脏了就出现、保存完自动退场。 */
+  .config-dirty-bar {
+    position: sticky; bottom: 12px; z-index: var(--z-sticky);
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 14px; padding: 10px 14px;
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--glass-shadow);
+    font-size: var(--text-sm);
+  }
+  .config-dirty-text { margin-left: auto; }
   .config-field-control input[type="text"],
   .config-field-control input[type="password"],
   .config-field-control input[type="number"],

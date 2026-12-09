@@ -38,6 +38,12 @@
     <template x-for="g in blocks" :key="g.id">
         {{template "config_group"}}
     </template>
+
+    <div class="config-dirty-bar" x-show="anyDirty()" x-cloak>
+        <span class="config-dirty-text" x-text="dirtyCount() + ' 个字段有未保存的修改'"></span>
+        <button type="button" class="btn btn-primary btn-sm" :disabled="savingAll" @click="saveAllDirty()"
+                x-text="savingAll ? '保存中...' : '全部保存'"></button>
+    </div>
 </div>
 
 </div>

@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.29] - 2026-12-09
+
+### Changed / 变更
+
+- Config fields now badge only required items (the grey 选填 badge and its style are gone), render the schema `unit` next to text/number inputs, and give secret fields a password reveal toggle; unsaved state is compared by saved payload (touching a field with an unchanged value, or reverting it, is not dirty), a sticky bottom bar counts truly dirty fields and offers serial save-all (`saveAllDirty`) over the previously scattered dirty dots and beforeunload guard.
+- 配置页字段仅标注红色「必填」徽章（灰「选填」徽章与其样式删除）；text/number 控件按 schema 渲染 `unit` 单位后缀；密钥框新增显隐眼睛切换；未保存判定改为按保存形态比对内容（碰过没改、改回原值都不算脏，secret 非空输入才算改动），底部悬浮提示条统计真实脏字段数并提供串行「全部保存」，替代此前只有目录脏点与 beforeunload 拦截的分散信号。
+
 ## [6.16.28] - 2026-12-09
 
 ### Changed / 变更

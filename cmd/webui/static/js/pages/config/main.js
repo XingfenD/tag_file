@@ -58,6 +58,7 @@ document.addEventListener('alpine:init', function() {
       schemaLoaded: false,
       schemaLoadError: '',
       blocks: [],
+      savingAll: false,
       activeNav: '',
       disconnectNav: null,
       filter: '',
@@ -75,11 +76,34 @@ document.addEventListener('alpine:init', function() {
 
       /* ── 未保存变更 ── */
       groupDirty: function(g) {
-        return !!(g && g.input_boxes && g.input_boxes.some(function(f) { return f.touched; }));
+        return !!(g && g.input_boxes && g.input_boxes.some(this.fieldDirty, this));
       },
 
       anyDirty: function() {
         return this.blocks.some(function(g) { return this.groupDirty(g); }, this);
+      },
+
+      dirtyCount: function() {
+        var n = 0;
+        this.blocks.forEach(function(g) {
+          (g.input_boxes || []).forEach(function(f) { if (this.fieldDirty(f)) n++; }, this);
+        }, this);
+        return n;
+      },
+
+      /* 串行逐组保存：saveGroup 各自带 saving 态与 toast，并发跑会互相盖写反馈。 */
+      saveAllDirty: async function() {
+        if (this.savingAll) return;
+        var groups = this.blocks.filter(this.groupDirty, this);
+        if (groups.length === 0) return;
+        this.savingAll = true;
+        try {
+          for (var i = 0; i < groups.length; i++) {
+            await this.saveGroup(groups[i]);
+          }
+        } finally {
+          this.savingAll = false;
+        }
       },
 
       /* ── 配置项过滤：分组标题/字段名/描述命中即保留整组 ── */
@@ -215,7 +239,21 @@ document.addEventListener('alpine:init', function() {
         } else if (field.value_type === 'Int') {
           field.value = this.storedToDisplay(field.value, field.shift);
         }
+        /* 脏判定的基线：与保存形态同一管线归一，secret 基线恒空（非空输入即改动）。 */
+        field.savedPayload = this.isSecret(field) ? '' : this.fieldPayload(field);
         return field;
+      },
+
+      /* 字段的保存形态串：saveGroup 载荷与 fieldDirty 比对共用。 */
+      fieldPayload: function(f) {
+        if (f.container !== 'Single') return this.containerPayload(f);
+        var wire = this.wireValue(f);
+        return wire === null ? String(f.value == null ? '' : f.value) : wire;
+      },
+
+      fieldDirty: function(f) {
+        if (this.isSecret(f)) return String(f.value || '') !== '';
+        return this.fieldPayload(f) !== f.savedPayload;
       },
 
       widgetOf: function(f) {
@@ -412,14 +450,12 @@ document.addEventListener('alpine:init', function() {
         for (var i = 0; i < g.input_boxes.length; i++) {
           var f = g.input_boxes[i];
           if (f.container !== 'Single') {
-            payload[f.key] = this.containerPayload(f);
+            payload[f.key] = this.fieldPayload(f);
           } else if (this.isSecret(f)) {
             // secret（behavior 指令）：空值不提交该键，服务端视为「保持不变」
             if (f.value != null && f.value !== '') payload[f.key] = f.value;
           } else {
-            var wire = this.wireValue(f);
-            // 非数字的 Int 必须原样送达服务端判为 invalid，不能被静默丢成「缺少字段」。
-            payload[f.key] = wire === null ? String(f.value == null ? '' : f.value) : wire;
+            payload[f.key] = this.fieldPayload(f);
           }
         }
         g.saving = true;

@@ -179,3 +179,56 @@ test('loadSchema clears stale load error while retrying an unloaded schema', asy
   assert.equal(obj.schemaLoaded, true);
   assert.equal(obj.schemaLoadError, '');
 });
+
+// 全部保存：只串行保存脏组，脏字段计数按字段粒度统计。
+test('saveAllDirty saves dirty groups in order and counts dirty fields', async () => {
+  const obj = mount();
+  const box = (key, value, extra = {}) => obj.buildField({
+    key, label: key, value_type: 'String', container: 'Single',
+    default: value, unit: '', show_if: null, rules: [], value, has_value: true, ...extra,
+  });
+  obj.blocks = [
+    { id: 'a', input_boxes: [box('k1', 'v1')] },
+    { id: 'b', input_boxes: [box('k2', 'v2')] },
+    { id: 'c', input_boxes: [box('k3', 'v3'), box('k4', 'v4')] },
+  ];
+  obj.blocks[1].input_boxes[0].value = 'changed';
+  obj.blocks[2].input_boxes[0].value = 'changed';
+  obj.blocks[2].input_boxes[1].value = 'changed';
+  const saved = [];
+  obj.saveGroup = (g) => { saved.push(g.id); return Promise.resolve(); };
+
+  assert.equal(obj.dirtyCount(), 3);
+  await obj.saveAllDirty();
+  assert.deepEqual(saved, ['b', 'c']);
+
+  saved.length = 0;
+  obj.blocks.forEach((g) => g.input_boxes.forEach((f) => { f.value = f.savedPayload; }));
+  assert.equal(obj.dirtyCount(), 0);
+  await obj.saveAllDirty();
+  assert.deepEqual(saved, []);
+});
+
+// 脏判定按保存形态比对：碰过但值没变不算脏，改回原值即脱脏，secret 非空输入才算改动。
+test('fieldDirty compares saved payload instead of touch flags', () => {
+  const obj = mount();
+  const num = obj.buildField({
+    key: 'n', label: 'n', value_type: 'Int', container: 'Single',
+    default: '10', unit: '', show_if: null, rules: [], value: '10', has_value: true,
+  });
+  assert.equal(obj.fieldDirty(num), false);
+  obj.touch(num);
+  assert.equal(obj.fieldDirty(num), false, 'touched but unchanged is not dirty');
+  num.value = '11';
+  assert.equal(obj.fieldDirty(num), true);
+  num.value = '10';
+  assert.equal(obj.fieldDirty(num), false, 'reverting to the saved value clears dirty');
+
+  const secret = obj.buildField({
+    key: 's', label: 's', value_type: 'String', container: 'Single',
+    default: '', unit: '', show_if: null, rules: [{ kind: 'secret', params: {} }], value: '', has_value: true,
+  });
+  assert.equal(obj.fieldDirty(secret), false);
+  secret.value = 'sk-new';
+  assert.equal(obj.fieldDirty(secret), true, 'typing a new secret is dirty');
+});
