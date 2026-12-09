@@ -11,6 +11,7 @@ import (
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
+	"github.com/XingfenD/tag_file/pkg/imgthumb"
 )
 
 type Service struct {
@@ -18,10 +19,11 @@ type Service struct {
 	tagSvc       *tagSvc.Service
 	configSvc    *configSvc.Service
 	tagGroupRepo *repoTagGroup.Repository
+	thumbCache   *imgthumb.Cache
 
 	// workspaceRoot is the directory stored file_path values are relative to;
-	// metaDir holds the scan checkpoint. Both are injected so the service never
-	// reads the process working directory at call time.
+	// metaDir holds the scan checkpoint and thumbnail cache. Both are injected
+	// so the service never reads the process working directory at call time.
 	workspaceRoot string
 	metaDir       string
 }
@@ -51,6 +53,7 @@ func NewService(
 		tagSvc:        tagSvc,
 		configSvc:     configSvc,
 		tagGroupRepo:  tagGroupRepo,
+		thumbCache:    imgthumb.NewCache(filepath.Join(metaDir, "thumbs")),
 		workspaceRoot: workspaceRoot,
 		metaDir:       metaDir,
 	}, nil

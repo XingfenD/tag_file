@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.20] - 2026-12-09
+
+### Added / 新增
+
+- Added pure-Go `pkg/imgthumb` thumbnail generator with EXIF orientation correction, pixel-cap protection, singleflight deduplication, concurrency limits, and sharded disk cache under `.tagfile/thumbs/`, exposed via `file.Service.Thumbnail`.
+- 新增纯 Go 缩略图生成与磁盘缓存包 `pkg/imgthumb`（支持 EXIF 方向校正、像素上限保护、并发去重与限流、`.tagfile/thumbs/` 分片缓存），并在 `file.Service.Thumbnail` 暴露按需生成能力。
+
 ## [1.7.19] - 2026-12-09
 
 ### Removed / 移除
