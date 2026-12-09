@@ -23,7 +23,9 @@ func (rt *Router) HandleAddGroup(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	respondOK(c, "标签组 «"+group.GroupName+"» 已创建")
+	respondOK(c, "标签组 «"+group.GroupName+"» 已创建", map[string]any{
+		"id": group.GroupID,
+	})
 }
 
 // HandleRemoveGroup 删除标签组；file_path 走 URL query（DELETE 无请求体）。

@@ -118,51 +118,50 @@
                     <section class="panel tag-panel">
                         <div class="tag-panel-head">
                             <h4>{{template "icon" (dict "Name" "tag")}} 标签 <span class="badge" x-text="tagCount()"></span></h4>
-                            <a :href="'/files/groups/' + encodePath(detail.file.path)" class="btn btn-ghost btn-xs">管理标签组</a>
                         </div>
                         <template x-if="detail.groups && detail.groups.length > 0">
                             <div class="tag-panel-body">
                                 <div class="tabs" role="tablist" aria-label="标签组">
                                     <template x-for="g in detail.groups" :key="g.id">
                                         <div class="tab" role="tab" tabindex="0"
-                                             :class="{active: g.id === currentGroupID, 'is-editing': editingGroupID === g.id}"
+                                             :class="{active: g.id === currentGroupID, 'is-editing': groupEditor.editing === g.id}"
                                              :aria-selected="g.id === currentGroupID ? 'true' : 'false'"
-                                             @click="editingGroupID !== g.id && switchGroup(g.id)"
-                                             @dblclick.prevent="startRenameGroup(g)"
+                                             @click="groupEditor.editing !== g.id && switchGroup(g.id)"
+                                             @dblclick.prevent="groupEditor.startRename(g)"
                                              @keydown.enter.self.prevent="switchGroup(g.id)"
                                              @keydown.space.self.prevent="switchGroup(g.id)">
-                                            <template x-if="editingGroupID !== g.id">
+                                            <template x-if="groupEditor.editing !== g.id">
                                                 <span class="tab-main">
-                                                    <span class="tab-name" x-text="g.name" title="双击重命名标签组"></span>
+                                                    <span class="tab-name" x-text="g.name" :title="g.name"></span>
                                                     <span class="badge tab-badge" x-show="g.is_default">默认</span>
                                                     <span class="tab-count" x-text="g.tag_count"></span>
                                                     <button type="button" class="tab-action tab-edit" title="重命名标签组" aria-label="重命名标签组"
-                                                            @click.stop="startRenameGroup(g)">{{template "icon" (dict "Name" "edit")}}</button>
+                                                            @click.stop="groupEditor.startRename(g)">{{template "icon" (dict "Name" "edit")}}</button>
                                                     <button type="button" class="tab-action tab-close" x-show="!g.is_default" title="删除标签组" aria-label="删除标签组"
                                                             @click.stop="removeGroup(g.id, g.name)">{{template "icon" (dict "Name" "close")}}</button>
                                                 </span>
                                             </template>
-                                            <template x-if="editingGroupID === g.id">
-                                                <input :id="'tab-rename-' + g.id" type="text" class="tab-inline-input"
-                                                       x-model="editingGroupName" aria-label="标签组名称"
+                                            <template x-if="groupEditor.editing === g.id">
+                                                <input type="text" class="tab-inline-input" x-init="$el.focus(); $el.select()"
+                                                       x-model="groupEditor.draft" aria-label="标签组名称"
                                                        @click.stop @dblclick.stop
-                                                       @keydown.enter.prevent="commitRenameGroup(g)"
-                                                       @keydown.escape.stop.prevent="cancelRenameGroup()"
-                                                       @blur="commitRenameGroup(g)">
+                                                       @keydown.enter.prevent="groupEditor.commitRename(g)"
+                                                       @keydown.escape.stop.prevent="groupEditor.cancelRename()"
+                                                       @blur="groupEditor.commitRename(g)">
                                             </template>
                                         </div>
                                     </template>
-                                    <template x-if="addingGroup">
+                                    <template x-if="groupEditor.adding">
                                         <div class="tab is-editing">
-                                            <input id="tab-add-input" type="text" class="tab-inline-input"
-                                                   x-model="newGroupName" placeholder="新标签组..." aria-label="新标签组名称"
-                                                   @keydown.enter.prevent="commitAddGroup()"
-                                                   @keydown.escape.stop.prevent="cancelAddGroup()"
-                                                   @blur="commitAddGroup()">
+                                            <input type="text" class="tab-inline-input" x-init="$el.focus()"
+                                                   x-model="groupEditor.newName" placeholder="新标签组..." aria-label="新标签组名称"
+                                                   @keydown.enter.prevent="groupEditor.commitAdd()"
+                                                   @keydown.escape.stop.prevent="groupEditor.cancelAdd()"
+                                                   @blur="groupEditor.commitAdd()">
                                         </div>
                                     </template>
-                                    <button type="button" class="tab-add" x-show="!addingGroup" title="添加标签组" aria-label="添加标签组"
-                                            @click="startAddGroup()">{{template "icon" (dict "Name" "plus")}}</button>
+                                    <button type="button" class="tab-add" x-show="!groupEditor.adding" title="添加标签组" aria-label="添加标签组"
+                                            @click="groupEditor.startAdd()">{{template "icon" (dict "Name" "plus")}}</button>
                                 </div>
 
                                 <form class="tag-add-form" @submit.prevent="submitAddTag()">

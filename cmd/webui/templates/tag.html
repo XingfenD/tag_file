@@ -8,52 +8,54 @@
                 分类筛选
             </h4>
             <button type="button" class="tab-action side-cat-add" title="新建分类" aria-label="新建分类"
-                    @click="startAddCategory()">{{template "icon" (dict "Name" "plus")}}</button>
+                    @click="catEditor.startAdd()">{{template "icon" (dict "Name" "plus")}}</button>
         </div>
         <div class="dir-section">
             <ul id="side-category-list" class="dir-file-list">
-                <!-- 只在还没有分类可渲染时出现：切换分类的刷新会把 loading 翻真，
-                     这一行插进列表会把下面所有分类行整体顶下去再弹回来。 -->
-                <li class="loading-hint" x-show="loading && categories.length === 0">加载中...</li>
+                <!-- 只在分类首次加载期间出现；切分类刷新走标签列表的 loading，不碰这条。 -->
+                <li class="loading-hint" x-show="catsLoading">加载中...</li>
                 <template x-for="c in sidebarItems()" :key="'c' + c.id">
                     <li class="side-category-item" tabindex="0"
-                        :class="{active: category === String(c.id), 'is-editing': editingCatID === c.id}"
+                        :class="{active: category === String(c.id), 'is-editing': catEditor.editing === c.id}"
                         :aria-current="category === String(c.id) ? 'true' : 'false'"
-                        @click="editingCatID !== c.id && selectCategory(c.id)"
-                        @keydown.enter.self.prevent="editingCatID !== c.id && selectCategory(c.id)"
-                        @keydown.space.self.prevent="editingCatID !== c.id && selectCategory(c.id)">
-                        <template x-if="editingCatID !== c.id">
+                        @click="catEditor.editing !== c.id && selectCategory(c.id)"
+                        @dblclick.prevent="catEditor.startRename(c)"
+                        @keydown.enter.self.prevent="catEditor.editing !== c.id && selectCategory(c.id)"
+                        @keydown.space.self.prevent="catEditor.editing !== c.id && selectCategory(c.id)">
+                        <template x-if="catEditor.editing !== c.id">
                             <span class="side-cat-main">
                                 <span class="cat-name" x-text="c.name" :title="c.name"></span>
                                 <span class="cat-count" x-text="c.count"></span>
-                                <template x-if="c.id !== ''">
-                                    <span class="side-cat-actions">
+                                <span class="side-cat-actions">
+                                    <template x-if="c.id !== ''">
                                         <button type="button" class="tab-action side-cat-edit" title="重命名分类" aria-label="重命名分类"
-                                                @click.stop="startRenameCategory(c)">{{template "icon" (dict "Name" "edit")}}</button>
+                                                @click.stop="catEditor.startRename(c)">{{template "icon" (dict "Name" "edit")}}</button>
+                                    </template>
+                                    <template x-if="c.id !== ''">
                                         <button type="button" class="tab-action side-cat-remove" title="删除分类" aria-label="删除分类"
                                                 @click.stop="removeCategory(c)">{{template "icon" (dict "Name" "close")}}</button>
-                                    </span>
-                                </template>
+                                    </template>
+                                </span>
                             </span>
                         </template>
-                        <template x-if="editingCatID === c.id">
-                            <input :id="'side-cat-rename-' + c.id" type="text" class="tab-inline-input side-cat-input"
-                                   x-model="editingCatName" aria-label="分类名称"
+                        <template x-if="catEditor.editing === c.id">
+                            <input type="text" class="tab-inline-input side-cat-input" x-init="$el.focus(); $el.select()"
+                                   x-model="catEditor.draft" aria-label="分类名称"
                                    @click.stop
-                                   @keydown.enter.prevent="commitRenameCategory(c)"
-                                   @keydown.escape.stop.prevent="cancelRenameCategory()"
-                                   @blur="commitRenameCategory(c)">
+                                   @keydown.enter.prevent="catEditor.commitRename(c)"
+                                   @keydown.escape.stop.prevent="catEditor.cancelRename()"
+                                   @blur="catEditor.commitRename(c)">
                         </template>
                     </li>
                 </template>
-                <template x-if="addingCategory">
+                <template x-if="catEditor.adding">
                     <li class="side-category-item is-editing">
-                        <input id="side-cat-add-input" type="text" class="tab-inline-input side-cat-input"
-                               x-model="newCategoryName" placeholder="新分类..." aria-label="新分类名称"
+                        <input type="text" class="tab-inline-input side-cat-input" x-init="$el.focus()"
+                               x-model="catEditor.newName" placeholder="新分类..." aria-label="新分类名称"
                                @click.stop
-                               @keydown.enter.prevent="commitAddCategory()"
-                               @keydown.escape.stop.prevent="cancelAddCategory()"
-                               @blur="commitAddCategory()">
+                               @keydown.enter.prevent="catEditor.commitAdd()"
+                               @keydown.escape.stop.prevent="catEditor.cancelAdd()"
+                               @blur="catEditor.commitAdd()">
                     </li>
                 </template>
             </ul>
@@ -72,7 +74,11 @@
                 <button @click="collapseAll()">全部折叠</button>
                 <button @click="expandAll()">全部展开</button>
             </div>
-            {{template "searchForm" (dict "FormId" "tag-search-form" "Placeholder" "搜索标签..." "ClearExpr" "query" "ClearId" "clear-search-btn")}}
+            <form id="tag-search-form" class="form-row align-end" @submit.prevent="doSearch()">
+                <input name="q" x-model="queryInput" placeholder="搜索标签..." class="input-w-md">
+                <button type="submit" class="btn btn-default">搜索</button>
+                <button type="button" id="clear-search-btn" class="btn btn-ghost" x-show="query" @click.prevent="clearSearch()">清除</button>
+            </form>
         </div>
 
         <!-- Drop zones (fixed above the scrolling list) -->

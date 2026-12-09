@@ -1,5 +1,5 @@
 {{define "inlineEditCell"}}
-{{/* 用法：{{template "inlineEditCell" (dict "Value" "item.name" "OnSave" "(v) => updateCategory(item, { name: v })")}}
+{{/* 用法：{{template "inlineEditCell" (dict "Value" "g.name" "OnSave" "(v) => renameGroup(g, v)")}}
     Value/OnSave 为 Alpine 表达式字符串；Value 包成活 getter，宿主改名后 effect 同步进
     单元格（非编辑态）。属性值经 html/template 实体转义，浏览器还原后 Alpine 原样读取。
     Placeholder=可选，空值时的输入框提示（详情页标签值「添加值」用）。

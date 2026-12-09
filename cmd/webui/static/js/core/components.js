@@ -143,11 +143,15 @@ document.addEventListener('alpine:init', function() {
         this.value = cfg.value ? cfg.value() : '';
         this.original = this.value;
         /* 宿主数据变化（如详情页切换文件）同步进来；编辑中的本地输入不被打断。 */
-        Alpine.effect(function() {
+        this._effect = Alpine.effect(function() {
           if (self.editing) return;
           var v = cfg.value ? cfg.value() : '';
           if (v !== self.value) { self.value = v; self.original = v; }
         });
+      },
+      /* x-for 行重绘/切页时 Alpine 会调用 destroy；不释放 effect 会累积已死订阅。 */
+      destroy: function() {
+        if (this._effect) Alpine.release(this._effect);
       },
       get display() {
         return this.value || (cfg.emptyText || '');

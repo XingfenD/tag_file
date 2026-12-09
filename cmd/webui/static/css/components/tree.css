@@ -311,8 +311,10 @@
 
   /* 侧栏行内操作：动作区始终占位，只切 opacity，悬停时行内容不抖动。 */
   .side-cat-main { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+  /* 动作区常驻两个 20px 按钮 + 2px gap 的宽度：「全部」行没有按钮也要占住，
+     否则它的计数贴右缘、其余行计数整体左移。显隐仍只切 opacity。 */
   .side-cat-actions {
-    display: inline-flex; gap: 2px; flex-shrink: 0;
+    display: inline-flex; gap: 2px; flex-shrink: 0; min-width: 42px;
     opacity: 0; transition: opacity var(--transition-fast);
   }
   .side-category-item:hover .side-cat-actions,
@@ -326,7 +328,6 @@
     opacity: 1; color: var(--danger); background: var(--danger-bg); outline: none;
   }
   .side-category-item.is-editing { padding-top: 3px; padding-bottom: 3px; cursor: default; }
-  /* 侧栏行内输入撑满剩余空间。 */
   .side-cat-input { flex: 1; min-width: 0; }
 
   /* 标题行右侧的新建入口：图标按钮，与行内动作同一档尺寸 */

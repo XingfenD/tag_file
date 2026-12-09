@@ -54,11 +54,33 @@ document.addEventListener('alpine:init', function() {
       addTagSelectedId: 0,
       addTagSelectedName: '',
       addTagReset: 0,
-      editingGroupID: 0,
-      editingGroupName: '',
-      addingGroup: false,
-      newGroupName: '',
-      groupSaving: false,
+      /* 标签组页签的行内改名 / 新建。 */
+      groupEditor: createInlineRowEditor({
+        emptyID: 0,
+        rename: async function(item, next) {
+          var data = await API.put('/api/files/group/' + item.id, {
+            file_path: this.filePath,
+            group_name: next
+          });
+          return reportResult(data, '标签组已重命名', '重命名失败');
+        },
+        create: async function(name) {
+          var data = await API.post('/api/files/group', {
+            file_path: this.filePath,
+            group_name: name
+          });
+          if (!reportResult(data, '', '创建失败')) return null;
+          return data.id;
+        },
+        onRenamed: function(item, next) {
+          /* 组名只出现在页签本身，乐观改写 + 重算 stamp 即可，无需整份重载。 */
+          item.name = next;
+          if (this.detail) this.detailStamp = detailStamp(this.detail);
+        },
+        onCreated: function(id) {
+          this.switchGroup(id);
+        }
+      }),
       recentTags: [],
       stageMeta: '',
       recommend: isRecommend,
@@ -68,6 +90,7 @@ document.addEventListener('alpine:init', function() {
       stageLoaded: false,
 
       init: function() {
+        this.groupEditor.page = this;
         this.loadRecentTags();
         if (this.recommend) {
           this.recScope = sessionStorage.getItem('tagfile_recommend_scope') || 'todo';
@@ -114,10 +137,8 @@ document.addEventListener('alpine:init', function() {
         this.addTagValue = '';
         this.tagValueChoices = [];
         this.addTagReset = (this.addTagReset || 0) + 1;
-        this.editingGroupID = 0;
-        this.editingGroupName = '';
-        this.addingGroup = false;
-        this.newGroupName = '';
+        this.groupEditor.cancelRename();
+        this.groupEditor.cancelAdd();
         this.stageLoaded = false;
         this.stageMeta = '';
       },
@@ -507,92 +528,6 @@ document.addEventListener('alpine:init', function() {
         var data = await API.put('/api/files/tag', body);
         reportResultOrThrow(data, '值已更新', '更新失败');
         this.reloadGroupsAndTags();
-      },
-
-      startRenameGroup: function(g) {
-        if (!g || this.groupSaving) return;
-        this.addingGroup = false;
-        this.newGroupName = '';
-        this.editingGroupID = g.id;
-        this.editingGroupName = g.name || '';
-        this.$nextTick(function() {
-          var input = typeof document !== 'undefined' && document.getElementById
-            ? document.getElementById('tab-rename-' + g.id) : null;
-          if (input) {
-            input.focus();
-            if (input.select) input.select();
-          }
-        });
-      },
-
-      cancelRenameGroup: function() {
-        this.editingGroupID = 0;
-        this.editingGroupName = '';
-      },
-
-      commitRenameGroup: async function(g) {
-        if (!g || this.editingGroupID !== g.id || this.groupSaving) return;
-        var next = (this.editingGroupName || '').trim();
-        this.editingGroupID = 0;
-        this.editingGroupName = '';
-        if (!next || next === g.name) return;
-        this.groupSaving = true;
-        try {
-          var body = new URLSearchParams();
-          body.set('file_path', this.filePath);
-          body.set('group_name', next);
-          var data = await API.put('/api/files/group/' + g.id, body);
-          if (!reportResult(data, '标签组已重命名', '重命名失败')) return;
-          g.name = next;
-          if (this.detail) this.detailStamp = detailStamp(this.detail);
-          await this.reloadGroupsAndTags();
-        } finally {
-          this.groupSaving = false;
-        }
-      },
-
-      startAddGroup: function() {
-        if (this.groupSaving) return;
-        this.editingGroupID = 0;
-        this.editingGroupName = '';
-        this.addingGroup = true;
-        this.newGroupName = '';
-        this.$nextTick(function() {
-          var input = typeof document !== 'undefined' && document.getElementById
-            ? document.getElementById('tab-add-input') : null;
-          if (input) input.focus();
-        });
-      },
-
-      cancelAddGroup: function() {
-        this.addingGroup = false;
-        this.newGroupName = '';
-      },
-
-      commitAddGroup: async function() {
-        if (!this.addingGroup || this.groupSaving) return;
-        var name = (this.newGroupName || '').trim();
-        this.addingGroup = false;
-        this.newGroupName = '';
-        if (!name) return;
-        this.groupSaving = true;
-        try {
-          var data = await API.post('/api/files/group', {
-            file_path: this.filePath,
-            group_name: name
-          });
-          if (!reportResult(data, '', '创建失败')) return;
-          await this.reloadGroupsAndTags();
-          var groups = (this.detail && this.detail.groups) || [];
-          for (var i = 0; i < groups.length; i++) {
-            if (groups[i].name === name && groups[i].id !== this.currentGroupID) {
-              this.switchGroup(groups[i].id);
-              break;
-            }
-          }
-        } finally {
-          this.groupSaving = false;
-        }
       },
 
       removeGroup: function(groupID, groupName) {

@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadCore, mapStore } from './helpers.mjs';
-// 按参数名读 URL，不耦合查询串的拼接顺序。
-function urlParts(raw) {
-  const u = new URL(raw, 'http://local');
-  return { path: u.pathname, get: (k) => u.searchParams.get(k) };
-}
 
 test('clampToLastPage returns last page only when out of range', () => {
   const s = loadCore(['utils.js', 'paged.js']);
@@ -30,7 +25,7 @@ test('loadPaged clamps the local page onto the backend answer without refetching
   const self = { page: 3, items: [], pagination: {}, loading: false };
   await s.createListLoader({ url: '/api/x' }).load(self, false);
   assert.equal(urls.length, 1);
-  assert.equal(urlParts(urls[0]).get('page'), '3');
+  assert.equal(new URL(urls[0], 'http://local').searchParams.get('page'), '3');
   assert.deepEqual(self.items, ['尾巴行']);
   assert.equal(self.page, 2);
 });
@@ -172,9 +167,9 @@ test('decodePath returns the raw value for malformed URIs', () => {
 
 test('pathFromLocation strips the route prefix and decodes', () => {
   const s = loadCore(['utils.js', 'paged.js'], {
-    window: { location: { pathname: '/files/groups/%E4%B8%AD%20a.mp4' } },
+    window: { location: { pathname: '/files/detail/%E4%B8%AD%20a.mp4' } },
   });
-  assert.equal(s.pathFromLocation('/files/groups/'), '中 a.mp4');
+  assert.equal(s.pathFromLocation('/files/detail/'), '中 a.mp4');
 });
 
 test('fileDetailHref builds the encoded detail URL', () => {

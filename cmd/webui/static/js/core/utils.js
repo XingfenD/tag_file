@@ -115,6 +115,76 @@ function reportResultOrThrow(d, okFallback, failFallback, okType) {
   if (!reportResult(d, okFallback, failFallback, okType)) throw new Error((d && d.msg) || failFallback);
 }
 
+/* ── 行内改名 / 行内新建 共享状态机 ──
+   聚焦由模板输入框的 x-init 完成（x-if 条件挂载即聚焦），不合成 DOM ID。
+   提交成功才退出编辑态并清空草稿；失败（409 重名、校验错）保留编辑态与草稿。
+   cfg：emptyID 表示「无行在编辑」的哨兵值；canRename(item) 挡不可改名的行；
+   rename(item,next)/create(name) 自行播报并回布尔/新 ID；
+   onRenamed/onCreated 以页面为 this 调用，负责成功后的本地收敛。 */
+function createInlineRowEditor(cfg) {
+  return {
+    page: null,
+    editing: cfg.emptyID,
+    draft: '',
+    adding: false,
+    newName: '',
+    saving: false,
+
+    nameOf: function(item) { return item.name || ''; },
+
+    startRename: function(item) {
+      if (!item || this.saving || (cfg.canRename && !cfg.canRename(item))) return;
+      this.adding = false;
+      this.newName = '';
+      this.editing = item.id;
+      this.draft = this.nameOf(item);
+    },
+    cancelRename: function() {
+      this.editing = cfg.emptyID;
+      this.draft = '';
+    },
+    commitRename: async function(item) {
+      if (!item || this.editing !== item.id || this.saving) return;
+      var next = (this.draft || '').trim();
+      if (!next || next === this.nameOf(item)) { this.cancelRename(); return; }
+      this.saving = true;
+      try {
+        if (!await cfg.rename.call(this.page, item, next)) return;
+        this.cancelRename();
+        await cfg.onRenamed.call(this.page, item, next);
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    startAdd: function() {
+      if (this.saving) return;
+      this.editing = cfg.emptyID;
+      this.draft = '';
+      this.adding = true;
+      this.newName = '';
+    },
+    cancelAdd: function() {
+      this.adding = false;
+      this.newName = '';
+    },
+    commitAdd: async function() {
+      if (!this.adding || this.saving) return;
+      var next = (this.newName || '').trim();
+      if (!next) { this.cancelAdd(); return; }
+      this.saving = true;
+      try {
+        var id = await cfg.create.call(this.page, next);
+        if (id === undefined || id === null) return;
+        this.cancelAdd();
+        await cfg.onCreated.call(this.page, id, next);
+      } finally {
+        this.saving = false;
+      }
+    }
+  };
+}
+
 /* ── 路径/存储/排序键工具 ── */
 /* decodePath 是 encodePath 的逆：encodeURIComponent 会把 # , ? 等保留字符写成
    %23 %2C %3F，decodeURI 解不动它们，必须用 decodeURIComponent。 */

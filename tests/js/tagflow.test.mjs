@@ -102,80 +102,83 @@ test('the edit modal sends the parent tag name, not its full path', () => {
 
 /* ── 分类侧栏：行内改名 / 新建 / 删除 ── */
 
-function loadCategoryPage(extra = {}) {
-  const { obj } = loadTagPage(extra);
-  obj.$nextTick = (fn) => fn();
-  return obj;
-}
-
-test('an unchanged rename commits nothing, a trimmed one PUTs and reloads', async () => {
+test('an unchanged rename commits nothing; a failed one keeps the draft; success reloads and refreshes', async () => {
   const puts = [], gets = [];
-  let refreshes = 0;
-  const obj = loadCategoryPage({
+  let refreshes = 0, failPut = false;
+  const { obj } = loadTagPage({
     API: {
-      put: async (url, body) => { puts.push({ url, body }); return { ok: true }; },
+      put: async (url, body) => { puts.push({ url, body }); return failPut ? { ok: false, msg: '名称已存在' } : { ok: true }; },
       get: async (url) => { gets.push(url); return { ok: true, items: [{ id: 4, name: '拍摄参数', desc: '' }] }; },
     },
   });
+  obj.catEditor.page = obj;
   obj.refresh = () => { refreshes++; };
   obj.categories = [{ id: 4, name: '拍摄参数', desc: '' }];
 
-  obj.startRenameCategory({ id: 4, name: '拍摄参数' });
-  await obj.commitRenameCategory({ id: 4, name: '拍摄参数' });
+  obj.catEditor.startRename({ id: 4, name: '拍摄参数' });
+  assert.equal(obj.catEditor.editing, 4);
+  await obj.catEditor.commitRename({ id: 4, name: '拍摄参数' });
   assert.deepEqual(puts, []);
-  assert.equal(obj.editingCatID, null);
+  assert.equal(obj.catEditor.editing, null);
 
   obj.categories = [{ id: 4, name: '拍摄', desc: '' }];
-  obj.startRenameCategory({ id: 4, name: '拍摄' });
-  obj.editingCatName = '  拍摄参数  ';
-  await obj.commitRenameCategory({ id: 4, name: '拍摄' });
+  obj.catEditor.startRename({ id: 4, name: '拍摄' });
+  obj.catEditor.draft = '  拍摄参数  ';
+  failPut = true;
+  await obj.catEditor.commitRename({ id: 4, name: '拍摄' });
   assert.equal(puts[0].url, '/api/categories/4');
   assert.deepEqual(JSON.parse(JSON.stringify(puts[0].body)), { name: '拍摄参数' });
-  assert.ok(gets.includes('/api/categories?all=1'));
+  assert.equal(obj.catEditor.editing, 4, 'a failed commit keeps the row open with its draft');
+  assert.equal(obj.catEditor.draft, '  拍摄参数  ');
+
+  failPut = false;
+  await obj.catEditor.commitRename({ id: 4, name: '拍摄' });
+  assert.ok(gets.includes('/api/categories'));
   assert.equal(refreshes, 1);
+  assert.equal(obj.catEditor.editing, null);
 });
 
-test('a blank inline add is silent, a real one POSTs and selects the new category', async () => {
+test('a blank inline add is silent, a real one POSTs and selects the id the server returns', async () => {
   const posts = [], selected = [];
-  const obj = loadCategoryPage({
+  const { obj } = loadTagPage({
     API: {
-      post: async (url, body) => { posts.push({ url, body }); return { ok: true }; },
-      get: async () => ({ ok: true, items: [{ id: 9, name: '版本v2', desc: '' }] }),
+      post: async (url, body) => { posts.push({ url, body }); return { ok: true, id: 9 }; },
     },
   });
-  obj.refresh = () => {};
+  obj.catEditor.page = obj;
   obj.selectCategory = (id) => { selected.push(id); };
   obj.categories = [];
 
-  obj.startAddCategory();
-  obj.newCategoryName = '   ';
-  await obj.commitAddCategory();
+  obj.catEditor.startAdd();
+  obj.catEditor.newName = '   ';
+  await obj.catEditor.commitAdd();
   assert.deepEqual(posts, []);
-  assert.equal(obj.addingCategory, false);
+  assert.equal(obj.catEditor.adding, false);
 
-  obj.startAddCategory();
-  obj.newCategoryName = ' 版本v2 ';
-  await obj.commitAddCategory();
+  obj.catEditor.startAdd();
+  obj.catEditor.newName = ' 版本v2 ';
+  await obj.catEditor.commitAdd();
   assert.equal(posts[0].url, '/api/categories');
   assert.deepEqual(JSON.parse(JSON.stringify(posts[0].body)), { name: '版本v2' });
   assert.deepEqual(selected, [9]);
+  assert.deepEqual(JSON.parse(JSON.stringify(obj.categories)), [{ id: 9, name: '版本v2', desc: '' }]);
 });
 
 test('removing a category drops the filter and the pending add-form category', async () => {
   let refreshes = 0;
-  const obj = loadCategoryPage({
+  const { obj } = loadTagPage({
     API: { get: async () => ({ ok: true, items: [{ id: 1, name: 'A', desc: '' }] }) },
   });
   obj.refresh = () => { refreshes++; };
   obj.categories = [{ id: 1, name: 'A', desc: '' }, { id: 2, name: 'B', desc: '' }];
   obj.category = '2';
   obj.addCategoryID = '2';
-  obj.editingCatID = 2;
+  obj.catEditor.editing = 2;
 
   await obj.afterCategoryRemoved(2);
   assert.equal(obj.category, '');
   assert.equal(obj.addCategoryID, '');
-  assert.equal(obj.editingCatID, null);
+  assert.equal(obj.catEditor.editing, null);
   assert.equal(obj.categories.length, 1);
   assert.equal(refreshes, 1);
 });

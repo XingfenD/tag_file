@@ -2,57 +2,31 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
-## [6.16.19] - 2026-12-09
-
-### Fixed / 修复
-
-- `.tab-action` / `.tab-inline-input` are merged into one primitive: the leftover idle `opacity: 0.4` and fixed `width: 108px` now apply only inside `.tab`, so the sidebar add button and action icons render at full strength and the sidebar inline input needs no width override.
-- 合并重复定义两遍的 `.tab-action` / `.tab-inline-input` 为单一公共原语：常驻 `opacity: 0.4` 与固定 `width: 108px` 收窄为 `.tab` 局部行为，侧栏新建按钮与动作图标不再被压暗，侧栏行内输入也不再需要宽度反覆盖。
-
-## [6.16.18] - 2026-12-09
-
-### Removed / 移除
-
-- The selected-category detail card is dropped; category management stays in the tag page sidebar (inline rename, delete, add).
-- 移除「当前选中分类」详情卡，分类管理只保留在标签页侧栏（内联改名、删除、新建）。
-
-## [6.16.17] - 2026-12-09
-
-### Fixed / 修复
-
-- Switching categories no longer shifts the category sidebar: the loading hint appears only before any category is rendered, and the active marker is drawn with an inset shadow instead of a border that narrowed the row.
-- 切换分类时分类侧栏不再抖动：加载提示只在还没有分类可渲染时出现，选中条改用 inset 阴影绘制，不再用会收窄行内容盒的边框。
-
-### Changed / 变更
-
-- The new-category entry is an icon button on the right of the category sidebar header and opens the inline input where the former add row was.
-- 新建分类入口改为分类侧栏标题行右侧的图标按钮，在原新建行位置打开行内输入框。
-
-## [6.16.16] - 2026-12-09
-
-### Removed / 移除
-
-- The standalone `/categories` page is removed together with its template, script, navigation entry and tests.
-- 独立的 `/categories` 页面连同其模板、脚本、导航项与测试一并移除。
-
-### Changed / 变更
-
-- Category management moves into the tag page: sidebar rows rename inline, delete, and append a new category from an inline input, and the content panel shows the selected category with an inline-editable description.
-- 分类管理并入标签页：侧栏行支持内联改名、删除与行内新建分类，内容区展示当前选中分类并支持描述原位编辑。
-
-## [6.16.15] - 2026-12-09
-
-### Changed / 变更
-
-- Tag-group tabs on the detail workbench edit in place: rename via an inline input (Enter/blur commits trimmed changes, Esc cancels) and create via an inline input that switches to the new group, replacing both modals; tabs gain `role=tablist`, focus rings, a per-tab tag count and a dedicated edit icon, and the default-group badge turns neutral.
-- 详情页标签组页签改为原位内联编辑：重命名用内联输入框（Enter/失焦提交 trim 后的变更，Esc 取消），新建也在页签行内完成并自动切到新组，两处模态弹窗随之删除；页签补 `role=tablist`、焦点环、标签计数与编辑图标，默认组徽章改为中性色。
-
 ## [6.16.14] - 2026-12-09
 
+### Added / 新增
+
+- `body` layers three low-saturation radial ambient light gradients (`--bg-ambient`) over `--bg` in both themes, automatically disabled under `prefers-reduced-transparency: reduce`.
+- `body` 在浅色与深色主题下叠加三处低饱和度底景弥散光斑（`--bg-ambient`），并在 `prefers-reduced-transparency: reduce` 下自动关闭。
+
 ### Changed / 变更
 
-- `body` now layers three low-saturation radial ambient light gradients (`--bg-ambient`) over `--bg` in both light and dark themes, automatically disabled under `prefers-reduced-transparency: reduce`.
-- `body` 在浅色与深色主题下叠加三处低饱和度底景弥散光斑（`--bg-ambient`），并在 `prefers-reduced-transparency: reduce` 下自动关闭。
+- Category management lives in the tag page sidebar: inline rename (edit icon or double-click), inline add from the header icon button, and delete; a failed commit keeps the row open with its draft. `GET /api/categories` always returns the full list, both create endpoints return the new `id`, and adding switches to the new row in a single request. Category `description` has no WebUI edit entry (the endpoint stays).
+- 分类管理并入标签页侧栏：内联改名（编辑图标或双击）、标题行图标按钮的行内新建、删除；提交失败保留编辑态与草稿。`GET /api/categories` 只回全量列表，两个新建接口回传 `id`，新建后一次请求即切到新行。分类 `description` 在 WebUI 不再有编辑入口（端点保留）。
+- Tag-group tabs on the detail workbench edit in place (rename and create inline, both modals dropped); tabs gain `role=tablist`, focus rings, a per-tab tag count and a dedicated edit icon, and the default-group badge turns neutral.
+- 详情页标签组页签改为原位内联编辑：重命名与新建都在页签行内完成，两处模态弹窗删除；页签补 `role=tablist`、焦点环、标签计数与编辑图标，默认组徽章改为中性色。
+- Sidebar and tab inline editing share one `createInlineRowEditor` primitive, `.tab-action` / `.tab-inline-input` are defined exactly once, and the category sidebar keeps a stable count column (fixed action-area width, inset-shadow active marker, first-load-only loading hint).
+- 侧栏与页签的行内编辑收敛为共享的 `createInlineRowEditor` 原语；`.tab-action` / `.tab-inline-input` 只定义一遍；分类侧栏计数列稳定（动作区常驻宽度、选中条用 inset 阴影、加载提示只在首次加载）。
+
+### Fixed / 修复
+
+- `inlineEdit` used the non-existent `this.effect` (crashing on every cell mount); it now runs a real `Alpine.effect` and releases it in `destroy()`, so re-rendered list rows no longer leak dead subscriptions.
+- `inlineEdit` 此前调用不存在的 `this.effect`（每次挂载即崩）；改用真实的 `Alpine.effect` 并在 `destroy()` 中释放，行重绘不再累积失效订阅。
+
+### Removed / 移除
+
+- The standalone `/categories` and `/files/groups/*path` pages (templates, scripts, nav/page entries, the detail-page groups link) are deleted — the tag-page sidebar and the detail tabs fully cover them; the single-consumer `searchForm` partial is inlined back into the tag page.
+- 删除独立的 `/categories` 与 `/files/groups/*path` 页（模板、脚本、注册项与详情页入口）：分类侧栏与标签组页签已完全覆盖；只剩一个调用方的 searchForm partial 内联回标签页。
 
 ## [6.16.13] - 2026-12-09
 

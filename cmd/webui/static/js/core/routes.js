@@ -13,9 +13,9 @@ var TAGFILE_NAV_ITEMS = [
   { route: '/config', active: 'config', label: '系统配置', icon: 'settings', hint: '扫描 / AI / 导出' }
 ];
 
-/* 路径 → 高亮 key：详情/分组子路由归属 files；recommend 无导航项，天然不高亮。 */
+/* 路径 → 高亮 key：详情子路由归属 files；recommend 无导航项，天然不高亮。 */
 function navActiveForPath(pathname) {
-  if (pathname.indexOf('/files/detail/') === 0 || pathname.indexOf('/files/groups/') === 0) return 'files';
+  if (pathname.indexOf('/files/detail/') === 0) return 'files';
   if (pathname === '/files/recommend') return 'recommend';
   for (var i = 0; i < TAGFILE_NAV_ITEMS.length; i++) {
     if (TAGFILE_NAV_ITEMS[i].route === pathname) return TAGFILE_NAV_ITEMS[i].active;

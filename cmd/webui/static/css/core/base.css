@@ -120,7 +120,6 @@
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
-  body { background-image: none; }
   .grain { display: none; }
 }
 
