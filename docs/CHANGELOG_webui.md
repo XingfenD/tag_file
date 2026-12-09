@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.18] - 2026-12-09
+
+### Changed / 变更
+
+- Added `GET /api/files/thumb/:id` with `ETag`/`Cache-Control` caching and switched list previews (`fileThumbHtml`) and detail ambient backgrounds (`stage-ambient`) from raw originals to async-decoded thumbnails.
+- 新增带 `ETag`/`Cache-Control` 缓存的 `GET /api/files/thumb/:id` 接口，将列表预览图（`fileThumbHtml`）与详情页环境光背景（`stage-ambient`）切换为异步解码缩略图。
+
 ## [6.16.17] - 2026-12-09
 
 ### Fixed / 修复

@@ -56,7 +56,7 @@ function iconForMime(mimeType) {
   return 'file';
 }
 
-/* id 为 0（未索引/无 raw）时绝不发请求。 */
+/* id 为 0（未索引/无缩略图）时绝不发请求。 */
 function fileThumbHtml(id, mimeOrName, cls) {
   var value = String(mimeOrName || '');
   var kind = /^(image|video|audio|application|text|font|model)\//.test(value)
@@ -66,7 +66,7 @@ function fileThumbHtml(id, mimeOrName, cls) {
   if (kind === 'image' && id) {
     return '<span class="' + wrap + '">' +
       iconHtml('image') +
-      '<img class="file-thumb-img" loading="lazy" alt="" src="/api/files/raw/' + id + '"' +
+      '<img class="file-thumb-img" loading="lazy" decoding="async" width="22" height="22" alt="" src="/api/files/thumb/' + id + '"' +
       ' onerror="this.remove()">' +
       '</span>';
   }

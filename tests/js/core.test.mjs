@@ -349,3 +349,20 @@ test('sectionNav keeps scroll-margin alignment for the remaining entries', () =>
   assert.deepEqual(calls.top, []);
   assert.deepEqual(calls.into, [['home-workflows', 'start', 'smooth']]);
 });
+
+test('fileThumbHtml uses the thumbnail endpoint with async lazy decoding for indexed images only', () => {
+  const s = loadCore(['utils.js']);
+  s.setMediaExts(['jpg', 'png', 'webp'], ['mp4']);
+
+  const imgHtml = s.fileThumbHtml(42, 'photo.jpg', 'file-thumb-sm');
+  assert.match(imgHtml, /src="\/api\/files\/thumb\/42"/);
+  assert.match(imgHtml, /loading="lazy"/);
+  assert.match(imgHtml, /decoding="async"/);
+
+  const mimeHtml = s.fileThumbHtml(7, 'image/png', '');
+  assert.match(mimeHtml, /src="\/api\/files\/thumb\/7"/);
+
+  assert.doesNotMatch(s.fileThumbHtml(0, 'photo.jpg', ''), /<img\b/);
+  assert.doesNotMatch(s.fileThumbHtml(9, 'clip.mp4', ''), /<img\b/);
+  assert.doesNotMatch(s.fileThumbHtml(10, 'notes.txt', ''), /<img\b/);
+});

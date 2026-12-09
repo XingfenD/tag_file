@@ -102,6 +102,7 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 		files.POST("/import", rt.HandleImportFile)
 		files.GET("/detail/*path", rt.HandleFileDetail)
 		files.GET("/raw/:id", rt.HandleFileRaw)
+		files.GET("/thumb/:id", rt.HandleFileThumb)
 		files.POST("/done", rt.HandleFileDone)
 		files.POST("/tag", rt.HandleTagFile)
 		files.DELETE("/tag", rt.HandleUntagFile)

@@ -81,8 +81,8 @@
                         <div class="stage-view">
                             <template x-if="detail.media_type === 'image'">
                                 <div class="stage-layer">
-                                    <img class="stage-ambient" :src="'/api/files/raw/' + detail.file.id" alt="" aria-hidden="true">
-                                    <img class="stage-media" :class="{'is-loaded': stageLoaded}" :src="'/api/files/raw/' + detail.file.id" alt="" @load="onMediaLoad($event)" @click="openViewer()" title="点击放大查看">
+                                    <img class="stage-ambient" decoding="async" :src="'/api/files/thumb/' + detail.file.id" alt="" aria-hidden="true">
+                                    <img class="stage-media" :class="{'is-loaded': stageLoaded}" decoding="async" :src="'/api/files/raw/' + detail.file.id" alt="" @load="onMediaLoad($event)" @click="openViewer()" title="点击放大查看">
                                 </div>
                             </template>
                             <template x-if="detail.media_type === 'video' && detail.video_playable">
