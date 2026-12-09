@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.17] - 2026-12-09
+
+### Fixed / 修复
+
+- The compact sort-field dropdown opt out of the shared `--ctrl-h` floor with `min-height: 0`, so it sits flush with the adjacent order button instead of a 34px box.
+- 排序依据下拉的紧凑档显式退出 `--ctrl-h` 高度契约（`min-height: 0`），不再被 34px 下限撑高，与升/降按钮同高共线。
+
 ## [6.16.16] - 2026-12-09
 
 ### Changed / 变更
