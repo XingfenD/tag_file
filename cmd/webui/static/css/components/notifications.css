@@ -38,7 +38,7 @@
     -webkit-backdrop-filter: blur(16px);
     pointer-events: auto;
     max-width: 380px; word-break: break-word;
-    animation: toastIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: toastIn 0.32s var(--ease-out);
   }
   .toast-leaving { animation: toastOut 0.24s ease forwards; }
 

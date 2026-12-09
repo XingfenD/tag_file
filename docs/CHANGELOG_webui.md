@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.22] - 2026-12-09
+
+### Changed / 变更
+
+- Motion easing is consolidated into `--ease-out` / `--ease-spring` / `--ease-inout` tokens in `variables.css`; the checkbox, theme-toggle icon, toast, and skeleton shimmer curves now reference the tokens instead of inline `cubic-bezier` values.
+- 动效缓动收敛为 `variables.css` 中的 `--ease-out` / `--ease-spring` / `--ease-inout` 令牌，复选框打勾、主题切换图标、toast 与骨架屏流光的内联 `cubic-bezier` 全部改引令牌。
+
 ## [6.16.21] - 2026-12-09
 
 ### Fixed / 修复
