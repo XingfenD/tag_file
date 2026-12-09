@@ -121,6 +121,16 @@
   }
   .sug-file-head .badge { margin-left: auto; flex: none; }
 
+  /* 审批退场：命中行滑出淡去，动画播完 JS 才 refresh 重建列表。 */
+  .sug-file tbody tr.sug-row-exiting {
+    pointer-events: none;
+    animation: sugRowOut 0.18s var(--ease-out) forwards;
+  }
+  @keyframes sugRowOut {
+    from { opacity: 1; transform: translateX(0); }
+    to { opacity: 0; transform: translateX(14px); }
+  }
+
   @media (max-width: 768px) {
     .sug-file-path { white-space: normal; overflow-wrap: anywhere; }
     .sug-file .table-wrap table tbody tr {

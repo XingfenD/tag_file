@@ -16,6 +16,25 @@ function loadTagPage(extra = {}) {
 
 const node = (id, cid, children) => ({ tag: { id, name: 't' + id, cid, path: 't' + id }, children: children || [] });
 
+// 折叠由类名驱动：treeHtml 不得烘焙 collapsed 状态或跳过子树，否则 x-html 重建会吞掉高度过渡。
+test('collapsed subtrees stay in the DOM and collapse is class-driven', () => {
+  const { obj, sandbox } = loadTagPage();
+  obj.tree = [node(1, 1, [node(2, 1)])];
+  obj.collapsed = { 1: true };
+  const html = obj.treeHtml();
+  assert.ok(html.includes('t2'), 'subtree is rendered even when collapsed');
+  assert.ok(!html.includes('collapsed'), 'treeHtml bakes no collapsed state');
+
+  const toggled = [];
+  sandbox.document.querySelectorAll = () => ([{
+    getAttribute: () => '1',
+    classList: { toggle: (name, on) => toggled.push([name, on]) },
+    querySelector: () => null,
+  }]);
+  obj.syncCollapsedDom();
+  assert.deepEqual(toggled, [['collapsed', true]]);
+});
+
 // 选中某个分类后，侧栏其余分类的计数不能被过滤后的树清零。
 test('sidebar counts come from the unfiltered totals, not the filtered tree', () => {
   const { obj } = loadTagPage();

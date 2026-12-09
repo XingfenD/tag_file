@@ -71,6 +71,8 @@ document.addEventListener('alpine:init', function() {
       sugFilter: 'all',
       lastToggledId: 0,
       shiftHeld: false,
+      /* 审批成功后先让命中行播 180ms 滑出，再 refresh 重建列表。 */
+      exiting: [],
 
       /* ── Lifecycle ── */
       init: function() {
@@ -337,6 +339,9 @@ document.addEventListener('alpine:init', function() {
         try {
           if (!await submitAiReview(ids, kind, { batch: opts.batch })) return;
           if (opts.clearSelection) this.selected = [];
+          this.exiting = this.exiting.concat(ids);
+          await new Promise(function(r) { setTimeout(r, 180); });
+          this.exiting = [];
           this.refresh();
         } finally {
           this.busy = false;

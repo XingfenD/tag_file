@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.27] - 2026-12-09
+
+### Added / 新增
+
+- Approved or rejected suggestions slide their rows out for 180ms before the review list rebuilds, and tag tree collapse keeps subtrees in the DOM driven by a `.collapsed` class so it shares the file tree's height-interpolation transition.
+- 审批通过/拒绝的建议行先播 180ms 滑出退场再重建列表；标签树折叠改为子树常驻 DOM、`.collapsed` 类驱动开合，与文件树共用高度插值过渡。
+
 ## [6.16.26] - 2026-12-09
 
 ### Added / 新增

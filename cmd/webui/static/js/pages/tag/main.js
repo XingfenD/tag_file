@@ -150,7 +150,7 @@ document.addEventListener('alpine:init', function() {
           this.tagIndex = this._flattenTree();
           this.afterTreeRender();
         });
-        this.$watch('collapsed', () => this.afterTreeRender());
+        this.$watch('collapsed', () => this.syncCollapsedDom());
         this.$watch('valuesMap', () => this.afterTreeRender());
         this.loadInitial();
       },
@@ -187,6 +187,17 @@ document.addEventListener('alpine:init', function() {
         this.collapsed = Object.assign({}, this.collapsed);
       },
 
+      /* 折叠态由类名驱动：把 collapsed 映射到既有 DOM，不重建子树，CSS 高度过渡才有起点。 */
+      syncCollapsedDom: function() {
+        var self = this;
+        document.querySelectorAll('.tag-tree-node').forEach(function(li) {
+          var isC = !!self.collapsed[li.getAttribute('data-tag-id')];
+          li.classList.toggle('collapsed', isC);
+          var tg = li.querySelector(':scope > .tag-tree-row-main .tree-toggle');
+          if (tg) tg.classList.toggle('collapsed', isC);
+        });
+      },
+
       nodeOf: function(el) {
         var node = el.closest('.tag-tree-node');
         if (!node) return null;
@@ -198,7 +209,11 @@ document.addEventListener('alpine:init', function() {
       },
 
       afterTreeRender: function() {
-        this.$nextTick(this.initSortable.bind(this));
+        var self = this;
+        this.$nextTick(function() {
+          self.initSortable();
+          self.syncCollapsedDom();
+        });
       },
 
       loadInitial: async function() {
@@ -349,27 +364,28 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── Tree HTML (Alpine has no recursive templates) ── */
+      /* 子树始终渲染，折叠只由 .collapsed 类驱动（CSS 高度过渡要求 DOM 不重建），
+         所以这里不得读 collapsed，否则 x-html 会随折叠整棵重排。 */
       treeHtml: function() {
         var self = this;
         function nodeHtml(n) {
           var t = n.tag;
           var hasChildren = n.children && n.children.length > 0;
-          var isCollapsed = self.collapsed[t.id];
           var chips = (self.valuesOf(t.id) || []).map(function(v) {
             return '<span class="tag tag-clickable" data-value="' + escHtml(v.value) + '" data-action="remove-value" title="点击删除">' +
               escHtml(v.value) + ' <span class="tag-remove">' + iconHtml('close') + '</span></span>';
           }).join('');
           var children = '';
-          if (hasChildren && !isCollapsed) {
+          if (hasChildren) {
             children = '<ul class="tree-children">' + n.children.map(nodeHtml).join('') + '</ul>';
           }
           var toggle = '';
           if (hasChildren) {
-            toggle = '<span class="tree-toggle' + (isCollapsed ? ' collapsed' : '') + '" data-action="toggle-collapse" data-tag-id="' + t.id + '">' + iconHtml('chevron-right') + '</span>';
+            toggle = '<span class="tree-toggle" data-action="toggle-collapse" data-tag-id="' + t.id + '">' + iconHtml('chevron-right') + '</span>';
           } else {
             toggle = '<span class="tree-toggle-spacer"></span>';
           }
-          return '<li class="tag-tree-node' + (isCollapsed ? ' collapsed' : '') + '" data-tag-id="' + t.id + '" data-tag-name="' + escHtml(t.name) + '" data-tag-cid="' + t.cid + '">' +
+          return '<li class="tag-tree-node" data-tag-id="' + t.id + '" data-tag-name="' + escHtml(t.name) + '" data-tag-cid="' + t.cid + '">' +
             '<div class="tag-tree-row-main">' +
             toggle +
             '<span class="drag-handle" title="拖拽排序">' + iconHtml('grip') + '</span>' +

@@ -41,6 +41,18 @@
   .tree-dir[open] > .tree-summary .tree-caret { transform: rotate(90deg); }
   .tree-children { padding-left: 22px; }
 
+  /* 标签树折叠与文件树同款配方：子树常驻 DOM，.collapsed 驱动高度 0↔auto 过渡。 */
+  .tag-tree-node > .tree-children {
+    block-size: auto;
+    overflow: clip;
+    content-visibility: visible;
+    transition: block-size 0.3s ease, content-visibility 0.3s allow-discrete;
+  }
+  .tag-tree-node.collapsed > .tree-children {
+    block-size: 0;
+    content-visibility: hidden;
+  }
+
   /* 目录开合动画：内容盒高度 0↔auto 过渡（interpolate-size 放行 auto 插值），
      content-visibility 用 allow-discrete 跟着时序切换——收起仍保留子项的
      末次布局尺寸，展开则逐帧露出。 */
