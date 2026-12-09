@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.19] - 2026-12-09
+
+### Fixed / 修复
+
+- `.tab-action` / `.tab-inline-input` are merged into one primitive: the leftover idle `opacity: 0.4` and fixed `width: 108px` now apply only inside `.tab`, so the sidebar add button and action icons render at full strength and the sidebar inline input needs no width override.
+- 合并重复定义两遍的 `.tab-action` / `.tab-inline-input` 为单一公共原语：常驻 `opacity: 0.4` 与固定 `width: 108px` 收窄为 `.tab` 局部行为，侧栏新建按钮与动作图标不再被压暗，侧栏行内输入也不再需要宽度反覆盖。
+
 ## [6.16.18] - 2026-12-09
 
 ### Removed / 移除

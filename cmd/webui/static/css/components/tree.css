@@ -326,8 +326,8 @@
     opacity: 1; color: var(--danger); background: var(--danger-bg); outline: none;
   }
   .side-category-item.is-editing { padding-top: 3px; padding-bottom: 3px; cursor: default; }
-  /* 覆盖 .tab-inline-input 的固定宽度：侧栏行内输入要撑满剩余空间。 */
-  .side-cat-input { flex: 1; min-width: 0; width: auto; }
+  /* 侧栏行内输入撑满剩余空间。 */
+  .side-cat-input { flex: 1; min-width: 0; }
 
   /* 标题行右侧的新建入口：图标按钮，与行内动作同一档尺寸 */
   .dir-header--split { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
