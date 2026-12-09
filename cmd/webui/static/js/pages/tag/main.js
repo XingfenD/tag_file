@@ -22,6 +22,8 @@ document.addEventListener('alpine:init', function() {
       sideTotal: 0,
       valuesMap: {},
       collapsed: {},
+      /* 拖拽进行中标记：drop-zone-row 只在拖起时滑出，zone 元素常驻 DOM 供 elementFromPoint 命中。 */
+      dragging: false,
       loading: true,
       /* 分类侧栏的首次加载态：列表 loading 归标签区，侧栏不复用。 */
       catsLoading: true,
@@ -461,6 +463,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       onDragStart: function(evt) {
+        this.dragging = true;
         this._dragSrc = evt.item;
         this._dragTarget = null;
         var self = this;
@@ -491,6 +494,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       onDragEnd: function(evt) {
+        this.dragging = false;
         document.removeEventListener('pointermove', this._dragMove);
         if (this._expandTimer) { clearTimeout(this._expandTimer); this._expandTimer = null; }
         this.clearDragUI();

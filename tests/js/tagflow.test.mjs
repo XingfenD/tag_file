@@ -16,6 +16,21 @@ function loadTagPage(extra = {}) {
 
 const node = (id, cid, children) => ({ tag: { id, name: 't' + id, cid, path: 't' + id }, children: children || [] });
 
+// drop-zone 行只在拖拽生命周期内滑出：dragging 状态由 Sortable 回调翻转。
+test('drop zones slide out only while a tag drag is in flight', () => {
+  const { obj } = loadTagPage();
+  assert.equal(obj.dragging, false);
+  const item = {
+    getAttribute: () => '1',
+    classList: { remove: () => {} },
+    contains: () => false,
+  };
+  obj.onDragStart({ item });
+  assert.equal(obj.dragging, true, 'drag start arms the drop zones');
+  obj.onDragEnd({ item });
+  assert.equal(obj.dragging, false, 'drag end retracts the drop zones');
+});
+
 // 折叠由类名驱动：treeHtml 不得烘焙 collapsed 状态或跳过子树，否则 x-html 重建会吞掉高度过渡。
 test('collapsed subtrees stay in the DOM and collapse is class-driven', () => {
   const { obj, sandbox } = loadTagPage();

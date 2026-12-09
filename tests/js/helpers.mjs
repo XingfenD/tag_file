@@ -55,6 +55,7 @@ export function mountAlpine(relPaths, componentName, { core = [], stubs = {}, ar
   };
   const defaultDoc = {
     addEventListener: addListener,
+    removeEventListener: () => {},
     getElementById: () => null,
     querySelector: () => null,
     querySelectorAll: () => [],

@@ -291,7 +291,16 @@
     color: var(--accent);
     background: var(--accent-bg);
   }
-  .drop-zone-row { display: flex; gap: 8px; flex-shrink: 0; }
+  /* 拖拽进行中标记：drop-zone-row 只在拖起时滑出，zone 元素常驻 DOM 供 elementFromPoint 命中。
+     min-height:0 必需：行是 column flex item，auto 最小尺寸会把高度钉回内容值、吞掉插值。 */
+  .drop-zone-row {
+    display: flex; gap: 8px; flex-shrink: 0;
+    min-height: 0;
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 0.3s ease;
+  }
+  .drop-zone-row.is-dragging { block-size: auto; }
   .drop-zone-row .drop-zone { flex: 1; }
   .drop-zone .icon { width: 13px; height: 13px; vertical-align: -0.15em; }
 

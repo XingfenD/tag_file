@@ -72,7 +72,7 @@
         </div>
 
         <!-- Drop zones (fixed above the scrolling list) -->
-        <div class="drop-zone-row" x-show="!loading && !error && view === 'tree'">
+        <div class="drop-zone-row" :class="{'is-dragging': dragging}" x-show="!loading && !error && view === 'tree'">
             <div id="drag-root-zone" class="drop-zone">
                 {{template "icon" (dict "Name" "arrow-to-top")}} 拖到这里成为顶级标签
             </div>

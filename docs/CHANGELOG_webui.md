@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.28] - 2026-12-09
+
+### Changed / 变更
+
+- The tag tree's two drop zones now slide out of the card header only while a drag is in flight (`dragging` flips in Sortable's start/end), returning the first-screen space to the tree; zones stay in the DOM so hit-testing keeps working, and `min-height: 0` un-pins the column-flex item's content-based minimum that was swallowing the height interpolation.
+- 标签树的两个拖拽区改为仅在拖拽进行中滑出（`dragging` 随 Sortable 起止翻转），首屏空间还给树；zone 元素常驻 DOM 保证命中判定，`min-height: 0` 解除 column flex item 最小内容尺寸对高度插值的锁死。
+
 ## [6.16.27] - 2026-12-09
 
 ### Added / 新增
