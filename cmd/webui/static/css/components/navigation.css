@@ -166,8 +166,12 @@
   }
 
   .segmented button:last-child { border-right: none; }
-  .segmented button.active, .segmented button:hover {
+  .segmented button.active {
     background: var(--accent); color: var(--on-accent);
     box-shadow: var(--glow-sm);
+  }
+
+  .segmented button:hover:not(.active) {
+    background: var(--accent-bg); color: var(--accent);
   }
 }

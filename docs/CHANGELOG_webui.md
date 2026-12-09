@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.19] - 2026-12-09
+
+### Fixed / 修复
+
+- Segmented controls no longer paint hovered and active segments identically: `:hover:not(.active)` drops to a light accent tint while only `.active` keeps the solid accent fill.
+- 分段控件的悬停态与选中态撞色修复：hover 降为主色浅底 `--accent-bg`，实心亮青只留给 `.active`，滑过未选中项不再出现两个「已选中」。
+
 ## [6.16.18] - 2026-12-09
 
 ### Changed / 变更
