@@ -2,15 +2,19 @@
 <div class="detail-layout split-layout workbench-layout" x-data="tagPage()">
     <div class="page-header page-header--rail"><h2 class="page-title">标签管理</h2></div>
     <aside class="panel dir-sidebar">
-        <div class="dir-header">
+        <div class="dir-header dir-header--split">
             <h4>
                 {{template "icon" (dict "Name" "folder" "Class" "folder-icon")}}
                 分类筛选
             </h4>
+            <button type="button" class="tab-action side-cat-add" title="新建分类" aria-label="新建分类"
+                    @click="startAddCategory()">{{template "icon" (dict "Name" "plus")}}</button>
         </div>
         <div class="dir-section">
             <ul id="side-category-list" class="dir-file-list">
-                <li class="loading-hint" x-show="loading">加载中...</li>
+                <!-- 只在还没有分类可渲染时出现：切换分类的刷新会把 loading 翻真，
+                     这一行插进列表会把下面所有分类行整体顶下去再弹回来。 -->
+                <li class="loading-hint" x-show="loading && categories.length === 0">加载中...</li>
                 <template x-for="c in sidebarItems()" :key="'c' + c.id">
                     <li class="side-category-item" tabindex="0"
                         :class="{active: category === String(c.id), 'is-editing': editingCatID === c.id}"
@@ -52,10 +56,6 @@
                                @blur="commitAddCategory()">
                     </li>
                 </template>
-                <li class="side-cat-add-row" x-show="!addingCategory">
-                    <button type="button" class="tab-add" title="新建分类" aria-label="新建分类"
-                            @click="startAddCategory()">{{template "icon" (dict "Name" "plus")}} 新建分类</button>
-                </li>
             </ul>
         </div>
     </aside>

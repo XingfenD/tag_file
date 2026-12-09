@@ -2,6 +2,18 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.17] - 2026-12-09
+
+### Fixed / 修复
+
+- Switching categories no longer shifts the category sidebar: the loading hint appears only before any category is rendered, and the active marker is drawn with an inset shadow instead of a border that narrowed the row.
+- 切换分类时分类侧栏不再抖动：加载提示只在还没有分类可渲染时出现，选中条改用 inset 阴影绘制，不再用会收窄行内容盒的边框。
+
+### Changed / 变更
+
+- The new-category entry is an icon button on the right of the category sidebar header and opens the inline input where the former add row was.
+- 新建分类入口改为分类侧栏标题行右侧的图标按钮，在原新建行位置打开行内输入框。
+
 ## [6.16.16] - 2026-12-09
 
 ### Removed / 移除

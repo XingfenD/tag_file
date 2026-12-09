@@ -294,10 +294,11 @@
     transition: background var(--transition);
   }
   .side-category-item:hover { background: var(--accent-bg); }
+  /* 选中条用 inset 阴影而不是 border-right：border 会把行内容盒收窄 2px，
+     切换分类时两行一增一减，右侧计数与动作图标会左右抖一下。 */
   .side-category-item.active {
     background: var(--accent-bg);
-    border-right: 2px solid var(--accent);
-    box-shadow: inset 0 0 12px -4px var(--accent-glow);
+    box-shadow: inset -2px 0 0 var(--accent), inset 0 0 12px -4px var(--accent-glow);
   }
   .side-category-item .cat-name {
     flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -327,7 +328,13 @@
   .side-category-item.is-editing { padding-top: 3px; padding-bottom: 3px; cursor: default; }
   /* 覆盖 .tab-inline-input 的固定宽度：侧栏行内输入要撑满剩余空间。 */
   .side-cat-input { flex: 1; min-width: 0; width: auto; }
-  .side-cat-add-row { padding: 4px 8px; }
+
+  /* 标题行右侧的新建入口：图标按钮，与行内动作同一档尺寸 */
+  .dir-header--split { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .side-cat-add { flex-shrink: 0; }
+  .side-cat-add:hover, .side-cat-add:focus-visible {
+    color: var(--accent); background: var(--accent-bg); outline: none;
+  }
 
   /* 内容区的当前分类详情卡 */
   .cat-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

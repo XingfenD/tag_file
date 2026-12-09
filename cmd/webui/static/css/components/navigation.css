@@ -109,10 +109,8 @@
   .tab .tab-close:hover { opacity: 1; color: var(--danger); }
 
   .tab-add {
-    appearance: none; -webkit-appearance: none;
     display: inline-flex; align-items: center; justify-content: center;
-    padding: 4px 8px; border: none; background: transparent;
-    color: var(--ink-muted); font-family: var(--font-sans); font-size: var(--text-sm);
+    padding: 4px 8px; color: var(--ink-muted);
     cursor: pointer; border-radius: var(--radius-sm); transition: all var(--transition);
   }
   .tab-add .icon { width: 12px; height: 12px; }
