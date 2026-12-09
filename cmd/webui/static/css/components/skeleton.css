@@ -165,8 +165,6 @@
   }
 
   .skel-stage .card:hover {
-    transform: none;
-    box-shadow: var(--glass-shadow);
     border-color: var(--glass-border);
   }
 

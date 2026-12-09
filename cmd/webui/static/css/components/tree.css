@@ -183,8 +183,7 @@
   .tag-content-panel {
     flex: 1; min-height: 0; overflow: hidden; padding: 22px 24px;
     display: flex; flex-direction: column;
-    opacity: 0;
-    animation: revealUp 0.45s ease forwards;
+    animation: revealUp 0.36s var(--ease-out) backwards;
   }
 
   /* Only the tag list/tree area scrolls; controls and inline-add stay fixed */

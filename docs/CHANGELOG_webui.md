@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.23] - 2026-12-09
+
+### Fixed / 修复
+
+- Card reveal animations (`revealUp` family) now use a visible base with `backwards` fill instead of `forwards`, so the finished animation no longer locks `transform: translateY(0)` over `:hover` and per-card composite layers; non-clickable container cards keep only a border brighten on hover while `.stat-card` / `.workflow-card` retain their lift.
+- 卡片入场动画（revealUp 家族）改为默认可见加 `backwards` 填充，不再以 `forwards` 终帧锁死 `:hover` 位移与每卡常驻合成层；普通容器卡 hover 仅边框微亮，上浮位移留给 `.stat-card` / `.workflow-card` 等可点击卡片。
+
 ## [6.16.22] - 2026-12-09
 
 ### Changed / 变更

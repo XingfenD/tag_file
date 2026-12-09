@@ -48,12 +48,10 @@
   .card {
     margin-bottom: 18px;
     padding: 22px 26px;
-    transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+    transition: border-color var(--transition);
   }
 
   .card:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--glass-shadow-hover);
     border-color: var(--glass-border-hover);
   }
 

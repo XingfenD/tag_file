@@ -42,8 +42,7 @@
 
   /* ── Staggered Card Reveal ── */
   .card {
-    opacity: 0;
-    animation: revealUp 0.45s ease forwards;
+    animation: revealUp 0.36s var(--ease-out) backwards;
   }
 
   /* 交错步长 0.03s、上限 0.15s：列表重建时延迟不能拖成可感知的排队。 */
@@ -56,8 +55,7 @@
 
   /* ── Stat Cards (keep their own animation for the grid) ── */
   .stat-card {
-    opacity: 0;
-    animation: revealUp 0.5s ease forwards;
+    animation: revealUp 0.36s var(--ease-out) backwards;
   }
 
   .stat-card:nth-child(1) { animation-delay: 0.05s; }
@@ -82,8 +80,9 @@
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
-  /* revealUp 家族的基线都是 opacity:0，关掉动画时必须同时把可见性钉回来 */
-  .card, .stat-card, .page-header, .page-title, .dir-sidebar, .tag-content-panel, .stage-panel, .tag-panel { opacity: 1; animation: none; }
+  /* revealUp 家族默认即可见，关动画即可；page-header 的 fadeIn 基线是 opacity:0，必须同时把可见性钉回来 */
+  .card, .stat-card, .dir-sidebar, .tag-content-panel, .stage-panel, .tag-panel { animation: none; }
+  .page-header { opacity: 1; animation: none; }
   .toast, .toast-leaving { animation: none; }
   .stage-media { opacity: 1; }
   .toast-progress { display: none; }

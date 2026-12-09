@@ -343,7 +343,6 @@
     flex: 1; min-height: 0; margin-bottom: 0;
     display: flex; flex-direction: column;
   }
-  .file-page > .card:hover { transform: none; }
   #file-tree { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
 
   /* 工作台撑满标题以下的高度：flex:1 由标题的实际高决定，不依赖 100vh 常量。 */
@@ -383,8 +382,7 @@
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    opacity: 0;
-    animation: revealUp 0.45s ease forwards;
+    animation: revealUp 0.36s var(--ease-out) backwards;
   }
   .dir-sidebar.scroll { overflow-y: auto; }
 
