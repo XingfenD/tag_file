@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.19] - 2026-12-09
+
+### Removed / 移除
+
+- `category.Service.SearchCategories` and the category repository `Search` operation are deleted: no caller remains once the WebUI drops the `/api/categories` query/pagination branches.
+- 删除 `category.Service.SearchCategories` 与分类仓储的 `Search` 操作：WebUI 砍掉 `/api/categories` 的 q/分页分支后它们再无调用方。
+
 ## [1.7.18] - 2026-12-08
 
 ### Removed / 移除

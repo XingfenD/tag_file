@@ -34,35 +34,6 @@ func TestFindByName_IsExact(t *testing.T) {
 	}
 }
 
-func TestSearch_TotalIgnoresPaging(t *testing.T) {
-	db := testdb.New(t)
-	for _, name := range []string{"类型一", "类型二", "别的"} {
-		if err := db.Create(&model.TagCategory{CategoryName: name}).Error; err != nil {
-			t.Fatal(err)
-		}
-	}
-	repo := repoCategory.NewRepository(db)
-
-	rows, total, err := repo.Search().ByName("类型").Offset(0).Limit(1).Exec()
-	if err != nil {
-		t.Fatalf("Search: %v", err)
-	}
-	if len(rows) != 1 {
-		t.Errorf("rows = %d, want 1 (limit)", len(rows))
-	}
-	if total != 2 {
-		t.Errorf("total = %d, want 2 (all matches, not the page)", total)
-	}
-
-	second, _, err := repo.Search().ByName("类型").Offset(1).Limit(1).Exec()
-	if err != nil {
-		t.Fatalf("Search page 2: %v", err)
-	}
-	if len(second) != 1 || second[0].CategoryID == rows[0].CategoryID {
-		t.Errorf("page 2 = %+v, want the other match", second)
-	}
-}
-
 func TestFind_WithoutSelectorReturnsError(t *testing.T) {
 	repo := repoCategory.NewRepository(testdb.New(t))
 

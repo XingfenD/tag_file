@@ -77,40 +77,6 @@ func (op *ListOperation) Exec() ([]model.TagCategory, int64, error) {
 		op.repo.db.Model(&model.TagCategory{}), op.repo.db, "category_id", op.offset, op.limit)
 }
 
-type SearchOperation struct {
-	repo    *Repository
-	keyword string
-	offset  int
-	limit   int
-}
-
-func (r *Repository) Search() *SearchOperation {
-	return &SearchOperation{repo: r}
-}
-
-func (op *SearchOperation) ByName(kw string) *SearchOperation {
-	op.keyword = kw
-	return op
-}
-
-func (op *SearchOperation) Offset(n int) *SearchOperation {
-	op.offset = n
-	return op
-}
-
-func (op *SearchOperation) Limit(n int) *SearchOperation {
-	op.limit = n
-	return op
-}
-
-func (op *SearchOperation) Exec() ([]model.TagCategory, int64, error) {
-	pattern := "%" + op.keyword + "%"
-	return sharedrepo.Page[model.TagCategory](
-		op.repo.db.Model(&model.TagCategory{}).Where("category_name LIKE ?", pattern),
-		op.repo.db.Where("category_name LIKE ?", pattern),
-		"category_id", op.offset, op.limit)
-}
-
 func (r *Repository) HasTags(categoryID uint) (bool, error) {
 	var count int64
 	err := r.db.Model(&model.Tag{}).Where("category_id = ?", categoryID).Count(&count).Error

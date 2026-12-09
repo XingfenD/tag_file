@@ -146,13 +146,6 @@ func (s *Service) FindByID(id uint) (*model.TagCategory, error) {
 	return cat, nil
 }
 
-func (s *Service) SearchCategories(keyword string, offset, limit int) ([]model.TagCategory, int64, error) {
-	if keyword == "" {
-		return nil, 0, serr.Invalidf("搜索关键词不能为空")
-	}
-	return s.categoryRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
-}
-
 func (s *Service) CountCategories() (int64, error) {
 	n, err := s.categoryRepo.Count()
 	if err != nil {
