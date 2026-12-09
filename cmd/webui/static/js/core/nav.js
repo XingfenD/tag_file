@@ -48,11 +48,13 @@ document.addEventListener('alpine:init', function() {
       this.highlight = 0;
       this.open = true;
       Alpine.nextTick(function() {
-        var input = document.getElementById('cmd-palette-input');
-        if (input) input.focus();
+        modalFocusEnter(document.getElementById('cmd-palette'), document.getElementById('cmd-palette-input'));
       });
     },
-    close: function() { this.open = false; },
+    close: function() {
+      modalFocusLeave(document.getElementById('cmd-palette'));
+      this.open = false;
+    },
     onInput: function() { this.highlight = 0; },
     /* ↑/↓ 走 core/components.js 的 suggestKeydown / suggestStep 原语：
        与标签联想框同一套回绕与 Enter 语义。 */

@@ -66,7 +66,8 @@
     <div class="main">
         {{template "content" .}}
     </div>
-    <div class="modal-overlay cmd-palette" id="cmd-palette" x-data :class="$store.palette.open && 'active'" @click.self="$store.palette.close()">
+    <div class="modal-overlay cmd-palette" id="cmd-palette" role="dialog" aria-modal="true" aria-label="命令面板"
+         x-data :class="$store.palette.open && 'active'" @click.self="$store.palette.close()">
         <div class="modal cmd-palette-box">
             <input id="cmd-palette-input" class="cmd-palette-input" type="text" autocomplete="off"
                    placeholder="跳转到页面（Ctrl/Cmd + K）"
@@ -84,9 +85,10 @@
             </div>
         </div>
     </div>
-    <div class="modal-overlay" id="confirm-modal" x-data :class="$store.confirm.active && 'active'" @click.self="$store.confirm.cancel()">
+    <div class="modal-overlay" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title"
+         x-data :class="$store.confirm.active && 'active'" @click.self="$store.confirm.cancel()">
         <div class="modal">
-            <div class="modal-title" x-text="$store.confirm.title"></div>
+            <div class="modal-title" id="confirm-modal-title" x-text="$store.confirm.title"></div>
             <div class="modal-body">
                 <template x-for="(seg, si) in $store.confirm.segments()" :key="si">
                     <span :class="seg.em ? 'entity-chip' : ''" x-text="seg.text"></span>
@@ -116,9 +118,10 @@
             </div>
         </template>
     </div>
-    <div class="modal-overlay" id="form-modal" x-data :class="$store.modal.active && 'active'" @click.self="$store.modal.close()">
+    <div class="modal-overlay" id="form-modal" role="dialog" aria-modal="true" aria-labelledby="form-modal-title"
+         x-data :class="$store.modal.active && 'active'" @click.self="$store.modal.close()">
         <div class="modal modal-form" :class="{'modal-lg': $store.modal.sizeLg}">
-            <div class="modal-header"><h3 class="modal-title" x-text="$store.modal.title"></h3></div>
+            <div class="modal-header"><h3 class="modal-title" id="form-modal-title" x-text="$store.modal.title"></h3></div>
             <div class="modal-body" x-show="!$store.modal.loading">
                 <form id="modal-fields-form" @submit.prevent="$store.modal.save()">
                     <template x-for="f in $store.modal.fields" :key="f.name">

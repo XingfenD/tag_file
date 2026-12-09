@@ -9,6 +9,58 @@ var TOAST_ICONS = {
   info: iconHtml('info')
 };
 
+var MODAL_FOCUS_STACK = [];
+
+var MODAL_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]),' +
+  ' textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/* getClientRects 为空即不可达：x-show 关掉的页脚按钮、未激活的模态都算。 */
+function modalFocusables(root) {
+  var out = [];
+  if (!root || !root.querySelectorAll) return out;
+  var nodes = root.querySelectorAll(MODAL_FOCUSABLE);
+  for (var i = 0; i < nodes.length; i++) {
+    var el = nodes[i];
+    if (el.getClientRects && !el.getClientRects().length) continue;
+    out.push(el);
+  }
+  return out;
+}
+
+function modalFocusEnter(root, target) {
+  if (!root) return;
+  var items = modalFocusables(root);
+  var to = target || items[0] || null;
+  MODAL_FOCUS_STACK.push({ root: root, restore: document.activeElement || null });
+  if (to && to.focus) to.focus();
+}
+
+/* 非栈顶的关闭只出栈：上层遮罩还开着时把焦点抢回背后页面会打断它。 */
+function modalFocusLeave(root) {
+  var idx = -1;
+  for (var i = MODAL_FOCUS_STACK.length - 1; i >= 0; i--) {
+    if (MODAL_FOCUS_STACK[i].root === root) { idx = i; break; }
+  }
+  if (idx === -1) return;
+  var session = MODAL_FOCUS_STACK.splice(idx, 1)[0];
+  if (idx !== MODAL_FOCUS_STACK.length) return;
+  var el = session.restore;
+  if (el && el.focus && (!el.getClientRects || el.getClientRects().length)) el.focus();
+}
+
+/* Tab 只在栈顶对话框内循环：越过首末元素绕回，焦点已在对话框外就拉回。 */
+function modalFocusTrap(e) {
+  var top = MODAL_FOCUS_STACK[MODAL_FOCUS_STACK.length - 1];
+  if (!top) return;
+  var items = modalFocusables(top.root);
+  if (!items.length) { e.preventDefault(); return; }
+  var cur = document.activeElement;
+  if (cur && top.root.contains && !top.root.contains(cur)) { e.preventDefault(); items[0].focus(); return; }
+  if (e.shiftKey ? cur !== items[0] : cur !== items[items.length - 1]) return;
+  e.preventDefault();
+  (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+}
+
 document.addEventListener('alpine:init', function() {
   /* ── Toast ──
      文案里的 «实体名» 是后端/前端共用的轻量标记：segments() 把它解析成
@@ -104,6 +156,12 @@ document.addEventListener('alpine:init', function() {
       this.onOk = onOk || null;
       this.onCancel = onCancel || null;
       this.active = true;
+      var self = this;
+      Alpine.nextTick(function() {
+        /* 破坏性确认默认落在取消按钮：Enter 不该一键删除；primary 变体落在动作按钮。 */
+        modalFocusEnter(document.getElementById('confirm-modal'),
+          document.getElementById(self.variant === 'primary' ? 'confirm-ok' : 'confirm-cancel'));
+      });
     },
     segments: function() {
       var i = this.name ? this.msg.indexOf(this.name) : -1;
@@ -115,12 +173,14 @@ document.addEventListener('alpine:init', function() {
       return out;
     },
     ok: function() {
+      modalFocusLeave(document.getElementById('confirm-modal'));
       this.active = false;
       var f = this.onOk;
       this.onOk = null;
       if (f) f();
     },
     cancel: function() {
+      modalFocusLeave(document.getElementById('confirm-modal'));
       this.active = false;
       var f = this.onCancel;
       this.onCancel = null;
@@ -152,12 +212,13 @@ document.addEventListener('alpine:init', function() {
       this.onSave = opts.onSave || null;
       this.loading = false;
       this.active = true;
+      var root = document.getElementById('form-modal');
       Alpine.nextTick(function() {
-        var first = document.querySelector('#form-modal input:not([readonly])');
-        if (first) first.focus();
+        modalFocusEnter(root, root && root.querySelector('input:not([readonly])'));
       });
     },
     close: function() {
+      modalFocusLeave(document.getElementById('form-modal'));
       this.active = false;
       this.fields = [];
       this.onSave = null;
@@ -220,6 +281,8 @@ function closeActiveDropdowns() {
 
 /* ── Global Keyboard Shortcuts ── */
 document.addEventListener('keydown', function(e) {
+  /* Tab 归模态焦点陷阱：没有对话框开着就原样放行给浏览器。 */
+  if (e.key === 'Tab') { modalFocusTrap(e); return; }
   /* Esc 分层：先只关下拉；真的关掉了就到此为止，弹窗/命令面板/确认框
      留给下一次 Esc。 */
   if (e.key === 'Escape' && closeActiveDropdowns()) return;

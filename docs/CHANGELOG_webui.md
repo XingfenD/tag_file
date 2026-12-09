@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.21] - 2026-12-09
+
+### Fixed / 修复
+
+- The command palette, confirm and form modal overlays declare `role="dialog"` with `aria-modal`, and a shared focus controller in `stores.js` traps Tab inside the open dialog, focuses its primary control on open, and returns focus to the trigger on close; the confirm dialog lands on Cancel, so Enter no longer re-fires the destructive action behind it.
+- 命令面板、确认框与表单弹窗遮罩补齐 `role="dialog"` 与 `aria-modal` 语义，`stores.js` 统一的模态焦点控制器把 Tab 锁在开着的对话框内、打开时聚焦主控件、关闭时归还触发元素；确认框默认聚焦取消按钮，Enter 不再直接触发背后的破坏性操作。
+
 ## [6.16.20] - 2026-12-09
 
 ### Changed / 变更
