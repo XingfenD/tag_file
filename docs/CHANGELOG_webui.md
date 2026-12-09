@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.24] - 2026-12-09
+
+### Fixed / 修复
+
+- In the collapsed sidebar the pending-review badge no longer squeezes the nav icon: it shrinks to a zero-size in-flow box whose number is hidden, and an 8px dot drawn on a pseudo-element rides the icon's top-right corner, positioned by `calc()` from the `--nav-icon-size` / `--nav-dot` tokens. Collapse/expand interpolates every badge dimension and fades the dot in/out, so the dot never snaps position.
+- 折叠侧栏的待审角标不再挤压导航图标：角标收成零尺寸盒留在流内、隐藏数字，由伪元素画一个 8px 圆点骑在图标右上角，偏移用 `calc()` 从 `--nav-icon-size` / `--nav-dot` 令牌推导；折叠/展开时角标各尺寸连续插值、圆点淡入淡出，不再跳变。数量仍可由悬停 title 读到。
+
 ## [6.16.23] - 2026-12-09
 
 ### Fixed / 修复

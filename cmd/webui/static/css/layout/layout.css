@@ -6,6 +6,12 @@
    600 紧凑 / 768 移动边界（配 769 反向）/ 900 双栏网格 / 1100 宽屏堆叠。 */
 
 @layer layout {
+  /* 导航图标与折叠态角标圆点的尺寸令牌：圆点偏移全部由这两值 calc 推导。 */
+  :root {
+    --nav-icon-size: 17px;
+    --nav-dot: 8px;
+  }
+
   /* ── Sidebar ── */
   .sidebar {
     width: 230px;
@@ -59,9 +65,11 @@
     color: #dde;
   }
 
-  /* 待审角标：贴住导航项右缘，数量变化即时可见。 */
+  /* 待审角标：贴住导航项右缘，数量变化即时可见。折叠/展开切换时各尺寸属性
+     都可插值，margin-left:auto 两态保留使盒位沿内容右缘连续滑动，不跳变。 */
   .nav-badge {
     margin-left: auto;
+    position: relative;
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 18px; height: 18px;
     padding: 0 3px;
@@ -74,6 +82,22 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
     flex-shrink: 0;
+    transition: min-width var(--transition), height var(--transition),
+      padding var(--transition), font-size var(--transition), background-color var(--transition);
+  }
+
+  /* 折叠态圆点画在伪元素上淡入淡出；圆心锚定图标右上角顶点
+     （零盒由 flex 居中在图标中线，margin-left:auto 贴住其右缘）。 */
+  .nav-badge::before {
+    content: "";
+    position: absolute;
+    width: var(--nav-dot); height: var(--nav-dot);
+    border-radius: var(--radius-pill);
+    background: var(--danger);
+    top: calc((var(--nav-icon-size) + var(--nav-dot)) / -2);
+    right: calc(var(--nav-dot) / -2);
+    opacity: 0;
+    transition: opacity var(--transition);
   }
 
   .sidebar nav a.active {
@@ -85,7 +109,7 @@
     box-shadow: var(--glow-sm), inset 0 0 0 1px var(--accent-glow);
   }
 
-  .sidebar nav a .nav-icon { width: 17px; height: 17px; flex-shrink: 0; }
+  .sidebar nav a .nav-icon { width: var(--nav-icon-size); height: var(--nav-icon-size); flex-shrink: 0; }
 
   /* ── 导航折叠（桌面）：根元素挂 nav-collapsed，侧栏收成图标栏 ──
      折叠全程只动可插值的量（width/padding/margin/gap/max-width/opacity）：
@@ -128,6 +152,12 @@
     html.nav-collapsed .sidebar-brand { padding-left: 8px; padding-right: 8px; }
     html.nav-collapsed .brand-logo { margin-right: 0; }
     html.nav-collapsed .sidebar nav a { padding-left: 13px; padding-right: 13px; margin-left: 8px; margin-right: 8px; gap: 0; }
+    /* 折叠态：角标缩成零尺寸盒、数字淡出，圆点淡入（见基础规则），全程走过渡不跳变。 */
+    html.nav-collapsed .nav-badge {
+      min-width: 0; height: 0; padding: 0;
+      background-color: transparent; font-size: 0;
+    }
+    html.nav-collapsed .nav-badge::before { opacity: 1; }
     html.nav-collapsed .brand-words,
     html.nav-collapsed .sidebar nav a .nav-label,
     html.nav-collapsed .theme-toggle-label { max-width: 0; opacity: 0; }
