@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.15] - 2026-12-09
+
+### Changed / 变更
+
+- A control-height contract (`--ctrl-h: 34px`, `--ctrl-h-sm: 28px`) now keeps text inputs, select triggers, `.btn` and `.decision-btn` collinear: buttons carry `min-height` so they can still grow with wrapped fields, while micro pieces (`.btn-xs`, `.sort-order-btn`) stay outside the contract.
+- 建立控件高度令牌契约（`--ctrl-h: 34px`、`--ctrl-h-sm: 28px`）：文字输入框、下拉触发器与 `.btn` / `.decision-btn` 同行共线；按钮用 `min-height` 保留随字段长高的弹性，`.btn-xs`、`.sort-order-btn` 等微型件明确不参与。
+
 ## [6.16.14] - 2026-12-09
 
 ### Added / 新增

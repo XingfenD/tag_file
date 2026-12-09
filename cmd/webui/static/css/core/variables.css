@@ -17,6 +17,8 @@
     --radius-xs: 4px;
     /* 胶囊圆角：999px 保证完全圆头，超出容器的部分由 overflow 兜底 */
     --radius-pill: 999px;
+    --ctrl-h: 34px;
+    --ctrl-h-sm: 28px;
     --transition: 0.22s ease;
     --transition-fast: 0.15s ease;
 

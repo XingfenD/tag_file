@@ -15,7 +15,7 @@
   }
 
   input, .select-menu-trigger {
-    padding: 7px 10px;
+    padding: 6px 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     font-family: var(--font-sans); font-size: var(--text-md); color: var(--ink);
@@ -34,6 +34,13 @@
     box-shadow: 0 0 0 3px var(--accent-glow);
     background-color: var(--glass-bg-strong);
   }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .select-menu-trigger {
+    min-height: var(--ctrl-h);
+  }
+  /* 触发器按 flex 居中，行盒保持 1 倍，避免 normal 行高把 34px 撑成 35px。 */
+  .select-menu-trigger { line-height: 1; }
 
   input::placeholder { color: var(--ink-muted); opacity: 0.6; }
 
