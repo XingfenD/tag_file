@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.14] - 2026-12-09
+
+### Changed / 变更
+
+- `body` now layers three low-saturation radial ambient light gradients (`--bg-ambient`) over `--bg` in both light and dark themes, automatically disabled under `prefers-reduced-transparency: reduce`.
+- `body` 在浅色与深色主题下叠加三处低饱和度底景弥散光斑（`--bg-ambient`），并在 `prefers-reduced-transparency: reduce` 下自动关闭。
+
 ## [6.16.13] - 2026-12-09
 
 ### Fixed / 修复

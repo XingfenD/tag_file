@@ -16,13 +16,15 @@
   body {
     font-family: var(--font-sans);
     font-weight: 400;
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image: var(--bg-ambient);
+    background-repeat: no-repeat;
     color: var(--ink);
     display: flex;
     height: 100vh;
     overflow: hidden;
     line-height: 1.6;
-    transition: background var(--transition), color var(--transition);
+    transition: background-color var(--transition), color var(--transition);
   }
 
   a { color: var(--accent); text-decoration: none; transition: color var(--transition); }
@@ -103,11 +105,12 @@
 }
 
 /* ── Reduced motion ── */
-/* ── Reduced transparency: solid panels, no frost, no grain ── */
+/* ── Reduced transparency: solid panels, no frost, no grain, no ambient glow ── */
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass-bg: #ffffff; --glass-bg-strong: #ffffff;
     --surface: #f2f5f4; --sidebar-bg: #14201e;
+    --bg-ambient: none;
   }
   [data-theme="dark"] {
     --glass-bg: #1c2a28; --glass-bg-strong: #20302d;
@@ -117,6 +120,7 @@
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
+  body { background-image: none; }
   .grain { display: none; }
 }
 

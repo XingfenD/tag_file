@@ -55,6 +55,14 @@
 
     /* ── Glassmorphism (Light theme — default) ── */
     --bg: #e6f0ed;
+    /* 底景弥散光：提供低饱和冷暖折射梯度，--bg 保持纯色供 --paper 消费 */
+    --ambient-1: color-mix(in srgb, var(--accent-glow) 68%, transparent);
+    --ambient-2: rgba(56, 132, 156, 0.10);
+    --ambient-3: rgba(64, 98, 128, 0.15);
+    --bg-ambient:
+      radial-gradient(ellipse 50% 45% at 20% 8%, var(--ambient-1), transparent 72%),
+      radial-gradient(ellipse 38% 34% at 84% 12%, var(--ambient-2), transparent 70%),
+      radial-gradient(ellipse 52% 48% at 88% 92%, var(--ambient-3), transparent 74%);
     --glass-bg: rgba(255, 255, 255, 0.55);
     --glass-bg-strong: rgba(255, 255, 255, 0.72);
     --glass-border: rgba(255, 255, 255, 0.55);
@@ -117,6 +125,9 @@
 
   [data-theme="dark"] {
     --bg: #0c1a1e;
+    --ambient-1: color-mix(in srgb, var(--accent-glow) 85%, transparent);
+    --ambient-2: rgba(56, 152, 180, 0.10);
+    --ambient-3: rgba(56, 94, 138, 0.18);
     --glass-bg: rgba(18, 32, 30, 0.5);
     --glass-bg-strong: rgba(24, 40, 37, 0.65);
     --menu-bg: rgba(24, 40, 37, 0.98);
