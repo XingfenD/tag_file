@@ -6,7 +6,6 @@
 
 var TAGFILE_NAV_ITEMS = [
   { route: '/', active: 'home', label: '首页', icon: 'home', hint: '控制台' },
-  { route: '/categories', active: 'categories', label: '分类管理', icon: 'layers', hint: '分类项' },
   { route: '/tags', active: 'tags', label: '标签管理', icon: 'tag', hint: '分类与标签' },
   { route: '/files', active: 'files', label: '文件管理', icon: 'file', hint: '目录树 / 扫描 / 导入' },
   { route: '/review', active: 'review', label: 'AI打标', icon: 'sparkles', hint: '识别任务与待审建议' },

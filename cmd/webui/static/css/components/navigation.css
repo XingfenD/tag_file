@@ -146,6 +146,26 @@
   .tab-add:hover { background: var(--accent-bg); color: var(--accent); }
   .tab-add:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-glow); color: var(--accent); }
 
+  /* ── Tab-row inline primitives ──
+     行内的图标按钮与原位输入框：动作区靠父级 hover/focus-within 显隐，
+     输入框宽度由使用方覆盖（侧栏窄行要 flex 撑满）。 */
+  .tab-action {
+    appearance: none; -webkit-appearance: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; padding: 0; border: none; background: transparent;
+    color: var(--ink-muted); cursor: pointer; border-radius: var(--radius-sm);
+    transition: opacity var(--transition-fast), color var(--transition-fast),
+                background var(--transition-fast);
+  }
+  .tab-action .icon { width: 12px; height: 12px; }
+
+  .tab-inline-input {
+    width: 108px; padding: 2px 6px;
+    border: 1px solid var(--accent); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--ink);
+    font-family: var(--font-sans); font-size: var(--text-sm); outline: none;
+  }
+
   /* ── Segmented Control ── */
   .segmented {
     display: inline-flex;

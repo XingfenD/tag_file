@@ -14,7 +14,6 @@ type PageDef struct {
 // entry here plus its template.
 var Pages = []PageDef{
 	{Name: "home", Route: "/"},
-	{Name: "category", Route: "/categories"},
 	{Name: "tag", Route: "/tags"},
 	{Name: "file", Route: "/files"},
 	{Name: "review", Route: "/review"},
