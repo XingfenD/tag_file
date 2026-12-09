@@ -99,3 +99,105 @@ test('the edit modal sends the parent tag name, not its full path', () => {
   assert.equal(obj.parentOf({ path: 'A / C', name: 'C' }), 'A');
   assert.equal(obj.parentOf({ path: 'C', name: 'C' }), '');
 });
+
+/* ── 分类侧栏：行内改名 / 新建 / 删除 / 详情卡描述 ── */
+
+function loadCategoryPage(extra = {}) {
+  const { obj } = loadTagPage(extra);
+  obj.$nextTick = (fn) => fn();
+  return obj;
+}
+
+test('an unchanged rename commits nothing, a trimmed one PUTs and reloads', async () => {
+  const puts = [], gets = [];
+  let refreshes = 0;
+  const obj = loadCategoryPage({
+    API: {
+      put: async (url, body) => { puts.push({ url, body }); return { ok: true }; },
+      get: async (url) => { gets.push(url); return { ok: true, items: [{ id: 4, name: '拍摄参数', desc: '' }] }; },
+    },
+  });
+  obj.refresh = () => { refreshes++; };
+  obj.categories = [{ id: 4, name: '拍摄参数', desc: '' }];
+
+  obj.startRenameCategory({ id: 4, name: '拍摄参数' });
+  await obj.commitRenameCategory({ id: 4, name: '拍摄参数' });
+  assert.deepEqual(puts, []);
+  assert.equal(obj.editingCatID, null);
+
+  obj.categories = [{ id: 4, name: '拍摄', desc: '' }];
+  obj.startRenameCategory({ id: 4, name: '拍摄' });
+  obj.editingCatName = '  拍摄参数  ';
+  await obj.commitRenameCategory({ id: 4, name: '拍摄' });
+  assert.equal(puts[0].url, '/api/categories/4');
+  assert.deepEqual(JSON.parse(JSON.stringify(puts[0].body)), { name: '拍摄参数' });
+  assert.ok(gets.includes('/api/categories?all=1'));
+  assert.equal(refreshes, 1);
+});
+
+test('a blank inline add is silent, a real one POSTs and selects the new category', async () => {
+  const posts = [], selected = [];
+  const obj = loadCategoryPage({
+    API: {
+      post: async (url, body) => { posts.push({ url, body }); return { ok: true }; },
+      get: async () => ({ ok: true, items: [{ id: 9, name: '版本v2', desc: '' }] }),
+    },
+  });
+  obj.refresh = () => {};
+  obj.selectCategory = (id) => { selected.push(id); };
+  obj.categories = [];
+
+  obj.startAddCategory();
+  obj.newCategoryName = '   ';
+  await obj.commitAddCategory();
+  assert.deepEqual(posts, []);
+  assert.equal(obj.addingCategory, false);
+
+  obj.startAddCategory();
+  obj.newCategoryName = ' 版本v2 ';
+  await obj.commitAddCategory();
+  assert.equal(posts[0].url, '/api/categories');
+  assert.deepEqual(JSON.parse(JSON.stringify(posts[0].body)), { name: '版本v2' });
+  assert.deepEqual(selected, [9]);
+});
+
+test('removing a category drops the filter and the pending add-form category', async () => {
+  let refreshes = 0;
+  const obj = loadCategoryPage({
+    API: { get: async () => ({ ok: true, items: [{ id: 1, name: 'A', desc: '' }] }) },
+  });
+  obj.refresh = () => { refreshes++; };
+  obj.categories = [{ id: 1, name: 'A', desc: '' }, { id: 2, name: 'B', desc: '' }];
+  obj.category = '2';
+  obj.addCategoryID = '2';
+  obj.editingCatID = 2;
+
+  await obj.afterCategoryRemoved(2);
+  assert.equal(obj.category, '');
+  assert.equal(obj.addCategoryID, '');
+  assert.equal(obj.editingCatID, null);
+  assert.equal(obj.categories.length, 1);
+  assert.equal(refreshes, 1);
+});
+
+test('the category description save throws on failure and reloads without refreshing the list', async () => {
+  const puts = [];
+  let ok = false, refreshes = 0;
+  const obj = loadCategoryPage({
+    API: {
+      put: async (url, body) => { puts.push({ url, body }); return { ok }; },
+      get: async () => ({ ok: true, items: [{ id: 1, name: 'A', desc: '新描述' }] }),
+    },
+  });
+  obj.refresh = () => { refreshes++; };
+  obj.categories = [{ id: 1, name: 'A', desc: '' }];
+  obj.category = '1';
+
+  await assert.rejects(() => obj.saveCategoryDesc('x'));
+
+  ok = true;
+  await obj.saveCategoryDesc('  新描述  ');
+  assert.deepEqual(JSON.parse(JSON.stringify(puts[1].body)), { name: 'A', description: '新描述' });
+  assert.equal(obj.categories[0].desc, '新描述');
+  assert.equal(refreshes, 0);
+});

@@ -29,13 +29,34 @@ document.addEventListener('alpine:init', function() {
       addParentReset: 0,
       addName: '',
       addDesc: '',
+      /* 分类侧栏的行内编辑态：editingCatID 为 null 表示无行在编辑（「全部」行的 id 是 ''）。 */
+      editingCatID: null,
+      editingCatName: '',
+      addingCategory: false,
+      newCategoryName: '',
+      /* 分类写操作的重入守卫：Enter 与 blur 会连发两次提交。 */
+      catSaving: false,
 
       /* ── Lookup helpers ── */
-      catName: function(cid) {
+      categoryByID: function(id) {
         for (var i = 0; i < this.categories.length; i++) {
-          if (this.categories[i].id === cid) return this.categories[i].name;
+          if (this.categories[i].id === id) return this.categories[i];
         }
-        return '';
+        return null;
+      },
+
+      currentCategory: function() {
+        if (!this.category) return null;
+        return this.categoryByID(Number(this.category));
+      },
+
+      catCount: function(cid) {
+        return (this.sideCounts || {})[cid] || 0;
+      },
+
+      catName: function(cid) {
+        var cat = this.categoryByID(cid);
+        return cat ? cat.name : '';
       },
 
       /* 扁平索引在 tree 变化时重建（见 init 的 $watch），供父标签联想按键取用。 */
@@ -173,12 +194,127 @@ document.addEventListener('alpine:init', function() {
         this.loading = true;
         this.error = '';
         try {
-          var catResp = await API.get('/api/categories?all=1');
-          this.categories = (catResp && catResp.items) || [];
+          await this.reloadCategories();
           await this.refresh();
         } finally {
           this.loading = false;
         }
+      },
+
+      reloadCategories: async function() {
+        var resp = await API.get('/api/categories?all=1');
+        this.categories = (resp && resp.items) || [];
+      },
+
+      /* ── Category sidebar: inline rename / add / delete ── */
+      startRenameCategory: function(c) {
+        if (!c || c.id === '' || this.catSaving) return;
+        this.addingCategory = false;
+        this.newCategoryName = '';
+        this.editingCatID = c.id;
+        this.editingCatName = c.name;
+        this.$nextTick(function() {
+          var el = document.getElementById('side-cat-rename-' + c.id);
+          if (el) { el.focus(); el.select(); }
+        });
+      },
+
+      cancelRenameCategory: function() {
+        this.editingCatID = null;
+        this.editingCatName = '';
+      },
+
+      commitRenameCategory: async function(c) {
+        if (!c || this.editingCatID !== c.id || this.catSaving) return;
+        var typed = this.editingCatName;
+        /* 先退编辑态：Enter 提交后 blur 会再触发一次，此时守卫已挡住。 */
+        this.editingCatID = null;
+        this.editingCatName = '';
+        var cat = this.categoryByID(c.id);
+        if (!cat) return;
+        var next = String(typed == null ? '' : typed).trim();
+        if (!next || next === cat.name) return;
+        this.catSaving = true;
+        try {
+          var resp = await API.put('/api/categories/' + cat.id, { name: next });
+          if (!reportResult(resp, '分类已更新', '更新失败')) return;
+          cat.name = next;
+          /* 树里的 (分类) 与平铺表的所属分类列都读 categories，只改它不足以重建
+             x-html 子树上的 Sortable，必须走 refresh() 经 $watch('tree')。 */
+          await this.reloadCategories();
+          await this.refresh();
+        } finally {
+          this.catSaving = false;
+        }
+      },
+
+      startAddCategory: function() {
+        if (this.catSaving) return;
+        this.editingCatID = null;
+        this.editingCatName = '';
+        this.addingCategory = true;
+        this.newCategoryName = '';
+        this.$nextTick(function() {
+          var el = document.getElementById('side-cat-add-input');
+          if (el) el.focus();
+        });
+      },
+
+      cancelAddCategory: function() {
+        this.addingCategory = false;
+        this.newCategoryName = '';
+      },
+
+      commitAddCategory: async function() {
+        if (!this.addingCategory || this.catSaving) return;
+        var typed = this.newCategoryName;
+        this.addingCategory = false;
+        this.newCategoryName = '';
+        var next = String(typed == null ? '' : typed).trim();
+        if (!next) return;
+        this.catSaving = true;
+        try {
+          var resp = await API.post('/api/categories', { name: next });
+          if (!reportResult(resp, '分类已添加', '添加失败')) return;
+          await this.reloadCategories();
+          var created = null;
+          for (var i = 0; i < this.categories.length; i++) {
+            if (this.categories[i].name === next) created = this.categories[i];
+          }
+          if (created) this.selectCategory(created.id);
+          else await this.refresh();
+        } finally {
+          this.catSaving = false;
+        }
+      },
+
+      removeCategory: function(c) {
+        if (!c || c.id === '') return;
+        var self = this;
+        confirmDelete('确定删除分类 ' + c.name + '？', '/api/categories/' + c.id, {
+          name: c.name, okMsg: '分类已删除', failMsg: '删除失败',
+          onOk: function() { self.afterCategoryRemoved(c.id); }
+        });
+      },
+
+      afterCategoryRemoved: async function(id) {
+        if (this.editingCatID === id) this.cancelRenameCategory();
+        await this.reloadCategories();
+        if (this.category === String(id)) this.category = '';
+        /* 底部新建标签表单只校验非空，留着旧 id 会 POST 已删除的分类。 */
+        if (String(this.addCategoryID) === String(id)) this.addCategoryID = '';
+        this.refresh();
+      },
+
+      saveCategoryDesc: async function(value) {
+        var cat = this.currentCategory();
+        if (!cat) return;
+        var next = String(value == null ? '' : value).trim();
+        /* name 必带：服务端用它拼成功文案；description 空串也要发，才能清空。 */
+        var resp = await API.put('/api/categories/' + cat.id, { name: cat.name, description: next });
+        reportResultOrThrow(resp, '描述已更新', '更新失败');
+        cat.desc = next;
+        await this.reloadCategories();
       },
 
       /* 扁平视图的 q 一定回平铺、树视图无 q 回树，响应视图可在请求前定死。 */

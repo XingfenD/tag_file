@@ -12,11 +12,50 @@
             <ul id="side-category-list" class="dir-file-list">
                 <li class="loading-hint" x-show="loading">加载中...</li>
                 <template x-for="c in sidebarItems()" :key="'c' + c.id">
-                    <li class="side-category-item" :class="{active: category === String(c.id)}" @click="selectCategory(c.id)">
-                        <span class="cat-name" x-text="c.name"></span>
-                        <span class="cat-count" x-text="c.count"></span>
+                    <li class="side-category-item" tabindex="0"
+                        :class="{active: category === String(c.id), 'is-editing': editingCatID === c.id}"
+                        :aria-current="category === String(c.id) ? 'true' : 'false'"
+                        @click="editingCatID !== c.id && selectCategory(c.id)"
+                        @keydown.enter.self.prevent="editingCatID !== c.id && selectCategory(c.id)"
+                        @keydown.space.self.prevent="editingCatID !== c.id && selectCategory(c.id)">
+                        <template x-if="editingCatID !== c.id">
+                            <span class="side-cat-main">
+                                <span class="cat-name" x-text="c.name" :title="c.name"></span>
+                                <span class="cat-count" x-text="c.count"></span>
+                                <template x-if="c.id !== ''">
+                                    <span class="side-cat-actions">
+                                        <button type="button" class="tab-action side-cat-edit" title="重命名分类" aria-label="重命名分类"
+                                                @click.stop="startRenameCategory(c)">{{template "icon" (dict "Name" "edit")}}</button>
+                                        <button type="button" class="tab-action side-cat-remove" title="删除分类" aria-label="删除分类"
+                                                @click.stop="removeCategory(c)">{{template "icon" (dict "Name" "close")}}</button>
+                                    </span>
+                                </template>
+                            </span>
+                        </template>
+                        <template x-if="editingCatID === c.id">
+                            <input :id="'side-cat-rename-' + c.id" type="text" class="tab-inline-input side-cat-input"
+                                   x-model="editingCatName" aria-label="分类名称"
+                                   @click.stop
+                                   @keydown.enter.prevent="commitRenameCategory(c)"
+                                   @keydown.escape.stop.prevent="cancelRenameCategory()"
+                                   @blur="commitRenameCategory(c)">
+                        </template>
                     </li>
                 </template>
+                <template x-if="addingCategory">
+                    <li class="side-category-item is-editing">
+                        <input id="side-cat-add-input" type="text" class="tab-inline-input side-cat-input"
+                               x-model="newCategoryName" placeholder="新分类..." aria-label="新分类名称"
+                               @click.stop
+                               @keydown.enter.prevent="commitAddCategory()"
+                               @keydown.escape.stop.prevent="cancelAddCategory()"
+                               @blur="commitAddCategory()">
+                    </li>
+                </template>
+                <li class="side-cat-add-row" x-show="!addingCategory">
+                    <button type="button" class="tab-add" title="新建分类" aria-label="新建分类"
+                            @click="startAddCategory()">{{template "icon" (dict "Name" "plus")}} 新建分类</button>
+                </li>
             </ul>
         </div>
     </aside>
@@ -34,6 +73,23 @@
                 <button @click="expandAll()">全部展开</button>
             </div>
             {{template "searchForm" (dict "FormId" "tag-search-form" "Placeholder" "搜索标签..." "ClearExpr" "query" "ClearId" "clear-search-btn")}}
+        </div>
+
+        <div class="card-section cat-detail" x-show="category !== '' && currentCategory()">
+            <div class="cat-detail-head">
+                <h4 class="cat-detail-title">
+                    {{template "icon" (dict "Name" "folder" "Class" "folder-icon")}}
+                    <span x-text="currentCategory() ? currentCategory().name : ''"></span>
+                </h4>
+                <span class="cat-detail-meta">
+                    <span class="cat-count" x-text="catCount(category)"></span>
+                    <span class="text-muted" x-text="'#' + (currentCategory() ? currentCategory().id : '')"></span>
+                </span>
+            </div>
+            <div class="cat-detail-row">
+                <span class="cat-detail-label">描述</span>
+                {{template "inlineEditCell" (dict "Value" "currentCategory() ? (currentCategory().desc || '') : ''" "OnSave" "(v) => saveCategoryDesc(v)" "Placeholder" "添加描述")}}
+            </div>
         </div>
 
         <!-- Drop zones (fixed above the scrolling list) -->

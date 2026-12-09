@@ -2,6 +2,18 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.16] - 2026-12-09
+
+### Removed / 移除
+
+- The standalone `/categories` page is removed together with its template, script, navigation entry and tests.
+- 独立的 `/categories` 页面连同其模板、脚本、导航项与测试一并移除。
+
+### Changed / 变更
+
+- Category management moves into the tag page: sidebar rows rename inline, delete, and append a new category from an inline input, and the content panel shows the selected category with an inline-editable description.
+- 分类管理并入标签页：侧栏行支持内联改名、删除与行内新建分类，内容区展示当前选中分类并支持描述原位编辑。
+
 ## [6.16.13] - 2026-12-09
 
 ### Fixed / 修复

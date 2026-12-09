@@ -143,7 +143,7 @@ document.addEventListener('alpine:init', function() {
         this.value = cfg.value ? cfg.value() : '';
         this.original = this.value;
         /* 宿主数据变化（如详情页切换文件）同步进来；编辑中的本地输入不被打断。 */
-        this.effect(function() {
+        Alpine.effect(function() {
           if (self.editing) return;
           var v = cfg.value ? cfg.value() : '';
           if (v !== self.value) { self.value = v; self.original = v; }
