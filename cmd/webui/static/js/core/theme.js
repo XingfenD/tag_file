@@ -25,7 +25,19 @@
     var current = getTheme();
     var next = current === 'dark' ? 'light' : 'dark';
     localStorage.setItem(STORAGE_KEY, next);
-    applyTheme(next);
+    if (!document.startViewTransition) { applyTheme(next); return; }
+    var btn = document.querySelector('.theme-toggle-btn');
+    if (btn) {
+      var r = btn.getBoundingClientRect();
+      var x = r.left + r.width / 2;
+      var y = r.top + r.height / 2;
+      var s = document.documentElement.style;
+      s.setProperty('--vt-x', x + 'px');
+      s.setProperty('--vt-y', y + 'px');
+      s.setProperty('--vt-r', Math.hypot(Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)) + 'px');
+    }
+    document.startViewTransition(function () { applyTheme(next); });
   };
 
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {

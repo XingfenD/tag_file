@@ -40,6 +40,24 @@
     to { transform: translateX(100%); }
   }
 
+  /* 主题切换圆形揭示：新快照从按钮圆心扩散；--vt-* 由 theme.js 按按钮位置写入，
+     缺省回退视口中心。不支持 View Transitions 的浏览器保持硬切。 */
+  :root {
+    --vt-x: 50vw;
+    --vt-y: 50vh;
+    --vt-r: 150vmax;
+  }
+
+  @keyframes themeReveal {
+    from { clip-path: circle(0px at var(--vt-x) var(--vt-y)); }
+    to { clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y)); }
+  }
+
+  ::view-transition-old(root) { animation: none; }
+  ::view-transition-new(root) {
+    animation: themeReveal 0.4s var(--ease-out);
+  }
+
   /* ── Staggered Card Reveal ── */
   .card {
     animation: revealUp 0.36s var(--ease-out) backwards;
@@ -87,5 +105,6 @@
   .stage-media { opacity: 1; }
   .toast-progress { display: none; }
   .skel-bar::after { display: none; }
+  .stage-view::after { display: none; }
   .theme-toggle-icon svg { transition: none; }
 }

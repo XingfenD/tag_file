@@ -96,11 +96,29 @@
     max-width: 100%; max-height: 100%;
     object-fit: contain;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
-    transition: opacity 0.25s ease;
+    transition: opacity 0.25s ease, transform 0.25s ease;
   }
   /* 仅位图用透明淡入；隐藏 <video> 会连原生控制条一起藏掉。 */
-  img.stage-media { opacity: 0; }
-  img.stage-media.is-loaded { opacity: 1; }
+  img.stage-media { opacity: 0; transform: scale(0.985); }
+  img.stage-media.is-loaded { opacity: 1; transform: scale(1); }
+
+  /* 加载中脉冲环：is-loaded 尚未挂上期间在舞台中心呼吸。 */
+  .stage-view::after {
+    content: "";
+    position: absolute; left: 50%; top: 50%;
+    width: 46px; height: 46px; margin: -23px 0 0 -23px;
+    border-radius: var(--radius-pill);
+    border: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .stage-view:has(.stage-media:not(.is-loaded))::after {
+    animation: stageRingPulse 1.2s var(--ease-inout) infinite;
+  }
+  @keyframes stageRingPulse {
+    0%, 100% { transform: scale(0.9); opacity: 0.3; }
+    50% { transform: scale(1.08); opacity: 0.85; }
+  }
   .stage-view img.stage-media { cursor: zoom-in; }
 
   .stage-expand {

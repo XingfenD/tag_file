@@ -2,6 +2,15 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.25] - 2026-12-09
+
+### Added / 新增
+
+- Stage image entrance now adds a subtle `scale(0.985→1)` to the fade, and a glass pulse ring breathes at the stage center while media is still loading.
+- 舞台图片入场在淡入基础上叠加 `scale(0.985→1)` 微缩放，媒体加载期间舞台中心有玻璃脉冲环呼吸。
+- Theme toggle switches through `document.startViewTransition` with a circular reveal expanding from the toggle button, falling back to an instant swap where unsupported.
+- 主题切换接入 `document.startViewTransition`，新主题从切换按钮位置圆形扩散，不支持的浏览器保持瞬时切换。
+
 ## [6.16.24] - 2026-12-09
 
 ### Fixed / 修复
