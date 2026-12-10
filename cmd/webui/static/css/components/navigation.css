@@ -174,4 +174,9 @@
   .segmented button:hover:not(.active) {
     background: var(--accent-bg); color: var(--accent);
   }
+
+  /* .segmented 的 overflow: hidden 会裁掉外侧 outline，焦点环只能画进盒内；
+     active 段本身是 accent 底，同色环隐形，改用 on-accent 描边。 */
+  .segmented button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+  .segmented button.active:focus-visible { box-shadow: inset 0 0 0 2px var(--on-accent); }
 }

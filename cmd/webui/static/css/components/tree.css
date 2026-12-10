@@ -219,7 +219,8 @@
     display: inline-flex; gap: 2px; align-items: center; flex-shrink: 0;
     margin-left: auto;
   }
-  .tag-tree-row-main:hover .tree-actions { opacity: 1; }
+  .tag-tree-row-main:hover .tree-actions,
+  .tag-tree-row-main:focus-within .tree-actions { opacity: 1; }
   /* 抓手平时淡淡地在，悬停才完全显形——拖拽是可发现的动作，不是隐藏动作。 */
   .tag-tree-row-main .drag-handle {
     opacity: 0.35;

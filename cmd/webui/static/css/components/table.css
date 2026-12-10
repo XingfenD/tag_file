@@ -41,10 +41,12 @@
     display: inline-flex; gap: 2px;
   }
 
+  /* opacity: 0 不移出 Tab 序列，键盘进入行内时按钮必须同步显形，否则焦点落在透明件上。 */
   @media (hover: hover) {
     .col-actions-inner { opacity: 0; }
     tbody tr:hover td { background: var(--accent-bg); }
-    tbody tr:hover .col-actions-inner { opacity: 1; }
+    tbody tr:hover .col-actions-inner,
+    tbody tr:focus-within .col-actions-inner { opacity: 1; }
   }
 
   /* tbody tr 不做全局入场动画：翻页/筛选/折叠会整体重建 DOM。 */

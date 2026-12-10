@@ -17,6 +17,8 @@
   }
 
   .btn:hover { opacity: 0.9; }
+  /* 焦点环走 outline 而非 box-shadow：各变体已把 box-shadow 用作辉光语义，叠一层会覆盖掉。 */
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* 配色语义与 decision-btn 对应变体单源声明（见下），此处只管各自盒模型与动效。 */
   .btn-primary { box-shadow: var(--glow-md); }

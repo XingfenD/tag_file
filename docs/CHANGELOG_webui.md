@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.30] - 2026-12-11
+
+### Changed / 变更
+
+- Keyboard focus no longer lands on invisible controls: table rows and tag-tree rows now reveal their action groups on `:focus-within` (not only on `:hover`), and `.btn` / `.segmented button` gained explicit focus rings — the outline-based ring for `.btn`, an inset ring for segments because the segmented container clips anything drawn outside its box.
+- 键盘焦点不再落在隐形控件上：表格行与标签树行除悬停外，`:focus-within` 时同样显形操作列；`.btn` 与 `.segmented button` 补上统一焦点环——前者用 outline，后者因容器 `overflow: hidden` 会裁掉外描边，改用 inset 环（active 段换 on-accent 描边保住对比度）。
+
 ## [6.16.29] - 2026-12-09
 
 ### Changed / 变更
