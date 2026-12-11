@@ -45,7 +45,7 @@
                     <span class="stat-pct" x-show="!loading" x-text="completionPct() + '%'"></span>
                 </span>
             </div>
-            <div class="stats-progress"><span :style="'width:' + completionPct() + '%'"></span></div>
+            <div class="progress stats-progress"><span :style="'width:' + completionPct() + '%'"></span></div>
             <div class="text-muted fs-sm" x-show="error" x-text="error"></div>
         </div>
     </div>

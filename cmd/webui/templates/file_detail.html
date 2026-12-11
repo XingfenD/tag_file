@@ -70,7 +70,7 @@
                         </div>
                         <span class="text-muted wb-rec-counts"
                               x-text="'范围内共 ' + recTotal + ' 个 · 剩余 ' + recRemaining + ' 个 · 本次已推荐 ' + recSeenCount"></span>
-                        <div class="rec-progress" title="本次推荐的进度">
+                        <div class="progress progress--sm rec-progress" title="本次推荐的进度">
                             <span :style="'width:' + (recTotal > 0 ? Math.round((recTotal - recRemaining) * 100 / recTotal) : 0) + '%'"></span>
                         </div>
                     </div>
@@ -136,9 +136,9 @@
                                                     <span class="tab-name" x-text="g.name" :title="g.name"></span>
                                                     <span class="badge badge--sm" x-show="g.is_default">默认</span>
                                                     <span class="tab-count" x-text="g.tag_count"></span>
-                                                    <button type="button" class="tab-action tab-edit" title="重命名标签组" aria-label="重命名标签组"
+                                                    <button type="button" class="tab-action icon-btn icon-btn--sm tab-edit" title="重命名标签组" aria-label="重命名标签组"
                                                             @click.stop="groupEditor.startRename(g)">{{template "icon" (dict "Name" "edit")}}</button>
-                                                    <button type="button" class="tab-action tab-close" x-show="!g.is_default" title="删除标签组" aria-label="删除标签组"
+                                                    <button type="button" class="tab-action icon-btn icon-btn--sm tab-close" x-show="!g.is_default" title="删除标签组" aria-label="删除标签组"
                                                             @click.stop="removeGroup(g.id, g.name)">{{template "icon" (dict "Name" "close")}}</button>
                                                 </span>
                                             </template>
@@ -219,7 +219,7 @@
                                         <div class="ft-row">
                                             <div class="ft-row-main">
                                                 <span class="ft-path" x-text="t.tag_path"></span>
-                                                <button type="button" class="ft-remove" title="删除标签" @click="removeFileTag(t)">{{template "icon" (dict "Name" "close")}}</button>
+                                                <button type="button" class="ft-remove icon-btn icon-btn--sm" title="删除标签" @click="removeFileTag(t)">{{template "icon" (dict "Name" "close")}}</button>
                                             </div>
                                             <div class="ft-row-sub">
                                                 <span class="ft-cat" x-text="t.category"></span>

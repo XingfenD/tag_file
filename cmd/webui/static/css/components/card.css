@@ -146,18 +146,7 @@
     color: var(--accent);
     line-height: 1;
   }
-  .stats-progress {
-    height: 8px; margin: 10px 0 6px;
-    border-radius: var(--radius-pill);
-    background: var(--border-light);
-    overflow: hidden;
-  }
-  .stats-progress span {
-    display: block; height: 100%;
-    background: linear-gradient(90deg, var(--accent-dim), var(--accent));
-    border-radius: inherit;
-    transition: width 0.4s ease;
-  }
+  .stats-progress { margin: 10px 0 6px; }
 
   /* 首页工作流入口：一卡一条路径，图标 + 名称 + 一句说明。 */
   .workflow-grid {

@@ -12,7 +12,7 @@
 <div class="select-menu{{with .OuterClass}} {{.}}{{end}}{{with .Class}} {{.}}{{end}}"x-data="selectMenu({ {{.DataExpr}} })"
      {{with .OnChange}}@change="{{.}}"{{end}}
      @click.outside="close()">
-    <button type="button" x-ref="trigger" class="select-menu-trigger"{{with .Id}} id="{{.}}"{{end}}
+    <button type="button" x-ref="trigger" class="select-menu-trigger{{with .TriggerClass}} {{.}}{{end}}"{{with .Id}} id="{{.}}"{{end}}
             {{if .Required}}aria-required="true"{{end}}
             {{with .DisabledBind}}:disabled="{{.}}"{{end}}
             role="combobox" aria-haspopup="listbox" aria-autocomplete="list"

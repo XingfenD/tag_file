@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.34] - 2026-12-11
+
+### Changed / 变更
+
+- Icon buttons, progress bars and the compact sort control now come from primitives: `.icon-btn` (sm/md/lg) covers the tab, category, secret-reveal, toast-close and tag-remove actions with one focus ring and disabled state, `.progress` (plus `--sm`) replaces both hand-rolled bars, and `.sort-ctl` merges the sort dropdown trigger with the order button.
+- 图标按钮、进度条与紧凑排序控件收敛到原语：`.icon-btn`（sm/md/lg）承接页签、分类、密钥显隐、toast 关闭与标签删除动作，统一焦点环与禁用态；`.progress`（含 `--sm`）取代两条手写进度条；`.sort-ctl` 合并排序下拉触发器与升降序按钮。
+
 ## [6.16.33] - 2026-12-11
 
 ### Changed / 变更

@@ -327,11 +327,11 @@
   .side-category-item:focus-within .side-cat-actions { opacity: 1; }
   .side-category-item .side-cat-edit:hover,
   .side-category-item .side-cat-edit:focus-visible {
-    opacity: 1; color: var(--accent); background: var(--accent-bg); outline: none;
+    opacity: 1; color: var(--accent); background: var(--accent-bg);
   }
   .side-category-item .side-cat-remove:hover,
   .side-category-item .side-cat-remove:focus-visible {
-    opacity: 1; color: var(--danger); background: var(--danger-bg); outline: none;
+    opacity: 1; color: var(--danger); background: var(--danger-bg);
   }
   .side-category-item.is-editing { padding-top: 3px; padding-bottom: 3px; cursor: default; }
   .side-cat-input { flex: 1; min-width: 0; }
@@ -340,6 +340,6 @@
   .dir-header--split { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .side-cat-add { flex-shrink: 0; }
   .side-cat-add:hover, .side-cat-add:focus-visible {
-    color: var(--accent); background: var(--accent-bg); outline: none;
+    color: var(--accent); background: var(--accent-bg);
   }
 }

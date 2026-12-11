@@ -112,7 +112,7 @@
                         <span :class="seg.em ? 'entity-chip tag tag--static' : ''" x-text="seg.text"></span>
                     </template>
                 </div>
-                <button class="toast-close" type="button" aria-label="关闭提示" @click="$store.toast.dismiss(t.id)">
+                <button class="toast-close icon-btn icon-btn--md" type="button" aria-label="关闭提示" @click="$store.toast.dismiss(t.id)">
                     {{template "icon" (dict "Name" "close")}}
                 </button>
                 <span class="toast-progress" :style="'animation-duration:' + t.duration + 'ms'"></span>

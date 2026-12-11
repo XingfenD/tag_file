@@ -78,6 +78,43 @@
   }
   .tag--static { transition: none; }
 
+  /* ── 图标按钮 ──
+     意图（accent / danger / 文字染 danger）由消费者的 hover 规则给；基类只给中性悬停。 */
+  .icon-btn {
+    appearance: none; -webkit-appearance: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: none;
+    padding: 0; border: none; background: transparent;
+    color: var(--ink-muted);
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    transition: color var(--transition-fast), background var(--transition-fast),
+                opacity var(--transition-fast);
+  }
+  .icon-btn .icon { width: 12px; height: 12px; }
+  .icon-btn:hover { background: var(--surface); color: var(--ink); }
+  .icon-btn:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+  .icon-btn:disabled { opacity: 0.45; cursor: default; }
+  .icon-btn--sm { width: 20px; height: 20px; }
+  .icon-btn--md { width: 22px; height: 22px; }
+  .icon-btn--lg { width: 26px; height: 26px; }
+  .icon-btn--lg .icon { width: 14px; height: 14px; }
+
+  /* ── 进度条（.toast-progress 是动画驱动，不归这里）── */
+  .progress {
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--border-light);
+    overflow: hidden;
+  }
+  .progress > span {
+    display: block; height: 100%;
+    background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+    border-radius: inherit;
+    transition: width 0.4s ease;
+  }
+  .progress--sm { height: 4px; }
+
   /* ── 按钮基类 ──
      表面不在这里：挂 .glass 就是玻璃按钮，否则由 :not() 兜成透明。
      基类不得声明 background / border / box-shadow / backdrop-filter，

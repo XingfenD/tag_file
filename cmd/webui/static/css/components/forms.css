@@ -121,19 +121,26 @@
   .select-menu-list .dropdown-item.selected { color: var(--accent); }
   .select-menu-list .dropdown-item.selected::before { visibility: visible; }
 
-  /* 排序控件的紧凑档必须留在 components 层：层序高于 specificity，
-     放 layout 层会被上面的 .select-menu-trigger 基础档整片盖掉。 */
-  .sort-select .select-menu-trigger {
-    background: var(--glass-bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
-    color: var(--ink-muted); cursor: pointer; font-size: var(--text-2xs); font-weight: 500;
-    padding: 2px 6px 2px 3px; gap: 2px; font-family: inherit; outline: none;
-    min-height: 0;
-    transition: border-color var(--transition), color var(--transition);
+  /* 排序控件的紧凑档（升降序按钮与排序下拉触发器共用）必须留在 components 层：
+     层序高于 specificity，放 primitives / layout 会被上面的 .select-menu-trigger 基础档整片盖掉。 */
+  .sort-ctl {
+    display: flex; align-items: center; gap: 2px;
+    min-height: 0; padding: 2px 5px;
+    background: var(--glass-bg);
     backdrop-filter: blur(var(--glass-blur-sm));
     -webkit-backdrop-filter: blur(var(--glass-blur-sm));
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    font-family: inherit; font-size: var(--text-2xs); font-weight: 500; line-height: 1;
+    cursor: pointer; white-space: nowrap;
+    transition: border-color var(--transition-fast), color var(--transition-fast);
   }
-  .sort-select .select-menu-caret .icon { width: 9px; height: 9px; }
-  .sort-select .select-menu-trigger:focus { border-color: var(--accent); color: var(--ink); }
+  .sort-ctl .icon { width: 11px; height: 11px; }
+  /* 焦点态接管基础档的 :focus 光环；不写 outline:none，鼠标与键盘聚焦都有指示 */
+  .sort-ctl:focus {
+    box-shadow: none; border-color: var(--accent); color: var(--ink);
+    outline: var(--focus-ring); outline-offset: var(--focus-ring-offset);
+  }
 
   /* ── Checkbox 全局单源 ──
      底座选择器已排除 checkbox：这里自绘 16px 方形，勾选态用 mask 勾，

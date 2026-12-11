@@ -26,7 +26,7 @@
             <div class="config-field-inputwrap" x-data="{ reveal: false }">
                 <input :type="reveal ? 'text' : 'password'" x-model="f.value" :disabled="!schemaLoaded"
                        :placeholder="f.has_value ? secretHint(f) : ''" @input="touch(f)">
-                <button type="button" class="config-eye" :aria-label="reveal ? '隐藏密钥' : '显示密钥'"
+                <button type="button" class="config-eye icon-btn icon-btn--lg" :aria-label="reveal ? '隐藏密钥' : '显示密钥'"
                         :disabled="!schemaLoaded" @click="reveal = !reveal">
                     <svg class="icon" aria-hidden="true"><use :href="reveal ? '#i-eye-off' : '#i-eye'"/></svg>
                 </button>

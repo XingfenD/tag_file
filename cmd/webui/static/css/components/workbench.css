@@ -197,16 +197,7 @@
 
   .rec-progress {
     flex-basis: 100%;
-    height: 4px; margin-top: 6px;
-    border-radius: var(--radius-pill);
-    background: var(--border-light);
-    overflow: hidden;
-  }
-  .rec-progress span {
-    display: block; height: 100%;
-    background: var(--accent);
-    border-radius: inherit;
-    transition: width 0.3s ease;
+    margin-top: 6px;
   }
 
   .tag-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
@@ -221,14 +212,10 @@
   .ft-path { font-size: var(--text-sm); font-weight: 500; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
 
   .ft-remove {
-    display: inline-flex; align-items: center;
-    background: none; border: none; padding: 2px;
-    color: var(--ink-muted); opacity: 0.4; cursor: pointer;
-    transition: opacity var(--transition), color var(--transition);
+    opacity: 0.4;
     flex-shrink: 0;
   }
-  .ft-remove .icon { width: 12px; height: 12px; }
-  .ft-remove:hover { opacity: 1; color: var(--danger); }
+  .ft-remove:hover { opacity: 1; color: var(--danger); background: transparent; }
 
   .ft-row-sub { display: flex; align-items: center; gap: 8px; margin-top: 3px; min-width: 0; }
   .ft-cat { font-size: var(--text-xs); color: var(--ink-muted); flex-shrink: 0; }

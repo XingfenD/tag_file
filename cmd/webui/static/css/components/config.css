@@ -110,16 +110,6 @@
   .config-field-inputwrap { display: flex; align-items: center; gap: 6px; }
   .config-field-inputwrap > input { flex: 1; min-width: 0; }
   .config-field-unit { color: var(--ink-muted); font-size: var(--text-sm); white-space: nowrap; }
-  .config-eye {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 26px; height: 26px; flex: none;
-    border: none; background: transparent; cursor: pointer;
-    color: var(--ink-muted);
-    border-radius: var(--radius-xs);
-    transition: color var(--transition-fast), background var(--transition-fast);
-  }
-  .config-eye:hover { color: var(--ink); background: var(--surface); }
-  .config-eye:disabled { opacity: 0.45; cursor: default; }
 
   /* 未保存提示条：贴在滚动区底部，脏了就出现、保存完自动退场。 */
   .config-dirty-bar {

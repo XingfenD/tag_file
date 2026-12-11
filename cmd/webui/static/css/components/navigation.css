@@ -121,21 +121,11 @@
   .tab-add:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-glow); color: var(--accent); }
 
   /* ── Tab-row inline primitives ──
-     行内图标按钮与原位输入框，两处消费者（.tab 标签页、分类侧栏）共用。
-     常态压暗/固定宽度是 .tab 局部行为，不进基类——侧栏动作区的显隐
-     由父级 .side-cat-actions 的 opacity 统一控制，基类再压一层会二次变灰。 */
-  .tab-action {
-    appearance: none; -webkit-appearance: none;
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 20px; height: 20px; padding: 0; border: none; background: transparent;
-    color: var(--ink-muted); cursor: pointer; border-radius: var(--radius-sm);
-    transition: opacity var(--transition-fast), color var(--transition-fast),
-                background var(--transition-fast);
-  }
-  .tab-action .icon { width: 12px; height: 12px; }
+     行内图标按钮（.icon-btn 原语）在页签里的局部差异：常态压暗。
+     侧栏动作区的显隐由父级 .side-cat-actions 的 opacity 统一控制，不在这里压灰。 */
   .tab .tab-action { opacity: 0.4; }
-  .tab .tab-edit:hover, .tab .tab-edit:focus-visible { opacity: 1; color: var(--accent); background: var(--accent-bg); outline: none; }
-  .tab .tab-close:hover, .tab .tab-close:focus-visible { opacity: 1; color: var(--danger); background: var(--danger-bg); outline: none; }
+  .tab .tab-edit:hover, .tab .tab-edit:focus-visible { opacity: 1; color: var(--accent); background: var(--accent-bg); }
+  .tab .tab-close:hover, .tab .tab-close:focus-visible { opacity: 1; color: var(--danger); background: var(--danger-bg); }
 
   .tab .input-inline { width: 108px; }
 

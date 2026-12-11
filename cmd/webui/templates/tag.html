@@ -7,7 +7,7 @@
                 {{template "icon" (dict "Name" "folder" "Class" "folder-icon")}}
                 分类筛选
             </h4>
-            <button type="button" class="tab-action side-cat-add" title="新建分类" aria-label="新建分类"
+            <button type="button" class="tab-action icon-btn icon-btn--sm side-cat-add" title="新建分类" aria-label="新建分类"
                     @click="catEditor.startAdd()">{{template "icon" (dict "Name" "plus")}}</button>
         </div>
         <div class="dir-section">
@@ -28,11 +28,11 @@
                                 <span class="cat-count" x-text="c.count"></span>
                                 <span class="side-cat-actions">
                                     <template x-if="c.id !== ''">
-                                        <button type="button" class="tab-action side-cat-edit" title="重命名分类" aria-label="重命名分类"
+                                        <button type="button" class="tab-action icon-btn icon-btn--sm side-cat-edit" title="重命名分类" aria-label="重命名分类"
                                                 @click.stop="catEditor.startRename(c)">{{template "icon" (dict "Name" "edit")}}</button>
                                     </template>
                                     <template x-if="c.id !== ''">
-                                        <button type="button" class="tab-action side-cat-remove" title="删除分类" aria-label="删除分类"
+                                        <button type="button" class="tab-action icon-btn icon-btn--sm side-cat-remove" title="删除分类" aria-label="删除分类"
                                                 @click.stop="removeCategory(c)">{{template "icon" (dict "Name" "close")}}</button>
                                     </template>
                                 </span>
