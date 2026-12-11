@@ -8,7 +8,8 @@
 
 ## Project & Commands
 - Module `github.com/XingfenD/tag_file` (capital `D`), Go 1.25.0, SQLite via GORM (`.tagfile/tagfile.db`, `AutoMigrate` only — no raw SQL migrations). No linter/CI.
-- Build: `make build` (`tagfile.out`), `make build-webui` (`tagfile-webui.out`), dev server `go run ./cmd/webui --source <dir> --addr :8088`. Never build ad-hoc test binaries.
+- Build: `make build` (`tagfile.out`), `make build-webui` (`tagfile-webui.out`). Never build ad-hoc test binaries.
+- Dev server: `make docker-demo`, then `docker run -d --name tagfile-demo -p 8090:8088 tagfile-webui-demo`. `Dockerfile.demo` builds both binaries and seeds `/demo` through `scripts/setup_demo_workspace.sh`, so the container serves the same data as `make demo`. Tear down with `docker rm -f tagfile-demo`.
 - Verify: `go test ./... -count=1`, `make fe-check`, `make fe-test`。
 
 ## Code & Comment Discipline
