@@ -397,7 +397,7 @@ document.addEventListener('alpine:init', function() {
             '<span class="text-muted tag-tree-id">#' + t.id + '</span>' +
             '<span class="tag-tree-values">' + chips + '</span>' +
             '<span class="tree-actions">' +
-            '<a href="#" data-action="edit" class="btn btn-default btn-xs">编辑</a>' +
+            '<a href="#" data-action="edit" class="btn btn-default btn-xs glass">编辑</a>' +
             '<a href="#" data-action="add-child" class="btn btn-primary btn-xs">+</a>' +
             '<button data-action="delete" class="btn btn-danger btn-xs">删除</button>' +
             '</span></div>' + children + '</li>';

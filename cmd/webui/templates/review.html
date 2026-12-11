@@ -89,15 +89,15 @@
                         <td class="text-muted fs-sm" data-label="更新时间" x-text="fmtTime(t.updated_at)"></td>
                         <td class="col-actions" data-label="操作">
                             <template x-if="t.can_refine && (t.status === 'done' || t.status === 'failed')">
-                                <button type="button" class="decision-btn decision-btn--neutral decision-btn--sm" @click="refineTask(t.task_id)">重新整理</button>
+                                <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="refineTask(t.task_id)">重新整理</button>
                             </template>
                             <template x-if="t.has_raw && (t.status === 'done' || t.status === 'failed')">
-                                <button type="button" class="decision-btn decision-btn--neutral decision-btn--sm" @click="showTaskRaw(t)">原文</button>
+                                <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="showTaskRaw(t)">原文</button>
                             </template>
                             <template x-if="t.status === 'failed' || t.status === 'running'">
-                                <button type="button" class="decision-btn decision-btn--neutral decision-btn--sm" @click="retryTask(t.task_id)">重试</button>
+                                <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="retryTask(t.task_id)">重试</button>
                             </template>
-                            <button type="button" class="decision-btn decision-btn--danger decision-btn--sm" @click="deleteTask(t)">删除</button>
+                            <button type="button" class="btn btn--fixed btn--sm btn-danger" @click="deleteTask(t)">删除</button>
                         </td>
                     </tr>
                 </template>
@@ -122,8 +122,8 @@
             </div>
             <label class="checkbox-label"><input type="checkbox" id="ai-select-all" :checked="allSelected()" @change="toggleAll($el.checked)"> 全选</label>
             <span class="text-muted fs-xs" x-text="'本页 ' + visibleGroups().length + ' 个文件、' + suggestions.length + ' 条建议，已选 ' + selected.length + ' 条'"></span>
-            <button type="button" class="decision-btn decision-btn--primary decision-btn--sm" id="ai-approve-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('approve')">批量通过</button>
-            <button type="button" class="decision-btn decision-btn--danger decision-btn--sm" id="ai-reject-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('reject')">批量拒绝</button>
+            <button type="button" class="btn btn--fixed btn--sm btn-primary" id="ai-approve-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('approve')">批量通过</button>
+            <button type="button" class="btn btn--fixed btn--sm btn-danger" id="ai-reject-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('reject')">批量拒绝</button>
         </div>
     </div>
 
@@ -173,9 +173,9 @@
                                     </td>
                                     <td class="col-actions" data-label="操作">
                                         <span class="decision-group">
-                                            <button type="button" class="decision-btn decision-btn--soft-approve decision-btn--sm" @click="submitReview([s.suggestion_id], 'approve')">通过</button>
-                                            <button type="button" class="decision-btn decision-btn--soft-danger decision-btn--sm" @click="submitReview([s.suggestion_id], 'reject')">拒绝</button>
-                                            <button type="button" class="decision-btn decision-btn--soft decision-btn--sm" @click="editSuggestion(s)">编辑</button>
+                                            <button type="button" class="btn btn--fixed btn--sm btn--soft-approve glass" @click="submitReview([s.suggestion_id], 'approve')">通过</button>
+                                            <button type="button" class="btn btn--fixed btn--sm btn--soft-danger glass" @click="submitReview([s.suggestion_id], 'reject')">拒绝</button>
+                                            <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="editSuggestion(s)">编辑</button>
                                         </span>
                                     </td>
                                 </tr>

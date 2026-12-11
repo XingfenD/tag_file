@@ -13,6 +13,7 @@
           href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap"></noscript>
     <link rel="stylesheet" href="/static/css/core/variables.css">
     <link rel="stylesheet" href="/static/css/core/base.css">
+    <link rel="stylesheet" href="/static/css/core/primitives.css">
     <link rel="stylesheet" href="/static/css/layout/layout.css">
     <link rel="stylesheet" href="/static/css/components/buttons.css">
     <link rel="stylesheet" href="/static/css/components/forms.css">
@@ -95,8 +96,8 @@
                 </template>
             </div>
             <div class="modal-actions">
-                <button class="decision-btn decision-btn--neutral" id="confirm-cancel" @click="$store.confirm.cancel()">取消</button>
-                <button class="decision-btn" :class="$store.confirm.variant === 'primary' ? 'decision-btn--primary' : 'decision-btn--danger'"
+                <button class="btn btn--fixed btn--soft glass" id="confirm-cancel" @click="$store.confirm.cancel()">取消</button>
+                <button class="btn btn--fixed" :class="$store.confirm.variant === 'primary' ? 'btn-primary' : 'btn-danger'"
                         id="confirm-ok" x-text="$store.confirm.confirmText" @click="$store.confirm.ok()"></button>
             </div>
         </div>
@@ -145,8 +146,8 @@
             {{template "skeleton" (dict "Variant" "rows" "Count" 3 "Compact" true "Class" "skel-modal" "Show" "$store.modal.loading")}}
             <div class="modal-footer">
                 <!-- 只读详情模态（无 onSave）只留一个关闭按钮，取消是冗余 -->
-                <button class="decision-btn decision-btn--neutral" x-show="$store.modal.onSave" @click="$store.modal.close()">取消</button>
-                <button class="decision-btn" :class="$store.modal.onSave ? 'decision-btn--primary' : 'decision-btn--neutral'"
+                <button class="btn btn--fixed btn--soft glass" x-show="$store.modal.onSave" @click="$store.modal.close()">取消</button>
+                <button class="btn btn--fixed glass" :class="$store.modal.onSave ? 'btn-primary' : 'btn--soft'"
                         :disabled="$store.modal.loading"
                         x-text="$store.modal.loading ? '保存中...' : $store.modal.saveLabel"
                         @click="$store.modal.save()"></button>

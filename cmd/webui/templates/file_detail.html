@@ -48,13 +48,13 @@
                             </div>
                         </div>
                         <div class="toolbar wb-actions">
-                            <button type="button" class="btn btn-sm btn-default" id="ai-recognize-btn" :disabled="aiWorking" @click="recognizeAi()" x-text="aiActionLabel()"></button>
+                            <button type="button" class="btn btn-sm btn-default glass" id="ai-recognize-btn" :disabled="aiWorking" @click="recognizeAi()" x-text="aiActionLabel()"></button>
                             <template x-if="recommend">
                                 <button type="button" class="btn btn-primary" id="done-next-btn" :disabled="pipelineBusy"
                                         @click="doneAndNext()" x-text="detail.file.tag_done ? '下一个' : '完成并下一个'"></button>
                             </template>
                             <template x-if="!recommend">
-                                <button type="button" class="btn btn-sm" id="tag-done-btn"
+                                <button type="button" class="btn btn-sm glass" id="tag-done-btn"
                                         :class="detail.file.tag_done ? 'btn-default' : 'btn-primary'"
                                         @click="toggleTagDone()"
                                         x-html="detail.file.tag_done ? iconHtml('check') + ' 已完成打标' : '标记完成'"></button>
@@ -180,9 +180,9 @@
                                             <div class="ai-sug-head">
                                                 <strong class="ai-sug-title">AI 待审 <span class="badge badge-ai-pending" x-text="pendingSuggestions().length"></span></strong>
                                                 <span class="decision-group">
-                                                    <button type="button" class="decision-btn decision-btn--soft-approve decision-btn--sm"
+                                                    <button type="button" class="btn btn--fixed btn--sm btn--soft-approve glass"
                                                             :disabled="aiReviewBusy" @click="reviewAllSuggestions('approve')">全部通过</button>
-                                                    <button type="button" class="decision-btn decision-btn--soft-danger decision-btn--sm"
+                                                    <button type="button" class="btn btn--fixed btn--sm btn--soft-danger glass"
                                                             :disabled="aiReviewBusy" @click="reviewAllSuggestions('reject')">全部拒绝</button>
                                                 </span>
                                             </div>
@@ -202,11 +202,11 @@
                                                         <span class="ai-sug-value" x-show="s.final_value" x-text="s.final_value"
                                                               :title="s.final_value !== s.tag_value ? '模型建议: ' + (s.tag_value || '(空)') : ''"></span>
                                                         <span class="decision-group">
-                                                            <button type="button" class="decision-btn decision-btn--soft-approve decision-btn--sm"
+                                                            <button type="button" class="btn btn--fixed btn--sm btn--soft-approve glass"
                                                                     :disabled="aiReviewBusy" @click="reviewSuggestion(s.suggestion_id, 'approve')">通过</button>
-                                                            <button type="button" class="decision-btn decision-btn--soft-danger decision-btn--sm"
+                                                            <button type="button" class="btn btn--fixed btn--sm btn--soft-danger glass"
                                                                     :disabled="aiReviewBusy" @click="reviewSuggestion(s.suggestion_id, 'reject')">拒绝</button>
-                                                            <button type="button" class="decision-btn decision-btn--soft decision-btn--sm"
+                                                            <button type="button" class="btn btn--fixed btn--sm btn--soft glass"
                                                                     :disabled="aiReviewBusy" @click="editPendingSuggestion(s)">编辑</button>
                                                         </span>
                                                     </div>

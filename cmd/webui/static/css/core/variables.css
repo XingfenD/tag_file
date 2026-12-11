@@ -2,7 +2,8 @@
    TagFile — Design System Variables (Glassmorphism)
    ═══════════════════════════════════════════ */
 
-@layer reset, base, layout, components, utilities;
+/* 层序只在这里声明一次：primitives 夹在 base 与 layout 之间，组件覆盖永远压得过原语。 */
+@layer reset, base, primitives, layout, components, utilities;
 
 @layer base {
   :root {
@@ -21,6 +22,10 @@
     --ctrl-h-sm: 28px;
     --transition: 0.22s ease;
     --transition-fast: 0.15s ease;
+
+    /* 键盘焦点环单源。用 outline 而非 box-shadow：变体自带 box-shadow，阴影画的环会被变体盖掉。 */
+    --focus-ring: 2px solid var(--accent);
+    --focus-ring-offset: 2px;
 
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.3);

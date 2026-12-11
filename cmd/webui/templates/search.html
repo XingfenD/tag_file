@@ -20,7 +20,7 @@
                             <button type="button" class="btn btn-xs btn-ghost qb-logic-toggle"
                                     @click="toggleLogic(node)" x-text="(node.logic || 'and').toUpperCase()"></button>
                             <div class="qb-actions">
-                                <button type="button" class="btn btn-xs btn-default" @click="addRow(node)">+ 条件</button>
+                                <button type="button" class="btn btn-xs btn-default glass" @click="addRow(node)">+ 条件</button>
                                 <button type="button" class="btn btn-xs btn-ghost" @click="removeRow(node)"
                                         aria-label="删除分组">{{template "icon" (dict "Name" "close")}}</button>
                             </div>
@@ -37,8 +37,8 @@
         </template>
     </div>
     <div class="mt-sm flex-row gap-2">
-        <button class="btn btn-default" id="add-condition-btn" @click="addRow(root)">+ 添加条件</button>
-        <button class="btn btn-default" id="add-group-btn" @click="addTopGroup()">+ 添加分组</button>
+        <button class="btn btn-default glass" id="add-condition-btn" @click="addRow(root)">+ 添加条件</button>
+        <button class="btn btn-default glass" id="add-group-btn" @click="addTopGroup()">+ 添加分组</button>
         <button class="btn btn-primary" id="search-btn" :disabled="searching" x-text="searching ? '搜索中...' : '搜索'" @click="doSearch(1)"></button>
     </div>
     <div id="search-history">

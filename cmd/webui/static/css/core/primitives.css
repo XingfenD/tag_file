@@ -1,0 +1,47 @@
+/* ═══════════════════════════════════════════
+   TagFile — Primitives（跨组件共享配方单源）
+   层序 base < primitives < layout < components < utilities（variables.css:5）。
+   只放被抄过 N 遍的配方；组件文件留差异，组件层永远压得过本层。
+   ═══════════════════════════════════════════ */
+
+@layer primitives {
+  /* ── 玻璃表面 ──
+     .panel / .card 是历史别名：现有 29 处标记靠它们，新标记一律写 .glass。 */
+  .glass, .panel, .card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    box-shadow: var(--glass-shadow);
+  }
+  .glass--strong { background: var(--glass-bg-strong); }
+  .glass--sm { border-radius: var(--radius-sm); }
+  .glass--flat { box-shadow: none; }
+  /* 浮层：底色换 --menu-bg（variables.css:84-87：浮层不能靠 backdrop-filter 隔离） */
+  .glass--pop {
+    background: var(--menu-bg);
+    backdrop-filter: blur(var(--glass-blur-sm));
+    -webkit-backdrop-filter: blur(var(--glass-blur-sm));
+    box-shadow: var(--glass-shadow-hover);
+  }
+
+  /* ── 按钮基类 ──
+     表面不在这里：挂 .glass 就是玻璃按钮，否则由 :not() 兜成透明。
+     基类不得声明 background / border / box-shadow / backdrop-filter，
+     否则组件层的变体压不过它，玻璃按钮会整片丢底。 */
+  .btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    min-height: var(--ctrl-h); padding: 7px 16px;
+    font-family: var(--font-sans); font-size: var(--text-md); font-weight: 500;
+    letter-spacing: 0.2px; line-height: 1.4;
+    color: var(--ink);
+    border-radius: var(--radius);
+    cursor: pointer; white-space: nowrap;
+    position: relative;
+    transition: background var(--transition), border-color var(--transition),
+                color var(--transition), box-shadow var(--transition),
+                transform var(--transition), opacity var(--transition);
+  }
+  .btn:not(.glass) { background: transparent; border: 1px solid transparent; }
+}

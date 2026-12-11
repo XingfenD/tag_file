@@ -13,12 +13,12 @@
         </div>
         <div class="toolbar">
             {{template "sortControlsField" (dict "IdRoot" "tree-sort" "Prefix" "tagfile_tree")}}
-            <a href="/files/recommend" class="btn btn-default btn-sm">{{template "icon" (dict "Name" "dice")}} 随机打标</a>
+            <a href="/files/recommend" class="btn btn-default btn-sm glass">{{template "icon" (dict "Name" "dice")}} 随机打标</a>
             <button type="button" class="btn btn-primary btn-sm" id="tree-ai-batch-btn"
                     :disabled="aiSubmitting || selectedPaths.length === 0"
                     @click="submitSelected()"
                     x-text="aiSubmitting ? '提交中...' : '识别选中(' + selectedPaths.length + ')'"></button>
-            <button class="btn btn-default btn-sm" @click="reloadTree()">刷新</button>
+            <button class="btn btn-default btn-sm glass" @click="reloadTree()">刷新</button>
         </div>
     </div>
     <div id="file-tree" x-data="directoryTree({

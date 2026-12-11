@@ -7,7 +7,7 @@
 <div class="flash flash-warning config-load-guard" x-show="!schemaLoaded && schemaLoadError" x-cloak>
     <div><span x-text="schemaLoadError"></span></div>
     <div>此时下面的输入值不能当作库里已保存的配置（读取还没完成，显示的可能只是内置默认值）；为避免用默认值覆盖真实配置，所有输入与保存已禁用。</div>
-    <button type="button" class="btn btn-default btn-sm" @click="loadSchema()">重新加载</button>
+    <button type="button" class="btn btn-default btn-sm glass" @click="loadSchema()">重新加载</button>
 </div>
 
 <div class="config-rail">

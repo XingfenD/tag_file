@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.31] - 2026-12-11
+
+### Changed / 变更
+
+- Shared CSS recipes now live in a `primitives` layer above `base`: new `.glass` / `.glass--strong|sm|flat|pop` primitives carry the panel surface, `.btn` takes its surface from `.glass`, the two button systems merge into one (`.decision-btn*` became `.btn--fixed` plus the shared variants), and every `.btn` gains a `:focus-visible` outline ring and an explicit disabled state.
+- 共享 CSS 配方收敛到 `base` 之上的新 `primitives` 层：新增 `.glass` / `.glass--strong|sm|flat|pop` 承载面板表面，`.btn` 的表面改由 `.glass` 提供，两套按钮系统合并为一套（`.decision-btn*` 改为 `.btn--fixed` 加共享变体），`.btn` 补齐 `:focus-visible` outline 焦点环与显式禁用态。
+
 ## [6.16.30] - 2026-12-11
 
 ### Changed / 变更
