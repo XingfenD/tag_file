@@ -297,8 +297,8 @@
     margin-bottom: calc(16px + 10px * var(--hp));
     padding: calc(14px - 6px * var(--hp)) calc(20px - 6px * var(--hp)) calc(12px - 4px * var(--hp));
     /* 玻璃表面来自 .glass（标记带 glass glass--strong glass--flat）；
-       只留底边分隔线，其余三边透明。 */
-    border-color: transparent;
+       只留底边分隔线，其余三边不占宽，页头总高与改前一致。 */
+    border-width: 0 0 1px;
     border-bottom-color: color-mix(in srgb, var(--glass-border-hover) calc(var(--hp) * 100%), var(--border));
   }
 

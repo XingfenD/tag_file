@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.35] - 2026-12-11
+
+### Fixed / 修复
+
+- Page headers keep their exact pre-refactor height: the glass surface's 1px border is kept only on the bottom edge, so the sticky title block does not grow a pixel taller or narrower.
+- 页头高度回到重构前的精确值：玻璃表面的 1px 边框只保留在底边，吸顶标题块不再凭空高出一像素、内容区也不再窄两像素。
+
 ## [6.16.34] - 2026-12-11
 
 ### Changed / 变更
