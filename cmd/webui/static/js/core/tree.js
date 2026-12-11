@@ -152,7 +152,7 @@ document.addEventListener('alpine:init', function() {
             }
           } catch (e) {}
           var html = '<details class="tree-dir"' + openAttr + ' data-tree-path="' + escHtml(dirPath) + '" style="--td:' + depth + '">' +
-            '<summary class="tree-summary"><span class="tree-caret">' + iconHtml('chevron-right') + '</span>' +
+            '<summary class="row tree-summary"><span class="tree-caret">' + iconHtml('chevron-right') + '</span>' +
             '<span class="tree-dir-name">' + escHtml(n.name) + '/</span>' +
             self.dirStatusHtml(n, totalAi) + '</summary>' +
             children + '</details>';
@@ -171,7 +171,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       fileRowHtml: function(n) {
-        var cls = 'tree-file' + (n.indexed ? '' : ' tree-unindexed');
+        var cls = 'row tree-file' + (n.indexed ? '' : ' tree-unindexed');
         var nameHtml = n.indexed
           ? '<a href="' + fileDetailHref(n.path) + '">' + escHtml(n.name) + '</a>'
           : '<span>' + escHtml(n.name) + '</span>';

@@ -388,7 +388,7 @@ document.addEventListener('alpine:init', function() {
             toggle = '<span class="tree-toggle-spacer"></span>';
           }
           return '<li class="tag-tree-node" data-tag-id="' + t.id + '" data-tag-name="' + escHtml(t.name) + '" data-tag-cid="' + t.cid + '">' +
-            '<div class="tag-tree-row-main">' +
+            '<div class="row tag-tree-row-main">' +
             toggle +
             '<span class="drag-handle" title="拖拽排序">' + iconHtml('grip') + '</span>' +
             '<span class="tag-tree-icon">' + iconHtml('tag') + '</span>' +

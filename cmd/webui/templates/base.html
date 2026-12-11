@@ -47,7 +47,7 @@
                     <svg class="icon nav-icon" aria-hidden="true"><use :href="'#i-' + item.icon"/></svg>
                     <span class="nav-label" x-text="item.label"></span>
                     <template x-if="item.active === 'review'">
-                        <span class="nav-badge" x-show="$store.nav.pending > 0" x-text="$store.nav.pending"
+                        <span class="nav-badge badge badge--solid" x-show="$store.nav.pending > 0" x-text="$store.nav.pending"
                               :title="navBadgeTitle($store.nav.pending, $store.nav.running)"></span>
                     </template>
                 </a>
@@ -92,7 +92,7 @@
             <div class="modal-title" id="confirm-modal-title" x-text="$store.confirm.title"></div>
             <div class="modal-body">
                 <template x-for="(seg, si) in $store.confirm.segments()" :key="si">
-                    <span :class="seg.em ? 'entity-chip' : ''" x-text="seg.text"></span>
+                    <span :class="seg.em ? 'entity-chip tag tag--static' : ''" x-text="seg.text"></span>
                 </template>
             </div>
             <div class="modal-actions">
@@ -109,7 +109,7 @@
                 <span class="toast-icon" x-html="$store.toast.icon(t.type)"></span>
                 <div class="toast-msg">
                     <template x-for="(seg, si) in $store.toast.segments(t.msg)" :key="si">
-                        <span :class="seg.em ? 'entity-chip' : ''" x-text="seg.text"></span>
+                        <span :class="seg.em ? 'entity-chip tag tag--static' : ''" x-text="seg.text"></span>
                     </template>
                 </div>
                 <button class="toast-close" type="button" aria-label="关闭提示" @click="$store.toast.dismiss(t.id)">

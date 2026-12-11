@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.33] - 2026-12-11
+
+### Changed / 变更
+
+- Rows, badges and tag chips now share `.row` / `.badge` / `.tag` primitives: tree rows, tag-tree rows, category items and section-nav items get one hover/active recipe, `.badge--sm` replaces the cross-file `.tab-badge`, the sidebar pending badge builds on `.badge--solid`, and entity chips become non-interactive `.tag--static` chips.
+- 行、徽章与芯片收敛到 `.row` / `.badge` / `.tag` 原语：树行、标签树行、分类行与页内目录项共用同一套 hover/active 配方，`.badge--sm` 取代跨文件依赖的 `.tab-badge`，侧栏待审角标改挂 `.badge--solid`，实体芯片改为非交互的 `.tag--static`。
+
 ## [6.16.32] - 2026-12-11
 
 ### Changed / 变更

@@ -103,7 +103,6 @@
 
   .tab-main { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
   .tab-name { max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tab-badge { height: 15px; min-width: 0; padding: 0 4px; font-size: var(--text-2xs); }
   .tab-count {
     font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--ink-muted);
     font-variant-numeric: tabular-nums;

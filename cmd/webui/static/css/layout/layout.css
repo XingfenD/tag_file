@@ -66,18 +66,13 @@
   }
 
   /* 待审角标：贴住导航项右缘，数量变化即时可见。折叠/展开切换时各尺寸属性
-     都可插值，margin-left:auto 两态保留使盒位沿内容右缘连续滑动，不跳变。 */
+     都可插值，margin-left:auto 两态保留使盒位沿内容右缘连续滑动，不跳变。
+     尺寸与胶囊形状来自 .badge，实底配色在这里。 */
   .nav-badge {
     margin-left: auto;
     position: relative;
-    display: inline-flex; align-items: center; justify-content: center;
-    min-width: 18px; height: 18px;
-    padding: 0 3px;
-    border-radius: var(--radius-pill);
     background: var(--danger);
     color: #fff;
-    font-size: var(--text-2xs);
-    font-weight: 600;
     line-height: 1;
     text-align: center;
     font-variant-numeric: tabular-nums;
@@ -464,12 +459,10 @@
   }
   .section-nav-list { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; }
   .section-nav-item {
-    padding: 7px 12px; border-radius: var(--radius-sm);
+    padding: 7px 12px;
     color: var(--ink); text-decoration: none;
     font-size: var(--text-sm);
-    transition: background var(--transition), color var(--transition);
   }
-  .section-nav-item:hover { background: var(--accent-bg); }
   .section-nav-item.active { background: var(--accent-bg); color: var(--accent); }
   .page-layout [data-section] { scroll-margin-top: var(--section-scroll-margin); }
 

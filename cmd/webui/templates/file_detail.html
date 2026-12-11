@@ -134,7 +134,7 @@
                                             <template x-if="groupEditor.editing !== g.id">
                                                 <span class="tab-main">
                                                     <span class="tab-name" x-text="g.name" :title="g.name"></span>
-                                                    <span class="badge tab-badge" x-show="g.is_default">默认</span>
+                                                    <span class="badge badge--sm" x-show="g.is_default">默认</span>
                                                     <span class="tab-count" x-text="g.tag_count"></span>
                                                     <button type="button" class="tab-action tab-edit" title="重命名标签组" aria-label="重命名标签组"
                                                             @click.stop="groupEditor.startRename(g)">{{template "icon" (dict "Name" "edit")}}</button>

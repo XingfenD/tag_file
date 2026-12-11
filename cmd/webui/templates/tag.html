@@ -15,7 +15,7 @@
             {{template "skeleton" (dict "Variant" "rows" "Count" 5 "Compact" true "Show" "catsLoading")}}
             <ul id="side-category-list" class="dir-file-list" x-show="!catsLoading">
                 <template x-for="c in sidebarItems()" :key="'c' + c.id">
-                    <li class="side-category-item" tabindex="0"
+                    <li class="row side-category-item" tabindex="0"
                         :class="{active: category === String(c.id), 'is-editing': catEditor.editing === c.id}"
                         :aria-current="category === String(c.id) ? 'true' : 'false'"
                         @click="catEditor.editing !== c.id && selectCategory(c.id)"
@@ -44,7 +44,7 @@
                     </li>
                 </template>
                 <template x-if="catEditor.adding">
-                    <li class="side-category-item is-editing">
+                    <li class="row side-category-item is-editing">
                         {{template "inlineRowInput" (dict "Model" "catEditor.newName" "OnEnter" "catEditor.commitAdd()" "OnEscape" "catEditor.cancelAdd()" "OnBlur" "catEditor.commitAdd()" "AriaLabel" "新分类名称" "Placeholder" "新分类..." "Class" "side-cat-input")}}
                     </li>
                 </template>

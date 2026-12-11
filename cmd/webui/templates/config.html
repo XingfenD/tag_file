@@ -19,7 +19,7 @@
         {{template "skeleton" (dict "Variant" "rows" "Count" 5 "Compact" true "Show" "!schemaLoaded && !schemaLoadError")}}
         <nav class="section-nav-list" x-show="schemaLoaded">
             <template x-for="g in blocks" :key="'nav-' + g.id">
-                <a href="#" class="section-nav-item" :class="{active: activeNav === 'config-card-' + g.id}"
+                <a href="#" class="row section-nav-item" :class="{active: activeNav === 'config-card-' + g.id}"
                    x-show="groupVisible(g)" @click.prevent="jumpTo('config-card-' + g.id)">
                     <span class="nav-name" x-text="g.title"></span>
                     <span class="nav-dirty" x-show="groupDirty(g)" x-cloak title="有未保存的修改"></span>

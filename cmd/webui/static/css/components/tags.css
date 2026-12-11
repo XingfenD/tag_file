@@ -1,57 +1,25 @@
 /* ═══════════════════════════════════════════
    TagFile — Tags & Badges (Glassmorphism)
+   基类在 core/primitives.css（.tag / .badge）；这里留配色变体与胶囊内动作。
    ═══════════════════════════════════════════ */
 
 @layer components {
-  /* ── Tags & Badges ── */
-  .tag {
-    display: inline-flex; align-items: center; gap: 3px;
-    padding: 2px 9px;
-    background: var(--accent-bg);
-    backdrop-filter: blur(var(--glass-blur-xs));
-    -webkit-backdrop-filter: blur(var(--glass-blur-xs));
-    border: 1px solid var(--accent-bg);
-    color: var(--accent);
-    font-size: var(--text-xs); font-weight: 500;
-    border-radius: var(--radius-sm);
-    letter-spacing: 0.2px; white-space: nowrap;
-    transition: all var(--transition);
-  }
   /* 可点击 chip（删除值、筛选回填等）的 cursor/text-decoration 单源。 */
   .tag-clickable { cursor: pointer; text-decoration: none; }
-
-  .tag:hover {
-    background: var(--accent-glow);
-    transform: translateY(-1px);
-    box-shadow: var(--glow-sm);
-  }
 
   .tag .tag-remove { cursor: pointer; opacity: 0.5; margin-left: 2px; transition: opacity var(--transition); }
   .tag .tag-remove .icon { width: 10px; height: 10px; vertical-align: -0.1em; }
   .tag .tag-remove:hover { opacity: 1; color: var(--danger); }
 
-  .badge {
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: var(--text-2xs); font-weight: 600; color: var(--accent);
-    background: var(--accent-bg); min-width: 18px; height: 18px;
-    padding: 0 5px; border-radius: var(--radius-pill); white-space: nowrap;
-    backdrop-filter: blur(var(--glass-blur-xs));
-    -webkit-backdrop-filter: blur(var(--glass-blur-xs));
-  }
-
   .badge-red { color: var(--danger); background: var(--danger-bg); }
   .badge-done { color: var(--success); background: var(--success-bg); }
 
   /* 文案里的实体名芯片：确认弹窗与 toast 共用，与 .tag 同一套 accent 配色，
-     非交互所以不带 hover 抬升/光晕。名字由设计语言突出，不使用书名号。 */
+     非交互所以不带 hover 抬升/光晕（标记为 .tag--static）。名字由设计语言突出，
+     不使用书名号；只覆盖与 chip 基类不同的字面尺寸与字重。 */
   .entity-chip {
     display: inline-block; padding: 1px 8px;
-    background: var(--accent-bg); color: var(--accent);
-    border: 1px solid var(--accent-bg);
     font-size: var(--text-sm); font-weight: 600;
-    border-radius: var(--radius-sm); letter-spacing: 0.2px;
-    backdrop-filter: blur(var(--glass-blur-xs));
-    -webkit-backdrop-filter: blur(var(--glass-blur-xs));
   }
 
   /* AI 状态徽章：与手工「已完成」互不影响的独立维度（badge-ai-* 只做配色） */

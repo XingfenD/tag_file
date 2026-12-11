@@ -195,7 +195,7 @@
   /* 配置目录复用 section-nav 体系（layout.css）；差异只有行内子元素排布，
      以及侧栏自带 padding 后列表不再需要内缩。 */
   .config-layout .section-nav-list { padding: 0; }
-  .config-layout .section-nav-item { display: flex; align-items: center; gap: 8px; }
+  .config-layout .section-nav-item { gap: 8px; }
   .config-layout .section-nav-item .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .config-group { scroll-margin-top: var(--section-scroll-margin); }
   /* split-layout 堆叠与 dir-resize 隐藏由 layout.css 的窄屏块负责；

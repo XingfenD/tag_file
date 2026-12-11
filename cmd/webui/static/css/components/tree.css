@@ -10,9 +10,8 @@
 
   .tree-summary {
     cursor: pointer; padding: 5px 6px; font-size: var(--text-md); font-weight: 500;
-    color: var(--ink); border-radius: var(--radius-sm); letter-spacing: 0.2px;
-    transition: background var(--transition);
-    display: flex; align-items: center; gap: 6px;
+    color: var(--ink); letter-spacing: 0.2px;
+    gap: 6px;
   }
 
   /* 黏性层级：目录行吸顶并按深度（tree.js 渲染时写 --td）错开一层行高，
@@ -25,7 +24,6 @@
     background: var(--menu-bg);
   }
 
-  .tree-summary:hover { background: var(--accent-bg); }
   /* 吸顶目录行 hover 时保持近不透明底，避免退回半透明的 --accent-bg 导致底下滚过的文件行透出。 */
   .tree-dir > .tree-summary:hover {
     background: color-mix(in srgb, var(--accent) 12%, var(--menu-bg));
@@ -74,12 +72,9 @@
   .tree-dir-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .tree-file {
-    display: flex; align-items: center; gap: 8px;
-    padding: 4px 6px; font-size: var(--text-md); border-radius: var(--radius-sm);
-    transition: background var(--transition);
+    gap: 8px;
+    padding: 4px 6px; font-size: var(--text-md);
   }
-
-  .tree-file:hover { background: var(--accent-bg); }
   .tree-icon { flex-shrink: 0; width: 18px; display: inline-flex; justify-content: center; }
   .tree-icon .icon { width: 15px; height: 15px; }
 
@@ -202,10 +197,8 @@
   }
 
   .tag-tree-row-main {
-    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    flex-wrap: wrap; gap: 8px;
     padding: 4px 6px; font-size: var(--text-md);
-    border-radius: var(--radius-sm);
-    transition: background var(--transition);
     cursor: default;
   }
   .tag-tree-row-main .tag-tree-name { font-weight: 500; color: var(--ink); }
@@ -231,7 +224,6 @@
   .tag-tree-row-main .tag-tree-id { font-size: 10px; font-family: var(--font-mono); }
   .tag-tree-row-main .tag-tree-values { display: flex; gap: 2px; flex-wrap: wrap; }
   .tag-tree-row-main .tree-actions .btn { text-decoration: none; }
-  .tag-tree-row-main:hover { background: var(--accent-bg); }
 
   .tree-toggle {
     width: 16px; height: 16px; flex-shrink: 0; cursor: pointer;
@@ -305,11 +297,9 @@
   .folder-icon { width: 14px; height: 14px; color: var(--accent); margin-right: 4px; }
 
   .side-category-item {
-    display: flex; align-items: center; padding: 6px 16px; gap: 8px;
+    padding: 6px 16px; gap: 8px;
     font-size: var(--text-sm); cursor: pointer;
-    transition: background var(--transition);
   }
-  .side-category-item:hover { background: var(--accent-bg); }
   /* 选中条用 inset 阴影而不是 border-right：border 会把行内容盒收窄 2px，
      切换分类时两行一增一减，右侧计数与动作图标会左右抖一下。 */
   .side-category-item.active {
