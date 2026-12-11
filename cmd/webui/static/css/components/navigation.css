@@ -63,13 +63,7 @@
   /* 显隐走 opacity/visibility：切换时不重建布局，也不会在打开瞬间整块闪现。 */
   .dropdown {
     position: absolute; top: 100%; left: 0; z-index: var(--z-dropdown);
-    background: var(--menu-bg);
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius);
     max-height: 200px; overflow-y: auto; min-width: 200px;
-    box-shadow: var(--glass-shadow-hover);
     margin-top: 4px;
     opacity: 0; visibility: hidden; pointer-events: none;
     transform: translateY(-4px);

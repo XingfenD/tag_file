@@ -1,5 +1,5 @@
 {{define "content"}}
-<div class="page-header"><h2 class="page-title">首页</h2></div>
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">首页</h2></div>
 
 <div class="split-layout page-layout" x-data="homePage()">
     {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
@@ -53,23 +53,23 @@
     <div class="card" id="home-workflows" data-section>
         <h3 class="card-title">常用工作流</h3>
         <div class="workflow-grid mt-md">
-            <a class="workflow-card" href="#home-scan" @click.prevent="openScan()">
+            <a class="workflow-card surface-card" href="#home-scan" @click.prevent="openScan()">
                 {{template "icon" (dict "Name" "folder")}}
                 <span class="workflow-name">扫描目录</span>
                 <span class="workflow-hint">把工作区里的新文件加入索引</span>
             </a>
-            <a class="workflow-card" href="/review#ai-enqueue-card">
+            <a class="workflow-card surface-card" href="/review#ai-enqueue-card">
                 {{template "icon" (dict "Name" "image")}}
                 <span class="workflow-name">发起 AI 识别</span>
                 <span class="workflow-hint">对文件抽帧识别并生成标签建议</span>
             </a>
-            <a class="workflow-card" href="/review#ai-sug-card">
+            <a class="workflow-card surface-card" href="/review#ai-sug-card">
                 {{template "icon" (dict "Name" "sparkles")}}
                 <span class="workflow-name">AI打标</span>
                 <span class="workflow-hint">逐条通过或拒绝 AI 建议</span>
                 <span class="badge badge-ai-pending" x-show="pending > 0" x-text="pending"></span>
             </a>
-            <a class="workflow-card" href="/files/recommend">
+            <a class="workflow-card surface-card" href="/files/recommend">
                 {{template "icon" (dict "Name" "dice")}}
                 <span class="workflow-name">随机打标</span>
                 <span class="workflow-hint">从待打标文件里随机挑一个</span>

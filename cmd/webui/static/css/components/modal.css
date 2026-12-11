@@ -22,11 +22,7 @@
   }
 
   .modal {
-    background: var(--glass-bg-strong);
-    backdrop-filter: blur(var(--glass-blur-lg));
-    -webkit-backdrop-filter: blur(var(--glass-blur-lg));
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius);
+    /* 表面来自 .glass；模糊用默认档，阴影保留更重的悬停档。 */
     box-shadow: var(--glass-shadow-hover);
     padding: 28px 32px;
     max-width: 420px; width: 90%;

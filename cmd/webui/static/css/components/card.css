@@ -3,15 +3,8 @@
    ═══════════════════════════════════════════ */
 
 @layer components {
-  /* ── 容器纪律：一块内容区对应一个面板，面板内用 .card-section 分区，不嵌套面板 ── */
-  .panel, .card {
-    background: var(--glass-bg);
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius);
-    box-shadow: var(--glass-shadow);
-  }
+  /* ── 容器纪律：一块内容区对应一个面板，面板内用 .card-section 分区，不嵌套面板 ──
+     玻璃配方在 core/primitives.css（.glass 及 .panel/.card 别名）；这里只留消费者差异。 */
 
   /* 消费者的差异声明（同层内按文件顺序压过上面的配方） */
   .stat-card, .dir-sidebar, .tag-content-panel { background: var(--glass-bg-strong); }
@@ -176,9 +169,6 @@
     position: relative;
     display: flex; flex-direction: column; gap: 4px;
     padding: 14px 16px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
     color: var(--ink);
     transition: transform var(--transition-fast), box-shadow var(--transition-fast),
       border-color var(--transition-fast), background var(--transition-fast);

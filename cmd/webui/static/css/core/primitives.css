@@ -26,6 +26,13 @@
     box-shadow: var(--glass-shadow-hover);
   }
 
+  /* ── 边框面卡（非玻璃：表面 + 细边 + 圆角）── */
+  .surface-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
   /* ── 按钮基类 ──
      表面不在这里：挂 .glass 就是玻璃按钮，否则由 :not() 兜成透明。
      基类不得声明 background / border / box-shadow / backdrop-filter，

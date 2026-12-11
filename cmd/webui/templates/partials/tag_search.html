@@ -14,7 +14,7 @@
            {{with .PlaceholderBind}}:placeholder="{{.}}"{{else}}placeholder="{{.Placeholder}}"{{end}} autocomplete="off"{{with .Width}} style="width:{{.}}"{{end}}
            :class="{'tag-selected': selectedId}"
            @input="{{.OnInput}}" @focus="render" @blur="close" @keydown="onKeydown">
-    <div{{with .DropdownId}} id="{{.}}"{{end}} class="dropdown" :class="{active: open}">
+    <div{{with .DropdownId}} id="{{.}}"{{end}} class="dropdown glass glass--pop" :class="{active: open}">
         <template x-for="(t, i) in filtered" :key="'{{.KeyPrefix}}' + t.id">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"
                  @mouseover="highlight = i" @mousedown.prevent="select(t)">

@@ -54,7 +54,7 @@
 {{- $n := or .Count 6 -}}
 <div{{with .Id}} id="{{.}}"{{end}} class="skel skel-cards{{with .Class}} {{.}}{{end}}" role="status" aria-busy="true" aria-label="加载中"{{with .Show}} x-show="{{.}}"{{end}}>
     {{- range $n}}
-    <div class="skel-card">
+    <div class="skel-card{{if $.Glass}} glass{{else}} surface-card{{end}}">
         <div class="skel-card-head">
             <span class="skel-bar skel-thumb"></span>
             <span class="skel-bar skel-card-title"></span>

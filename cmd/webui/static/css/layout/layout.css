@@ -301,12 +301,10 @@
        宽度与字号仍随 --hp 连续插值。 */
     margin-bottom: calc(16px + 10px * var(--hp));
     padding: calc(14px - 6px * var(--hp)) calc(20px - 6px * var(--hp)) calc(12px - 4px * var(--hp));
-    background: var(--glass-bg-strong);
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    border-bottom: 1px solid var(--border);
+    /* 玻璃表面来自 .glass（标记带 glass glass--strong glass--flat）；
+       只留底边分隔线，其余三边透明。 */
+    border-color: transparent;
     border-bottom-color: color-mix(in srgb, var(--glass-border-hover) calc(var(--hp) * 100%), var(--border));
-    border-radius: var(--radius);
   }
 
   /* 有目录的页面：标题随滚动从左收窄到目录栏宽度，落在目录正上方。
@@ -500,9 +498,8 @@
   }
   .result-grid .result-item {
     padding: 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
+    /* 表面来自标记上的 .surface-card；这里只把列表态的分隔线换成完整边框色。 */
+    border-bottom-color: var(--border);
   }
   .result-grid .file-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .result-item:last-child { border-bottom: none; }
@@ -527,11 +524,9 @@
     #sidebar-toggle {
       display: flex; position: fixed; top: 10px; left: 10px; z-index: calc(var(--z-drawer) + 1);
       align-items: center; justify-content: center;
-      width: 36px; height: 36px; border-radius: var(--radius-sm);
-      background: var(--glass-bg-strong); border: 1px solid var(--border);
+      width: 36px; height: 36px;
+      border-color: var(--border);
       color: var(--ink); cursor: pointer;
-      backdrop-filter: blur(var(--glass-blur));
-      -webkit-backdrop-filter: blur(var(--glass-blur));
     }
 
     .sidebar {

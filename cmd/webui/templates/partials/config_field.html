@@ -9,7 +9,7 @@
                   @pointerdown="down($event)"
                   @focusin="focusIn()" @focusout="focusOut()" @click.prevent="tap()">
                 <span class="info-tip-mark">{{template "icon" (dict "Name" "info")}}</span>
-                <span class="info-tip-pop" x-show="open" x-cloak x-text="f.description"></span>
+                <span class="info-tip-pop glass glass--pop" x-show="open" x-cloak x-text="f.description"></span>
             </span>
         </template>
     </div>

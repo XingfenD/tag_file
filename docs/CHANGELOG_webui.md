@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.32] - 2026-12-11
+
+### Changed / 变更
+
+- Glass surfaces and popovers now come from `.glass` primitives across page headers, modals, dropdowns, tooltips, the sidebar toggle, the stage expand button, the dirty bar and skeleton cards; `.surface-card` covers the bordered-surface cards (workflow tiles, suggestion groups, search grid results), so those component files keep only layout differences.
+- 玻璃表面与浮层统一改由 `.glass` 原语提供：页头、弹窗、下拉、气泡、侧栏开关、舞台放大按钮、脏字段提示条与骨架卡；新增 `.surface-card` 承载边框面卡（工作流入口、建议分组、搜索网格结果），组件文件只留布局差异。
+
 ## [6.16.31] - 2026-12-11
 
 ### Changed / 变更

@@ -107,9 +107,8 @@
   /* ── 待审建议：外层卡片内的文件分组块（分区层级，不叠加玻璃面板） ── */
   .sug-file {
     margin-top: 14px;
-    border: 1px solid var(--border-light);
+    /* 表面与边框来自 .surface-card；圆角保留紧凑档。 */
     border-radius: var(--radius-sm);
-    background: var(--surface);
     overflow: hidden;
   }
   .sug-file:first-child { margin-top: 0; }

@@ -1,5 +1,5 @@
 {{define "content"}}
-<div class="page-header"><h2 class="page-title">标签搜索</h2></div>
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">标签搜索</h2></div>
 
 <div class="split-layout page-layout" x-data="searchPage()">
     {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
@@ -72,7 +72,7 @@
         {{template "empty" (dict "Text" "未找到匹配文件" "Icon" "search" "Hint" "尝试调整搜索条件" "Show" "!searching && searched && results.length === 0")}}
         <div class="result-list" :class="{'result-grid': resultView === 'grid'}" x-show="!searching && results.length > 0">
         <template x-for="item in results" :key="item.file.id">
-            <div class="result-item">
+            <div class="result-item" :class="{'surface-card': resultView === 'grid'}">
                 <div class="result-head">
                     <span x-html="fileThumbHtml(item.file.id, item.file.type || item.file.name, 'file-thumb-sm file-thumb-preview')"></span>
                     <a class="file-name" :href="'/files/detail/' + encodePath(item.file.path)" x-text="item.file.name"></a>

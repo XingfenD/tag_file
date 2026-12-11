@@ -660,7 +660,7 @@ document.addEventListener('alpine:init', function() {
   function ensureTreeTip() {
     if (tipEl) return tipEl;
     tipEl = document.createElement('div');
-    tipEl.className = 'tree-tip';
+    tipEl.className = 'tree-tip glass glass--pop glass--sm';
     tipEl.setAttribute('role', 'tooltip');
     tipEl.setAttribute('aria-hidden', 'true');
     document.body.appendChild(tipEl);

@@ -133,11 +133,6 @@
     position: fixed; z-index: var(--z-toast); pointer-events: none;
     display: flex; flex-direction: column; gap: 4px;
     padding: 7px 10px; border-radius: var(--radius-sm);
-    background: var(--menu-bg);
-    backdrop-filter: blur(var(--glass-blur-sm));
-    -webkit-backdrop-filter: blur(var(--glass-blur-sm));
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow-hover);
     color: var(--ink); font-size: var(--text-xs); line-height: 1.4;
     white-space: nowrap;
     opacity: 0; transform: translateY(2px);

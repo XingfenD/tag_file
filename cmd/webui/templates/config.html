@@ -1,5 +1,5 @@
 {{define "content"}}
-<div class="page-header"><h2 class="page-title">系统配置</h2></div>
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">系统配置</h2></div>
 
 <div x-data="configPage()" class="config-layout split-layout">
 
@@ -33,13 +33,13 @@
      title="拖动调节配置目录宽度，双击恢复默认"></div>
 
 <div class="config-content split-main">
-    {{template "skeleton" (dict "Variant" "cards" "Count" 3 "Class" "skel-cards--stack" "Show" "!schemaLoaded && !schemaLoadError")}}
+    {{template "skeleton" (dict "Variant" "cards" "Count" 3 "Class" "skel-cards--stack" "Glass" true "Show" "!schemaLoaded && !schemaLoadError")}}
     <!-- ── 按 schema 渲染的配置块卡片 ── -->
     <template x-for="g in blocks" :key="g.id">
         {{template "config_group"}}
     </template>
 
-    <div class="config-dirty-bar" x-show="anyDirty()" x-cloak>
+    <div class="config-dirty-bar glass glass--strong" x-show="anyDirty()" x-cloak>
         <span class="config-dirty-text" x-text="dirtyCount() + ' 个字段有未保存的修改'"></span>
         <button type="button" class="btn btn-primary btn-sm" :disabled="savingAll" @click="saveAllDirty()"
                 x-text="savingAll ? '保存中...' : '全部保存'"></button>

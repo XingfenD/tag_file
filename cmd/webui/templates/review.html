@@ -1,5 +1,5 @@
 {{define "content"}}
-<div class="page-header"><h2 class="page-title">AI打标</h2></div>
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">AI打标</h2></div>
 
 <div class="split-layout page-layout" x-data="reviewPage()">
     {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
@@ -23,7 +23,7 @@
                            autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ai-enqueue-dir-list"
                            :aria-expanded="dirOpen ? 'true' : 'false'"
                            @focus="openDir" @input="openDir" @keydown="onDirKeydown" @blur="closeDir">
-                    <div class="dropdown dir-dropdown" id="ai-enqueue-dir-list" role="listbox" :class="{active: dirOpen}">
+                    <div class="dropdown dir-dropdown glass glass--pop" id="ai-enqueue-dir-list" role="listbox" :class="{active: dirOpen}">
                         {{template "skeleton" (dict "Variant" "rows" "Count" 3 "Compact" true "Class" "skel-dropdown" "Show" "dirLoading")}}
                         <div class="dropdown-empty" x-show="!dirLoading && dirSuggestions.length === 0">无匹配目录</div>
                         <template x-for="(d, i) in dirSuggestions" :key="d">
@@ -129,7 +129,7 @@
 
     <div id="ai-sug-groups" x-show="!sugLoading && visibleGroups().length > 0">
         <template x-for="g in visibleGroups()" :key="g.file_id">
-            <section class="sug-file">
+            <section class="sug-file surface-card">
                 <div class="sug-file-head">
                     <input type="checkbox" aria-label="选择该文件的全部建议"
                            :checked="fileAllSelected(g)"

@@ -34,11 +34,6 @@
     z-index: var(--z-dropdown);
     width: max-content; max-width: 300px;
     padding: 8px 12px; border-radius: var(--radius);
-    background: var(--glass-bg-strong);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow-hover);
     color: var(--ink-light); font-size: var(--text-sm); line-height: 1.55;
     white-space: normal; word-break: break-word;
   }
@@ -131,12 +126,7 @@
     position: sticky; bottom: 12px; z-index: var(--z-sticky);
     display: flex; align-items: center; gap: 12px;
     margin-top: 14px; padding: 10px 14px;
-    background: var(--glass-bg-strong);
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--glass-shadow);
+    border-color: var(--border);
     font-size: var(--text-sm);
   }
   .config-dirty-text { margin-left: auto; }

@@ -1,6 +1,6 @@
 {{define "content"}}
 <div class="detail-layout split-layout workbench-layout" x-data="fileDetailPage()" @keydown.window="onKeydown($event)">
-    <div class="page-header page-header--rail"><h2 class="page-title"><a href="/files">{{template "icon" (dict "Name" "arrow-left")}} 返回文件列表</a></h2></div>
+    <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title"><a href="/files">{{template "icon" (dict "Name" "arrow-left")}} 返回文件列表</a></h2></div>
     <aside class="panel dir-sidebar scroll">
         <div class="dir-header">
             {{template "sortControlsField" (dict "IdRoot" "sort" "Prefix" "tagfile_detail")}}
@@ -90,7 +90,7 @@
                                 <div class="stage-layer">
                                     <video class="stage-ambient" :src="'/api/files/raw/' + detail.file.id" muted playsinline preload="metadata" aria-hidden="true"></video>
                                     <video controls class="stage-media" :class="{'is-loaded': stageLoaded}" :src="'/api/files/raw/' + detail.file.id" :type="detail.file.type" @loadeddata="onMediaLoad($event)"></video>
-                                    <button type="button" class="stage-expand" title="放大查看" aria-label="放大查看" @click="openViewer()">{{template "icon" (dict "Name" "search")}}</button>
+                                    <button type="button" class="stage-expand glass glass--strong glass--flat glass--sm" title="放大查看" aria-label="放大查看" @click="openViewer()">{{template "icon" (dict "Name" "search")}}</button>
                                 </div>
                             </template>
                             <template x-if="detail.media_type === 'video' && !detail.video_playable">

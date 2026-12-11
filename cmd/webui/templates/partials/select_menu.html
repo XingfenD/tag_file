@@ -22,7 +22,7 @@
         <span class="select-menu-label" x-text="label"></span>
         <span class="select-menu-caret">{{template "icon" (dict "Name" "chevron-down")}}</span>
     </button>
-    <div class="dropdown select-menu-list" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
         <template x-for="(o, i) in options" :key="{{.KeyExpr}}">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"
