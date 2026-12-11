@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.36] - 2026-12-11
+
+### Fixed / 修复
+
+- Entity chips wrap again: non-interactive `.tag--static` chips follow prose wrapping instead of inheriting the chip's `nowrap`, so long tag, category or value names no longer overflow the confirm modal or get clipped by a toast.
+- 实体芯片恢复折行：非交互的 `.tag--static` 按正文语义换行，不再继承芯片的 `nowrap`，长标签/分类/值名不会再撑出确认弹窗或被 toast 裁掉。
+
 ## [6.16.35] - 2026-12-11
 
 ### Fixed / 修复
@@ -34,8 +41,8 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
-- Shared CSS recipes now live in a `primitives` layer above `base`: new `.glass` / `.glass--strong|sm|flat|pop` primitives carry the panel surface, `.btn` takes its surface from `.glass`, the two button systems merge into one (`.decision-btn*` became `.btn--fixed` plus the shared variants), and every `.btn` gains a `:focus-visible` outline ring and an explicit disabled state.
-- 共享 CSS 配方收敛到 `base` 之上的新 `primitives` 层：新增 `.glass` / `.glass--strong|sm|flat|pop` 承载面板表面，`.btn` 的表面改由 `.glass` 提供，两套按钮系统合并为一套（`.decision-btn*` 改为 `.btn--fixed` 加共享变体），`.btn` 补齐 `:focus-visible` outline 焦点环与显式禁用态。
+- Shared CSS recipes now live in a `primitives` layer above `base`: new `.glass` / `.glass--strong|sm|flat|pop` primitives carry the panel surface, `.btn` takes its surface from `.glass`, the two button systems merge into one (`.decision-btn*` became `.btn--fixed` plus the shared variants), and the merged system shares one `:focus-visible` outline ring plus an explicit disabled state that decision buttons previously lacked.
+- 共享 CSS 配方收敛到 `base` 之上的新 `primitives` 层：新增 `.glass` / `.glass--strong|sm|flat|pop` 承载面板表面，`.btn` 的表面改由 `.glass` 提供，两套按钮系统合并为一套（`.decision-btn*` 改为 `.btn--fixed` 加共享变体），合并后的按钮共用一套 `:focus-visible` outline 焦点环，并补上决策按钮此前缺失的显式禁用态。
 
 ## [6.16.30] - 2026-12-11
 

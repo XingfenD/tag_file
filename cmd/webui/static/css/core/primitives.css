@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════
    TagFile — Primitives（跨组件共享配方单源）
-   层序 base < primitives < layout < components < utilities（variables.css:5）。
+   层序 base < primitives < layout < components < utilities（variables.css:6）。
    只放被抄过 N 遍的配方；组件文件留差异，组件层永远压得过本层。
    ═══════════════════════════════════════════ */
 
@@ -76,7 +76,9 @@
     transform: translateY(-1px);
     box-shadow: var(--glow-sm);
   }
-  .tag--static { transition: none; }
+  /* --static 是非交互芯片（文案里的实体名）：不抬升、不发光、不过渡，
+     并且按正文语义折行——长实体名必须能在 toast / 弹窗的窄盒里换行。 */
+  .tag--static { transition: none; white-space: normal; }
 
   /* ── 图标按钮 ──
      意图（accent / danger / 文字染 danger）由消费者的 hover 规则给；基类只给中性悬停。 */

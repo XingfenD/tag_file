@@ -1,12 +1,13 @@
 /* ═══════════════════════════════════════════
-   TagFile — Panel & Card 组件（玻璃面板配方唯一来源）
+   TagFile — Panel & Card 组件
+   玻璃面板配方在 core/primitives.css（.glass 及 .panel/.card 别名）。
    ═══════════════════════════════════════════ */
 
 @layer components {
   /* ── 容器纪律：一块内容区对应一个面板，面板内用 .card-section 分区，不嵌套面板 ──
      玻璃配方在 core/primitives.css（.glass 及 .panel/.card 别名）；这里只留消费者差异。 */
 
-  /* 消费者的差异声明（同层内按文件顺序压过上面的配方） */
+  /* 消费者的差异声明（组件层压过 primitives 的同名配方） */
   .stat-card, .dir-sidebar, .tag-content-panel { background: var(--glass-bg-strong); }
 
   /* 媒体缩略图：图标垫在图片下面，图片加载失败时 onerror 移除它、图标露出。 */

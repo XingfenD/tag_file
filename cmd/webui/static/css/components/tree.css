@@ -181,7 +181,7 @@
   }
   .tree-dir-ratio.is-done { color: var(--success); }
 
-  /* ── Tag Content Panel（面板配方挂 .panel，见 card.css） ── */
+  /* ── Tag Content Panel（面板配方挂 .panel 别名，见 core/primitives.css） ── */
   .tag-content-panel {
     flex: 1; min-height: 0; overflow: hidden; padding: 22px 24px;
     display: flex; flex-direction: column;

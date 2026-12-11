@@ -397,7 +397,7 @@
   .workbench-layout > .split-main,
   .workbench-layout > .detail-main { grid-column: 3; grid-row: 1 / -1; }
 
-  /* 面板配方住 card.css（挂 .panel）；这里只留布局差异。
+  /* 面板配方住 core/primitives.css（挂 .glass，.panel 是别名）；这里只留布局差异。
      入场动画只属于面板：与 .card/.tag-content-panel 同一条 revealUp 配方，
      行级列表不挂全局动画，面板是首屏唯一需要揭示的一层。 */
   .dir-sidebar {

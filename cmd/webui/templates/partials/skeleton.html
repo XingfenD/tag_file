@@ -2,6 +2,7 @@
 {{/* 用法：{{template "skeleton" (dict "Variant" "rows" "Count" 8 "Show" "loading")}}
     参数：Variant=rows（默认，列表/树/表格/侧栏）| cards（网格/分组卡）| stage（详情工作台首屏）；
     Count=rows/cards 条数（默认 rows=5、cards=6）；Compact=rows 紧凑档；
+    Glass=cards 卡面挂 .glass（配置分组卡），缺省挂 .surface-card；
     Show=根节点 x-show 表达式；Id=可选 id；Class=附加类名。 */}}
 {{- $variant := or .Variant "rows" -}}
 {{- if eq $variant "stage" -}}

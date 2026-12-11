@@ -58,7 +58,8 @@
   /* xs 是行内微型动作件，不参与控件高度契约，退掉 .btn 的下限。 */
   .btn-xs { min-height: 0; padding: 2px 8px; font-size: var(--text-xs); letter-spacing: 0.1px; border-radius: var(--radius-sm); }
 
-  /* 决策按钮：定宽居中的几何档，颜色仍是上面的变体。必须排在 .btn-sm/.btn-xs 之后。 */
+  /* 决策按钮：定宽居中的几何档，颜色仍是上面的变体。必须排在 .btn-sm/.btn-xs 之后。
+     --sm 只与 --fixed 成对出现（.btn--sm 单独写不生效），尺寸档仍是 .btn-sm/.btn-xs。 */
   .btn--fixed { justify-content: center; min-width: 76px; padding: 0 16px; font-size: var(--text-sm); }
   /* --sm 保留 28px 控件档：决策按钮是固定高度的几何档，不跟随 .btn 的 34px 下限。 */
   .btn--fixed.btn--sm { min-width: 48px; min-height: var(--ctrl-h-sm); padding: 0 10px; font-size: var(--text-xs); }
