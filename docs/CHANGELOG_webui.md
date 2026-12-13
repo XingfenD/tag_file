@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.38] - 2026-12-14
+
+### Fixed / 修复
+
+- Fixed `/search` failing to initialize Alpine by moving `createListLoader` inside `searchPage` (page scripts run before `core/*.js`) and triggering reactive option updates once `/api/search/schema` resolves.
+- 修复 `/search` 页面因顶层先于 `core/*.js` 调用 `createListLoader` 导致 Alpine 初始化崩溃的问题，并在 `/api/search/schema` 返回后响应式刷新下拉选项与文案。
+
 ## [6.16.37] - 2026-12-14
 
 ### Changed / 变更

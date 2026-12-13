@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
-import { loadCore, mapStore, mountAlpine } from './helpers.mjs';
+import { fileURLToPath } from 'node:url';
+import { loadCore, loadPage, mapStore, mountAlpine } from './helpers.mjs';
 function withFetch(status, envelope) {
   const toasts = [];
   const body = () => new Response(JSON.stringify(envelope), {
@@ -467,4 +470,28 @@ test('fileThumbHtml uses the thumbnail endpoint with async lazy decoding for ind
   assert.doesNotMatch(s.fileThumbHtml(0, 'photo.jpg', ''), /<img\b/);
   assert.doesNotMatch(s.fileThumbHtml(9, 'clip.mp4', ''), /<img\b/);
   assert.doesNotMatch(s.fileThumbHtml(10, 'notes.txt', ''), /<img\b/);
+});
+
+// base.html renders page scripts inside {{template "content"}} before loading core/*.js,
+// so page scripts must evaluate top-level statements without referencing core globals.
+test('all page scripts evaluate top-level code before core scripts load', () => {
+  const pagesRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../cmd/webui/static/js/pages');
+  const scripts = [];
+  (function walk(dir, rel) {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const nextRel = rel ? `${rel}/${ent.name}` : ent.name;
+      if (ent.isDirectory()) walk(path.join(dir, ent.name), nextRel);
+      else if (ent.name.endsWith('.js')) scripts.push(nextRel);
+    }
+  })(pagesRoot, '');
+
+  assert.ok(scripts.length > 0);
+  for (const script of scripts) {
+    assert.doesNotThrow(() => {
+      loadPage([script], {
+        window: {},
+        document: { addEventListener: () => {} },
+      });
+    }, `${script} must not call core globals at top level`);
+  }
 });

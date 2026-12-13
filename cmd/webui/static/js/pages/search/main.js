@@ -61,19 +61,6 @@ var SIZE_UNITS = [
 ];
 
 var HISTORY_KEY = 'tagfile_search_history';
-
-/* 搜索页取数加载器：数据键是 results、loading 翻转走 searching，
-   成功后才记 searched 并落历史（两者都读 this._lastQuery）。 */
-var SEARCH_LOADER = createListLoader({
-  fetch: function(self) {
-    return API.post('/api/search', { query: JSON.stringify(self._lastQuery), page: self.page, page_size: 20 });
-  },
-  itemsKey: 'results',
-  dataKey: 'results',
-  loadingKey: 'searching',
-  errMsg: '搜索失败',
-  after: function(self) { self.searched = true; self.saveHistory(self._lastQuery); }
-});
 var MAX_HISTORY = 10;
 
 /* 行的稳定标识：x-for 的 :key 与删除时的定位都靠它，
@@ -86,6 +73,17 @@ function nextNodeId() {
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('searchPage', function() {
+    var searchLoader = createListLoader({
+      fetch: function(self) {
+        return API.post('/api/search', { query: JSON.stringify(self._lastQuery), page: self.page, page_size: 20 });
+      },
+      itemsKey: 'results',
+      dataKey: 'results',
+      loadingKey: 'searching',
+      errMsg: '搜索失败',
+      after: function(self) { self.searched = true; self.saveHistory(self._lastQuery); }
+    });
+
     /* 取值住在行对象上：x-model 直接绑到 row.value，按键只重渲染该行，
        没有按行的旁路值表。 */
     function newRow() {
@@ -106,6 +104,7 @@ document.addEventListener('alpine:init', function() {
     return {
       root: newGroup(),
       allTags: [],
+      schemaVersion: 0,
       searching: false,
       searched: false,
       results: [],
@@ -122,7 +121,10 @@ document.addEventListener('alpine:init', function() {
 
       fetchSchema: async function() {
         var d = await API.get('/api/search/schema');
-        if (d && d.ok && Array.isArray(d.types) && d.types.length) SEARCH_SCHEMA = d.types;
+        if (d && d.ok && Array.isArray(d.types) && d.types.length) {
+          SEARCH_SCHEMA = d.types;
+          this.schemaVersion += 1;
+        }
       },
 
       /* 搜索条件与视图写回 URL：刷新保留、复制链接可分享。 */
@@ -185,11 +187,13 @@ document.addEventListener('alpine:init', function() {
 
       /* ── selectMenu 的选项与写回：行对象直接进参数，无路径寻址 ── */
       typeOptions: function() {
+        void this.schemaVersion;
         return schemaTypes().map(function(t) {
           return { value: t.type, label: searchTypeLabel(t.type) };
         });
       },
       opsOf: function(row) {
+        void this.schemaVersion;
         var type = row && row.type;
         if (!schemaTypes().some(function(t) { return t.type === type; })) type = 'filename';
         return schemaOpsOf(type).map(function(op) {
@@ -270,7 +274,7 @@ document.addEventListener('alpine:init', function() {
         this.page = page || 1;
         this._lastQuery = query;
         this.syncUrl();
-        await SEARCH_LOADER.load(this, false);
+        await searchLoader.load(this, false);
       },
 
       /* ── History ── */
