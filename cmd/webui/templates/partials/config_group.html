@@ -14,9 +14,7 @@
 <div class="card config-group" :id="'config-card-' + g.id" x-show="groupVisible(g)" x-data="configGroup({ id: g.id })">
     {{template "collapseHead" (dict "TitleExpr" "g.title" "BodyIDExpr" "'config-card-body-' + g.id" "Badges" true)}}
     <div class="config-group-body" :id="'config-card-body-' + g.id"
-         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed"
-         @transitionrun="clipBodyRun($event, $el)" @transitionend="clipBodyEnd($event, $el)"
-         @transitioncancel="clipBody = false">
+         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">
         <div class="config-group-inner">
             <template x-for="(entry, ei) in g.layout" :key="ei">
                 <div class="config-field-slot" :class="{'is-collapsed': !slotVisible(entry, g), 'clipping': entry.clip}"

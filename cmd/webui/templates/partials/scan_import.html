@@ -3,10 +3,8 @@
      x-data="configGroup({ id: 'home-scan', key: 'tagfile_home_scan_collapsed', startCollapsed: true })"
      @expand-section.window="if ($event.detail === 'home-scan') expand()">
     {{template "collapseHead" (dict "Title" "扫描与导入" "BodyID" "home-scan-body")}}
-    <div class="config-group-body" id="home-scan-body" x-cloak :class="{'is-collapsed': collapsed, 'clipping': clipBody}"
-         :inert="collapsed"
-         @transitionrun="clipBodyRun($event, $el)" @transitionend="clipBodyEnd($event, $el)"
-         @transitioncancel="clipBody = false">
+    <div class="config-group-body" id="home-scan-body" x-cloak
+         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">
         <div class="config-group-inner">
             <form id="scan-form" class="form-row mt-md" @submit.prevent="submitScan()">
                 <div class="form-group">

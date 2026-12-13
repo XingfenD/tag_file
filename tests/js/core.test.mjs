@@ -135,6 +135,43 @@ test('configGroup.expand opens the group and persists the choice', () => {
   assert.deepEqual(ls.store, { tagfile_home_scan_collapsed: '{"home-scan":false}' });
 });
 
+test('configGroup clips only during the body height transition and unbinds on destroy', () => {
+  const listeners = new Map();
+  const body = {
+    addEventListener: (evt, fn) => listeners.set(evt, fn),
+    removeEventListener: (evt, fn) => {
+      if (listeners.get(evt) === fn) listeners.delete(evt);
+    },
+  };
+  const group = mountAlpine(['core/components.js'], 'configGroup', {
+    core: ['utils.js'],
+    args: [{ id: 'home-scan' }],
+    props: {
+      $el: { id: 'home-scan', querySelector: (sel) => (sel === '.config-group-body' ? body : null) },
+    },
+    initialize: true,
+  }).obj;
+
+  listeners.get('transitionrun')({ target: {}, propertyName: 'grid-template-rows' });
+  listeners.get('transitionrun')({ target: body, propertyName: 'border-color' });
+  assert.equal(group.clipBody, false);
+
+  listeners.get('transitionrun')({ target: body, propertyName: 'grid-template-rows' });
+  assert.equal(group.clipBody, true);
+  listeners.get('transitionend')({ target: body, propertyName: 'border-color' });
+  listeners.get('transitioncancel')({ target: body, propertyName: 'opacity' });
+  assert.equal(group.clipBody, true);
+  listeners.get('transitionend')({ target: body, propertyName: 'grid-template-rows' });
+  assert.equal(group.clipBody, false);
+
+  listeners.get('transitionrun')({ target: body, propertyName: 'grid-template-rows' });
+  listeners.get('transitioncancel')({ target: body, propertyName: 'grid-template-rows' });
+  assert.equal(group.clipBody, false);
+
+  group.destroy();
+  assert.equal(listeners.size, 0);
+});
+
 /* subscribeEvents：有 EventSource 走推送、没有才轮询兜底，unsubscribe 收口两条资源。
    沙箱注入假 EventSource（记录构造/监听/关闭）与假 interval 计时器。 */
 function fakeES() {
@@ -348,6 +385,71 @@ test('sectionNav keeps scroll-margin alignment for the remaining entries', () =>
   obj.jump('home-workflows');
   assert.deepEqual(calls.top, []);
   assert.deepEqual(calls.into, [['home-workflows', 'start', 'smooth']]);
+});
+
+test('sectionNav automatically re-collects anchors inserted after init and cleans up observers', () => {
+  const calls = { top: [], into: [] };
+  const els = {};
+  const anchors = [];
+  const mos = [];
+  const ios = [];
+  const add = (id) => {
+    els[id] = { id, scrollIntoView: (o) => calls.into.push([id, o.block]) };
+    anchors.push({ getAttribute: () => id });
+  };
+  class FakeMutationObserver {
+    constructor(cb) { this.cb = cb; this.disconnected = false; mos.push(this); }
+    observe(target, opts) { this.target = target; this.opts = opts; }
+    disconnect() { this.disconnected = true; }
+  }
+  class FakeIntersectionObserver {
+    constructor(cb) { this.cb = cb; this.observed = []; this.disconnected = false; ios.push(this); }
+    observe(el) { this.observed.push(el); }
+    disconnect() { this.disconnected = true; }
+  }
+  const obj = mountAlpine(['core/components.js'], 'sectionNav', {
+    core: ['scrollspy.js'],
+    stubs: {
+      MutationObserver: FakeMutationObserver,
+      IntersectionObserver: FakeIntersectionObserver,
+      document: {
+        getElementById: (id) => els[id] || null,
+        querySelector: (sel) => (sel === '.main'
+          ? { scrollTo: (o) => calls.top.push([o.top, o.behavior]) }
+          : null),
+      },
+    },
+    props: { $el: { querySelectorAll: () => anchors } },
+    initialize: true,
+  }).obj;
+
+  assert.equal(mos.length, 1);
+  assert.equal(ios.length, 0);
+
+  add('card-a');
+  add('card-b');
+  mos[0].cb();
+  assert.equal(ios.length, 1);
+  assert.deepEqual(ios[0].observed.map((el) => el.id), ['card-a', 'card-b']);
+
+  obj.jump('card-a');
+  assert.deepEqual(calls.top, [[0, 'smooth']]);
+  obj.jump('card-b');
+  assert.deepEqual(calls.into, [['card-b', 'start']]);
+
+  mos[0].cb();
+  assert.equal(ios.length, 1);
+  assert.equal(ios[0].disconnected, false);
+
+  add('card-c');
+  mos[0].cb();
+  assert.equal(ios.length, 2);
+  assert.equal(ios[0].disconnected, true);
+  assert.deepEqual(ios[1].observed.map((el) => el.id), ['card-a', 'card-b', 'card-c']);
+
+  obj.destroy();
+  assert.equal(mos[0].disconnected, true);
+  assert.equal(ios[1].disconnected, true);
 });
 
 test('fileThumbHtml uses the thumbnail endpoint with async lazy decoding for indexed images only', () => {

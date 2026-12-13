@@ -269,6 +269,29 @@ document.addEventListener('alpine:init', function() {
         // 这只影响这一次初始化，不写回存储。
         var anchorId = (this.$el && this.$el.id) || cfg.id;
         if (typeof location !== 'undefined' && location.hash === '#' + anchorId) this.collapsed = false;
+        // 仅在组体自身高度过渡期间开 overflow:hidden（clipping），避免静止态裁断组内下拉菜单，
+        // 也过滤子元素冒泡或同元素其他属性过渡的干扰。
+        var body = this.$el && this.$el.querySelector ? this.$el.querySelector('.config-group-body') : null;
+        if (body) {
+          var self = this;
+          var onRun = function(e) {
+            if (e.target === body && e.propertyName === 'grid-template-rows') self.clipBody = true;
+          };
+          var onEnd = function(e) {
+            if (e.target === body && e.propertyName === 'grid-template-rows') self.clipBody = false;
+          };
+          body.addEventListener('transitionrun', onRun);
+          body.addEventListener('transitionend', onEnd);
+          body.addEventListener('transitioncancel', onEnd);
+          this._unbindBody = function() {
+            body.removeEventListener('transitionrun', onRun);
+            body.removeEventListener('transitionend', onEnd);
+            body.removeEventListener('transitioncancel', onEnd);
+          };
+        }
+      },
+      destroy: function() {
+        if (this._unbindBody) this._unbindBody();
       },
       toggle: function() {
         this.setCollapsed(!this.collapsed);
@@ -283,15 +306,7 @@ document.addEventListener('alpine:init', function() {
         map[cfg.id] = collapsed;
         try { localStorage.setItem(storageKey, JSON.stringify(map)); } catch (e) {}
       },
-      // 高度过渡期间裁剪组体（clipping → overflow:hidden），结束即撤——
-      // 常驻裁剪会把组内下拉列表剪断（见 config.css 的注释）。
-      // 只认组体自身上的 grid-template-rows 事件：字段 input 的
-      // border-color 过渡会冒泡到这里，必须过滤。
-      clipBody: false,
-      clipBodyRun: function(e, el) { if (e.target === el) this.clipBody = true; },
-      clipBodyEnd: function(e, el) {
-        if (e.target === el && e.propertyName === 'grid-template-rows') this.clipBody = false;
-      }
+      clipBody: false
     };
   });
 
@@ -416,41 +431,61 @@ document.addEventListener('alpine:init', function() {
   });
 
   /* ── 页内目录 ──
-     锚点在模板里静态列好，组件只负责滚到目标并反向高亮当前区块；
-     观察与吸顶留白由 core/scrollspy.js 统一处理。 */
+     通过 [data-target] 收集区块并交由 scrollspy 观察高亮；
+     MutationObserver 负责响应 x-for 晚于 init 插入的动态锚点。 */
   Alpine.data('sectionNav', function() {
     var targets = [];
+    var disconnect = null;
+    var mo = null;
+
+    function sameList(a, b) {
+      if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+
+    function collect(comp) {
+      var next = [];
+      if (comp.$el) {
+        Array.prototype.forEach.call(comp.$el.querySelectorAll('[data-target]'), function(a) {
+          var el = document.getElementById(a.getAttribute('data-target'));
+          if (el) next.push(el);
+        });
+      }
+      if (disconnect && sameList(targets, next)) return;
+      if (disconnect) disconnect();
+      targets = next;
+      disconnect = observeSections(targets, '-80px 0px -65% 0px', function(id) {
+        comp.active = id;
+      });
+    }
+
     return {
       active: '',
-      disconnect: null,
 
       init: function() {
         var self = this;
-        Array.prototype.forEach.call(this.$el.querySelectorAll('[data-target]'), function(a) {
-          var el = document.getElementById(a.getAttribute('data-target'));
-          if (el) targets.push(el);
-        });
-        this.disconnect = observeSections(targets, '-80px 0px -65% 0px', function(id) {
-          self.active = id;
+        collect(self);
+        if (typeof MutationObserver === 'undefined' || !this.$el) return;
+        mo = new MutationObserver(function() { collect(self); });
+        mo.observe(this.$el, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['data-target']
         });
       },
 
       destroy: function() {
-        if (this.disconnect) this.disconnect();
+        if (mo) { mo.disconnect(); mo = null; }
+        if (disconnect) { disconnect(); disconnect = null; }
       },
 
       jump: function(id) {
         var el = document.getElementById(id);
         if (!el) return;
         this.active = id;
-        /* 首块在标题栏展开时就贴着内容顶端：按 scroll-margin 对齐会多滚
-           几十像素，标题栏停在刚收缩一点的位置；直接回顶。 */
-        var main = document.querySelector('.main');
-        if (main && targets.length && el === targets[0]) {
-          main.scrollTo({ top: 0, behavior: 'smooth' });
-          return;
-        }
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollToSection(el, !!(targets.length && el === targets[0]));
       }
     };
   });

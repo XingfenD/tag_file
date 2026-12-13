@@ -59,8 +59,6 @@ document.addEventListener('alpine:init', function() {
       schemaLoadError: '',
       blocks: [],
       savingAll: false,
-      activeNav: '',
-      disconnectNav: null,
       filter: '',
 
       init: function() {
@@ -116,35 +114,7 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      /* ── 配置目录侧栏：点击滚到卡片，滚动反向点亮当前项 ── */
-      jumpTo: function(id) {
-        this.activeNav = id;
-        var el = document.getElementById(id);
-        if (!el) return;
-        /* 首块在标题栏展开时就贴着内容顶端：按 scroll-margin 对齐会多滚
-           几十像素，标题栏停在刚收缩一点的位置；直接回顶。 */
-        if (this.blocks.length && id === 'config-card-' + this.blocks[0].id) {
-          var main = document.querySelector('.main');
-          if (main) {
-            main.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
-          }
-        }
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      },
-
-      observeCards: function() {
-        var self = this;
-        if (this.disconnectNav) this.disconnectNav();
-        this.disconnectNav = observeSections(
-          document.querySelectorAll('.config-group'),
-          '-96px 0px -60% 0px',
-          function(id) { self.activeNav = id; }
-        );
-      },
-
       destroy: function() {
-        if (this.disconnectNav) this.disconnectNav();
         if (this._onBeforeUnload) window.removeEventListener('beforeunload', this._onBeforeUnload);
       },
 
@@ -162,8 +132,6 @@ document.addEventListener('alpine:init', function() {
         this.applySchema(d.blocks || []);
         this.schemaLoaded = true;
         this.schemaLoadError = '';
-        var self = this;
-        this.$nextTick(function() { self.observeCards(); });
       },
 
       applySchema: function(blocks) {

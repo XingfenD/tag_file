@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.37] - 2026-12-14
+
+### Changed / 变更
+
+- Unified section scroll-jump and dynamic anchor observation into `scrollToSection` + `sectionNav`, moved `configGroup` body transition-clipping listeners into JS with height-only filtering, and extracted the home stat card into a `statCard` partial.
+- 将目录跳转与动态锚点观察统一收敛至 `scrollToSection` 与 `sectionNav`，把 `configGroup` 组体高度过渡裁剪监听移入 JS 并仅过滤高度属性，并抽离首页统计卡片为 `statCard` partial。
+
 ## [6.16.36] - 2026-12-11
 
 ### Fixed / 修复

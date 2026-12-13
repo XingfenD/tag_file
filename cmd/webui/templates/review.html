@@ -12,9 +12,7 @@
      x-data="configGroup({ id: 'ai-enqueue-card', key: 'tagfile_review_enqueue_collapsed', startCollapsed: true })">
     {{template "collapseHead" (dict "Title" "发起识别" "BodyID" "ai-enqueue-body")}}
     <div class="config-group-body" id="ai-enqueue-body" x-cloak
-         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed"
-         @transitionrun="clipBodyRun($event, $el)" @transitionend="clipBodyEnd($event, $el)"
-         @transitioncancel="clipBody = false">
+         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">
         <div class="config-group-inner">
             <form class="enqueue-form" id="ai-enqueue-form" @submit.prevent="submitEnqueue()">
                 <label class="form-label" for="ai-enqueue-dir">目录</label>

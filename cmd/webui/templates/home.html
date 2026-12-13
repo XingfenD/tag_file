@@ -10,30 +10,12 @@
     <div class="split-main">
     <div id="home-overview" data-section>
         <div class="stats">
-            <a class="panel stat-card" href="/files">
-                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="files">-</span></div>
-                <div class="label">{{template "icon" (dict "Name" "file")}} 已索引文件</div>
-            </a>
-            <a class="panel stat-card" href="/review#ai-sug-card">
-                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="pending">-</span></div>
-                <div class="label">{{template "icon" (dict "Name" "clipboard-check")}} 待审建议</div>
-            </a>
-            <a class="panel stat-card" href="/review#ai-task-card">
-                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="running">-</span></div>
-                <div class="label">{{template "icon" (dict "Name" "clipboard")}} 运行中任务</div>
-            </a>
-            <a class="panel stat-card" href="/tags">
-                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="categories">-</span></div>
-                <div class="label">{{template "icon" (dict "Name" "layers")}} 分类标签</div>
-            </a>
-            <a class="panel stat-card" href="/tags">
-                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="tags">-</span></div>
-                <div class="label">{{template "icon" (dict "Name" "tag")}} 标签总数</div>
-            </a>
-            <a class="panel stat-card" href="/config">
-                <div class="num"><span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span><span x-show="!loading" x-text="configs">-</span></div>
-                <div class="label">{{template "icon" (dict "Name" "settings")}} 配置项</div>
-            </a>
+            {{template "statCard" (dict "Href" "/files" "Icon" "file" "Label" "已索引文件" "ValueExpr" "files")}}
+            {{template "statCard" (dict "Href" "/review#ai-sug-card" "Icon" "clipboard-check" "Label" "待审建议" "ValueExpr" "pending")}}
+            {{template "statCard" (dict "Href" "/review#ai-task-card" "Icon" "clipboard" "Label" "运行中任务" "ValueExpr" "running")}}
+            {{template "statCard" (dict "Href" "/tags" "Icon" "layers" "Label" "分类标签" "ValueExpr" "categories")}}
+            {{template "statCard" (dict "Href" "/tags" "Icon" "tag" "Label" "标签总数" "ValueExpr" "tags")}}
+            {{template "statCard" (dict "Href" "/config" "Icon" "settings" "Label" "配置项" "ValueExpr" "configs")}}
         </div>
 
         <div class="panel stat-wide">
