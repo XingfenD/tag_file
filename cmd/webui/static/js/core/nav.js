@@ -83,6 +83,7 @@ document.addEventListener('alpine:init', function() {
     running: 0,
     coreVersion: '',
     webuiVersion: '',
+    _statsWarned: false,
     label: function() {
       if (!this.coreVersion || !this.webuiVersion) return '';
       return 'core ' + this.coreVersion + ' · webui ' + this.webuiVersion;
@@ -92,6 +93,13 @@ document.addEventListener('alpine:init', function() {
       if (d && d.ok && d.stats) {
         this.pending = d.stats.pending_suggestions || 0;
         this.running = d.stats.running_tasks || 0;
+        this._statsWarned = false;
+        return;
+      }
+      /* SSE 与轮询都会重试，同一轮故障只提醒一次，避免每 15s 叠一条 toast。 */
+      if (!this._statsWarned) {
+        this._statsWarned = true;
+        showToast((d && d.msg) || '状态刷新失败', 'error');
       }
     },
     refreshMeta: async function() {
@@ -99,7 +107,9 @@ document.addEventListener('alpine:init', function() {
       if (d && d.ok && d.meta) {
         this.coreVersion = d.meta.core_version || '';
         this.webuiVersion = d.meta.webui_version || '';
+        return;
       }
+      showToast((d && d.msg) || '版本信息加载失败', 'error');
     }
   });
 

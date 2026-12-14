@@ -121,7 +121,8 @@ document.addEventListener('alpine:init', function() {
 
       fetchSchema: async function() {
         var d = await API.get('/api/search/schema');
-        if (d && d.ok && Array.isArray(d.types) && d.types.length) {
+        if (!d || !d.ok) { reportFailure(d, '搜索类型加载失败'); return; }
+        if (Array.isArray(d.types) && d.types.length) {
           SEARCH_SCHEMA = d.types;
           this.schemaVersion += 1;
         }

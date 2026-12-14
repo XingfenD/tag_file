@@ -245,6 +245,7 @@ document.addEventListener('alpine:init', function() {
         if (result !== false) this.close();
       } catch (e) {
         console.error('Modal save error:', e);
+        if (!e || !e.reported) showToast((e && e.message) || '保存失败', 'error');
       } finally {
         this.loading = false;
       }

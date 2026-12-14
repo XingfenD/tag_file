@@ -149,9 +149,14 @@ document.addEventListener('alpine:init', function() {
         if (this.dirLoaded || this.dirLoading) return;
         this.dirLoading = true;
         var d = await API.get('/api/files/dirs');
-        if (d && d.ok) this.dirOptions = d.dirs || [];
-        this.dirLoaded = true;
         this.dirLoading = false;
+        if (!d || !d.ok) {
+          this.dirLoaded = false;
+          reportFailure(d, '目录列表加载失败');
+          return;
+        }
+        this.dirOptions = d.dirs || [];
+        this.dirLoaded = true;
       },
 
       closeDir: function() {

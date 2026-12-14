@@ -2,6 +2,16 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.42] - 2026-12-14
+
+### Fixed / 修复
+
+- `API.get` now parses the response envelope on every status, so 4xx/5xx responses keep the server `msg` instead of collapsing into a network error.
+- `API.get` 收到响应后统一解析信封，4xx/5xx 保留服务端 `msg`，不再被降级成网络错误。
+
+- Sidebar counts, tag value choices, directory suggestions, search schema, config group refresh, nav stats and home stats now surface failures (config group refresh also stopped returning before its update loop).
+- 侧栏计数、标签预设值、目录联想、搜索类型、配置分组刷新、导航统计与首页统计在失败时给出反馈（配置分组刷新同时修正了在更新循环前提前返回的问题）。
+
 ## [6.16.41] - 2026-12-14
 
 ### Changed / 变更

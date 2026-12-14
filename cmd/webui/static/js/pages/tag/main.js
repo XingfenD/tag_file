@@ -118,7 +118,8 @@ document.addEventListener('alpine:init', function() {
       /* 过滤视图下的变更也要回写侧栏：单独取一次未过滤的树。 */
       reloadSideCounts: async function() {
         var data = await API.get('/api/tags?view=tree');
-        if (data.ok && data.view === 'tree') this.updateSideCounts(data.tree || []);
+        if (!data.ok) { reportFailure(data, '侧栏计数刷新失败'); return; }
+        if (data.view === 'tree') this.updateSideCounts(data.tree || []);
       },
 
       sidebarItems: function() {
@@ -320,8 +321,8 @@ document.addEventListener('alpine:init', function() {
         });
         if (ids.length === 0) { this.valuesMap = {}; return; }
         var data = await API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')));
-        if (data.net) API.onError(data.err || data);
-        this.valuesMap = data.ok ? (data.values || {}) : {};
+        if (!data.ok) { reportFailure(data, '标签预设值加载失败'); this.valuesMap = {}; return; }
+        this.valuesMap = data.values || {};
       },
 
       valuesOf: function(id) {

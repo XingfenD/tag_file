@@ -98,6 +98,14 @@ function reportResult(d, okFallback, failFallback, okType) {
   return false;
 }
 
+/* 只播失败：用于没有成功文案的后台刷新；服务端 msg 优先于兜底文案，
+   返回是否失败供调用方决定是否保留旧值。 */
+function reportFailure(d, fallback) {
+  if (d && d.ok) return false;
+  showToast((d && d.msg) || fallback || '请求失败', 'error');
+  return true;
+}
+
 /* ── 删除确认统一骨架 ──
    showConfirm+API.del+reportResult 的全站单源：参数永远在 URL query（API.del 无 body）；
    成功播报默认 'info'，失败不执行任何刷新；opts.name 是被删实体名，渲染成芯片。 */
@@ -112,7 +120,11 @@ function confirmDelete(msg, url, opts) {
 
 /* 行内编辑的 onSave 需要 throw 语义触发回滚，reportResult 只回布尔。 */
 function reportResultOrThrow(d, okFallback, failFallback, okType) {
-  if (!reportResult(d, okFallback, failFallback, okType)) throw new Error((d && d.msg) || failFallback);
+  if (!reportResult(d, okFallback, failFallback, okType)) {
+    var err = new Error((d && d.msg) || failFallback);
+    err.reported = true;
+    throw err;
+  }
 }
 
 /* ── 行内改名 / 行内新建 共享状态机 ──

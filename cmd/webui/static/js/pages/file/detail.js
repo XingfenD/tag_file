@@ -483,11 +483,14 @@ document.addEventListener('alpine:init', function() {
       },
 
       loadTagValueChoices: async function(tagID) {
+        var seq = (this._valueSeq || 0) + 1;
+        this._valueSeq = seq;
         this.addTagValue = '';
         if (!tagID) { this.tagValueChoices = []; return; }
         var data = await API.get('/api/tags/values?tag_id=' + tagID);
-        if (data.net) API.onError(data.err || data);
-        this.tagValueChoices = data.ok ? (data.values || []) : [];
+        if (seq !== this._valueSeq) return;
+        if (!data.ok) { reportFailure(data, '标签预设值加载失败'); this.tagValueChoices = []; return; }
+        this.tagValueChoices = data.values || [];
       },
 
       submitAddTag: async function() {

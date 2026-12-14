@@ -108,12 +108,12 @@ test('home subscribes to AI events and animates stats on push', async () => {
   assert.equal(obj.done, 4);
 });
 
-test('home clears loading state even when stats fail and resets error on recovery', async () => {  let ok = false;
+test('home keeps the last known stats when a refresh fails and resets error on recovery', async () => {  let ok = false;
   const { obj } = mountAlpine('pages/home/main.js', 'homePage', {
     core: ['utils.js'],
     stubs: {
       API: {
-        get: async () => (ok ? { ok: true, stats: { files: 3 } } : { ok: false }),
+        get: async () => (ok ? { ok: true, stats: { files: 3 } } : { ok: false, msg: '统计不可用' }),
       },
     },
   });
@@ -121,7 +121,7 @@ test('home clears loading state even when stats fail and resets error on recover
 
   await obj.refreshStats();
   assert.equal(obj.loading, false);
-  assert.equal(obj.files, '?');
+  assert.equal(obj.files, '-');
   assert.ok(obj.error);
 
   ok = true;

@@ -473,7 +473,8 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         try {
           var d = await API.get('/api/config/schema');
-          if (!d.ok) return;          var blocks = d.blocks || [];
+          if (!d.ok) { reportFailure(d, '配置刷新失败'); return; }
+          var blocks = d.blocks || [];
           for (var i = 0; i < blocks.length; i++) {
             if (blocks[i].id === g.id) {
               g.input_boxes = (blocks[i].input_boxes || [])
@@ -482,7 +483,10 @@ document.addEventListener('alpine:init', function() {
               break;
             }
           }
-        } catch (err) { /* 保留当前状态 */ }
+        } catch (err) {
+          console.error('Config refresh error:', err);
+          showToast((err && err.message) || '配置刷新失败', 'error');
+        }
       }
     };
   });

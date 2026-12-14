@@ -81,14 +81,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       fail: function() {
-        this.error = '统计加载失败';
-        this.files = '?';
-        this.done = '?';
-        this.categories = '?';
-        this.tags = '?';
-        this.configs = '?';
-        this.pending = '?';
-        this.running = '?';
+        this.error = '统计加载失败，稍后自动重试';
       },
 
       // 「扫描目录」入口：展开折叠区再滚过去，否则用户落到一条折叠条前还要再点一次。
