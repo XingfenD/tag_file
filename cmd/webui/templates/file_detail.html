@@ -117,7 +117,8 @@
                         </div>
                     </section>
 
-                    <section class="panel tag-panel">
+                    <section class="panel tag-panel" :class="{'is-refreshing': tagsLoading}"
+                             :aria-busy="tagsLoading ? 'true' : 'false'">
                         <div class="tag-panel-head">
                             <h4>{{template "icon" (dict "Name" "tag")}} 标签 <span class="badge" x-text="tagCount()"></span></h4>
                         </div>

@@ -48,6 +48,7 @@ document.addEventListener('alpine:init', function() {
       allTags: [],
       loading: true,
       switching: false,
+      tagsLoading: false,
       error: '',
       addTagValue: '',
       tagValueChoices: [],
@@ -148,6 +149,9 @@ document.addEventListener('alpine:init', function() {
         this.currentGroupID = 0;
         this.currentPage = 1;
         this._reqSeq = (this._reqSeq || 0) + 1;
+        /* 换文件时作废在途的标签区刷新，并清掉它的忙碌态。 */
+        this._contentSeq = (this._contentSeq || 0) + 1;
+        this.tagsLoading = false;
         this.error = '';
         this.resetDraftState();
         this.revealSidebar();
@@ -201,9 +205,10 @@ document.addEventListener('alpine:init', function() {
         this.sortOrder = order;
       },
 
-      // seq/path 快照挡住迟到的旧文件响应。
+      // seq/path 快照挡住迟到的旧文件响应；contentSeq 挡住迟到的标签区刷新。
       fetchDetail: async function(opts) {
         var silent = !!(opts && opts.silent);
+        var contentSeq = opts && opts.contentSeq;
         var seq = this._reqSeq;
         var path = this.filePath;
         var data = await API.fileDetail(this.filePath, {
@@ -213,6 +218,7 @@ document.addEventListener('alpine:init', function() {
         if (seq !== this._reqSeq || path !== this.filePath) return { stale: true };
         if (!data.ok) return { err: (data.net ? '加载失败' : data.msg) || '文件不存在' };
         if (!data.detail) return { err: '' };
+        if (contentSeq != null && contentSeq !== this._contentSeq) return { stale: true };
         var d = data.detail;
         if (silent && detailStamp(d) === this.detailStamp) return { unchanged: true };
         var last = clampToLastPage(d.pagination, this.currentPage);
@@ -248,7 +254,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       silentRefresh: async function() {
-        if (this.loading || this.switching || !this.detail || !this.filePath) return;
+        if (this.loading || this.switching || this.tagsLoading || !this.detail || !this.filePath) return;
         await this.fetchDetail({ silent: true });
       },
 
@@ -271,8 +277,15 @@ document.addEventListener('alpine:init', function() {
       },
 
       reloadGroupsAndTags: async function() {
-        var r = await this.fetchDetail();
-        if (r.detail === undefined) return;
+        var seq = (this._contentSeq || 0) + 1;
+        this._contentSeq = seq;
+        this.tagsLoading = true;
+        var r = await this.fetchDetail({ contentSeq: seq });
+        if (seq !== this._contentSeq) return;
+        this.tagsLoading = false;
+        if (r.stale) return;
+        if (r.detail === undefined) { showToast(r.err || '标签加载失败', 'error'); return; }
+        this.error = '';
       },
 
       tagCount: function() {
@@ -415,7 +428,7 @@ document.addEventListener('alpine:init', function() {
         this.aiReviewBusy = true;
         try {
           if (!await submitAiReview(ids, kind)) return;
-          this.reloadGroupsAndTags();
+          await this.reloadGroupsAndTags();
         } finally {
           this.aiReviewBusy = false;
         }

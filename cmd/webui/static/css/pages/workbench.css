@@ -185,6 +185,8 @@
   .tag-panel-head h4 .icon { width: 14px; height: 14px; }
 
   .tag-panel-body { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: var(--space-3) var(--space-4) 0; }
+  /* 标签区刷新只压暗内容，不接管指针；迟到响应由内容序号丢弃。 */
+  .tag-panel.is-refreshing .tag-panel-body { opacity: 0.55; transition: opacity 0.15s ease; }
   .tag-panel .tabs { flex-wrap: wrap; row-gap: 2px; margin-bottom: var(--space-3); }
   .tag-panel .tab { padding: 6px 10px; }
 

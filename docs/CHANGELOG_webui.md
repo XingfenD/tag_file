@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.43] - 2026-12-14
+
+### Changed / 变更
+
+- Detail-page tag refreshes now dim the panel while in flight, discard late responses with a content sequence, skip silent refreshes during the swap and toast failures; AI review keeps its buttons disabled until the refresh lands.
+- 详情页标签区刷新期间压暗面板，并用内容序号丢弃迟到响应；刷新在途时跳过静默刷新，失败时播报；AI 审批按钮保持禁用直到刷新完成。
+
 ## [6.16.42] - 2026-12-14
 
 ### Fixed / 修复
