@@ -45,8 +45,28 @@
       var startX = e.clientX, startW = currentW(aside);
       el.classList.add('dragging');
       el.setPointerCapture(e.pointerId);
-      function move(ev) { apply(clamp(startW + (ev.clientX - startX))); }
+      /* 宽度变量写根元素会重排整页，pointermove 频率可能高于帧率：
+         只记最新坐标，按帧落一次。 */
+      var frame = 0, pendingX = startX, appliedW = startW;
+      function flush() {
+        frame = 0;
+        var w = clamp(startW + (pendingX - startX));
+        if (w === appliedW) return;
+        appliedW = w;
+        apply(w);
+      }
+      function move(ev) {
+        pendingX = ev.clientX;
+        if (frame) return;
+        frame = window.requestAnimationFrame ? window.requestAnimationFrame(flush) : 0;
+        if (!frame) flush();
+      }
       function up() {
+        if (frame) {
+          (window.cancelAnimationFrame || function () {})(frame);
+          frame = 0;
+          flush();
+        }
         el.classList.remove('dragging');
         el.removeEventListener('pointermove', move);
         el.removeEventListener('pointerup', up);

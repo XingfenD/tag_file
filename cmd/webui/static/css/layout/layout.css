@@ -55,7 +55,9 @@
     font-size: var(--text-md);
     font-weight: 400;
     letter-spacing: 0.3px;
-    transition: all var(--transition);
+    transition: background var(--transition), color var(--transition),
+      box-shadow var(--transition), backdrop-filter var(--transition),
+      padding var(--transition), margin var(--transition), gap var(--transition);
     border-radius: var(--radius-sm);
     position: relative;
   }

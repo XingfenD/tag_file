@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.44] - 2026-12-14
+
+### Changed / 变更
+
+- Progress bars animate `transform: scaleX()` instead of `width`, sidebar resizing writes the width variable at most once per frame, and the three `transition: all` sites list their properties explicitly.
+- 进度条改用 `transform: scaleX()` 动画，侧栏拖拽每帧最多写一次宽度变量，三处 `transition: all` 改为显式列出属性。
+
 ## [6.16.43] - 2026-12-14
 
 ### Changed / 变更
