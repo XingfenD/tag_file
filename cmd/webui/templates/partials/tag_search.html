@@ -5,7 +5,8 @@
     :placeholder 动态绑定（弹窗字段用）；OnInput=@input 表达式；Bare=1 时外层不带
     form-group（宿主已在 form-group 内，如弹窗字段模板）；DropdownId=x-for 下拉容器 id；
     KeyPrefix=:key 前缀（键只需在同一 x-for 列表内唯一，跨下拉互不要求）；InputClass=input 的 class；
-    OuterClass=Bare 宿主的外层 class（如构建器的 qb-tagwrap）。
+    OuterClass=Bare 宿主的外层 class（如构建器的 qb-tagwrap）；
+    DropdownClass=下拉容器的额外类（如贴底容器的 dropdown--up）。
     四处宿主共用此结构：标签管理加标签表单、文件详情加标签、弹窗模态 autocomplete 字段，
     以及 search 构建器行内联想框（partials/qb_row.html）。 */}}
 <div class="{{if not .Bare}}form-group{{else}}{{.OuterClass}}{{end}} pos-rel" x-data="tagSearch({ {{.DataExpr}} })" @tag-selected="{{.OnPicked}}">
@@ -14,7 +15,7 @@
            {{with .PlaceholderBind}}:placeholder="{{.}}"{{else}}placeholder="{{.Placeholder}}"{{end}} autocomplete="off"{{with .Width}} style="width:{{.}}"{{end}}
            :class="{'tag-selected': selectedId}"
            @input="{{.OnInput}}" @focus="render" @blur="close" @keydown="onKeydown">
-    <div{{with .DropdownId}} id="{{.}}"{{end}} class="dropdown glass glass--pop" :class="{active: open}">
+    <div{{with .DropdownId}} id="{{.}}"{{end}} class="dropdown glass glass--pop{{with .DropdownClass}} {{.}}{{end}}" :class="{active: open}">
         <template x-for="(t, i) in filtered" :key="'{{.KeyPrefix}}' + t.id">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"
                  @mouseover="highlight = i" @mousedown.prevent="select(t)">

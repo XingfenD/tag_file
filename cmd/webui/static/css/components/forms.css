@@ -109,6 +109,9 @@
     color: var(--accent);
     transform: rotate(180deg);
   }
+
+  .select-menu--up .select-menu-caret { transform: rotate(180deg); }
+  .select-menu--up .select-menu-trigger[aria-expanded="true"] .select-menu-caret { transform: rotate(360deg); }
   .select-menu .select-menu-list { min-width: 100%; width: max-content; max-width: 320px; }
   .select-menu-list .dropdown-item { display: flex; align-items: center; gap: 8px; }
   .select-menu-list .dropdown-item::before {

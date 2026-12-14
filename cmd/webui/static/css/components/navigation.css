@@ -76,6 +76,15 @@
     transform: translateY(0);
   }
 
+  .dropdown--up,
+  .select-menu--up .select-menu-list {
+    top: auto; bottom: 100%; margin-top: 0; margin-bottom: 4px;
+    transform: translateY(4px);
+  }
+
+  .dropdown--up.active,
+  .select-menu--up .select-menu-list.active { transform: translateY(0); }
+
   .dropdown-item {
     padding: 7px 14px; cursor: pointer; font-size: var(--text-sm); color: var(--ink);
     transition: background var(--transition);

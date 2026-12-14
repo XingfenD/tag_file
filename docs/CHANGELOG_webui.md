@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.39] - 2026-12-14
+
+### Fixed / 修复
+
+- Tag page inline-add dropdowns (category select, parent-tag suggestions) were clipped by the panel's `overflow: hidden` because the shared `.dropdown` only opens downward; added an up-opening variant (`.dropdown--up` / `.select-menu--up` with a mirrored caret half-turn and entry offset) and applied it to both controls.
+- 标签管理页「添加标签」的分类下拉与父标签联想此前只会向下展开，被贴底面板的 `overflow: hidden` 裁掉；新增上展变体（`.dropdown--up` / `.select-menu--up`，箭头半圈动画与入场位移同步镜像）并挂到这两个控件。
+
 ## [6.16.38] - 2026-12-14
 
 ### Fixed / 修复
