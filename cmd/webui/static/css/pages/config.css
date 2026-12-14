@@ -21,9 +21,9 @@
   .config-field {
     display: grid;
     grid-template-columns: minmax(150px, 230px) 1fr;
-    gap: 4px 14px;
+    gap: var(--space-1) 14px;
     align-items: start;
-    padding: 12px 0;
+    padding: var(--space-3) 0;
   }
 
   .config-field-label {
@@ -40,7 +40,7 @@
   /* 未保存提示条：贴在滚动区底部，脏了就出现、保存完自动退场。 */
   .config-dirty-bar {
     position: sticky; bottom: 12px; z-index: var(--z-sticky);
-    display: flex; align-items: center; gap: 12px;
+    display: flex; align-items: center; gap: var(--space-3);
     margin-top: 14px; padding: 10px 14px;
     border-color: var(--border);
     font-size: var(--text-sm);
@@ -57,8 +57,8 @@
     border-color: var(--danger) !important;
   }
 
-  .config-field-meta { margin-top: 4px; }
-  .config-field-error { color: var(--danger); font-size: var(--text-sm); }
+  .config-field-meta { margin-top: var(--space-1); }
+  .config-field-error { color: var(--danger-dim); font-size: var(--text-sm); }
 
   /* ── List row editor ── */
   .config-list { display: flex; flex-direction: column; gap: 6px; }
@@ -72,10 +72,10 @@
 
   /* ── Group footer (save) ── */
   .config-group-footer {
-    display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3);
     margin-top: 14px;
   }
-  .config-group-block-hint { font-size: var(--text-sm); color: var(--danger); }
+  .config-group-block-hint { font-size: var(--text-sm); color: var(--danger-dim); }
 
   /* ── 配置目录侧栏 ──
      左目录右卡片的两栏布局：左栏（筛选框 + 目录卡片）sticky 悬在滚动视口里
@@ -97,7 +97,7 @@
   /* 未保存点：与非法计数徽章并排，保存后随 refreshed 字段消失。 */
   .nav-dirty {
     width: 7px; height: 7px; flex: none;
-    border-radius: 50%;
+    border-radius: var(--radius-pill);
     background: var(--warning);
   }
   .config-load-guard { flex-basis: 100%; }
@@ -105,13 +105,13 @@
     flex: 1 1 auto;
     min-height: 0;
     width: auto;
-    padding: 12px 8px;
+    padding: var(--space-3) var(--space-2);
     overflow-y: auto;
   }
   /* 配置目录复用 section-nav 体系（layout.css）；差异只有行内子元素排布，
      以及侧栏自带 padding 后列表不再需要内缩。 */
   .config-layout .section-nav-list { padding: 0; }
-  .config-layout .section-nav-item { gap: 8px; }
+  .config-layout .section-nav-item { gap: var(--space-2); }
   .config-layout .section-nav-item .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   @media (max-width: 768px) {

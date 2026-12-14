@@ -12,7 +12,7 @@
   }
   .info-tip-mark {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 15px; height: 15px; border-radius: 50%;
+    width: 15px; height: 15px; border-radius: var(--radius-pill);
     color: var(--ink-muted);
     background: var(--glass-bg);
     border: 1px solid var(--border);
@@ -23,21 +23,21 @@
   .info-tip:hover .info-tip-mark,
   .info-tip:focus .info-tip-mark,
   .info-tip:focus-within .info-tip-mark {
-    color: var(--accent); border-color: var(--accent);
+    color: var(--accent-dim); border-color: var(--accent);
   }
   .info-tip-pop {
     position: absolute; bottom: calc(100% + 8px); left: 50%;
     transform: translateX(-50%);
     z-index: var(--z-dropdown);
     width: max-content; max-width: 300px;
-    padding: 8px 12px; border-radius: var(--radius);
+    padding: var(--space-2) var(--space-3); border-radius: var(--radius);
     color: var(--ink-light); font-size: var(--text-sm); line-height: 1.55;
     white-space: normal; word-break: break-word;
   }
 
   /* ── Flash（页面内常驻警示条）── */
   .flash {
-    padding: 10px 16px; border-radius: var(--radius);
+    padding: 10px var(--space-4); border-radius: var(--radius);
     margin-bottom: 18px; font-size: var(--text-md);
     animation: slideDown 0.25s ease;
     backdrop-filter: blur(var(--glass-blur-sm));
@@ -45,7 +45,7 @@
   }
 
 
-  .flash-warning { background: var(--warning-bg); color: var(--warning); border: 1px solid color-mix(in srgb, var(--warning) 15%, transparent); }
+  .flash-warning { background: var(--warning-bg); color: var(--warning-dim); border: 1px solid color-mix(in srgb, var(--warning) 15%, transparent); }
 
   /* ── Toast ──
      玻璃卡片：语义色图标底座 + 墨色正文（实体芯片保留）+ 悬停浮现的关闭按钮 +
@@ -60,14 +60,14 @@
     --toast-c: var(--accent);
     position: relative; overflow: hidden;
     display: flex; align-items: flex-start; gap: 10px;
-    padding: 12px 14px; border-radius: var(--radius);
+    padding: var(--space-3) 14px; border-radius: var(--radius);
     font-size: var(--text-md); color: var(--ink);
     background: var(--glass-bg-strong);
     border: 1px solid color-mix(in srgb, var(--toast-c) 22%, var(--glass-border));
     box-shadow: var(--glass-shadow-hover),
       0 4px 18px color-mix(in srgb, var(--toast-c) 12%, transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
     pointer-events: auto;
     max-width: 380px; word-break: break-word;
     animation: toastIn 0.32s var(--ease-out);
@@ -86,7 +86,7 @@
   }
   .toast-icon svg { width: 15px; height: 15px; }
 
-  .toast-msg { flex: 1; min-width: 0; padding-top: 4px; line-height: 1.55; font-weight: 500; }
+  .toast-msg { flex: 1; min-width: 0; padding-top: var(--space-1); line-height: 1.55; font-weight: 500; }
   .toast-msg .entity-chip { margin: 0 2px; }
 
   .toast-close {

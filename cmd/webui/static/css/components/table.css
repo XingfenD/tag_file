@@ -9,7 +9,7 @@
   .table-wrap table { width: 100%; border-collapse: collapse; font-size: var(--text-md); }
 
   .table-wrap thead th {
-    padding: 9px 12px; text-align: left; font-weight: 500;
+    padding: 9px var(--space-3); text-align: left; font-weight: 500;
     font-size: var(--text-2xs); color: var(--ink-muted); text-transform: uppercase;
     letter-spacing: 0.8px;
     border-bottom: 1px solid var(--border);
@@ -23,7 +23,7 @@
   .table-wrap thead th:last-child { border-radius: 0 var(--radius-sm) 0 0; }
 
   .table-wrap tbody td, .table-wrap tbody th {
-    padding: 8px 12px; border-bottom: 1px solid var(--border-light);
+    padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-light);
     color: var(--ink); vertical-align: middle;
     transition: background var(--transition);
   }
@@ -54,8 +54,6 @@
   /* ── 列宽档：数字即 px；表内宽度互衡，分类化零变形 ── */
   .col-w-32 { width: 32px; }
   .col-w-60 { width: 60px; }
-
-  .col-w-80 { width: 80px; }
   .col-w-100 { width: 100px; }
   .col-w-140 { width: 140px; }
   .col-w-150 { width: 150px; }
@@ -72,15 +70,15 @@
       border: 1px solid var(--glass-border);
       border-radius: var(--radius);
       box-shadow: var(--glass-shadow);
-      margin-bottom: 12px;
-      padding: 8px 0;
+      margin-bottom: var(--space-3);
+      padding: var(--space-2) 0;
     }
 
     .table-wrap table tbody td {
       display: flex; justify-content: space-between; align-items: baseline;
-      gap: 6px 12px; flex-wrap: wrap;
+      gap: 6px var(--space-3); flex-wrap: wrap;
       width: auto;
-      padding: 3px 16px;
+      padding: 3px var(--space-4);
       border-bottom: none;
       overflow-wrap: anywhere;
     }

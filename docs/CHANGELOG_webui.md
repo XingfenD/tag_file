@@ -2,6 +2,24 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.41] - 2026-12-14
+
+### Changed / 变更
+
+- Tokenised the type and spacing scales (`--text-2xs`…`--text-3xl`, `--space-1`…`--space-8`) and folded the blur and border-radius outliers into tokens, so component sizes read from `core/variables.css` instead of literal px.
+- 字号与间距阶梯收敛为 `--text-2xs`…`--text-3xl`、`--space-1`…`--space-8` 令牌，模糊与圆角离群值一并入档，组件尺寸改由 `core/variables.css` 统一供给。
+
+### Fixed / 修复
+
+- Added `--success-dim` / `--warning-dim` text tiers, moved solid button fills and the active pagination/segment states onto the `-dim` tiers, raised `--ink-muted` and the sidebar footer alpha, and dropped the `opacity` overlays that pulled muted text back under 4.5:1; every page now clears WCAG AA in both themes.
+- 新增 `--success-dim` / `--warning-dim` 文字档，实底按钮与分页/分段激活态改用 `-dim` 档，提高 `--ink-muted` 与侧栏页脚透明度，并移除把弱化文字拉回 4.5:1 以下的 `opacity` 叠加；两套主题下所有页面均达 WCAG AA。
+
+- Pinned the stacked directory rail to a fixed height and disabled `::details-content` height interpolation on narrow screens, so asynchronous tree expansion no longer shifts the main column (detail-page CLS at 700px 0.17–0.21 → 0).
+- 窄屏堆叠时目录区定高并关闭 `::details-content` 高度插值，目录树异步展开不再推动主区（详情页 700px CLS 由 0.17–0.21 降至 0）。
+
+- Theme toggle now plays the circular reveal in reverse when returning to light (the old snapshot collapses onto the button), and the toggle icon carries its own `view-transition-name` so its cross-fade and rotation run alongside the reveal instead of being hidden beneath the root snapshot.
+- 主题切换切回浅色时圆形揭示反向播放（旧快照向按钮收拢），切换图标独立成 `view-transition-name` 快照单元，交叉淡入与旋转与圆形揭示同时进行，不再被 root 快照盖住。
+
 ## [6.16.40] - 2026-12-14
 
 ### Changed / 变更

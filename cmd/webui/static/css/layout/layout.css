@@ -32,18 +32,18 @@
     display: flex;
     align-items: center;
     font-family: var(--font-serif);
-    font-size: 17px;
+    font-size: var(--text-xl);
     font-weight: 700;
     color: #fff;
-    padding: 0 24px 24px;
-    margin-bottom: 8px;
+    padding: 0 var(--space-6) var(--space-6);
+    margin-bottom: var(--space-2);
     border-bottom: 1px solid var(--sidebar-border);
     letter-spacing: 0.6px;
   }
 
   .sidebar-brand span { color: var(--sidebar-active); }
 
-  .sidebar nav { flex: 1; padding: 8px 0; }
+  .sidebar nav { flex: 1; padding: var(--space-2) 0; }
 
   .sidebar nav a {
     display: flex;
@@ -71,8 +71,8 @@
   .nav-badge {
     margin-left: auto;
     position: relative;
-    background: var(--danger);
-    color: #fff;
+    background: var(--danger-dim);
+    color: var(--on-accent);
     line-height: 1;
     text-align: center;
     font-variant-numeric: tabular-nums;
@@ -97,8 +97,8 @@
 
   .sidebar nav a.active {
     background: var(--accent-bg);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(var(--glass-blur-md));
+    -webkit-backdrop-filter: blur(var(--glass-blur-md));
     color: var(--sidebar-active);
     font-weight: 500;
     box-shadow: var(--glow-sm), inset 0 0 0 1px var(--accent-glow);
@@ -114,7 +114,7 @@
     margin-left: auto;
     background: none; border: none; cursor: pointer;
     color: inherit; opacity: 0.55;
-    display: flex; align-items: center; padding: 4px;
+    display: flex; align-items: center; padding: var(--space-1);
     border-radius: var(--radius-sm);
     transition: transform var(--transition), opacity var(--transition);
   }
@@ -144,9 +144,9 @@
 
   @media (min-width: 769px) {
     html.nav-collapsed .sidebar { width: 60px; }
-    html.nav-collapsed .sidebar-brand { padding-left: 8px; padding-right: 8px; }
+    html.nav-collapsed .sidebar-brand { padding-left: var(--space-2); padding-right: var(--space-2); }
     html.nav-collapsed .brand-logo { margin-right: 0; }
-    html.nav-collapsed .sidebar nav a { padding-left: 13px; padding-right: 13px; margin-left: 8px; margin-right: 8px; gap: 0; }
+    html.nav-collapsed .sidebar nav a { padding-left: 13px; padding-right: 13px; margin-left: var(--space-2); margin-right: var(--space-2); gap: 0; }
     /* 折叠态：角标缩成零尺寸盒、数字淡出，圆点淡入（见基础规则），全程走过渡不跳变。 */
     html.nav-collapsed .nav-badge {
       min-width: 0; height: 0; padding: 0;
@@ -157,7 +157,7 @@
     html.nav-collapsed .sidebar nav a .nav-label,
     html.nav-collapsed .theme-toggle-label { max-width: 0; opacity: 0; }
     html.nav-collapsed .sidebar-version { max-width: 0; max-height: 0; opacity: 0; }
-    html.nav-collapsed .sidebar-footer { padding-left: 8px; padding-right: 8px; }
+    html.nav-collapsed .sidebar-footer { padding-left: var(--space-2); padding-right: var(--space-2); }
     html.nav-collapsed .theme-toggle { padding-left: 4.5px; }
     html.nav-collapsed .theme-toggle-btn {
       width: 34px; height: 34px; padding: 0; gap: 0;
@@ -173,21 +173,22 @@
   #sidebar-toggle .icon { width: 18px; height: 18px; }
 
   .sidebar-footer {
-    padding: 16px 24px 0;
+    padding: var(--space-4) var(--space-6) 0;
     border-top: 1px solid var(--sidebar-border);
     font-size: var(--text-2xs);
-    color: rgba(255,255,255,0.25);
+    /* 版本号是侧栏最弱一层：60% 白在两档侧栏底色上分别有 5.8 / 7.2。 */
+    color: rgba(255,255,255,0.6);
     letter-spacing: 0.5px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   /* ── Theme Toggle ── */
   .theme-toggle {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     padding: 6px 0;
     transition: padding var(--transition);
   }
@@ -197,7 +198,7 @@
     border: 1px solid rgba(255,255,255,0.1);
     border-radius: var(--radius-pill);
     width: 72px; height: 26px;
-    padding: 4px 12px;
+    padding: var(--space-1) var(--space-3);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -230,6 +231,16 @@
     width: 100%;
     height: 100%;
     transition: opacity var(--transition), transform 0.4s var(--ease-out);
+  }
+
+  /* 形态切换由 ::view-transition-*(theme-icon) 的伪元素动画驱动（见 animations.css）；
+     真实 DOM 立即到终态，新快照才拍得到目标形态。不支持 View Transitions 的浏览器
+     保留 svg 自身的 transition 作为兜底。 */
+  @supports (view-transition-name: none) {
+    html[data-theme="dark"] .theme-toggle-icon svg,
+    html[data-theme="light"] .theme-toggle-icon svg {
+      transition: none;
+    }
   }
 
   .theme-icon-sun {
@@ -272,7 +283,7 @@
   /* ── Main Content ── */
   .main {
     flex: 1;
-    padding: 32px 40px;
+    padding: var(--space-7) 40px;
     overflow-y: auto;
     transition: background var(--transition);
     /* 目录栏吸顶位置：与收缩后的标题块底部保持固定间距。
@@ -287,15 +298,15 @@
     --rail-w: var(--dir-sidebar-w, var(--rail-default));
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
     flex-wrap: wrap;
     position: sticky;
     top: 0;
     z-index: var(--z-sticky);
     /* 内外边距等量互补：标题块总高恒定，滚动收缩不会反过来改变页面可滚距离。
        宽度与字号仍随 --hp 连续插值。 */
-    margin-bottom: calc(16px + 10px * var(--hp));
-    padding: calc(14px - 6px * var(--hp)) calc(20px - 6px * var(--hp)) calc(12px - 4px * var(--hp));
+    margin-bottom: calc(var(--space-4) + 10px * var(--hp));
+    padding: calc(14px - 6px * var(--hp)) calc(var(--space-5) - 6px * var(--hp)) calc(var(--space-3) - var(--space-1) * var(--hp));
     /* 玻璃表面来自 .glass（标记带 glass glass--strong glass--flat）；
        只留底边分隔线，其余三边不占宽，页头总高与改前一致。 */
     border-width: 0 0 1px;
@@ -331,19 +342,19 @@
     font-size: var(--text-md);
     font-weight: 400;
     color: var(--ink-muted);
-    margin-right: 8px;
+    margin-right: var(--space-2);
   }
 
   .page-title a .icon { width: 14px; height: 14px; margin-right: 2px; }
 
-  .page-title a:hover { color: var(--accent); }
+  .page-title a:hover { color: var(--accent-dim); }
 
   /* ── File Detail Layout ── */
   /* 左右分栏原语：左栏定宽 + 右内容自适应；.detail-layout 撑满视口、
      .config-layout 顶对齐，各自只留修饰声明。 */
   .split-layout {
     display: flex;
-    gap: 20px;
+    gap: var(--space-5);
     align-items: flex-start;
     min-height: 0;
   }
@@ -373,7 +384,7 @@
     display: grid;
     grid-template-columns: var(--dir-sidebar-w, var(--rail-default)) 5px minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-    column-gap: 12px;
+    column-gap: var(--space-3);
     row-gap: 0;
     align-items: stretch;
   }
@@ -381,7 +392,7 @@
     grid-column: 1; grid-row: 1;
     position: static;
     width: auto;
-    margin: 0 0 12px;
+    margin: 0 0 var(--space-3);
     padding: 10px 14px;
   }
   .workbench-layout > .page-header--rail .page-title { font-size: var(--text-lg); }
@@ -408,7 +419,7 @@
     flex: 0 0 5px;
     align-self: stretch;
     margin: 0 -8px;
-    border-radius: 3px;
+    border-radius: var(--radius-xs);
     cursor: col-resize;
     background: transparent;
     transition: background var(--transition);
@@ -416,7 +427,7 @@
   .dir-resize:hover, .dir-resize.dragging, .dir-resize:focus-visible { background: var(--accent-glow); }
   .dir-resize:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-  .dir-header { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .dir-header { padding: 14px var(--space-4); border-bottom: 1px solid var(--border); }
 
   .dir-header h4 {
     font-family: var(--font-sans);
@@ -436,10 +447,10 @@
     color: var(--ink-muted);
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    padding: 10px 16px 6px;
+    padding: 10px var(--space-4) 6px;
   }
 
-  .dir-file-list { list-style: none; margin: 0; padding: 0 0 8px; }
+  .dir-file-list { list-style: none; margin: 0; padding: 0 0 var(--space-2); }
 
 
 
@@ -450,13 +461,13 @@
     top: var(--rail-sticky-top, 70px);
     align-self: flex-start;
   }
-  .section-nav-list { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; }
+  .section-nav-list { display: flex; flex-direction: column; gap: 2px; padding: 10px var(--space-2); }
   .section-nav-item {
-    padding: 7px 12px;
+    padding: 7px var(--space-3);
     color: var(--ink); text-decoration: none;
     font-size: var(--text-sm);
   }
-  .section-nav-item.active { background: var(--accent-bg); color: var(--accent); }
+  .section-nav-item.active { background: var(--accent-bg); color: var(--accent-dim); }
   .page-layout [data-section] { scroll-margin-top: var(--section-scroll-margin); }
 
 
@@ -471,7 +482,7 @@
 
   /* 平板：轻收紧，侧栏仍是常驻双栏 */
   @media (max-width: 1100px) {
-    .main { padding: 20px 24px; }
+    .main { padding: var(--space-5) var(--space-6); }
     :root { --rail-default: 200px; }
   }
 
@@ -500,9 +511,9 @@
     }
     body.sidebar-open .sidebar-overlay { display: block; }
 
-    .main { padding: 16px; }
+    .main { padding: var(--space-4); }
     /* 固定的汉堡按钮浮在吸顶标题左上，标题文字让出它的位置 */
-    .page-header { --rail-w: 100%; padding: calc(14px - 6px * var(--hp)) 16px calc(10px - 4px * var(--hp)) 56px; }
+    .page-header { --rail-w: 100%; padding: calc(14px - 6px * var(--hp)) var(--space-4) calc(10px - var(--space-1) * var(--hp)) 56px; }
     .page-title { font-size: calc(var(--text-xl) + 2px - 2px * var(--hp)); }
 
     /* 详情页脱离视口锁定：纵向堆叠，主区恢复自然滚动 */
@@ -512,7 +523,8 @@
     .detail-layout { flex: none; }
     .split-layout.workbench-layout { display: flex; flex-direction: column; }
     .workbench-layout > .page-header--rail { padding: 10px 14px 10px 56px; }
-    .dir-sidebar { width: auto; max-height: 30vh; }
+    /* 堆叠时目录区定高：目录树的异步展开会改高度，定高后只滚内部，不推动下方主区。 */
+    .dir-sidebar { width: auto; height: 30vh; overflow-y: auto; }
     .dir-resize { display: none; }
     .section-nav { display: none; }
   }

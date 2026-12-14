@@ -29,7 +29,7 @@ function formatSize(bytes) {
 /* ── Icon System ──
    图标只有一份定义：templates/partials/icons.html 的 sprite（#i-<name>）。
    模板侧用 {{template "icon" ...}}，JS 侧拼 HTML 时用这个 helper，两边产出同一个
-   <svg class="icon"><use href="#i-name"/></svg>；尺寸挂在挂载点上（icons.css）。 */
+   <svg class="icon"><use href="#i-name"/></svg>；尺寸挂在挂载点上（core/base.css）。 */
 function iconHtml(name, cls) {
   return '<svg class="icon' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
 }

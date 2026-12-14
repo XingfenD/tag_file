@@ -6,24 +6,28 @@
   /* 基类 .btn 在 core/primitives.css（表面来自 .glass）；这里只有变体与尺寸。 */
   .btn:hover { opacity: 0.9; }
 
+  /* 实底按钮的底色走 -dim 档：--accent / --danger 作底时前景只有 3.7:1，够不到 AA。
+     hover 不叠 .btn 的 opacity（那会把前景一起拉淡），只靠底色加深 + 抬升表达。 */
   .btn-primary {
-    background: var(--accent); border-color: var(--accent); color: var(--on-accent);
+    background: var(--accent-dim); border-color: var(--accent-dim); color: var(--on-accent);
     box-shadow: var(--glow-md);
   }
   .btn-primary:hover {
-    background: var(--accent-dim); border-color: var(--accent-dim);
-    box-shadow: var(--glow-lg); transform: translateY(-1px);
+    background: color-mix(in srgb, var(--accent-dim) 86%, #000);
+    border-color: color-mix(in srgb, var(--accent-dim) 86%, #000);
+    box-shadow: var(--glow-lg); transform: translateY(-1px); opacity: 1;
   }
   .btn-primary:active { transform: translateY(0); box-shadow: var(--glow-sm); }
 
   .btn-danger {
-    background: var(--danger); border-color: var(--danger); color: var(--on-accent);
+    background: var(--danger-dim); border-color: var(--danger-dim); color: var(--on-accent);
     box-shadow: 0 4px 16px color-mix(in srgb, var(--danger) 20%, transparent);
   }
   .btn-danger:hover {
-    background: var(--danger-dim); border-color: var(--danger-dim);
+    background: color-mix(in srgb, var(--danger-dim) 86%, #000);
+    border-color: color-mix(in srgb, var(--danger-dim) 86%, #000);
     box-shadow: 0 6px 24px color-mix(in srgb, var(--danger) 25%, transparent);
-    transform: translateY(-1px);
+    transform: translateY(-1px); opacity: 1;
   }
 
   /* 玻璃态：底色/边框/模糊来自 .glass；--soft 档不抬阴影 */
@@ -43,24 +47,24 @@
 
   .btn--soft, .btn--soft-approve, .btn--soft-danger { box-shadow: none; }
   .btn--soft { color: var(--ink-light); }
-  .btn--soft-approve { color: var(--accent); }
+  .btn--soft-approve { color: var(--accent-dim); }
   .btn--soft-approve:hover {
     background: var(--accent-bg);
     border-color: color-mix(in srgb, var(--accent) 35%, var(--glass-border));
   }
-  .btn--soft-danger { color: var(--danger); }
+  .btn--soft-danger { color: var(--danger-dim); }
   .btn--soft-danger:hover {
     background: var(--danger-bg);
     border-color: color-mix(in srgb, var(--danger) 35%, var(--glass-border));
   }
 
-  .btn-sm { min-height: var(--ctrl-h-sm); padding: 4px 12px; font-size: var(--text-sm); }
+  .btn-sm { min-height: var(--ctrl-h-sm); padding: var(--space-1) var(--space-3); font-size: var(--text-sm); }
   /* xs 是行内微型动作件，不参与控件高度契约，退掉 .btn 的下限。 */
-  .btn-xs { min-height: 0; padding: 2px 8px; font-size: var(--text-xs); letter-spacing: 0.1px; border-radius: var(--radius-sm); }
+  .btn-xs { min-height: 0; padding: 2px var(--space-2); font-size: var(--text-xs); letter-spacing: 0.1px; border-radius: var(--radius-sm); }
 
   /* 决策按钮：定宽居中的几何档，颜色仍是上面的变体。必须排在 .btn-sm/.btn-xs 之后。
      --sm 只与 --fixed 成对出现（.btn--sm 单独写不生效），尺寸档仍是 .btn-sm/.btn-xs。 */
-  .btn--fixed { justify-content: center; min-width: 76px; padding: 0 16px; font-size: var(--text-sm); }
+  .btn--fixed { justify-content: center; min-width: 76px; padding: 0 var(--space-4); font-size: var(--text-sm); }
   /* --sm 保留 28px 控件档：决策按钮是固定高度的几何档，不跟随 .btn 的 34px 下限。 */
   .btn--fixed.btn--sm { min-width: 48px; min-height: var(--ctrl-h-sm); padding: 0 10px; font-size: var(--text-xs); }
   .btn--fixed:active:not(:disabled) { transform: scale(.97); }

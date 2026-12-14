@@ -5,7 +5,7 @@
 @layer pages {
   /* ── Tag Content Panel（面板配方挂 .panel 别名，见 core/primitives.css） ── */
   .tag-content-panel {
-    flex: 1; min-height: 0; overflow: hidden; padding: 22px 24px;
+    flex: 1; min-height: 0; overflow: hidden; padding: 22px var(--space-6);
     display: flex; flex-direction: column;
     background: var(--glass-bg-strong);
     animation: revealUp 0.36s var(--ease-out) backwards;
@@ -32,8 +32,8 @@
   }
 
   .tag-tree-row-main {
-    flex-wrap: wrap; gap: 8px;
-    padding: 4px 6px; font-size: var(--text-md);
+    flex-wrap: wrap; gap: var(--space-2);
+    padding: var(--space-1) 6px; font-size: var(--text-md);
     cursor: default;
   }
   .tag-tree-row-main .tag-tree-name { font-weight: 500; color: var(--ink); }
@@ -100,8 +100,8 @@
   }
 
   .drop-zone {
-    margin: 4px 0;
-    padding: 8px;
+    margin: var(--space-1) 0;
+    padding: var(--space-2);
     border: 1px dashed var(--border);
     border-radius: var(--radius-sm);
     text-align: center;
@@ -111,13 +111,13 @@
   }
   .drop-zone.drop-active {
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--accent-dim);
     background: var(--accent-bg);
   }
   /* 拖拽进行中标记：drop-zone-row 只在拖起时滑出，zone 元素常驻 DOM 供 elementFromPoint 命中。
      min-height:0 必需：行是 column flex item，auto 最小尺寸会把高度钉回内容值、吞掉插值。 */
   .drop-zone-row {
-    display: flex; gap: 8px; flex-shrink: 0;
+    display: flex; gap: var(--space-2); flex-shrink: 0;
     min-height: 0;
     block-size: 0;
     overflow: clip;
@@ -129,10 +129,10 @@
 
   /* ── Category Filter Sidebar ── */
   /* 侧栏标题的目录标记：描边图标，accent 上色，与目录行图标同一档尺寸 */
-  .folder-icon { width: 14px; height: 14px; color: var(--accent); margin-right: 4px; }
+  .folder-icon { width: 14px; height: 14px; color: var(--accent-dim); margin-right: var(--space-1); }
 
   .side-category-item {
-    padding: 6px 16px; gap: 8px;
+    padding: 6px var(--space-4); gap: var(--space-2);
     font-size: var(--text-sm); cursor: pointer;
   }
   /* 选中条用 inset 阴影而不是 border-right：border 会把行内容盒收窄 2px，
@@ -149,9 +149,11 @@
     font-size: var(--text-2xs); color: var(--ink-muted);
     font-family: var(--font-mono); flex-shrink: 0;
   }
+  /* 选中行的计数跟随选中色：--ink-muted 叠在 --accent-bg 上只剩 4:1。 */
+  .side-category-item.active .cat-count { color: var(--accent-dim); }
 
   /* 侧栏行内操作：动作区始终占位，只切 opacity，悬停时行内容不抖动。 */
-  .side-cat-main { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+  .side-cat-main { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; }
   /* 动作区常驻两个 20px 按钮 + 2px gap 的宽度：「全部」行没有按钮也要占住，
      否则它的计数贴右缘、其余行计数整体左移。显隐仍只切 opacity。 */
   .side-cat-actions {
@@ -162,19 +164,19 @@
   .side-category-item:focus-within .side-cat-actions { opacity: 1; }
   .side-category-item .side-cat-edit:hover,
   .side-category-item .side-cat-edit:focus-visible {
-    opacity: 1; color: var(--accent); background: var(--accent-bg);
+    opacity: 1; color: var(--accent-dim); background: var(--accent-bg);
   }
   .side-category-item .side-cat-remove:hover,
   .side-category-item .side-cat-remove:focus-visible {
-    opacity: 1; color: var(--danger); background: var(--danger-bg);
+    opacity: 1; color: var(--danger-dim); background: var(--danger-bg);
   }
   .side-category-item.is-editing { padding-top: 3px; padding-bottom: 3px; cursor: default; }
   .side-cat-input { flex: 1; min-width: 0; }
 
   /* 标题行右侧的新建入口：图标按钮，与行内动作同一档尺寸 */
-  .dir-header--split { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .dir-header--split { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .side-cat-add { flex-shrink: 0; }
   .side-cat-add:hover, .side-cat-add:focus-visible {
-    color: var(--accent); background: var(--accent-bg);
+    color: var(--accent-dim); background: var(--accent-bg);
   }
 }

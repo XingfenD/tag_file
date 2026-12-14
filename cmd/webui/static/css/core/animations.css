@@ -40,22 +40,58 @@
     to { transform: translateX(100%); }
   }
 
-  /* 主题切换圆形揭示：新快照从按钮圆心扩散；--vt-* 由 theme.js 按按钮位置写入，
-     缺省回退视口中心。不支持 View Transitions 的浏览器保持硬切。 */
+  /* 主题切换圆形揭示：切到深色时新快照从按钮圆心扩散；切回浅色时同一曲线反向播放，
+     旧快照压到上层向圆心收拢。方向由 data-theme 决定——它在 startViewTransition 的
+     更新回调里才写入，伪元素样式计算时已是目标主题。--vt-* 由 theme.js 按按钮位置
+     写入，缺省回退视口中心。不支持 View Transitions 的浏览器保持硬切。 */
   :root {
     --vt-x: 50vw;
     --vt-y: 50vh;
     --vt-r: 150vmax;
+    --vt-dur: 0.4s;
+    /* 图标旋转方向：旧形态转出的角度与新形态转入的角度互为相反数。 */
+    --icon-spin: -90deg;
   }
+  html[data-theme="dark"] { --icon-spin: 90deg; }
 
   @keyframes themeReveal {
     from { clip-path: circle(0px at var(--vt-x) var(--vt-y)); }
     to { clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y)); }
   }
 
-  ::view-transition-old(root) { animation: none; }
-  ::view-transition-new(root) {
-    animation: themeReveal 0.4s var(--ease-out);
+  html[data-theme="dark"]::view-transition-old(root) { animation: none; }
+  html[data-theme="dark"]::view-transition-new(root) {
+    animation: themeReveal var(--vt-dur) var(--ease-out);
+  }
+
+  html[data-theme="light"]::view-transition-new(root) { animation: none; }
+  /* 收拢时旧快照必须盖住新快照（默认 new 在上层），并用 normal 混合，否则
+     两者按 plus-lighter 相加会过曝成白色。 */
+  html[data-theme="light"]::view-transition-old(root) {
+    animation: themeReveal var(--vt-dur) var(--ease-out) reverse;
+    z-index: 1;
+    mix-blend-mode: normal;
+  }
+
+  /* 图标独立成快照单元，与圆形揭示同时进行：root 快照不含它，它的 old/new 快照
+     自己交叉淡入并旋转。真实 DOM 的 transition 会被 root 快照盖住，所以形态切换
+     改由这里驱动——layout.css 相应关掉 svg 的 transition，新快照才拍到目标形态。 */
+  @supports (view-transition-name: none) {
+    .theme-toggle-icon { view-transition-name: theme-icon; }
+
+    @keyframes themeIconOut {
+      to { opacity: 0; transform: rotate(var(--icon-spin)) scale(0.5); }
+    }
+    @keyframes themeIconIn {
+      from { opacity: 0; transform: rotate(calc(var(--icon-spin) * -1)) scale(0.5); }
+    }
+
+    ::view-transition-old(theme-icon) {
+      animation: themeIconOut var(--vt-dur) var(--ease-out) both;
+    }
+    ::view-transition-new(theme-icon) {
+      animation: themeIconIn var(--vt-dur) var(--ease-out) both;
+    }
   }
 
   /* ── Staggered Card Reveal ── */

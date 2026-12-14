@@ -9,24 +9,24 @@
 
   .tag .tag-remove { cursor: pointer; opacity: 0.5; margin-left: 2px; transition: opacity var(--transition); }
   .tag .tag-remove .icon { width: 10px; height: 10px; vertical-align: -0.1em; }
-  .tag .tag-remove:hover { opacity: 1; color: var(--danger); }
+  .tag .tag-remove:hover { opacity: 1; color: var(--danger-dim); }
 
-  .badge-red { color: var(--danger); background: var(--danger-bg); }
-  .badge-done { color: var(--success); background: var(--success-bg); }
+  .badge-red { color: var(--danger-dim); background: var(--danger-bg); }
+  .badge-done { color: var(--success-dim); background: var(--success-bg); }
 
   /* 文案里的实体名芯片：确认弹窗与 toast 共用，与 .tag 同一套 accent 配色，
      非交互所以不带 hover 抬升/光晕（标记为 .tag--static）。名字由设计语言突出，
      不使用书名号；只覆盖与 chip 基类不同的字面尺寸与字重。 */
   .entity-chip {
-    display: inline-block; padding: 1px 8px;
+    display: inline-block; padding: 1px var(--space-2);
     font-size: var(--text-sm); font-weight: 600;
   }
 
   /* AI 状态徽章：与手工「已完成」互不影响的独立维度（badge-ai-* 只做配色） */
-  .badge-ai-running  { color: var(--accent);  background: var(--accent-bg); }
-  .badge-ai-pending  { color: var(--warning); background: var(--warning-bg); }
-  .badge-ai-approved { color: var(--success); background: var(--success-bg); }
-  .badge-ai-failed   { color: var(--danger);  background: var(--danger-bg); }
+  .badge-ai-running  { color: var(--accent-dim);  background: var(--accent-bg); }
+  .badge-ai-pending  { color: var(--warning-dim); background: var(--warning-bg); }
+  .badge-ai-approved { color: var(--success-dim); background: var(--success-bg); }
+  .badge-ai-failed   { color: var(--danger-dim);  background: var(--danger-bg); }
 
   /* 任务状态列的错误入口：原因以徽章+「详情」整体呈现，
      点开只读模态看全文。虚线下划线是唯一的可点暗示，hover 提到 accent。 */
@@ -35,5 +35,5 @@
     font-size: var(--text-2xs); color: var(--ink-muted);
     border-bottom: 1px dotted currentColor;
   }
-  .task-error-trigger:hover .task-error-hint { color: var(--accent); }
+  .task-error-trigger:hover .task-error-hint { color: var(--accent-dim); }
 }

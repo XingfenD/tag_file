@@ -16,11 +16,11 @@
   /* 抬高 z-index 让范围下拉盖过下方两块带 backdrop-filter 的面板。 */
   .wb-head { position: relative; z-index: 2; margin-bottom: 0; }
 
-  .wb-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .wb-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
 
   .wb-identity { flex: 1; min-width: 0; }
 
-  .wb-name-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .wb-name-row { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 
   .wb-name { min-width: 0; max-width: 100%; }
   .wb-name .inline-edit-display,
@@ -46,7 +46,7 @@
 
   .wb-meta {
     display: flex; align-items: center; gap: 10px;
-    margin-top: 4px;
+    margin-top: var(--space-1);
     font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-muted);
     min-width: 0;
   }
@@ -58,7 +58,7 @@
 
   .wb-actions { flex-shrink: 0; padding-top: 2px; }
 
-  .wb-pipeline { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; }
+  .wb-pipeline { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: var(--space-3); padding-top: var(--space-3); }
   .wb-pipeline-title { font-size: var(--text-md); display: inline-flex; align-items: center; gap: 5px; }
   .wb-pipeline-title .icon { width: 14px; height: 14px; }
   .wb-rec-counts { font-size: var(--text-xs); }
@@ -77,7 +77,7 @@
     flex: 1; min-height: 0;
     position: relative;
     display: flex; align-items: center; justify-content: center;
-    padding: 20px;
+    padding: var(--space-5);
     background:
       radial-gradient(120% 90% at 50% 0%, rgba(13, 148, 136, 0.16), transparent 55%),
       linear-gradient(165deg, #142824, #0c1a1e 70%, #10201d);
@@ -148,7 +148,7 @@
 
   .stage-fallback {
     display: flex; flex-direction: column; align-items: center; gap: 10px;
-    text-align: center; padding: 24px;
+    text-align: center; padding: var(--space-6);
     color: rgba(230, 240, 238, 0.75);
   }
   .stage-fallback-icon .icon { width: 48px; height: 48px; opacity: 0.6; }
@@ -156,7 +156,7 @@
 
   .stage-foot {
     display: flex; align-items: center; gap: 10px;
-    padding: 8px 16px;
+    padding: var(--space-2) var(--space-4);
     border-top: 1px solid var(--border);
     font-size: var(--text-xs); color: var(--ink-muted);
   }
@@ -173,8 +173,8 @@
   }
 
   .tag-panel-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--border);
   }
   .tag-panel-head h4 {
@@ -184,12 +184,12 @@
   }
   .tag-panel-head h4 .icon { width: 14px; height: 14px; }
 
-  .tag-panel-body { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 12px 16px 0; }
-  .tag-panel .tabs { flex-wrap: wrap; row-gap: 2px; margin-bottom: 12px; }
+  .tag-panel-body { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: var(--space-3) var(--space-4) 0; }
+  .tag-panel .tabs { flex-wrap: wrap; row-gap: 2px; margin-bottom: var(--space-3); }
   .tag-panel .tab { padding: 6px 10px; }
 
-  .tag-add-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-  .tag-add-row { display: flex; gap: 8px; align-items: center; }
+  .tag-add-form { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
+  .tag-add-row { display: flex; gap: var(--space-2); align-items: center; }
   .tag-add-value { flex: 1; min-width: 0; }
   .tag-add-row .btn { flex-shrink: 0; }
 
@@ -204,31 +204,31 @@
     margin-top: 6px;
   }
 
-  .tag-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
+  .tag-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--space-3); }
 
   .ft-row {
-    padding: 8px 0;
+    padding: var(--space-2) 0;
     border-bottom: 1px solid var(--border-light);
   }
   .ft-row:last-of-type { border-bottom: none; }
 
-  .ft-row-main { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .ft-row-main { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
   .ft-path { font-size: var(--text-sm); font-weight: 500; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
 
   .ft-remove {
     opacity: 0.4;
     flex-shrink: 0;
   }
-  .ft-remove:hover { opacity: 1; color: var(--danger); background: transparent; }
+  .ft-remove:hover { opacity: 1; color: var(--danger-dim); background: transparent; }
 
-  .ft-row-sub { display: flex; align-items: center; gap: 8px; margin-top: 3px; min-width: 0; }
+  .ft-row-sub { display: flex; align-items: center; gap: var(--space-2); margin-top: 3px; min-width: 0; }
   .ft-cat { font-size: var(--text-xs); color: var(--ink-muted); flex-shrink: 0; }
 
   .ft-value { min-width: 0; max-width: 70%; }
   /* 标签值只留小字号与常态主色文字 + 轻底色；边框与聚焦归 .input-inline。 */
   .ft-value .input-inline { font-size: var(--text-xs); text-overflow: ellipsis; }
-  .ft-value .input-inline[readonly] { color: var(--accent); background: var(--glass-bg); }
-  .ft-value .input-inline::placeholder { color: var(--ink-muted); opacity: 0.55; }
+  .ft-value .input-inline[readonly] { color: var(--accent-dim); background: var(--glass-bg); }
+  .ft-value .input-inline::placeholder { color: var(--ink-muted); }
 
   .ai-sug-section {
     padding-bottom: 6px;
@@ -239,7 +239,7 @@
   .ai-sug-head {
     display: flex; align-items: center; justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--space-2);
     padding: 2px 0 6px;
   }
 
@@ -249,9 +249,9 @@
   }
 
   .ai-sug-hint {
-    margin: 0 0 4px;
+    margin: 0 0 var(--space-1);
     font-size: var(--text-2xs);
-    color: var(--warning);
+    color: var(--warning-dim);
   }
 
   .ai-sug-tag { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
@@ -267,18 +267,18 @@
   }
   .ai-sug-row .decision-group { margin-left: auto; flex-shrink: 0; }
   .ai-sug-value {
-    font-size: var(--text-xs); color: var(--accent);
+    font-size: var(--text-xs); color: var(--accent-dim);
     max-width: 32%;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
-  .tag-panel .pagination { margin: 12px auto 4px; }
-  .tag-panel > .empty { padding: 32px 16px; }
+  .tag-panel .pagination { margin: var(--space-3) auto var(--space-1); }
+  .tag-panel > .empty { padding: var(--space-7) var(--space-4); }
 
-  .dir-sidebar .tree-summary { font-size: var(--text-sm); padding: 4px 6px; }
+  .dir-sidebar .tree-summary { font-size: var(--text-sm); padding: var(--space-1) 6px; }
   .dir-sidebar .tree-file { font-size: var(--text-sm); padding: 3px 6px; gap: 6px; }
   .dir-sidebar .tree-file:not(.tree-unindexed) { cursor: pointer; }
-  .dir-sidebar .tree-children { padding-left: 12px; }
+  .dir-sidebar .tree-children { padding-left: var(--space-3); }
   .dir-sidebar .tree-size { font-size: var(--text-2xs); }
   .dir-sidebar #wb-dir-tree { position: relative; z-index: 0; }
   .dir-sidebar { --tree-row-h: 27px; }
@@ -307,7 +307,7 @@
   }
 
   .skel-stage-title { height: 22px; width: min(260px, 70%); }
-  .skel-stage-path { height: 12px; width: min(360px, 90%); margin-top: 8px; }
+  .skel-stage-path { height: 12px; width: min(360px, 90%); margin-top: var(--space-2); }
   .skel-stage-btn { height: var(--ctrl-h-sm); width: 76px; border-radius: var(--radius-sm); }
   .skel-stage-btn-lg { width: 96px; }
 
@@ -330,15 +330,15 @@
   .skel-stage-aside-title { height: 14px; width: 88px; }
 
   .skel-stage-aside-body {
-    padding: 14px 16px;
+    padding: 14px var(--space-4);
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--space-3);
     flex: 1;
     min-height: 0;
   }
 
-  .skel-stage-tabs { display: flex; gap: 8px; }
+  .skel-stage-tabs { display: flex; gap: var(--space-2); }
   .skel-stage-tab { height: 26px; width: 68px; border-radius: var(--radius-sm); }
   .skel-stage-input { height: var(--ctrl-h); width: 100%; border-radius: var(--radius-sm); }
 
@@ -355,7 +355,7 @@
   @media (max-width: 768px) {
     .wb-head-row { flex-wrap: wrap; }
     .wb-actions { width: 100%; justify-content: flex-end; }
-    .stage-view { padding: 12px; min-height: 240px; }
+    .stage-view { padding: var(--space-3); min-height: 240px; }
     .stage-panel { min-height: 300px; }
     .wb-pipeline { margin-top: 10px; padding-top: 10px; }
   }
