@@ -2,8 +2,8 @@
    TagFile — Design System Variables (Glassmorphism)
    ═══════════════════════════════════════════ */
 
-/* 层序只在这里声明一次：primitives 夹在 base 与 layout 之间，组件覆盖永远压得过原语。 */
-@layer reset, base, primitives, layout, components, utilities;
+/* 层序只在这里声明一次：primitives 夹在 base 与 layout 之间，pages 压过 components，utilities 兜底。 */
+@layer reset, base, primitives, layout, components, pages, utilities;
 
 @layer base {
   :root {

@@ -8,7 +8,7 @@
      玻璃配方在 core/primitives.css（.glass 及 .panel/.card 别名）；这里只留消费者差异。 */
 
   /* 消费者的差异声明（组件层压过 primitives 的同名配方） */
-  .stat-card, .dir-sidebar, .tag-content-panel { background: var(--glass-bg-strong); }
+  .stat-card, .dir-sidebar { background: var(--glass-bg-strong); }
 
   /* 媒体缩略图：图标垫在图片下面，图片加载失败时 onerror 移除它、图标露出。 */
   .file-thumb {
@@ -78,6 +78,38 @@
 
   /* 分节线（面板内分区） */
   .card-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+  /* ── Collapsible Card（首页扫描、审核入队、配置分组共用，配 core/components.js 的 configGroup）── */
+  .config-group { scroll-margin-top: var(--section-scroll-margin); }
+  .config-group-head {
+    display: flex; align-items: center; gap: 10px;
+    cursor: pointer; user-select: none;
+    margin-bottom: 4px;
+  }
+  .config-group-head .card-title { flex: 1; }
+  .config-group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+  .config-group-arrow {
+    color: var(--ink-muted); width: 14px;
+    transition: transform var(--transition);
+  }
+  .config-group-arrow .icon { width: 14px; height: 14px; vertical-align: -0.2em; }
+  .config-group-body {
+    /* grid 行 1fr→0fr 实现 auto 高度平滑收折；内壳 padding-top 同步归零防止收起态残留高度。 */
+    display: grid;
+    grid-template-rows: 1fr;
+    margin-top: 10px;
+    border-top: 1px solid var(--border-light);
+    transition: grid-template-rows var(--transition), opacity var(--transition), margin-top var(--transition);
+  }
+  .config-group-body.is-collapsed { grid-template-rows: 0fr; opacity: 0; margin-top: 0; }
+  .config-group-inner {
+    /* 仅过渡期间经 .clipping 开 overflow:hidden，静止展开态保持 visible 以免裁断组内下拉。 */
+    overflow: visible; min-height: 0; min-width: 0;
+    padding-top: 14px;
+    transition: padding-top var(--transition);
+  }
+  .config-group-body.clipping .config-group-inner { overflow: hidden; }
+  .config-group-body.is-collapsed .config-group-inner { padding-top: 0; }
 
   @media (max-width: 768px) {
     .card { padding: 16px; }

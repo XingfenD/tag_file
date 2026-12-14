@@ -1,8 +1,40 @@
 /* ═══════════════════════════════════════════
-   TagFile — Notifications: Flash & Toast
+   TagFile — Notifications: Flash, Toast & Info Tip
    ═══════════════════════════════════════════ */
 
 @layer components {
+  /* ── Info Tip（悬停/聚焦/触屏触发，配 core/components.js 的 infoTip）── */
+  .info-tip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+  }
+  .info-tip-mark {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px; border-radius: 50%;
+    color: var(--ink-muted);
+    background: var(--glass-bg);
+    border: 1px solid var(--border);
+    cursor: help; outline: none;
+    transition: color var(--transition), border-color var(--transition);
+  }
+  .info-tip-mark .icon { width: 11px; height: 11px; }
+  .info-tip:hover .info-tip-mark,
+  .info-tip:focus .info-tip-mark,
+  .info-tip:focus-within .info-tip-mark {
+    color: var(--accent); border-color: var(--accent);
+  }
+  .info-tip-pop {
+    position: absolute; bottom: calc(100% + 8px); left: 50%;
+    transform: translateX(-50%);
+    z-index: var(--z-dropdown);
+    width: max-content; max-width: 300px;
+    padding: 8px 12px; border-radius: var(--radius);
+    color: var(--ink-light); font-size: var(--text-sm); line-height: 1.55;
+    white-space: normal; word-break: break-word;
+  }
+
   /* ── Flash（页面内常驻警示条）── */
   .flash {
     padding: 10px 16px; border-radius: var(--radius);

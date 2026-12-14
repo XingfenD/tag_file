@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════
    TagFile — Skeleton Shimmer（玻璃流光骨架屏）
-   三种形态：rows（列表/树/表格/侧栏）、cards（网格/分组卡）、stage（工作台与媒体舞台）
+   通用形态：rows（列表/树/表格/侧栏）、cards（网格/分组卡）；工作台 stage 骨架住 pages/workbench.css。
    ═══════════════════════════════════════════ */
 
 @layer components {
@@ -147,54 +147,6 @@
   .skel-cards--stack .skel-card-line { height: 32px; width: 100%; border-radius: var(--radius-sm); }
   .skel-cards--stack .skel-card-line-short { width: 76%; }
   .skel-cards--stack .skel-card-tags { display: none; }
-
-  /* ── stage：工作台首屏（头卡 + 暗底媒体舞台 + 右侧标签栏） ── */
-  .skel-stage .card,
-  .skel-stage .stage-panel,
-  .skel-stage .tag-panel {
-    opacity: 1;
-    animation: none;
-  }
-
-  .skel-stage .card:hover {
-    border-color: var(--glass-border);
-  }
-
-  .skel-stage-title { height: 22px; width: min(260px, 70%); }
-  .skel-stage-path { height: 12px; width: min(360px, 90%); margin-top: 8px; }
-  .skel-stage-btn { height: var(--ctrl-h-sm); width: 76px; border-radius: var(--radius-sm); }
-  .skel-stage-btn-lg { width: 96px; }
-
-  /* 暗底媒体舞台需要偏亮的冰霜反光，避免普通浅色 token 融进深青底色里。 */
-  .skel-stage-view {
-    --skel-bg: rgba(230, 240, 238, 0.08);
-    --skel-sheen: rgba(230, 240, 238, 0.16);
-  }
-
-  .skel-stage-canvas {
-    width: min(68%, 420px);
-    aspect-ratio: 4 / 3;
-    max-height: 70%;
-    border-radius: var(--radius);
-  }
-
-  .skel-stage-foot-bar { height: 11px; width: 54px; }
-  .skel-stage-foot-meta { height: 11px; width: 96px; margin-left: auto; }
-
-  .skel-stage-aside-title { height: 14px; width: 88px; }
-
-  .skel-stage-aside-body {
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    flex: 1;
-    min-height: 0;
-  }
-
-  .skel-stage-tabs { display: flex; gap: 8px; }
-  .skel-stage-tab { height: 26px; width: 68px; border-radius: var(--radius-sm); }
-  .skel-stage-input { height: var(--ctrl-h); width: 100%; border-radius: var(--radius-sm); }
 
   /* ── 首页统计数行内占位条：与 40px 衬线数字等高，数字落位不跳版 ── */
   .skel-stat {

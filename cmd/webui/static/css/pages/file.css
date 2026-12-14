@@ -1,0 +1,23 @@
+/* ═══════════════════════════════════════════
+   TagFile — File List Page（文件列表视口锁定布局）
+   ═══════════════════════════════════════════ */
+
+@layer pages {
+  /* 文件列表页锁定外层滚动，由 #file-tree 独立滚动，粘性目录行贴在树容器顶端。 */
+  .main:has(.file-page) {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .file-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .file-page > .card {
+    flex: 1; min-height: 0; margin-bottom: 0;
+    display: flex; flex-direction: column;
+  }
+  #file-tree { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+
+  @media (max-width: 768px) {
+    .main:has(.file-page) { overflow: auto; display: block; }
+    .file-page, .file-page > .card, #file-tree { flex: none; overflow: visible; }
+  }
+}

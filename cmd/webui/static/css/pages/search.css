@@ -1,9 +1,9 @@
 /* ═══════════════════════════════════════════
-   TagFile — Query Builder（搜索页运行时渲染的条件构建器）
-   结构与样式单源：JS 侧只挂类名，样式全部住在这里。
+   TagFile — Search Page（条件构建器与搜索结果）
    ═══════════════════════════════════════════ */
 
-@layer components {
+@layer pages {
+  /* ── Query Builder ── */
   .qb-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; flex-wrap: wrap; }
   .qb-type, .qb-op { width: 90px; }
   .qb-val-area { display: flex; gap: 4px; align-items: center; }
@@ -29,6 +29,25 @@
   .qb-val-unit { width: 60px; }
   .qb-val-ext { width: 180px; }
   .qb-val-date { width: 140px; }
+
+  /* ── Search Results ── */
+  .result-item { padding: 14px 0; border-bottom: 1px solid var(--border-light); }
+  .result-head { display: flex; align-items: center; gap: 8px; }
+  /* 缩略图网格：每个结果一张小卡，列表态仍是分隔线堆叠。 */
+  .result-list.result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 12px;
+  }
+  .result-grid .result-item {
+    padding: 12px;
+    /* 表面来自标记上的 .surface-card；这里只把列表态的分隔线换成完整边框色。 */
+    border-bottom-color: var(--border);
+  }
+  .result-grid .file-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .result-item:last-child { border-bottom: none; }
+  .result-item .file-name { font-family: var(--font-sans); font-size: var(--text-lg); font-weight: 600; color: var(--ink); }
+  .result-item .file-meta { font-size: var(--text-xs); color: var(--ink-muted); margin-top: 3px; font-family: var(--font-mono); }
 
   /* 窄屏：条件行允许纵向堆叠，固定宽度让位给 flex */
   @media (max-width: 768px) {

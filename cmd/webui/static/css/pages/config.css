@@ -1,82 +1,9 @@
 /* ═══════════════════════════════════════════
-   TagFile — Config (schema-driven settings page)
+   TagFile — Config Page（schema 驱动配置页专属样式）
+   折叠卡片骨架（.config-group-*）与提示气泡（.info-tip*）分别在 card.css / notifications.css。
    ═══════════════════════════════════════════ */
 
-@layer components {
-  /* x-cloak: hide Alpine-templated elements until init (prevents tooltip flash) */
-  [x-cloak] { display: none !important; }
-
-  /* ── Info Tip (hover / focus / touch) ── */
-  .info-tip {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    line-height: 1;
-  }
-  .info-tip-mark {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 15px; height: 15px; border-radius: 50%;
-    color: var(--ink-muted);
-    background: var(--glass-bg);
-    border: 1px solid var(--border);
-    cursor: help; outline: none;
-    transition: color var(--transition), border-color var(--transition);
-  }
-  .info-tip-mark .icon { width: 11px; height: 11px; }
-  .info-tip:hover .info-tip-mark,
-  .info-tip:focus .info-tip-mark,
-  .info-tip:focus-within .info-tip-mark {
-    color: var(--accent); border-color: var(--accent);
-  }
-  .info-tip-pop {
-    position: absolute; bottom: calc(100% + 8px); left: 50%;
-    transform: translateX(-50%);
-    z-index: var(--z-dropdown);
-    width: max-content; max-width: 300px;
-    padding: 8px 12px; border-radius: var(--radius);
-    color: var(--ink-light); font-size: var(--text-sm); line-height: 1.55;
-    white-space: normal; word-break: break-word;
-  }
-
-  /* ── Schema Group Card ── */
-  .config-group-head {
-    display: flex; align-items: center; gap: 10px;
-    cursor: pointer; user-select: none;
-    margin-bottom: 4px;
-  }
-  .config-group-head .card-title { flex: 1; }
-  .config-group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
-  .config-group-arrow {
-    color: var(--ink-muted); width: 14px;
-    transition: transform var(--transition);
-  }
-  .config-group-arrow .icon { width: 14px; height: 14px; vertical-align: -0.2em; }
-  .config-group-body {
-    /* 高度过渡（0.22s 令牌同源）：折叠分组时整块滑收而非瞬切。
-       grid 行 1fr→0fr 是唯一能动画「auto 高度」的纯 CSS 手段；
-       内壳 config-group-inner 承担 overflow 裁剪。border-top 留在外层
-       （收拢后仅剩 1px 线，由 opacity 一起隐去），内壳的 padding-top
-       必须同步过渡归零——border-box 的项会被 padding 夹住，14px 的
-       静态内边距会让收起态留下 15px 幽灵高度。reduced-motion 的全局覆盖
-       在 core/animations.css。 */
-    display: grid;
-    grid-template-rows: 1fr;
-    margin-top: 10px;
-    border-top: 1px solid var(--border-light);
-    transition: grid-template-rows var(--transition), opacity var(--transition), margin-top var(--transition);
-  }
-  .config-group-body.is-collapsed { grid-template-rows: 0fr; opacity: 0; margin-top: 0; }
-  .config-group-inner {
-    /* overflow 只在过渡进行中被打开（.clipping，由 transitionrun/end 事件驱动）：
-       常驻 hidden 会把条件字段的下拉列表（.dropdown 绝对定位 top:100%）剪断在
-       行界处。静止展开态必须 visible，折叠动画的 220ms 里才需要裁剪。 */
-    overflow: visible; min-height: 0; min-width: 0;
-    padding-top: 14px;
-    transition: padding-top var(--transition);
-  }
-  .config-group-body.clipping .config-group-inner { overflow: hidden; }
-  .config-group-body.is-collapsed .config-group-inner { padding-top: 0; }
-
+@layer pages {
   /* ── Field ── */
   /* 分隔线挂在槽（config-field-slot）上：条件字段在槽内原位互换，
      线的位置不随显隐移动；整槽收起时连同这条线一起淡出。
@@ -88,8 +15,7 @@
     transition: grid-template-rows var(--transition), opacity var(--transition);
   }
   .config-field-slot.is-collapsed { grid-template-rows: 0fr; opacity: 0; }
-  /* 同 config-group-inner：裁剪只属于过渡进行中的 220ms，
-     静止展开态 visible 才能让下拉列表越出行界。 */
+  /* 裁剪只属于过渡进行中的 220ms，静止展开态 visible 才能让下拉列表越出行界。 */
   .config-slot-inner { overflow: visible; min-height: 0; }
   .config-field-slot.clipping .config-slot-inner { overflow: hidden; }
   .config-field {
@@ -187,9 +113,7 @@
   .config-layout .section-nav-list { padding: 0; }
   .config-layout .section-nav-item { gap: 8px; }
   .config-layout .section-nav-item .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .config-group { scroll-margin-top: var(--section-scroll-margin); }
-  /* split-layout 堆叠与 dir-resize 隐藏由 layout.css 的窄屏块负责；
-     这里只留 config 特有的两处。 */
+
   @media (max-width: 768px) {
     .config-field { grid-template-columns: 1fr; }
     .config-layout .config-rail { position: static; width: auto; max-height: none; }

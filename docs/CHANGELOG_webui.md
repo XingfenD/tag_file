@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.40] - 2026-12-14
+
+### Changed / 变更
+
+- Split page-specific CSS into a dedicated `@layer pages` directory (`static/css/pages/{config,workbench,search,tag,review,file}.css`) loaded per page via `base.html`'s `styles` block, moved shared collapsible-card / info-tip / `[x-cloak]` rules into `card.css` / `notifications.css` / `base.css`, scoped `table.css` selectors under `.table-wrap`, and extended `fe-check` with bidirectional CSS asset checks.
+- 拆分页面专属样式至独立 `@layer pages` 目录（`static/css/pages/{config,workbench,search,tag,review,file}.css`）并由 `base.html` 的 `styles` 块按页加载，共享折叠卡片、提示气泡与 `[x-cloak]` 分别归位至 `card.css` / `notifications.css` / `base.css`，`table.css` 裸元素选择器收敛至 `.table-wrap` 作用域，并为 `fe-check` 补齐 CSS 双向引用校验。
+
 ## [6.16.39] - 2026-12-14
 
 ### Fixed / 修复

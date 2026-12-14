@@ -1,0 +1,42 @@
+/* ═══════════════════════════════════════════
+   TagFile — Review Page（AI 待审建议分组块）
+   ═══════════════════════════════════════════ */
+
+@layer pages {
+  /* ── 待审建议：外层卡片内的文件分组块（分区层级，不叠加玻璃面板） ── */
+  .sug-file {
+    margin-top: 14px;
+    /* 表面与边框来自 .surface-card；圆角保留紧凑档。 */
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .sug-file:first-child { margin-top: 0; }
+  .sug-file-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .sug-file-path {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .sug-file-head .badge { margin-left: auto; flex: none; }
+
+  /* 审批退场：命中行滑出淡去，动画播完 JS 才 refresh 重建列表。 */
+  .sug-file tbody tr.sug-row-exiting {
+    pointer-events: none;
+    animation: sugRowOut 0.18s var(--ease-out) forwards;
+  }
+  @keyframes sugRowOut {
+    from { opacity: 1; transform: translateX(0); }
+    to { opacity: 0; transform: translateX(14px); }
+  }
+
+  @media (max-width: 768px) {
+    .sug-file-path { white-space: normal; overflow-wrap: anywhere; }
+    .sug-file .table-wrap table tbody tr {
+      background: transparent; border: none; box-shadow: none; border-radius: 0;
+      margin-bottom: 0; padding: 0; border-bottom: 1px solid var(--border-light);
+    }
+    .sug-file .table-wrap table tbody tr:last-child { border-bottom: none; }
+  }
+}
