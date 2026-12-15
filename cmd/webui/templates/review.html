@@ -165,8 +165,7 @@
                                     <td data-label="选择">
                                         <input type="checkbox"
                                                :checked="selected.includes(s.suggestion_id)"
-                                               @mousedown="shiftHeld = $event.shiftKey"
-                                               @change="toggleOne(s.suggestion_id, $el.checked, shiftHeld)">
+                                               @click="toggleOne(s.suggestion_id, !selected.includes(s.suggestion_id), $event.shiftKey)">
                                     </td>
                                     {{template "sugDiffCell" (dict "Label" "分类" "Final" "final_category_name" "Model" "category_name")}}
                                     {{template "sugDiffCell" (dict "Label" "标签" "Final" "final_tag_name" "Model" "tag_name")}}

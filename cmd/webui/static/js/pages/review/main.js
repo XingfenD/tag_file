@@ -71,7 +71,6 @@ document.addEventListener('alpine:init', function() {
       /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
       sugFilter: 'all',
       lastToggledId: 0,
-      shiftHeld: false,
       /* 审批成功后先让命中行播 180ms 滑出，再 refresh 重建列表。 */
       exiting: [],
 
@@ -336,7 +335,6 @@ document.addEventListener('alpine:init', function() {
           sel.toggle.call(this, id, checked);
         }
         this.lastToggledId = id;
-        this.shiftHeld = false;
       },
 
       toggleAll: function(checked) { sel.toggleAll.call(this, this.sugIds(), checked); },

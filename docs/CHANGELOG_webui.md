@@ -9,6 +9,13 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Search conditions are only flagged after submitting the search, and invalid styling now outlines only the value input instead of the whole row.
 - 搜索条件改为点击搜索后才标记不合法，且只描红取值输入框而非整行。
 
+## [6.16.58] - 2026-12-15
+
+### Fixed / 修复
+
+- Removed the stale `shiftHeld` state on review suggestion checkboxes by reading `shiftKey` directly from the click event.
+- 审核建议复选框改为直接读取点击事件的 `shiftKey`，移除会残留的 `shiftHeld` 状态。
+
 ## [6.16.56] - 2026-12-15
 
 ### Changed / 变更
