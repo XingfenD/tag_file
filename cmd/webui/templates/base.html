@@ -29,7 +29,7 @@
     {{block "styles" .}}{{end}}
     <link rel="stylesheet" href="/static/vendor/photoswipe.css">
     <script src="/static/js/core/theme.js"></script>
-    <script>if (localStorage.getItem('tagfile_sidebar_collapsed') === '1') document.documentElement.classList.add('nav-collapsed');</script>
+    <script>try { if (localStorage.getItem('tagfile_sidebar_collapsed') === '1') document.documentElement.classList.add('nav-collapsed'); } catch (e) {}</script>
     <script defer src="/static/vendor/alpinejs.min.js"></script>
     <script src="/static/vendor/sortable.min.js"></script>
 </head>
@@ -100,10 +100,14 @@
             </div>
         </div>
     </div>
-    <div class="toast-container" id="toast-container" x-data role="status" aria-live="polite">
+    <div class="toast-container" id="toast-container" x-data role="region" aria-label="通知"
+         :style="'--toast-enter-ms:' + $store.toast.enterMs + 'ms;--toast-leave-ms:' + $store.toast.leaveMs + 'ms'">
         <template x-for="t in $store.toast.items" :key="t.id">
             <div class="toast" :class="'toast-' + t.type + (t.leaving ? ' toast-leaving' : '')"
-                 @mouseenter="$store.toast.pause(t.id)" @mouseleave="$store.toast.resume(t.id)">
+                 :role="t.type === 'error' ? 'alert' : 'status'"
+                 :aria-live="t.type === 'error' ? 'assertive' : 'polite'"
+                 @mouseenter="$store.toast.pause(t.id)" @mouseleave="$store.toast.resume(t.id)"
+                 @focusin="$store.toast.pause(t.id)" @focusout="$store.toast.resume(t.id)">
                 <span class="toast-icon" x-html="$store.toast.icon(t.type)"></span>
                 <div class="toast-msg">
                     <template x-for="(seg, si) in $store.toast.segments(t.msg)" :key="si">

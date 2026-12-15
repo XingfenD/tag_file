@@ -244,8 +244,8 @@ document.addEventListener('alpine:init', function() {
       },
       change: function() {
         var prefix = cfg.prefix || 'tagfile';
-        sessionStorage.setItem(prefix + '_sort_field', this.field);
-        sessionStorage.setItem(prefix + '_sort_order', this.order);
+        writeStored(sessionStorage, prefix + '_sort_field', this.field);
+        writeStored(sessionStorage, prefix + '_sort_order', this.order);
         if (cfg.onChange) cfg.onChange(this.field, this.order);
       },
       toggle: function() {
@@ -308,7 +308,7 @@ document.addEventListener('alpine:init', function() {
         this.collapsed = collapsed;
         var map = this.readMap();
         map[cfg.id] = collapsed;
-        try { localStorage.setItem(storageKey, JSON.stringify(map)); } catch (e) {}
+        writeStored(localStorage, storageKey, JSON.stringify(map));
       },
       clipBody: false
     };

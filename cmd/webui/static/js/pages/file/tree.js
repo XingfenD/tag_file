@@ -13,29 +13,10 @@ document.addEventListener('alpine:init', function() {
       selectedPaths: picks.selectedPaths,
       aiSubmitting: false,
       treeFilter: 'all',
-      sortField: 'name',
-      sortOrder: 'asc',
       showScanCard: false,
-
-      init: function() {
-        /* 排序控件的状态与持久化住在 core 的 sortControls 组件里（键不变：
-           tagfile_tree_sort_*）；这里从同一份 sessionStorage 起初值，组件每次
-           变更都经 onChange → applySort 镜像回这两个属性——directoryTree 的
-           sort 闭包正是读它们，变更即触发组件重渲染。 */
-        var st = readSortState('tagfile_tree', { field: 'name', order: 'asc' });
-        this.sortField = st.field;
-        this.sortOrder = st.order;
-      },
 
       /* 过滤控件的落点：directoryTree 的 filter 闭包读 treeFilter。 */
       setTreeFilter: function(f) { this.treeFilter = f; },
-
-      /* sortControls 组件的 onChange 落点：镜像回页面属性供组件闭包读取。
-         存储写入与 orderLabelHtml 文案都由组件负责。 */
-      applySort: function(field, order) {
-        this.sortField = field;
-        this.sortOrder = order;
-      },
 
       /* ── 批量识别勾选 ──
          勾选状态归本页，组件只把 checkbox 的 change 回调进 togglePick；
@@ -77,6 +58,6 @@ document.addEventListener('alpine:init', function() {
           self.reloadTree();
         });
       }
-    }, createScanImportState(function() { return this.reloadTree(); }));
+    }, createSortState('tagfile_tree', { field: 'name', order: 'asc' }), createScanImportState(function() { return this.reloadTree(); }));
   });
 });

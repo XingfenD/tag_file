@@ -27,16 +27,16 @@ return {
     if (this.recSeen.length > RECOMMEND_SEEN_CAP) {
       this.recSeen = this.recSeen.slice(-RECOMMEND_SEEN_CAP);
     }
-    sessionStorage.setItem('tagfile_recommend_seen', JSON.stringify(this.recSeen));
+    writeStored(sessionStorage, 'tagfile_recommend_seen', JSON.stringify(this.recSeen));
   },
 
   clearSeen: function() {
     this.recSeen = [];
-    sessionStorage.removeItem('tagfile_recommend_seen');
+    removeStored(sessionStorage, 'tagfile_recommend_seen');
   },
 
   nextFile: async function() {
-    sessionStorage.setItem('tagfile_recommend_scope', this.recScope);
+    writeStored(sessionStorage, 'tagfile_recommend_scope', this.recScope);
     if (this.detail) this.switching = true;
     else this.loading = true;
     this.error = '';
@@ -72,14 +72,8 @@ return {
         showToast('这个范围内都推荐过了，重新开始', 'info');
       }
       this.pushSeen(data.file.id);
-      this.filePath = data.file.path;
-      this.currentGroupID = 0;
-      this.currentPage = 1;
-      this._reqSeq = (this._reqSeq || 0) + 1;
-      this.resetDraftState();
-      this.revealSidebar();
       history.pushState({ filePath: data.file.path }, '', '/files/detail/' + encodePath(data.file.path));
-      await this.load();
+      await this.beginSwitch(data.file.path);
     } catch (e) {
       this.error = '加载失败';
       this.detail = null;

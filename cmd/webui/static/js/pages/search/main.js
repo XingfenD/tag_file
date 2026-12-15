@@ -215,6 +215,20 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── Query building ── */
+      rowIncomplete: function(row) {
+        return !!row && this.condFromRow(row) === null;
+      },
+
+      incompleteCount: function(group) {
+        var self = this;
+        var n = 0;
+        (group && group.conditions || []).forEach(function(c) {
+          if (c.conditions) n += self.incompleteCount(c);
+          else if (self.rowIncomplete(c)) n++;
+        });
+        return n;
+      },
+
       condFromRow: function(row) {
         var cond = { type: row.type, op: row.op };
         switch (row.type) {
@@ -272,6 +286,8 @@ document.addEventListener('alpine:init', function() {
           showToast('请至少添加一个搜索条件', 'error');
           return;
         }
+        var ignored = this.incompleteCount(this.root);
+        if (ignored > 0) showToast(ignored + ' 条不完整条件未参与搜索', 'info');
         this.page = page || 1;
         this._lastQuery = query;
         this.syncUrl();
@@ -296,12 +312,12 @@ document.addEventListener('alpine:init', function() {
         history = history.filter(function(h) { return h !== entry; });
         history.unshift(entry);
         if (history.length > MAX_HISTORY) history = history.slice(0, MAX_HISTORY);
-        try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {}
+        writeStored(localStorage, HISTORY_KEY, JSON.stringify(history));
         this.loadHistory();
       },
 
       clearHistory: function() {
-        try { localStorage.removeItem(HISTORY_KEY); } catch (e) {}
+        removeStored(localStorage, HISTORY_KEY);
         this.loadHistory();
       },
 

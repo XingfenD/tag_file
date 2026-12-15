@@ -2,6 +2,34 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.53] - 2026-12-15
+
+### Changed / 变更
+
+- Polished workflow details: workspace-relative import placeholder, config and files filter empty states, highlighted incomplete search rows, aligned tag tree editing with the flat view, origin-aware detail back links, and a softer review task delete button.
+- 补齐工作流细节：导入示例改为工作区相对路径、配置页与文件页筛选空态、搜索不完整条件标红提示、标签树编辑能力对齐平铺视图、详情页返回保留来源、审核任务删除改为柔和样式。
+
+## [6.16.52] - 2026-12-15
+
+### Changed / 变更
+
+- Shared request-sequence guards, resilient storage read/write helpers and the file/detail sort-state mixin in core JS; the directory tree now drops superseded loads.
+- 核心 JS 抽出请求序号守卫、容错存储读写与文件/详情页排序状态 mixin，目录树丢弃过期加载响应。
+
+## [6.16.51] - 2026-12-15
+
+### Fixed / 修复
+
+- Skipped view transitions on theme toggle under `prefers-reduced-motion` and disabled the pulsing tree status dot animation in reduced-motion mode.
+- 在 `prefers-reduced-motion` 下跳过主题切换的 view transition，并关闭树状态点的脉冲动画。
+
+## [6.16.50] - 2026-12-15
+
+### Fixed / 修复
+
+- Hardened toast stack eviction, paused timers on keyboard focus, shared enter/leave timings with CSS, and switched error toasts to assertive announcements.
+- 修复 Toast 堆叠超限逐出、键盘聚焦暂停计时、入退场时长与 CSS 同源，并将错误 Toast 改为 assertive 播报。
+
 ## [6.16.49] - 2026-12-15
 
 ### Changed / 变更

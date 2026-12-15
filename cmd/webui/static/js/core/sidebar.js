@@ -26,19 +26,19 @@
     return isNaN(v) ? MIN : v;
   }
 
-  var stored = parseInt(localStorage.getItem(KEY), 10);
+  var stored = parseInt(readStored(localStorage, KEY, ''), 10);
   if (!isNaN(stored)) apply(clamp(stored));
 
   var collapseBtn = document.getElementById('nav-collapse');
   if (collapseBtn) collapseBtn.addEventListener('click', function () {
     var collapsed = document.documentElement.classList.toggle('nav-collapsed');
-    localStorage.setItem('tagfile_sidebar_collapsed', collapsed ? '1' : '0');
+    writeStored(localStorage, 'tagfile_sidebar_collapsed', collapsed ? '1' : '0');
   });
 
   document.querySelectorAll('.dir-resize').forEach(function (el) {
     var aside = el.previousElementSibling;
 
-    function save() { localStorage.setItem(KEY, String(currentW(aside))); }
+    function save() { writeStored(localStorage, KEY, String(currentW(aside))); }
 
     el.addEventListener('pointerdown', function (e) {
       e.preventDefault();
@@ -79,7 +79,7 @@
     });
 
     el.addEventListener('dblclick', function () {
-      localStorage.removeItem(KEY);
+      removeStored(localStorage, KEY);
       apply(null);
     });
 
@@ -89,7 +89,7 @@
         apply(clamp(currentW(aside) + (e.key === 'ArrowRight' ? STEP : -STEP)));
         save();
       } else if (e.key === 'Enter') {
-        localStorage.removeItem(KEY);
+        removeStored(localStorage, KEY);
         apply(null);
       }
     });

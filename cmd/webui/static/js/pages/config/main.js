@@ -111,6 +111,11 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
+      filterEmpty: function() {
+        if (!this.schemaLoaded || !String(this.filter || '').trim()) return false;
+        return !this.blocks.some(function(g) { return this.groupVisible(g); }, this);
+      },
+
       destroy: function() {
         if (this._onBeforeUnload) window.removeEventListener('beforeunload', this._onBeforeUnload);
       },

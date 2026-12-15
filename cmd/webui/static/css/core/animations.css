@@ -133,7 +133,7 @@
   /* revealUp 家族默认即可见，关动画即可；page-header 的 fadeIn 基线是 opacity:0，必须同时把可见性钉回来 */
   .card, .stat-card, .dir-sidebar, .tag-content-panel, .stage-panel, .tag-panel { animation: none; }
   .page-header { opacity: 1; animation: none; }
-  .toast, .toast-leaving { animation: none; }
+  .toast, .toast-leaving, .tree-dot-pulse { animation: none; }
   .stage-media { opacity: 1; }
   .toast-progress { display: none; }
   .skel-bar::after { display: none; }

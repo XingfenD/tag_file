@@ -43,6 +43,7 @@ document.addEventListener('alpine:init', function() {
     var nodes = [];
     var lazyHtml = {};
     var scrollRestored = false;
+    var loadSeq = createSeq();
 
     function hostEl(ctx) {
       return rootEl || (ctx && ctx.$el) || null;
@@ -69,11 +70,13 @@ document.addEventListener('alpine:init', function() {
 
       load: async function(opts) {
         var silent = !!(opts && opts.silent);
+        var seq = loadSeq.next();
         if (!silent) this.loading = true;
         var data = await API.get('/api/files');
         if (API.mediaExtsReady) await API.mediaExtsReady;
+        if (!loadSeq.isCurrent(seq)) return;
         if (data.net || !data.ok) {
-          if (silent && nodes.length > 0) return;
+          if (silent && nodes.length > 0) { this.loading = false; return; }
           nodes = [];
           this.error = data.net ? '加载失败' : (data.msg || '加载失败');
         } else {
@@ -117,6 +120,19 @@ document.addEventListener('alpine:init', function() {
 
       currentFilter: function() {
         return cfg.filter ? cfg.filter() : 'all';
+      },
+
+      filterEmpty: function() {
+        this.renderToken;
+        var filter = this.currentFilter();
+        if (filter === 'all' || nodes.length === 0) return false;
+        function hasMatch(list) {
+          return (list || []).some(function(n) {
+            if (n.is_dir) return hasMatch(n.children);
+            return treeNodeMatches(n, filter);
+          });
+        }
+        return !hasMatch(nodes);
       },
 
       treeHtml: function() {
@@ -325,7 +341,7 @@ document.addEventListener('alpine:init', function() {
           if (el.dataset.toggleWired === '1') return;
           el.dataset.toggleWired = '1';
           el.addEventListener('toggle', function() {
-            try { sessionStorage.setItem(key, el.open ? '1' : '0'); } catch (e) {}
+            writeStored(sessionStorage, key, el.open ? '1' : '0');
             self.syncBand(container);
             if (allowLazy && el.open && !self.expandedDirs.has(dirPath) && !lazyHtml[dirPath]) {
               self.expandDir(el, dirPath);
@@ -346,7 +362,7 @@ document.addEventListener('alpine:init', function() {
         host.dataset.scrollMemBound = '1';
         var key = cfg.scrollKey;
         host.addEventListener('scroll', function() {
-          try { sessionStorage.setItem(key, String(Math.round(host.scrollTop || 0))); } catch (e) {}
+          writeStored(sessionStorage, key, String(Math.round(host.scrollTop || 0)));
         }, { passive: true });
       },
 

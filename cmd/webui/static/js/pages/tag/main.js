@@ -172,7 +172,8 @@ document.addEventListener('alpine:init', function() {
         var actions = {
           'toggle-collapse': function(el, e) { e.preventDefault(); self.toggleCollapse(el.getAttribute('data-tag-id')); },
           'remove-value': function(el, e) { e.preventDefault(); self.removeTagValue(el.closest('.tag-tree-node').getAttribute('data-tag-id'), el.getAttribute('data-value')); },
-          'edit': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.editTreeTag(n.id, n.name); },
+          'add-value': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.addTagValueModal(n.id, n.name); },
+          'edit': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.editTag(n); },
           'add-child': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.quickAddChild(n.name, n.cid); },
           'delete': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.deleteTag(n.id, n.name); }
         };
@@ -240,7 +241,9 @@ document.addEventListener('alpine:init', function() {
         return {
           id: parseInt(node.getAttribute('data-tag-id')),
           name: node.getAttribute('data-tag-name'),
-          cid: parseInt(node.getAttribute('data-tag-cid'))
+          cid: parseInt(node.getAttribute('data-tag-cid')),
+          path: node.getAttribute('data-tag-path') || '',
+          desc: node.getAttribute('data-tag-desc') || ''
         };
       },
 
@@ -375,6 +378,11 @@ document.addEventListener('alpine:init', function() {
       doSearch: function() {
         this.query = (this.queryInput || '').trim();
         this.page = 1;
+        if (this.query && this.view !== 'flat' && !this._preSearchView) this._preSearchView = this.view;
+        if (!this.query && this._preSearchView) {
+          this.view = this._preSearchView;
+          this._preSearchView = '';
+        }
         this.refresh();
       },
 
@@ -383,6 +391,10 @@ document.addEventListener('alpine:init', function() {
         this.query = '';
         this.queryInput = '';
         this.page = 1;
+        if (this._preSearchView) {
+          this.view = this._preSearchView;
+          this._preSearchView = '';
+        }
         this.refresh();
       },
 
@@ -391,6 +403,10 @@ document.addEventListener('alpine:init', function() {
         this.query = '';
         this.queryInput = '';
         this.page = 1;
+        if (this._preSearchView) {
+          this.view = this._preSearchView;
+          this._preSearchView = '';
+        }
         this.refresh();
       },
 
@@ -411,12 +427,14 @@ document.addEventListener('alpine:init', function() {
             return '<span class="tag tag-clickable" data-value="' + escHtml(v.value) + '" data-action="remove-value" title="点击删除">' +
               escHtml(v.value) + ' <span class="tag-remove">' + iconHtml('close') + '</span></span>';
           }).join('');
+          var addValue = '<a href="#" class="btn btn-ghost btn-xs" data-action="add-value" title="添加预设值" aria-label="添加预设值">' + iconHtml('plus') + '</a>';
           var children = '';
           if (hasChildren) {
             children = '<ul class="tree-children">' + n.children.map(nodeHtml).join('') + '</ul>';
           }
           var toggle = hasChildren ? toggleHtml(t.id) : '<span class="tree-toggle-spacer"></span>';
-          return '<li class="tag-tree-node" data-tag-id="' + t.id + '" data-tag-name="' + escHtml(t.name) + '" data-tag-cid="' + t.cid + '">' +
+          return '<li class="tag-tree-node" data-tag-id="' + t.id + '" data-tag-name="' + escHtml(t.name) + '" data-tag-cid="' + t.cid + '"' +
+            ' data-tag-path="' + escHtml(t.path || '') + '" data-tag-desc="' + escHtml(t.desc || '') + '">' +
             '<div class="row tag-tree-row-main">' +
             toggle +
             '<span class="drag-handle" title="拖拽排序">' + iconHtml('grip') + '</span>' +
@@ -424,7 +442,7 @@ document.addEventListener('alpine:init', function() {
             '<span class="tag-tree-name">' + escHtml(t.name) + '</span>' +
             '<span class="text-muted tag-tree-cat">(' + escHtml(self.catName(t.cid)) + ')</span>' +
             '<span class="text-muted tag-tree-id">#' + t.id + '</span>' +
-            '<span class="tag-tree-values">' + chips + '</span>' +
+            '<span class="tag-tree-values">' + chips + addValue + '</span>' +
             '<span class="tree-actions">' +
             '<a href="#" data-action="edit" class="btn btn-default btn-xs glass">编辑</a>' +
             '<a href="#" data-action="add-child" class="btn btn-primary btn-xs">+</a>' +
@@ -690,22 +708,6 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      editTreeTag: function(tagID, tagName) {
-        var self = this;
-        Modal.show({
-          title: '编辑标签',
-          fields: [
-            { label: '标签名', name: 'tag_name', value: tagName, required: true }
-          ],
-          onSave: async function(values) {
-            var newName = values.tag_name.trim();
-            var resp = await API.put('/api/tags/' + tagID, { tag_name: newName });
-            if (!reportResult(resp, '标签已更新', '更新失败')) return false;
-            self.refresh();
-          }
-        });
-      },
-
       quickAddChild: function(parentName, categoryID) {
         var self = this;
         Modal.show({
@@ -728,7 +730,7 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      editFlatTag: function(item) {
+      editTag: function(item) {
         var self = this;
         var tagsForAutocomplete = [];
         if (!item.cid) {

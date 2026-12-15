@@ -245,17 +245,49 @@ function pathFromLocation(prefix) {
 }
 
 /* HTML 拼接处调用方自行 escHtml（转义需求随站点不同），这里只保证前缀与编码单源。 */
-function fileDetailHref(path) {
-  return '/files/detail/' + encodePath(path);
+function fileDetailHref(path, from) {
+  var href = '/files/detail/' + encodePath(path);
+  return from ? href + '?from=' + encodeURIComponent(from) : href;
 }
 
-function readStoredJSON(storage, key, fallback) {
+/* 存储读写：隐私模式或被禁用时会抛 SecurityError，统一吞掉。 */
+function readStored(storage, key, fallback) {
   try {
-    var raw = JSON.parse(storage.getItem(key));
+    var raw = storage.getItem(key);
     return raw === null || raw === undefined ? fallback : raw;
   } catch (e) {
     return fallback;
   }
+}
+
+function writeStored(storage, key, value) {
+  try { storage.setItem(key, value); } catch (e) {}
+}
+
+function removeStored(storage, key) {
+  try { storage.removeItem(key); } catch (e) {}
+}
+
+function readStoredJSON(storage, key, fallback) {
+  var raw = readStored(storage, key, null);
+  if (raw === null) return fallback;
+  try {
+    var parsed = JSON.parse(raw);
+    return parsed === null || parsed === undefined ? fallback : parsed;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+/* 请求序号守卫：next() 领新号，current() 取当前号，isCurrent() 判是否仍最新。 */
+function createSeq() {
+  var seq = 0;
+  return {
+    next: function() { seq += 1; return seq; },
+    current: function() { return seq; },
+    isCurrent: function(token) { return token === seq; },
+    bump: function() { seq += 1; }
+  };
 }
 
 /* 排序持久化键 schema 的读取侧单源，键拼接式与 core sortControls 组件共用。 */
@@ -263,5 +295,18 @@ function readSortState(prefix, defaults) {
   return {
     field: sessionStorage.getItem(prefix + '_sort_field') || defaults.field,
     order: sessionStorage.getItem(prefix + '_sort_order') || defaults.order
+  };
+}
+
+/* 排序状态宿主 mixin：读初值并承接 sortControls 的 onChange 镜像。 */
+function createSortState(prefix, defaults) {
+  var st = readSortState(prefix, defaults);
+  return {
+    sortField: st.field,
+    sortOrder: st.order,
+    applySort: function(field, order) {
+      this.sortField = field;
+      this.sortOrder = order;
+    }
   };
 }

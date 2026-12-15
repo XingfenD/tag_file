@@ -1,7 +1,7 @@
 {{define "styles"}}<link rel="stylesheet" href="/static/css/pages/workbench.css">{{end}}
 {{define "content"}}
 <div class="detail-layout split-layout workbench-layout" x-data="fileDetailPage()" @keydown.window="onKeydown($event)">
-    <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title"><a href="/files">{{template "icon" (dict "Name" "arrow-left")}} 返回文件列表</a></h2></div>
+    <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title"><a :href="backHref()">{{template "icon" (dict "Name" "arrow-left")}} <span x-text="backLabel()"></span></a></h2></div>
     <aside class="panel dir-sidebar scroll">
         <div class="dir-header">
             {{template "sortControlsField" (dict "IdRoot" "sort" "Prefix" "tagfile_detail")}}

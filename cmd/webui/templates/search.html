@@ -76,7 +76,7 @@
             <div class="result-item" :class="{'surface-card': resultView === 'grid'}">
                 <div class="result-head">
                     <span x-html="fileThumbHtml(item.file.id, item.file.type || item.file.name, 'file-thumb-sm file-thumb-preview')"></span>
-                    <a class="file-name" :href="'/files/detail/' + encodePath(item.file.path)" x-text="item.file.name"></a>
+                    <a class="file-name" :href="fileDetailHref(item.file.path, 'search')" x-text="item.file.name"></a>
                 </div>
                 <div class="file-meta"
                      x-text="item.file.path + ' · ' + formatSize(item.file.size) + ' · ' + (item.file.type || '未知')"></div>

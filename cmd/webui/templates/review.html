@@ -65,7 +65,7 @@
                             <template x-if="t.file_path">
                                 <span class="file-cell">
                                     <span x-html="fileThumbHtml(t.file_id, t.file_name || t.file_path, 'file-thumb-sm file-thumb-preview')"></span>
-                                    <a :href="fileDetailHref(t.file_path)" :title="t.file_path" x-text="t.file_name || t.file_path"></a>
+                                    <a :href="fileDetailHref(t.file_path, 'review')" :title="t.file_path" x-text="t.file_name || t.file_path"></a>
                                 </span>
                             </template>
                             <template x-if="!t.file_path">
@@ -96,7 +96,7 @@
                             <template x-if="t.status === 'failed' || t.status === 'running'">
                                 <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="retryTask(t.task_id)">重试</button>
                             </template>
-                            <button type="button" class="btn btn--fixed btn--sm btn-danger" @click="deleteTask(t)">删除</button>
+                            <button type="button" class="btn btn--fixed btn--sm btn--soft-danger glass" @click="deleteTask(t)">删除</button>
                         </td>
                     </tr>
                 </template>
@@ -146,7 +146,7 @@
                     <template x-if="g.file_path">
                         <span class="file-cell">
                             <span x-html="fileThumbHtml(g.file_id, g.file_path, 'file-thumb-sm file-thumb-preview')"></span>
-                            <a class="sug-file-path" :href="fileDetailHref(g.file_path)" :title="g.file_path" x-text="g.file_path"></a>
+                            <a class="sug-file-path" :href="fileDetailHref(g.file_path, 'review')" :title="g.file_path" x-text="g.file_path"></a>
                         </span>
                     </template>
                     <template x-if="!g.file_path">

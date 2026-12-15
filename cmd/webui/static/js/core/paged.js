@@ -36,7 +36,7 @@ function clampToLastPage(pagination, page) {
 /* 分页加载单源。spec 键：{url|fetch, pageKey, itemsKey, dataKey, pagKey, loadingKey, errMsg, warnMsg,
    after, clamp, stampKey, stampOf, errKey, netErrMsg}；silent 轮询不翻 loading、不弹 toast。越界时对齐到服务端
    已夹回的末页；stampKey+stampOf 是指纹去重：指纹没变就跳过赋值——相同字符串重复赋给 x-html 也会重建 DOM。 */
-async function pagedLoad(self, spec, silent, seqRef) {
+async function pagedLoad(self, spec, silent, seqGuard) {
   var pageKey = spec.pageKey || 'page';
   var itemsKey = spec.itemsKey || 'items';
   var dataKey = spec.dataKey || 'items';
@@ -45,9 +45,8 @@ async function pagedLoad(self, spec, silent, seqRef) {
   var errMsg = spec.errMsg || '加载失败';
   var fetch = spec.fetch || function(s) { return API.get(spec.url + '?page=' + s[pageKey]); };
 
-  var seq = seqRef.v + 1;
-  seqRef.v = seq;
-  function stale() { return seqRef.v !== seq; }
+  var seq = seqGuard.next();
+  function stale() { return !seqGuard.isCurrent(seq); }
   if (!silent) self[loadingKey] = true;
   try {
     var d = await fetch(self);
@@ -89,10 +88,10 @@ async function pagedLoad(self, spec, silent, seqRef) {
 }
 
 function createListLoader(spec) {
-  var seqRef = { v: 0 };
+  var seqGuard = createSeq();
   return {
     spec: spec,
-    load: function(self, silent) { return pagedLoad(self, spec, silent, seqRef); }
+    load: function(self, silent) { return pagedLoad(self, spec, silent, seqGuard); }
   };
 }
 

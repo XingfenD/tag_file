@@ -37,14 +37,16 @@ document.addEventListener('alpine:init', function() {
 
   Alpine.data('fileDetailPage', function() {
     var isRecommend = window.location.pathname === '/files/recommend';
+    var reqSeq = createSeq();
+    var contentSeq = createSeq();
+    var valueSeq = createSeq();
     var page = {
       filePath: '',
+      from: '',
       detail: null,
       detailStamp: '',
       currentGroupID: 0,
       currentPage: 1,
-      sortField: 'name',
-      sortOrder: 'asc',
       allTags: [],
       loading: true,
       switching: false,
@@ -101,10 +103,7 @@ document.addEventListener('alpine:init', function() {
         } else {
           this.filePath = pathFromLocation('/files/detail/');
         }
-
-        var st = readSortState('tagfile_detail', { field: 'name', order: 'asc' });
-        this.sortField = st.field;
-        this.sortOrder = st.order;
+        this.from = this.readOrigin();
 
         this._onPopState = () => this.onPopState();
         window.addEventListener('popstate', this._onPopState);
@@ -150,16 +149,34 @@ document.addEventListener('alpine:init', function() {
         this.filePath = newPath;
         this.currentGroupID = 0;
         this.currentPage = 1;
-        this._reqSeq = (this._reqSeq || 0) + 1;
+        reqSeq.bump();
         /* 换文件时作废在途的标签区刷新，并清掉它的忙碌态。 */
-        this._contentSeq = (this._contentSeq || 0) + 1;
+        contentSeq.bump();
         this.tagsLoading = false;
         this.error = '';
         this.resetDraftState();
         this.revealSidebar();
         if (this.detail) this.switching = true;
         else this.loading = true;
-        this.load();
+        return this.load();
+      },
+
+      readOrigin: function() {
+        var search = (window.location && window.location.search) || '';
+        var from = new URLSearchParams(search).get('from');
+        return from === 'search' || from === 'review' ? from : '';
+      },
+
+      backHref: function() {
+        if (this.from === 'search') return '/search';
+        if (this.from === 'review') return '/review';
+        return '/files';
+      },
+
+      backLabel: function() {
+        if (this.from === 'search') return '返回标签搜索';
+        if (this.from === 'review') return '返回 AI 打标';
+        return '返回文件列表';
       },
 
       onPopState: function() {
@@ -167,11 +184,12 @@ document.addEventListener('alpine:init', function() {
           if (this.recommend) this.nextFile();
           return;
         }
+        this.from = this.readOrigin();
         this.beginSwitch(pathFromLocation('/files/detail/'));
       },
 
       navigateToFile: function(newPath) {
-        history.pushState({ filePath: newPath }, '', '/files/detail/' + encodePath(newPath));
+        history.pushState({ filePath: newPath, from: this.from }, '', fileDetailHref(newPath, this.from));
         this.beginSwitch(newPath);
       },
 
@@ -202,25 +220,20 @@ document.addEventListener('alpine:init', function() {
         t.refreshFileRow({path: f.path, tag_cnt: f.tag_cnt, tag_done: f.tag_done, ai_status: f.ai_status});
       },
 
-      applySort: function(field, order) {
-        this.sortField = field;
-        this.sortOrder = order;
-      },
-
       // seq/path 快照挡住迟到的旧文件响应；contentSeq 挡住迟到的标签区刷新。
       fetchDetail: async function(opts) {
         var silent = !!(opts && opts.silent);
-        var contentSeq = opts && opts.contentSeq;
-        var seq = this._reqSeq;
+        var contentToken = opts && opts.contentSeq;
+        var seq = reqSeq.current();
         var path = this.filePath;
         var data = await API.fileDetail(this.filePath, {
           groupId: this.currentGroupID || 0,
           page: this.currentPage || 1
         });
-        if (seq !== this._reqSeq || path !== this.filePath) return { stale: true };
+        if (!reqSeq.isCurrent(seq) || path !== this.filePath) return { stale: true };
         if (!data.ok) return { err: (data.net ? '加载失败' : data.msg) || '文件不存在' };
         if (!data.detail) return { err: '' };
-        if (contentSeq != null && contentSeq !== this._contentSeq) return { stale: true };
+        if (contentToken != null && !contentSeq.isCurrent(contentToken)) return { stale: true };
         var d = data.detail;
         if (silent && detailStamp(d) === this.detailStamp) return { unchanged: true };
         var last = clampToLastPage(d.pagination, this.currentPage);
@@ -267,9 +280,9 @@ document.addEventListener('alpine:init', function() {
       },
 
       load: async function() {
-        var seq = this._reqSeq;
+        var seq = reqSeq.current();
         var r = await this.fetchDetail();
-        if (seq === this._reqSeq) {
+        if (reqSeq.isCurrent(seq)) {
           this.loading = false;
           this.switching = false;
         }
@@ -279,11 +292,10 @@ document.addEventListener('alpine:init', function() {
       },
 
       reloadGroupsAndTags: async function() {
-        var seq = (this._contentSeq || 0) + 1;
-        this._contentSeq = seq;
+        var seq = contentSeq.next();
         this.tagsLoading = true;
         var r = await this.fetchDetail({ contentSeq: seq });
-        if (seq !== this._contentSeq) return;
+        if (!contentSeq.isCurrent(seq)) return;
         this.tagsLoading = false;
         if (r.stale) return;
         if (r.detail === undefined) { showToast(r.err || '标签加载失败', 'error'); return; }
@@ -317,7 +329,7 @@ document.addEventListener('alpine:init', function() {
         f.name = newName;
         this.detailStamp = detailStamp(this.detail);
         if (typeof history !== 'undefined' && history.replaceState) {
-          history.replaceState({ filePath: newPath }, '', fileDetailHref(newPath));
+          history.replaceState({ filePath: newPath, from: this.from }, '', fileDetailHref(newPath, this.from));
         }
         var t = this.treeApi();
         if (t && t.load) await t.load({ silent: true });
@@ -462,14 +474,9 @@ document.addEventListener('alpine:init', function() {
       },
 
       readRecentTags: function() {
-        try {
-          var raw = localStorage.getItem('tagfile_recent_tags');
-          var list = JSON.parse(raw || '[]');
-          if (!Array.isArray(list)) return [];
-          return list.filter(function(t) { return t && t.id; }).slice(0, 8);
-        } catch (e) {
-          return [];
-        }
+        var list = readStoredJSON(localStorage, 'tagfile_recent_tags', []);
+        if (!Array.isArray(list)) return [];
+        return list.filter(function(t) { return t && t.id; }).slice(0, 8);
       },
 
       loadRecentTags: function() {
@@ -482,9 +489,7 @@ document.addEventListener('alpine:init', function() {
         var list = (this.recentTags || []).filter(function(t) { return Number(t.id) !== id; });
         list.unshift({ id: id, name: tag.name || '' });
         this.recentTags = list.slice(0, 8);
-        try {
-          localStorage.setItem('tagfile_recent_tags', JSON.stringify(this.recentTags));
-        } catch (e) {}
+        writeStored(localStorage, 'tagfile_recent_tags', JSON.stringify(this.recentTags));
       },
 
       quickAddRecent: async function(tag) {
@@ -501,12 +506,11 @@ document.addEventListener('alpine:init', function() {
       },
 
       loadTagValueChoices: async function(tagID) {
-        var seq = (this._valueSeq || 0) + 1;
-        this._valueSeq = seq;
+        var seq = valueSeq.next();
         this.addTagValue = '';
         if (!tagID) { this.tagValueChoices = []; return; }
         var data = await API.get('/api/tags/values?tag_id=' + tagID);
-        if (seq !== this._valueSeq) return;
+        if (!valueSeq.isCurrent(seq)) return;
         if (!data.ok) { reportFailure(data, '标签预设值加载失败'); this.tagValueChoices = []; return; }
         this.tagValueChoices = data.values || [];
       },
@@ -567,6 +571,7 @@ document.addEventListener('alpine:init', function() {
         });
       }
     };
+    Object.assign(page, createSortState('tagfile_detail', { field: 'name', order: 'asc' }));
     if (isRecommend) {
       Object.defineProperties(page, Object.getOwnPropertyDescriptors(buildRecommendMixin()));
     }
