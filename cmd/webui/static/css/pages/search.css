@@ -11,7 +11,6 @@
     outline: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
     outline-offset: 2px;
   }
-  .qb-invalid-hint { color: var(--danger-dim); font-size: var(--text-xs); white-space: nowrap; }
   .qb-type, .qb-op { width: 90px; }
   .qb-val-area { display: flex; gap: var(--space-1); align-items: center; }
 

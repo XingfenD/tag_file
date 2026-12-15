@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.56] - 2026-12-15
+
+### Changed / 变更
+
+- Search page starts with an empty condition group, and incomplete rows are only highlighted without inline or toast warning copy.
+- 搜索页默认不预置条件行，不完整条件行仅保留标红，不再显示文字或 toast 提示。
+
 ## [6.16.55] - 2026-12-15
 
 ### Changed / 变更

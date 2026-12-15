@@ -37,7 +37,6 @@
             <input class="qb-val-date" type="date" x-model="row.value">
         </template>
     </div>
-    <span class="qb-invalid-hint" x-show="rowIncomplete(row)">不完整，搜索时忽略</span>
     <button class="btn btn-xs btn-ghost" @click="removeRow(row)" aria-label="删除条件">{{template "icon" (dict "Name" "close")}}</button>
 </div>
 {{end}}
