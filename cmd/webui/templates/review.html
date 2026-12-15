@@ -112,7 +112,14 @@
 
 <div class="card" id="ai-sug-card" data-section>
     <div class="card-header">
-        <h3 class="card-title">待审建议</h3>
+        <div class="card-title-group">
+            <h3 class="card-title">待审建议</h3>
+            <span class="card-counts" role="group" x-show="!sugLoading && suggestions.length > 0"
+                  :aria-label="'本页 ' + visibleGroups().length + ' 个文件，' + suggestions.length + ' 条建议'">
+                <span class="count" aria-hidden="true">{{template "icon" (dict "Name" "folder")}}<span x-text="visibleGroups().length"></span></span>
+                <span class="count" aria-hidden="true">{{template "icon" (dict "Name" "tag")}}<span x-text="suggestions.length"></span></span>
+            </span>
+        </div>
         <div class="toolbar">
             <div class="segmented" id="ai-sug-filter">
                 <button type="button" :class="{active: sugFilter === 'all'}" @click="setSugFilter('all')">全部</button>
@@ -120,8 +127,10 @@
                 <button type="button" :class="{active: sugFilter === 'new'}" @click="setSugFilter('new')">仅新词</button>
             </div>
             <label class="checkbox-label"><input type="checkbox" id="ai-select-all" :checked="allSelected()" @change="toggleAll($el.checked)"> 全选</label>
-            <span class="text-muted fs-xs" x-text="'本页 ' + visibleGroups().length + ' 个文件、' + suggestions.length + ' 条建议，已选 ' + selected.length + ' 条'"></span>
-            <button type="button" class="btn btn--fixed btn--sm btn-primary" id="ai-approve-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('approve')">批量通过</button>
+            <button type="button" class="btn btn--fixed btn--sm btn-primary" id="ai-approve-btn"
+                    :disabled="busy || selected.length === 0"
+                    :aria-label="'批量通过 ' + selected.length + ' 条'"
+                    @click="reviewBatch('approve')">批量通过<span class="count" aria-hidden="true" x-show="selected.length > 0" x-text="selected.length"></span></button>
             <button type="button" class="btn btn--fixed btn--sm btn-danger" id="ai-reject-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('reject')">批量拒绝</button>
         </div>
     </div>

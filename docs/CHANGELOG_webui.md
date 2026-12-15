@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.45] - 2026-12-15
+
+### Changed / 变更
+
+- Unified the file, review and tag page toolbars on `.card-header` + `.toolbar`; selection counts render as `.count` pills inside the action button and the review page totals sit beside the card title.
+- 文件、审核与标签三页工具条统一为 `.card-header` + `.toolbar`；选中数改为动作按钮内的 `.count` 胶囊，审核页的本页规模计数移到卡片标题旁。
+
 ## [6.16.44] - 2026-12-14
 
 ### Changed / 变更

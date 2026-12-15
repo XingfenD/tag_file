@@ -1,7 +1,6 @@
 /* ═══════════════════════════════════════════
    TagFile — Primitives（跨组件共享配方单源）
-   层序 base < primitives < layout < components < utilities（variables.css:6）。
-   只放被抄过 N 遍的配方；组件文件留差异，组件层永远压得过本层。
+   层序 base < primitives < layout < components < utilities
    ═══════════════════════════════════════════ */
 
 @layer primitives {
@@ -55,6 +54,14 @@
   .badge--sm { height: 15px; min-width: 0; padding: 0 var(--space-1); }
   /* 实底徽章不挂霜：多一层 filter 只是多一个层叠上下文 */
   .badge--solid { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+  .count {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 1px var(--space-1); border-radius: var(--radius-pill);
+    background: color-mix(in srgb, currentColor 16%, transparent);
+    font-size: var(--text-2xs); font-weight: 600; line-height: 1.4;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
 
   /* ── 芯片 ── */
   .tag {

@@ -56,20 +56,23 @@
          title="拖动调节分类栏宽度，双击恢复默认"></div>
 
     <div class="panel tag-content-panel split-main">
-        <div class="flex-between mb-md">
-            <div class="segmented" id="view-toggle">
-                <button id="view-tree-btn" :class="{active: view === 'tree'}" @click="switchView('tree')">树形</button>
-                <button id="view-flat-btn" :class="{active: view === 'flat'}" @click="switchView('flat')">平铺</button>
+        <div class="card-header">
+            <h3 class="card-title">标签列表</h3>
+            <div class="toolbar">
+                <div class="segmented" id="view-toggle">
+                    <button id="view-tree-btn" :class="{active: view === 'tree'}" @click="switchView('tree')">树形</button>
+                    <button id="view-flat-btn" :class="{active: view === 'flat'}" @click="switchView('flat')">平铺</button>
+                </div>
+                <div class="segmented" x-show="view === 'tree'">
+                    <button @click="collapseAll()">全部折叠</button>
+                    <button @click="expandAll()">全部展开</button>
+                </div>
+                <form id="tag-search-form" class="toolbar-form" @submit.prevent="doSearch()">
+                    <input name="q" x-model="queryInput" placeholder="搜索标签..." class="input-w-md">
+                    <button type="submit" class="btn btn-default glass">搜索</button>
+                    <button type="button" id="clear-search-btn" class="btn btn-ghost" x-show="query" @click.prevent="clearSearch()">清除</button>
+                </form>
             </div>
-            <div class="segmented" x-show="view === 'tree'">
-                <button @click="collapseAll()">全部折叠</button>
-                <button @click="expandAll()">全部展开</button>
-            </div>
-            <form id="tag-search-form" class="form-row align-end" @submit.prevent="doSearch()">
-                <input name="q" x-model="queryInput" placeholder="搜索标签..." class="input-w-md">
-                <button type="submit" class="btn btn-default glass">搜索</button>
-                <button type="button" id="clear-search-btn" class="btn btn-ghost" x-show="query" @click.prevent="clearSearch()">清除</button>
-            </form>
         </div>
 
         <!-- Drop zones (fixed above the scrolling list) -->
