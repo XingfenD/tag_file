@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.47] - 2026-12-15
+
+### Fixed / 修复
+
+- Dragging a tag now updates its parent and paths locally without reloading or rebuilding the whole tag tree; the fallback layer mounts on `body` with a floating shadow while the original slot keeps a faded ghost, and the cancel drop zone is removed.
+- 拖拽标签后改为本地更新父级与路径，不再整份重载和重建标签树；拖拽副本挂到 `body` 并带悬浮阴影，原位置保留淡化占位虚影，同时移除“拖到这里取消移动”落区。
+
 ## [6.16.46] - 2026-12-15
 
 ### Fixed / 修复

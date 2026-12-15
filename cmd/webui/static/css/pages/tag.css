@@ -74,25 +74,27 @@
   /* drag and drop */
   .sortable-drag {
     list-style: none;
-    overflow: hidden;
-    opacity: 0.6;
+    overflow: visible;
     pointer-events: none;
   }
-  .sortable-ghost {
-    height: 0;
-    overflow: hidden;
-    margin: 0;
-    padding: 0;
-  }
-
   .sortable-drag .tag-tree-row-main {
-    background: var(--accent-bg);
+    background: var(--glass-bg-strong);
     border: 1px dashed var(--accent);
     border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-pop), 0 1px 0 color-mix(in srgb, var(--accent) 22%, transparent);
   }
   .sortable-drag .tree-children,
   .sortable-drag .tree-actions,
   .sortable-drag .tag-tree-values { display: none; }
+
+  .sortable-ghost {
+    opacity: 0.28;
+  }
+  .sortable-ghost > .tag-tree-row-main {
+    background: var(--accent-bg);
+    border: 1px dashed var(--accent);
+    border-radius: var(--radius-sm);
+  }
 
   .tag-tree-node.drag-target > .tag-tree-row-main {
     border: 1px dashed var(--accent);

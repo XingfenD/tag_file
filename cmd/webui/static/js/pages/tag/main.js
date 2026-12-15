@@ -4,6 +4,37 @@
    ═══════════════════════════════════════════ */
 
 document.addEventListener('alpine:init', function() {
+  function findTreeEntry(list, tagID, parent) {
+    for (var i = 0; i < (list || []).length; i++) {
+      var node = list[i];
+      if (Number(node.tag.id) === Number(tagID)) {
+        return { list: list, index: i, node: node, parent: parent || null };
+      }
+      if (node.children && node.children.length) {
+        var hit = findTreeEntry(node.children, tagID, node);
+        if (hit) return hit;
+      }
+    }
+    return null;
+  }
+
+  function setTreePaths(node, path) {
+    node.tag.path = path;
+    (node.children || []).forEach(function(child) {
+      setTreePaths(child, path + ' / ' + child.tag.name);
+    });
+  }
+
+  function compareTreePath(a, b) {
+    var pa = String(a.tag.path || a.tag.name || '');
+    var pb = String(b.tag.path || b.tag.name || '');
+    return pa < pb ? -1 : (pa > pb ? 1 : 0);
+  }
+
+  function toggleHtml(tagID) {
+    return '<span class="tree-toggle" data-action="toggle-collapse" data-tag-id="' + tagID + '">' + iconHtml('chevron-right') + '</span>';
+  }
+
   Alpine.data('tagPage', function() {
     return {
       view: 'tree',
@@ -384,12 +415,7 @@ document.addEventListener('alpine:init', function() {
           if (hasChildren) {
             children = '<ul class="tree-children">' + n.children.map(nodeHtml).join('') + '</ul>';
           }
-          var toggle = '';
-          if (hasChildren) {
-            toggle = '<span class="tree-toggle" data-action="toggle-collapse" data-tag-id="' + t.id + '">' + iconHtml('chevron-right') + '</span>';
-          } else {
-            toggle = '<span class="tree-toggle-spacer"></span>';
-          }
+          var toggle = hasChildren ? toggleHtml(t.id) : '<span class="tree-toggle-spacer"></span>';
           return '<li class="tag-tree-node" data-tag-id="' + t.id + '" data-tag-name="' + escHtml(t.name) + '" data-tag-cid="' + t.cid + '">' +
             '<div class="row tag-tree-row-main">' +
             toggle +
@@ -454,7 +480,8 @@ document.addEventListener('alpine:init', function() {
             forceFallback: true,
             onStart: function(evt) { self.onDragStart(evt); },
             onMove: function() { return false; },
-            onEnd: function(evt) { self.onDragEnd(evt); }
+            onEnd: function(evt) { self.onDragEnd(evt); },
+            fallbackOnBody: true
           });
           self._sortables.push(ul._sortable);
         });
@@ -507,6 +534,7 @@ document.addEventListener('alpine:init', function() {
         var srcName = srcNode.getAttribute('data-tag-name');
 
         var parentName = null;
+        var parentID = 0;
         if (this._dragTarget) {
           if (this._dragTarget.type === 'zone') {
             if (this._dragTarget.el.id === 'drag-root-zone') {
@@ -516,16 +544,17 @@ document.addEventListener('alpine:init', function() {
             var node = this._dragTarget.el;
             if (node && node !== srcNode && !srcNode.contains(node)) {
               parentName = node.getAttribute('data-tag-name');
+              parentID = parseInt(node.getAttribute('data-tag-id'), 10) || 0;
             }
           }
         }
         this._dragTarget = null;
 
         if (parentName === null) { showToast('已取消移动', 'info'); return; }
-        this.doDragMove(srcID, srcName, parentName);
+        this.doDragMove(srcID, srcName, parentName, parentID);
       },
 
-      doDragMove: async function(tagID, tagName, parentName) {
+      doDragMove: async function(tagID, tagName, parentName, parentID) {
         var self = this;
         await withBusy(this, 'dragMoving', async function() {
           var resp = await API.put('/api/tags/' + tagID, {
@@ -535,9 +564,97 @@ document.addEventListener('alpine:init', function() {
           if (reportResult(resp, parentName
               ? '标签已移动到 «' + parentName + '» 下'
               : '标签已移动到顶级', '移动失败')) {
-            self.refresh();
+            if (!self.applyLocalMove(tagID, parentName, parentID)) await self.refresh(true);
           }
         });
+      },
+
+      applyLocalMove: function(tagID, parentName, parentID) {
+        if (parentName == null) return false;
+        var tree = this.tree;
+        if (typeof Alpine !== 'undefined' && Alpine.raw) tree = Alpine.raw(tree);
+        var raw = Array.isArray(tree) ? tree : [];
+        var entry = findTreeEntry(raw, tagID, null);
+        if (!entry) return false;
+        var targetParent = null;
+        var targetList = raw;
+        if (parentName !== '') {
+          if (!parentID) return false;
+          var target = findTreeEntry(raw, parentID, null);
+          if (!target) return false;
+          if (target.node === entry.node) return false;
+          if (findTreeEntry(entry.node.children || [], target.node.tag.id, null)) return false;
+          targetParent = target.node;
+        }
+        if (entry.parent === targetParent) return true;
+        if (targetParent) {
+          if (!targetParent.children) targetParent.children = [];
+          targetList = targetParent.children;
+        }
+        entry.list.splice(entry.index, 1);
+        if (entry.parent && entry.list.length === 0) delete entry.parent.children;
+        var parentPath = targetParent ? String(targetParent.tag.path || targetParent.tag.name) : '';
+        setTreePaths(entry.node, parentPath ? parentPath + ' / ' + entry.node.tag.name : entry.node.tag.name);
+        targetList.push(entry.node);
+        targetList.sort(compareTreePath);
+        this.tagIndex = this._flattenTree();
+        if (!this._moveNodeDom(tagID, targetParent ? targetParent.tag.id : 0, entry.node, targetList)) return false;
+        if (this.$nextTick) this.afterTreeRender();
+        return true;
+      },
+
+      _moveNodeDom: function(tagID, parentID, movedNode, siblings) {
+        if (typeof document === 'undefined') return false;
+        var root = (this.$el && this.$el.querySelector) ? this.$el : document;
+        var srcLi = root.querySelector('.tag-tree-node[data-tag-id="' + tagID + '"]');
+        if (!srcLi || !srcLi.parentNode) return false;
+        var oldList = srcLi.parentNode;
+        var oldParentLi = (oldList.classList && oldList.classList.contains('tree-root')) ? null : oldList.parentNode;
+        var targetListEl;
+        var targetParentLi = null;
+        if (parentID) {
+          targetParentLi = root.querySelector('.tag-tree-node[data-tag-id="' + parentID + '"]');
+          if (!targetParentLi) return false;
+          var childUl = targetParentLi.querySelector(':scope > ul.tree-children');
+          if (!childUl) {
+            childUl = document.createElement('ul');
+            childUl.className = 'tree-children';
+            targetParentLi.appendChild(childUl);
+            var spacer = targetParentLi.querySelector(':scope > .tag-tree-row-main .tree-toggle-spacer');
+            if (spacer && spacer.parentNode) {
+              var holder = document.createElement('span');
+              holder.innerHTML = toggleHtml(parentID);
+              spacer.parentNode.replaceChild(holder.firstElementChild, spacer);
+            }
+          }
+          targetListEl = childUl;
+        } else {
+          targetListEl = root.querySelector('#tag-list-wrap ul.tree-root');
+          if (!targetListEl) return false;
+        }
+        var nextLi = null;
+        var idx = siblings.indexOf(movedNode);
+        if (idx >= 0 && idx + 1 < siblings.length) {
+          var nextId = Number(siblings[idx + 1].tag.id);
+          nextLi = targetListEl.querySelector(':scope > li.tag-tree-node[data-tag-id="' + nextId + '"]');
+        }
+        targetListEl.insertBefore(srcLi, nextLi || null);
+        if (oldParentLi && oldList.children && oldList.children.length === 0) {
+          if (oldList.parentNode === oldParentLi) oldParentLi.removeChild(oldList);
+          var oldToggle = oldParentLi.querySelector(':scope > .tag-tree-row-main .tree-toggle');
+          if (oldToggle && oldToggle.parentNode) {
+            var oldSpacer = document.createElement('span');
+            oldSpacer.className = 'tree-toggle-spacer';
+            oldToggle.parentNode.replaceChild(oldSpacer, oldToggle);
+          }
+          var oldParentID = oldParentLi.getAttribute && oldParentLi.getAttribute('data-tag-id');
+          if (oldParentID && this.collapsed && this.collapsed[oldParentID]) {
+            delete this.collapsed[oldParentID];
+            this.collapsed = Object.assign({}, this.collapsed);
+          }
+          if (oldParentLi.classList && oldParentLi.classList.remove) oldParentLi.classList.remove('collapsed');
+        }
+        return true;
       },
 
       /* ── CRUD ── */

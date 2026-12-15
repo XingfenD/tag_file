@@ -14,7 +14,11 @@ function loadTagPage(extra = {}) {
   return { obj, timers, sandbox };
 }
 
-const node = (id, cid, children) => ({ tag: { id, name: 't' + id, cid, path: 't' + id }, children: children || [] });
+const node = (id, cid, children, name, path) => {
+  const n = { tag: { id, name: name || ('t' + id), cid, path: path || ('t' + id) } };
+  if (children) n.children = children;
+  return n;
+};
 
 // drop-zone 行只在拖拽生命周期内滑出：dragging 状态由 Sortable 回调翻转。
 test('drop zones slide out only while a tag drag is in flight', () => {
@@ -215,4 +219,273 @@ test('removing a category drops the filter and the pending add-form category', a
   assert.equal(obj.catEditor.editing, null);
   assert.equal(obj.categories.length, 1);
   assert.equal(refreshes, 1);
+});
+
+/* ── 拖拽移动：本地树数据与 DOM ── */
+
+class FakeEl {
+  constructor(tag, classes = '', attrs = {}) {
+    this.tagName = tag.toUpperCase();
+    this.className = classes;
+    this.attrs = { ...attrs };
+    this.children = [];
+    this.parentNode = null;
+    this._innerHTML = '';
+    this.classList = {
+      contains: (c) => this.className.split(/\s+/).includes(c),
+      add: (c) => { if (!this.classList.contains(c)) this.className = (this.className + ' ' + c).trim(); },
+      remove: (c) => { this.className = this.className.split(/\s+/).filter((x) => x !== c).join(' '); },
+    };
+  }
+  get innerHTML() { return this._innerHTML; }
+  set innerHTML(html) {
+    this._innerHTML = String(html);
+    const m = /^<span([^>]*)>/.exec(this._innerHTML);
+    if (m) {
+      const cls = /class="([^"]*)"/.exec(m[1]);
+      const child = new FakeEl('span', cls ? cls[1] : '');
+      const re = /([\w-]+)="([^"]*)"/g;
+      let attr;
+      while ((attr = re.exec(m[1])) !== null) child.setAttribute(attr[1], attr[2]);
+      this.children = [child];
+      child.parentNode = this;
+    }
+  }
+  get firstElementChild() { return this.children[0] || null; }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
+  appendChild(child) { return this.insertBefore(child, null); }
+  insertBefore(child, ref) {
+    if (child.parentNode) child.parentNode.removeChild(child);
+    let idx = ref ? this.children.indexOf(ref) : this.children.length;
+    if (idx < 0) idx = this.children.length;
+    this.children.splice(idx, 0, child);
+    child.parentNode = this;
+    return child;
+  }
+  removeChild(child) {
+    const i = this.children.indexOf(child);
+    if (i >= 0) this.children.splice(i, 1);
+    child.parentNode = null;
+    return child;
+  }
+  replaceChild(newChild, oldChild) {
+    this.insertBefore(newChild, oldChild);
+    this.removeChild(oldChild);
+    return oldChild;
+  }
+  querySelector(selector) {
+    return queryFake(this, selector);
+  }
+}
+
+function matchFake(el, simple) {
+  const m = /^([a-zA-Z]*)(?:#([\w-]+))?(?:\.([\w-]+))?(?:\[([\w-]+)="([^"]*)"\])?$/.exec(simple);
+  if (!m) return false;
+  if (m[1] && el.tagName !== m[1].toUpperCase()) return false;
+  if (m[2] && el.getAttribute('id') !== m[2]) return false;
+  if (m[3] && !el.classList.contains(m[3])) return false;
+  if (m[4] && el.getAttribute(m[4]) !== m[5]) return false;
+  return true;
+}
+
+function findFakeDesc(root, simple) {
+  for (const c of root.children) {
+    if (matchFake(c, simple)) return c;
+    const hit = findFakeDesc(c, simple);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function queryFake(root, selector) {
+  const s = selector.trim();
+  if (s.startsWith(':scope > ')) {
+    const parts = s.slice(':scope > '.length).trim().split(/\s+/);
+    for (const c of root.children) {
+      if (!matchFake(c, parts[0])) continue;
+      let cur = c;
+      for (let i = 1; i < parts.length && cur; i++) cur = findFakeDesc(cur, parts[i]);
+      if (cur) return cur;
+    }
+    return null;
+  }
+  const parts = s.split(/\s+/);
+  let cur = root;
+  for (const part of parts) {
+    cur = findFakeDesc(cur, part);
+    if (!cur) return null;
+  }
+  return cur;
+}
+
+function fakeTagDom() {
+  const make = (tag, cls, attrs) => new FakeEl(tag, cls, attrs);
+  const item = (id, name, childrenUl) => {
+    const node = make('li', 'tag-tree-node', { 'data-tag-id': String(id), 'data-tag-name': name });
+    const row = make('div', 'row tag-tree-row-main');
+    const toggle = childrenUl
+      ? make('span', 'tree-toggle', { 'data-action': 'toggle-collapse', 'data-tag-id': String(id) })
+      : make('span', 'tree-toggle-spacer');
+    row.appendChild(toggle);
+    node.appendChild(row);
+    if (childrenUl) node.appendChild(childrenUl);
+    return { node, row, toggle };
+  };
+  const root = make('div');
+  const host = make('div', '', { id: 'tag-list-wrap' });
+  const rootUl = make('ul', 'tree-root');
+  const aUl = make('ul', 'tree-children');
+  const a = item(1, 'A', aUl);
+  const c = item(3, 'C', null);
+  aUl.appendChild(c.node);
+  rootUl.appendChild(a.node);
+  const b = item(2, 'B', null);
+  rootUl.appendChild(b.node);
+  const d = item(7, 'D', null);
+  rootUl.appendChild(d.node);
+  host.appendChild(rootUl);
+  root.appendChild(host);
+  return { root, rootUl, a, b, c, d, createElement: (tag) => make(tag) };
+}
+
+test('drag move re-parents locally and patches only the moved list nodes', async () => {
+  const puts = [];
+  let gets = 0;
+  let refreshes = 0;
+  const dom = fakeTagDom();
+  const { obj } = loadTagPage({
+    API: {
+      put: async (url, body) => { puts.push({ url, body }); return { ok: true, msg: '标签已移动' }; },
+      get: async () => { gets++; return { ok: true }; },
+    },
+    document: { createElement: dom.createElement },
+  });
+  obj.$el = dom.root;
+  obj.categories = [{ id: 1, name: '分类' }];
+  obj.tree = [
+    node(1, 1, [node(3, 1, [node(6, 1, null, 'F', 'A / C / F')], 'C', 'A / C')], 'A', 'A'),
+    node(2, 1, [], 'B', 'B'),
+    node(7, 1, null, 'D', 'D'),
+  ];
+  obj.refresh = () => { refreshes++; return Promise.resolve(); };
+  obj.collapsed = { 1: true };
+  dom.a.node.classList.add('collapsed');
+
+  await obj.doDragMove(3, 'C', 'B', 2);
+
+  assert.equal(puts.length, 1);
+  assert.equal(gets, 0);
+  assert.equal(refreshes, 0, 'a successful move must not trigger a list reload');
+  assert.equal((obj.tree.find((n) => n.tag.id === 1).children || []).length, 0);
+  const b = obj.tree.find((n) => n.tag.id === 2);
+  assert.deepEqual(b.children.map((n) => n.tag.id), [3]);
+  assert.equal(b.children[0].tag.path, 'B / C');
+  assert.equal(b.children[0].children[0].tag.path, 'B / C / F');
+  assert.equal(obj.tagIndex.find((t) => t.id === 6).path, 'B / C / F');
+
+  // 源父级失去最后一个子节点：移除子 ul，展开按钮换回占位，并清掉失效折叠态。
+  assert.equal(dom.a.node.querySelector(':scope > ul.tree-children'), null);
+  assert.equal(dom.a.row.querySelector('.tree-toggle'), null);
+  assert.ok(dom.a.row.querySelector('.tree-toggle-spacer'));
+  assert.equal(obj.collapsed[1], undefined);
+  assert.equal(dom.a.node.classList.contains('collapsed'), false);
+  // 目标父级首次获得子节点：新建子 ul，占位换成展开按钮。
+  const bUl = dom.b.node.querySelector(':scope > ul.tree-children');
+  assert.ok(bUl);
+  assert.equal(bUl.children[0], dom.c.node);
+  const bToggle = dom.b.row.querySelector('.tree-toggle');
+  assert.ok(bToggle);
+  assert.equal(bToggle.getAttribute('data-action'), 'toggle-collapse');
+  assert.equal(bToggle.getAttribute('data-tag-id'), '2');
+  assert.equal(dom.b.row.querySelector('.tree-toggle-spacer'), null);
+
+  // 目标已有子节点：复用子 ul，新节点按排序插到末位/中间。
+  await obj.doDragMove(7, 'D', 'B', 2);
+  assert.equal(dom.b.node.querySelector(':scope > ul.tree-children'), bUl);
+  assert.deepEqual(bUl.children.map((el) => el.getAttribute('data-tag-id')), ['3', '7']);
+
+  await obj.doDragMove(1, 'A', 'B', 2);
+  assert.deepEqual(bUl.children.map((el) => el.getAttribute('data-tag-id')), ['1', '3', '7']);
+
+  // 移回顶级：从子 ul 摘出并按根路径排序插入根 ul，目标仍保留子级不降级。
+  await obj.doDragMove(3, 'C', '', 0);
+  assert.equal(refreshes, 0);
+  assert.deepEqual(dom.rootUl.children.map((el) => el.getAttribute('data-tag-id')), ['2', '3']);
+  assert.deepEqual(bUl.children.map((el) => el.getAttribute('data-tag-id')), ['1', '7']);
+  assert.deepEqual(obj.tree.map((n) => n.tag.id), [2, 3]);
+  const c = obj.tree.find((n) => n.tag.id === 3);
+  assert.equal(c.tag.path, 'C');
+  assert.equal(c.children[0].tag.path, 'C / F');
+  assert.equal(obj.tagIndex.find((t) => t.id === 6).path, 'C / F');
+});
+
+test('a failed drag move leaves the local tree untouched', async () => {
+  let refreshes = 0;
+  const { obj } = loadTagPage({
+    API: { put: async () => ({ ok: false, msg: '名称已存在' }) },
+  });
+  obj.tree = [node(1, 1, null, 'A', 'A'), node(2, 1, null, 'B', 'B')];
+  obj.refresh = () => { refreshes++; };
+  const before = JSON.stringify(obj.tree);
+
+  await obj.doDragMove(1, 'A', 'B', 2);
+
+  assert.equal(JSON.stringify(obj.tree), before);
+  assert.equal(refreshes, 0);
+});
+
+test('a move whose local target cannot be located falls back to a silent refresh', async () => {
+  let refreshArg = null;
+  const { obj } = loadTagPage({
+    API: { put: async () => ({ ok: true, msg: '标签已移动' }) },
+  });
+  obj.tree = [node(1, 1, null, 'A', 'A')];
+  obj.refresh = (silent) => { refreshArg = silent; return Promise.resolve(); };
+
+  await obj.doDragMove(1, 'A', 'Missing', 99);
+
+  assert.equal(refreshArg, true);
+});
+
+test('a move whose DOM nodes are missing falls back to a silent refresh', async () => {
+  let refreshArg = null;
+  const { obj } = loadTagPage({
+    API: { put: async () => ({ ok: true, msg: '标签已移动' }) },
+  });
+  obj.tree = [node(1, 1, null, 'A', 'A'), node(2, 1, null, 'B', 'B')];
+  obj.refresh = (silent) => { refreshArg = silent; return Promise.resolve(); };
+
+  await obj.doDragMove(1, 'A', 'B', 2);
+
+  assert.equal(refreshArg, true);
+});
+
+test('initSortable destroys detached instances and reuses live list instances', () => {
+  const destroyed = [];
+  const stale = { el: { isConnected: false }, destroy: () => destroyed.push('stale') };
+  const live = { el: { isConnected: true }, destroy: () => destroyed.push('live') };
+  const existing = { el: { isConnected: true }, destroy: () => destroyed.push('existing') };
+  const existingUl = { _sortable: existing };
+  const freshUl = { _sortable: null };
+  const created = [];
+  function Sortable(el) {
+    this.el = el;
+    this.destroy = () => {};
+    created.push(this);
+  }
+  const { obj } = loadTagPage({ Sortable });
+  obj._sortables = [stale, live];
+  obj.$el = { querySelectorAll: () => [existingUl, freshUl] };
+
+  obj.initSortable();
+
+  assert.deepEqual(destroyed, ['stale']);
+  assert.equal(created.length, 1);
+  assert.equal(created[0].el, freshUl);
+  assert.equal(freshUl._sortable, created[0]);
+  assert.equal(existingUl._sortable, existing);
+  assert.equal(obj._sortables.length, 2);
+  assert.equal(obj._sortables[0], existing);
+  assert.equal(obj._sortables[1], created[0]);
 });
