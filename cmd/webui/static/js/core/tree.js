@@ -162,7 +162,10 @@ document.addEventListener('alpine:init', function() {
           self.afterRender();
           if (self._pendingLoaded) {
             self._pendingLoaded = false;
-            if (cfg.onLoaded) cfg.onLoaded();
+            if (cfg.onLoaded) cfg.onLoaded({
+              isEmpty: self.isEmpty,
+              error: self.error
+            });
           }
         });
         var sorted = this.sortedNodes(nodes);

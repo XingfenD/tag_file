@@ -4,7 +4,7 @@
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('homePage', function() {
-    return {
+    return Object.assign({
       files: '-',
       done: '-',
       categories: '-',
@@ -16,11 +16,6 @@ document.addEventListener('alpine:init', function() {
       error: '',
       statsReady: false,
       statsSub: null,
-
-      scanDir: '',
-      scanning: false,
-      importing: false,
-      importPath: '',
 
       /* 首页只看 /api/stats 的聚合数：拉全树再递归计数会把首屏成本绑在库的
          大小上；扫描/导入成功后也只重取这一个接口。首帧数字直出，之后的推送
@@ -91,34 +86,12 @@ document.addEventListener('alpine:init', function() {
         if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
       },
 
-      submitScan: async function() {
-        var self = this;
-        await withBusy(this, 'scanning', async function() {
-          var data = await API.post('/api/files/scan', { dir: self.scanDir });
-          if (reportResult(data, '', '')) self.refreshStats();
-        });
-      },
-
-      onFilePicked: function(evt) {
-        var f = evt.target.files[0];
-        this.importPath = f ? f.name : '';
-      },
-
-      submitImport: async function(form) {
-        if (!form) return;
-        var self = this;
-        await withBusy(this, 'importing', async function() {
-          var data = await API.upload('/api/files/import', new FormData(form));
-          if (reportResult(data, '', '')) self.refreshStats();
-        });
-      },
-
       completionPct: function() {
         var total = Number(this.files) || 0;
         var done = Number(this.done) || 0;
         if (total <= 0) return 0;
         return Math.min(100, Math.round(done * 100 / total));
       }
-    };
+    }, createScanImportState(function() { return this.refreshStats(); }));
   });
 });

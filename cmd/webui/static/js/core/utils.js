@@ -128,6 +128,38 @@ function confirmDelete(msg, url, opts) {
   }, null, opts.name, opts.confirm);
 }
 
+/* 扫描 / 导入表单共享状态：home 与 files 页共用 scanImport partial，成功后调用 afterChange 刷新各自数据源。 */
+function createScanImportState(afterChange) {
+  return {
+    scanDir: '',
+    scanning: false,
+    importing: false,
+    importPath: '',
+
+    submitScan: async function() {
+      var self = this;
+      await withBusy(this, 'scanning', async function() {
+        var data = await API.post('/api/files/scan', { dir: self.scanDir });
+        if (reportResult(data, '', '') && afterChange) await afterChange.call(self);
+      });
+    },
+
+    onFilePicked: function(evt) {
+      var f = evt.target.files[0];
+      this.importPath = f ? f.name : '';
+    },
+
+    submitImport: async function(form) {
+      if (!form) return;
+      var self = this;
+      await withBusy(this, 'importing', async function() {
+        var data = await API.upload('/api/files/import', new FormData(form));
+        if (reportResult(data, '', '') && afterChange) await afterChange.call(self);
+      });
+    }
+  };
+}
+
 /* 行内编辑的 onSave 需要 throw 语义触发回滚，reportResult 只回布尔。 */
 function reportResultOrThrow(d, okFallback, failFallback, okType) {
   if (!reportResult(d, okFallback, failFallback, okType)) {

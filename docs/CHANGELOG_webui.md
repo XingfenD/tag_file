@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.49] - 2026-12-15
+
+### Changed / 变更
+
+- Consolidated review decision buttons and the scan/import card state across review, file detail, home and files pages; the empty files page embeds the scan card.
+- 审核决策按钮与扫描/导入卡片/状态在审核、详情、首页和文件页之间共享收敛，文件页空态内嵌扫描导入卡片。
+
 ## [6.16.48] - 2026-12-15
 
 ### Changed / 变更

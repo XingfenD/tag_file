@@ -180,11 +180,10 @@
                                         </template>
                                     </td>
                                     <td class="col-actions" data-label="操作">
-                                        <span class="decision-group">
-                                            <button type="button" class="btn btn--fixed btn--sm btn--soft-approve glass" @click="submitReview([s.suggestion_id], 'approve')">通过</button>
-                                            <button type="button" class="btn btn--fixed btn--sm btn--soft-danger glass" @click="submitReview([s.suggestion_id], 'reject')">拒绝</button>
-                                            <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="editSuggestion(s)">编辑</button>
-                                        </span>
+                                        {{template "reviewDecisionButtons" (dict
+                                            "Approve" "submitReview([s.suggestion_id], 'approve')"
+                                            "Reject" "submitReview([s.suggestion_id], 'reject')"
+                                            "Edit" "editSuggestion(s)")}}
                                     </td>
                                 </tr>
                             </template>

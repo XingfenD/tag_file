@@ -76,6 +76,21 @@ func TestSectionRailTargetsExist(t *testing.T) {
 	}
 }
 
+// 配置页目录由 sectionNav 驱动，且不挂 sticky 的 .section-nav。
+func TestConfigNavUsesSectionNav(t *testing.T) {
+	doc := parseHTML(t, "config", renderPageContent(t, "config"))
+	aside := firstElementByClass(doc, "dir-sidebar")
+	if aside == nil {
+		t.Fatal("config: missing .dir-sidebar")
+	}
+	if got, _ := nodeAttr(aside, "x-data"); got != "sectionNav()" {
+		t.Errorf("config: nav x-data = %q, want sectionNav()", got)
+	}
+	if hasClass(aside, "section-nav") {
+		t.Error("config: rail nav must not carry sticky .section-nav")
+	}
+}
+
 // 模板引用的每个图标都必须在 sprite 里存在：断链的 <use href="#i-x"> 在浏览器里
 // 只是安静地画不出东西。
 func TestTemplateIconsExistInSprite(t *testing.T) {

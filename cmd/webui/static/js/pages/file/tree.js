@@ -8,13 +8,14 @@
 document.addEventListener('alpine:init', function() {
   Alpine.data('fileTreePage', function() {
     var picks = createSelection('selectedPaths');
-    return {
+    return Object.assign({
       /* 批量识别：勾选的是已索引媒体文件的相对路径（与 File.FilePath 同形） */
       selectedPaths: picks.selectedPaths,
       aiSubmitting: false,
       treeFilter: 'all',
       sortField: 'name',
       sortOrder: 'asc',
+      showScanCard: false,
 
       init: function() {
         /* 排序控件的状态与持久化住在 core 的 sortControls 组件里（键不变：
@@ -50,7 +51,11 @@ document.addEventListener('alpine:init', function() {
       reloadTree: function() {
         this.selectedPaths = [];
         var el = this.$el.querySelector('#file-tree');
-        if (el) Alpine.$data(el).load();
+        if (el) return Alpine.$data(el).load();
+      },
+
+      onTreeLoaded: function(state) {
+        this.showScanCard = !!(state && state.isEmpty && !state.error);
       },
 
       submitSelected: async function() {
@@ -72,6 +77,6 @@ document.addEventListener('alpine:init', function() {
           self.reloadTree();
         });
       }
-    };
+    }, createScanImportState(function() { return this.reloadTree(); }));
   });
 });
