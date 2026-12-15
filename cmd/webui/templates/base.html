@@ -13,30 +13,30 @@
           href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap"></noscript>
     <link rel="stylesheet" href="/static/css/core/variables.css">
     <link rel="stylesheet" href="/static/css/core/base.css">
+    <link rel="stylesheet" href="/static/css/core/primitives.css">
     <link rel="stylesheet" href="/static/css/layout/layout.css">
     <link rel="stylesheet" href="/static/css/components/buttons.css">
     <link rel="stylesheet" href="/static/css/components/forms.css">
-    <link rel="stylesheet" href="/static/css/components/config.css">
     <link rel="stylesheet" href="/static/css/components/table.css">
     <link rel="stylesheet" href="/static/css/components/tags.css">
     <link rel="stylesheet" href="/static/css/components/notifications.css">
     <link rel="stylesheet" href="/static/css/components/navigation.css">
     <link rel="stylesheet" href="/static/css/components/tree.css">
-    <link rel="stylesheet" href="/static/css/components/query-builder.css">
     <link rel="stylesheet" href="/static/css/components/card.css">
-    <link rel="stylesheet" href="/static/css/components/workbench.css">
     <link rel="stylesheet" href="/static/css/components/modal.css">
+    <link rel="stylesheet" href="/static/css/components/skeleton.css">
     <link rel="stylesheet" href="/static/css/core/animations.css">
+    {{block "styles" .}}{{end}}
     <link rel="stylesheet" href="/static/vendor/photoswipe.css">
     <script src="/static/js/core/theme.js"></script>
-    <script>if (localStorage.getItem('tagfile_sidebar_collapsed') === '1') document.documentElement.classList.add('nav-collapsed');</script>
+    <script>try { if (localStorage.getItem('tagfile_sidebar_collapsed') === '1') document.documentElement.classList.add('nav-collapsed'); } catch (e) {}</script>
     <script defer src="/static/vendor/alpinejs.min.js"></script>
     <script src="/static/vendor/sortable.min.js"></script>
 </head>
 <body>
     {{template "iconSprite"}}
     <div class="grain" aria-hidden="true"></div>
-    <button type="button" id="sidebar-toggle" aria-label="菜单" aria-controls="sidebar-nav">{{template "icon" (dict "Name" "menu")}}</button>
+    <button type="button" id="sidebar-toggle" class="glass glass--strong glass--flat glass--sm" aria-label="菜单" aria-controls="sidebar-nav">{{template "icon" (dict "Name" "menu")}}</button>
     <aside class="sidebar">
         <div class="sidebar-brand"><span class="brand-text"><img class="brand-logo" src="/static/favicon.svg" alt=""><span class="brand-words">Tag<span>File</span></span></span><button type="button" id="nav-collapse" title="折叠/展开导航" aria-label="折叠导航">{{template "icon" (dict "Name" "chevron-left")}}</button></div>
         <nav id="sidebar-nav" x-data="sidebarNav()">
@@ -45,7 +45,7 @@
                     <svg class="icon nav-icon" aria-hidden="true"><use :href="'#i-' + item.icon"/></svg>
                     <span class="nav-label" x-text="item.label"></span>
                     <template x-if="item.active === 'review'">
-                        <span class="nav-badge" x-show="$store.nav.pending > 0" x-text="$store.nav.pending"
+                        <span class="nav-badge badge badge--solid" x-show="$store.nav.pending > 0" x-text="$store.nav.pending"
                               :title="navBadgeTitle($store.nav.pending, $store.nav.running)"></span>
                     </template>
                 </a>
@@ -65,8 +65,9 @@
     <div class="main">
         {{template "content" .}}
     </div>
-    <div class="modal-overlay cmd-palette" id="cmd-palette" x-data :class="$store.palette.open && 'active'" @click.self="$store.palette.close()">
-        <div class="modal cmd-palette-box">
+    <div class="modal-overlay cmd-palette" id="cmd-palette" role="dialog" aria-modal="true" aria-label="命令面板"
+         x-data :class="$store.palette.open && 'active'" @click.self="$store.palette.close()">
+        <div class="modal cmd-palette-box glass glass--strong">
             <input id="cmd-palette-input" class="cmd-palette-input" type="text" autocomplete="off"
                    placeholder="跳转到页面（Ctrl/Cmd + K）"
                    x-model="$store.palette.query"
@@ -83,41 +84,47 @@
             </div>
         </div>
     </div>
-    <div class="modal-overlay" id="confirm-modal" x-data :class="$store.confirm.active && 'active'" @click.self="$store.confirm.cancel()">
-        <div class="modal">
-            <div class="modal-title" x-text="$store.confirm.title"></div>
+    <div class="modal-overlay" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title"
+         x-data :class="$store.confirm.active && 'active'" @click.self="$store.confirm.cancel()">
+        <div class="modal glass glass--strong">
+            <div class="modal-title" id="confirm-modal-title" x-text="$store.confirm.title"></div>
             <div class="modal-body">
                 <template x-for="(seg, si) in $store.confirm.segments()" :key="si">
-                    <span :class="seg.em ? 'entity-chip' : ''" x-text="seg.text"></span>
+                    <span :class="seg.em ? 'entity-chip tag tag--static' : ''" x-text="seg.text"></span>
                 </template>
             </div>
             <div class="modal-actions">
-                <button class="decision-btn decision-btn--neutral" id="confirm-cancel" @click="$store.confirm.cancel()">取消</button>
-                <button class="decision-btn" :class="$store.confirm.variant === 'primary' ? 'decision-btn--primary' : 'decision-btn--danger'"
+                <button class="btn btn--fixed btn--soft glass" id="confirm-cancel" @click="$store.confirm.cancel()">取消</button>
+                <button class="btn btn--fixed" :class="$store.confirm.variant === 'primary' ? 'btn-primary' : 'btn-danger'"
                         id="confirm-ok" x-text="$store.confirm.confirmText" @click="$store.confirm.ok()"></button>
             </div>
         </div>
     </div>
-    <div class="toast-container" id="toast-container" x-data role="status" aria-live="polite">
+    <div class="toast-container" id="toast-container" x-data role="region" aria-label="通知"
+         :style="'--toast-enter-ms:' + $store.toast.enterMs + 'ms;--toast-leave-ms:' + $store.toast.leaveMs + 'ms'">
         <template x-for="t in $store.toast.items" :key="t.id">
             <div class="toast" :class="'toast-' + t.type + (t.leaving ? ' toast-leaving' : '')"
-                 @mouseenter="$store.toast.pause(t.id)" @mouseleave="$store.toast.resume(t.id)">
+                 :role="t.type === 'error' ? 'alert' : 'status'"
+                 :aria-live="t.type === 'error' ? 'assertive' : 'polite'"
+                 @mouseenter="$store.toast.pause(t.id)" @mouseleave="$store.toast.resume(t.id)"
+                 @focusin="$store.toast.pause(t.id)" @focusout="$store.toast.resume(t.id)">
                 <span class="toast-icon" x-html="$store.toast.icon(t.type)"></span>
                 <div class="toast-msg">
                     <template x-for="(seg, si) in $store.toast.segments(t.msg)" :key="si">
-                        <span :class="seg.em ? 'entity-chip' : ''" x-text="seg.text"></span>
+                        <span :class="seg.em ? 'entity-chip tag tag--static' : ''" x-text="seg.text"></span>
                     </template>
                 </div>
-                <button class="toast-close" type="button" aria-label="关闭提示" @click="$store.toast.dismiss(t.id)">
+                <button class="toast-close icon-btn icon-btn--md" type="button" aria-label="关闭提示" @click="$store.toast.dismiss(t.id)">
                     {{template "icon" (dict "Name" "close")}}
                 </button>
                 <span class="toast-progress" :style="'animation-duration:' + t.duration + 'ms'"></span>
             </div>
         </template>
     </div>
-    <div class="modal-overlay" id="form-modal" x-data :class="$store.modal.active && 'active'" @click.self="$store.modal.close()">
-        <div class="modal modal-form" :class="{'modal-lg': $store.modal.sizeLg}">
-            <div class="modal-header"><h3 class="modal-title" x-text="$store.modal.title"></h3></div>
+    <div class="modal-overlay" id="form-modal" role="dialog" aria-modal="true" aria-labelledby="form-modal-title"
+         x-data :class="$store.modal.active && 'active'" @click.self="$store.modal.close()">
+        <div class="modal modal-form glass glass--strong" :class="{'modal-lg': $store.modal.sizeLg}">
+            <div class="modal-header"><h3 class="modal-title" id="form-modal-title" x-text="$store.modal.title"></h3></div>
             <div class="modal-body" x-show="!$store.modal.loading">
                 <form id="modal-fields-form" @submit.prevent="$store.modal.save()">
                     <template x-for="f in $store.modal.fields" :key="f.name">
@@ -138,11 +145,11 @@
                     </template>
                 </form>
             </div>
-            <div class="modal-loader" x-show="$store.modal.loading">...</div>
+            {{template "skeleton" (dict "Variant" "rows" "Count" 3 "Compact" true "Class" "skel-modal" "Show" "$store.modal.loading")}}
             <div class="modal-footer">
                 <!-- 只读详情模态（无 onSave）只留一个关闭按钮，取消是冗余 -->
-                <button class="decision-btn decision-btn--neutral" x-show="$store.modal.onSave" @click="$store.modal.close()">取消</button>
-                <button class="decision-btn" :class="$store.modal.onSave ? 'decision-btn--primary' : 'decision-btn--neutral'"
+                <button class="btn btn--fixed btn--soft glass" x-show="$store.modal.onSave" @click="$store.modal.close()">取消</button>
+                <button class="btn btn--fixed glass" :class="$store.modal.onSave ? 'btn-primary' : 'btn--soft'"
                         :disabled="$store.modal.loading"
                         x-text="$store.modal.loading ? '保存中...' : $store.modal.saveLabel"
                         @click="$store.modal.save()"></button>

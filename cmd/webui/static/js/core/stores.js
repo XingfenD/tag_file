@@ -9,28 +9,77 @@ var TOAST_ICONS = {
   info: iconHtml('info')
 };
 
+var MODAL_FOCUS_STACK = [];
+
+var MODAL_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]),' +
+  ' textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/* getClientRects 为空即不可达：x-show 关掉的页脚按钮、未激活的模态都算。 */
+function modalFocusables(root) {
+  var out = [];
+  if (!root || !root.querySelectorAll) return out;
+  var nodes = root.querySelectorAll(MODAL_FOCUSABLE);
+  for (var i = 0; i < nodes.length; i++) {
+    var el = nodes[i];
+    if (el.getClientRects && !el.getClientRects().length) continue;
+    out.push(el);
+  }
+  return out;
+}
+
+function modalFocusEnter(root, target) {
+  if (!root) return;
+  var items = modalFocusables(root);
+  var to = target || items[0] || null;
+  MODAL_FOCUS_STACK.push({ root: root, restore: document.activeElement || null });
+  if (to && to.focus) to.focus();
+}
+
+/* 非栈顶的关闭只出栈：上层遮罩还开着时把焦点抢回背后页面会打断它。 */
+function modalFocusLeave(root) {
+  var idx = -1;
+  for (var i = MODAL_FOCUS_STACK.length - 1; i >= 0; i--) {
+    if (MODAL_FOCUS_STACK[i].root === root) { idx = i; break; }
+  }
+  if (idx === -1) return;
+  var session = MODAL_FOCUS_STACK.splice(idx, 1)[0];
+  if (idx !== MODAL_FOCUS_STACK.length) return;
+  var el = session.restore;
+  if (el && el.focus && (!el.getClientRects || el.getClientRects().length)) el.focus();
+}
+
+/* Tab 只在栈顶对话框内循环：越过首末元素绕回，焦点已在对话框外就拉回。 */
+function modalFocusTrap(e) {
+  var top = MODAL_FOCUS_STACK[MODAL_FOCUS_STACK.length - 1];
+  if (!top) return;
+  var items = modalFocusables(top.root);
+  if (!items.length) { e.preventDefault(); return; }
+  var cur = document.activeElement;
+  if (cur && top.root.contains && !top.root.contains(cur)) { e.preventDefault(); items[0].focus(); return; }
+  if (e.shiftKey ? cur !== items[0] : cur !== items[items.length - 1]) return;
+  e.preventDefault();
+  (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+}
+
 document.addEventListener('alpine:init', function() {
-  /* ── Toast ──
-     文案里的 «实体名» 是后端/前端共用的轻量标记：segments() 把它解析成
-     .entity-chip 芯片（与确认弹窗同一设计语言）。
-     每条 toast 自带 id 与倒计时：悬停暂停（底部进度条由 CSS 同步暂停），
-     离开续计；dismiss 先标 leaving 播退场动画、动画结束才移出数组，动画与
-     移除由同一时钟驱动。堆叠上限 maxItems，超出时最早一条自动退场。 */
   Alpine.store('toast', {
     items: [],
     nextId: 1,
     maxItems: 5,
+    enterMs: 220,
+    leaveMs: 220,
     durations: { success: 3000, info: 3000, error: 5000 },
     show: function(msg, type) {
       type = type || 'info';
       var duration = this.durations[type] || this.durations.info;
       var item = {
         id: this.nextId++, msg: msg, type: type, duration: duration,
-        leaving: false, timer: null, remaining: duration, startedAt: 0
+        leaving: false, dismissing: false, timer: null, remaining: duration,
+        startedAt: 0, shownAt: Date.now()
       };
       this.items.push(item);
       this.arm(item);
-      if (this.items.length > this.maxItems) this.dismiss(this.items[0].id);
+      while (this.items.length > this.maxItems) this.remove(this.items[0]);
     },
     arm: function(item) {
       var self = this;
@@ -39,26 +88,34 @@ document.addEventListener('alpine:init', function() {
     },
     pause: function(id) {
       var item = this.byId(id);
-      if (!item || item.leaving || item.timer == null) return;
+      if (!item || item.leaving || item.dismissing || item.timer == null) return;
       clearTimeout(item.timer);
       item.timer = null;
       item.remaining = Math.max(0, item.remaining - (Date.now() - item.startedAt));
     },
     resume: function(id) {
       var item = this.byId(id);
-      if (!item || item.leaving || item.timer != null) return;
+      if (!item || item.leaving || item.dismissing || item.timer != null) return;
       this.arm(item);
     },
     dismiss: function(id) {
       var item = this.byId(id);
-      if (!item || item.leaving) return;
+      if (!item || item.leaving || item.dismissing) return;
       if (item.timer != null) { clearTimeout(item.timer); item.timer = null; }
-      item.leaving = true;
+      item.dismissing = true;
       var self = this;
+      var wait = Math.max(0, this.enterMs - (Date.now() - item.shownAt));
       setTimeout(function() {
-        var i = self.items.indexOf(item);
-        if (i !== -1) self.items.splice(i, 1);
-      }, 260);
+        if (self.items.indexOf(item) === -1) return;
+        item.dismissing = false;
+        item.leaving = true;
+        item.timer = setTimeout(function() { self.remove(item); }, self.leaveMs);
+      }, wait);
+    },
+    remove: function(item) {
+      if (item.timer != null) { clearTimeout(item.timer); item.timer = null; }
+      var i = this.items.indexOf(item);
+      if (i !== -1) this.items.splice(i, 1);
     },
     byId: function(id) {
       for (var i = 0; i < this.items.length; i++) {
@@ -104,6 +161,12 @@ document.addEventListener('alpine:init', function() {
       this.onOk = onOk || null;
       this.onCancel = onCancel || null;
       this.active = true;
+      var self = this;
+      Alpine.nextTick(function() {
+        /* 破坏性确认默认落在取消按钮：Enter 不该一键删除；primary 变体落在动作按钮。 */
+        modalFocusEnter(document.getElementById('confirm-modal'),
+          document.getElementById(self.variant === 'primary' ? 'confirm-ok' : 'confirm-cancel'));
+      });
     },
     segments: function() {
       var i = this.name ? this.msg.indexOf(this.name) : -1;
@@ -115,12 +178,14 @@ document.addEventListener('alpine:init', function() {
       return out;
     },
     ok: function() {
+      modalFocusLeave(document.getElementById('confirm-modal'));
       this.active = false;
       var f = this.onOk;
       this.onOk = null;
       if (f) f();
     },
     cancel: function() {
+      modalFocusLeave(document.getElementById('confirm-modal'));
       this.active = false;
       var f = this.onCancel;
       this.onCancel = null;
@@ -152,12 +217,13 @@ document.addEventListener('alpine:init', function() {
       this.onSave = opts.onSave || null;
       this.loading = false;
       this.active = true;
+      var root = document.getElementById('form-modal');
       Alpine.nextTick(function() {
-        var first = document.querySelector('#form-modal input:not([readonly])');
-        if (first) first.focus();
+        modalFocusEnter(root, root && root.querySelector('input:not([readonly])'));
       });
     },
     close: function() {
+      modalFocusLeave(document.getElementById('form-modal'));
       this.active = false;
       this.fields = [];
       this.onSave = null;
@@ -178,15 +244,16 @@ document.addEventListener('alpine:init', function() {
           return;
         }
       }
-      this.loading = true;
-      try {
-        var result = await this.onSave(this.values());
-        if (result !== false) this.close();
-      } catch (e) {
-        console.error('Modal save error:', e);
-      } finally {
-        this.loading = false;
-      }
+      var self = this;
+      await withBusy(this, 'loading', async function() {
+        try {
+          var result = await self.onSave(self.values());
+          if (result !== false) self.close();
+        } catch (e) {
+          console.error('Modal save error:', e);
+          if (!e || !e.reported) showToast((e && e.message) || '保存失败', 'error');
+        }
+      });
     }
   });
 });
@@ -220,6 +287,8 @@ function closeActiveDropdowns() {
 
 /* ── Global Keyboard Shortcuts ── */
 document.addEventListener('keydown', function(e) {
+  /* Tab 归模态焦点陷阱：没有对话框开着就原样放行给浏览器。 */
+  if (e.key === 'Tab') { modalFocusTrap(e); return; }
   /* Esc 分层：先只关下拉；真的关掉了就到此为止，弹窗/命令面板/确认框
      留给下一次 Esc。 */
   if (e.key === 'Escape' && closeActiveDropdowns()) return;

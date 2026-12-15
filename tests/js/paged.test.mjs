@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadCore, mapStore, mountAlpine } from './helpers.mjs';
-// 按参数名读 URL，不耦合查询串的拼接顺序。
-function urlParts(raw) {
-  const u = new URL(raw, 'http://local');
-  return { path: u.pathname, get: (k) => u.searchParams.get(k) };
-}
+import { loadCore, mapStore } from './helpers.mjs';
 
 test('clampToLastPage returns last page only when out of range', () => {
   const s = loadCore(['utils.js', 'paged.js']);
@@ -30,7 +25,7 @@ test('loadPaged clamps the local page onto the backend answer without refetching
   const self = { page: 3, items: [], pagination: {}, loading: false };
   await s.createListLoader({ url: '/api/x' }).load(self, false);
   assert.equal(urls.length, 1);
-  assert.equal(urlParts(urls[0]).get('page'), '3');
+  assert.equal(new URL(urls[0], 'http://local').searchParams.get('page'), '3');
   assert.deepEqual(self.items, ['尾巴行']);
   assert.equal(self.page, 2);
 });
@@ -77,46 +72,6 @@ test('silent loadPaged stays quiet on a failed envelope too', async () => {
   assert.deepEqual(toasts, []);
   assert.equal(self.loading, false);
   assert.deepEqual(self.items, ['旧行']);
-});
-
-test('categoryPage clearSearch resets query/page and goToPage keeps query', async () => {
-  const urls = [];
-  const { obj: self } = mountAlpine(['pages/category/main.js'], 'categoryPage', {
-    core: ['utils.js', 'paged.js'],
-    stubs: { API: { get: async (u) => { urls.push(u); return { ok: true, items: [], pagination: {} }; }, onError: () => {} } },
-  });
-  self.q = '旧词';
-  self.queryInput = '旧词';
-  self.page = 4;
-  await new Promise(r => { self.clearSearch(); setTimeout(r, 0); });
-  assert.equal(self.q, '');
-  assert.equal(self.queryInput, '');
-  assert.equal(self.page, 1);
-  assert.equal(urlParts(urls[0]).path, '/api/categories');
-  assert.equal(urlParts(urls[0]).get('page'), '1');
-  assert.equal(urlParts(urls[0]).get('q'), null);
-  self.q = '尾巴';
-  await new Promise(r => { self.goToPage(3); setTimeout(r, 0); });
-  assert.equal(self.page, 3);
-  assert.equal(urlParts(urls[1]).path, '/api/categories');
-  assert.equal(urlParts(urls[1]).get('page'), '3');
-  assert.equal(urlParts(urls[1]).get('q'), '尾巴');
-});
-
-test('categoryPage.doSearch trims query, resets page and refreshes', async () => {
-  const urls = [];
-  const { obj: self } = mountAlpine(['pages/category/main.js'], 'categoryPage', {
-    core: ['utils.js', 'paged.js'],
-    stubs: { API: { get: async (u) => { urls.push(u); return { ok: true, items: [], pagination: {} }; }, onError: () => {} } },
-  });
-  self.queryInput = '  尾巴  ';
-  self.page = 5;
-  await new Promise(r => { self.doSearch(); setTimeout(r, 0); });
-  assert.equal(self.q, '尾巴');
-  assert.equal(self.page, 1);
-  assert.equal(urlParts(urls[0]).path, '/api/categories');
-  assert.equal(urlParts(urls[0]).get('page'), '1');
-  assert.equal(urlParts(urls[0]).get('q'), '尾巴');
 });
 
 /* ── stampKey/stampOf 指纹去重（重复刷新落到空闲页必须零重画） ── */
@@ -212,9 +167,9 @@ test('decodePath returns the raw value for malformed URIs', () => {
 
 test('pathFromLocation strips the route prefix and decodes', () => {
   const s = loadCore(['utils.js', 'paged.js'], {
-    window: { location: { pathname: '/files/groups/%E4%B8%AD%20a.mp4' } },
+    window: { location: { pathname: '/files/detail/%E4%B8%AD%20a.mp4' } },
   });
-  assert.equal(s.pathFromLocation('/files/groups/'), '中 a.mp4');
+  assert.equal(s.pathFromLocation('/files/detail/'), '中 a.mp4');
 });
 
 test('fileDetailHref builds the encoded detail URL', () => {

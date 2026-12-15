@@ -1,8 +1,13 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -229,6 +234,43 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 	}
 	c.Header("Cache-Control", "private, max-age=60")
 	c.File(rt.FileSvc.ResolveAbsPath(f.FilePath))
+}
+
+func (rt *Router) HandleFileThumb(c *gin.Context) {
+	id, ok := parseUintParam(c, "id", "无效的文件ID")
+	if !ok {
+		return
+	}
+	size, ok := optionalUintQuery(c, "s")
+	if !ok {
+		respondErr(c, "无效的缩略图尺寸")
+		return
+	}
+
+	thumb, err := rt.FileSvc.Thumbnail(c.Request.Context(), id, int(size))
+	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return
+		}
+		respondServiceErr(c, err)
+		return
+	}
+
+	f, err := os.Open(thumb.Path)
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
+	defer f.Close()
+
+	c.Header("Cache-Control", "private, max-age=86400")
+	c.Header("ETag", thumb.ETag)
+	c.Header("Content-Type", thumb.ContentType)
+	c.Header("X-Content-Type-Options", "nosniff")
+	if thumb.ContentType == "image/svg+xml" {
+		c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+	}
+	http.ServeContent(c.Writer, c.Request, filepath.Base(thumb.Path), thumb.ModTime, f)
 }
 
 func (rt *Router) HandleScanFiles(c *gin.Context) {

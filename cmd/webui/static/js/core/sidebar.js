@@ -26,27 +26,47 @@
     return isNaN(v) ? MIN : v;
   }
 
-  var stored = parseInt(localStorage.getItem(KEY), 10);
+  var stored = parseInt(readStored(localStorage, KEY, ''), 10);
   if (!isNaN(stored)) apply(clamp(stored));
 
   var collapseBtn = document.getElementById('nav-collapse');
   if (collapseBtn) collapseBtn.addEventListener('click', function () {
     var collapsed = document.documentElement.classList.toggle('nav-collapsed');
-    localStorage.setItem('tagfile_sidebar_collapsed', collapsed ? '1' : '0');
+    writeStored(localStorage, 'tagfile_sidebar_collapsed', collapsed ? '1' : '0');
   });
 
   document.querySelectorAll('.dir-resize').forEach(function (el) {
     var aside = el.previousElementSibling;
 
-    function save() { localStorage.setItem(KEY, String(currentW(aside))); }
+    function save() { writeStored(localStorage, KEY, String(currentW(aside))); }
 
     el.addEventListener('pointerdown', function (e) {
       e.preventDefault();
       var startX = e.clientX, startW = currentW(aside);
       el.classList.add('dragging');
       el.setPointerCapture(e.pointerId);
-      function move(ev) { apply(clamp(startW + (ev.clientX - startX))); }
+      /* 宽度变量写根元素会重排整页，pointermove 频率可能高于帧率：
+         只记最新坐标，按帧落一次。 */
+      var frame = 0, pendingX = startX, appliedW = startW;
+      function flush() {
+        frame = 0;
+        var w = clamp(startW + (pendingX - startX));
+        if (w === appliedW) return;
+        appliedW = w;
+        apply(w);
+      }
+      function move(ev) {
+        pendingX = ev.clientX;
+        if (frame) return;
+        frame = window.requestAnimationFrame ? window.requestAnimationFrame(flush) : 0;
+        if (!frame) flush();
+      }
       function up() {
+        if (frame) {
+          (window.cancelAnimationFrame || function () {})(frame);
+          frame = 0;
+          flush();
+        }
         el.classList.remove('dragging');
         el.removeEventListener('pointermove', move);
         el.removeEventListener('pointerup', up);
@@ -59,7 +79,7 @@
     });
 
     el.addEventListener('dblclick', function () {
-      localStorage.removeItem(KEY);
+      removeStored(localStorage, KEY);
       apply(null);
     });
 
@@ -69,7 +89,7 @@
         apply(clamp(currentW(aside) + (e.key === 'ArrowRight' ? STEP : -STEP)));
         save();
       } else if (e.key === 'Enter') {
-        localStorage.removeItem(KEY);
+        removeStored(localStorage, KEY);
         apply(null);
       }
     });

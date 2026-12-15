@@ -43,6 +43,7 @@ document.addEventListener('alpine:init', function() {
     var nodes = [];
     var lazyHtml = {};
     var scrollRestored = false;
+    var loadSeq = createSeq();
 
     function hostEl(ctx) {
       return rootEl || (ctx && ctx.$el) || null;
@@ -69,11 +70,13 @@ document.addEventListener('alpine:init', function() {
 
       load: async function(opts) {
         var silent = !!(opts && opts.silent);
+        var seq = loadSeq.next();
         if (!silent) this.loading = true;
         var data = await API.get('/api/files');
         if (API.mediaExtsReady) await API.mediaExtsReady;
+        if (!loadSeq.isCurrent(seq)) return;
         if (data.net || !data.ok) {
-          if (silent && nodes.length > 0) return;
+          if (silent && nodes.length > 0) { this.loading = false; return; }
           nodes = [];
           this.error = data.net ? '加载失败' : (data.msg || '加载失败');
         } else {
@@ -119,6 +122,19 @@ document.addEventListener('alpine:init', function() {
         return cfg.filter ? cfg.filter() : 'all';
       },
 
+      filterEmpty: function() {
+        this.renderToken;
+        var filter = this.currentFilter();
+        if (filter === 'all' || nodes.length === 0) return false;
+        function hasMatch(list) {
+          return (list || []).some(function(n) {
+            if (n.is_dir) return hasMatch(n.children);
+            return treeNodeMatches(n, filter);
+          });
+        }
+        return !hasMatch(nodes);
+      },
+
       treeHtml: function() {
         var self = this;
         this.renderToken;
@@ -152,7 +168,7 @@ document.addEventListener('alpine:init', function() {
             }
           } catch (e) {}
           var html = '<details class="tree-dir"' + openAttr + ' data-tree-path="' + escHtml(dirPath) + '" style="--td:' + depth + '">' +
-            '<summary class="tree-summary"><span class="tree-caret">' + iconHtml('chevron-right') + '</span>' +
+            '<summary class="row tree-summary"><span class="tree-caret">' + iconHtml('chevron-right') + '</span>' +
             '<span class="tree-dir-name">' + escHtml(n.name) + '/</span>' +
             self.dirStatusHtml(n, totalAi) + '</summary>' +
             children + '</details>';
@@ -162,7 +178,10 @@ document.addEventListener('alpine:init', function() {
           self.afterRender();
           if (self._pendingLoaded) {
             self._pendingLoaded = false;
-            if (cfg.onLoaded) cfg.onLoaded();
+            if (cfg.onLoaded) cfg.onLoaded({
+              isEmpty: self.isEmpty,
+              error: self.error
+            });
           }
         });
         var sorted = this.sortedNodes(nodes);
@@ -171,7 +190,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       fileRowHtml: function(n) {
-        var cls = 'tree-file' + (n.indexed ? '' : ' tree-unindexed');
+        var cls = 'row tree-file' + (n.indexed ? '' : ' tree-unindexed');
         var nameHtml = n.indexed
           ? '<a href="' + fileDetailHref(n.path) + '">' + escHtml(n.name) + '</a>'
           : '<span>' + escHtml(n.name) + '</span>';
@@ -322,7 +341,7 @@ document.addEventListener('alpine:init', function() {
           if (el.dataset.toggleWired === '1') return;
           el.dataset.toggleWired = '1';
           el.addEventListener('toggle', function() {
-            try { sessionStorage.setItem(key, el.open ? '1' : '0'); } catch (e) {}
+            writeStored(sessionStorage, key, el.open ? '1' : '0');
             self.syncBand(container);
             if (allowLazy && el.open && !self.expandedDirs.has(dirPath) && !lazyHtml[dirPath]) {
               self.expandDir(el, dirPath);
@@ -343,7 +362,7 @@ document.addEventListener('alpine:init', function() {
         host.dataset.scrollMemBound = '1';
         var key = cfg.scrollKey;
         host.addEventListener('scroll', function() {
-          try { sessionStorage.setItem(key, String(Math.round(host.scrollTop || 0))); } catch (e) {}
+          writeStored(sessionStorage, key, String(Math.round(host.scrollTop || 0)));
         }, { passive: true });
       },
 
@@ -660,7 +679,7 @@ document.addEventListener('alpine:init', function() {
   function ensureTreeTip() {
     if (tipEl) return tipEl;
     tipEl = document.createElement('div');
-    tipEl.className = 'tree-tip';
+    tipEl.className = 'tree-tip glass glass--pop glass--sm';
     tipEl.setAttribute('role', 'tooltip');
     tipEl.setAttribute('aria-hidden', 'true');
     document.body.appendChild(tipEl);

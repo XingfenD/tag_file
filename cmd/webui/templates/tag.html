@@ -1,20 +1,52 @@
+{{define "styles"}}<link rel="stylesheet" href="/static/css/pages/tag.css">{{end}}
 {{define "content"}}
 <div class="detail-layout split-layout workbench-layout" x-data="tagPage()">
-    <div class="page-header page-header--rail"><h2 class="page-title">标签管理</h2></div>
+    <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title">标签管理</h2></div>
     <aside class="panel dir-sidebar">
-        <div class="dir-header">
+        <div class="dir-header dir-header--split">
             <h4>
                 {{template "icon" (dict "Name" "folder" "Class" "folder-icon")}}
                 分类筛选
             </h4>
+            <button type="button" class="tab-action icon-btn icon-btn--sm side-cat-add" title="新建分类" aria-label="新建分类"
+                    @click="catEditor.startAdd()">{{template "icon" (dict "Name" "plus")}}</button>
         </div>
         <div class="dir-section">
-            <ul id="side-category-list" class="dir-file-list">
-                <li class="loading-hint" x-show="loading">加载中...</li>
+            <!-- 只在分类首次加载期间出现；切分类刷新走标签列表的 loading，不碰这条。 -->
+            {{template "skeleton" (dict "Variant" "rows" "Count" 5 "Compact" true "Show" "catsLoading")}}
+            <ul id="side-category-list" class="dir-file-list" x-show="!catsLoading">
                 <template x-for="c in sidebarItems()" :key="'c' + c.id">
-                    <li class="side-category-item" :class="{active: category === String(c.id)}" @click="selectCategory(c.id)">
-                        <span class="cat-name" x-text="c.name"></span>
-                        <span class="cat-count" x-text="c.count"></span>
+                    <li class="row side-category-item" tabindex="0"
+                        :class="{active: category === String(c.id), 'is-editing': catEditor.editing === c.id}"
+                        :aria-current="category === String(c.id) ? 'true' : 'false'"
+                        @click="catEditor.editing !== c.id && selectCategory(c.id)"
+                        @dblclick.prevent="catEditor.startRename(c)"
+                        @keydown.enter.self.prevent="catEditor.editing !== c.id && selectCategory(c.id)"
+                        @keydown.space.self.prevent="catEditor.editing !== c.id && selectCategory(c.id)">
+                        <template x-if="catEditor.editing !== c.id">
+                            <span class="side-cat-main">
+                                <span class="cat-name" x-text="c.name" :title="c.name"></span>
+                                <span class="cat-count" x-text="c.count"></span>
+                                <span class="side-cat-actions">
+                                    <template x-if="c.id !== ''">
+                                        <button type="button" class="tab-action icon-btn icon-btn--sm side-cat-edit" title="重命名分类" aria-label="重命名分类"
+                                                @click.stop="catEditor.startRename(c)">{{template "icon" (dict "Name" "edit")}}</button>
+                                    </template>
+                                    <template x-if="c.id !== ''">
+                                        <button type="button" class="tab-action icon-btn icon-btn--sm side-cat-remove" title="删除分类" aria-label="删除分类"
+                                                @click.stop="removeCategory(c)">{{template "icon" (dict "Name" "close")}}</button>
+                                    </template>
+                                </span>
+                            </span>
+                        </template>
+                        <template x-if="catEditor.editing === c.id">
+                            {{template "inlineRowInput" (dict "Model" "catEditor.draft" "OnEnter" "catEditor.commitRename(c)" "OnEscape" "catEditor.cancelRename()" "OnBlur" "catEditor.commitRename(c)" "AriaLabel" "分类名称" "Select" true "Class" "side-cat-input")}}
+                        </template>
+                    </li>
+                </template>
+                <template x-if="catEditor.adding">
+                    <li class="row side-category-item is-editing">
+                        {{template "inlineRowInput" (dict "Model" "catEditor.newName" "OnEnter" "catEditor.commitAdd()" "OnEscape" "catEditor.cancelAdd()" "OnBlur" "catEditor.commitAdd()" "AriaLabel" "新分类名称" "Placeholder" "新分类..." "Class" "side-cat-input")}}
                     </li>
                 </template>
             </ul>
@@ -24,30 +56,34 @@
          title="拖动调节分类栏宽度，双击恢复默认"></div>
 
     <div class="panel tag-content-panel split-main">
-        <div class="flex-between mb-md">
-            <div class="segmented" id="view-toggle">
-                <button id="view-tree-btn" :class="{active: view === 'tree'}" @click="switchView('tree')">树形</button>
-                <button id="view-flat-btn" :class="{active: view === 'flat'}" @click="switchView('flat')">平铺</button>
+        <div class="card-header">
+            <h3 class="card-title">标签列表</h3>
+            <div class="toolbar">
+                <div class="segmented" id="view-toggle">
+                    <button id="view-tree-btn" :class="{active: view === 'tree'}" @click="switchView('tree')">树形</button>
+                    <button id="view-flat-btn" :class="{active: view === 'flat'}" @click="switchView('flat')">平铺</button>
+                </div>
+                <div class="segmented" x-show="view === 'tree'">
+                    <button @click="collapseAll()">全部折叠</button>
+                    <button @click="expandAll()">全部展开</button>
+                </div>
+                <form id="tag-search-form" class="toolbar-form" @submit.prevent="doSearch()">
+                    <input name="q" x-model="queryInput" placeholder="搜索标签..." class="input-w-md">
+                    <button type="submit" class="btn btn-default glass">搜索</button>
+                    <button type="button" id="clear-search-btn" class="btn btn-ghost" x-show="query" @click.prevent="clearSearch()">清除</button>
+                </form>
             </div>
-            <div class="segmented" x-show="view === 'tree'">
-                <button @click="collapseAll()">全部折叠</button>
-                <button @click="expandAll()">全部展开</button>
-            </div>
-            {{template "searchForm" (dict "FormId" "tag-search-form" "Placeholder" "搜索标签..." "ClearExpr" "query" "ClearId" "clear-search-btn")}}
         </div>
 
         <!-- Drop zones (fixed above the scrolling list) -->
-        <div class="drop-zone-row" x-show="!loading && !error && view === 'tree'">
+        <div class="drop-zone-row" :class="{'is-dragging': dragging}" x-show="!loading && !error && view === 'tree'">
             <div id="drag-root-zone" class="drop-zone">
                 {{template "icon" (dict "Name" "arrow-to-top")}} 拖到这里成为顶级标签
-            </div>
-            <div id="drag-cancel-zone" class="drop-zone">
-                {{template "icon" (dict "Name" "undo")}} 拖到这里取消移动
             </div>
         </div>
 
         <div id="tag-list-wrap">
-            {{template "empty" (dict "Text" "加载中..." "Icon" "tag" "Show" "loading")}}
+            {{template "skeleton" (dict "Variant" "rows" "Count" 8 "Show" "loading")}}
             {{template "empty" (dict "TextExpr" "error" "Show" "!loading && error")}}
             {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Show" "!loading && !error && view === 'tree' && tree.length === 0")}}
             {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Show" "!loading && !error && view === 'flat' && flatItems.length === 0")}}
@@ -79,7 +115,7 @@
                                         </td>
                                         <td data-label="描述">{{template "inlineEditCell" (dict "Value" "item.desc || ''" "OnSave" "(v) => saveTagDescription(item, v)" "Placeholder" "添加描述")}}</td>
                                         <td data-label="操作"><span class="col-actions-inner">
-                                            <button type="button" class="btn btn-default btn-xs" @click="editFlatTag(item)">编辑</button>
+                                            <button type="button" class="btn btn-default btn-xs glass" @click="editTag(item)">编辑</button>
                                             <button type="button" class="btn btn-danger btn-xs" @click="deleteTag(item.id, item.name)">删除</button>
                                         </span></td>
                                     </tr>
@@ -99,10 +135,10 @@
                     <label>标签名</label>
                     <input name="tag_name" x-model="addName" required placeholder="例如: 作者" class="input-w-sm">
                 </div>
-                {{template "tagSearchField" (dict "DataExpr" "tags: () => parentTagChoices(), value: () => addParent, reset: () => addParentReset" "OnPicked" "addParent = $event.detail.name" "Label" "父标签（可选）" "InputName" "parent_tag_name" "InputId" "parent_tag_select" "Placeholder" "搜索..." "Width" "140px" "OnInput" "render(); addParent = $event.target.value" "DropdownId" "parent-tag-dropdown" "KeyPrefix" "pt")}}
+                {{template "tagSearchField" (dict "DataExpr" "tags: () => parentTagChoices(), value: () => addParent, reset: () => addParentReset" "OnPicked" "addParent = $event.detail.name" "Label" "父标签（可选）" "InputName" "parent_tag_name" "InputId" "parent_tag_select" "Placeholder" "搜索..." "Width" "140px" "OnInput" "render(); addParent = $event.target.value" "DropdownId" "parent-tag-dropdown" "DropdownClass" "dropdown--up" "KeyPrefix" "pt")}}
                 <div class="form-group">
                     <label>分类</label>
-                    {{template "selectMenuField" (dict "DataExpr" "options: () => [{value:'',label:'选择分类'}].concat(categories.map(c => ({value: String(c.id), label: c.name}))), value: () => addCategoryID, onChange: v => addCategoryID = v" "OnChange" "addParent = ''; addParentReset++" "Class" "input-w-sm" "Id" "add-category" "Required" true "KeyExpr" "'ac' + o.value")}}
+                    {{template "selectMenuField" (dict "DataExpr" "options: () => [{value:'',label:'选择分类'}].concat(categories.map(c => ({value: String(c.id), label: c.name}))), value: () => addCategoryID, onChange: v => addCategoryID = v" "OnChange" "addParent = ''; addParentReset++" "Class" "input-w-sm" "OuterClass" "select-menu--up" "Id" "add-category" "Required" true "KeyExpr" "'ac' + o.value")}}
                 </div>
                 <div class="form-group">
                     <label>描述</label>

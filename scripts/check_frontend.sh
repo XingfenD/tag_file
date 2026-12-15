@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 前端静态检查：JS 语法 + JS↔模板双向引用一致性 + partial 定义引用检查 + 运行时 vendor 资产 + 导航路由↔页面注册表一致性。
+# 前端静态检查：JS 语法 + JS/CSS↔模板双向引用一致性 + partial 定义引用检查 + 运行时 vendor 资产 + 导航路由↔页面注册表一致性。
 # 语法：node --check 逐文件（vendor 除外）。
-# 引用：模板引用的 /static/js/*.js 必须存在；static/js 下（vendor 除外）每个文件必须至少被一个模板加载。
+# 引用：模板引用的 /static/js/*.js 与 /static/css/*.css 必须存在；static/js、static/css 下（vendor 除外）每个文件必须至少被一个模板加载。
 #       partials 下每个 {{define}} 必须被其他模板调用。
 # 资源：vendor 下的运行时静态文件必须存在且非空。
 set -u
@@ -24,9 +24,9 @@ while IFS= read -r ref; do
     echo "MISSING: $ref (referenced by templates, no such file)"
     fail=1
   fi
-done < <(grep -rho '/static/js/[^"]*\.js' "$webui/templates" | sort -u)
+done < <(grep -rhoE '/static/(js/[^"]*\.js|css/[^"]*\.css)' "$webui/templates" | sort -u)
 
-echo '── 3/6 every JS file is loaded by at least one template ──'
+echo '── 3/6 every JS/CSS file is loaded by at least one template ──'
 while IFS= read -r -d '' f; do
   rel="${f#"$webui"/}"
   n=$(grep -rl "/$rel" "$webui/templates" | wc -l)
@@ -34,7 +34,7 @@ while IFS= read -r -d '' f; do
     echo "REF COUNT $n (want >= 1): $rel"
     fail=1
   fi
-done < <(find "$webui/static/js" -name '*.js' ! -path '*/vendor/*' -print0)
+done < <(find "$webui/static/js" "$webui/static/css" \( -name '*.js' -o -name '*.css' \) ! -path '*/vendor/*' -print0)
 
 echo '── 4/6 every partial define is called by another template ──'
 while IFS= read -r -d '' f; do

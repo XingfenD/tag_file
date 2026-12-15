@@ -2,6 +2,370 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.60] - 2026-12-15
+
+### Changed / 变更
+
+- Added a duration scale (`--dur-1`..`--dur-4`, `--dur-loop`) and migrated CSS animation/transition timings, view-transition duration, and coupled toast/review JS waits onto it.
+- 建立时长刻度（`--dur-1`..`--dur-4`、`--dur-loop`），CSS 动效、主题揭示与耦合的 Toast / 审核行退场等待统一切换到刻度 token。
+
+## [6.16.59] - 2026-12-15
+
+### Changed / 变更
+
+- Aligned animation durations with their roles: tightened stat-card stagger, made page headers visible without animation, unified tree expansion and modal transition clocks, and shortened toast entrance.
+- 按用途校准动画时长：收紧统计卡交错延迟、页头默认可见、统一树展开与弹窗过渡时钟、缩短 Toast 入场。
+
+## [6.16.58] - 2026-12-15
+
+### Fixed / 修复
+
+- Removed the stale `shiftHeld` state on review suggestion checkboxes by reading `shiftKey` directly from the click event.
+- 审核建议复选框改为直接读取点击事件的 `shiftKey`，移除会残留的 `shiftHeld` 状态。
+
+## [6.16.57] - 2026-12-15
+
+### Fixed / 修复
+
+- Search conditions are only flagged after submitting the search, and invalid styling now outlines only the value input instead of the whole row.
+- 搜索条件改为点击搜索后才标记不合法，且只描红取值输入框而非整行。
+
+## [6.16.56] - 2026-12-15
+
+### Changed / 变更
+
+- Search page starts with an empty condition group, and incomplete rows are only highlighted without inline or toast warning copy.
+- 搜索页默认不预置条件行，不完整条件行仅保留标红，不再显示文字或 toast 提示。
+
+## [6.16.55] - 2026-12-15
+
+### Changed / 变更
+
+- Demoted the per-group config save to a secondary action that is disabled until the group is dirty, leaving the sticky dirty bar as the only primary save action.
+- 配置分组内保存降为次按钮并在分组未修改时禁用，底部脏条保留唯一主保存入口。
+
+## [6.16.54] - 2026-12-15
+
+### Fixed / 修复
+
+- Scoped config field error borders to single-value controls so only the invalid list row is highlighted, and removed duplicate group/header/sidebar invalid warning chrome.
+- 配置字段错误边框只作用于单值控件，列表字段只标红出错行，并移除分组标题、页脚与目录中的重复红色告警。
+
+## [6.16.53] - 2026-12-15
+
+### Changed / 变更
+
+- Polished workflow details: workspace-relative import placeholder, config and files filter empty states, highlighted incomplete search rows, aligned tag tree editing with the flat view, origin-aware detail back links, and a softer review task delete button.
+- 补齐工作流细节：导入示例改为工作区相对路径、配置页与文件页筛选空态、搜索不完整条件标红提示、标签树编辑能力对齐平铺视图、详情页返回保留来源、审核任务删除改为柔和样式。
+
+## [6.16.52] - 2026-12-15
+
+### Changed / 变更
+
+- Shared request-sequence guards, resilient storage read/write helpers and the file/detail sort-state mixin in core JS; the directory tree now drops superseded loads.
+- 核心 JS 抽出请求序号守卫、容错存储读写与文件/详情页排序状态 mixin，目录树丢弃过期加载响应。
+
+## [6.16.51] - 2026-12-15
+
+### Fixed / 修复
+
+- Skipped view transitions on theme toggle under `prefers-reduced-motion` and disabled the pulsing tree status dot animation in reduced-motion mode.
+- 在 `prefers-reduced-motion` 下跳过主题切换的 view transition，并关闭树状态点的脉冲动画。
+
+## [6.16.50] - 2026-12-15
+
+### Fixed / 修复
+
+- Hardened toast stack eviction, paused timers on keyboard focus, shared enter/leave timings with CSS, and switched error toasts to assertive announcements.
+- 修复 Toast 堆叠超限逐出、键盘聚焦暂停计时、入退场时长与 CSS 同源，并将错误 Toast 改为 assertive 播报。
+
+## [6.16.49] - 2026-12-15
+
+### Changed / 变更
+
+- Consolidated review decision buttons and the scan/import card state across review, file detail, home and files pages; the empty files page embeds the scan card.
+- 审核决策按钮与扫描/导入卡片/状态在审核、详情、首页和文件页之间共享收敛，文件页空态内嵌扫描导入卡片。
+
+## [6.16.48] - 2026-12-15
+
+### Changed / 变更
+
+- Converged the type scale to 10/11/12/14/16/20/28/40 with a 14px root, migrated all padding/margin/gap values to spacing tokens, and filled token gaps for elevation, info/danger semantics, weights, line heights, tracking and JS runtime defaults.
+- 字号阶梯收敛为 10/11/12/14/16/20/28/40 并以 14px 为根字号，padding/margin/gap 全部迁入间距 token，并补齐 elevation、info/danger 语义、字重、行高、字距及 JS 运行时 token 默认值。
+
+## [6.16.47] - 2026-12-15
+
+### Fixed / 修复
+
+- Dragging a tag now updates its parent and paths locally without reloading or rebuilding the whole tag tree; the fallback layer mounts on `body` with a floating shadow while the original slot keeps a faded ghost, and the cancel drop zone is removed.
+- 拖拽标签后改为本地更新父级与路径，不再整份重载和重建标签树；拖拽副本挂到 `body` 并带悬浮阴影，原位置保留淡化占位虚影，同时移除“拖到这里取消移动”落区。
+
+## [6.16.46] - 2026-12-15
+
+### Fixed / 修复
+
+- Unified async action guards behind `withBusy` across file, tag, review, config, home, modal and inline-edit flows so repeated clicks and keyboard shortcuts cannot submit while a request is in flight.
+- 文件、标签、审核、配置、首页、弹窗与行内编辑的异步动作统一由 `withBusy` 守卫，重复点击与快捷键不会在请求在途时再次提交。
+
+## [6.16.45] - 2026-12-15
+
+### Changed / 变更
+
+- Unified the file, review and tag page toolbars on `.card-header` + `.toolbar`; selection counts render as `.count` pills inside the action button and the review page totals sit beside the card title.
+- 文件、审核与标签三页工具条统一为 `.card-header` + `.toolbar`；选中数改为动作按钮内的 `.count` 胶囊，审核页的本页规模计数移到卡片标题旁。
+
+## [6.16.44] - 2026-12-14
+
+### Changed / 变更
+
+- Progress bars animate `transform: scaleX()` instead of `width`, sidebar resizing writes the width variable at most once per frame, and the three `transition: all` sites list their properties explicitly.
+- 进度条改用 `transform: scaleX()` 动画，侧栏拖拽每帧最多写一次宽度变量，三处 `transition: all` 改为显式列出属性。
+
+## [6.16.43] - 2026-12-14
+
+### Changed / 变更
+
+- Detail-page tag refreshes now dim the panel while in flight, discard late responses with a content sequence, skip silent refreshes during the swap and toast failures; AI review keeps its buttons disabled until the refresh lands.
+- 详情页标签区刷新期间压暗面板，并用内容序号丢弃迟到响应；刷新在途时跳过静默刷新，失败时播报；AI 审批按钮保持禁用直到刷新完成。
+
+## [6.16.42] - 2026-12-14
+
+### Fixed / 修复
+
+- `API.get` now parses the response envelope on every status, so 4xx/5xx responses keep the server `msg` instead of collapsing into a network error.
+- `API.get` 收到响应后统一解析信封，4xx/5xx 保留服务端 `msg`，不再被降级成网络错误。
+
+- Sidebar counts, tag value choices, directory suggestions, search schema, config group refresh, nav stats and home stats now surface failures (config group refresh also stopped returning before its update loop).
+- 侧栏计数、标签预设值、目录联想、搜索类型、配置分组刷新、导航统计与首页统计在失败时给出反馈（配置分组刷新同时修正了在更新循环前提前返回的问题）。
+
+## [6.16.41] - 2026-12-14
+
+### Changed / 变更
+
+- Tokenised the type and spacing scales (`--text-2xs`…`--text-3xl`, `--space-1`…`--space-8`) and folded the blur and border-radius outliers into tokens, so component sizes read from `core/variables.css` instead of literal px.
+- 字号与间距阶梯收敛为 `--text-2xs`…`--text-3xl`、`--space-1`…`--space-8` 令牌，模糊与圆角离群值一并入档，组件尺寸改由 `core/variables.css` 统一供给。
+
+### Fixed / 修复
+
+- Added `--success-dim` / `--warning-dim` text tiers, moved solid button fills and the active pagination/segment states onto the `-dim` tiers, raised `--ink-muted` and the sidebar footer alpha, and dropped the `opacity` overlays that pulled muted text back under 4.5:1; every page now clears WCAG AA in both themes.
+- 新增 `--success-dim` / `--warning-dim` 文字档，实底按钮与分页/分段激活态改用 `-dim` 档，提高 `--ink-muted` 与侧栏页脚透明度，并移除把弱化文字拉回 4.5:1 以下的 `opacity` 叠加；两套主题下所有页面均达 WCAG AA。
+
+- Pinned the stacked directory rail to a fixed height and disabled `::details-content` height interpolation on narrow screens, so asynchronous tree expansion no longer shifts the main column (detail-page CLS at 700px 0.17–0.21 → 0).
+- 窄屏堆叠时目录区定高并关闭 `::details-content` 高度插值，目录树异步展开不再推动主区（详情页 700px CLS 由 0.17–0.21 降至 0）。
+
+- Theme toggle now plays the circular reveal in reverse when returning to light (the old snapshot collapses onto the button), and the toggle icon carries its own `view-transition-name` so its cross-fade and rotation run alongside the reveal instead of being hidden beneath the root snapshot.
+- 主题切换切回浅色时圆形揭示反向播放（旧快照向按钮收拢），切换图标独立成 `view-transition-name` 快照单元，交叉淡入与旋转与圆形揭示同时进行，不再被 root 快照盖住。
+
+## [6.16.40] - 2026-12-14
+
+### Changed / 变更
+
+- Split page-specific CSS into a dedicated `@layer pages` directory (`static/css/pages/{config,workbench,search,tag,review,file}.css`) loaded per page via `base.html`'s `styles` block, moved shared collapsible-card / info-tip / `[x-cloak]` rules into `card.css` / `notifications.css` / `base.css`, scoped `table.css` selectors under `.table-wrap`, and extended `fe-check` with bidirectional CSS asset checks.
+- 拆分页面专属样式至独立 `@layer pages` 目录（`static/css/pages/{config,workbench,search,tag,review,file}.css`）并由 `base.html` 的 `styles` 块按页加载，共享折叠卡片、提示气泡与 `[x-cloak]` 分别归位至 `card.css` / `notifications.css` / `base.css`，`table.css` 裸元素选择器收敛至 `.table-wrap` 作用域，并为 `fe-check` 补齐 CSS 双向引用校验。
+
+## [6.16.39] - 2026-12-14
+
+### Fixed / 修复
+
+- Tag page inline-add dropdowns (category select, parent-tag suggestions) were clipped by the panel's `overflow: hidden` because the shared `.dropdown` only opens downward; added an up-opening variant (`.dropdown--up` / `.select-menu--up` with a mirrored caret half-turn and entry offset) and applied it to both controls.
+- 标签管理页「添加标签」的分类下拉与父标签联想此前只会向下展开，被贴底面板的 `overflow: hidden` 裁掉；新增上展变体（`.dropdown--up` / `.select-menu--up`，箭头半圈动画与入场位移同步镜像）并挂到这两个控件。
+
+## [6.16.38] - 2026-12-14
+
+### Fixed / 修复
+
+- Fixed `/search` failing to initialize Alpine by moving `createListLoader` inside `searchPage` (page scripts run before `core/*.js`) and triggering reactive option updates once `/api/search/schema` resolves.
+- 修复 `/search` 页面因顶层先于 `core/*.js` 调用 `createListLoader` 导致 Alpine 初始化崩溃的问题，并在 `/api/search/schema` 返回后响应式刷新下拉选项与文案。
+
+## [6.16.37] - 2026-12-14
+
+### Changed / 变更
+
+- Unified section scroll-jump and dynamic anchor observation into `scrollToSection` + `sectionNav`, moved `configGroup` body transition-clipping listeners into JS with height-only filtering, and extracted the home stat card into a `statCard` partial.
+- 将目录跳转与动态锚点观察统一收敛至 `scrollToSection` 与 `sectionNav`，把 `configGroup` 组体高度过渡裁剪监听移入 JS 并仅过滤高度属性，并抽离首页统计卡片为 `statCard` partial。
+
+## [6.16.36] - 2026-12-11
+
+### Fixed / 修复
+
+- Entity chips wrap again: non-interactive `.tag--static` chips follow prose wrapping instead of inheriting the chip's `nowrap`, so long tag, category or value names no longer overflow the confirm modal or get clipped by a toast.
+- 实体芯片恢复折行：非交互的 `.tag--static` 按正文语义换行，不再继承芯片的 `nowrap`，长标签/分类/值名不会再撑出确认弹窗或被 toast 裁掉。
+
+## [6.16.35] - 2026-12-11
+
+### Fixed / 修复
+
+- Page headers keep their exact pre-refactor height: the glass surface's 1px border is kept only on the bottom edge, so the sticky title block does not grow a pixel taller or narrower.
+- 页头高度回到重构前的精确值：玻璃表面的 1px 边框只保留在底边，吸顶标题块不再凭空高出一像素、内容区也不再窄两像素。
+
+## [6.16.34] - 2026-12-11
+
+### Changed / 变更
+
+- Icon buttons, progress bars and the compact sort control now come from primitives: `.icon-btn` (sm/md/lg) covers the tab, category, secret-reveal, toast-close and tag-remove actions with one focus ring and disabled state, `.progress` (plus `--sm`) replaces both hand-rolled bars, and `.sort-ctl` merges the sort dropdown trigger with the order button.
+- 图标按钮、进度条与紧凑排序控件收敛到原语：`.icon-btn`（sm/md/lg）承接页签、分类、密钥显隐、toast 关闭与标签删除动作，统一焦点环与禁用态；`.progress`（含 `--sm`）取代两条手写进度条；`.sort-ctl` 合并排序下拉触发器与升降序按钮。
+
+## [6.16.33] - 2026-12-11
+
+### Changed / 变更
+
+- Rows, badges and tag chips now share `.row` / `.badge` / `.tag` primitives: tree rows, tag-tree rows, category items and section-nav items get one hover/active recipe, `.badge--sm` replaces the cross-file `.tab-badge`, the sidebar pending badge builds on `.badge--solid`, and entity chips become non-interactive `.tag--static` chips.
+- 行、徽章与芯片收敛到 `.row` / `.badge` / `.tag` 原语：树行、标签树行、分类行与页内目录项共用同一套 hover/active 配方，`.badge--sm` 取代跨文件依赖的 `.tab-badge`，侧栏待审角标改挂 `.badge--solid`，实体芯片改为非交互的 `.tag--static`。
+
+## [6.16.32] - 2026-12-11
+
+### Changed / 变更
+
+- Glass surfaces and popovers now come from `.glass` primitives across page headers, modals, dropdowns, tooltips, the sidebar toggle, the stage expand button, the dirty bar and skeleton cards; `.surface-card` covers the bordered-surface cards (workflow tiles, suggestion groups, search grid results), so those component files keep only layout differences.
+- 玻璃表面与浮层统一改由 `.glass` 原语提供：页头、弹窗、下拉、气泡、侧栏开关、舞台放大按钮、脏字段提示条与骨架卡；新增 `.surface-card` 承载边框面卡（工作流入口、建议分组、搜索网格结果），组件文件只留布局差异。
+
+## [6.16.31] - 2026-12-11
+
+### Changed / 变更
+
+- Shared CSS recipes now live in a `primitives` layer above `base`: new `.glass` / `.glass--strong|sm|flat|pop` primitives carry the panel surface, `.btn` takes its surface from `.glass`, the two button systems merge into one (`.decision-btn*` became `.btn--fixed` plus the shared variants), and the merged system shares one `:focus-visible` outline ring plus an explicit disabled state that decision buttons previously lacked.
+- 共享 CSS 配方收敛到 `base` 之上的新 `primitives` 层：新增 `.glass` / `.glass--strong|sm|flat|pop` 承载面板表面，`.btn` 的表面改由 `.glass` 提供，两套按钮系统合并为一套（`.decision-btn*` 改为 `.btn--fixed` 加共享变体），合并后的按钮共用一套 `:focus-visible` outline 焦点环，并补上决策按钮此前缺失的显式禁用态。
+
+## [6.16.30] - 2026-12-11
+
+### Changed / 变更
+
+- Keyboard focus no longer lands on invisible controls: table rows and tag-tree rows now reveal their action groups on `:focus-within` (not only on `:hover`), and `.btn` / `.segmented button` gained explicit focus rings — the outline-based ring for `.btn`, an inset ring for segments because the segmented container clips anything drawn outside its box.
+- 键盘焦点不再落在隐形控件上：表格行与标签树行除悬停外，`:focus-within` 时同样显形操作列；`.btn` 与 `.segmented button` 补上统一焦点环——前者用 outline，后者因容器 `overflow: hidden` 会裁掉外描边，改用 inset 环（active 段换 on-accent 描边保住对比度）。
+
+## [6.16.29] - 2026-12-09
+
+### Changed / 变更
+
+- Config fields now badge only required items (the grey 选填 badge and its style are gone), render the schema `unit` next to text/number inputs, and give secret fields a password reveal toggle; unsaved state is compared by saved payload (touching a field with an unchanged value, or reverting it, is not dirty), a sticky bottom bar counts truly dirty fields and offers serial save-all (`saveAllDirty`) over the previously scattered dirty dots and beforeunload guard.
+- 配置页字段仅标注红色「必填」徽章（灰「选填」徽章与其样式删除）；text/number 控件按 schema 渲染 `unit` 单位后缀；密钥框新增显隐眼睛切换；未保存判定改为按保存形态比对内容（碰过没改、改回原值都不算脏，secret 非空输入才算改动），底部悬浮提示条统计真实脏字段数并提供串行「全部保存」，替代此前只有目录脏点与 beforeunload 拦截的分散信号。
+
+## [6.16.28] - 2026-12-09
+
+### Changed / 变更
+
+- The tag tree's two drop zones now slide out of the card header only while a drag is in flight (`dragging` flips in Sortable's start/end), returning the first-screen space to the tree; zones stay in the DOM so hit-testing keeps working, and `min-height: 0` un-pins the column-flex item's content-based minimum that was swallowing the height interpolation.
+- 标签树的两个拖拽区改为仅在拖拽进行中滑出（`dragging` 随 Sortable 起止翻转），首屏空间还给树；zone 元素常驻 DOM 保证命中判定，`min-height: 0` 解除 column flex item 最小内容尺寸对高度插值的锁死。
+
+## [6.16.27] - 2026-12-09
+
+### Added / 新增
+
+- Approved or rejected suggestions slide their rows out for 180ms before the review list rebuilds, and tag tree collapse keeps subtrees in the DOM driven by a `.collapsed` class so it shares the file tree's height-interpolation transition.
+- 审批通过/拒绝的建议行先播 180ms 滑出退场再重建列表；标签树折叠改为子树常驻 DOM、`.collapsed` 类驱动开合，与文件树共用高度插值过渡。
+
+## [6.16.26] - 2026-12-09
+
+### Added / 新增
+
+- Home console subscribes to `/api/ai/events`: the first paint prints stats directly, later pushes refresh and count-up animate the numbers.
+- 首页控制台订阅 `/api/ai/events`：首帧数字直出，后续推送刷新时统计数走 count-up 跳动。
+
+## [6.16.25] - 2026-12-09
+
+### Added / 新增
+
+- Stage image entrance now adds a subtle `scale(0.985→1)` to the fade, and a glass pulse ring breathes at the stage center while media is still loading.
+- 舞台图片入场在淡入基础上叠加 `scale(0.985→1)` 微缩放，媒体加载期间舞台中心有玻璃脉冲环呼吸。
+- Theme toggle switches through `document.startViewTransition` with a circular reveal expanding from the toggle button, falling back to an instant swap where unsupported.
+- 主题切换接入 `document.startViewTransition`，新主题从切换按钮位置圆形扩散，不支持的浏览器保持瞬时切换。
+
+## [6.16.24] - 2026-12-09
+
+### Fixed / 修复
+
+- In the collapsed sidebar the pending-review badge no longer squeezes the nav icon: it shrinks to a zero-size in-flow box whose number is hidden, and an 8px dot drawn on a pseudo-element rides the icon's top-right corner, positioned by `calc()` from the `--nav-icon-size` / `--nav-dot` tokens. Collapse/expand interpolates every badge dimension and fades the dot in/out, so the dot never snaps position.
+- 折叠侧栏的待审角标不再挤压导航图标：角标收成零尺寸盒留在流内、隐藏数字，由伪元素画一个 8px 圆点骑在图标右上角，偏移用 `calc()` 从 `--nav-icon-size` / `--nav-dot` 令牌推导；折叠/展开时角标各尺寸连续插值、圆点淡入淡出，不再跳变。数量仍可由悬停 title 读到。
+
+## [6.16.23] - 2026-12-09
+
+### Fixed / 修复
+
+- Card reveal animations (`revealUp` family) now use a visible base with `backwards` fill instead of `forwards`, so the finished animation no longer locks `transform: translateY(0)` over `:hover` and per-card composite layers; non-clickable container cards keep only a border brighten on hover while `.stat-card` / `.workflow-card` retain their lift.
+- 卡片入场动画（revealUp 家族）改为默认可见加 `backwards` 填充，不再以 `forwards` 终帧锁死 `:hover` 位移与每卡常驻合成层；普通容器卡 hover 仅边框微亮，上浮位移留给 `.stat-card` / `.workflow-card` 等可点击卡片。
+
+## [6.16.22] - 2026-12-09
+
+### Changed / 变更
+
+- Motion easing is consolidated into `--ease-out` / `--ease-spring` / `--ease-inout` tokens in `variables.css`; the checkbox, theme-toggle icon, toast, and skeleton shimmer curves now reference the tokens instead of inline `cubic-bezier` values.
+- 动效缓动收敛为 `variables.css` 中的 `--ease-out` / `--ease-spring` / `--ease-inout` 令牌，复选框打勾、主题切换图标、toast 与骨架屏流光的内联 `cubic-bezier` 全部改引令牌。
+
+## [6.16.21] - 2026-12-09
+
+### Fixed / 修复
+
+- The command palette, confirm and form modal overlays declare `role="dialog"` with `aria-modal`, and a shared focus controller in `stores.js` traps Tab inside the open dialog, focuses its primary control on open, and returns focus to the trigger on close; the confirm dialog lands on Cancel, so Enter no longer re-fires the destructive action behind it.
+- 命令面板、确认框与表单弹窗遮罩补齐 `role="dialog"` 与 `aria-modal` 语义，`stores.js` 统一的模态焦点控制器把 Tab 锁在开着的对话框内、打开时聚焦主控件、关闭时归还触发元素；确认框默认聚焦取消按钮，Enter 不再直接触发背后的破坏性操作。
+
+## [6.16.20] - 2026-12-09
+
+### Changed / 变更
+
+- Replaced fake `empty` loaders, `.loading-hint`, `.modal-loader`, and ad-hoc loading copy across all pages with a shared glass shimmer `skeleton` partial (`rows`, `cards`, `stage`) and inline stat placeholders, supporting light/dark themes, reduced motion, and reduced transparency.
+- 新增玻璃流光骨架屏原语 `skeleton`（`rows` / `cards` / `stage` 三种形态及首页统计行内占位），统一替代全站以 `empty`、`.loading-hint`、`.modal-loader` 与零散文案充当的加载态，适配浅深色主题与减少动效/透明降级。
+
+## [6.16.19] - 2026-12-09
+
+### Fixed / 修复
+
+- Segmented controls no longer paint hovered and active segments identically: `:hover:not(.active)` drops to a light accent tint while only `.active` keeps the solid accent fill.
+- 分段控件的悬停态与选中态撞色修复：hover 降为主色浅底 `--accent-bg`，实心亮青只留给 `.active`，滑过未选中项不再出现两个「已选中」。
+
+## [6.16.18] - 2026-12-09
+
+### Changed / 变更
+
+- Added `GET /api/files/thumb/:id` with `ETag`/`Cache-Control` caching and switched list previews (`fileThumbHtml`) and detail ambient backgrounds (`stage-ambient`) from raw originals to async-decoded thumbnails.
+- 新增带 `ETag`/`Cache-Control` 缓存的 `GET /api/files/thumb/:id` 接口，将列表预览图（`fileThumbHtml`）与详情页环境光背景（`stage-ambient`）切换为异步解码缩略图。
+
+## [6.16.17] - 2026-12-09
+
+### Fixed / 修复
+
+- The compact sort-field dropdown opt out of the shared `--ctrl-h` floor with `min-height: 0`, so it sits flush with the adjacent order button instead of a 34px box.
+- 排序依据下拉的紧凑档显式退出 `--ctrl-h` 高度契约（`min-height: 0`），不再被 34px 下限撑高，与升/降按钮同高共线。
+
+## [6.16.16] - 2026-12-09
+
+### Changed / 变更
+
+- The exposed-input base is now a zero-specificity `:where(...)` that excludes `.input-inline`, so classed inputs are no longer overridden by the 34px floor or the base focus ring. Every inline editor (table cells, group tabs, category sidebar) collapses onto one `.input-inline` primitive — invisible while readonly, accent-framed while editing — and the four hand-written row inputs move into a new `inlineRowInput` partial; the config filter and command-palette inputs stop re-declaring the base box.
+- 直接暴露的输入框底座收进零特指度的 `:where(...)` 并排除 `.input-inline`，带类名的输入框不再被 34px 下限与底座焦点环反盖；所有行内编辑（表格单元格、标签组页签、分类侧栏）收敛到唯一原语 `.input-inline`（常态 readonly 隐形、编辑态主色描边），四处手写行内输入框收进新 partial `inlineRowInput`；配置页筛选框与命令面板输入框不再重复声明底座盒模型。
+
+## [6.16.15] - 2026-12-09
+
+### Changed / 变更
+
+- A control-height contract (`--ctrl-h: 34px`, `--ctrl-h-sm: 28px`) now keeps text inputs, select triggers, `.btn` and `.decision-btn` collinear: buttons carry `min-height` so they can still grow with wrapped fields, while micro pieces (`.btn-xs`, `.sort-order-btn`) stay outside the contract.
+- 建立控件高度令牌契约（`--ctrl-h: 34px`、`--ctrl-h-sm: 28px`）：文字输入框、下拉触发器与 `.btn` / `.decision-btn` 同行共线；按钮用 `min-height` 保留随字段长高的弹性，`.btn-xs`、`.sort-order-btn` 等微型件明确不参与。
+
+## [6.16.14] - 2026-12-09
+
+### Added / 新增
+
+- `body` layers three low-saturation radial ambient light gradients (`--bg-ambient`) over `--bg` in both themes, automatically disabled under `prefers-reduced-transparency: reduce`.
+- `body` 在浅色与深色主题下叠加三处低饱和度底景弥散光斑（`--bg-ambient`），并在 `prefers-reduced-transparency: reduce` 下自动关闭。
+
+### Changed / 变更
+
+- Category management lives in the tag page sidebar: inline rename (edit icon or double-click), inline add from the header icon button, and delete; a failed commit keeps the row open with its draft. `GET /api/categories` always returns the full list, both create endpoints return the new `id`, and adding switches to the new row in a single request. Category `description` has no WebUI edit entry (the endpoint stays).
+- 分类管理并入标签页侧栏：内联改名（编辑图标或双击）、标题行图标按钮的行内新建、删除；提交失败保留编辑态与草稿。`GET /api/categories` 只回全量列表，两个新建接口回传 `id`，新建后一次请求即切到新行。分类 `description` 在 WebUI 不再有编辑入口（端点保留）。
+- Tag-group tabs on the detail workbench edit in place (rename and create inline, both modals dropped); tabs gain `role=tablist`, focus rings, a per-tab tag count and a dedicated edit icon, and the default-group badge turns neutral.
+- 详情页标签组页签改为原位内联编辑：重命名与新建都在页签行内完成，两处模态弹窗删除；页签补 `role=tablist`、焦点环、标签计数与编辑图标，默认组徽章改为中性色。
+- Sidebar and tab inline editing share one `createInlineRowEditor` primitive, `.tab-action` / `.tab-inline-input` are defined exactly once, and the category sidebar keeps a stable count column (fixed action-area width, inset-shadow active marker, first-load-only loading hint).
+- 侧栏与页签的行内编辑收敛为共享的 `createInlineRowEditor` 原语；`.tab-action` / `.tab-inline-input` 只定义一遍；分类侧栏计数列稳定（动作区常驻宽度、选中条用 inset 阴影、加载提示只在首次加载）。
+
+### Fixed / 修复
+
+- `inlineEdit` used the non-existent `this.effect` (crashing on every cell mount); it now runs a real `Alpine.effect` and releases it in `destroy()`, so re-rendered list rows no longer leak dead subscriptions.
+- `inlineEdit` 此前调用不存在的 `this.effect`（每次挂载即崩）；改用真实的 `Alpine.effect` 并在 `destroy()` 中释放，行重绘不再累积失效订阅。
+
+### Removed / 移除
+
+- The standalone `/categories` and `/files/groups/*path` pages (templates, scripts, nav/page entries, the detail-page groups link) are deleted — the tag-page sidebar and the detail tabs fully cover them; the single-consumer `searchForm` partial is inlined back into the tag page.
+- 删除独立的 `/categories` 与 `/files/groups/*path` 页（模板、脚本、注册项与详情页入口）：分类侧栏与标签组页签已完全覆盖；只剩一个调用方的 searchForm partial 内联回标签页。
+
 ## [6.16.13] - 2026-12-09
 
 ### Fixed / 修复

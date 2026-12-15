@@ -1,18 +1,18 @@
 /* ═══════════════════════════════════════════
-   TagFile — File Tree & Tag Tree (Glassmorphism)
+   TagFile — File Tree (Glassmorphism)
+   文件树通用组件（file 与 file_detail 共用）；标签树与分类侧栏住 pages/tag.css。
    ═══════════════════════════════════════════ */
 
 @layer components {
   :root { --tree-row-h: 31px; }
   /* ── File Tree ── */
   .tree-root { margin: 0; padding: 0; list-style: none; }
-  .tree-dir { margin: 1px 0; }
+  .tree-dir { margin: var(--space-hair) 0; }
 
   .tree-summary {
-    cursor: pointer; padding: 5px 6px; font-size: var(--text-md); font-weight: 500;
-    color: var(--ink); border-radius: var(--radius-sm); letter-spacing: 0.2px;
-    transition: background var(--transition);
-    display: flex; align-items: center; gap: 6px;
+    cursor: pointer; padding: var(--space-1) var(--space-2); font-size: var(--text-md); font-weight: var(--fw-medium);
+    color: var(--ink); letter-spacing: var(--tracking-snug);
+    gap: var(--space-1);
   }
 
   /* 黏性层级：目录行吸顶并按深度（tree.js 渲染时写 --td）错开一层行高，
@@ -20,12 +20,11 @@
      底（--menu-bg 同款配方），下面的文件行从它背后穿过而不透出。 */
   .tree-dir > .tree-summary {
     position: sticky;
-    top: calc(var(--td, 0) * var(--tree-row-h, 31px));
+    top: calc(var(--td) * var(--tree-row-h));
     z-index: 2;
     background: var(--menu-bg);
   }
 
-  .tree-summary:hover { background: var(--accent-bg); }
   /* 吸顶目录行 hover 时保持近不透明底，避免退回半透明的 --accent-bg 导致底下滚过的文件行透出。 */
   .tree-dir > .tree-summary:hover {
     background: color-mix(in srgb, var(--accent) 12%, var(--menu-bg));
@@ -34,12 +33,12 @@
   /* 目录展开标记：与全站描边图标同一套 chevron（sprite），旋转即开合 */
   .tree-caret {
     display: inline-flex; align-items: center; color: var(--ink-muted);
-    flex-shrink: 0; transition: transform 0.2s ease;
+    flex-shrink: 0; transition: transform var(--transition);
   }
   .tree-caret .icon { width: 13px; height: 13px; }
 
   .tree-dir[open] > .tree-summary .tree-caret { transform: rotate(90deg); }
-  .tree-children { padding-left: 22px; }
+  .tree-children { padding-left: var(--space-5); }
 
   /* 目录开合动画：内容盒高度 0↔auto 过渡（interpolate-size 放行 auto 插值），
      content-visibility 用 allow-discrete 跟着时序切换——收起仍保留子项的
@@ -49,11 +48,16 @@
     block-size: 0;
     overflow: clip;
     content-visibility: hidden;
-    transition: block-size 0.3s ease, content-visibility 0.3s allow-discrete;
+    transition: block-size var(--transition), content-visibility var(--transition) allow-discrete;
   }
   details.tree-dir[open]::details-content {
     block-size: auto;
     content-visibility: visible;
+  }
+  /* 窄屏把目录与主区纵向堆叠，开合的高度插值会逐帧推动下方主区；
+     堆叠时目录直接以终态高度渲染，开合交给内部滚动。 */
+  @media (max-width: 768px) {
+    details.tree-dir::details-content { transition: none; }
   }
 
   /* 目录名单元格：与文件行的 .tree-name 同款——flex 收缩 + 省略号。
@@ -62,18 +66,15 @@
   .tree-dir-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .tree-file {
-    display: flex; align-items: center; gap: 8px;
-    padding: 4px 6px; font-size: var(--text-md); border-radius: var(--radius-sm);
-    transition: background var(--transition);
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2); font-size: var(--text-md);
   }
-
-  .tree-file:hover { background: var(--accent-bg); }
   .tree-icon { flex-shrink: 0; width: 18px; display: inline-flex; justify-content: center; }
   .tree-icon .icon { width: 15px; height: 15px; }
 
   .tree-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
   .tree-name a { color: var(--ink); text-decoration: none; }
-  .tree-name a:hover { color: var(--accent); }
+  .tree-name a:hover { color: var(--accent-dim); }
 
   .tree-size { color: var(--ink-muted); font-size: var(--text-xs); white-space: nowrap; font-family: var(--font-mono); }
 
@@ -87,14 +88,14 @@
 
   .tree-dot {
     display: inline-flex; align-items: center; justify-content: center;
-    min-width: 15px; height: 15px; padding: 0 3px;
+    min-width: 15px; height: 15px; padding: 0 var(--space-0-5);
     border-radius: var(--radius-pill); flex-shrink: 0;
-    background: var(--dot-c1, var(--ink-muted));
+    background: var(--dot-c1);
     color: #111;
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
   }
   .tree-dot-plain {
-    background: var(--accent-bg); color: var(--accent);
+    background: var(--accent-bg); color: var(--accent-dim);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
   }
   .tree-dot-split {
@@ -105,39 +106,34 @@
     border: 1.5px solid var(--ink-muted);
     box-shadow: none;
   }
-  .tree-dot-pulse { animation: treeDotPulse 1.6s ease-in-out infinite; }
+  .tree-dot-pulse { animation: treeDotPulse var(--dur-loop) ease-in-out infinite; }
   @keyframes treeDotPulse {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.45; transform: scale(0.88); }
   }
 
   .tree-tag-num {
-    font-family: var(--font-mono); font-size: var(--text-2xs); font-weight: 700;
-    line-height: 1; font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono); font-size: var(--text-2xs); font-weight: var(--fw-bold);
+    line-height: var(--lh-none); font-variant-numeric: tabular-nums;
   }
 
   /* 状态气泡：挂在 body 上的单实例 fixed 浮层，不被滚动容器裁切。 */
   .tree-tip {
     position: fixed; z-index: var(--z-toast); pointer-events: none;
-    display: flex; flex-direction: column; gap: 4px;
-    padding: 7px 10px; border-radius: var(--radius-sm);
-    background: var(--menu-bg);
-    backdrop-filter: blur(var(--glass-blur-sm));
-    -webkit-backdrop-filter: blur(var(--glass-blur-sm));
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow-hover);
-    color: var(--ink); font-size: var(--text-xs); line-height: 1.4;
+    display: flex; flex-direction: column; gap: var(--space-1);
+    padding: var(--space-2); border-radius: var(--radius-sm);
+    color: var(--ink); font-size: var(--text-xs); line-height: var(--lh-normal);
     white-space: nowrap;
     opacity: 0; transform: translateY(2px);
-    transition: opacity 0.14s ease, transform 0.14s ease;
+    transition: opacity var(--dur-2) ease, transform var(--dur-2) ease;
   }
   .tree-tip.is-open { opacity: 1; transform: translateY(0); }
-  .tree-tip-row { display: flex; align-items: center; gap: 6px; }
-  .tree-tip-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .tree-tip-row { display: flex; align-items: center; gap: var(--space-1); }
+  .tree-tip-dot { width: 7px; height: 7px; border-radius: var(--radius-pill); flex-shrink: 0; }
   .tree-tip-dot-hollow { background: transparent; border: 1.5px solid var(--ink-muted); }
   .tree-tip-hash {
     width: 7px; text-align: center; flex-shrink: 0;
-    font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--accent);
+    font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--accent-dim);
   }
 
   .tree-unindexed .tree-name { color: var(--ink-muted); }
@@ -157,15 +153,15 @@
     width: 20px; height: 20px; flex-shrink: 0;
   }
   .tree-dir-ring::before {
-    content: ''; position: absolute; inset: 0; border-radius: 50%;
-    background: conic-gradient(var(--success) var(--pct, 0%), color-mix(in srgb, var(--ink-muted) 26%, transparent) 0);
+    content: ''; position: absolute; inset: 0; border-radius: var(--radius-pill);
+    background: conic-gradient(var(--success) var(--pct), color-mix(in srgb, var(--ink-muted) 26%, transparent) 0);
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
     mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
   }
   .tree-dir-core {
     position: relative; z-index: 1;
-    width: 10px; height: 10px; border-radius: 50%;
-    background: var(--core-c1, var(--warning));
+    width: 10px; height: 10px; border-radius: var(--radius-pill);
+    background: var(--core-c1);
   }
   .tree-dir-core-split {
     background: linear-gradient(135deg, var(--core-c1) 0 50%, var(--core-c2) 50% 100%);
@@ -174,137 +170,8 @@
     background: conic-gradient(var(--core-c1) 0 120deg, var(--core-c2) 120deg 240deg, var(--core-c3) 240deg 360deg);
   }
   .tree-dir-ratio {
-    font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1;
+    font-family: var(--font-mono); font-size: var(--text-xs); line-height: var(--lh-none);
     color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap;
   }
-  .tree-dir-ratio.is-done { color: var(--success); }
-
-  /* ── Tag Content Panel（面板配方挂 .panel，见 card.css） ── */
-  .tag-content-panel {
-    flex: 1; min-height: 0; overflow: hidden; padding: 22px 24px;
-    display: flex; flex-direction: column;
-    opacity: 0;
-    animation: revealUp 0.45s ease forwards;
-  }
-
-  /* Only the tag list/tree area scrolls; controls and inline-add stay fixed */
-  #tag-list-wrap { flex: 1; min-height: 0; overflow-y: auto; }
-
-  /* ── Tag Tree View (right panel) ── */
-  .tag-tree-node {
-    list-style: none;
-  }
-
-  .tag-tree-row-main {
-    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-    padding: 4px 6px; font-size: var(--text-md);
-    border-radius: var(--radius-sm);
-    transition: background var(--transition);
-    cursor: default;
-  }
-  .tag-tree-row-main .tag-tree-name { font-weight: 500; color: var(--ink); }
-  .tag-tree-row-main .tree-actions {
-    opacity: 0; transition: opacity var(--transition-fast);
-    display: inline-flex; gap: 2px; align-items: center; flex-shrink: 0;
-    margin-left: auto;
-  }
-  .tag-tree-row-main:hover .tree-actions { opacity: 1; }
-  /* 抓手平时淡淡地在，悬停才完全显形——拖拽是可发现的动作，不是隐藏动作。 */
-  .tag-tree-row-main .drag-handle {
-    opacity: 0.35;
-    display: inline-flex; align-items: center; flex-shrink: 0;
-    color: var(--ink-muted); cursor: grab;
-    transition: opacity var(--transition-fast);
-  }
-  .tag-tree-row-main .drag-handle .icon { width: 13px; height: 13px; }
-  .tag-tree-row-main:hover .drag-handle { opacity: 1; }
-  .tag-tree-row-main .tag-tree-icon { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--ink-muted); }
-  .tag-tree-row-main .tag-tree-icon .icon { width: 14px; height: 14px; }
-  .tag-tree-row-main .tag-tree-cat { font-size: 11px; }
-  .tag-tree-row-main .tag-tree-id { font-size: 10px; font-family: var(--font-mono); }
-  .tag-tree-row-main .tag-tree-values { display: flex; gap: 2px; flex-wrap: wrap; }
-  .tag-tree-row-main .tree-actions .btn { text-decoration: none; }
-  .tag-tree-row-main:hover { background: var(--accent-bg); }
-
-  .tree-toggle {
-    width: 16px; height: 16px; flex-shrink: 0; cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: center;
-    color: var(--ink-muted);
-    transition: transform var(--transition-fast);
-  }
-  .tree-toggle .icon { width: 13px; height: 13px; }
-  .tree-toggle.collapsed { transform: rotate(0deg); }
-  .tree-toggle:not(.collapsed) { transform: rotate(90deg); }
-  .tree-toggle-spacer { width: 16px; height: 16px; flex-shrink: 0; }
-
-  /* drag and drop */
-  .sortable-drag {
-    list-style: none;
-    overflow: hidden;
-    opacity: 0.6;
-    pointer-events: none;
-  }
-  .sortable-ghost {
-    height: 0;
-    overflow: hidden;
-    margin: 0;
-    padding: 0;
-  }
-
-  .sortable-drag .tag-tree-row-main {
-    background: var(--accent-bg);
-    border: 1px dashed var(--accent);
-    border-radius: var(--radius-sm);
-  }
-  .sortable-drag .tree-children,
-  .sortable-drag .tree-actions,
-  .sortable-drag .tag-tree-values { display: none; }
-
-  .tag-tree-node.drag-target > .tag-tree-row-main {
-    border: 1px dashed var(--accent);
-    border-radius: var(--radius-sm);
-  }
-
-  .drop-zone {
-    margin: 4px 0;
-    padding: 8px;
-    border: 1px dashed var(--border);
-    border-radius: var(--radius-sm);
-    text-align: center;
-    color: var(--ink-muted);
-    font-size: var(--text-sm);
-    transition: background var(--transition), border-color var(--transition), color var(--transition);
-  }
-  .drop-zone.drop-active {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: var(--accent-bg);
-  }
-  .drop-zone-row { display: flex; gap: 8px; flex-shrink: 0; }
-  .drop-zone-row .drop-zone { flex: 1; }
-  .drop-zone .icon { width: 13px; height: 13px; vertical-align: -0.15em; }
-
-  /* ── Category Filter Sidebar ── */
-  /* 侧栏标题的目录标记：描边图标，accent 上色，与目录行图标同一档尺寸 */
-  .folder-icon { width: 14px; height: 14px; color: var(--accent); margin-right: 4px; }
-
-  .side-category-item {
-    display: flex; align-items: center; padding: 6px 16px; gap: 8px;
-    font-size: var(--text-sm); cursor: pointer;
-    transition: background var(--transition);
-  }
-  .side-category-item:hover { background: var(--accent-bg); }
-  .side-category-item.active {
-    background: var(--accent-bg);
-    border-right: 2px solid var(--accent);
-    box-shadow: inset 0 0 12px -4px var(--accent-glow);
-  }
-  .side-category-item .cat-name {
-    flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-weight: 400; color: var(--ink);
-  }
-  .side-category-item .cat-count {
-    font-size: var(--text-2xs); color: var(--ink-muted);
-    font-family: var(--font-mono); flex-shrink: 0;
-  }
+  .tree-dir-ratio.is-done { color: var(--success-dim); }
 }

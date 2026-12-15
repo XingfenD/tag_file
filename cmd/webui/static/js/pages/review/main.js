@@ -51,6 +51,7 @@ document.addEventListener('alpine:init', function() {
 
       /* ── 任务状态 ── */
       tasks: [],
+      taskBusy: {},
       taskPage: 1,
       taskPagination: {},
       taskLoading: true,
@@ -70,7 +71,8 @@ document.addEventListener('alpine:init', function() {
       /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
       sugFilter: 'all',
       lastToggledId: 0,
-      shiftHeld: false,
+      /* 审批成功后先让命中行播 150ms 滑出（--dur-2），再 refresh 重建列表。 */
+      exiting: [],
 
       /* ── Lifecycle ── */
       init: function() {
@@ -147,9 +149,14 @@ document.addEventListener('alpine:init', function() {
         if (this.dirLoaded || this.dirLoading) return;
         this.dirLoading = true;
         var d = await API.get('/api/files/dirs');
-        if (d && d.ok) this.dirOptions = d.dirs || [];
-        this.dirLoaded = true;
         this.dirLoading = false;
+        if (!d || !d.ok) {
+          this.dirLoaded = false;
+          reportFailure(d, '目录列表加载失败');
+          return;
+        }
+        this.dirOptions = d.dirs || [];
+        this.dirLoaded = true;
       },
 
       closeDir: function() {
@@ -180,21 +187,19 @@ document.addEventListener('alpine:init', function() {
         var dir = (this.dir || '').trim();
         if (!dir) { showToast('请填写目录，. 表示扫描根目录', 'error'); return; }
         this.closeDir();
-        this.submitting = true;
-        try {
+        var self = this;
+        await withBusy(this, 'submitting', async function() {
           var d = await API.enqueueAi({
             dir: dir,
-            recursive: this.recursive ? 'true' : 'false',
-            force: this.force ? 'true' : 'false'
+            recursive: self.recursive ? 'true' : 'false',
+            force: self.force ? 'true' : 'false'
           });
           if (!d) return;
           showToast(d.msg || '已加入队列', 'success');
           var skipped = d.skipped || [];
           if (skipped.length > 0) showToast(skipSummary(skipped), 'info');
-          this.refresh();
-        } finally {
-          this.submitting = false;
-        }
+          self.refresh();
+        });
       },
 
       /* ── 任务表 ── */
@@ -238,13 +243,19 @@ document.addEventListener('alpine:init', function() {
       },
 
       retryTask: async function(taskID) {
-        var d = await API.post('/api/ai/tasks/retry', { task_id: taskID });
-        if (reportResult(d, '任务已重新加入队列', '重试失败')) this.refresh();
+        var self = this;
+        await withBusy(this.taskBusy, String(taskID), async function() {
+          var d = await API.post('/api/ai/tasks/retry', { task_id: taskID });
+          if (reportResult(d, '任务已重新加入队列', '重试失败')) self.refresh();
+        });
       },
 
       refineTask: async function(taskID) {
-        var d = await API.post('/api/ai/tasks/refine', { task_id: taskID });
-        if (reportResult(d, '任务已加入重新整理队列', '重新整理失败')) this.refresh();
+        var self = this;
+        await withBusy(this.taskBusy, String(taskID), async function() {
+          var d = await API.post('/api/ai/tasks/refine', { task_id: taskID });
+          if (reportResult(d, '任务已加入重新整理队列', '重新整理失败')) self.refresh();
+        });
       },
 
       deleteTask: function(t) {
@@ -324,7 +335,6 @@ document.addEventListener('alpine:init', function() {
           sel.toggle.call(this, id, checked);
         }
         this.lastToggledId = id;
-        this.shiftHeld = false;
       },
 
       toggleAll: function(checked) { sel.toggleAll.call(this, this.sugIds(), checked); },
@@ -333,14 +343,15 @@ document.addEventListener('alpine:init', function() {
       submitReview: async function(ids, kind, opts) {
         opts = opts || {};
         if (!ids || ids.length === 0) return;
-        this.busy = true;
-        try {
+        var self = this;
+        await withBusy(this, 'busy', async function() {
           if (!await submitAiReview(ids, kind, { batch: opts.batch })) return;
-          if (opts.clearSelection) this.selected = [];
-          this.refresh();
-        } finally {
-          this.busy = false;
-        }
+          if (opts.clearSelection) self.selected = [];
+          self.exiting = self.exiting.concat(ids);
+          await new Promise(function(r) { setTimeout(r, 150); });
+          self.exiting = [];
+          self.refresh();
+        });
       },
 
       reviewBatch: function(kind) {

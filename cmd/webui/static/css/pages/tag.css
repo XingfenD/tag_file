@@ -1,0 +1,184 @@
+/* ═══════════════════════════════════════════
+   TagFile — Tag Management Page（标签树、拖拽区与分类筛选侧栏）
+   ═══════════════════════════════════════════ */
+
+@layer pages {
+  /* ── Tag Content Panel（面板配方挂 .panel 别名，见 core/primitives.css） ── */
+  .tag-content-panel {
+    flex: 1; min-height: 0; overflow: hidden; padding: var(--space-5) var(--space-6);
+    display: flex; flex-direction: column;
+    background: var(--glass-bg-strong);
+    animation: revealUp var(--dur-4) var(--ease-out) backwards;
+  }
+
+  /* Only the tag list/tree area scrolls; controls and inline-add stay fixed */
+  #tag-list-wrap { flex: 1; min-height: 0; overflow-y: auto; }
+
+  /* ── Tag Tree View (right panel) ── */
+  .tag-tree-node {
+    list-style: none;
+  }
+
+  /* 标签树折叠与文件树同款配方：子树常驻 DOM，.collapsed 驱动高度 0↔auto 过渡。 */
+  .tag-tree-node > .tree-children {
+    block-size: auto;
+    overflow: clip;
+    content-visibility: visible;
+    transition: block-size var(--transition), content-visibility var(--transition) allow-discrete;
+  }
+  .tag-tree-node.collapsed > .tree-children {
+    block-size: 0;
+    content-visibility: hidden;
+  }
+
+  .tag-tree-row-main {
+    flex-wrap: wrap; gap: var(--space-2);
+    padding: var(--space-1) var(--space-2); font-size: var(--text-md);
+    cursor: default;
+  }
+  .tag-tree-row-main .tag-tree-name { font-weight: var(--fw-medium); color: var(--ink); }
+  .tag-tree-row-main .tree-actions {
+    opacity: 0; transition: opacity var(--transition-fast);
+    display: inline-flex; gap: var(--space-0-5); align-items: center; flex-shrink: 0;
+    margin-left: auto;
+  }
+  .tag-tree-row-main:hover .tree-actions,
+  .tag-tree-row-main:focus-within .tree-actions { opacity: 1; }
+  /* 抓手平时淡淡地在，悬停才完全显形——拖拽是可发现的动作，不是隐藏动作。 */
+  .tag-tree-row-main .drag-handle {
+    opacity: 0.35;
+    display: inline-flex; align-items: center; flex-shrink: 0;
+    color: var(--ink-muted); cursor: grab;
+    transition: opacity var(--transition-fast);
+  }
+  .tag-tree-row-main .drag-handle .icon { width: 13px; height: 13px; }
+  .tag-tree-row-main:hover .drag-handle { opacity: 1; }
+  .tag-tree-row-main .tag-tree-icon { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--ink-muted); }
+  .tag-tree-row-main .tag-tree-icon .icon { width: 14px; height: 14px; }
+  .tag-tree-row-main .tag-tree-cat { font-size: var(--text-xs); }
+  .tag-tree-row-main .tag-tree-id { font-size: var(--text-2xs); font-family: var(--font-mono); }
+  .tag-tree-row-main .tag-tree-values { display: flex; gap: var(--space-0-5); flex-wrap: wrap; }
+  .tag-tree-row-main .tree-actions .btn { text-decoration: none; }
+
+  .tree-toggle {
+    width: 16px; height: 16px; flex-shrink: 0; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--ink-muted);
+    transition: transform var(--transition);
+  }
+  .tree-toggle .icon { width: 13px; height: 13px; }
+  .tree-toggle.collapsed { transform: rotate(0deg); }
+  .tree-toggle:not(.collapsed) { transform: rotate(90deg); }
+  .tree-toggle-spacer { width: 16px; height: 16px; flex-shrink: 0; }
+
+  /* drag and drop */
+  .sortable-drag {
+    list-style: none;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .sortable-drag .tag-tree-row-main {
+    background: var(--glass-bg-strong);
+    border: 1px dashed var(--accent);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-3), 0 1px 0 color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .sortable-drag .tree-children,
+  .sortable-drag .tree-actions,
+  .sortable-drag .tag-tree-values { display: none; }
+
+  .sortable-ghost {
+    opacity: 0.28;
+  }
+  .sortable-ghost > .tag-tree-row-main {
+    background: var(--accent-bg);
+    border: 1px dashed var(--accent);
+    border-radius: var(--radius-sm);
+  }
+
+  .tag-tree-node.drag-target > .tag-tree-row-main {
+    border: 1px dashed var(--accent);
+    border-radius: var(--radius-sm);
+  }
+
+  .drop-zone {
+    margin: var(--space-1) 0;
+    padding: var(--space-2);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-sm);
+    text-align: center;
+    color: var(--ink-muted);
+    font-size: var(--text-sm);
+    transition: background var(--transition), border-color var(--transition), color var(--transition);
+  }
+  .drop-zone.drop-active {
+    border-color: var(--accent);
+    color: var(--accent-dim);
+    background: var(--accent-bg);
+  }
+  /* 拖拽进行中标记：drop-zone-row 只在拖起时滑出，zone 元素常驻 DOM 供 elementFromPoint 命中。
+     min-height:0 必需：行是 column flex item，auto 最小尺寸会把高度钉回内容值、吞掉插值。 */
+  .drop-zone-row {
+    display: flex; gap: var(--space-2); flex-shrink: 0;
+    min-height: 0;
+    block-size: 0;
+    overflow: clip;
+    transition: block-size var(--dur-3) ease;
+  }
+  .drop-zone-row.is-dragging { block-size: auto; }
+  .drop-zone-row .drop-zone { flex: 1; }
+  .drop-zone .icon { width: 13px; height: 13px; vertical-align: -0.15em; }
+
+  /* ── Category Filter Sidebar ── */
+  /* 侧栏标题的目录标记：描边图标，accent 上色，与目录行图标同一档尺寸 */
+  .folder-icon { width: 14px; height: 14px; color: var(--accent-dim); margin-right: var(--space-1); }
+
+  .side-category-item {
+    padding: var(--space-1) var(--space-4); gap: var(--space-2);
+    font-size: var(--text-sm); cursor: pointer;
+  }
+  /* 选中条用 inset 阴影而不是 border-right：border 会把行内容盒收窄 2px，
+     切换分类时两行一增一减，右侧计数与动作图标会左右抖一下。 */
+  .side-category-item.active {
+    background: var(--accent-bg);
+    box-shadow: inset -2px 0 0 var(--accent), inset 0 0 12px -4px var(--accent-glow);
+  }
+  .side-category-item .cat-name {
+    flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-weight: var(--fw-regular); color: var(--ink);
+  }
+  .side-category-item .cat-count {
+    font-size: var(--text-2xs); color: var(--ink-muted);
+    font-family: var(--font-mono); flex-shrink: 0;
+  }
+  /* 选中行的计数跟随选中色：--ink-muted 叠在 --accent-bg 上只剩 4:1。 */
+  .side-category-item.active .cat-count { color: var(--accent-dim); }
+
+  /* 侧栏行内操作：动作区始终占位，只切 opacity，悬停时行内容不抖动。 */
+  .side-cat-main { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; }
+  /* 动作区常驻两个 20px 按钮 + 2px gap 的宽度：「全部」行没有按钮也要占住，
+     否则它的计数贴右缘、其余行计数整体左移。显隐仍只切 opacity。 */
+  .side-cat-actions {
+    display: inline-flex; gap: var(--space-0-5); flex-shrink: 0; min-width: 42px;
+    opacity: 0; transition: opacity var(--transition-fast);
+  }
+  .side-category-item:hover .side-cat-actions,
+  .side-category-item:focus-within .side-cat-actions { opacity: 1; }
+  .side-category-item .side-cat-edit:hover,
+  .side-category-item .side-cat-edit:focus-visible {
+    opacity: 1; color: var(--accent-dim); background: var(--accent-bg);
+  }
+  .side-category-item .side-cat-remove:hover,
+  .side-category-item .side-cat-remove:focus-visible {
+    opacity: 1; color: var(--danger-dim); background: var(--danger-bg);
+  }
+  .side-category-item.is-editing { padding-top: var(--space-0-5); padding-bottom: var(--space-0-5); cursor: default; }
+  .side-cat-input { flex: 1; min-width: 0; }
+
+  /* 标题行右侧的新建入口：图标按钮，与行内动作同一档尺寸 */
+  .dir-header--split { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .side-cat-add { flex-shrink: 0; }
+  .side-cat-add:hover, .side-cat-add:focus-visible {
+    color: var(--accent-dim); background: var(--accent-bg);
+  }
+}

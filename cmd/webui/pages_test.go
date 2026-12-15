@@ -73,8 +73,36 @@ func TestPagesRenderWithZeroData(t *testing.T) {
 			t.Errorf("page %s references backend data or fails to render: %v", p.Name, execErr)
 			continue
 		}
-		if _, parseErr := html.Parse(strings.NewReader(buf.String())); parseErr != nil {
+		doc, parseErr := html.Parse(strings.NewReader(buf.String()))
+		if parseErr != nil {
 			t.Errorf("page %s rendered unparseable HTML: %v", p.Name, parseErr)
+			continue
+		}
+		var pageStyles []string
+		var walk func(*html.Node)
+		walk = func(n *html.Node) {
+			if n.Type == html.ElementNode && n.Data == "link" {
+				rel, _ := nodeAttr(n, "rel")
+				href, _ := nodeAttr(n, "href")
+				if rel == "stylesheet" && strings.HasPrefix(href, "/static/css/") {
+					if _, statErr := fs.Stat(staticFS, strings.TrimPrefix(href, "/")); statErr != nil {
+						t.Errorf("page %s links missing stylesheet %s: %v", p.Name, href, statErr)
+					}
+					if strings.HasPrefix(href, "/static/css/pages/") {
+						pageStyles = append(pageStyles, href)
+					}
+				}
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
+			}
+		}
+		walk(doc)
+		if p.Name == "home" && len(pageStyles) != 0 {
+			t.Errorf("page home linked unexpected page stylesheets: %v", pageStyles)
+		}
+		if p.Name != "home" && len(pageStyles) != 1 {
+			t.Errorf("page %s linked %d page stylesheets (%v), want 1", p.Name, len(pageStyles), pageStyles)
 		}
 	}
 }

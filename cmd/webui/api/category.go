@@ -1,7 +1,6 @@
 package api
 
 import (
-	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/gin-gonic/gin"
 )
 
@@ -11,66 +10,24 @@ type CategoryItem struct {
 	Desc string `json:"desc"`
 }
 
-// HandleListCategories supports ?q=&page=N and ?all=1 (unpaged full list).
+// HandleListCategories returns the full, unpaged category list;
+// the tag-page sidebar is its only consumer.
 func (rt *Router) HandleListCategories(c *gin.Context) {
-	q := c.Query("q")
-	if c.Query("all") == "1" && q == "" {
-		items, pg, err := rt.listCategories("", 1, 0)
-		if err != nil {
-			respondServiceErr(c, err)
-			return
-		}
-		respondOK(c, "ok", map[string]any{
-			"items":      items,
-			"pagination": pg,
-		})
-		return
-	}
-
-	page := parsePage(c)
-	items, updatedPg, err := rt.listCategories(q, page, 10)
+	categories, _, err := rt.CategorySvc.ListCategories(0, 0)
 	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
 
-	respondOK(c, "ok", map[string]any{
-		"items":      items,
-		"pagination": updatedPg,
-	})
-}
-
-// pageSize 0 returns all rows.
-func (rt *Router) listCategories(q string, page, pageSize int) ([]CategoryItem, Pagination, error) {
-	load := func(offset, limit int) ([]model.TagCategory, int64, error) {
-		if q != "" {
-			return rt.CategorySvc.SearchCategories(q, offset, limit)
-		}
-		return rt.CategorySvc.ListCategories(offset, limit)
-	}
-	var categories []model.TagCategory
-	var pg Pagination
-	var err error
-	if pageSize == 0 {
-		var total int64
-		categories, total, err = load(0, 0)
-		pg = computePagination(total, 1, int(total))
-	} else {
-		categories, pg, err = loadPaged(page, pageSize, load)
-	}
-	if err != nil {
-		return nil, Pagination{}, err
-	}
-
 	items := make([]CategoryItem, len(categories))
-	for i, c := range categories {
+	for i, cat := range categories {
 		items[i] = CategoryItem{
-			ID:   c.CategoryID,
-			Name: c.CategoryName,
-			Desc: c.Description,
+			ID:   cat.CategoryID,
+			Name: cat.CategoryName,
+			Desc: cat.Description,
 		}
 	}
-	return items, pg, nil
+	respondOK(c, "ok", map[string]any{"items": items})
 }
 
 func (rt *Router) HandleAddCategory(c *gin.Context) {
@@ -81,7 +38,9 @@ func (rt *Router) HandleAddCategory(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	respondOK(c, "分类 «"+cat.CategoryName+"» 已添加")
+	respondOK(c, "分类 «"+cat.CategoryName+"» 已添加", map[string]any{
+		"id": cat.CategoryID,
+	})
 }
 
 func (rt *Router) HandleUpdateCategory(c *gin.Context) {

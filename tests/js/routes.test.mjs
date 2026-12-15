@@ -25,10 +25,9 @@ test('routes: nav list carries full metadata on unique routes', () => {
   }
 });
 
-test('routes: detail/groups paths map to files, recommend stays its own key', () => {
+test('routes: detail paths map to files, recommend stays its own key', () => {
   const { sandbox } = bootNav();
   assert.equal(sandbox.navActiveForPath('/files/detail/a/b.mp4'), 'files');
-  assert.equal(sandbox.navActiveForPath('/files/groups/x'), 'files');
   assert.equal(sandbox.navActiveForPath('/files/recommend'), 'recommend');
   assert.equal(sandbox.navActiveForPath('/tags'), 'tags');
   assert.equal(sandbox.navActiveForPath('/'), 'home');

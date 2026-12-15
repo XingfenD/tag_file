@@ -61,19 +61,6 @@ var SIZE_UNITS = [
 ];
 
 var HISTORY_KEY = 'tagfile_search_history';
-
-/* 搜索页取数加载器：数据键是 results、loading 翻转走 searching，
-   成功后才记 searched 并落历史（两者都读 this._lastQuery）。 */
-var SEARCH_LOADER = createListLoader({
-  fetch: function(self) {
-    return API.post('/api/search', { query: JSON.stringify(self._lastQuery), page: self.page, page_size: 20 });
-  },
-  itemsKey: 'results',
-  dataKey: 'results',
-  loadingKey: 'searching',
-  errMsg: '搜索失败',
-  after: function(self) { self.searched = true; self.saveHistory(self._lastQuery); }
-});
 var MAX_HISTORY = 10;
 
 /* 行的稳定标识：x-for 的 :key 与删除时的定位都靠它，
@@ -86,6 +73,17 @@ function nextNodeId() {
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('searchPage', function() {
+    var searchLoader = createListLoader({
+      fetch: function(self) {
+        return API.post('/api/search', { query: JSON.stringify(self._lastQuery), page: self.page, page_size: 20 });
+      },
+      itemsKey: 'results',
+      dataKey: 'results',
+      loadingKey: 'searching',
+      errMsg: '搜索失败',
+      after: function(self) { self.searched = true; self.saveHistory(self._lastQuery); }
+    });
+
     /* 取值住在行对象上：x-model 直接绑到 row.value，按键只重渲染该行，
        没有按行的旁路值表。 */
     function newRow() {
@@ -104,10 +102,12 @@ document.addEventListener('alpine:init', function() {
     }
 
     return {
-      root: newGroup(),
+      root: { qbid: nextNodeId(), logic: 'and', conditions: [] },
       allTags: [],
+      schemaVersion: 0,
       searching: false,
       searched: false,
+      showInvalid: false,
       results: [],
       pagination: {},
       history: [],
@@ -122,7 +122,11 @@ document.addEventListener('alpine:init', function() {
 
       fetchSchema: async function() {
         var d = await API.get('/api/search/schema');
-        if (d && d.ok && Array.isArray(d.types) && d.types.length) SEARCH_SCHEMA = d.types;
+        if (!d || !d.ok) { reportFailure(d, '搜索类型加载失败'); return; }
+        if (Array.isArray(d.types) && d.types.length) {
+          SEARCH_SCHEMA = d.types;
+          this.schemaVersion += 1;
+        }
       },
 
       /* 搜索条件与视图写回 URL：刷新保留、复制链接可分享。 */
@@ -161,10 +165,12 @@ document.addEventListener('alpine:init', function() {
       },
 
       addRow: function(group) {
+        this.showInvalid = false;
         group.conditions.push(newRow());
       },
 
       addTopGroup: function() {
+        this.showInvalid = false;
         this.root.conditions.push(newGroup());
       },
 
@@ -185,11 +191,13 @@ document.addEventListener('alpine:init', function() {
 
       /* ── selectMenu 的选项与写回：行对象直接进参数，无路径寻址 ── */
       typeOptions: function() {
+        void this.schemaVersion;
         return schemaTypes().map(function(t) {
           return { value: t.type, label: searchTypeLabel(t.type) };
         });
       },
       opsOf: function(row) {
+        void this.schemaVersion;
         var type = row && row.type;
         if (!schemaTypes().some(function(t) { return t.type === type; })) type = 'filename';
         return schemaOpsOf(type).map(function(op) {
@@ -210,6 +218,14 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── Query building ── */
+      rowIncomplete: function(row) {
+        return !!row && this.condFromRow(row) === null;
+      },
+
+      rowInvalid: function(row) {
+        return this.showInvalid && this.rowIncomplete(row);
+      },
+
       condFromRow: function(row) {
         var cond = { type: row.type, op: row.op };
         switch (row.type) {
@@ -262,6 +278,7 @@ document.addEventListener('alpine:init', function() {
 
       /* ── Search ── */
       doSearch: async function(page) {
+        this.showInvalid = true;
         var query = this.buildQuery();
         if (!query || !query.conditions || query.conditions.length === 0) {
           showToast('请至少添加一个搜索条件', 'error');
@@ -270,7 +287,7 @@ document.addEventListener('alpine:init', function() {
         this.page = page || 1;
         this._lastQuery = query;
         this.syncUrl();
-        await SEARCH_LOADER.load(this, false);
+        await searchLoader.load(this, false);
       },
 
       /* ── History ── */
@@ -291,12 +308,12 @@ document.addEventListener('alpine:init', function() {
         history = history.filter(function(h) { return h !== entry; });
         history.unshift(entry);
         if (history.length > MAX_HISTORY) history = history.slice(0, MAX_HISTORY);
-        try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch (e) {}
+        writeStored(localStorage, HISTORY_KEY, JSON.stringify(history));
         this.loadHistory();
       },
 
       clearHistory: function() {
-        try { localStorage.removeItem(HISTORY_KEY); } catch (e) {}
+        removeStored(localStorage, HISTORY_KEY);
         this.loadHistory();
       },
 

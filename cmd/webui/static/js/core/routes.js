@@ -6,7 +6,6 @@
 
 var TAGFILE_NAV_ITEMS = [
   { route: '/', active: 'home', label: '首页', icon: 'home', hint: '控制台' },
-  { route: '/categories', active: 'categories', label: '分类管理', icon: 'layers', hint: '分类项' },
   { route: '/tags', active: 'tags', label: '标签管理', icon: 'tag', hint: '分类与标签' },
   { route: '/files', active: 'files', label: '文件管理', icon: 'file', hint: '目录树 / 扫描 / 导入' },
   { route: '/review', active: 'review', label: 'AI打标', icon: 'sparkles', hint: '识别任务与待审建议' },
@@ -14,9 +13,9 @@ var TAGFILE_NAV_ITEMS = [
   { route: '/config', active: 'config', label: '系统配置', icon: 'settings', hint: '扫描 / AI / 导出' }
 ];
 
-/* 路径 → 高亮 key：详情/分组子路由归属 files；recommend 无导航项，天然不高亮。 */
+/* 路径 → 高亮 key：详情子路由归属 files；recommend 无导航项，天然不高亮。 */
 function navActiveForPath(pathname) {
-  if (pathname.indexOf('/files/detail/') === 0 || pathname.indexOf('/files/groups/') === 0) return 'files';
+  if (pathname.indexOf('/files/detail/') === 0) return 'files';
   if (pathname === '/files/recommend') return 'recommend';
   for (var i = 0; i < TAGFILE_NAV_ITEMS.length; i++) {
     if (TAGFILE_NAV_ITEMS[i].route === pathname) return TAGFILE_NAV_ITEMS[i].active;

@@ -371,30 +371,74 @@ test('readSeen falls back to [] on bad JSON and keeps only positive numbers', ()
   assert.deepEqual(JSON.parse(JSON.stringify(page.readSeen())), [1, 3]);
 });
 
-test('groups page reads groups from the detail response, not a second request', async () => {
-  const calls = [];
-  const { obj } = mountAlpine('pages/file/groups.js', 'fileGroupsPage', {
-    stubs: {
-      API: {
-        fileDetail: async (path) => {
-          calls.push({ detail: path });
-          return { ok: true, detail: { file: { name: 'a.jpg' }, groups: [{ id: 7, name: '默认' }] } };
-        },
-        get: async (url) => {
-          calls.push({ get: url });
-          return { ok: true };
-        },
+test('inline group rename saves trimmed changes and ignores no-op blurs', async () => {
+  const puts = [];
+  let reloads = 0;
+  const { obj } = loadDetailPage({
+    API: {
+      put: async (url, body) => {
+        puts.push({ url, ...body });
+        return { ok: true, msg: '标签组已重命名' };
       },
     },
   });
+  obj.groupEditor.page = obj;
   obj.filePath = 'dir/a.jpg';
+  const group = { id: 4, name: '元数据', is_default: false, tag_count: 2 };
+  obj.detail = detailData([], { groups: [{ id: 1, name: 'default', is_default: true, tag_count: 1 }, group] });
+  obj.reloadGroupsAndTags = async () => { reloads++; };
 
-  await obj.load();
+  // Unchanged name exits edit mode without hitting the network.
+  obj.groupEditor.startRename(group);
+  assert.equal(obj.groupEditor.editing, 4);
+  assert.equal(obj.groupEditor.draft, '元数据');
+  await obj.groupEditor.commitRename(group);
+  assert.equal(obj.groupEditor.editing, 0);
+  assert.equal(puts.length, 0);
 
-  assert.deepEqual(calls, [{ detail: 'dir/a.jpg' }]);
-  assert.equal(obj.groups.length, 1);
-  assert.equal(obj.error, '');
-  assert.equal(obj.loading, false);
+  // Real rename PUTs the trimmed name and updates the tab label locally.
+  obj.groupEditor.startRename(group);
+  obj.groupEditor.draft = '  拍摄参数  ';
+  await obj.groupEditor.commitRename(group);
+  assert.deepEqual(puts, [{ url: '/api/files/group/4', file_path: 'dir/a.jpg', group_name: '拍摄参数' }]);
+  assert.equal(group.name, '拍摄参数');
+  assert.equal(reloads, 0, 'a group rename touches only the tab label, no detail reload');
+});
+
+test('inline group add switches to the id the server returns', async () => {
+  const posts = [];
+  const switched = [];
+  const { obj } = loadDetailPage({
+    API: {
+      post: async (url, body) => {
+        posts.push({ url, body });
+        return { ok: true, id: 9 };
+      },
+    },
+  });
+  obj.groupEditor.page = obj;
+  obj.filePath = 'dir/a.jpg';
+  obj.currentGroupID = 1;
+  obj.detail = detailData([]);
+  obj.switchGroup = (id) => { switched.push(id); obj.currentGroupID = id; };
+
+  // Empty blur exits add mode without posting or toasting an error.
+  obj.groupEditor.startAdd();
+  assert.equal(obj.groupEditor.adding, true);
+  obj.groupEditor.newName = '   ';
+  await obj.groupEditor.commitAdd();
+  assert.equal(obj.groupEditor.adding, false);
+  assert.equal(posts.length, 0);
+
+  // Non-empty submit creates the group and activates its tab.
+  obj.groupEditor.startAdd();
+  obj.groupEditor.newName = ' 版本v2 ';
+  await obj.groupEditor.commitAdd();
+  assert.equal(obj.groupEditor.adding, false);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].url, '/api/files/group');
+  assert.deepEqual(JSON.parse(JSON.stringify(posts[0].body)), { file_path: 'dir/a.jpg', group_name: '版本v2' });
+  assert.deepEqual(switched, [9]);
 });
 
 test('navigateToFile keeps the workbench mounted via switching, resets draft and reveals sidebar immediately', async () => {
@@ -419,6 +463,10 @@ test('navigateToFile keeps the workbench mounted via switching, resets draft and
   obj.addTagSelectedId = 9;
   obj.addTagValue = 'draft';
   obj.tagValueChoices = [{ value: 'x' }];
+  obj.groupEditor.editing = 4;
+  obj.groupEditor.draft = '改名草稿';
+  obj.groupEditor.adding = true;
+  obj.groupEditor.newName = '新建草稿';
   obj.stageLoaded = true;
   obj.stageMeta = '100×100';
 
@@ -429,6 +477,9 @@ test('navigateToFile keeps the workbench mounted via switching, resets draft and
   assert.equal(obj.addTagSelectedId, 0);
   assert.equal(obj.addTagValue, '');
   assert.deepEqual([...obj.tagValueChoices], []);
+  assert.equal(obj.groupEditor.editing, 0);
+  assert.equal(obj.groupEditor.adding, false);
+  assert.equal(obj.groupEditor.newName, '');
   assert.equal(obj.stageLoaded, false);
   assert.equal(obj.stageMeta, '');
   assert.equal(reveals[0], 'b.jpg', 'sidebar highlights target path before the detail request returns');

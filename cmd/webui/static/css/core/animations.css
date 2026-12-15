@@ -35,38 +35,91 @@
     to { opacity: 1; transform: translateY(0); }
   }
 
-  /* ── Staggered Card Reveal ── */
-  .card {
-    opacity: 0;
-    animation: revealUp 0.45s ease forwards;
+  @keyframes skelShimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
   }
 
-  /* 交错步长 0.03s、上限 0.15s：列表重建时延迟不能拖成可感知的排队。 */
+  /* 主题切换圆形揭示：切到深色时新快照从按钮圆心扩散；切回浅色时同一曲线反向播放，
+     旧快照压到上层向圆心收拢。方向由 data-theme 决定——它在 startViewTransition 的
+     更新回调里才写入，伪元素样式计算时已是目标主题。--vt-* 默认值在 variables.css，
+     由 theme.js 按按钮位置覆盖。不支持 View Transitions 的浏览器保持硬切。 */
+  :root {
+    /* 图标旋转方向：旧形态转出的角度与新形态转入的角度互为相反数。 */
+    --icon-spin: -90deg;
+  }
+  html[data-theme="dark"] { --icon-spin: 90deg; }
+
+  @keyframes themeReveal {
+    from { clip-path: circle(0px at var(--vt-x) var(--vt-y)); }
+    to { clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y)); }
+  }
+
+  html[data-theme="dark"]::view-transition-old(root) { animation: none; }
+  html[data-theme="dark"]::view-transition-new(root) {
+    animation: themeReveal var(--vt-dur) var(--ease-out);
+  }
+
+  html[data-theme="light"]::view-transition-new(root) { animation: none; }
+  /* 收拢时旧快照必须盖住新快照（默认 new 在上层），并用 normal 混合，否则
+     两者按 plus-lighter 相加会过曝成白色。 */
+  html[data-theme="light"]::view-transition-old(root) {
+    animation: themeReveal var(--vt-dur) var(--ease-out) reverse;
+    z-index: 1;
+    mix-blend-mode: normal;
+  }
+
+  /* 图标独立成快照单元，与圆形揭示同时进行：root 快照不含它，它的 old/new 快照
+     自己交叉淡入并旋转。真实 DOM 的 transition 会被 root 快照盖住，所以形态切换
+     改由这里驱动——layout.css 相应关掉 svg 的 transition，新快照才拍到目标形态。 */
+  @supports (view-transition-name: none) {
+    .theme-toggle-icon { view-transition-name: theme-icon; }
+
+    @keyframes themeIconOut {
+      to { opacity: 0; transform: rotate(var(--icon-spin)) scale(0.5); }
+    }
+    @keyframes themeIconIn {
+      from { opacity: 0; transform: rotate(calc(var(--icon-spin) * -1)) scale(0.5); }
+    }
+
+    ::view-transition-old(theme-icon) {
+      animation: themeIconOut var(--vt-dur) var(--ease-out) both;
+    }
+    ::view-transition-new(theme-icon) {
+      animation: themeIconIn var(--vt-dur) var(--ease-out) both;
+    }
+  }
+
+  /* ── Staggered Card Reveal ── */
+  .card {
+    animation: revealUp var(--dur-4) var(--ease-out) backwards;
+  }
+
+  /* 交错步长取 --dur-1 的四分之一（30ms）、上限 --dur-2（150ms）：
+     列表重建时延迟不能拖成可感知的排队。 */
   .card:nth-child(1) { animation-delay: 0s; }
-  .card:nth-child(2) { animation-delay: 0.03s; }
-  .card:nth-child(3) { animation-delay: 0.06s; }
-  .card:nth-child(4) { animation-delay: 0.09s; }
-  .card:nth-child(5) { animation-delay: 0.12s; }
-  .card:nth-child(n+6) { animation-delay: 0.15s; }
+  .card:nth-child(2) { animation-delay: calc(var(--dur-1) / 4); }
+  .card:nth-child(3) { animation-delay: calc(var(--dur-1) / 2); }
+  .card:nth-child(4) { animation-delay: calc(var(--dur-1) * 3 / 4); }
+  .card:nth-child(5) { animation-delay: var(--dur-1); }
+  .card:nth-child(n+6) { animation-delay: var(--dur-2); }
 
   /* ── Stat Cards (keep their own animation for the grid) ── */
   .stat-card {
-    opacity: 0;
-    animation: revealUp 0.5s ease forwards;
+    animation: revealUp var(--dur-4) var(--ease-out) backwards;
   }
 
-  .stat-card:nth-child(1) { animation-delay: 0.05s; }
-  .stat-card:nth-child(2) { animation-delay: 0.12s; }
-  .stat-card:nth-child(3) { animation-delay: 0.19s; }
-  .stat-card:nth-child(4) { animation-delay: 0.26s; }
-  .stat-card:nth-child(5) { animation-delay: 0.33s; }
-  .stat-card:nth-child(6) { animation-delay: 0.4s; }
+  .stat-card:nth-child(1) { animation-delay: 0s; }
+  .stat-card:nth-child(2) { animation-delay: calc(var(--dur-1) / 4); }
+  .stat-card:nth-child(3) { animation-delay: calc(var(--dur-1) / 2); }
+  .stat-card:nth-child(4) { animation-delay: calc(var(--dur-1) * 3 / 4); }
+  .stat-card:nth-child(5) { animation-delay: var(--dur-1); }
+  .stat-card:nth-child(6) { animation-delay: var(--dur-2); }
 
   /* ── Page Title Fade ── */
   /* 只做透明度入场：位移与尺寸由滚动进度实时插值，动画不能锁住这两项。 */
   .page-header {
-    opacity: 0;
-    animation: fadeIn 0.3s ease forwards;
+    animation: fadeIn var(--dur-4) ease backwards;
   }
 }
 
@@ -77,10 +130,12 @@
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
-  /* revealUp 家族的基线都是 opacity:0，关掉动画时必须同时把可见性钉回来 */
-  .card, .stat-card, .page-header, .page-title, .dir-sidebar, .tag-content-panel, .stage-panel, .tag-panel { opacity: 1; animation: none; }
-  .toast, .toast-leaving { animation: none; }
+  /* revealUp / fadeIn 默认即可见，关动画即可 */
+  .card, .stat-card, .dir-sidebar, .tag-content-panel, .stage-panel, .tag-panel, .page-header { animation: none; }
+  .toast, .toast-leaving, .tree-dot-pulse { animation: none; }
   .stage-media { opacity: 1; }
   .toast-progress { display: none; }
+  .skel-bar::after { display: none; }
+  .stage-view::after { display: none; }
   .theme-toggle-icon svg { transition: none; }
 }

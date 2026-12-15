@@ -7,9 +7,9 @@
      玻璃胶囊里的页码组：首/末页与上下页用图标，页码直接可点；
      短页数全列，长页数由 pagerPages() 保留首尾与当前页邻域。 */
   .pagination {
-    display: flex; align-items: center; justify-content: center; gap: 2px;
+    display: flex; align-items: center; justify-content: center; gap: var(--space-0-5);
     width: fit-content; max-width: 100%;
-    margin: 18px auto 0; padding: 4px;
+    margin: var(--space-4) auto 0; padding: var(--space-1);
     background: var(--glass-bg);
     backdrop-filter: blur(var(--glass-blur-sm));
     -webkit-backdrop-filter: blur(var(--glass-blur-sm));
@@ -23,7 +23,7 @@
     display: inline-flex; align-items: center; justify-content: center;
     border: 1px solid transparent; background: transparent;
     color: var(--ink-light); font-family: var(--font-sans); font-size: var(--text-sm);
-    line-height: 1; cursor: pointer;
+    line-height: var(--lh-none); cursor: pointer;
     transition: background var(--transition-fast), color var(--transition-fast),
                 border-color var(--transition-fast), box-shadow var(--transition-fast),
                 opacity var(--transition-fast), transform var(--transition-fast);
@@ -33,44 +33,38 @@
   .page-step .icon { width: 15px; height: 15px; }
 
   .page-num {
-    min-width: 30px; height: 30px; padding: 0 8px;
+    min-width: 30px; height: 30px; padding: 0 var(--space-2);
     border-radius: var(--radius-pill); font-variant-numeric: tabular-nums;
   }
 
   .page-step:hover:not(:disabled), .page-num:hover:not(:disabled) {
-    background: var(--accent-bg); color: var(--accent);
+    background: var(--accent-bg); color: var(--accent-dim);
   }
   .page-step:active:not(:disabled), .page-num:active:not(:disabled) { transform: scale(.94); }
   .page-step:disabled, .page-num:disabled { opacity: .35; cursor: default; }
   .page-num.active {
-    background: var(--accent); border-color: var(--accent); color: var(--on-accent);
-    font-weight: 600; box-shadow: var(--glow-sm);
+    background: var(--accent-dim); border-color: var(--accent-dim); color: var(--on-accent);
+    font-weight: var(--fw-semibold); box-shadow: var(--glow-sm);
   }
-  .page-num.gap { min-width: 20px; padding: 0 2px; color: var(--ink-muted); font-weight: 400; }
+  .page-num.gap { min-width: 20px; padding: 0 var(--space-0-5); color: var(--ink-muted); font-weight: var(--fw-regular); }
   .page-num.gap:disabled { opacity: .5; }
   .page-step:focus-visible, .page-num:focus-visible {
     outline: none; box-shadow: 0 0 0 3px var(--accent-glow);
   }
 
   @media (max-width: 600px) {
-    .pagination { margin-top: 14px; }
+    .pagination { margin-top: var(--space-3); }
     .page-jump { display: none; }
     .page-step { width: 28px; height: 28px; }
-    .page-num { min-width: 28px; height: 28px; padding: 0 6px; }
+    .page-num { min-width: 28px; height: 28px; padding: 0 var(--space-1); }
   }
 
   /* ── Dropdown ── */
   /* 显隐走 opacity/visibility：切换时不重建布局，也不会在打开瞬间整块闪现。 */
   .dropdown {
     position: absolute; top: 100%; left: 0; z-index: var(--z-dropdown);
-    background: var(--menu-bg);
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius);
     max-height: 200px; overflow-y: auto; min-width: 200px;
-    box-shadow: var(--glass-shadow-hover);
-    margin-top: 4px;
+    margin-top: var(--space-1);
     opacity: 0; visibility: hidden; pointer-events: none;
     transform: translateY(-4px);
     transition: opacity var(--transition-fast), transform var(--transition-fast),
@@ -82,39 +76,68 @@
     transform: translateY(0);
   }
 
+  .dropdown--up,
+  .select-menu--up .select-menu-list {
+    top: auto; bottom: 100%; margin-top: 0; margin-bottom: var(--space-1);
+    transform: translateY(4px);
+  }
+
+  .dropdown--up.active,
+  .select-menu--up .select-menu-list.active { transform: translateY(0); }
+
   .dropdown-item {
-    padding: 7px 14px; cursor: pointer; font-size: var(--text-sm); color: var(--ink);
+    padding: var(--space-2) var(--space-3); cursor: pointer; font-size: var(--text-sm); color: var(--ink);
     transition: background var(--transition);
   }
 
-  .dropdown-item:hover, .dropdown-item.highlighted { background: var(--accent-bg); color: var(--accent); }
+  .dropdown-item:hover, .dropdown-item.highlighted { background: var(--accent-bg); color: var(--accent-dim); }
   .dropdown-item small { color: var(--ink-muted); font-size: var(--text-xs); }
-  .dropdown-empty { padding: 7px 14px; font-size: var(--text-sm); color: var(--ink-muted); }
+  .dropdown-empty { padding: var(--space-2) var(--space-3); font-size: var(--text-sm); color: var(--ink-muted); }
 
   /* ── Tabs (underline style) ── */
-  .tabs { display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: 16px; align-items: center; }
+  .tabs { display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: var(--space-4); align-items: center; }
 
   .tab {
-    padding: 7px 16px; font-size: var(--text-sm); font-weight: 500; color: var(--ink-muted);
-    cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px;
+    padding: var(--space-2) var(--space-4); font-size: var(--text-sm); font-weight: var(--fw-medium); color: var(--ink-muted);
+    cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: calc(var(--space-0-5) * -1);
     transition: color var(--transition), border-color var(--transition); text-decoration: none;
-    display: inline-flex; align-items: center; gap: 4px;
+    display: inline-flex; align-items: center; gap: var(--space-1);
+    user-select: none;
   }
 
   .tab:hover { color: var(--ink); }
-  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab.active { color: var(--accent-dim); border-bottom-color: var(--accent); }
+  .tab:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-glow); border-radius: var(--radius-xs) var(--radius-xs) 0 0; }
+  .tab.is-editing { padding-top: var(--space-0-5); padding-bottom: var(--space-0-5); cursor: default; }
 
-  .tab .tab-close { display: inline-flex; align-items: center; opacity: 0.4; cursor: pointer; transition: opacity var(--transition); }
-  .tab .tab-close .icon { width: 11px; height: 11px; }
-  .tab .tab-close:hover { opacity: 1; color: var(--danger); }
+  .tab-main { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+  .tab-name { max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-count {
+    font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .tab.active .tab-count { color: var(--accent-dim); }
 
   .tab-add {
+    appearance: none; -webkit-appearance: none;
+    background: none; border: none;
     display: inline-flex; align-items: center; justify-content: center;
-    padding: 4px 8px; color: var(--ink-muted);
-    cursor: pointer; border-radius: var(--radius-sm); transition: all var(--transition);
+    padding: var(--space-1) var(--space-2); color: var(--ink-muted);
+    cursor: pointer; border-radius: var(--radius-sm);
+    transition: background var(--transition), color var(--transition), box-shadow var(--transition);
   }
   .tab-add .icon { width: 12px; height: 12px; }
-  .tab-add:hover { background: var(--accent-bg); color: var(--accent); }
+  .tab-add:hover { background: var(--accent-bg); color: var(--accent-dim); }
+  .tab-add:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-glow); color: var(--accent-dim); }
+
+  /* ── Tab-row inline primitives ──
+     行内图标按钮（.icon-btn 原语）在页签里的局部差异：常态压暗。
+     侧栏动作区的显隐由父级 .side-cat-actions 的 opacity 统一控制，不在这里压灰。 */
+  .tab .tab-action { opacity: 0.4; }
+  .tab .tab-edit:hover, .tab .tab-edit:focus-visible { opacity: 1; color: var(--accent-dim); background: var(--accent-bg); }
+  .tab .tab-close:hover, .tab .tab-close:focus-visible { opacity: 1; color: var(--danger-dim); background: var(--danger-bg); }
+
+  .tab .input-inline { width: 108px; }
 
   /* ── Segmented Control ── */
   .segmented {
@@ -128,16 +151,25 @@
   }
 
   .segmented button {
-    padding: 4px 14px; color: var(--ink-light); text-decoration: none;
+    padding: var(--space-1) var(--space-3); color: var(--ink-light); text-decoration: none;
     border: none; border-right: 1px solid var(--border); background: none;
     transition: background-color var(--transition), color var(--transition), box-shadow var(--transition);
-    font-weight: 400; cursor: pointer;
+    font-weight: var(--fw-regular); cursor: pointer;
     font-size: inherit; font-family: inherit; line-height: inherit;
   }
 
   .segmented button:last-child { border-right: none; }
-  .segmented button.active, .segmented button:hover {
-    background: var(--accent); color: var(--on-accent);
+  .segmented button.active {
+    background: var(--accent-dim); color: var(--on-accent);
     box-shadow: var(--glow-sm);
   }
+
+  .segmented button:hover:not(.active) {
+    background: var(--accent-bg); color: var(--accent-dim);
+  }
+
+  /* .segmented 的 overflow: hidden 会裁掉外侧 outline，焦点环只能画进盒内；
+     active 段本身是 accent 底，同色环隐形，改用 on-accent 描边。 */
+  .segmented button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+  .segmented button.active:focus-visible { box-shadow: inset 0 0 0 2px var(--on-accent); }
 }

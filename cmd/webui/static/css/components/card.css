@@ -1,20 +1,14 @@
 /* ═══════════════════════════════════════════
-   TagFile — Panel & Card 组件（玻璃面板配方唯一来源）
+   TagFile — Panel & Card 组件
+   玻璃面板配方在 core/primitives.css（.glass 及 .panel/.card 别名）。
    ═══════════════════════════════════════════ */
 
 @layer components {
-  /* ── 容器纪律：一块内容区对应一个面板，面板内用 .card-section 分区，不嵌套面板 ── */
-  .panel, .card {
-    background: var(--glass-bg);
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius);
-    box-shadow: var(--glass-shadow);
-  }
+  /* ── 容器纪律：一块内容区对应一个面板，面板内用 .card-section 分区，不嵌套面板 ──
+     玻璃配方在 core/primitives.css（.glass 及 .panel/.card 别名）；这里只留消费者差异。 */
 
-  /* 消费者的差异声明（同层内按文件顺序压过上面的配方） */
-  .stat-card, .dir-sidebar, .tag-content-panel { background: var(--glass-bg-strong); }
+  /* 消费者的差异声明（组件层压过 primitives 的同名配方） */
+  .stat-card, .dir-sidebar { background: var(--glass-bg-strong); }
 
   /* 媒体缩略图：图标垫在图片下面，图片加载失败时 onerror 移除它、图标露出。 */
   .file-thumb {
@@ -31,7 +25,7 @@
   .file-thumb-sm { width: 22px; height: 22px; }
 
   /* 缩略图与文件名成组；窄屏堆叠表格的 space-between 只拆标签与值，不拆这组。 */
-  .file-cell { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .file-cell { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
   .file-thumb-img {
     position: absolute; inset: 0;
     width: 100%; height: 100%; object-fit: cover;
@@ -46,14 +40,12 @@
 
   /* ── Card ── */
   .card {
-    margin-bottom: 18px;
-    padding: 22px 26px;
-    transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+    margin-bottom: var(--space-4);
+    padding: var(--space-5) var(--space-6);
+    transition: border-color var(--transition);
   }
 
   .card:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--glass-shadow-hover);
     border-color: var(--glass-border-hover);
   }
 
@@ -62,41 +54,77 @@
   .card:has(.dropdown.active) { position: relative; z-index: 3; }
 
   /* 只放一条操作行的紧凑面板：换的只是内边距，配方仍是 .card */
-  .card-slim { padding: 12px 16px; }
+  .card-slim { padding: var(--space-3) var(--space-4); }
 
   .card-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 18px;
+    margin-bottom: var(--space-4);
     flex-wrap: wrap;
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   .card-title {
     font-family: var(--font-serif);
-    font-size: 15px;
-    font-weight: 700;
+    font-size: var(--text-lg);
+    font-weight: var(--fw-bold);
     color: var(--ink);
-    letter-spacing: 0.3px;
+    letter-spacing: var(--tracking-normal);
     margin: 0;
   }
 
-  .card-subtitle { font-size: var(--text-sm); color: var(--ink-muted); margin-top: 2px; }
+  .card-subtitle { font-size: var(--text-sm); color: var(--ink-muted); margin-top: var(--space-0-5); }
+
+  /* 标题与其规模计数成组：静态信息归标题区，动作归 .toolbar。 */
+  .card-title-group { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+  .card-counts { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ink-muted); }
 
   /* 分节线（面板内分区） */
-  .card-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .card-section { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+
+  /* ── Collapsible Card（首页扫描、审核入队、配置分组共用，配 core/components.js 的 configGroup）── */
+  .config-group { scroll-margin-top: var(--section-scroll-margin); }
+  .config-group-head {
+    display: flex; align-items: center; gap: var(--space-2);
+    cursor: pointer; user-select: none;
+    margin-bottom: var(--space-1);
+  }
+  .config-group-head .card-title { flex: 1; }
+  .config-group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+  .config-group-arrow {
+    color: var(--ink-muted); width: 14px;
+    transition: transform var(--transition);
+  }
+  .config-group-arrow .icon { width: 14px; height: 14px; vertical-align: -0.2em; }
+  .config-group-body {
+    /* grid 行 1fr→0fr 实现 auto 高度平滑收折；内壳 padding-top 同步归零防止收起态残留高度。 */
+    display: grid;
+    grid-template-rows: 1fr;
+    margin-top: var(--space-2);
+    border-top: 1px solid var(--border-light);
+    transition: grid-template-rows var(--transition), opacity var(--transition), margin-top var(--transition);
+  }
+  .config-group-body.is-collapsed { grid-template-rows: 0fr; opacity: 0; margin-top: 0; }
+  .config-group-inner {
+    /* 仅过渡期间经 .clipping 开 overflow:hidden，静止展开态保持 visible 以免裁断组内下拉。 */
+    overflow: visible; min-height: 0; min-width: 0;
+    padding-top: var(--space-3);
+    transition: padding-top var(--transition);
+  }
+  .config-group-body.clipping .config-group-inner { overflow: hidden; }
+  .config-group-body.is-collapsed .config-group-inner { padding-top: 0; }
 
   @media (max-width: 768px) {
-    .card { padding: 16px; }
+    .card { padding: var(--space-4); }
   }
 
   /* ── Stat Cards：桌面固定 3 列网格，卡片本身是 <a> 入口 ── */
   .stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    margin-bottom: 8px;
+    gap: var(--space-4);
+    margin-bottom: var(--space-2);
   }
 
   @media (max-width: 900px) {
@@ -105,7 +133,7 @@
 
   .stat-card {
     display: block;
-    padding: 24px 20px;
+    padding: var(--space-6) var(--space-5);
     text-align: center;
     color: inherit;
     text-decoration: none;
@@ -127,60 +155,46 @@
 
   .stat-card .num {
     font-family: var(--font-serif);
-    font-size: 40px;
-    font-weight: 700;
-    color: var(--accent);
-    line-height: 1.1;
+    font-size: var(--text-3xl);
+    font-weight: var(--fw-bold);
+    color: var(--accent-dim);
+    line-height: var(--lh-tight);
     text-shadow: 0 0 20px var(--accent-glow);
   }
 
-  .stat-card .label { font-size: var(--text-sm); color: var(--ink-muted); margin-top: 6px; letter-spacing: 0.3px; }
+  .stat-card .label { font-size: var(--text-sm); color: var(--ink-muted); margin-top: var(--space-1); letter-spacing: var(--tracking-normal); }
   .stat-card .label .icon { width: 13px; height: 13px; }
 
   /* 放在基础规则之后，同特异性下窄屏才会覆盖桌面尺寸。 */
   @media (max-width: 600px) {
     .stats { grid-template-columns: minmax(0, 1fr); }
-    .stat-card { padding: 16px; }
-    .stat-card .num { font-size: 32px; }
+    .stat-card { padding: var(--space-4); }
+    .stat-card .num { font-size: var(--text-2xl); }
   }
 
   /* 完成度进度条：0 宽度也保留轨道，数字未加载时不会跳版。 */
-  .stat-wide { padding: 16px 20px; margin: 8px 0 18px; }
-  .stat-wide .label { font-size: var(--text-sm); color: var(--ink-muted); letter-spacing: 0.3px; }
-  .stat-readout { display: flex; align-items: baseline; gap: 10px; }
+  .stat-wide { padding: var(--space-4) var(--space-5); margin: var(--space-2) 0 var(--space-4); }
+  .stat-wide .label { font-size: var(--text-sm); color: var(--ink-muted); letter-spacing: var(--tracking-normal); }
+  .stat-readout { display: flex; align-items: baseline; gap: var(--space-2); }
   .stat-pct {
     font-family: var(--font-serif);
-    font-size: var(--text-xl);
-    font-weight: 700;
-    color: var(--accent);
-    line-height: 1;
+    font-size: var(--text-lg);
+    font-weight: var(--fw-bold);
+    color: var(--accent-dim);
+    line-height: var(--lh-none);
   }
-  .stats-progress {
-    height: 8px; margin: 10px 0 6px;
-    border-radius: var(--radius-pill);
-    background: var(--border-light);
-    overflow: hidden;
-  }
-  .stats-progress span {
-    display: block; height: 100%;
-    background: linear-gradient(90deg, var(--accent-dim), var(--accent));
-    border-radius: inherit;
-    transition: width 0.4s ease;
-  }
+  .stats-progress { margin: var(--space-2) 0 var(--space-1); }
 
   /* 首页工作流入口：一卡一条路径，图标 + 名称 + 一句说明。 */
   .workflow-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 12px;
+    gap: var(--space-3);
   }
   .workflow-card {
     position: relative;
-    display: flex; flex-direction: column; gap: 4px;
-    padding: 14px 16px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
+    display: flex; flex-direction: column; gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
     color: var(--ink);
     transition: transform var(--transition-fast), box-shadow var(--transition-fast),
       border-color var(--transition-fast), background var(--transition-fast);
@@ -191,14 +205,14 @@
     background: var(--accent-bg);
     box-shadow: var(--glass-shadow);
   }
-  .workflow-card > .icon { width: 20px; height: 20px; color: var(--accent); }
-  .workflow-name { font-weight: 600; font-size: var(--text-lg); }
+  .workflow-card > .icon { width: 20px; height: 20px; color: var(--accent-dim); }
+  .workflow-name { font-weight: var(--fw-semibold); font-size: var(--text-md); }
   .workflow-hint { font-size: var(--text-xs); color: var(--ink-muted); }
   .workflow-card .badge { position: absolute; top: 12px; right: 12px; }
 }
 
 /* ── Toolbar（页面/卡片头部的动作行）── */
 @layer components {
-  .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .toolbar, .toolbar-form { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
   .toolbar-fill { flex: 1; min-width: 0; }
 }

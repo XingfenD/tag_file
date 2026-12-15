@@ -1,0 +1,9 @@
+{{define "reviewDecisionButtons"}}
+{{/* 逐条 AI 建议的通过 / 拒绝 / 编辑按钮组（review 表格行与详情页待审行共用）。
+     参数：Approve/Reject/Edit=Alpine 点击表达式；Disabled=可选 :disabled 表达式。 */}}
+<span class="decision-group">
+    <button type="button" class="btn btn--fixed btn--sm btn--soft-approve glass"{{with .Disabled}} :disabled="{{.}}"{{end}} @click="{{.Approve}}">通过</button>
+    <button type="button" class="btn btn--fixed btn--sm btn--soft-danger glass"{{with .Disabled}} :disabled="{{.}}"{{end}} @click="{{.Reject}}">拒绝</button>
+    <button type="button" class="btn btn--fixed btn--sm btn--soft glass"{{with .Disabled}} :disabled="{{.}}"{{end}} @click="{{.Edit}}">编辑</button>
+</span>
+{{end}}

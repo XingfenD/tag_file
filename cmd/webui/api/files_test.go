@@ -3,6 +3,9 @@ package api
 import (
 	"bytes"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -123,7 +126,7 @@ func TestFileTreeEmptyWorkspaceReturnsEmptyArray(t *testing.T) {
 }
 
 // The file tree carries each indexed file's id: the thumbnails in the tree
-// request /api/files/raw/<id>, and a name alone cannot address a duplicate.
+// request /api/files/thumb/<id>, and a name alone cannot address a duplicate.
 func TestFileTreeLeafCarriesFileID(t *testing.T) {
 	r, db := newTestEngine(t)
 	f := model.File{FilePath: "pics/a.jpg", FileName: "a.jpg", FileSize: 1, FileType: "image/jpeg"}
@@ -357,6 +360,113 @@ func TestFileRawServesFromTheWorkspace(t *testing.T) {
 	}
 	if cc := w.Header().Get("Cache-Control"); !strings.Contains(cc, "max-age=") {
 		t.Errorf("Cache-Control = %q, want private cache lifetime for raw previews", cc)
+	}
+}
+
+func TestFileThumbDownscalesCachesAndValidates(t *testing.T) {
+	r, ws, db := newWorkspaceEngine(t)
+	if err := os.MkdirAll(filepath.Join(ws, "media"), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+
+	img := image.NewRGBA(image.Rect(0, 0, 800, 400))
+	for y := 0; y < 400; y++ {
+		for x := 0; x < 800; x++ {
+			img.SetRGBA(x, y, color.RGBA{R: 30, G: 110, B: 210, A: 255})
+		}
+	}
+	var pngBuf bytes.Buffer
+	if err := png.Encode(&pngBuf, img); err != nil {
+		t.Fatalf("encode png: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, "media", "big.png"), pngBuf.Bytes(), 0o644); err != nil {
+		t.Fatalf("write png: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, "media", "note.txt"), []byte("plain"), 0o644); err != nil {
+		t.Fatalf("write txt: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, "media", "vector.svg"), []byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`), 0o644); err != nil {
+		t.Fatalf("write svg: %v", err)
+	}
+
+	imgFile := model.File{FilePath: "media/big.png", FileName: "big.png", FileSize: int64(pngBuf.Len()), FileType: "image/png"}
+	txtFile := model.File{FilePath: "media/note.txt", FileName: "note.txt", FileSize: 5, FileType: "text/plain"}
+	svgFile := model.File{FilePath: "media/vector.svg", FileName: "vector.svg", FileSize: 47, FileType: "image/svg+xml"}
+	ghostFile := model.File{FilePath: "media/missing.png", FileName: "missing.png", FileSize: 10, FileType: "image/png"}
+	mustCreate(t, db, &imgFile)
+	mustCreate(t, db, &txtFile)
+	mustCreate(t, db, &svgFile)
+	mustCreate(t, db, &ghostFile)
+
+	// Default thumbnail downscales 800x400 to 128x64 JPEG with cache headers.
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/files/thumb/%d", imgFile.FileID), nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("thumb status = %d body=%s, want 200", w.Code, w.Body.String())
+	}
+	if ct := w.Header().Get("Content-Type"); ct != "image/jpeg" {
+		t.Fatalf("Content-Type = %q, want image/jpeg", ct)
+	}
+	if cc := w.Header().Get("Cache-Control"); !strings.Contains(cc, "max-age=86400") {
+		t.Errorf("Cache-Control = %q, want max-age=86400", cc)
+	}
+	if w.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", w.Header().Get("X-Content-Type-Options"))
+	}
+	etag := w.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("ETag header missing")
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
+	if err != nil {
+		t.Fatalf("decode thumb: %v", err)
+	}
+	if cfg.Width != 128 || cfg.Height != 64 {
+		t.Fatalf("thumb dims = %dx%d, want 128x64", cfg.Width, cfg.Height)
+	}
+
+	// Matching If-None-Match short-circuits to 304 Not Modified.
+	req304 := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/files/thumb/%d", imgFile.FileID), nil)
+	req304.Header.Set("If-None-Match", etag)
+	w304 := httptest.NewRecorder()
+	r.ServeHTTP(w304, req304)
+	if w304.Code != http.StatusNotModified || w304.Body.Len() != 0 {
+		t.Fatalf("304 status=%d len=%d, want 304 empty body", w304.Code, w304.Body.Len())
+	}
+
+	// Whitelisted size=256 is accepted; arbitrary size is rejected with 400.
+	w256 := httptest.NewRecorder()
+	r.ServeHTTP(w256, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/files/thumb/%d?s=256", imgFile.FileID), nil))
+	if w256.Code != http.StatusOK {
+		t.Fatalf("s=256 status = %d, want 200", w256.Code)
+	}
+	cfg256, _, err := image.DecodeConfig(bytes.NewReader(w256.Body.Bytes()))
+	if err != nil || cfg256.Width != 256 || cfg256.Height != 128 {
+		t.Fatalf("s=256 dims = %dx%d err=%v, want 256x128", cfg256.Width, cfg256.Height, err)
+	}
+	if code, _ := doRequest(t, r, http.MethodGet, fmt.Sprintf("/api/files/thumb/%d?s=999", imgFile.FileID), ""); code != http.StatusBadRequest {
+		t.Fatalf("s=999 status = %d, want 400", code)
+	}
+
+	// SVG passes through with CSP isolation.
+	wSVG := httptest.NewRecorder()
+	r.ServeHTTP(wSVG, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/files/thumb/%d", svgFile.FileID), nil))
+	if wSVG.Code != http.StatusOK || wSVG.Header().Get("Content-Type") != "image/svg+xml" {
+		t.Fatalf("svg status=%d ct=%q, want 200 image/svg+xml", wSVG.Code, wSVG.Header().Get("Content-Type"))
+	}
+	if wSVG.Header().Get("Content-Security-Policy") == "" {
+		t.Errorf("SVG thumbnail missing Content-Security-Policy")
+	}
+
+	// Non-image, missing on disk, and unknown DB id map through respondServiceErr.
+	if code, _ := doRequest(t, r, http.MethodGet, fmt.Sprintf("/api/files/thumb/%d", txtFile.FileID), ""); code != http.StatusBadRequest {
+		t.Fatalf("txt status = %d, want 400", code)
+	}
+	if code, _ := doRequest(t, r, http.MethodGet, fmt.Sprintf("/api/files/thumb/%d", ghostFile.FileID), ""); code != http.StatusNotFound {
+		t.Fatalf("missing disk file status = %d, want 404", code)
+	}
+	if code, _ := doRequest(t, r, http.MethodGet, "/api/files/thumb/99999", ""); code != http.StatusNotFound {
+		t.Fatalf("unknown id status = %d, want 404", code)
 	}
 }
 

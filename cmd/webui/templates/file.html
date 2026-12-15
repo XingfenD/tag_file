@@ -1,24 +1,28 @@
+{{define "styles"}}<link rel="stylesheet" href="/static/css/pages/file.css">{{end}}
 {{define "content"}}
-<div class="page-header"><h2 class="page-title">文件管理</h2></div>
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">文件管理</h2></div>
 
 <div x-data="fileTreePage()" class="file-page">
 
 <div class="card" id="file-list">
     <div class="card-header">
         <h3 class="card-title">文件列表</h3>
-        <div class="segmented" id="tree-filter">
-            <button type="button" :class="{active: treeFilter === 'all'}" @click="setTreeFilter('all')">全部</button>
-            <button type="button" :class="{active: treeFilter === 'indexed'}" @click="setTreeFilter('indexed')">已索引</button>
-            <button type="button" :class="{active: treeFilter === 'ai'}" @click="setTreeFilter('ai')">AI 状态</button>
-        </div>
         <div class="toolbar">
+            <div class="segmented" id="tree-filter">
+                <button type="button" :class="{active: treeFilter === 'all'}" @click="setTreeFilter('all')">全部</button>
+                <button type="button" :class="{active: treeFilter === 'indexed'}" @click="setTreeFilter('indexed')">已索引</button>
+                <button type="button" :class="{active: treeFilter === 'ai'}" @click="setTreeFilter('ai')">AI 状态</button>
+            </div>
             {{template "sortControlsField" (dict "IdRoot" "tree-sort" "Prefix" "tagfile_tree")}}
-            <a href="/files/recommend" class="btn btn-default btn-sm">{{template "icon" (dict "Name" "dice")}} 随机打标</a>
+            <a href="/files/recommend" class="btn btn-default btn-sm glass">{{template "icon" (dict "Name" "dice")}} 随机打标</a>
             <button type="button" class="btn btn-primary btn-sm" id="tree-ai-batch-btn"
                     :disabled="aiSubmitting || selectedPaths.length === 0"
-                    @click="submitSelected()"
-                    x-text="aiSubmitting ? '提交中...' : '识别选中(' + selectedPaths.length + ')'"></button>
-            <button class="btn btn-default btn-sm" @click="reloadTree()">刷新</button>
+                    :aria-label="aiSubmitting ? '提交中' : '识别选中 ' + selectedPaths.length + ' 个文件'"
+                    @click="submitSelected()">
+                <span x-text="aiSubmitting ? '提交中...' : '识别选中'"></span>
+                <span class="count" aria-hidden="true" x-show="selectedPaths.length > 0" x-text="selectedPaths.length"></span>
+            </button>
+            <button class="btn btn-default btn-sm glass" @click="reloadTree()">刷新</button>
         </div>
     </div>
     <div id="file-tree" x-data="directoryTree({
@@ -27,14 +31,18 @@
              sort: () => ({field: sortField, order: sortOrder}),
              filter: () => treeFilter,
              onTogglePick: (path, checked) => togglePick(path, checked),
-             getPicks: () => selectedPaths
+             getPicks: () => selectedPaths,
+             onLoaded: (state) => onTreeLoaded(state)
          })">
-        {{template "empty" (dict "Text" "加载中..." "Icon" "file" "Show" "loading")}}
+        {{template "skeleton" (dict "Variant" "rows" "Count" 8 "Show" "loading")}}
         {{template "empty" (dict "TextExpr" "error" "Icon" "warning" "Show" "!loading && error")}}
-        {{template "empty" (dict "Text" "暂无文件" "Icon" "file" "Hint" "在首页「扫描与导入」中添加文件" "Show" "!loading && !error && isEmpty")}}
+        {{template "empty" (dict "Text" "暂无文件" "Icon" "file" "Hint" "可在下方扫描目录或导入文件" "Show" "!loading && !error && isEmpty")}}
+        {{template "empty" (dict "Text" "当前筛选下没有匹配文件" "Icon" "search" "Hint" "切换到全部或其他筛选条件" "Show" "!loading && !error && !isEmpty && filterEmpty()")}}
         <div class="tree-root" x-show="!loading && !error" x-html="treeHtml()"></div>
     </div>
 </div>
+
+{{template "scanImport" (dict "Id" "file-scan" "Key" "tagfile_file_scan_collapsed" "Expanded" true "Embedded" true "Show" "showScanCard")}}
 
 </div>
 

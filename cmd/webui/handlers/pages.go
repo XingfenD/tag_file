@@ -14,14 +14,12 @@ type PageDef struct {
 // entry here plus its template.
 var Pages = []PageDef{
 	{Name: "home", Route: "/"},
-	{Name: "category", Route: "/categories"},
 	{Name: "tag", Route: "/tags"},
 	{Name: "file", Route: "/files"},
 	{Name: "review", Route: "/review"},
 	{Name: "search", Route: "/search"},
 	{Name: "config", Route: "/config"},
 	{Name: "file_detail", Route: "/files/detail/*path"},
-	{Name: "file_groups", Route: "/files/groups/*path"},
 	// Recommend reuses the detail template, drawing files at random; the
 	// frontend tells the mode from the path.
 	{Name: "file_detail", Route: "/files/recommend"},

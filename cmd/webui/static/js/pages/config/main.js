@@ -58,8 +58,7 @@ document.addEventListener('alpine:init', function() {
       schemaLoaded: false,
       schemaLoadError: '',
       blocks: [],
-      activeNav: '',
-      disconnectNav: null,
+      savingAll: false,
       filter: '',
 
       init: function() {
@@ -75,11 +74,31 @@ document.addEventListener('alpine:init', function() {
 
       /* ── 未保存变更 ── */
       groupDirty: function(g) {
-        return !!(g && g.input_boxes && g.input_boxes.some(function(f) { return f.touched; }));
+        return !!(g && g.input_boxes && g.input_boxes.some(this.fieldDirty, this));
       },
 
       anyDirty: function() {
         return this.blocks.some(function(g) { return this.groupDirty(g); }, this);
+      },
+
+      dirtyCount: function() {
+        var n = 0;
+        this.blocks.forEach(function(g) {
+          (g.input_boxes || []).forEach(function(f) { if (this.fieldDirty(f)) n++; }, this);
+        }, this);
+        return n;
+      },
+
+      /* 串行逐组保存：saveGroup 各自带 saving 态与 toast，并发跑会互相盖写反馈。 */
+      saveAllDirty: async function() {
+        var groups = this.blocks.filter(this.groupDirty, this);
+        if (groups.length === 0) return;
+        var self = this;
+        await withBusy(this, 'savingAll', async function() {
+          for (var i = 0; i < groups.length; i++) {
+            await self.saveGroup(groups[i]);
+          }
+        });
       },
 
       /* ── 配置项过滤：分组标题/字段名/描述命中即保留整组 ── */
@@ -92,40 +111,18 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      /* ── 配置目录侧栏：点击滚到卡片，滚动反向点亮当前项 ── */
-      jumpTo: function(id) {
-        this.activeNav = id;
-        var el = document.getElementById(id);
-        if (!el) return;
-        /* 首块在标题栏展开时就贴着内容顶端：按 scroll-margin 对齐会多滚
-           几十像素，标题栏停在刚收缩一点的位置；直接回顶。 */
-        if (this.blocks.length && id === 'config-card-' + this.blocks[0].id) {
-          var main = document.querySelector('.main');
-          if (main) {
-            main.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
-          }
-        }
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      },
-
-      observeCards: function() {
-        var self = this;
-        if (this.disconnectNav) this.disconnectNav();
-        this.disconnectNav = observeSections(
-          document.querySelectorAll('.config-group'),
-          '-96px 0px -60% 0px',
-          function(id) { self.activeNav = id; }
-        );
+      filterEmpty: function() {
+        if (!this.schemaLoaded || !String(this.filter || '').trim()) return false;
+        return !this.blocks.some(function(g) { return this.groupVisible(g); }, this);
       },
 
       destroy: function() {
-        if (this.disconnectNav) this.disconnectNav();
         if (this._onBeforeUnload) window.removeEventListener('beforeunload', this._onBeforeUnload);
       },
 
       /* ── schema 加载（整页加载守卫）── */
       loadSchema: async function() {
+        if (!this.schemaLoaded) this.schemaLoadError = '';
         var d = await API.get('/api/config/schema');
         if (d.net) API.onError(d.err || d);
         if (!d.ok) {
@@ -137,8 +134,6 @@ document.addEventListener('alpine:init', function() {
         this.applySchema(d.blocks || []);
         this.schemaLoaded = true;
         this.schemaLoadError = '';
-        var self = this;
-        this.$nextTick(function() { self.observeCards(); });
       },
 
       applySchema: function(blocks) {
@@ -214,7 +209,21 @@ document.addEventListener('alpine:init', function() {
         } else if (field.value_type === 'Int') {
           field.value = this.storedToDisplay(field.value, field.shift);
         }
+        /* 脏判定的基线：与保存形态同一管线归一，secret 基线恒空（非空输入即改动）。 */
+        field.savedPayload = this.isSecret(field) ? '' : this.fieldPayload(field);
         return field;
+      },
+
+      /* 字段的保存形态串：saveGroup 载荷与 fieldDirty 比对共用。 */
+      fieldPayload: function(f) {
+        if (f.container !== 'Single') return this.containerPayload(f);
+        var wire = this.wireValue(f);
+        return wire === null ? String(f.value == null ? '' : f.value) : wire;
+      },
+
+      fieldDirty: function(f) {
+        if (this.isSecret(f)) return String(f.value || '') !== '';
+        return this.fieldPayload(f) !== f.savedPayload;
       },
 
       widgetOf: function(f) {
@@ -406,23 +415,20 @@ document.addEventListener('alpine:init', function() {
 
       /* ── 整组保存 ── */
       saveGroup: async function(g) {
-        if (g.saving) return;
-        var payload = { group: g.id };
-        for (var i = 0; i < g.input_boxes.length; i++) {
-          var f = g.input_boxes[i];
-          if (f.container !== 'Single') {
-            payload[f.key] = this.containerPayload(f);
-          } else if (this.isSecret(f)) {
-            // secret（behavior 指令）：空值不提交该键，服务端视为「保持不变」
-            if (f.value != null && f.value !== '') payload[f.key] = f.value;
-          } else {
-            var wire = this.wireValue(f);
-            // 非数字的 Int 必须原样送达服务端判为 invalid，不能被静默丢成「缺少字段」。
-            payload[f.key] = wire === null ? String(f.value == null ? '' : f.value) : wire;
+        var self = this;
+        await withBusy(g, 'saving', async function() {
+          var payload = { group: g.id };
+          for (var i = 0; i < g.input_boxes.length; i++) {
+            var f = g.input_boxes[i];
+            if (f.container !== 'Single') {
+              payload[f.key] = self.fieldPayload(f);
+            } else if (self.isSecret(f)) {
+              // secret（behavior 指令）：空值不提交该键，服务端视为「保持不变」
+              if (f.value != null && f.value !== '') payload[f.key] = f.value;
+            } else {
+              payload[f.key] = self.fieldPayload(f);
+            }
           }
-        }
-        g.saving = true;
-        try {
           var d = await API.post('/api/config/group', payload);
           if (d.net) {
             for (var n = 0; n < g.input_boxes.length; n++) g.input_boxes[n].failMsg = '';
@@ -431,7 +437,7 @@ document.addEventListener('alpine:init', function() {
           }
           if (d.ok) {
             showToast(d.msg || '已保存', 'success');
-            await this.refreshGroup(g);
+            await self.refreshGroup(g);
           } else {
             for (var j = 0; j < g.input_boxes.length; j++) g.input_boxes[j].failMsg = '';
             var failures = d.failures || [];
@@ -445,9 +451,7 @@ document.addEventListener('alpine:init', function() {
             }
             showToast(failures.length ? failures[0].msg : (d.msg || '保存失败'), 'error');
           }
-        } finally {
-          g.saving = false;
-        }
+        });
       },
 
       containerPayload: function(f) {
@@ -468,7 +472,8 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         try {
           var d = await API.get('/api/config/schema');
-          if (!d.ok) return;          var blocks = d.blocks || [];
+          if (!d.ok) { reportFailure(d, '配置刷新失败'); return; }
+          var blocks = d.blocks || [];
           for (var i = 0; i < blocks.length; i++) {
             if (blocks[i].id === g.id) {
               g.input_boxes = (blocks[i].input_boxes || [])
@@ -477,7 +482,10 @@ document.addEventListener('alpine:init', function() {
               break;
             }
           }
-        } catch (err) { /* 保留当前状态 */ }
+        } catch (err) {
+          console.error('Config refresh error:', err);
+          showToast((err && err.message) || '配置刷新失败', 'error');
+        }
       }
     };
   });

@@ -1,5 +1,6 @@
+{{define "styles"}}<link rel="stylesheet" href="/static/css/pages/review.css">{{end}}
 {{define "content"}}
-<div class="page-header"><h2 class="page-title">AI打标</h2></div>
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">AI打标</h2></div>
 
 <div class="split-layout page-layout" x-data="reviewPage()">
     {{template "sectionNav" (dict "Title" "页面目录" "Items" (list
@@ -12,9 +13,7 @@
      x-data="configGroup({ id: 'ai-enqueue-card', key: 'tagfile_review_enqueue_collapsed', startCollapsed: true })">
     {{template "collapseHead" (dict "Title" "发起识别" "BodyID" "ai-enqueue-body")}}
     <div class="config-group-body" id="ai-enqueue-body" x-cloak
-         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed"
-         @transitionrun="clipBodyRun($event, $el)" @transitionend="clipBodyEnd($event, $el)"
-         @transitioncancel="clipBody = false">
+         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">
         <div class="config-group-inner">
             <form class="enqueue-form" id="ai-enqueue-form" @submit.prevent="submitEnqueue()">
                 <label class="form-label" for="ai-enqueue-dir">目录</label>
@@ -23,8 +22,8 @@
                            autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ai-enqueue-dir-list"
                            :aria-expanded="dirOpen ? 'true' : 'false'"
                            @focus="openDir" @input="openDir" @keydown="onDirKeydown" @blur="closeDir">
-                    <div class="dropdown dir-dropdown" id="ai-enqueue-dir-list" role="listbox" :class="{active: dirOpen}">
-                        <div class="dropdown-empty" x-show="dirLoading">加载中...</div>
+                    <div class="dropdown dir-dropdown glass glass--pop" id="ai-enqueue-dir-list" role="listbox" :class="{active: dirOpen}">
+                        {{template "skeleton" (dict "Variant" "rows" "Count" 3 "Compact" true "Class" "skel-dropdown" "Show" "dirLoading")}}
                         <div class="dropdown-empty" x-show="!dirLoading && dirSuggestions.length === 0">无匹配目录</div>
                         <template x-for="(d, i) in dirSuggestions" :key="d">
                             <div class="dropdown-item" role="option" :aria-selected="i === dirHighlight"
@@ -52,7 +51,7 @@
         <h3 class="card-title">任务状态</h3>
     </div>
 
-    <div class="table-wrap" id="ai-task-table" x-show="tasks.length > 0">
+    <div class="table-wrap" id="ai-task-table" x-show="!taskLoading && tasks.length > 0">
         <table>
             <thead><tr>
                 <th class="col-w-60">任务</th><th>文件</th><th>状态</th>
@@ -66,7 +65,7 @@
                             <template x-if="t.file_path">
                                 <span class="file-cell">
                                     <span x-html="fileThumbHtml(t.file_id, t.file_name || t.file_path, 'file-thumb-sm file-thumb-preview')"></span>
-                                    <a :href="fileDetailHref(t.file_path)" :title="t.file_path" x-text="t.file_name || t.file_path"></a>
+                                    <a :href="fileDetailHref(t.file_path, 'review')" :title="t.file_path" x-text="t.file_name || t.file_path"></a>
                                 </span>
                             </template>
                             <template x-if="!t.file_path">
@@ -89,15 +88,15 @@
                         <td class="text-muted fs-sm" data-label="更新时间" x-text="fmtTime(t.updated_at)"></td>
                         <td class="col-actions" data-label="操作">
                             <template x-if="t.can_refine && (t.status === 'done' || t.status === 'failed')">
-                                <button type="button" class="decision-btn decision-btn--neutral decision-btn--sm" @click="refineTask(t.task_id)">重新整理</button>
+                                <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="refineTask(t.task_id)">重新整理</button>
                             </template>
                             <template x-if="t.has_raw && (t.status === 'done' || t.status === 'failed')">
-                                <button type="button" class="decision-btn decision-btn--neutral decision-btn--sm" @click="showTaskRaw(t)">原文</button>
+                                <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="showTaskRaw(t)">原文</button>
                             </template>
                             <template x-if="t.status === 'failed' || t.status === 'running'">
-                                <button type="button" class="decision-btn decision-btn--neutral decision-btn--sm" @click="retryTask(t.task_id)">重试</button>
+                                <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="retryTask(t.task_id)">重试</button>
                             </template>
-                            <button type="button" class="decision-btn decision-btn--danger decision-btn--sm" @click="deleteTask(t)">删除</button>
+                            <button type="button" class="btn btn--fixed btn--sm btn--soft-danger glass" @click="deleteTask(t)">删除</button>
                         </td>
                     </tr>
                 </template>
@@ -105,7 +104,7 @@
         </table>
     </div>
 
-    <div id="ai-task-loading" class="loading-hint" x-show="taskLoading">加载中...</div>
+    {{template "skeleton" (dict "Variant" "rows" "Count" 4 "Id" "ai-task-loading" "Show" "taskLoading")}}
     <div id="ai-task-empty" x-show="!taskLoading && tasks.length === 0">{{template "empty" (dict "Text" "暂无识别任务" "Icon" "clipboard")}}</div>
 
     {{template "pager" (dict "P" "taskPagination" "Fn" "goToTaskPage" "Id" "ai-task-pagination")}}
@@ -113,7 +112,14 @@
 
 <div class="card" id="ai-sug-card" data-section>
     <div class="card-header">
-        <h3 class="card-title">待审建议</h3>
+        <div class="card-title-group">
+            <h3 class="card-title">待审建议</h3>
+            <span class="card-counts" role="group" x-show="!sugLoading && suggestions.length > 0"
+                  :aria-label="'本页 ' + visibleGroups().length + ' 个文件，' + suggestions.length + ' 条建议'">
+                <span class="count" aria-hidden="true">{{template "icon" (dict "Name" "folder")}}<span x-text="visibleGroups().length"></span></span>
+                <span class="count" aria-hidden="true">{{template "icon" (dict "Name" "tag")}}<span x-text="suggestions.length"></span></span>
+            </span>
+        </div>
         <div class="toolbar">
             <div class="segmented" id="ai-sug-filter">
                 <button type="button" :class="{active: sugFilter === 'all'}" @click="setSugFilter('all')">全部</button>
@@ -121,15 +127,17 @@
                 <button type="button" :class="{active: sugFilter === 'new'}" @click="setSugFilter('new')">仅新词</button>
             </div>
             <label class="checkbox-label"><input type="checkbox" id="ai-select-all" :checked="allSelected()" @change="toggleAll($el.checked)"> 全选</label>
-            <span class="text-muted fs-xs" x-text="'本页 ' + visibleGroups().length + ' 个文件、' + suggestions.length + ' 条建议，已选 ' + selected.length + ' 条'"></span>
-            <button type="button" class="decision-btn decision-btn--primary decision-btn--sm" id="ai-approve-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('approve')">批量通过</button>
-            <button type="button" class="decision-btn decision-btn--danger decision-btn--sm" id="ai-reject-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('reject')">批量拒绝</button>
+            <button type="button" class="btn btn--fixed btn--sm btn-primary" id="ai-approve-btn"
+                    :disabled="busy || selected.length === 0"
+                    :aria-label="'批量通过 ' + selected.length + ' 条'"
+                    @click="reviewBatch('approve')">批量通过<span class="count" aria-hidden="true" x-show="selected.length > 0" x-text="selected.length"></span></button>
+            <button type="button" class="btn btn--fixed btn--sm btn-danger" id="ai-reject-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('reject')">批量拒绝</button>
         </div>
     </div>
 
-    <div id="ai-sug-groups" x-show="visibleGroups().length > 0">
+    <div id="ai-sug-groups" x-show="!sugLoading && visibleGroups().length > 0">
         <template x-for="g in visibleGroups()" :key="g.file_id">
-            <section class="sug-file">
+            <section class="sug-file surface-card">
                 <div class="sug-file-head">
                     <input type="checkbox" aria-label="选择该文件的全部建议"
                            :checked="fileAllSelected(g)"
@@ -138,7 +146,7 @@
                     <template x-if="g.file_path">
                         <span class="file-cell">
                             <span x-html="fileThumbHtml(g.file_id, g.file_path, 'file-thumb-sm file-thumb-preview')"></span>
-                            <a class="sug-file-path" :href="fileDetailHref(g.file_path)" :title="g.file_path" x-text="g.file_path"></a>
+                            <a class="sug-file-path" :href="fileDetailHref(g.file_path, 'review')" :title="g.file_path" x-text="g.file_path"></a>
                         </span>
                     </template>
                     <template x-if="!g.file_path">
@@ -153,12 +161,11 @@
                         </tr></thead>
                         <tbody>
                             <template x-for="s in g.suggestions" :key="s.suggestion_id">
-                                <tr>
+                                <tr :class="{'sug-row-exiting': exiting.includes(s.suggestion_id)}">
                                     <td data-label="选择">
                                         <input type="checkbox"
                                                :checked="selected.includes(s.suggestion_id)"
-                                               @mousedown="shiftHeld = $event.shiftKey"
-                                               @change="toggleOne(s.suggestion_id, $el.checked, shiftHeld)">
+                                               @click="toggleOne(s.suggestion_id, !selected.includes(s.suggestion_id), $event.shiftKey)">
                                     </td>
                                     {{template "sugDiffCell" (dict "Label" "分类" "Final" "final_category_name" "Model" "category_name")}}
                                     {{template "sugDiffCell" (dict "Label" "标签" "Final" "final_tag_name" "Model" "tag_name")}}
@@ -172,11 +179,10 @@
                                         </template>
                                     </td>
                                     <td class="col-actions" data-label="操作">
-                                        <span class="decision-group">
-                                            <button type="button" class="decision-btn decision-btn--soft-approve decision-btn--sm" @click="submitReview([s.suggestion_id], 'approve')">通过</button>
-                                            <button type="button" class="decision-btn decision-btn--soft-danger decision-btn--sm" @click="submitReview([s.suggestion_id], 'reject')">拒绝</button>
-                                            <button type="button" class="decision-btn decision-btn--soft decision-btn--sm" @click="editSuggestion(s)">编辑</button>
-                                        </span>
+                                        {{template "reviewDecisionButtons" (dict
+                                            "Approve" "submitReview([s.suggestion_id], 'approve')"
+                                            "Reject" "submitReview([s.suggestion_id], 'reject')"
+                                            "Edit" "editSuggestion(s)")}}
                                     </td>
                                 </tr>
                             </template>
@@ -187,7 +193,7 @@
         </template>
     </div>
 
-    <div id="ai-sug-loading" class="loading-hint" x-show="sugLoading">加载中...</div>
+    {{template "skeleton" (dict "Variant" "rows" "Count" 5 "Id" "ai-sug-loading" "Show" "sugLoading")}}
     <div id="ai-sug-empty" x-show="!sugLoading && visibleGroups().length === 0">
         {{template "empty" (dict "Text" "暂无待审建议" "Icon" "tag" "Hint" "换个过滤条件，或先在「发起识别」里提交任务")}}
     </div>

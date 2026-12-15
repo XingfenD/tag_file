@@ -15,6 +15,9 @@ function loadHomePage(stats, opts = {}) {
         post: opts.post || (async () => ({ ok: true })),
         onError: () => {},
       },
+      subscribeEvents: opts.subscribeEvents || (() => () => {}),
+      setInterval: (fn) => { for (let i = 0; i < 12; i++) fn(); return 0; },
+      clearInterval: () => {},
     },
   });
   return { obj, calls, sandbox };
@@ -28,6 +31,7 @@ test('home reads one stats request and renders every console number', async () =
   });
   await obj.init();
 
+  assert.equal(obj.loading, false);
   assert.deepEqual(calls, ['/api/stats']);
   assert.equal(obj.files, 8);
   assert.equal(obj.done, 2);
@@ -77,4 +81,52 @@ test('the scan shortcut expands the scan card before scrolling to it', () => {
 
   assert.deepEqual(dispatched, [['expand-section', 'home-scan']]);
   assert.deepEqual(structuredClone(scrolled), [{ behavior: 'smooth', block: 'start' }]);
+});
+
+// 首帧直出，之后的 AI 推送刷新走 count-up 到目标值。
+test('home subscribes to AI events and animates stats on push', async () => {
+  let stats = { files: 8, done_files: 2, categories: 3, tags: 12, configs: 5 };
+  const calls = [];
+  let push = null;
+  const { obj } = mountAlpine('pages/home/main.js', 'homePage', {
+    core: ['utils.js'],
+    stubs: {
+      API: { get: async (url) => { calls.push(url); return { ok: true, stats }; }, onError: () => {} },
+      subscribeEvents: (url, opts) => { push = opts.onEvent; return () => {}; },
+      setInterval: (fn) => { for (let i = 0; i < 12; i++) fn(); return 0; },
+      clearInterval: () => {},
+    },
+  });
+  await obj.init();
+  assert.equal(calls.length, 1);
+  assert.equal(typeof push, 'function', 'push handler captured');
+
+  stats = { files: 10, done_files: 4, categories: 3, tags: 12, configs: 5 };
+  await push();
+  assert.equal(calls.length, 2);
+  assert.equal(obj.files, 10);
+  assert.equal(obj.done, 4);
+});
+
+test('home keeps the last known stats when a refresh fails and resets error on recovery', async () => {  let ok = false;
+  const { obj } = mountAlpine('pages/home/main.js', 'homePage', {
+    core: ['utils.js'],
+    stubs: {
+      API: {
+        get: async () => (ok ? { ok: true, stats: { files: 3 } } : { ok: false, msg: '统计不可用' }),
+      },
+    },
+  });
+  assert.equal(obj.loading, true);
+
+  await obj.refreshStats();
+  assert.equal(obj.loading, false);
+  assert.equal(obj.files, '-');
+  assert.ok(obj.error);
+
+  ok = true;
+  await obj.refreshStats();
+  assert.equal(obj.loading, false);
+  assert.equal(obj.files, 3);
+  assert.equal(obj.error, '');
 });

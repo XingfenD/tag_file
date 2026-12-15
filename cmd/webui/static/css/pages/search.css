@@ -1,0 +1,68 @@
+/* ═══════════════════════════════════════════
+   TagFile — Search Page（条件构建器与搜索结果）
+   ═══════════════════════════════════════════ */
+
+@layer pages {
+  /* ── Query Builder ── */
+  .qb-row { display: flex; align-items: center; gap: var(--space-1); margin: var(--space-1) 0; flex-wrap: wrap; }
+  .qb-row--invalid .qb-val-area input {
+    border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+    background-color: var(--danger-bg);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 14%, transparent);
+  }
+  .qb-row--invalid .qb-val-area input:focus {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 20%, transparent);
+  }
+  .qb-type, .qb-op { width: 90px; }
+  .qb-val-area { display: flex; gap: var(--space-1); align-items: center; }
+
+  /* 分组是「区域内的再分区」：虚线框标出层级，但不做成第二块玻璃面板 */
+  .qb-group {
+    margin: var(--space-2) 0; padding: var(--space-3);
+    border: 1px dashed var(--border); border-radius: var(--radius);
+  }
+
+  .qb-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-2); }
+  .qb-actions { display: flex; gap: var(--space-1); }
+  .qb-sep { color: var(--ink-muted); }
+  /* 一行里「标签 : 取值」「数值 + 单位」这类成对控件：x-if 只允许一个根元素，
+     所以成对控件包在这个 inline flex 容器里，视觉上仍与行的其余部分同间距。 */
+  .qb-inline { display: inline-flex; gap: var(--space-1); align-items: center; }
+  /* 标签补全的下拉需要定位上下文（dropdown 绝对定位挂在它下面） */
+  .qb-tagwrap { position: relative; display: inline-block; }
+
+  .qb-val-name { width: 160px; }
+  .qb-val-short { width: 100px; }
+  .qb-val-number { width: 80px; }
+  .qb-val-unit { width: 60px; }
+  .qb-val-ext { width: 180px; }
+  .qb-val-date { width: 140px; }
+
+  /* ── Search Results ── */
+  .result-item { padding: var(--space-3) 0; border-bottom: 1px solid var(--border-light); }
+  .result-head { display: flex; align-items: center; gap: var(--space-2); }
+  /* 缩略图网格：每个结果一张小卡，列表态仍是分隔线堆叠。 */
+  .result-list.result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: var(--space-3);
+  }
+  .result-grid .result-item {
+    padding: var(--space-3);
+    /* 表面来自标记上的 .surface-card；这里只把列表态的分隔线换成完整边框色。 */
+    border-bottom-color: var(--border);
+  }
+  .result-grid .file-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .result-item:last-child { border-bottom: none; }
+  .result-item .file-name { font-family: var(--font-sans); font-size: var(--text-md); font-weight: var(--fw-semibold); color: var(--ink); }
+  .result-item .file-meta { font-size: var(--text-xs); color: var(--ink-muted); margin-top: var(--space-0-5); font-family: var(--font-mono); }
+
+  /* 窄屏：条件行允许纵向堆叠，固定宽度让位给 flex */
+  @media (max-width: 768px) {
+    .qb-type, .qb-op { width: auto; flex: 1 1 90px; }
+    .qb-val-area { flex-wrap: wrap; }
+    .qb-val-name, .qb-val-short, .qb-val-number,
+    .qb-val-unit, .qb-val-ext, .qb-val-date { width: auto; flex: 1 1 100%; }
+  }
+}

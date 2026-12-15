@@ -15,8 +15,9 @@ var API = {
         }
     },
 
-    /* 动词契约：永不 reject，成败只看 ok 与 net。传输层失败（fetch reject / 非 2xx）
-       回 net:true 信封，播报策略留给调用点（toast / errKey / 静默）。 */
+    /* 动词契约：永不 reject，成败只看 ok 与 net。只有 fetch 自身 reject（断网、
+       中止）回 net:true；收到响应就一律解析信封，非 2xx 也保留服务端 msg。
+       播报策略留给调用点（toast / errKey / 静默）。 */
     _netEnvelope(e) {
         return { ok: false, net: true, msg: (e && e.message) || '请求失败', err: e };
     },
@@ -28,7 +29,6 @@ var API = {
     async get(url) {
         var r;
         try { r = await fetch(url); } catch (e) { return API._netEnvelope(e); }
-        if (!r.ok) return { ok: false, net: true, msg: 'HTTP ' + r.status };
         return API._json(r);
     },
     async post(url, data) {

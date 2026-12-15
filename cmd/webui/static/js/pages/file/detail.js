@@ -37,32 +37,65 @@ document.addEventListener('alpine:init', function() {
 
   Alpine.data('fileDetailPage', function() {
     var isRecommend = window.location.pathname === '/files/recommend';
+    var reqSeq = createSeq();
+    var contentSeq = createSeq();
+    var valueSeq = createSeq();
     var page = {
       filePath: '',
+      from: '',
       detail: null,
       detailStamp: '',
       currentGroupID: 0,
       currentPage: 1,
-      sortField: 'name',
-      sortOrder: 'asc',
       allTags: [],
       loading: true,
       switching: false,
+      tagsLoading: false,
       error: '',
       addTagValue: '',
       tagValueChoices: [],
       addTagSelectedId: 0,
       addTagSelectedName: '',
       addTagReset: 0,
+      /* 标签组页签的行内改名 / 新建。 */
+      groupEditor: createInlineRowEditor({
+        emptyID: 0,
+        rename: async function(item, next) {
+          var data = await API.put('/api/files/group/' + item.id, {
+            file_path: this.filePath,
+            group_name: next
+          });
+          return reportResult(data, '标签组已重命名', '重命名失败');
+        },
+        create: async function(name) {
+          var data = await API.post('/api/files/group', {
+            file_path: this.filePath,
+            group_name: name
+          });
+          if (!reportResult(data, '', '创建失败')) return null;
+          return data.id;
+        },
+        onRenamed: function(item, next) {
+          /* 组名只出现在页签本身，乐观改写 + 重算 stamp 即可，无需整份重载。 */
+          item.name = next;
+          if (this.detail) this.detailStamp = detailStamp(this.detail);
+        },
+        onCreated: function(id) {
+          this.switchGroup(id);
+        }
+      }),
       recentTags: [],
       stageMeta: '',
       recommend: isRecommend,
       aiWorking: false,
       aiReviewBusy: false,
+      tagDoneBusy: false,
+      tagAdding: false,
       aiSub: null,
       stageLoaded: false,
 
       init: function() {
+        this.groupEditor.page = this;
         this.loadRecentTags();
         if (this.recommend) {
           this.recScope = sessionStorage.getItem('tagfile_recommend_scope') || 'todo';
@@ -70,10 +103,7 @@ document.addEventListener('alpine:init', function() {
         } else {
           this.filePath = pathFromLocation('/files/detail/');
         }
-
-        var st = readSortState('tagfile_detail', { field: 'name', order: 'asc' });
-        this.sortField = st.field;
-        this.sortOrder = st.order;
+        this.from = this.readOrigin();
 
         this._onPopState = () => this.onPopState();
         window.addEventListener('popstate', this._onPopState);
@@ -109,6 +139,8 @@ document.addEventListener('alpine:init', function() {
         this.addTagValue = '';
         this.tagValueChoices = [];
         this.addTagReset = (this.addTagReset || 0) + 1;
+        this.groupEditor.cancelRename();
+        this.groupEditor.cancelAdd();
         this.stageLoaded = false;
         this.stageMeta = '';
       },
@@ -117,13 +149,34 @@ document.addEventListener('alpine:init', function() {
         this.filePath = newPath;
         this.currentGroupID = 0;
         this.currentPage = 1;
-        this._reqSeq = (this._reqSeq || 0) + 1;
+        reqSeq.bump();
+        /* 换文件时作废在途的标签区刷新，并清掉它的忙碌态。 */
+        contentSeq.bump();
+        this.tagsLoading = false;
         this.error = '';
         this.resetDraftState();
         this.revealSidebar();
         if (this.detail) this.switching = true;
         else this.loading = true;
-        this.load();
+        return this.load();
+      },
+
+      readOrigin: function() {
+        var search = (window.location && window.location.search) || '';
+        var from = new URLSearchParams(search).get('from');
+        return from === 'search' || from === 'review' ? from : '';
+      },
+
+      backHref: function() {
+        if (this.from === 'search') return '/search';
+        if (this.from === 'review') return '/review';
+        return '/files';
+      },
+
+      backLabel: function() {
+        if (this.from === 'search') return '返回标签搜索';
+        if (this.from === 'review') return '返回 AI 打标';
+        return '返回文件列表';
       },
 
       onPopState: function() {
@@ -131,11 +184,12 @@ document.addEventListener('alpine:init', function() {
           if (this.recommend) this.nextFile();
           return;
         }
+        this.from = this.readOrigin();
         this.beginSwitch(pathFromLocation('/files/detail/'));
       },
 
       navigateToFile: function(newPath) {
-        history.pushState({ filePath: newPath }, '', '/files/detail/' + encodePath(newPath));
+        history.pushState({ filePath: newPath, from: this.from }, '', fileDetailHref(newPath, this.from));
         this.beginSwitch(newPath);
       },
 
@@ -166,23 +220,20 @@ document.addEventListener('alpine:init', function() {
         t.refreshFileRow({path: f.path, tag_cnt: f.tag_cnt, tag_done: f.tag_done, ai_status: f.ai_status});
       },
 
-      applySort: function(field, order) {
-        this.sortField = field;
-        this.sortOrder = order;
-      },
-
-      // seq/path 快照挡住迟到的旧文件响应。
+      // seq/path 快照挡住迟到的旧文件响应；contentSeq 挡住迟到的标签区刷新。
       fetchDetail: async function(opts) {
         var silent = !!(opts && opts.silent);
-        var seq = this._reqSeq;
+        var contentToken = opts && opts.contentSeq;
+        var seq = reqSeq.current();
         var path = this.filePath;
         var data = await API.fileDetail(this.filePath, {
           groupId: this.currentGroupID || 0,
           page: this.currentPage || 1
         });
-        if (seq !== this._reqSeq || path !== this.filePath) return { stale: true };
+        if (!reqSeq.isCurrent(seq) || path !== this.filePath) return { stale: true };
         if (!data.ok) return { err: (data.net ? '加载失败' : data.msg) || '文件不存在' };
         if (!data.detail) return { err: '' };
+        if (contentToken != null && !contentSeq.isCurrent(contentToken)) return { stale: true };
         var d = data.detail;
         if (silent && detailStamp(d) === this.detailStamp) return { unchanged: true };
         var last = clampToLastPage(d.pagination, this.currentPage);
@@ -218,7 +269,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       silentRefresh: async function() {
-        if (this.loading || this.switching || !this.detail || !this.filePath) return;
+        if (this.loading || this.switching || this.tagsLoading || !this.detail || !this.filePath) return;
         await this.fetchDetail({ silent: true });
       },
 
@@ -229,9 +280,9 @@ document.addEventListener('alpine:init', function() {
       },
 
       load: async function() {
-        var seq = this._reqSeq;
+        var seq = reqSeq.current();
         var r = await this.fetchDetail();
-        if (seq === this._reqSeq) {
+        if (reqSeq.isCurrent(seq)) {
           this.loading = false;
           this.switching = false;
         }
@@ -241,8 +292,14 @@ document.addEventListener('alpine:init', function() {
       },
 
       reloadGroupsAndTags: async function() {
-        var r = await this.fetchDetail();
-        if (r.detail === undefined) return;
+        var seq = contentSeq.next();
+        this.tagsLoading = true;
+        var r = await this.fetchDetail({ contentSeq: seq });
+        if (!contentSeq.isCurrent(seq)) return;
+        this.tagsLoading = false;
+        if (r.stale) return;
+        if (r.detail === undefined) { showToast(r.err || '标签加载失败', 'error'); return; }
+        this.error = '';
       },
 
       tagCount: function() {
@@ -272,7 +329,7 @@ document.addEventListener('alpine:init', function() {
         f.name = newName;
         this.detailStamp = detailStamp(this.detail);
         if (typeof history !== 'undefined' && history.replaceState) {
-          history.replaceState({ filePath: newPath }, '', fileDetailHref(newPath));
+          history.replaceState({ filePath: newPath, from: this.from }, '', fileDetailHref(newPath, this.from));
         }
         var t = this.treeApi();
         if (t && t.load) await t.load({ silent: true });
@@ -325,11 +382,15 @@ document.addEventListener('alpine:init', function() {
       },
 
       toggleTagDone: async function() {
-        var f = this.detail.file;
-        var next = !f.tag_done;
-        var resp = await API.post('/api/files/done', { file_path: f.path, done: next ? 'true' : 'false' });
-        if (!reportResult(resp, '', '')) return;
-        this.mirrorFileField(f, 'tag_done', next);
+        if (!this.detail) return;
+        var self = this;
+        await withBusy(this, 'tagDoneBusy', async function() {
+          var f = self.detail.file;
+          var next = !f.tag_done;
+          var resp = await API.post('/api/files/done', { file_path: f.path, done: next ? 'true' : 'false' });
+          if (!reportResult(resp, '', '')) return;
+          self.mirrorFileField(f, 'tag_done', next);
+        });
       },
 
       aiActionLabel: function() {
@@ -350,9 +411,9 @@ document.addEventListener('alpine:init', function() {
       },
 
       submitAiTask: async function(force) {
-        var f = this.detail.file;
-        this.aiWorking = true;
-        try {
+        var self = this;
+        await withBusy(this, 'aiWorking', async function() {
+          var f = self.detail.file;
           var p = new URLSearchParams();
           p.append('paths', f.path);
           if (force) p.append('force', 'true');
@@ -361,11 +422,9 @@ document.addEventListener('alpine:init', function() {
           var mine = (d.skipped || []).filter(function(s) { return s.path === f.path; });
           if (mine.length > 0) { showToast('已跳过: ' + (mine[0].reason || '未知原因'), 'error'); return; }
           showToast(d.msg || '已加入队列', 'success');
-          if (this.detail) this.detail.pending_suggestions = [];
-          this.mirrorFileField(f, 'ai_status', 'running');
-        } finally {
-          this.aiWorking = false;
-        }
+          if (self.detail) self.detail.pending_suggestions = [];
+          self.mirrorFileField(f, 'ai_status', 'running');
+        });
       },
 
       pendingSuggestions: function() {
@@ -381,14 +440,12 @@ document.addEventListener('alpine:init', function() {
       },
 
       postSuggestionReview: async function(ids, kind) {
-        if (this.aiReviewBusy || !ids.length) return;
-        this.aiReviewBusy = true;
-        try {
+        if (!ids.length) return;
+        var self = this;
+        await withBusy(this, 'aiReviewBusy', async function() {
           if (!await submitAiReview(ids, kind)) return;
-          this.reloadGroupsAndTags();
-        } finally {
-          this.aiReviewBusy = false;
-        }
+          await self.reloadGroupsAndTags();
+        });
       },
 
       reviewSuggestion: function(id, kind) {
@@ -417,14 +474,9 @@ document.addEventListener('alpine:init', function() {
       },
 
       readRecentTags: function() {
-        try {
-          var raw = localStorage.getItem('tagfile_recent_tags');
-          var list = JSON.parse(raw || '[]');
-          if (!Array.isArray(list)) return [];
-          return list.filter(function(t) { return t && t.id; }).slice(0, 8);
-        } catch (e) {
-          return [];
-        }
+        var list = readStoredJSON(localStorage, 'tagfile_recent_tags', []);
+        if (!Array.isArray(list)) return [];
+        return list.filter(function(t) { return t && t.id; }).slice(0, 8);
       },
 
       loadRecentTags: function() {
@@ -437,46 +489,52 @@ document.addEventListener('alpine:init', function() {
         var list = (this.recentTags || []).filter(function(t) { return Number(t.id) !== id; });
         list.unshift({ id: id, name: tag.name || '' });
         this.recentTags = list.slice(0, 8);
-        try {
-          localStorage.setItem('tagfile_recent_tags', JSON.stringify(this.recentTags));
-        } catch (e) {}
+        writeStored(localStorage, 'tagfile_recent_tags', JSON.stringify(this.recentTags));
       },
 
       quickAddRecent: async function(tag) {
         if (!tag || !tag.id) return;
-        var body = { file_path: this.filePath, tag_id: tag.id, tag_value: '' };
-        if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
-        var data = await API.post('/api/files/tag', body);
-        if (!reportResult(data, '标签已添加', '')) return;
-        this.rememberTag(tag);
-        this.reloadGroupsAndTags();
+        var self = this;
+        await withBusy(this, 'tagAdding', async function() {
+          var body = { file_path: self.filePath, tag_id: tag.id, tag_value: '' };
+          if (self.currentGroupID > 0) body.group_id = self.currentGroupID;
+          var data = await API.post('/api/files/tag', body);
+          if (!reportResult(data, '标签已添加', '')) return;
+          self.rememberTag(tag);
+          self.reloadGroupsAndTags();
+        });
       },
 
       loadTagValueChoices: async function(tagID) {
+        var seq = valueSeq.next();
         this.addTagValue = '';
         if (!tagID) { this.tagValueChoices = []; return; }
         var data = await API.get('/api/tags/values?tag_id=' + tagID);
-        if (data.net) API.onError(data.err || data);
-        this.tagValueChoices = data.ok ? (data.values || []) : [];
+        if (!valueSeq.isCurrent(seq)) return;
+        if (!data.ok) { reportFailure(data, '标签预设值加载失败'); this.tagValueChoices = []; return; }
+        this.tagValueChoices = data.values || [];
       },
 
       submitAddTag: async function() {
         if (!this.addTagSelectedId) { showToast('请从下拉列表中选择标签', 'error'); return; }
-        var body = {
-          file_path: this.filePath,
-          tag_id: this.addTagSelectedId,
-          tag_value: this.addTagValue
-        };
-        if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
-        var data = await API.post('/api/files/tag', body);
-        if (!reportResult(data, '标签已添加', '')) return;
-        this.rememberTag({ id: this.addTagSelectedId, name: this.addTagSelectedName });
-        this.addTagSelectedId = 0;
-        this.addTagSelectedName = '';
-        this.addTagValue = '';
-        this.tagValueChoices = [];
-        this.addTagReset = (this.addTagReset || 0) + 1;
-        this.reloadGroupsAndTags();
+        var self = this;
+        await withBusy(this, 'tagAdding', async function() {
+          var body = {
+            file_path: self.filePath,
+            tag_id: self.addTagSelectedId,
+            tag_value: self.addTagValue
+          };
+          if (self.currentGroupID > 0) body.group_id = self.currentGroupID;
+          var data = await API.post('/api/files/tag', body);
+          if (!reportResult(data, '标签已添加', '')) return;
+          self.rememberTag({ id: self.addTagSelectedId, name: self.addTagSelectedName });
+          self.addTagSelectedId = 0;
+          self.addTagSelectedName = '';
+          self.addTagValue = '';
+          self.tagValueChoices = [];
+          self.addTagReset = (self.addTagReset || 0) + 1;
+          self.reloadGroupsAndTags();
+        });
       },
 
       removeFileTag: function(t) {
@@ -500,30 +558,11 @@ document.addEventListener('alpine:init', function() {
         this.reloadGroupsAndTags();
       },
 
-      showAddGroup: function() {
-        var self = this;
-        Modal.show({
-          title: '创建标签组',
-          fields: [
-            { label: '标签组名称', name: 'group_name', required: true, placeholder: '例如: 元数据' }
-          ],
-          saveLabel: '创建',
-          onSave: async function(values) {
-            var data = await API.post('/api/files/group', {
-              file_path: self.filePath,
-              group_name: values.group_name.trim()
-            });
-            if (!reportResult(data, '', '')) return false;
-            self.reloadGroupsAndTags();
-          }
-        });
-      },
-
       removeGroup: function(groupID, groupName) {
         var self = this;
         var params = new URLSearchParams();
         params.set('file_path', self.filePath);
-        confirmDelete('确定删除标签组 ' + groupName + '？', '/api/files/group/' + groupID + '?' + params.toString(), {
+        confirmDelete('确定删除标签组 ' + groupName + '？组内所有标签也会被移除。', '/api/files/group/' + groupID + '?' + params.toString(), {
           name: groupName, okMsg: '标签组已删除', failMsg: '',
           onOk: function() {
             if (self.currentGroupID === groupID) self.currentGroupID = 0;
@@ -532,6 +571,7 @@ document.addEventListener('alpine:init', function() {
         });
       }
     };
+    Object.assign(page, createSortState('tagfile_detail', { field: 'name', order: 'asc' }));
     if (isRecommend) {
       Object.defineProperties(page, Object.getOwnPropertyDescriptors(buildRecommendMixin()));
     }

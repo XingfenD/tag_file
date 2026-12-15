@@ -1,28 +1,31 @@
+{{define "styles"}}<link rel="stylesheet" href="/static/css/pages/config.css">{{end}}
 {{define "content"}}
-<div class="page-header"><h2 class="page-title">系统配置</h2></div>
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">系统配置</h2></div>
 
 <div x-data="configPage()" class="config-layout split-layout">
 
-<!-- ── 加载守卫：schema 读取完成前整页输入/保存禁用 ── -->
-<div class="flash flash-warning config-load-guard" x-show="!schemaLoaded" x-cloak>
-    <div><span x-text="schemaLoadError || '配置正在加载中…'"></span></div>
-    <div x-show="schemaLoadError">此时下面的输入值不能当作库里已保存的配置（读取还没完成，显示的可能只是内置默认值）；为避免用默认值覆盖真实配置，所有输入与保存已禁用。</div>
-    <button type="button" class="btn btn-default btn-sm" x-show="schemaLoadError" @click="loadSchema()">重新加载</button>
+<!-- ── 加载失败守卫：仅在 schema 拉取失败时提示，加载中由骨架屏占位 ── -->
+<div class="flash flash-warning config-load-guard" x-show="!schemaLoaded && schemaLoadError" x-cloak>
+    <div><span x-text="schemaLoadError"></span></div>
+    <div>此时下面的输入值不能当作库里已保存的配置（读取还没完成，显示的可能只是内置默认值）；为避免用默认值覆盖真实配置，所有输入与保存已禁用。</div>
+    <button type="button" class="btn btn-default btn-sm glass" @click="loadSchema()">重新加载</button>
 </div>
 
 <div class="config-rail">
     <div class="config-filter">
         <input type="search" x-model="filter" placeholder="筛选配置项（名称、键或说明）" aria-label="筛选配置项">
     </div>
-    <aside class="panel dir-sidebar">
+    <aside class="panel dir-sidebar" x-data="sectionNav()">
         <div class="dir-section-title">配置目录</div>
-        <nav class="section-nav-list">
+        {{template "skeleton" (dict "Variant" "rows" "Count" 5 "Compact" true "Show" "!schemaLoaded && !schemaLoadError")}}
+        <nav class="section-nav-list" x-show="schemaLoaded">
             <template x-for="g in blocks" :key="'nav-' + g.id">
-                <a href="#" class="section-nav-item" :class="{active: activeNav === 'config-card-' + g.id}"
-                   x-show="groupVisible(g)" @click.prevent="jumpTo('config-card-' + g.id)">
+                <a class="row section-nav-item" :href="'#config-card-' + g.id"
+                   :data-target="'config-card-' + g.id"
+                   :class="{active: active === 'config-card-' + g.id}"
+                   x-show="groupVisible(g)" @click.prevent="jump('config-card-' + g.id)">
                     <span class="nav-name" x-text="g.title"></span>
                     <span class="nav-dirty" x-show="groupDirty(g)" x-cloak title="有未保存的修改"></span>
-                    <span class="badge badge-red" x-show="groupInvalidCount(g) > 0" x-cloak x-text="groupInvalidCount(g)"></span>
                 </a>
             </template>
         </nav>
@@ -32,10 +35,18 @@
      title="拖动调节配置目录宽度，双击恢复默认"></div>
 
 <div class="config-content split-main">
+    {{template "skeleton" (dict "Variant" "cards" "Count" 3 "Class" "skel-cards--stack" "Glass" true "Show" "!schemaLoaded && !schemaLoadError")}}
     <!-- ── 按 schema 渲染的配置块卡片 ── -->
     <template x-for="g in blocks" :key="g.id">
         {{template "config_group"}}
     </template>
+    {{template "empty" (dict "Text" "无匹配配置项" "Icon" "search" "Hint" "换一个关键词试试" "Show" "filterEmpty()")}}
+
+    <div class="config-dirty-bar glass glass--strong" x-show="anyDirty()" x-cloak>
+        <span class="config-dirty-text" x-text="dirtyCount() + ' 个字段有未保存的修改'"></span>
+        <button type="button" class="btn btn-primary btn-sm" :disabled="savingAll" @click="saveAllDirty()"
+                x-text="savingAll ? '保存中...' : '全部保存'"></button>
+    </div>
 </div>
 
 </div>
