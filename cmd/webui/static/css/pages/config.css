@@ -52,7 +52,7 @@
   .config-field-control .select-menu {
     width: 100%;
   }
-  .config-field-invalid input,
+  .config-field-invalid .config-field-inputwrap input,
   .config-field-invalid .select-menu-trigger {
     border-color: var(--danger) !important;
   }
@@ -75,7 +75,6 @@
     display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3);
     margin-top: var(--space-3);
   }
-  .config-group-block-hint { font-size: var(--text-sm); color: var(--danger-dim); }
 
   /* ── 配置目录侧栏 ──
      左目录右卡片的两栏布局：左栏（筛选框 + 目录卡片）sticky 悬在滚动视口里

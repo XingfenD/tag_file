@@ -2,7 +2,7 @@
 {{/* 用法：<template x-for="g in blocks" :key="g.id">{{template "config_group"}}</template>
     需要调用方的 Alpine 作用域提供别名 g（配置块）以及 schemaLoaded / fieldVisible /
     slotVisible / fieldInvalid / fieldErrorText / rowWidget / rowInvalid / touch /
-    addRow / removeRow / secretHint / groupInvalidCount /
+    addRow / removeRow / secretHint / groupInvalidCount / groupDirty /
     saveGroup / resetGroup；槽条目别名 entry 由本块 x-for 提供，输入框行别名 f
     由槽内 x-for 提供。g.layout 把同 show_if.key 的条件字段按序位分槽，
     切换控制键时字段原位互换；当前取值在某槽没有候选字段时整槽收起
@@ -31,9 +31,9 @@
             </template>
 
             <div class="config-group-footer">
-                <button class="btn btn-primary" :disabled="!schemaLoaded || g.saving || groupInvalidCount(g) > 0"
-                        @click="saveGroup(g)" x-text="g.saving ? '保存中...' : '保存'"></button>
-                <span class="config-group-block-hint" x-show="groupInvalidCount(g) > 0" x-cloak>组内有非法值，请先修复</span>
+                <button type="button" class="btn btn-default glass"
+                        :disabled="!schemaLoaded || g.saving || groupInvalidCount(g) > 0 || !groupDirty(g)"
+                        @click="saveGroup(g)" x-text="g.saving ? '保存中...' : '保存本组'"></button>
                 <button type="button" class="btn btn-ghost" :disabled="!schemaLoaded || g.saving"
                         @click="resetGroup(g)">恢复默认</button>
             </div>

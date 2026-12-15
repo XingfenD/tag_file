@@ -2,6 +2,20 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.55] - 2026-12-15
+
+### Changed / 变更
+
+- Demoted the per-group config save to a secondary action that is disabled until the group is dirty, leaving the sticky dirty bar as the only primary save action.
+- 配置分组内保存降为次按钮并在分组未修改时禁用，底部脏条保留唯一主保存入口。
+
+## [6.16.54] - 2026-12-15
+
+### Fixed / 修复
+
+- Scoped config field error borders to single-value controls so only the invalid list row is highlighted, and removed duplicate group/header/sidebar invalid warning chrome.
+- 配置字段错误边框只作用于单值控件，列表字段只标红出错行，并移除分组标题、页脚与目录中的重复红色告警。
+
 ## [6.16.53] - 2026-12-15
 
 ### Changed / 变更
