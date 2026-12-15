@@ -24,6 +24,8 @@ document.addEventListener('alpine:init', function() {
       collapsed: {},
       /* 拖拽进行中标记：drop-zone-row 只在拖起时滑出，zone 元素常驻 DOM 供 elementFromPoint 命中。 */
       dragging: false,
+      dragMoving: false,
+      tagAdding: false,
       loading: true,
       /* 分类侧栏的首次加载态：列表 loading 归标签区，侧栏不复用。 */
       catsLoading: true,
@@ -524,15 +526,18 @@ document.addEventListener('alpine:init', function() {
       },
 
       doDragMove: async function(tagID, tagName, parentName) {
-        var resp = await API.put('/api/tags/' + tagID, {
-          tag_name: tagName,
-          parent_tag_name: parentName
+        var self = this;
+        await withBusy(this, 'dragMoving', async function() {
+          var resp = await API.put('/api/tags/' + tagID, {
+            tag_name: tagName,
+            parent_tag_name: parentName
+          });
+          if (reportResult(resp, parentName
+              ? '标签已移动到 «' + parentName + '» 下'
+              : '标签已移动到顶级', '移动失败')) {
+            self.refresh();
+          }
         });
-        if (reportResult(resp, parentName
-            ? '标签已移动到 «' + parentName + '» 下'
-            : '标签已移动到顶级', '移动失败')) {
-          this.refresh();
-        }
       },
 
       /* ── CRUD ── */
@@ -542,20 +547,23 @@ document.addEventListener('alpine:init', function() {
           showToast('分类不能为空', 'error');
           return;
         }
-        var data = {
-          category_id: this.addCategoryID,
-          tag_name: this.addName,
-          parent_tag_name: this.addParent
-        };
-        if (this.addDesc) data.description = this.addDesc;
-        var resp = await API.post('/api/tags', data);
-        if (reportResult(resp, '标签已添加', '添加失败')) {
-          this.addParent = '';
-          this.addParentReset++;
-          this.addName = '';
-          this.addDesc = '';
-          this.refresh();
-        }
+        var self = this;
+        await withBusy(this, 'tagAdding', async function() {
+          var data = {
+            category_id: self.addCategoryID,
+            tag_name: self.addName,
+            parent_tag_name: self.addParent
+          };
+          if (self.addDesc) data.description = self.addDesc;
+          var resp = await API.post('/api/tags', data);
+          if (reportResult(resp, '标签已添加', '添加失败')) {
+            self.addParent = '';
+            self.addParentReset++;
+            self.addName = '';
+            self.addDesc = '';
+            self.refresh();
+          }
+        });
       },
 
       deleteTag: function(tagID, tagName) {

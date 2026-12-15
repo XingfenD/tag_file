@@ -54,13 +54,13 @@ document.addEventListener('alpine:init', function() {
       },
 
       submitSelected: async function() {
-        if (this.aiSubmitting || this.selectedPaths.length === 0) return;
-        this.aiSubmitting = true;
-        try {
+        if (this.selectedPaths.length === 0) return;
+        var self = this;
+        await withBusy(this, 'aiSubmitting', async function() {
           // paths 用重复键：URLSearchParams 实例会被 API.post 原样透传，
           // 换成对象字面量里的数组只会拼成一个逗号串。
           var p = new URLSearchParams();
-          this.selectedPaths.forEach(function(path) { p.append('paths', path); });
+          self.selectedPaths.forEach(function(path) { p.append('paths', path); });
           var d = await API.enqueueAi(p);
           if (!d) return;
           // 全部被入队过滤跳过时返回 queued=0，此时按告警提示而非成功提示。
@@ -69,10 +69,8 @@ document.addEventListener('alpine:init', function() {
           showToast(d.msg || ('已加入队列 ' + queued + ' 个'), queued === 0 ? 'info' : 'success');
           var skipped = d.skipped || [];
           if (skipped.length > 0) showToast(skipSummary(skipped), 'info');
-          this.reloadTree();
-        } finally {
-          this.aiSubmitting = false;
-        }
+          self.reloadTree();
+        });
       }
     };
   });

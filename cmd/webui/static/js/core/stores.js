@@ -239,16 +239,16 @@ document.addEventListener('alpine:init', function() {
           return;
         }
       }
-      this.loading = true;
-      try {
-        var result = await this.onSave(this.values());
-        if (result !== false) this.close();
-      } catch (e) {
-        console.error('Modal save error:', e);
-        if (!e || !e.reported) showToast((e && e.message) || '保存失败', 'error');
-      } finally {
-        this.loading = false;
-      }
+      var self = this;
+      await withBusy(this, 'loading', async function() {
+        try {
+          var result = await self.onSave(self.values());
+          if (result !== false) self.close();
+        } catch (e) {
+          console.error('Modal save error:', e);
+          if (!e || !e.reported) showToast((e && e.message) || '保存失败', 'error');
+        }
+      });
     }
   });
 });

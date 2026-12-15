@@ -138,6 +138,7 @@ document.addEventListener('alpine:init', function() {
       value: '',
       original: '',
       editing: false,
+      saving: false,
       init: function() {
         var self = this;
         this.value = cfg.value ? cfg.value() : '';
@@ -157,25 +158,28 @@ document.addEventListener('alpine:init', function() {
         return this.value || (cfg.emptyText || '');
       },
       enter: function() {
-        if (this.editing) return;
+        if (this.editing || this.saving) return;
         this.editing = true;
         var self = this;
         this.$nextTick(function() {
           if (self.$refs.input) { self.$refs.input.focus(); self.$refs.input.select(); }
         });
       },
-      save: function() {
-        if (!this.editing) return;
+      save: async function() {
+        if (!this.editing || this.saving) return;
         var newVal = (this.$refs.input ? this.$refs.input.value : this.value).trim();
         if (newVal === this.original) { this.editing = false; return; }
-        this.editing = false;
         var self = this;
-        // 编辑期间 x-model 持续把输入写进 value，回滚必须用 original（编辑前快照），不能用 save 时刻的 value
-        Promise.resolve(cfg.onSave ? cfg.onSave(newVal) : null)
-          .then(function() { self.value = newVal; self.original = newVal; })
-          .catch(function() { self.value = self.original; });
+        await withBusy(this, 'saving', function() {
+          self.editing = false;
+          // 编辑期间 x-model 持续把输入写进 value，回滚必须用 original（编辑前快照），不能用 save 时刻的 value
+          return Promise.resolve(cfg.onSave ? cfg.onSave(newVal) : null)
+            .then(function() { self.value = newVal; self.original = newVal; })
+            .catch(function() { self.value = self.original; });
+        });
       },
       cancel: function() {
+        if (this.saving) return;
         if (this.$refs.input) this.$refs.input.value = this.original;
         this.value = this.original;
         this.editing = false;

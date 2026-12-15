@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mountAlpine } from './helpers.mjs';
 function mount() {
-  return mountAlpine('pages/config/main.js', 'configPage').obj;
+  return mountAlpine('pages/config/main.js', 'configPage', { core: ['utils.js'] }).obj;
 }
 
 /* 镜像 ai 块的声明形态：provider 枚举 + 三组条件字段（地址→模型→密钥，

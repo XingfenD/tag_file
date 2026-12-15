@@ -92,14 +92,11 @@ document.addEventListener('alpine:init', function() {
       },
 
       submitScan: async function() {
-        if (this.scanning) return;
-        this.scanning = true;
-        try {
-          var data = await API.post('/api/files/scan', { dir: this.scanDir });
-          if (reportResult(data, '', '')) this.refreshStats();
-        } finally {
-          this.scanning = false;
-        }
+        var self = this;
+        await withBusy(this, 'scanning', async function() {
+          var data = await API.post('/api/files/scan', { dir: self.scanDir });
+          if (reportResult(data, '', '')) self.refreshStats();
+        });
       },
 
       onFilePicked: function(evt) {
@@ -108,14 +105,12 @@ document.addEventListener('alpine:init', function() {
       },
 
       submitImport: async function(form) {
-        if (this.importing || !form) return;
-        this.importing = true;
-        try {
+        if (!form) return;
+        var self = this;
+        await withBusy(this, 'importing', async function() {
           var data = await API.upload('/api/files/import', new FormData(form));
-          if (reportResult(data, '', '')) this.refreshStats();
-        } finally {
-          this.importing = false;
-        }
+          if (reportResult(data, '', '')) self.refreshStats();
+        });
       },
 
       completionPct: function() {

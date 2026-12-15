@@ -87,6 +87,8 @@ document.addEventListener('alpine:init', function() {
       recommend: isRecommend,
       aiWorking: false,
       aiReviewBusy: false,
+      tagDoneBusy: false,
+      tagAdding: false,
       aiSub: null,
       stageLoaded: false,
 
@@ -368,11 +370,15 @@ document.addEventListener('alpine:init', function() {
       },
 
       toggleTagDone: async function() {
-        var f = this.detail.file;
-        var next = !f.tag_done;
-        var resp = await API.post('/api/files/done', { file_path: f.path, done: next ? 'true' : 'false' });
-        if (!reportResult(resp, '', '')) return;
-        this.mirrorFileField(f, 'tag_done', next);
+        if (!this.detail) return;
+        var self = this;
+        await withBusy(this, 'tagDoneBusy', async function() {
+          var f = self.detail.file;
+          var next = !f.tag_done;
+          var resp = await API.post('/api/files/done', { file_path: f.path, done: next ? 'true' : 'false' });
+          if (!reportResult(resp, '', '')) return;
+          self.mirrorFileField(f, 'tag_done', next);
+        });
       },
 
       aiActionLabel: function() {
@@ -393,9 +399,9 @@ document.addEventListener('alpine:init', function() {
       },
 
       submitAiTask: async function(force) {
-        var f = this.detail.file;
-        this.aiWorking = true;
-        try {
+        var self = this;
+        await withBusy(this, 'aiWorking', async function() {
+          var f = self.detail.file;
           var p = new URLSearchParams();
           p.append('paths', f.path);
           if (force) p.append('force', 'true');
@@ -404,11 +410,9 @@ document.addEventListener('alpine:init', function() {
           var mine = (d.skipped || []).filter(function(s) { return s.path === f.path; });
           if (mine.length > 0) { showToast('已跳过: ' + (mine[0].reason || '未知原因'), 'error'); return; }
           showToast(d.msg || '已加入队列', 'success');
-          if (this.detail) this.detail.pending_suggestions = [];
-          this.mirrorFileField(f, 'ai_status', 'running');
-        } finally {
-          this.aiWorking = false;
-        }
+          if (self.detail) self.detail.pending_suggestions = [];
+          self.mirrorFileField(f, 'ai_status', 'running');
+        });
       },
 
       pendingSuggestions: function() {
@@ -424,14 +428,12 @@ document.addEventListener('alpine:init', function() {
       },
 
       postSuggestionReview: async function(ids, kind) {
-        if (this.aiReviewBusy || !ids.length) return;
-        this.aiReviewBusy = true;
-        try {
+        if (!ids.length) return;
+        var self = this;
+        await withBusy(this, 'aiReviewBusy', async function() {
           if (!await submitAiReview(ids, kind)) return;
-          await this.reloadGroupsAndTags();
-        } finally {
-          this.aiReviewBusy = false;
-        }
+          await self.reloadGroupsAndTags();
+        });
       },
 
       reviewSuggestion: function(id, kind) {
@@ -487,12 +489,15 @@ document.addEventListener('alpine:init', function() {
 
       quickAddRecent: async function(tag) {
         if (!tag || !tag.id) return;
-        var body = { file_path: this.filePath, tag_id: tag.id, tag_value: '' };
-        if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
-        var data = await API.post('/api/files/tag', body);
-        if (!reportResult(data, '标签已添加', '')) return;
-        this.rememberTag(tag);
-        this.reloadGroupsAndTags();
+        var self = this;
+        await withBusy(this, 'tagAdding', async function() {
+          var body = { file_path: self.filePath, tag_id: tag.id, tag_value: '' };
+          if (self.currentGroupID > 0) body.group_id = self.currentGroupID;
+          var data = await API.post('/api/files/tag', body);
+          if (!reportResult(data, '标签已添加', '')) return;
+          self.rememberTag(tag);
+          self.reloadGroupsAndTags();
+        });
       },
 
       loadTagValueChoices: async function(tagID) {
@@ -508,21 +513,24 @@ document.addEventListener('alpine:init', function() {
 
       submitAddTag: async function() {
         if (!this.addTagSelectedId) { showToast('请从下拉列表中选择标签', 'error'); return; }
-        var body = {
-          file_path: this.filePath,
-          tag_id: this.addTagSelectedId,
-          tag_value: this.addTagValue
-        };
-        if (this.currentGroupID > 0) body.group_id = this.currentGroupID;
-        var data = await API.post('/api/files/tag', body);
-        if (!reportResult(data, '标签已添加', '')) return;
-        this.rememberTag({ id: this.addTagSelectedId, name: this.addTagSelectedName });
-        this.addTagSelectedId = 0;
-        this.addTagSelectedName = '';
-        this.addTagValue = '';
-        this.tagValueChoices = [];
-        this.addTagReset = (this.addTagReset || 0) + 1;
-        this.reloadGroupsAndTags();
+        var self = this;
+        await withBusy(this, 'tagAdding', async function() {
+          var body = {
+            file_path: self.filePath,
+            tag_id: self.addTagSelectedId,
+            tag_value: self.addTagValue
+          };
+          if (self.currentGroupID > 0) body.group_id = self.currentGroupID;
+          var data = await API.post('/api/files/tag', body);
+          if (!reportResult(data, '标签已添加', '')) return;
+          self.rememberTag({ id: self.addTagSelectedId, name: self.addTagSelectedName });
+          self.addTagSelectedId = 0;
+          self.addTagSelectedName = '';
+          self.addTagValue = '';
+          self.tagValueChoices = [];
+          self.addTagReset = (self.addTagReset || 0) + 1;
+          self.reloadGroupsAndTags();
+        });
       },
 
       removeFileTag: function(t) {

@@ -106,6 +106,16 @@ function reportFailure(d, fallback) {
   return true;
 }
 
+async function withBusy(owner, key, fn) {
+  if (!owner || owner[key]) return;
+  owner[key] = true;
+  try {
+    return await fn.call(owner);
+  } finally {
+    owner[key] = false;
+  }
+}
+
 /* ── 删除确认统一骨架 ──
    showConfirm+API.del+reportResult 的全站单源：参数永远在 URL query（API.del 无 body）；
    成功播报默认 'info'，失败不执行任何刷新；opts.name 是被删实体名，渲染成芯片。 */
@@ -159,14 +169,11 @@ function createInlineRowEditor(cfg) {
       if (!item || this.editing !== item.id || this.saving) return;
       var next = (this.draft || '').trim();
       if (!next || next === this.nameOf(item)) { this.cancelRename(); return; }
-      this.saving = true;
-      try {
+      await withBusy(this, 'saving', async function() {
         if (!await cfg.rename.call(this.page, item, next)) return;
         this.cancelRename();
         await cfg.onRenamed.call(this.page, item, next);
-      } finally {
-        this.saving = false;
-      }
+      });
     },
 
     startAdd: function() {
@@ -184,15 +191,12 @@ function createInlineRowEditor(cfg) {
       if (!this.adding || this.saving) return;
       var next = (this.newName || '').trim();
       if (!next) { this.cancelAdd(); return; }
-      this.saving = true;
-      try {
+      await withBusy(this, 'saving', async function() {
         var id = await cfg.create.call(this.page, next);
         if (id === undefined || id === null) return;
         this.cancelAdd();
         await cfg.onCreated.call(this.page, id, next);
-      } finally {
-        this.saving = false;
-      }
+      });
     }
   };
 }

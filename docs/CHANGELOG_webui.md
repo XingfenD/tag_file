@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.46] - 2026-12-15
+
+### Fixed / 修复
+
+- Unified async action guards behind `withBusy` across file, tag, review, config, home, modal and inline-edit flows so repeated clicks and keyboard shortcuts cannot submit while a request is in flight.
+- 文件、标签、审核、配置、首页、弹窗与行内编辑的异步动作统一由 `withBusy` 守卫，重复点击与快捷键不会在请求在途时再次提交。
+
 ## [6.16.45] - 2026-12-15
 
 ### Changed / 变更

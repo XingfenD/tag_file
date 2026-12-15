@@ -57,6 +57,7 @@
                             <template x-if="!recommend">
                                 <button type="button" class="btn btn-sm glass" id="tag-done-btn"
                                         :class="detail.file.tag_done ? 'btn-default' : 'btn-primary'"
+                                        :disabled="tagDoneBusy"
                                         @click="toggleTagDone()"
                                         x-html="detail.file.tag_done ? iconHtml('check') + ' 已完成打标' : '标记完成'"></button>
                             </template>
@@ -165,14 +166,14 @@
                                             {{template "selectMenuField" (dict "DataExpr" "options: () => [{value:'',label:'可选值'}].concat(tagValueChoices.map(v => ({value: v.value, label: v.value}))), value: () => addTagValue, onChange: v => addTagValue = v" "Class" "tag-add-value" "KeyExpr" "'tv' + o.value")}}
                                         </template>
                                         <input x-model="addTagValue" placeholder="值（可选）" class="tag-add-value" x-show="tagValueChoices.length === 0">
-                                        <button type="submit" class="btn btn-primary btn-sm">添加</button>
+                                        <button type="submit" class="btn btn-primary btn-sm" :disabled="tagAdding">添加</button>
                                     </div>
                                 </form>
 
                                 <div class="recent-tags" x-show="recentTags.length > 0">
                                     <span class="text-muted fs-2xs">最近使用</span>
                                     <template x-for="t in recentTags" :key="'rt' + t.id">
-                                        <button type="button" class="tag tag-clickable" @click="quickAddRecent(t)" x-text="t.name"></button>
+                                        <button type="button" class="tag tag-clickable" :disabled="tagAdding" @click="quickAddRecent(t)" x-text="t.name"></button>
                                     </template>
                                 </div>
 

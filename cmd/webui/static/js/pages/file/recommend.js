@@ -91,17 +91,15 @@ return {
   },
 
   doneAndNext: async function() {
-    if (this.pipelineBusy || !this.detail) return;
-    if (this.detail.file.tag_done) { this.nextFile(); return; }
-    this.pipelineBusy = true;
-    try {
-      var resp = await API.post('/api/files/done', { file_path: this.detail.file.path, done: 'true' });
+    if (!this.detail) return;
+    var self = this;
+    await withBusy(this, 'pipelineBusy', async function() {
+      if (self.detail.file.tag_done) { await self.nextFile(); return; }
+      var resp = await API.post('/api/files/done', { file_path: self.detail.file.path, done: 'true' });
       if (!reportResult(resp, '', '')) return;
-      this.mirrorFileField(this.detail.file, 'tag_done', true);
-      await this.nextFile();
-    } finally {
-      this.pipelineBusy = false;
-    }
+      self.mirrorFileField(self.detail.file, 'tag_done', true);
+      await self.nextFile();
+    });
   },
 };
 }

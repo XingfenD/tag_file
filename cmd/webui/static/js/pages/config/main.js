@@ -91,17 +91,14 @@ document.addEventListener('alpine:init', function() {
 
       /* 串行逐组保存：saveGroup 各自带 saving 态与 toast，并发跑会互相盖写反馈。 */
       saveAllDirty: async function() {
-        if (this.savingAll) return;
         var groups = this.blocks.filter(this.groupDirty, this);
         if (groups.length === 0) return;
-        this.savingAll = true;
-        try {
+        var self = this;
+        await withBusy(this, 'savingAll', async function() {
           for (var i = 0; i < groups.length; i++) {
-            await this.saveGroup(groups[i]);
+            await self.saveGroup(groups[i]);
           }
-        } finally {
-          this.savingAll = false;
-        }
+        });
       },
 
       /* ── 配置项过滤：分组标题/字段名/描述命中即保留整组 ── */
@@ -413,21 +410,20 @@ document.addEventListener('alpine:init', function() {
 
       /* ── 整组保存 ── */
       saveGroup: async function(g) {
-        if (g.saving) return;
-        var payload = { group: g.id };
-        for (var i = 0; i < g.input_boxes.length; i++) {
-          var f = g.input_boxes[i];
-          if (f.container !== 'Single') {
-            payload[f.key] = this.fieldPayload(f);
-          } else if (this.isSecret(f)) {
-            // secret（behavior 指令）：空值不提交该键，服务端视为「保持不变」
-            if (f.value != null && f.value !== '') payload[f.key] = f.value;
-          } else {
-            payload[f.key] = this.fieldPayload(f);
+        var self = this;
+        await withBusy(g, 'saving', async function() {
+          var payload = { group: g.id };
+          for (var i = 0; i < g.input_boxes.length; i++) {
+            var f = g.input_boxes[i];
+            if (f.container !== 'Single') {
+              payload[f.key] = self.fieldPayload(f);
+            } else if (self.isSecret(f)) {
+              // secret（behavior 指令）：空值不提交该键，服务端视为「保持不变」
+              if (f.value != null && f.value !== '') payload[f.key] = f.value;
+            } else {
+              payload[f.key] = self.fieldPayload(f);
+            }
           }
-        }
-        g.saving = true;
-        try {
           var d = await API.post('/api/config/group', payload);
           if (d.net) {
             for (var n = 0; n < g.input_boxes.length; n++) g.input_boxes[n].failMsg = '';
@@ -436,7 +432,7 @@ document.addEventListener('alpine:init', function() {
           }
           if (d.ok) {
             showToast(d.msg || '已保存', 'success');
-            await this.refreshGroup(g);
+            await self.refreshGroup(g);
           } else {
             for (var j = 0; j < g.input_boxes.length; j++) g.input_boxes[j].failMsg = '';
             var failures = d.failures || [];
@@ -450,9 +446,7 @@ document.addEventListener('alpine:init', function() {
             }
             showToast(failures.length ? failures[0].msg : (d.msg || '保存失败'), 'error');
           }
-        } finally {
-          g.saving = false;
-        }
+        });
       },
 
       containerPayload: function(f) {
