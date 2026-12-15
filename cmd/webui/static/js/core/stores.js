@@ -66,8 +66,8 @@ document.addEventListener('alpine:init', function() {
     items: [],
     nextId: 1,
     maxItems: 5,
-    enterMs: 320,
-    leaveMs: 240,
+    enterMs: 220,
+    leaveMs: 220,
     durations: { success: 3000, info: 3000, error: 5000 },
     show: function(msg, type) {
       type = type || 'info';

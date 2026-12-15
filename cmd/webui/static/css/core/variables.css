@@ -39,8 +39,14 @@
     --radius-pill: 999px;
     --ctrl-h: 34px;
     --ctrl-h-sm: 28px;
-    --transition: 0.22s ease;
-    --transition-fast: 0.15s ease;
+    /* 时长刻度：全站动效只用这几档，循环动画走 --dur-loop */
+    --dur-1: 120ms;
+    --dur-2: 150ms;
+    --dur-3: 220ms;
+    --dur-4: 360ms;
+    --dur-loop: 1450ms;
+    --transition: var(--dur-3) ease;
+    --transition-fast: var(--dur-2) ease;
 
     /* 键盘焦点环单源。用 outline 而非 box-shadow：变体自带 box-shadow，阴影画的环会被变体盖掉。 */
     --focus-ring: 2px solid var(--accent);
@@ -101,7 +107,7 @@
     --vt-x: 50vw;
     --vt-y: 50vh;
     --vt-r: 150vmax;
-    --vt-dur: 0.4s;
+    --vt-dur: var(--dur-4);
 
     /* 玻璃模糊阶梯（--glass-blur 为主面板档） */
     --glass-blur-xs: 4px;

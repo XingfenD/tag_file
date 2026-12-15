@@ -12,7 +12,7 @@
     opacity: 0;
     backdrop-filter: blur(var(--glass-blur-xs));
     -webkit-backdrop-filter: blur(var(--glass-blur-xs));
-    transition: opacity 0.16s ease, display 0.2s allow-discrete;
+    transition: opacity var(--transition-fast), display var(--transition-fast) allow-discrete;
   }
 
   .modal-overlay.active { display: flex; opacity: 1; }
@@ -26,7 +26,7 @@
     box-shadow: var(--shadow-4);
     padding: var(--space-6) var(--space-7);
     max-width: 420px; width: 90%;
-    transition: opacity 0.18s ease, transform 0.18s ease;
+    transition: opacity var(--transition-fast), transform var(--transition-fast);
   }
 
   @starting-style {

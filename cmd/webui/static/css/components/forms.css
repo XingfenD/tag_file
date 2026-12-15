@@ -167,7 +167,7 @@
     -webkit-mask: var(--icon-check) no-repeat center / contain;
     mask: var(--icon-check) no-repeat center / contain;
     transform: scale(0);
-    transition: transform 160ms var(--ease-spring);
+    transition: transform var(--dur-2) var(--ease-spring);
   }
   input[type="checkbox"]:checked {
     background: var(--accent);

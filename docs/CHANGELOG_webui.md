@@ -2,12 +2,19 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
-## [6.16.57] - 2026-12-15
+## [6.16.60] - 2026-12-15
 
-### Fixed / 修复
+### Changed / 变更
 
-- Search conditions are only flagged after submitting the search, and invalid styling now outlines only the value input instead of the whole row.
-- 搜索条件改为点击搜索后才标记不合法，且只描红取值输入框而非整行。
+- Added a duration scale (`--dur-1`..`--dur-4`, `--dur-loop`) and migrated CSS animation/transition timings, view-transition duration, and coupled toast/review JS waits onto it.
+- 建立时长刻度（`--dur-1`..`--dur-4`、`--dur-loop`），CSS 动效、主题揭示与耦合的 Toast / 审核行退场等待统一切换到刻度 token。
+
+## [6.16.59] - 2026-12-15
+
+### Changed / 变更
+
+- Aligned animation durations with their roles: tightened stat-card stagger, made page headers visible without animation, unified tree expansion and modal transition clocks, and shortened toast entrance.
+- 按用途校准动画时长：收紧统计卡交错延迟、页头默认可见、统一树展开与弹窗过渡时钟、缩短 Toast 入场。
 
 ## [6.16.58] - 2026-12-15
 
@@ -15,6 +22,13 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 - Removed the stale `shiftHeld` state on review suggestion checkboxes by reading `shiftKey` directly from the click event.
 - 审核建议复选框改为直接读取点击事件的 `shiftKey`，移除会残留的 `shiftHeld` 状态。
+
+## [6.16.57] - 2026-12-15
+
+### Fixed / 修复
+
+- Search conditions are only flagged after submitting the search, and invalid styling now outlines only the value input instead of the whole row.
+- 搜索条件改为点击搜索后才标记不合法，且只描红取值输入框而非整行。
 
 ## [6.16.56] - 2026-12-15
 

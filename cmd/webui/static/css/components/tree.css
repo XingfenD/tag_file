@@ -33,7 +33,7 @@
   /* 目录展开标记：与全站描边图标同一套 chevron（sprite），旋转即开合 */
   .tree-caret {
     display: inline-flex; align-items: center; color: var(--ink-muted);
-    flex-shrink: 0; transition: transform 0.2s ease;
+    flex-shrink: 0; transition: transform var(--transition);
   }
   .tree-caret .icon { width: 13px; height: 13px; }
 
@@ -48,7 +48,7 @@
     block-size: 0;
     overflow: clip;
     content-visibility: hidden;
-    transition: block-size 0.3s ease, content-visibility 0.3s allow-discrete;
+    transition: block-size var(--transition), content-visibility var(--transition) allow-discrete;
   }
   details.tree-dir[open]::details-content {
     block-size: auto;
@@ -106,7 +106,7 @@
     border: 1.5px solid var(--ink-muted);
     box-shadow: none;
   }
-  .tree-dot-pulse { animation: treeDotPulse 1.6s ease-in-out infinite; }
+  .tree-dot-pulse { animation: treeDotPulse var(--dur-loop) ease-in-out infinite; }
   @keyframes treeDotPulse {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.45; transform: scale(0.88); }
@@ -125,7 +125,7 @@
     color: var(--ink); font-size: var(--text-xs); line-height: var(--lh-normal);
     white-space: nowrap;
     opacity: 0; transform: translateY(2px);
-    transition: opacity 0.14s ease, transform 0.14s ease;
+    transition: opacity var(--dur-2) ease, transform var(--dur-2) ease;
   }
   .tree-tip.is-open { opacity: 1; transform: translateY(0); }
   .tree-tip-row { display: flex; align-items: center; gap: var(--space-1); }

@@ -124,7 +124,7 @@
     border-radius: inherit;
     transform: scaleX(0);
     transform-origin: left center;
-    transition: transform 0.4s ease;
+    transition: transform var(--dur-4) ease;
   }
   .progress--sm { height: 4px; }
 

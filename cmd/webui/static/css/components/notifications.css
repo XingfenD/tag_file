@@ -39,7 +39,7 @@
   .flash {
     padding: var(--space-2) var(--space-4); border-radius: var(--radius);
     margin-bottom: var(--space-4); font-size: var(--text-md);
-    animation: slideDown 0.25s ease;
+    animation: slideDown var(--dur-3) ease;
     backdrop-filter: blur(var(--glass-blur-sm));
     -webkit-backdrop-filter: blur(var(--glass-blur-sm));
   }
@@ -70,9 +70,9 @@
     -webkit-backdrop-filter: blur(var(--glass-blur));
     pointer-events: auto;
     max-width: 380px; word-break: break-word;
-    animation: toastIn var(--toast-enter-ms, 320ms) var(--ease-out);
+    animation: toastIn var(--toast-enter-ms, var(--dur-3)) var(--ease-out);
   }
-  .toast-leaving { animation: toastOut var(--toast-leave-ms, 240ms) ease forwards; }
+  .toast-leaving { animation: toastOut var(--toast-leave-ms, var(--dur-3)) ease forwards; }
 
   .toast-success { --toast-c: var(--success); }
   .toast-error { --toast-c: var(--danger); }

@@ -71,7 +71,7 @@ document.addEventListener('alpine:init', function() {
       /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
       sugFilter: 'all',
       lastToggledId: 0,
-      /* 审批成功后先让命中行播 180ms 滑出，再 refresh 重建列表。 */
+      /* 审批成功后先让命中行播 150ms 滑出（--dur-2），再 refresh 重建列表。 */
       exiting: [],
 
       /* ── Lifecycle ── */
@@ -348,7 +348,7 @@ document.addEventListener('alpine:init', function() {
           if (!await submitAiReview(ids, kind, { batch: opts.batch })) return;
           if (opts.clearSelection) self.selected = [];
           self.exiting = self.exiting.concat(ids);
-          await new Promise(function(r) { setTimeout(r, 180); });
+          await new Promise(function(r) { setTimeout(r, 150); });
           self.exiting = [];
           self.refresh();
         });
