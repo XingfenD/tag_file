@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.57] - 2026-12-15
+
+### Fixed / 修复
+
+- Search conditions are only flagged after submitting the search, and invalid styling now outlines only the value input instead of the whole row.
+- 搜索条件改为点击搜索后才标记不合法，且只描红取值输入框而非整行。
+
 ## [6.16.56] - 2026-12-15
 
 ### Changed / 变更

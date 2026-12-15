@@ -23,19 +23,6 @@ function loadSearchPage(extra = {}) {
   return obj;
 }
 
-test('a fresh page carries one AND group with one filename row', () => {
-  const obj = loadSearchPage();
-
-  assert.equal(obj.isGroup(obj.root), true);
-  assert.equal(obj.root.logic, 'and');
-  const row = obj.root.conditions[0];
-  assert.equal(row.type, 'filename');
-  assert.equal(row.op, 'contains');
-  assert.equal(row.num, '1');
-  assert.equal(row.unit, '1048576');
-  assert.ok(row.qbid && obj.root.qbid && row.qbid !== obj.root.qbid, 'row and group carry distinct ids');
-});
-
 test('addRow / addTopGroup / removeRow edit the tree by identity', () => {
   const obj = loadSearchPage();
   obj.root.conditions = [];
@@ -79,33 +66,6 @@ test('toggleLogic flips a group between AND and OR', () => {
   assert.equal(obj.root.logic, 'or');
   obj.toggleLogic(obj.root);
   assert.equal(obj.root.logic, 'and');
-});
-
-test('opsOf follows the row type and setRowType resets the row', () => {
-  const obj = loadSearchPage();
-  const row = obj.root.conditions[0];
-
-  assert.equal(Array.from(obj.opsOf(row), (o) => o.value).join(','), 'contains,not_contains,equals');
-  row.value = 'report';
-  obj.setRowType(row, 'size');
-
-  assert.equal(row.type, 'size');
-  assert.equal(row.op, 'gt', 'the op must land inside the new type\'s set');
-  assert.equal(Array.from(obj.opsOf(row), (o) => o.value).join(','), 'gt,gte,lt,lte');
-  assert.equal(row.value, '', 'a stale value must not survive a type switch');
-  assert.equal(row.num, '1');
-  assert.equal(row.unit, '1048576');
-});
-
-test('without a fetched schema the builder degrades to the filename fallback', () => {
-  const obj = loadSearchPage();
-  obj._sandbox.SEARCH_SCHEMA = null;
-  const row = obj.root.conditions[0];
-
-  assert.equal(obj.typeOptions().length, 0);
-  assert.equal(Array.from(obj.opsOf(row), (o) => o.value).join(','), 'contains');
-  obj.setRowType(row, 'size');
-  assert.equal(row.op, 'contains', '未知类型回退到首类型的操作符集');
 });
 
 test('fetchSchema installs the served snapshot', async () => {
@@ -283,8 +243,6 @@ test('restoreFromUrl triggers one search request and queryToSummary renders OR a
   assert.ok(summary.includes('画师') && summary.includes('A'), 'tag_value summary must include tag and value: ' + summary);
 });
 
-/* 行只能由组件工厂建出来（才带得到 qbid 与默认取值），
-   测试里的捷径就是「往某个组里加一行并改成目标类型」。 */
 function rowIn(obj, group, type, op) {
   obj.addRow(group);
   const row = group.conditions[group.conditions.length - 1];

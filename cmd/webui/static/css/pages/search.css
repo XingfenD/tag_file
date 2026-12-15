@@ -5,11 +5,14 @@
 @layer pages {
   /* ── Query Builder ── */
   .qb-row { display: flex; align-items: center; gap: var(--space-1); margin: var(--space-1) 0; flex-wrap: wrap; }
-  .qb-row--invalid {
-    border-radius: var(--radius-sm);
-    background: var(--danger-bg);
-    outline: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
-    outline-offset: 2px;
+  .qb-row--invalid .qb-val-area input {
+    border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+    background-color: var(--danger-bg);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 14%, transparent);
+  }
+  .qb-row--invalid .qb-val-area input:focus {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 20%, transparent);
   }
   .qb-type, .qb-op { width: 90px; }
   .qb-val-area { display: flex; gap: var(--space-1); align-items: center; }

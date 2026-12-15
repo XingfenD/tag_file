@@ -107,6 +107,7 @@ document.addEventListener('alpine:init', function() {
       schemaVersion: 0,
       searching: false,
       searched: false,
+      showInvalid: false,
       results: [],
       pagination: {},
       history: [],
@@ -164,10 +165,12 @@ document.addEventListener('alpine:init', function() {
       },
 
       addRow: function(group) {
+        this.showInvalid = false;
         group.conditions.push(newRow());
       },
 
       addTopGroup: function() {
+        this.showInvalid = false;
         this.root.conditions.push(newGroup());
       },
 
@@ -217,6 +220,10 @@ document.addEventListener('alpine:init', function() {
       /* ── Query building ── */
       rowIncomplete: function(row) {
         return !!row && this.condFromRow(row) === null;
+      },
+
+      rowInvalid: function(row) {
+        return this.showInvalid && this.rowIncomplete(row);
       },
 
       condFromRow: function(row) {
@@ -271,6 +278,7 @@ document.addEventListener('alpine:init', function() {
 
       /* ── Search ── */
       doSearch: async function(page) {
+        this.showInvalid = true;
         var query = this.buildQuery();
         if (!query || !query.conditions || query.conditions.length === 0) {
           showToast('请至少添加一个搜索条件', 'error');
