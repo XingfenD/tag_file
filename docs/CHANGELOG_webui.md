@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.48] - 2026-12-15
+
+### Changed / 变更
+
+- Converged the type scale to 10/11/12/14/16/20/28/40 with a 14px root, migrated all padding/margin/gap values to spacing tokens, and filled token gaps for elevation, info/danger semantics, weights, line heights, tracking and JS runtime defaults.
+- 字号阶梯收敛为 10/11/12/14/16/20/28/40 并以 14px 为根字号，padding/margin/gap 全部迁入间距 token，并补齐 elevation、info/danger 语义、字重、行高、字距及 JS 运行时 token 默认值。
+
 ## [6.16.47] - 2026-12-15
 
 ### Fixed / 修复

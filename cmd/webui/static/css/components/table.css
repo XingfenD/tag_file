@@ -9,9 +9,9 @@
   .table-wrap table { width: 100%; border-collapse: collapse; font-size: var(--text-md); }
 
   .table-wrap thead th {
-    padding: 9px var(--space-3); text-align: left; font-weight: 500;
+    padding: var(--space-2) var(--space-3); text-align: left; font-weight: var(--fw-medium);
     font-size: var(--text-2xs); color: var(--ink-muted); text-transform: uppercase;
-    letter-spacing: 0.8px;
+    letter-spacing: var(--tracking-wider);
     border-bottom: 1px solid var(--border);
     background: var(--glass-bg);
     backdrop-filter: blur(var(--glass-blur-sm));
@@ -33,12 +33,12 @@
   .table-wrap td.col-id { font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--ink-muted); width: 50px; }
   .table-wrap .col-actions .decision-group { flex-wrap: nowrap; }
   .table-wrap td.col-actions { white-space: nowrap; font-size: var(--text-sm); }
-  .table-wrap td.col-actions a, .table-wrap td.col-actions button { margin-right: 2px; }
+  .table-wrap td.col-actions a, .table-wrap td.col-actions button { margin-right: var(--space-0-5); }
 
   /* Table row hover actions：揭示式只对可 hover 设备成立，触屏上操作列常显 */
   .col-actions-inner {
     transition: opacity var(--transition-fast);
-    display: inline-flex; gap: 2px;
+    display: inline-flex; gap: var(--space-0-5);
   }
 
   /* opacity: 0 不移出 Tab 序列，键盘进入行内时按钮必须同步显形，否则焦点落在透明件上。 */
@@ -76,17 +76,17 @@
 
     .table-wrap table tbody td {
       display: flex; justify-content: space-between; align-items: baseline;
-      gap: 6px var(--space-3); flex-wrap: wrap;
+      gap: var(--space-1) var(--space-3); flex-wrap: wrap;
       width: auto;
-      padding: 3px var(--space-4);
+      padding: var(--space-0-5) var(--space-4);
       border-bottom: none;
       overflow-wrap: anywhere;
     }
 
     .table-wrap table tbody td::before {
       content: attr(data-label);
-      font-weight: 500; color: var(--ink-muted);
-      font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.8px;
+      font-weight: var(--fw-medium); color: var(--ink-muted);
+      font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: var(--tracking-wider);
       flex-shrink: 0;
     }
 

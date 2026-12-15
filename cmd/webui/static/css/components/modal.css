@@ -22,9 +22,9 @@
   }
 
   .modal {
-    /* 表面来自 .glass；模糊用默认档，阴影保留更重的悬停档。 */
-    box-shadow: var(--glass-shadow-hover);
-    padding: 28px var(--space-7);
+    /* 表面来自 .glass；模态浮在最上层，取最高一档 elevation。 */
+    box-shadow: var(--shadow-4);
+    padding: var(--space-6) var(--space-7);
     max-width: 420px; width: 90%;
     transition: opacity 0.18s ease, transform 0.18s ease;
   }
@@ -34,64 +34,64 @@
   }
 
   .modal-title {
-    font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 700;
-    color: var(--ink); margin-bottom: 10px; letter-spacing: 0.3px;
+    font-family: var(--font-serif); font-size: var(--text-lg); font-weight: var(--fw-bold);
+    color: var(--ink); margin-bottom: var(--space-2); letter-spacing: var(--tracking-normal);
   }
 
-  .modal-body { font-size: var(--text-md); color: var(--ink-light); margin-bottom: var(--space-5); line-height: 1.7; }
-  .modal-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+  .modal-body { font-size: var(--text-md); color: var(--ink-light); margin-bottom: var(--space-5); line-height: var(--lh-prose); }
+  .modal-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
 
   /* Form Modal (wider, for editing) */
   .modal-form { max-width: 520px; }
   .modal-form.modal-lg { max-width: 680px; }
   .modal-form .modal-body { color: var(--ink); }
-  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
   .modal-footer {
-    display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: var(--space-5);
+    display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; margin-top: var(--space-5);
     padding-top: var(--space-4); border-top: 1px solid var(--border);
   }
-  .modal-form .form-group { margin-bottom: 14px; }
-  .modal-form .form-group label { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--ink-light); margin-bottom: var(--space-1); }
+  .modal-form .form-group { margin-bottom: var(--space-3); }
+  .modal-form .form-group label { display: block; font-size: var(--text-sm); font-weight: var(--fw-semibold); color: var(--ink-light); margin-bottom: var(--space-1); }
   .modal-form .form-group input,
   .modal-form .form-group .select-menu { width: 100%; }
 
   /* ── Command palette ── */
-  .cmd-palette-box { max-width: 520px; padding: 14px; }
+  .cmd-palette-box { max-width: 520px; padding: var(--space-3); }
   .cmd-palette-input {
     width: 100%;
-    padding: 10px var(--space-3);
+    padding: var(--space-2) var(--space-3);
     border-radius: var(--radius);
     border: 1px solid var(--border);
     background: var(--glass-bg-strong);
     color: var(--ink);
     font-size: var(--text-md);
   }
-  .cmd-palette-list { margin-top: 10px; max-height: 320px; overflow-y: auto; }
+  .cmd-palette-list { margin-top: var(--space-2); max-height: 320px; overflow-y: auto; }
   .cmd-palette-item {
     display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
-    padding: var(--space-2) 10px; border-radius: var(--radius-sm);
+    padding: var(--space-2); border-radius: var(--radius-sm);
     color: var(--ink); font-size: var(--text-md);
     transition: background var(--transition-fast), color var(--transition-fast);
   }
   .cmd-palette-item:hover, .cmd-palette-item:focus-visible,
   .cmd-palette-item.active { background: var(--accent-bg); color: var(--accent-dim); }
   .cmd-palette-item small { color: var(--ink-muted); font-size: var(--text-xs); }
-  .cmd-palette-empty { padding: 10px; color: var(--ink-muted); font-size: var(--text-sm); }
+  .cmd-palette-empty { padding: var(--space-2); color: var(--ink-muted); font-size: var(--text-sm); }
 
   /* 只读详情字段（type: static）：纯文本块而非输入框——无焦点环、无拖拽角、
      无文本光标；保留换行、长文滚动、可选中，滚动条走全站统一样式。 */
   .modal-form .modal-static-text {
-    padding: 10px var(--space-3);
+    padding: var(--space-2) var(--space-3);
     background: var(--glass-bg-strong);
     border-radius: var(--radius-sm);
-    font-size: var(--text-sm); line-height: 1.7;
+    font-size: var(--text-sm); line-height: var(--lh-prose);
     white-space: pre-wrap; overflow-wrap: anywhere;
     max-height: 40vh; overflow-y: auto;
     user-select: text;
   }
 
   @media (max-width: 768px) {
-    .modal { padding: var(--space-5) 18px; }
+    .modal { padding: var(--space-5) var(--space-4); }
     .modal-form, .modal-form.modal-lg { max-width: 94vw; }
   }
 }

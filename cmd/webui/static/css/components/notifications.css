@@ -8,7 +8,7 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    line-height: 1;
+    line-height: var(--lh-none);
   }
   .info-tip-mark {
     display: inline-flex; align-items: center; justify-content: center;
@@ -31,14 +31,14 @@
     z-index: var(--z-dropdown);
     width: max-content; max-width: 300px;
     padding: var(--space-2) var(--space-3); border-radius: var(--radius);
-    color: var(--ink-light); font-size: var(--text-sm); line-height: 1.55;
+    color: var(--ink-light); font-size: var(--text-sm); line-height: var(--lh-relaxed);
     white-space: normal; word-break: break-word;
   }
 
   /* ── Flash（页面内常驻警示条）── */
   .flash {
-    padding: 10px var(--space-4); border-radius: var(--radius);
-    margin-bottom: 18px; font-size: var(--text-md);
+    padding: var(--space-2) var(--space-4); border-radius: var(--radius);
+    margin-bottom: var(--space-4); font-size: var(--text-md);
     animation: slideDown 0.25s ease;
     backdrop-filter: blur(var(--glass-blur-sm));
     -webkit-backdrop-filter: blur(var(--glass-blur-sm));
@@ -53,18 +53,18 @@
      全部由它派生；悬停时倒计时与进度条一同暂停（JS 计时器 + animation-play-state）。 */
   .toast-container {
     position: fixed; top: 20px; right: 20px; z-index: var(--z-toast);
-    display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+    display: flex; flex-direction: column; gap: var(--space-2); pointer-events: none;
   }
 
   .toast {
     --toast-c: var(--accent);
     position: relative; overflow: hidden;
-    display: flex; align-items: flex-start; gap: 10px;
-    padding: var(--space-3) 14px; border-radius: var(--radius);
+    display: flex; align-items: flex-start; gap: var(--space-2);
+    padding: var(--space-3); border-radius: var(--radius);
     font-size: var(--text-md); color: var(--ink);
     background: var(--glass-bg-strong);
     border: 1px solid color-mix(in srgb, var(--toast-c) 22%, var(--glass-border));
-    box-shadow: var(--glass-shadow-hover),
+    box-shadow: var(--shadow-4),
       0 4px 18px color-mix(in srgb, var(--toast-c) 12%, transparent);
     backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));
@@ -76,7 +76,7 @@
 
   .toast-success { --toast-c: var(--success); }
   .toast-error { --toast-c: var(--danger); }
-  .toast-info { --toast-c: var(--accent); }
+  .toast-info { --toast-c: var(--info); }
 
   .toast-icon {
     flex: none; display: flex; align-items: center; justify-content: center;
@@ -86,11 +86,11 @@
   }
   .toast-icon svg { width: 15px; height: 15px; }
 
-  .toast-msg { flex: 1; min-width: 0; padding-top: var(--space-1); line-height: 1.55; font-weight: 500; }
-  .toast-msg .entity-chip { margin: 0 2px; }
+  .toast-msg { flex: 1; min-width: 0; padding-top: var(--space-1); line-height: var(--lh-relaxed); font-weight: var(--fw-medium); }
+  .toast-msg .entity-chip { margin: 0 var(--space-0-5); }
 
   .toast-close {
-    margin-top: 3px;
+    margin-top: var(--space-0-5);
     opacity: 0;
   }
   .toast:hover .toast-close, .toast-close:focus-visible { opacity: 1; }

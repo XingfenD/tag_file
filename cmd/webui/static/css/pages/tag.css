@@ -5,7 +5,7 @@
 @layer pages {
   /* ── Tag Content Panel（面板配方挂 .panel 别名，见 core/primitives.css） ── */
   .tag-content-panel {
-    flex: 1; min-height: 0; overflow: hidden; padding: 22px var(--space-6);
+    flex: 1; min-height: 0; overflow: hidden; padding: var(--space-5) var(--space-6);
     display: flex; flex-direction: column;
     background: var(--glass-bg-strong);
     animation: revealUp 0.36s var(--ease-out) backwards;
@@ -33,13 +33,13 @@
 
   .tag-tree-row-main {
     flex-wrap: wrap; gap: var(--space-2);
-    padding: var(--space-1) 6px; font-size: var(--text-md);
+    padding: var(--space-1) var(--space-2); font-size: var(--text-md);
     cursor: default;
   }
-  .tag-tree-row-main .tag-tree-name { font-weight: 500; color: var(--ink); }
+  .tag-tree-row-main .tag-tree-name { font-weight: var(--fw-medium); color: var(--ink); }
   .tag-tree-row-main .tree-actions {
     opacity: 0; transition: opacity var(--transition-fast);
-    display: inline-flex; gap: 2px; align-items: center; flex-shrink: 0;
+    display: inline-flex; gap: var(--space-0-5); align-items: center; flex-shrink: 0;
     margin-left: auto;
   }
   .tag-tree-row-main:hover .tree-actions,
@@ -55,9 +55,9 @@
   .tag-tree-row-main:hover .drag-handle { opacity: 1; }
   .tag-tree-row-main .tag-tree-icon { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--ink-muted); }
   .tag-tree-row-main .tag-tree-icon .icon { width: 14px; height: 14px; }
-  .tag-tree-row-main .tag-tree-cat { font-size: 11px; }
-  .tag-tree-row-main .tag-tree-id { font-size: 10px; font-family: var(--font-mono); }
-  .tag-tree-row-main .tag-tree-values { display: flex; gap: 2px; flex-wrap: wrap; }
+  .tag-tree-row-main .tag-tree-cat { font-size: var(--text-xs); }
+  .tag-tree-row-main .tag-tree-id { font-size: var(--text-2xs); font-family: var(--font-mono); }
+  .tag-tree-row-main .tag-tree-values { display: flex; gap: var(--space-0-5); flex-wrap: wrap; }
   .tag-tree-row-main .tree-actions .btn { text-decoration: none; }
 
   .tree-toggle {
@@ -81,7 +81,7 @@
     background: var(--glass-bg-strong);
     border: 1px dashed var(--accent);
     border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-pop), 0 1px 0 color-mix(in srgb, var(--accent) 22%, transparent);
+    box-shadow: var(--shadow-3), 0 1px 0 color-mix(in srgb, var(--accent) 22%, transparent);
   }
   .sortable-drag .tree-children,
   .sortable-drag .tree-actions,
@@ -134,7 +134,7 @@
   .folder-icon { width: 14px; height: 14px; color: var(--accent-dim); margin-right: var(--space-1); }
 
   .side-category-item {
-    padding: 6px var(--space-4); gap: var(--space-2);
+    padding: var(--space-1) var(--space-4); gap: var(--space-2);
     font-size: var(--text-sm); cursor: pointer;
   }
   /* 选中条用 inset 阴影而不是 border-right：border 会把行内容盒收窄 2px，
@@ -145,7 +145,7 @@
   }
   .side-category-item .cat-name {
     flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-weight: 400; color: var(--ink);
+    font-weight: var(--fw-regular); color: var(--ink);
   }
   .side-category-item .cat-count {
     font-size: var(--text-2xs); color: var(--ink-muted);
@@ -159,7 +159,7 @@
   /* 动作区常驻两个 20px 按钮 + 2px gap 的宽度：「全部」行没有按钮也要占住，
      否则它的计数贴右缘、其余行计数整体左移。显隐仍只切 opacity。 */
   .side-cat-actions {
-    display: inline-flex; gap: 2px; flex-shrink: 0; min-width: 42px;
+    display: inline-flex; gap: var(--space-0-5); flex-shrink: 0; min-width: 42px;
     opacity: 0; transition: opacity var(--transition-fast);
   }
   .side-category-item:hover .side-cat-actions,
@@ -172,7 +172,7 @@
   .side-category-item .side-cat-remove:focus-visible {
     opacity: 1; color: var(--danger-dim); background: var(--danger-bg);
   }
-  .side-category-item.is-editing { padding-top: 3px; padding-bottom: 3px; cursor: default; }
+  .side-category-item.is-editing { padding-top: var(--space-0-5); padding-bottom: var(--space-0-5); cursor: default; }
   .side-cat-input { flex: 1; min-width: 0; }
 
   /* 标题行右侧的新建入口：图标按钮，与行内动作同一档尺寸 */

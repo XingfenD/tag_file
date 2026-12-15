@@ -7,9 +7,9 @@
      玻璃胶囊里的页码组：首/末页与上下页用图标，页码直接可点；
      短页数全列，长页数由 pagerPages() 保留首尾与当前页邻域。 */
   .pagination {
-    display: flex; align-items: center; justify-content: center; gap: 2px;
+    display: flex; align-items: center; justify-content: center; gap: var(--space-0-5);
     width: fit-content; max-width: 100%;
-    margin: 18px auto 0; padding: var(--space-1);
+    margin: var(--space-4) auto 0; padding: var(--space-1);
     background: var(--glass-bg);
     backdrop-filter: blur(var(--glass-blur-sm));
     -webkit-backdrop-filter: blur(var(--glass-blur-sm));
@@ -23,7 +23,7 @@
     display: inline-flex; align-items: center; justify-content: center;
     border: 1px solid transparent; background: transparent;
     color: var(--ink-light); font-family: var(--font-sans); font-size: var(--text-sm);
-    line-height: 1; cursor: pointer;
+    line-height: var(--lh-none); cursor: pointer;
     transition: background var(--transition-fast), color var(--transition-fast),
                 border-color var(--transition-fast), box-shadow var(--transition-fast),
                 opacity var(--transition-fast), transform var(--transition-fast);
@@ -44,19 +44,19 @@
   .page-step:disabled, .page-num:disabled { opacity: .35; cursor: default; }
   .page-num.active {
     background: var(--accent-dim); border-color: var(--accent-dim); color: var(--on-accent);
-    font-weight: 600; box-shadow: var(--glow-sm);
+    font-weight: var(--fw-semibold); box-shadow: var(--glow-sm);
   }
-  .page-num.gap { min-width: 20px; padding: 0 2px; color: var(--ink-muted); font-weight: 400; }
+  .page-num.gap { min-width: 20px; padding: 0 var(--space-0-5); color: var(--ink-muted); font-weight: var(--fw-regular); }
   .page-num.gap:disabled { opacity: .5; }
   .page-step:focus-visible, .page-num:focus-visible {
     outline: none; box-shadow: 0 0 0 3px var(--accent-glow);
   }
 
   @media (max-width: 600px) {
-    .pagination { margin-top: 14px; }
+    .pagination { margin-top: var(--space-3); }
     .page-jump { display: none; }
     .page-step { width: 28px; height: 28px; }
-    .page-num { min-width: 28px; height: 28px; padding: 0 6px; }
+    .page-num { min-width: 28px; height: 28px; padding: 0 var(--space-1); }
   }
 
   /* ── Dropdown ── */
@@ -86,20 +86,20 @@
   .select-menu--up .select-menu-list.active { transform: translateY(0); }
 
   .dropdown-item {
-    padding: 7px 14px; cursor: pointer; font-size: var(--text-sm); color: var(--ink);
+    padding: var(--space-2) var(--space-3); cursor: pointer; font-size: var(--text-sm); color: var(--ink);
     transition: background var(--transition);
   }
 
   .dropdown-item:hover, .dropdown-item.highlighted { background: var(--accent-bg); color: var(--accent-dim); }
   .dropdown-item small { color: var(--ink-muted); font-size: var(--text-xs); }
-  .dropdown-empty { padding: 7px 14px; font-size: var(--text-sm); color: var(--ink-muted); }
+  .dropdown-empty { padding: var(--space-2) var(--space-3); font-size: var(--text-sm); color: var(--ink-muted); }
 
   /* ── Tabs (underline style) ── */
   .tabs { display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: var(--space-4); align-items: center; }
 
   .tab {
-    padding: 7px var(--space-4); font-size: var(--text-sm); font-weight: 500; color: var(--ink-muted);
-    cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px;
+    padding: var(--space-2) var(--space-4); font-size: var(--text-sm); font-weight: var(--fw-medium); color: var(--ink-muted);
+    cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: calc(var(--space-0-5) * -1);
     transition: color var(--transition), border-color var(--transition); text-decoration: none;
     display: inline-flex; align-items: center; gap: var(--space-1);
     user-select: none;
@@ -108,7 +108,7 @@
   .tab:hover { color: var(--ink); }
   .tab.active { color: var(--accent-dim); border-bottom-color: var(--accent); }
   .tab:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-glow); border-radius: var(--radius-xs) var(--radius-xs) 0 0; }
-  .tab.is-editing { padding-top: 3px; padding-bottom: 3px; cursor: default; }
+  .tab.is-editing { padding-top: var(--space-0-5); padding-bottom: var(--space-0-5); cursor: default; }
 
   .tab-main { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
   .tab-name { max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -151,10 +151,10 @@
   }
 
   .segmented button {
-    padding: var(--space-1) 14px; color: var(--ink-light); text-decoration: none;
+    padding: var(--space-1) var(--space-3); color: var(--ink-light); text-decoration: none;
     border: none; border-right: 1px solid var(--border); background: none;
     transition: background-color var(--transition), color var(--transition), box-shadow var(--transition);
-    font-weight: 400; cursor: pointer;
+    font-weight: var(--fw-regular); cursor: pointer;
     font-size: inherit; font-family: inherit; line-height: inherit;
   }
 

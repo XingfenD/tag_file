@@ -2,7 +2,6 @@
    TagFile — Design System Variables (Glassmorphism)
    ═══════════════════════════════════════════ */
 
-/* 层序只在这里声明一次：primitives 夹在 base 与 layout 之间，pages 压过 components，utilities 兜底。 */
 @layer reset, base, primitives, layout, components, pages, utilities;
 
 @layer base {
@@ -11,6 +10,26 @@
     --font-serif: 'Noto Serif SC', 'Source Han Serif SC', Georgia, serif;
     --font-sans: 'Noto Sans SC', 'Source Han Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'SF Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+
+    /* 字重、行高与字距同样走 token，组件层不再写裸数值。 */
+    --fw-regular: 400;
+    --fw-medium: 500;
+    --fw-semibold: 600;
+    --fw-bold: 700;
+
+    --lh-none: 1;
+    --lh-tight: 1.1;
+    --lh-snug: 1.35;
+    --lh-normal: 1.4;
+    --lh-relaxed: 1.6;
+    --lh-prose: 1.7;
+    --lh-title: 28px;
+
+    --tracking-tight: 0.1px;
+    --tracking-snug: 0.2px;
+    --tracking-normal: 0.3px;
+    --tracking-wide: 0.5px;
+    --tracking-wider: 0.8px;
 
     /* ── Spacing & Shape ── */
     --radius: 8px;
@@ -45,17 +64,20 @@
     --z-toast: 9999;
     --z-grain: 10000;
 
-    /* 字号阶梯：10–14 段是 1px 递进的密集区，供徽章/表头/次要文本分层；16 以上留给标题与大数字。 */
+    /* 字号阶梯：正文基准 14px，10/11/12 供徽章与次要文本，16/20/28/40 供标题与大数字；
+       根字号也取 --text-md，未显式声明字号的节点不会落出阶梯。 */
     --text-2xs: 10px;
     --text-xs: 11px;
     --text-sm: 12px;
-    --text-md: 13px;
-    --text-lg: 14px;
-    --text-xl: 16px;
-    --text-2xl: 22px;
+    --text-md: 14px;
+    --text-lg: 16px;
+    --text-xl: 20px;
+    --text-2xl: 28px;
     --text-3xl: 40px;
 
-    /* 间距阶梯：4px 基数。组件内的 1/2/3/5/7px 微调是光学对齐，不入阶梯。 */
+    /* 间距阶梯：4px 基数；--space-hair 是 1px 描边级微调，--space-0-5 是 2px 半档。 */
+    --space-hair: 1px;
+    --space-0-5: 2px;
     --space-1: 4px;
     --space-2: 8px;
     --space-3: 12px;
@@ -64,6 +86,22 @@
     --space-6: 24px;
     --space-7: 32px;
     --space-8: 48px;
+
+    /* JS 写入的运行时 token：默认值在这里单源声明，脚本只负责覆盖。
+       --vt-* 由主题切换按按钮位置写入，缺省回退视口中心。 */
+    --dir-sidebar-w: var(--rail-default);
+    --header-progress: 0;
+    --td: 0;
+    --pct: 0%;
+    --dot-c1: var(--ink-muted);
+    --dot-c2: var(--ink-muted);
+    --core-c1: var(--warning);
+    --core-c2: var(--warning);
+    --core-c3: var(--warning);
+    --vt-x: 50vw;
+    --vt-y: 50vh;
+    --vt-r: 150vmax;
+    --vt-dur: 0.4s;
 
     /* 玻璃模糊阶梯（--glass-blur 为主面板档） */
     --glass-blur-xs: 4px;
@@ -90,16 +128,22 @@
     --glass-bg-strong: rgba(255, 255, 255, 0.72);
     --glass-border: rgba(255, 255, 255, 0.55);
     --glass-border-hover: rgba(255, 255, 255, 0.70);
-    --glass-shadow: 0 8px 32px rgba(24, 54, 50, 0.08),
+    --glass-blur: 18px;
+
+    /* Elevation 1–4：轻抬升 → 面板 → 浮层/hover → 模态与 toast。 */
+    --shadow-1: 0 2px 8px rgba(24, 54, 50, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.40);
+    --shadow-2: 0 8px 32px rgba(24, 54, 50, 0.08),
       inset 0 1px 0 rgba(255, 255, 255, 0.50),
       inset 0 -1px 0 rgba(24, 54, 50, 0.06);
-    --glass-shadow-hover: 0 12px 40px rgba(24, 54, 50, 0.12),
+    --shadow-3: 0 12px 40px rgba(24, 54, 50, 0.12),
       inset 0 1px 0 rgba(255, 255, 255, 0.60),
       inset 0 -1px 0 rgba(24, 54, 50, 0.08);
-    /* 浮层阴影与卡片 hover 同值，但独立成档：浮层常驻更重的投影，卡片 hover 只是抬升，
-       两者日后要分开调时不必拆开同一个变量。 */
-    --shadow-pop: var(--glass-shadow-hover);
-    --glass-blur: 18px;
+    --shadow-4: 0 24px 64px rgba(24, 54, 50, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.65),
+      inset 0 -1px 0 rgba(24, 54, 50, 0.10);
+    --glass-shadow: var(--shadow-2);
+    --glass-shadow-hover: var(--shadow-3);
 
     /* 菜单底：浮在其它内容上的列表/下拉不能靠 backdrop-filter 隔离——
        采样源在最近的带效果祖先（玻璃卡片）处截断，卡外的文字只会透进来。
@@ -139,6 +183,11 @@
     --danger: #e05252;
     --danger-dim: #c0392b;
     --danger-bg: rgba(224, 82, 82, 0.1);
+    --on-danger: #fff;
+
+    --info: #3b82f6;
+    --info-dim: #1d4ed8;
+    --info-bg: rgba(59, 130, 246, 0.1);
 
     --success: #22c55e;
     --success-dim: #166534;
@@ -166,12 +215,17 @@
     --menu-bg: rgba(24, 40, 37, 0.98);
     --glass-border: rgba(255, 255, 255, 0.08);
     --glass-border-hover: rgba(255, 255, 255, 0.15);
-    --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.25),
+    --shadow-1: 0 2px 8px rgba(0, 0, 0, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --shadow-2: 0 8px 32px rgba(0, 0, 0, 0.25),
       inset 0 1px 0 rgba(255, 255, 255, 0.10),
       inset 0 -1px 0 rgba(0, 0, 0, 0.15);
-    --glass-shadow-hover: 0 12px 40px rgba(0, 0, 0, 0.35),
+    --shadow-3: 0 12px 40px rgba(0, 0, 0, 0.35),
       inset 0 1px 0 rgba(255, 255, 255, 0.14),
       inset 0 -1px 0 rgba(0, 0, 0, 0.20);
+    --shadow-4: 0 24px 64px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.25);
 
     --surface: rgba(20, 38, 35, 0.35);
     --skel-bg: rgba(230, 240, 238, 0.08);
@@ -193,6 +247,11 @@
     --danger: #f87171;
     --danger-dim: #f66a6a;
     --danger-bg: rgba(248, 113, 113, 0.12);
+    --on-danger: #0c1a1e;
+
+    --info: #60a5fa;
+    --info-dim: #93c5fd;
+    --info-bg: rgba(96, 165, 250, 0.12);
 
     --success: #4ade80;
     --success-dim: #22c55e;

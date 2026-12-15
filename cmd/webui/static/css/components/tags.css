@@ -7,7 +7,7 @@
   /* 可点击 chip（删除值、筛选回填等）的 cursor/text-decoration 单源。 */
   .tag-clickable { cursor: pointer; text-decoration: none; }
 
-  .tag .tag-remove { cursor: pointer; opacity: 0.5; margin-left: 2px; transition: opacity var(--transition); }
+  .tag .tag-remove { cursor: pointer; opacity: 0.5; margin-left: var(--space-0-5); transition: opacity var(--transition); }
   .tag .tag-remove .icon { width: 10px; height: 10px; vertical-align: -0.1em; }
   .tag .tag-remove:hover { opacity: 1; color: var(--danger-dim); }
 
@@ -18,8 +18,8 @@
      非交互所以不带 hover 抬升/光晕（标记为 .tag--static）。名字由设计语言突出，
      不使用书名号；只覆盖与 chip 基类不同的字面尺寸与字重。 */
   .entity-chip {
-    display: inline-block; padding: 1px var(--space-2);
-    font-size: var(--text-sm); font-weight: 600;
+    display: inline-block; padding: var(--space-hair) var(--space-2);
+    font-size: var(--text-sm); font-weight: var(--fw-semibold);
   }
 
   /* AI 状态徽章：与手工「已完成」互不影响的独立维度（badge-ai-* 只做配色） */

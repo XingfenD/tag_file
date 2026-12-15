@@ -40,9 +40,9 @@
   .skel-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2);
     height: var(--tree-row-h, 31px);
-    padding: 0 6px;
+    padding: 0 var(--space-1);
   }
 
   .skel-lead {
@@ -75,22 +75,22 @@
   .skel-row:nth-child(3n+3) .skel-tail { width: 64px; }
 
   .skel-compact {
-    gap: 3px;
-    padding: 2px 0;
+    gap: var(--space-0-5);
+    padding: var(--space-0-5) 0;
   }
   .skel-compact .skel-row {
     height: 26px;
     gap: var(--space-2);
-    padding: 0 6px;
+    padding: 0 var(--space-1);
   }
   .skel-compact .skel-lead { width: 13px; height: 13px; }
   .skel-compact .skel-main { height: 11px; }
   .skel-compact .skel-tail { width: 28px; height: 10px; }
 
-  .skel-dropdown { padding: 6px var(--space-2); }
+  .skel-dropdown { padding: var(--space-1) var(--space-2); }
   .skel-dropdown .skel-tail { display: none; }
 
-  .skel-modal { padding: 14px 0 var(--space-6); gap: 10px; }
+  .skel-modal { padding: var(--space-3) 0 var(--space-6); gap: var(--space-2); }
   .skel-modal .skel-row { height: 34px; padding: 0; }
   .skel-modal .skel-lead, .skel-modal .skel-tail { display: none; }
   .skel-modal .skel-main { height: 16px; width: 100%; }
@@ -106,7 +106,7 @@
   .skel-card {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-2);
     padding: var(--space-3);
   }
 
@@ -125,19 +125,19 @@
   .skel-card-title { height: 13px; flex: 1; max-width: 72%; }
   .skel-card-line { height: 10px; width: 88%; }
   .skel-card-line-short { width: 58%; }
-  .skel-card-tags { display: flex; gap: 6px; margin-top: 2px; }
+  .skel-card-tags { display: flex; gap: var(--space-1); margin-top: var(--space-0-5); }
   .skel-card-tags .skel-bar { height: 18px; width: 48px; }
   .skel-card-tags .skel-bar:last-child { width: 64px; }
 
   /* 配置页分组卡栈：镜像 .card 面板节奏，首屏不留整块空白。 */
   .skel-cards--stack {
     grid-template-columns: 1fr;
-    gap: 18px;
+    gap: var(--space-4);
   }
 
   .skel-cards--stack .skel-card {
-    padding: 22px 26px;
-    gap: 14px;
+    padding: var(--space-5) var(--space-6);
+    gap: var(--space-3);
     opacity: 1;
     animation: none;
   }

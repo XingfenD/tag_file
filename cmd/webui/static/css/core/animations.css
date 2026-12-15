@@ -42,13 +42,9 @@
 
   /* 主题切换圆形揭示：切到深色时新快照从按钮圆心扩散；切回浅色时同一曲线反向播放，
      旧快照压到上层向圆心收拢。方向由 data-theme 决定——它在 startViewTransition 的
-     更新回调里才写入，伪元素样式计算时已是目标主题。--vt-* 由 theme.js 按按钮位置
-     写入，缺省回退视口中心。不支持 View Transitions 的浏览器保持硬切。 */
+     更新回调里才写入，伪元素样式计算时已是目标主题。--vt-* 默认值在 variables.css，
+     由 theme.js 按按钮位置覆盖。不支持 View Transitions 的浏览器保持硬切。 */
   :root {
-    --vt-x: 50vw;
-    --vt-y: 50vh;
-    --vt-r: 150vmax;
-    --vt-dur: 0.4s;
     /* 图标旋转方向：旧形态转出的角度与新形态转入的角度互为相反数。 */
     --icon-spin: -90deg;
   }

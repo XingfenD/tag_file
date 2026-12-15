@@ -20,7 +20,7 @@
   .btn-primary:active { transform: translateY(0); box-shadow: var(--glow-sm); }
 
   .btn-danger {
-    background: var(--danger-dim); border-color: var(--danger-dim); color: var(--on-accent);
+    background: var(--danger-dim); border-color: var(--danger-dim); color: var(--on-danger);
     box-shadow: 0 4px 16px color-mix(in srgb, var(--danger) 20%, transparent);
   }
   .btn-danger:hover {
@@ -35,7 +35,7 @@
   .btn-default:hover, .btn--soft:hover {
     background: var(--glass-bg-strong); border-color: var(--glass-border-hover); color: var(--ink);
   }
-  .btn-default:hover { box-shadow: var(--glass-shadow-hover); }
+  .btn-default:hover { box-shadow: var(--shadow-1); }
 
   .btn-ghost { color: var(--ink-muted); }
   .btn-ghost:hover {
@@ -60,16 +60,16 @@
 
   .btn-sm { min-height: var(--ctrl-h-sm); padding: var(--space-1) var(--space-3); font-size: var(--text-sm); }
   /* xs 是行内微型动作件，不参与控件高度契约，退掉 .btn 的下限。 */
-  .btn-xs { min-height: 0; padding: 2px var(--space-2); font-size: var(--text-xs); letter-spacing: 0.1px; border-radius: var(--radius-sm); }
+  .btn-xs { min-height: 0; padding: var(--space-0-5) var(--space-2); font-size: var(--text-xs); letter-spacing: var(--tracking-tight); border-radius: var(--radius-sm); }
 
   /* 决策按钮：定宽居中的几何档，颜色仍是上面的变体。必须排在 .btn-sm/.btn-xs 之后。
      --sm 只与 --fixed 成对出现（.btn--sm 单独写不生效），尺寸档仍是 .btn-sm/.btn-xs。 */
   .btn--fixed { justify-content: center; min-width: 76px; padding: 0 var(--space-4); font-size: var(--text-sm); }
   /* --sm 保留 28px 控件档：决策按钮是固定高度的几何档，不跟随 .btn 的 34px 下限。 */
-  .btn--fixed.btn--sm { min-width: 48px; min-height: var(--ctrl-h-sm); padding: 0 10px; font-size: var(--text-xs); }
+  .btn--fixed.btn--sm { min-width: 48px; min-height: var(--ctrl-h-sm); padding: 0 var(--space-2); font-size: var(--text-xs); }
   .btn--fixed:active:not(:disabled) { transform: scale(.97); }
 
-  .decision-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .decision-group { display: inline-flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
 
   /* 焦点环与禁用态必须排在所有变体 hover 之后：同特异性（0,2,0）下靠源码顺序压过它们。 */
   .btn:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
