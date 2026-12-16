@@ -2,6 +2,24 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.67] - 2026-12-16
+
+### Changed / 变更
+
+- Replaced remaining `x-html` bindings and HTML string builders in the directory tree and tag tree with declarative templates and DOM APIs, removing `escHtml`, `iconHtml`, and `fileThumbHtml`.
+- 将剩余 `x-html` 绑定及目录树、标签树的手拼 HTML 全部改为声明式模板与 DOM API，移除 `escHtml`、`iconHtml` 与 `fileThumbHtml`。
+
+- Standardized `selectMenuField` and `tagSearchField` template bindings and extracted inline select option builders into named JS methods.
+- 统一 `selectMenuField` 与 `tagSearchField` 的模板绑定接口，并将内联下拉选项构造收敛为具名 JS 方法。
+
+### Fixed / 修复
+
+- Fixed missing attribute whitespace in `selectMenuField`, stale tag path metadata after dragging tag tree nodes, unescaped file detail `href` in the directory tree, and broken collapse arrow rotation transitions.
+- 修复 `selectMenuField` 缺少属性空格、拖拽标签树节点后路径元数据过期、目录树文件详情链接未转义以及折叠箭头旋转过渡失效的问题。
+
+- Fixed review page thumbnails falling back to generic file icons when media extension lists had not been fetched yet.
+- 修复审核页在媒体扩展名列表尚未拉取时缩略图回退为通用文件图标的问题。
+
 ## [6.16.66] - 2026-12-16
 
 ### Changed / 变更
