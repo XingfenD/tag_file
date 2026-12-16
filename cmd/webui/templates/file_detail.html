@@ -17,7 +17,7 @@
                  })">
                 {{template "skeleton" (dict "Variant" "rows" "Count" 8 "Compact" true "Show" "loading")}}
                 {{template "empty" (dict "TextExpr" "error" "Icon" "warning" "Show" "!loading && error")}}
-                <div class="tree-root" x-show="!loading && !error" x-html="treeHtml()"></div>
+                <div class="tree-root" x-ref="treeRoot" x-show="!loading && !error"></div>
             </div>
         </div>
     </aside>
@@ -58,8 +58,10 @@
                                 <button type="button" class="btn btn-sm glass" id="tag-done-btn"
                                         :class="detail.file.tag_done ? 'btn-default' : 'btn-primary'"
                                         :disabled="tagDoneBusy"
-                                        @click="toggleTagDone()"
-                                        x-html="detail.file.tag_done ? iconHtml('check') + ' 已完成打标' : '标记完成'"></button>
+                                        @click="toggleTagDone()">
+                                    <template x-if="detail.file.tag_done">{{template "icon" (dict "Name" "check")}}</template>
+                                    <span x-text="detail.file.tag_done ? '已完成打标' : '标记完成'"></span>
+                                </button>
                             </template>
                         </div>
                     </div>
@@ -67,7 +69,7 @@
                     <div class="card-section wb-pipeline">
                         <div class="toolbar">
                             <strong class="wb-pipeline-title">{{template "icon" (dict "Name" "dice")}} 随机打标</strong>
-                            {{template "selectMenuField" (dict "DataExpr" "options: [{value:'todo',label:'待完成打标'},{value:'untagged',label:'尚无标签'},{value:'all',label:'全部文件'}], value: () => recScope, onChange: v => recScope = v" "OnChange" "nextFile()" "KeyExpr" "'rs' + o.value")}}
+                            {{template "selectMenuField" (dict "DataExpr" "options: recScopeOptions(), value: () => recScope, onChange: v => recScope = v" "OnChange" "nextFile()" "KeyExpr" "'rs' + o.value")}}
                             <button type="button" class="btn btn-ghost btn-sm" @click="nextFile()" :disabled="loading || switching">跳过</button>
                         </div>
                         <span class="text-muted wb-rec-counts"
@@ -106,13 +108,13 @@
                             </template>
                             <template x-if="!detail.media_type">
                                 <div class="stage-fallback">
-                                    <span class="stage-fallback-icon" x-html="iconHtml(iconForMime(detail.file.type))"></span>
+                                    <span class="stage-fallback-icon"><svg class="icon" aria-hidden="true"><use :href="'#i-' + iconForMime(detail.file.type)"/></svg></span>
                                     <div class="stage-fallback-text" x-text="detail.file.type || '未知类型'"></div>
                                 </div>
                             </template>
                         </div>
                         <div class="stage-foot">
-                            <span class="stage-type" x-html="iconHtml(iconForMime(detail.file.type))"></span>
+                            <span class="stage-type"><svg class="icon" aria-hidden="true"><use :href="'#i-' + iconForMime(detail.file.type)"/></svg></span>
                             <span class="stage-size" x-text="formatSize(detail.file.size)"></span>
                             <span class="stage-meta" x-show="stageMeta" x-text="stageMeta"></span>
                         </div>
@@ -160,10 +162,10 @@
                                 </div>
 
                                 <form class="tag-add-form" @submit.prevent="submitAddTag()">
-                                    {{template "tagSearchField" (dict "DataExpr" "tags: allTags, reset: () => addTagReset" "OnPicked" "onTagPicked($event.detail)" "InputId" "add-tag-input" "Required" true "Placeholder" "搜索标签..." "Width" "100%" "OnInput" "render" "DropdownId" "tag-dropdown" "KeyPrefix" "dt")}}
+                                    {{template "tagSearchField" (dict "DataExpr" "tags: allTags, reset: () => addTagReset" "OnPicked" "onTagPicked($event.detail)" "InputId" "add-tag-input" "InputClass" "w-full" "Required" true "Placeholder" "搜索标签..." "DropdownId" "tag-dropdown" "KeyPrefix" "dt")}}
                                     <div class="tag-add-row" x-show="addTagSelectedId">
                                         <template x-if="tagValueChoices.length > 0">
-                                            {{template "selectMenuField" (dict "DataExpr" "options: () => [{value:'',label:'可选值'}].concat(tagValueChoices.map(v => ({value: v.value, label: v.value}))), value: () => addTagValue, onChange: v => addTagValue = v" "Class" "tag-add-value" "KeyExpr" "'tv' + o.value")}}
+                                            {{template "selectMenuField" (dict "DataExpr" "options: () => tagValueOptions(), value: () => addTagValue, onChange: v => addTagValue = v" "Class" "tag-add-value" "KeyExpr" "'tv' + o.value")}}
                                         </template>
                                         <input x-model="addTagValue" placeholder="值（可选）" class="tag-add-value" x-show="tagValueChoices.length === 0">
                                         <button type="submit" class="btn btn-primary btn-sm" :disabled="tagAdding">添加</button>

@@ -31,8 +31,12 @@ document.addEventListener('alpine:init', function() {
     return pa < pb ? -1 : (pa > pb ? 1 : 0);
   }
 
-  function toggleHtml(tagID) {
-    return '<span class="tree-toggle" data-action="toggle-collapse" data-tag-id="' + tagID + '">' + iconHtml('chevron-right') + '</span>';
+  function createToggleEl(tagID) {
+    return domEl('span', {
+      className: 'tree-toggle',
+      'data-action': 'toggle-collapse',
+      'data-tag-id': tagID
+    }, [createIconEl('chevron-right')]);
   }
 
   Alpine.data('tagPage', function() {
@@ -132,6 +136,12 @@ document.addEventListener('alpine:init', function() {
         return all.filter(function(t) { return t.cid === catID; });
       },
 
+      categoryOptions: function() {
+        return [{ value: '', label: '选择分类' }].concat(
+          (this.categories || []).map(function(c) { return { value: String(c.id), label: c.name }; })
+        );
+      },
+
       updateSideCounts: function(tree) {
         var counts = {};
         var total = 0;
@@ -166,7 +176,7 @@ document.addEventListener('alpine:init', function() {
       init: function() {
         var self = this;
         this.catEditor.page = this;
-        /* x-html 生成的行没有 Alpine 作用域，行内操作靠 data-action 点击委托 */
+        /* DOM 渲染的树节点没有 Alpine 作用域，行内操作靠 data-action 点击委托 */
         var actions = {
           'toggle-collapse': function(el, e) { e.preventDefault(); self.toggleCollapse(el.getAttribute('data-tag-id')); },
           'remove-value': function(el, e) { e.preventDefault(); self.removeTagValue(el.closest('.tag-tree-node').getAttribute('data-tag-id'), el.getAttribute('data-value')); },
@@ -183,10 +193,16 @@ document.addEventListener('alpine:init', function() {
         });
         this.$watch('tree', () => {
           this.tagIndex = this._flattenTree();
-          this.afterTreeRender();
+          this.renderTree();
+        });
+        this.$watch('categories', () => {
+          if (this.view === 'tree') {
+            this.tagIndex = this._flattenTree();
+            this.renderTree();
+          }
         });
         this.$watch('collapsed', () => this.syncCollapsedDom());
-        this.$watch('valuesMap', () => this.afterTreeRender());
+        this.$watch('valuesMap', () => this.renderTree());
         this.initDrag();
         this.loadInitial();
       },
@@ -234,10 +250,25 @@ document.addEventListener('alpine:init', function() {
         this.collapsed = Object.assign({}, this.collapsed);
       },
 
+      _treeRootEl: function() {
+        if (this.$refs && this.$refs.treeRoot) return this.$refs.treeRoot;
+        if (this.$el && this.$el.querySelector) return this.$el.querySelector('ul.tree-root');
+        return null;
+      },
+
+      tagByID: function(tagID) {
+        var tree = this.tree;
+        if (typeof Alpine !== 'undefined' && Alpine.raw) tree = Alpine.raw(tree);
+        var entry = findTreeEntry(Array.isArray(tree) ? tree : [], tagID, null);
+        return entry ? entry.node.tag : null;
+      },
+
       /* 折叠态由类名驱动：把 collapsed 映射到既有 DOM，不重建子树，CSS 高度过渡才有起点。 */
       syncCollapsedDom: function() {
         var self = this;
-        document.querySelectorAll('.tag-tree-node').forEach(function(li) {
+        var root = this._treeRootEl() || (typeof document !== 'undefined' ? document : null);
+        if (!root || !root.querySelectorAll) return;
+        root.querySelectorAll('.tag-tree-node').forEach(function(li) {
           var isC = !!self.collapsed[li.getAttribute('data-tag-id')];
           li.classList.toggle('collapsed', isC);
           var tg = li.querySelector(':scope > .tag-tree-row-main .tree-toggle');
@@ -246,22 +277,20 @@ document.addEventListener('alpine:init', function() {
       },
 
       nodeOf: function(el) {
-        var node = el.closest('.tag-tree-node');
-        if (!node) return null;
+        if (!el) return null;
+        var node = el.closest ? el.closest('.tag-tree-node') : el;
+        if (!node || !node.getAttribute) return null;
+        var id = parseInt(node.getAttribute('data-tag-id'), 10);
+        if (!id) return null;
+        var t = this.tagByID(id);
+        if (!t) return null;
         return {
-          id: parseInt(node.getAttribute('data-tag-id')),
-          name: node.getAttribute('data-tag-name'),
-          cid: parseInt(node.getAttribute('data-tag-cid')),
-          path: node.getAttribute('data-tag-path') || '',
-          desc: node.getAttribute('data-tag-desc') || ''
+          id: t.id,
+          name: t.name,
+          cid: t.cid,
+          path: t.path || '',
+          desc: t.desc || ''
         };
-      },
-
-      afterTreeRender: function() {
-        var self = this;
-        this.$nextTick(function() {
-          self.syncCollapsedDom();
-        });
       },
 
       loadInitial: async function() {
@@ -424,41 +453,63 @@ document.addEventListener('alpine:init', function() {
         this.refresh();
       },
 
-      /* ── Tree HTML (Alpine has no recursive templates) ── */
-      /* 子树始终渲染，折叠只由 .collapsed 类驱动（CSS 高度过渡要求 DOM 不重建），
-         所以这里不得读 collapsed，否则 x-html 会随折叠整棵重排。 */
-      treeHtml: function() {
+        var container = this._treeRootEl();
+        if (!container) return;
         var self = this;
-        function nodeHtml(n) {
+        function buildNode(n) {
           var t = n.tag;
           var hasChildren = n.children && n.children.length > 0;
-          var chips = (self.valuesOf(t.id) || []).map(function(v) {
-            return '<span class="tag tag-clickable" data-value="' + escHtml(v.value) + '" data-action="remove-value" title="点击删除">' +
-              escHtml(v.value) + ' <span class="tag-remove">' + iconHtml('close') + '</span></span>';
-          }).join('');
-          var addValue = '<a href="#" class="btn btn-ghost btn-xs" data-action="add-value" title="添加预设值" aria-label="添加预设值">' + iconHtml('plus') + '</a>';
-          var children = '';
+          var valuesEl = domEl('span', { className: 'tag-tree-values' });
+          (self.valuesOf(t.id) || []).forEach(function(v) {
+            valuesEl.appendChild(domEl('span', {
+              className: 'tag tag-clickable',
+              'data-value': v.value,
+              'data-action': 'remove-value',
+              title: '点击删除'
+            }, [
+              v.value + ' ',
+              domEl('span', { className: 'tag-remove' }, [createIconEl('close')])
+            ]));
+          });
+          valuesEl.appendChild(domEl('a', {
+            href: '#',
+            className: 'btn btn-ghost btn-xs',
+            'data-action': 'add-value',
+            title: '添加预设值',
+            'aria-label': '添加预设值'
+          }, [createIconEl('plus')]));
+
+          var row = domEl('div', { className: 'row tag-tree-row-main' }, [
+            hasChildren ? createToggleEl(t.id) : domEl('span', { className: 'tree-toggle-spacer' }),
+            domEl('span', { className: 'drag-handle', title: '拖拽排序' }, [createIconEl('grip')]),
+            domEl('span', { className: 'tag-tree-icon' }, [createIconEl('tag')]),
+            domEl('span', { className: 'tag-tree-name', text: t.name }),
+            domEl('span', { className: 'text-muted tag-tree-cat', text: '(' + self.catName(t.cid) + ')' }),
+            domEl('span', { className: 'text-muted tag-tree-id', text: '#' + t.id }),
+            valuesEl,
+            domEl('span', { className: 'tree-actions' }, [
+              domEl('a', { href: '#', 'data-action': 'edit', className: 'btn btn-default btn-xs glass', text: '编辑' }),
+              domEl('a', { href: '#', 'data-action': 'add-child', className: 'btn btn-primary btn-xs', text: '+' }),
+              domEl('button', { 'data-action': 'delete', className: 'btn btn-danger btn-xs', text: '删除' })
+            ])
+          ]);
+
+          var li = domEl('li', {
+            className: 'tag-tree-node',
+            'data-tag-id': t.id
+          }, [row]);
+
           if (hasChildren) {
-            children = '<ul class="tree-children">' + n.children.map(nodeHtml).join('') + '</ul>';
+            var ul = domEl('ul', { className: 'tree-children' });
+            n.children.forEach(function(child) { ul.appendChild(buildNode(child)); });
+            li.appendChild(ul);
           }
-          var toggle = hasChildren ? toggleHtml(t.id) : '<span class="tree-toggle-spacer"></span>';
-          return '<li class="tag-tree-node" data-tag-id="' + t.id + '" data-tag-name="' + escHtml(t.name) + '" data-tag-cid="' + t.cid + '"' +
-            ' data-tag-path="' + escHtml(t.path || '') + '" data-tag-desc="' + escHtml(t.desc || '') + '">' +
-            '<div class="row tag-tree-row-main">' +
-            toggle +
-            '<span class="drag-handle" title="拖拽排序">' + iconHtml('grip') + '</span>' +
-            '<span class="tag-tree-icon">' + iconHtml('tag') + '</span>' +
-            '<span class="tag-tree-name">' + escHtml(t.name) + '</span>' +
-            '<span class="text-muted tag-tree-cat">(' + escHtml(self.catName(t.cid)) + ')</span>' +
-            '<span class="text-muted tag-tree-id">#' + t.id + '</span>' +
-            '<span class="tag-tree-values">' + chips + addValue + '</span>' +
-            '<span class="tree-actions">' +
-            '<a href="#" data-action="edit" class="btn btn-default btn-xs glass">编辑</a>' +
-            '<a href="#" data-action="add-child" class="btn btn-primary btn-xs">+</a>' +
-            '<button data-action="delete" class="btn btn-danger btn-xs">删除</button>' +
-            '</span></div>' + children + '</li>';
+          return li;
         }
-        return this.tree.map(nodeHtml).join('');
+        var frag = document.createDocumentFragment();
+        (this.tree || []).forEach(function(n) { frag.appendChild(buildNode(n)); });
+        container.replaceChildren(frag);
+        this.syncCollapsedDom();
       },
 
       /* ── Flat view helpers ── */
@@ -516,13 +567,15 @@ document.addEventListener('alpine:init', function() {
           onHover: function(target, srcNode) {
             clearInvalid();
             if (target && target.type === 'item' && target.el) {
-              if (srcNode && srcNode.getAttribute('data-tag-cid') !== target.el.getAttribute('data-tag-cid')) {
+              var srcTag = self.nodeOf(srcNode);
+              var targetTag = self.nodeOf(target.el);
+              if (srcTag && targetTag && srcTag.cid !== targetTag.cid) {
                 if (target.el.classList) target.el.classList.add('drag-target-invalid');
                 invalidEl = target.el;
                 self._scheduleExpand(0);
                 return;
               }
-              self._scheduleExpand(parseInt(target.el.getAttribute('data-tag-id'), 10));
+              self._scheduleExpand(targetTag ? targetTag.id : 0);
               return;
             }
             self._scheduleExpand(0);
@@ -539,23 +592,23 @@ document.addEventListener('alpine:init', function() {
         if (this._expandTimer) { clearTimeout(this._expandTimer); this._expandTimer = null; }
         if (!srcNode) return;
 
-        if (target && target.type === 'item' && target.el &&
-            srcNode.getAttribute('data-tag-cid') !== target.el.getAttribute('data-tag-cid')) {
+        var srcTag = this.nodeOf(srcNode);
+        if (!srcTag) return;
+
+        var targetTag = (target && target.type === 'item' && target.el) ? this.nodeOf(target.el) : null;
+        if (targetTag && srcTag.cid !== targetTag.cid) {
           showToast('不能跨分类移动标签', 'error');
           return;
         }
-
-        var srcID = parseInt(srcNode.getAttribute('data-tag-id'), 10);
-        var srcName = srcNode.getAttribute('data-tag-name');
 
         var parentName = null;
         var parentID = 0;
         if (target && target.el) {
           if (target.type === 'zone') {
             if (target.el.id === 'drag-root-zone') parentName = '';
-          } else if (target.type === 'item') {
-            parentName = target.el.getAttribute('data-tag-name');
-            parentID = parseInt(target.el.getAttribute('data-tag-id'), 10) || 0;
+          } else if (target.type === 'item' && targetTag) {
+            parentName = targetTag.name;
+            parentID = targetTag.id;
           }
         }
 
@@ -563,7 +616,7 @@ document.addEventListener('alpine:init', function() {
           if (!meta || !meta.destroyed) showToast('已取消移动', 'info');
           return;
         }
-        this.doDragMove(srcID, srcName, parentName, parentID);
+        this.doDragMove(srcTag.id, srcTag.name, parentName, parentID);
       },
 
       doDragMove: async function(tagID, tagName, parentName, parentID) {
@@ -611,7 +664,7 @@ document.addEventListener('alpine:init', function() {
         targetList.sort(compareTreePath);
         this.tagIndex = this._flattenTree();
         if (!this._moveNodeDom(tagID, targetParent ? targetParent.tag.id : 0, entry.node, targetList)) return false;
-        if (this.$nextTick) this.afterTreeRender();
+        this.syncCollapsedDom();
         return true;
       },
 
@@ -634,9 +687,7 @@ document.addEventListener('alpine:init', function() {
             targetParentLi.appendChild(childUl);
             var spacer = targetParentLi.querySelector(':scope > .tag-tree-row-main .tree-toggle-spacer');
             if (spacer && spacer.parentNode) {
-              var holder = document.createElement('span');
-              holder.innerHTML = toggleHtml(parentID);
-              spacer.parentNode.replaceChild(holder.firstElementChild, spacer);
+              spacer.parentNode.replaceChild(createToggleEl(parentID), spacer);
             }
           }
           targetListEl = childUl;

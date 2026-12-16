@@ -453,26 +453,6 @@ test('sectionNav automatically re-collects anchors inserted after init and clean
   assert.equal(mos[0].disconnected, true);
   assert.equal(ios[1].disconnected, true);
 });
-
-test('fileThumbHtml uses the thumbnail endpoint with async lazy decoding for indexed images only', () => {
-  const s = loadCore(['utils.js']);
-  s.setMediaExts(['jpg', 'png', 'webp'], ['mp4']);
-
-  const imgHtml = s.fileThumbHtml(42, 'photo.jpg', 'file-thumb-sm');
-  assert.match(imgHtml, /src="\/api\/files\/thumb\/42"/);
-  assert.match(imgHtml, /loading="lazy"/);
-  assert.match(imgHtml, /decoding="async"/);
-
-  const mimeHtml = s.fileThumbHtml(7, 'image/png', '');
-  assert.match(mimeHtml, /src="\/api\/files\/thumb\/7"/);
-
-  assert.doesNotMatch(s.fileThumbHtml(0, 'photo.jpg', ''), /<img\b/);
-  assert.doesNotMatch(s.fileThumbHtml(9, 'clip.mp4', ''), /<img\b/);
-  assert.doesNotMatch(s.fileThumbHtml(10, 'notes.txt', ''), /<img\b/);
-});
-
-// base.html renders page scripts inside {{template "content"}} before loading core/*.js,
-// so page scripts must evaluate top-level statements without referencing core globals.
 test('all page scripts evaluate top-level code before core scripts load', () => {
   const pagesRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../cmd/webui/static/js/pages');
   const scripts = [];

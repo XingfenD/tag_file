@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mountAlpine } from './helpers.mjs';
+import { createFakeDocument, mountAlpine } from './helpers.mjs';
 function loadTagPage(extra = {}) {
   const timers = [];
   const { obj, sandbox } = mountAlpine('pages/tag/main.js', 'tagPage', {
@@ -42,23 +42,27 @@ test('drop zones slide out only while a tag drag is in flight', () => {
   assert.equal(obj.dragging, false, 'drag end retracts the drop zones');
 });
 
-// 折叠由类名驱动：treeHtml 不得烘焙 collapsed 状态或跳过子树，否则 x-html 重建会吞掉高度过渡。
+// 折叠由类名驱动：子树常驻 DOM，renderTree 建树后由 syncCollapsedDom 映射 .collapsed。
 test('collapsed subtrees stay in the DOM and collapse is class-driven', () => {
-  const { obj, sandbox } = loadTagPage();
+  const doc = createFakeDocument();
+  const rootUl = doc.createElement('ul');
+  rootUl.className = 'tree-root';
+  doc.body.appendChild(rootUl);
+  const { obj } = loadTagPage({ document: doc });
+  obj.$refs = { treeRoot: rootUl };
   obj.tree = [node(1, 1, [node(2, 1)])];
   obj.collapsed = { 1: true };
-  const html = obj.treeHtml();
-  assert.ok(html.includes('t2'), 'subtree is rendered even when collapsed');
-  assert.ok(!html.includes('collapsed'), 'treeHtml bakes no collapsed state');
+  obj.renderTree();
 
-  const toggled = [];
-  sandbox.document.querySelectorAll = () => ([{
-    getAttribute: () => '1',
-    classList: { toggle: (name, on) => toggled.push([name, on]) },
-    querySelector: () => null,
-  }]);
+  const li1 = rootUl.querySelector('.tag-tree-node[data-tag-id="1"]');
+  const li2 = rootUl.querySelector('.tag-tree-node[data-tag-id="2"]');
+  assert.ok(li1 && li2, 'subtree is rendered even when collapsed');
+  assert.equal(li1.classList.contains('collapsed'), true);
+
+  obj.collapsed = {};
   obj.syncCollapsedDom();
-  assert.deepEqual(toggled, [['collapsed', true]]);
+  assert.equal(li1.classList.contains('collapsed'), false);
+  assert.equal(rootUl.querySelector('.tag-tree-node[data-tag-id="2"]'), li2, 'toggling collapse reuses DOM nodes');
 });
 
 // 选中某个分类后，侧栏其余分类的计数不能被过滤后的树清零。
@@ -230,130 +234,17 @@ test('removing a category drops the filter and the pending add-form category', a
 
 /* ── 拖拽移动：本地树数据与 DOM ── */
 
-class FakeEl {
-  constructor(tag, classes = '', attrs = {}) {
-    this.tagName = tag.toUpperCase();
-    this.className = classes;
-    this.attrs = { ...attrs };
-    this.children = [];
-    this.parentNode = null;
-    this._innerHTML = '';
-    this.classList = {
-      contains: (c) => this.className.split(/\s+/).includes(c),
-      add: (c) => { if (!this.classList.contains(c)) this.className = (this.className + ' ' + c).trim(); },
-      remove: (c) => { this.className = this.className.split(/\s+/).filter((x) => x !== c).join(' '); },
-    };
-  }
-  get innerHTML() { return this._innerHTML; }
-  set innerHTML(html) {
-    this._innerHTML = String(html);
-    const m = /^<span([^>]*)>/.exec(this._innerHTML);
-    if (m) {
-      const cls = /class="([^"]*)"/.exec(m[1]);
-      const child = new FakeEl('span', cls ? cls[1] : '');
-      const re = /([\w-]+)="([^"]*)"/g;
-      let attr;
-      while ((attr = re.exec(m[1])) !== null) child.setAttribute(attr[1], attr[2]);
-      this.children = [child];
-      child.parentNode = this;
-    }
-  }
-  get firstElementChild() { return this.children[0] || null; }
-  setAttribute(k, v) { this.attrs[k] = String(v); }
-  getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
-  appendChild(child) { return this.insertBefore(child, null); }
-  insertBefore(child, ref) {
-    if (child.parentNode) child.parentNode.removeChild(child);
-    let idx = ref ? this.children.indexOf(ref) : this.children.length;
-    if (idx < 0) idx = this.children.length;
-    this.children.splice(idx, 0, child);
-    child.parentNode = this;
-    return child;
-  }
-  removeChild(child) {
-    const i = this.children.indexOf(child);
-    if (i >= 0) this.children.splice(i, 1);
-    child.parentNode = null;
-    return child;
-  }
-  replaceChild(newChild, oldChild) {
-    this.insertBefore(newChild, oldChild);
-    this.removeChild(oldChild);
-    return oldChild;
-  }
-  querySelector(selector) {
-    return queryFake(this, selector);
-  }
-}
-
-function matchFake(el, simple) {
-  const m = /^([a-zA-Z]*)(?:#([\w-]+))?(?:\.([\w-]+))?(?:\[([\w-]+)="([^"]*)"\])?$/.exec(simple);
-  if (!m) return false;
-  if (m[1] && el.tagName !== m[1].toUpperCase()) return false;
-  if (m[2] && el.getAttribute('id') !== m[2]) return false;
-  if (m[3] && !el.classList.contains(m[3])) return false;
-  if (m[4] && el.getAttribute(m[4]) !== m[5]) return false;
-  return true;
-}
-
-function findFakeDesc(root, simple) {
-  for (const c of root.children) {
-    if (matchFake(c, simple)) return c;
-    const hit = findFakeDesc(c, simple);
-    if (hit) return hit;
-  }
-  return null;
-}
-
-function queryFake(root, selector) {
-  const s = selector.trim();
-  if (s.startsWith(':scope > ')) {
-    const parts = s.slice(':scope > '.length).trim().split(/\s+/);
-    for (const c of root.children) {
-      if (!matchFake(c, parts[0])) continue;
-      let cur = c;
-      for (let i = 1; i < parts.length && cur; i++) cur = findFakeDesc(cur, parts[i]);
-      if (cur) return cur;
-    }
-    return null;
-  }
-  const parts = s.split(/\s+/);
-  let cur = root;
-  for (const part of parts) {
-    cur = findFakeDesc(cur, part);
-    if (!cur) return null;
-  }
-  return cur;
-}
-
 function fakeTagDom() {
-  const make = (tag, cls, attrs) => new FakeEl(tag, cls, attrs);
-  const item = (id, name, childrenUl) => {
-    const node = make('li', 'tag-tree-node', { 'data-tag-id': String(id), 'data-tag-name': name });
-    const row = make('div', 'row tag-tree-row-main');
-    const toggle = childrenUl
-      ? make('span', 'tree-toggle', { 'data-action': 'toggle-collapse', 'data-tag-id': String(id) })
-      : make('span', 'tree-toggle-spacer');
-    row.appendChild(toggle);
-    node.appendChild(row);
-    if (childrenUl) node.appendChild(childrenUl);
-    return { node, row, toggle };
-  };
-  const root = make('div');
-  const host = make('div', '', { id: 'tag-list-wrap' });
-  const rootUl = make('ul', 'tree-root');
-  const aUl = make('ul', 'tree-children');
-  const a = item(1, 'A', aUl);
-  const c = item(3, 'C', null);
-  aUl.appendChild(c.node);
-  rootUl.appendChild(a.node);
-  const b = item(2, 'B', null);
-  rootUl.appendChild(b.node);
-  const d = item(7, 'D', null);
-  rootUl.appendChild(d.node);
+  const doc = createFakeDocument();
+  const root = doc.createElement('div');
+  const host = doc.createElement('div');
+  host.id = 'tag-list-wrap';
+  const rootUl = doc.createElement('ul');
+  rootUl.className = 'tree-root';
   host.appendChild(rootUl);
   root.appendChild(host);
-  return { root, rootUl, a, b, c, d, createElement: (tag) => make(tag) };
+  doc.body.appendChild(root);
+  return { doc, root, host, rootUl };
 }
 
 test('drag move re-parents locally and patches only the moved list nodes', async () => {
@@ -366,18 +257,27 @@ test('drag move re-parents locally and patches only the moved list nodes', async
       put: async (url, body) => { puts.push({ url, body }); return { ok: true, msg: '标签已移动' }; },
       get: async () => { gets++; return { ok: true }; },
     },
-    document: { createElement: dom.createElement },
+    document: dom.doc,
   });
   obj.$el = dom.root;
+  obj.$refs = { treeRoot: dom.rootUl };
   obj.categories = [{ id: 1, name: '分类' }];
   obj.tree = [
     node(1, 1, [node(3, 1, [node(6, 1, null, 'F', 'A / C / F')], 'C', 'A / C')], 'A', 'A'),
     node(2, 1, [], 'B', 'B'),
     node(7, 1, null, 'D', 'D'),
   ];
+  obj.renderTree();
+  const nodeA = dom.rootUl.querySelector('.tag-tree-node[data-tag-id="1"]');
+  const nodeB = dom.rootUl.querySelector('.tag-tree-node[data-tag-id="2"]');
+  const nodeC = dom.rootUl.querySelector('.tag-tree-node[data-tag-id="3"]');
+  const nodeF = dom.rootUl.querySelector('.tag-tree-node[data-tag-id="6"]');
+  const rowA = nodeA.querySelector(':scope > .tag-tree-row-main');
+  const rowB = nodeB.querySelector(':scope > .tag-tree-row-main');
+
   obj.refresh = () => { refreshes++; return Promise.resolve(); };
   obj.collapsed = { 1: true };
-  dom.a.node.classList.add('collapsed');
+  obj.syncCollapsedDom();
 
   await obj.doDragMove(3, 'C', 'B', 2);
 
@@ -390,26 +290,29 @@ test('drag move re-parents locally and patches only the moved list nodes', async
   assert.equal(b.children[0].tag.path, 'B / C');
   assert.equal(b.children[0].children[0].tag.path, 'B / C / F');
   assert.equal(obj.tagIndex.find((t) => t.id === 6).path, 'B / C / F');
+  // 拖拽后直接点击编辑：nodeOf 从内存树读到最新路径，不会读到过期 DOM 属性。
+  assert.equal(obj.nodeOf(nodeC).path, 'B / C');
+  assert.equal(obj.nodeOf(nodeF).path, 'B / C / F');
 
   // 源父级失去最后一个子节点：移除子 ul，展开按钮换回占位，并清掉失效折叠态。
-  assert.equal(dom.a.node.querySelector(':scope > ul.tree-children'), null);
-  assert.equal(dom.a.row.querySelector('.tree-toggle'), null);
-  assert.ok(dom.a.row.querySelector('.tree-toggle-spacer'));
+  assert.equal(nodeA.querySelector(':scope > ul.tree-children'), null);
+  assert.equal(rowA.querySelector('.tree-toggle'), null);
+  assert.ok(rowA.querySelector('.tree-toggle-spacer'));
   assert.equal(obj.collapsed[1], undefined);
-  assert.equal(dom.a.node.classList.contains('collapsed'), false);
+  assert.equal(nodeA.classList.contains('collapsed'), false);
   // 目标父级首次获得子节点：新建子 ul，占位换成展开按钮。
-  const bUl = dom.b.node.querySelector(':scope > ul.tree-children');
+  const bUl = nodeB.querySelector(':scope > ul.tree-children');
   assert.ok(bUl);
-  assert.equal(bUl.children[0], dom.c.node);
-  const bToggle = dom.b.row.querySelector('.tree-toggle');
+  assert.equal(bUl.children[0], nodeC);
+  const bToggle = rowB.querySelector('.tree-toggle');
   assert.ok(bToggle);
   assert.equal(bToggle.getAttribute('data-action'), 'toggle-collapse');
   assert.equal(bToggle.getAttribute('data-tag-id'), '2');
-  assert.equal(dom.b.row.querySelector('.tree-toggle-spacer'), null);
+  assert.equal(rowB.querySelector('.tree-toggle-spacer'), null);
 
   // 目标已有子节点：复用子 ul，新节点按排序插到末位/中间。
   await obj.doDragMove(7, 'D', 'B', 2);
-  assert.equal(dom.b.node.querySelector(':scope > ul.tree-children'), bUl);
+  assert.equal(nodeB.querySelector(':scope > ul.tree-children'), bUl);
   assert.deepEqual(bUl.children.map((el) => el.getAttribute('data-tag-id')), ['3', '7']);
 
   await obj.doDragMove(1, 'A', 'B', 2);
@@ -425,6 +328,7 @@ test('drag move re-parents locally and patches only the moved list nodes', async
   assert.equal(c.tag.path, 'C');
   assert.equal(c.children[0].tag.path, 'C / F');
   assert.equal(obj.tagIndex.find((t) => t.id === 6).path, 'C / F');
+  assert.equal(obj.nodeOf(nodeC).path, 'C');
 });
 
 test('a failed drag move leaves the local tree untouched', async () => {
@@ -482,23 +386,24 @@ test('initDrag mounts one delegated controller, cleans up on re-init and destroy
     },
   });
   obj.$el = { querySelector: (sel) => (sel === '#tag-list-wrap' ? wrap : null) };
+  obj.tree = [node(3, 1, null, 'C', 'C'), node(2, 1, null, 'B', 'B'), node(4, 2, null, 'D', 'D')];
   obj.doDragMove = (...args) => moved.push(args);
 
   obj.initDrag();
   assert.equal(mounted.length, 1);
   assert.equal(mounted[0].el, wrap);
 
-  const makeNode = (id, name, cid) => {
+  const makeNode = (id) => {
     const classes = new Set();
     return {
-      getAttribute: (k) => ({ 'data-tag-id': String(id), 'data-tag-name': name, 'data-tag-cid': String(cid) }[k] ?? null),
+      getAttribute: (k) => (k === 'data-tag-id' ? String(id) : null),
       contains: () => false,
       classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
     };
   };
-  const src = makeNode(3, 'C', 1);
-  const dst = makeNode(2, 'B', 1);
-  const otherCat = makeNode(4, 'D', 2);
+  const src = makeNode(3);
+  const dst = makeNode(2);
+  const otherCat = makeNode(4);
 
   mounted[0].opts.onHover({ type: 'item', el: otherCat }, src);
   assert.equal(otherCat.classList.contains('drag-target-invalid'), true);

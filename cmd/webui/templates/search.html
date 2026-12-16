@@ -75,7 +75,7 @@
         <template x-for="item in results" :key="item.file.id">
             <div class="result-item" :class="{'surface-card': resultView === 'grid'}">
                 <div class="result-head">
-                    <span x-html="fileThumbHtml(item.file.id, item.file.type || item.file.name, 'file-thumb-sm file-thumb-preview')"></span>
+                    {{template "fileThumb" (dict "Id" "item.file.id" "Source" "item.file.type || item.file.name" "Class" "file-thumb-sm file-thumb-preview")}}
                     <a class="file-name" :href="fileDetailHref(item.file.path, 'search')" x-text="item.file.name"></a>
                 </div>
                 <div class="file-meta"

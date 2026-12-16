@@ -76,7 +76,7 @@ test('directoryTree reports empty and error state to onLoaded after rendering', 
   });
 
   await obj.load();
-  obj.treeHtml();
+  obj.renderTree();
 
   assert.equal(states.length, 1);
   assert.equal(states[0].isEmpty, true);

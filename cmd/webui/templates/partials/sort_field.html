@@ -1,7 +1,7 @@
 {{define "sortControlsField"}}
 <div class="sort-controls" id="{{.IdRoot}}-controls"
      x-data="sortControls({ prefix: '{{.Prefix}}', defaultField: 'name', defaultOrder: 'asc', onChange: (f, o) => applySort(f, o) })">
-    {{template "selectMenuField" (dict "DataExpr" "options: [{value:'name',label:'名称'},{value:'size',label:'大小'},{value:'tagcnt',label:'标签数'},{value:'type',label:'类型'}], value: () => field, onChange: v => field = v" "OnChange" "change()" "TriggerClass" "sort-ctl" "Id" (printf "%s-field" .IdRoot) "KeyExpr" (printf "'%s' + o.value" .IdRoot))}}
-    <button class="sort-ctl" id="{{.IdRoot}}-order-btn" @click="toggle()" x-html="orderLabelHtml"></button>
+    {{template "selectMenuField" (dict "DataExpr" "options: fieldOptions, value: () => field, onChange: v => field = v" "OnChange" "change()" "TriggerClass" "sort-ctl" "Id" (printf "%s-field" .IdRoot) "KeyExpr" (printf "'%s' + o.value" .IdRoot))}}
+    <button class="sort-ctl" id="{{.IdRoot}}-order-btn" @click="toggle()"><span x-text="orderLabel"></span><svg class="icon" aria-hidden="true"><use :href="'#i-' + orderIcon"/></svg></button>
 </div>
 {{end}}

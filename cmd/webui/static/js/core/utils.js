@@ -1,11 +1,5 @@
 /* TagFile 共享工具：在 api.js 之后、stores.js 之前加载。 */
 
-/* ── HTML / JS String Escaping ── */
-function escHtml(s) {
-  if (!s && s !== 0) return '';
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-}
-
 /* 相邻路径：dir 序（DOM 顺序）里按 delta 走一步，两端回绕；当前路径不在
    列表里时从第一行开始，保证快捷键任何时候都有落点。 */
 function adjacentPath(paths, current, delta) {
@@ -26,12 +20,41 @@ function formatSize(bytes) {
   return (bytes / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0) + ' ' + units[i];
 }
 
-/* ── Icon System ──
-   图标只有一份定义：templates/partials/icons.html 的 sprite（#i-<name>）。
-   模板侧用 {{template "icon" ...}}，JS 侧拼 HTML 时用这个 helper，两边产出同一个
-   <svg class="icon"><use href="#i-name"/></svg>；尺寸挂在挂载点上（core/base.css）。 */
-function iconHtml(name, cls) {
-  return '<svg class="icon' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+var SVG_NS = 'http://www.w3.org/2000/svg';
+
+function domEl(tag, attrs, children) {
+  var node = document.createElement(tag);
+  if (attrs) {
+    Object.keys(attrs).forEach(function(k) {
+      var v = attrs[k];
+      if (v === undefined || v === null || v === false) return;
+      if (k === 'className') node.className = v;
+      else if (k === 'text') node.textContent = String(v);
+      else if (k === 'style' && typeof v === 'object') {
+        Object.keys(v).forEach(function(sk) { node.style.setProperty(sk, v[sk]); });
+      } else if (v === true) node.setAttribute(k, '');
+      else node.setAttribute(k, String(v));
+    });
+  }
+  if (children) {
+    for (var i = 0; i < children.length; i++) {
+      var c = children[i];
+      if (c === undefined || c === null || c === false) continue;
+      node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    }
+  }
+  return node;
+}
+
+
+function createIconEl(name, cls) {
+  var svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'icon' + (cls ? ' ' + cls : ''));
+  svg.setAttribute('aria-hidden', 'true');
+  var use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', '#i-' + name);
+  svg.appendChild(use);
+  return svg;
 }
 
 /* AI 可识别扩展名单源在服务端（internal/service/ai/media.go），api.js 启动时
@@ -56,21 +79,32 @@ function iconForMime(mimeType) {
   return 'file';
 }
 
-/* id 为 0（未索引/无缩略图）时绝不发请求。 */
-function fileThumbHtml(id, mimeOrName, cls) {
+function fileThumbKind(mimeOrName) {
   var value = String(mimeOrName || '');
-  var kind = /^(image|video|audio|application|text|font|model)\//.test(value)
+  return /^(image|video|audio|application|text|font|model)\//.test(value)
     ? iconForMime(value)
     : iconForName(value);
-  var wrap = 'file-thumb' + (cls ? ' ' + cls : '');
+}
+
+function createFileThumbEl(id, mimeOrName, cls) {
+  var kind = fileThumbKind(mimeOrName);
+  var wrap = domEl('span', { className: 'file-thumb' + (cls ? ' ' + cls : '') }, [
+    createIconEl(kind)
+  ]);
   if (kind === 'image' && id) {
-    return '<span class="' + wrap + '">' +
-      iconHtml('image') +
-      '<img class="file-thumb-img" loading="lazy" decoding="async" width="22" height="22" alt="" src="/api/files/thumb/' + id + '"' +
-      ' onerror="this.remove()">' +
-      '</span>';
+    var img = domEl('img', {
+      className: 'file-thumb-img',
+      loading: 'lazy',
+      decoding: 'async',
+      width: 22,
+      height: 22,
+      alt: '',
+      src: '/api/files/thumb/' + id
+    });
+    img.addEventListener('error', function() { img.remove(); });
+    wrap.appendChild(img);
   }
-  return '<span class="' + wrap + '">' + iconHtml(kind) + '</span>';
+  return wrap;
 }
 
 function iconForName(name) {
@@ -116,9 +150,6 @@ async function withBusy(owner, key, fn) {
   }
 }
 
-/* ── 删除确认统一骨架 ──
-   showConfirm+API.del+reportResult 的全站单源：参数永远在 URL query（API.del 无 body）；
-   成功播报默认 'info'，失败不执行任何刷新；opts.name 是被删实体名，渲染成芯片。 */
 function confirmDelete(msg, url, opts) {
   opts = opts || {};
   showConfirm(msg, function() {
@@ -244,13 +275,11 @@ function pathFromLocation(prefix) {
   return decodePath(window.location.pathname.substring(prefix.length));
 }
 
-/* HTML 拼接处调用方自行 escHtml（转义需求随站点不同），这里只保证前缀与编码单源。 */
 function fileDetailHref(path, from) {
   var href = '/files/detail/' + encodePath(path);
   return from ? href + '?from=' + encodeURIComponent(from) : href;
 }
 
-/* 存储读写：隐私模式或被禁用时会抛 SecurityError，统一吞掉。 */
 function readStored(storage, key, fallback) {
   try {
     var raw = storage.getItem(key);

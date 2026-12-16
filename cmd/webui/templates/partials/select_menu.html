@@ -1,5 +1,5 @@
 {{define "selectMenuField"}}
-<div class="select-menu{{with .OuterClass}} {{.}}{{end}}{{with .Class}} {{.}}{{end}}"x-data="selectMenu({ {{.DataExpr}} })"
+<div class="select-menu{{with .Class}} {{.}}{{end}}" x-data="selectMenu({ {{.DataExpr}} })"
      {{with .OnChange}}@change="{{.}}"{{end}}
      @click.outside="close()">
     <button type="button" x-ref="trigger" class="select-menu-trigger{{with .TriggerClass}} {{.}}{{end}}"{{with .Id}} id="{{.}}"{{end}}
