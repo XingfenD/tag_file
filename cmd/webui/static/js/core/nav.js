@@ -38,7 +38,7 @@ document.addEventListener('alpine:init', function() {
     query: '',
     highlight: 0,
     items: COMMAND_ITEMS,
-    filtered: function() { return commandMatches(this.items, this.query); },
+    get filtered() { return commandMatches(this.items, this.query); },
     show: function() {
       this.query = '';
       this.highlight = 0;
@@ -57,14 +57,14 @@ document.addEventListener('alpine:init', function() {
     onKeydown: function(e) {
       var self = this;
       suggestKeydown(e, {
-        items: function() { return self.filtered(); },
+        items: function() { return self.filtered; },
         isOpen: function() { return self.open; },
         open: function() { self.show(); },
         close: function() { self.close(); },
         getHighlight: function() { return self.highlight; },
         setHighlight: function(i) { self.highlight = i; },
         pick: function(i) {
-          var item = self.filtered()[i];
+          var item = self.filtered[i];
           if (item) window.location.href = item.href;
         }
       });
@@ -80,7 +80,7 @@ document.addEventListener('alpine:init', function() {
     coreVersion: '',
     webuiVersion: '',
     _statsWarned: false,
-    label: function() {
+    get label() {
       if (!this.coreVersion || !this.webuiVersion) return '';
       return 'core ' + this.coreVersion + ' · webui ' + this.webuiVersion;
     },

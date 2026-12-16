@@ -173,13 +173,13 @@ document.addEventListener('alpine:init', function() {
         return from === 'search' || from === 'review' ? from : '';
       },
 
-      backHref: function() {
+      get backHref() {
         if (this.from === 'search') return '/search';
         if (this.from === 'review') return '/review';
         return '/files';
       },
 
-      backLabel: function() {
+      get backLabel() {
         if (this.from === 'search') return '返回标签搜索';
         if (this.from === 'review') return '返回 AI 打标';
         return '返回文件列表';
@@ -308,7 +308,7 @@ document.addEventListener('alpine:init', function() {
         this.error = '';
       },
 
-      tagCount: function() {
+      get tagCount() {
         return (this.detail && this.detail.pagination && this.detail.pagination.total) || 0;
       },
 
@@ -399,7 +399,7 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      aiActionLabel: function() {
+      get aiActionLabel() {
         var s = (this.detail && this.detail.file && this.detail.file.ai_status) || '';
         return (!s || s === 'failed') ? 'AI 识别' : '重新识别';
       },
@@ -433,11 +433,11 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      pendingSuggestions: function() {
+      get pendingSuggestions() {
         return (this.detail && this.detail.pending_suggestions) || [];
       },
 
-      isDefaultGroupActive: function() {
+      get isDefaultGroupActive() {
         var groups = (this.detail && this.detail.groups) || [];
         for (var i = 0; i < groups.length; i++) {
           if (groups[i].id === this.currentGroupID) return !!groups[i].is_default;
@@ -459,7 +459,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       reviewAllSuggestions: function(kind) {
-        var ids = this.pendingSuggestions().map(function(s) { return s.suggestion_id; });
+        var ids = this.pendingSuggestions.map(function(s) { return s.suggestion_id; });
         if (!ids.length) return;
         if (kind !== 'reject') return this.postSuggestionReview(ids, kind);
         var self = this;

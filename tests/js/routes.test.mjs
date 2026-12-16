@@ -42,10 +42,10 @@ test('palette store sources items from routes and filters by label or hint', () 
   assert.ok(items.every((it) => it.href && it.label), '每个入口应有 href 与 label');
 
   stores.palette.query = review.label.slice(-2);
-  const hits = [...stores.palette.filtered()].map((it) => it.href);
+  const hits = [...stores.palette.filtered].map((it) => it.href);
   assert.ok(hits.includes('/review'), '按自身标签过滤应命中自身');
   assert.ok(hits.length < items.length, '过滤必须收窄结果');
 
   stores.palette.query = '';
-  assert.equal(stores.palette.filtered().length, items.length);
+  assert.equal(stores.palette.filtered.length, items.length);
 });

@@ -26,6 +26,11 @@ return {
     return this.recSeen.length;
   },
 
+  get recProgress() {
+    if (!(this.recTotal > 0)) return 0;
+    return Math.max(0, Math.min(1, (this.recTotal - this.recRemaining) / this.recTotal));
+  },
+
   readSeen: function() {
     var raw = readStoredJSON(sessionStorage, 'tagfile_recommend_seen', []);
     if (!Array.isArray(raw)) return [];

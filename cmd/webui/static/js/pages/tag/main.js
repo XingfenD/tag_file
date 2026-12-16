@@ -174,7 +174,7 @@ document.addEventListener('alpine:init', function() {
         if (data.view === 'tree') this.updateSideCounts(data.tree || []);
       },
 
-      sidebarItems: function() {
+      get sidebarItems() {
         var counts = this.sideCounts || {};
         var list = [{ id: '', name: '全部', count: this.sideTotal || 0 }];
         this.categories.forEach(function(c) {

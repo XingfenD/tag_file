@@ -127,9 +127,9 @@ const detailData = (suggestions, extra = {}) => ({
 
 test('pendingSuggestions is an empty list without a loaded detail', () => {
   const { obj } = loadDetailPage();
-  assert.deepEqual(Array.from(obj.pendingSuggestions()), []);
+  assert.deepEqual(Array.from(obj.pendingSuggestions), []);
   obj.detail = { pending_suggestions: [pendingSug(1)] };
-  assert.equal(obj.pendingSuggestions().length, 1);
+  assert.equal(obj.pendingSuggestions.length, 1);
 });
 
 test('isDefaultGroupActive follows the selected group', () => {
@@ -137,11 +137,11 @@ test('isDefaultGroupActive follows the selected group', () => {
   obj.detail = { groups: [{ id: 1, is_default: true }, { id: 2, is_default: false }] };
 
   obj.currentGroupID = 1;
-  assert.equal(obj.isDefaultGroupActive(), true);
+  assert.equal(obj.isDefaultGroupActive, true);
   obj.currentGroupID = 2;
-  assert.equal(obj.isDefaultGroupActive(), false);
+  assert.equal(obj.isDefaultGroupActive, false);
   obj.currentGroupID = 99;
-  assert.equal(obj.isDefaultGroupActive(), false);
+  assert.equal(obj.isDefaultGroupActive, false);
 });
 
 test('reviewing one suggestion posts only its id and reloads the detail', async () => {

@@ -53,7 +53,7 @@ func (rt *Router) HandleRenameGroup(c *gin.Context) {
 		respondErr(c, "参数不完整")
 		return
 	}
-	groupID, ok := parseUintParam(c, "id", "参数不完整")
+	groupID, ok := parseUintParam(c, "id", "无效的标签组ID")
 	if !ok {
 		return
 	}

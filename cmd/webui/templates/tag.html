@@ -15,7 +15,7 @@
             <!-- 只在分类首次加载期间出现；切分类刷新走标签列表的 loading，不碰这条。 -->
             {{template "skeleton" (dict "Variant" "rows" "Count" 5 "Compact" true "Show" "catsLoading")}}
             <ul id="side-category-list" class="dir-file-list" x-show="!catsLoading">
-                <template x-for="c in sidebarItems()" :key="'c' + c.id">
+                <template x-for="c in sidebarItems" :key="'c' + c.id">
                     <li class="row side-category-item" tabindex="0"
                         :class="{active: category === String(c.id), 'is-editing': catEditor.editing === c.id}"
                         :aria-current="category === String(c.id) ? 'true' : 'false'"

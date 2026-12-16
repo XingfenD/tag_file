@@ -12,6 +12,15 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Keep module-internal state (AI schema cache, event hubs, modal focus stack, search schema and row sequence, config rule checkers, media extension tables, header scroll helpers) inside closures, leaving only the shared functions on the global scope.
 - 将模块内部状态（AI schema 缓存、事件 hub、弹窗焦点栈、搜索 schema 与行序号、配置规则校验表、媒体扩展名表、顶栏滚动辅助函数）收进闭包，全局只保留共享函数。
 
+- Route optional uint parsing through helpers that emit their own invalid-parameter response, and normalise the duplicated invalid-ID wording.
+- 可选 uint 参数解析统一走自带错误响应的 helper，并统一重复的无效 ID 文案。
+
+- Expose template-derived values as getters and move progress arithmetic out of template style bindings.
+- 模板派生值统一改为 getter，并把进度条算术从模板样式绑定移入 JS。
+
+- Reuse the toast z-index token for the drag preview and tokenise the sidebar white overlays.
+- 拖拽预览复用 toast 层级 token，侧栏白色叠加值收敛为 token。
+
 ### Fixed / 修复
 
 - Skip updates when dropping a tag on its current parent and clear stale collapse state when a branch becomes a leaf.

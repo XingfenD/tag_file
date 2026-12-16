@@ -73,7 +73,7 @@ test('sidebar counts come from the unfiltered totals, not the filtered tree', ()
 
   obj.category = '2';
   obj.tree = [node(3, 2)];
-  const items = obj.sidebarItems();
+  const items = obj.sidebarItems;
   assert.equal(items.find((i) => i.id === '').count, 3);
   assert.equal(items.find((i) => i.id === 1).count, 2);
   assert.equal(items.find((i) => i.id === 2).count, 1);

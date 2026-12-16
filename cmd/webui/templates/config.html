@@ -42,8 +42,8 @@
     </template>
     {{template "empty" (dict "Text" "无匹配配置项" "Icon" "search" "Hint" "换一个关键词试试" "Show" "filterEmpty()")}}
 
-    <div class="config-dirty-bar glass glass--strong" x-show="anyDirty()" x-cloak>
-        <span class="config-dirty-text" x-text="dirtyCount() + ' 个字段有未保存的修改'"></span>
+    <div class="config-dirty-bar glass glass--strong" x-show="anyDirty" x-cloak>
+        <span class="config-dirty-text" x-text="dirtyCount + ' 个字段有未保存的修改'"></span>
         <button type="button" class="btn btn-primary btn-sm" :disabled="savingAll" @click="saveAllDirty()"
                 x-text="savingAll ? '保存中...' : '全部保存'"></button>
     </div>

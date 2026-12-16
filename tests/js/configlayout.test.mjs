@@ -118,13 +118,13 @@ test('saveAllDirty saves dirty groups in order and counts dirty fields', async (
   const saved = [];
   obj.saveGroup = (g) => { saved.push(g.id); return Promise.resolve(); };
 
-  assert.equal(obj.dirtyCount(), 3);
+  assert.equal(obj.dirtyCount, 3);
   await obj.saveAllDirty();
   assert.deepEqual(saved, ['b', 'c']);
 
   saved.length = 0;
   obj.blocks.forEach((g) => g.input_boxes.forEach((f) => { f.value = f.savedPayload; }));
-  assert.equal(obj.dirtyCount(), 0);
+  assert.equal(obj.dirtyCount, 0);
   await obj.saveAllDirty();
   assert.deepEqual(saved, []);
 });

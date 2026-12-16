@@ -205,6 +205,15 @@
     --sidebar-text: #a9c6bf;
     --sidebar-active: #2dd4bf;
     --sidebar-border: rgba(255, 255, 255, 0.06);
+    /* 侧栏底色两档主题都偏深，叠加在它上面的白色层不随主题变化。 */
+    --sidebar-brand: #fff;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+    --sidebar-hover-text: #dde;
+    --sidebar-muted: rgba(255, 255, 255, 0.6);
+    --sidebar-control-bg: rgba(255, 255, 255, 0.08);
+    --sidebar-control-border: rgba(255, 255, 255, 0.1);
+    --sidebar-control-hover-bg: rgba(255, 255, 255, 0.12);
+    --sidebar-control-hover-border: rgba(255, 255, 255, 0.18);
 
   }
 
