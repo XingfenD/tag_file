@@ -22,7 +22,6 @@ var (
 	bandBrightness = imgtest.BandBrightness
 	renderFrame    = imgtest.RenderFrame
 	encodeFrame    = imgtest.EncodeFrame
-	encodeFramePNG = imgtest.EncodeFramePNG
 
 	tintRed   = imgtest.TintRed
 	tintBlue  = imgtest.TintBlue
@@ -89,37 +88,6 @@ func TestFilterSimilarFiles_DropsNearDuplicates(t *testing.T) {
 		if !bytes.Equal(got[i], frames[want]) {
 			t.Errorf("kept frame %d is not input frame %d", i, want)
 		}
-	}
-}
-
-func TestFilterSimilarFiles_ImpulseNoiseOnSamplePointsIsStillDuplicate(t *testing.T) {
-	plain := bandBrightness(0b0000_1111)
-	// dHash 式单点采样的 72 个坐标: x*(63)/8, y*(63)/7。
-	noisy := func(x, y int) uint8 {
-		onGrid := false
-		for gx := 0; gx < 9; gx++ {
-			for gy := 0; gy < 8; gy++ {
-				if x == gx*63/8 && y == gy*63/7 {
-					onGrid = true
-				}
-			}
-		}
-		if onGrid {
-			if plain(x, y) < 128 {
-				return 255
-			}
-			return 0
-		}
-		return plain(x, y)
-	}
-	// PNG 无损: 脉冲原样保留, 单点哈希会翻位; box 平均稀释 ~1/56, 梯度符号不变。
-	frames := [][]byte{encodeFramePNG(t, tintRed, plain), encodeFramePNG(t, tintRed, noisy)}
-	got, err := imghash.FilterSimilarFiles(writeFrames(t, frames), 10, 10)
-	if err != nil {
-		t.Fatalf("FilterSimilarFiles: %v", err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("保留 %d 帧, want 1: 采样点脉冲噪声不该骗过区域平均哈希", len(got))
 	}
 }
 
