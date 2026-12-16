@@ -1,12 +1,10 @@
 /* Alpine.js Shared Stores (Toast / Confirm / Form Modal).
    Loaded before Alpine so alpine:init registers all stores first. */
 
-/* Toast 图标：sprite 里的描边图标，stroke 取 currentColor（即各类型的语义色）。
-   常量字符串不掺任何用户输入，模板用 x-html 渲染是安全的。 */
-var TOAST_ICONS = {
-  success: iconHtml('check-circle'),
-  error: iconHtml('alert'),
-  info: iconHtml('info')
+var TOAST_ICON_NAMES = {
+  success: 'check-circle',
+  error: 'alert',
+  info: 'info'
 };
 
 var MODAL_FOCUS_STACK = [];
@@ -123,7 +121,7 @@ document.addEventListener('alpine:init', function() {
       }
       return null;
     },
-    icon: function(type) { return TOAST_ICONS[type] || TOAST_ICONS.info; },
+    iconName: function(type) { return TOAST_ICON_NAMES[type] || TOAST_ICON_NAMES.info; },
     segments: function(msg) {
       msg = msg == null ? '' : String(msg);
       var out = [], re = /«([^»]+)»/g, last = 0, m;

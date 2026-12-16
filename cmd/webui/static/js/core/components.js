@@ -67,6 +67,11 @@ document.addEventListener('alpine:init', function() {
         this.open = this.filtered.length > 0;
         this.highlight = -1;
       },
+      onInput: function(e) {
+        if (e && e.target) this.value = e.target.value;
+        this.render();
+        if (typeof cfg.onInput === 'function') cfg.onInput(this.value);
+      },
       select: function(t) {
         this.value = t.name;
         this.selectedId = t.id || '';
@@ -152,6 +157,41 @@ document.addEventListener('alpine:init', function() {
     };
   });
 
+  Alpine.data('fileThumb', function(cfg) {
+    cfg = cfg || {};
+    return {
+      brokenId: 0,
+      extsVer: 0,
+      init: function() {
+        var self = this;
+        if (typeof API !== 'undefined' && API.mediaExtsReady) {
+          API.mediaExtsReady.then(function() { self.extsVer++; });
+        }
+      },
+      get id() {
+        return typeof cfg.id === 'function' ? cfg.id() : cfg.id;
+      },
+      get kind() {
+        this.extsVer;
+        var src = typeof cfg.source === 'function' ? cfg.source() : cfg.source;
+        return fileThumbKind(src);
+      },
+      get iconHref() {
+        return '#i-' + this.kind;
+      },
+      get showImg() {
+        var id = this.id;
+        return !!(id && this.brokenId !== id && this.kind === 'image');
+      },
+      get imgSrc() {
+        return '/api/files/thumb/' + this.id;
+      },
+      onError: function() {
+        this.brokenId = this.id || 0;
+      }
+    };
+  });
+
   Alpine.data('infoTip', function() {
     return {
       open: false,
@@ -168,19 +208,30 @@ document.addEventListener('alpine:init', function() {
     };
   });
 
+  var SORT_FIELD_OPTIONS = [
+    { value: 'name', label: '名称' },
+    { value: 'size', label: '大小' },
+    { value: 'tagcnt', label: '标签数' },
+    { value: 'type', label: '类型' }
+  ];
+
   Alpine.data('sortControls', function(cfg) {
     cfg = cfg || {};
     return {
       field: 'name',
       order: 'asc',
+      fieldOptions: SORT_FIELD_OPTIONS,
       init: function() {
         var prefix = cfg.prefix || 'tagfile';
         var st = readSortState(prefix, { field: cfg.defaultField || 'name', order: cfg.defaultOrder || 'asc' });
         this.field = st.field;
         this.order = st.order;
       },
-      get orderLabelHtml() {
-        return this.order === 'desc' ? '降序 ' + iconHtml('chevron-down') : '升序 ' + iconHtml('chevron-up');
+      get orderLabel() {
+        return this.order === 'desc' ? '降序' : '升序';
+      },
+      get orderIcon() {
+        return this.order === 'desc' ? 'chevron-down' : 'chevron-up';
       },
       change: function() {
         var prefix = cfg.prefix || 'tagfile';
@@ -357,9 +408,6 @@ document.addEventListener('alpine:init', function() {
     };
   });
 
-  /* ── 页内目录 ──
-     通过 [data-target] 收集区块并交由 scrollspy 观察高亮；
-     MutationObserver 负责响应 x-for 晚于 init 插入的动态锚点。 */
   Alpine.data('sectionNav', function() {
     var targets = [];
     var disconnect = null;

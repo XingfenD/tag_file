@@ -57,6 +57,12 @@ document.addEventListener('alpine:init', function() {
       addTagSelectedId: 0,
       addTagSelectedName: '',
       addTagReset: 0,
+
+      tagValueOptions: function() {
+        return [{ value: '', label: '可选值' }].concat(
+          (this.tagValueChoices || []).map(function(v) { return { value: v.value, label: v.value }; })
+        );
+      },
       /* 标签组页签的行内改名 / 新建。 */
       groupEditor: createInlineRowEditor({
         emptyID: 0,

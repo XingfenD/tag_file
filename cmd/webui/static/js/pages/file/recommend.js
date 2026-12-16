@@ -3,6 +3,12 @@
 /* Same cap as maxRandomExclude on the server. */
 var RECOMMEND_SEEN_CAP = 500;
 
+var RECOMMEND_SCOPE_OPTIONS = [
+  { value: 'todo', label: '待完成打标' },
+  { value: 'untagged', label: '尚无标签' },
+  { value: 'all', label: '全部文件' }
+];
+
 function buildRecommendMixin() {
 return {
   recScope: 'todo',
@@ -11,6 +17,10 @@ return {
   recRemaining: 0,
   recEmpty: false,
   pipelineBusy: false,
+
+  recScopeOptions: function() {
+    return RECOMMEND_SCOPE_OPTIONS;
+  },
 
   get recSeenCount() {
     return this.recSeen.length;

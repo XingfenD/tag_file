@@ -2,7 +2,7 @@
 <div class="config-group-head" role="button" tabindex="0"
      :aria-expanded="!collapsed"{{with .BodyID}} aria-controls="{{.}}"{{end}}{{with .BodyIDExpr}} :aria-controls="{{.}}"{{end}}
      @click="toggle()" @keydown.enter.prevent="toggle()" @keydown.space.prevent="toggle()">
-    <span class="config-group-arrow" x-html="collapsed ? iconHtml('chevron-right') : iconHtml('chevron-down')"></span>
+    <span class="config-group-arrow" :class="{'is-open': !collapsed}">{{template "icon" (dict "Name" "chevron-right")}}</span>
     {{if .TitleExpr}}<h3 class="card-title" x-text="{{.TitleExpr}}"></h3>{{else}}<h3 class="card-title">{{.Title}}</h3>{{end}}
     {{if .Badges}}<span class="badge" x-show="groupDirty(g)" x-cloak>未保存</span>{{end}}
 </div>

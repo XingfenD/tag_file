@@ -1,10 +1,10 @@
 {{define "tagSearchField"}}
-<div class="{{if not .Bare}}form-group{{else}}{{.OuterClass}}{{end}} pos-rel" x-data="tagSearch({ {{.DataExpr}} })" @tag-selected="{{.OnPicked}}">
+<div class="{{if not .Bare}}form-group {{else}}{{with .OuterClass}}{{.}} {{end}}{{end}}pos-rel" x-data="tagSearch({ {{.DataExpr}} })" @tag-selected="{{.OnPicked}}">
     {{with .Label}}<label>{{.}}</label>{{end}}
     <input{{with .InputId}} id="{{.}}"{{end}}{{with .InputName}} name="{{.}}"{{end}}{{if .Required}} required{{end}}{{with .InputClass}} class="{{.}}"{{end}} x-model="value"
-           {{with .PlaceholderBind}}:placeholder="{{.}}"{{else}}placeholder="{{.Placeholder}}"{{end}} autocomplete="off"{{with .Width}} style="width:{{.}}"{{end}}
+           {{with .PlaceholderBind}}:placeholder="{{.}}"{{else}}placeholder="{{.Placeholder}}"{{end}} autocomplete="off"
            :class="{'tag-selected': selectedId}"
-           @input="{{.OnInput}}" @focus="render" @blur="close" @keydown="onKeydown">
+           @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
     <div{{with .DropdownId}} id="{{.}}"{{end}} class="dropdown glass glass--pop{{with .DropdownClass}} {{.}}{{end}}" :class="{active: open}">
         <template x-for="(t, i) in filtered" :key="'{{.KeyPrefix}}' + t.id">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"

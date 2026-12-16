@@ -1,5 +1,3 @@
-/* 树节点不进 Alpine 响应式代理；x-html 只随 renderToken 与 cfg.sort() 重绘。 */
-
 function countSubtreeAi(node) {
   var total = { pending: 0, running: 0, failed: 0 };
   if (!node || !node.children) return total;
@@ -36,20 +34,23 @@ document.addEventListener('alpine:init', function() {
     unindexed: 'var(--ink-muted)'
   };
 
+  var tipData = new WeakMap();
+  var boundContainers = new WeakSet();
+  var boundScrollHosts = new WeakSet();
+
   Alpine.data('directoryTree', function(cfg) {
     cfg = cfg || {};
-    // 宿主元素：x-html 求值时 this.$el 会指向子元素 .tree-root，不能依赖动态 $el。
-    var rootEl = null;
     var nodes = [];
-    var lazyHtml = {};
+    var lazyNodes = {};
     var scrollRestored = false;
     var loadSeq = createSeq();
 
     function hostEl(ctx) {
-      return rootEl || (ctx && ctx.$el) || null;
+      return (ctx && ctx.$el) || null;
     }
 
     function treeRoot(ctx) {
+      if (ctx && ctx.$refs && ctx.$refs.treeRoot) return ctx.$refs.treeRoot;
       var el = hostEl(ctx);
       if (!el) return null;
       if (el.classList && el.classList.contains('tree-root')) return el;
@@ -64,7 +65,17 @@ document.addEventListener('alpine:init', function() {
       expandedDirs: new Set(),
 
       init: function() {
-        rootEl = this.$el || null;
+        var self = this;
+        var container = treeRoot(this);
+        if (container) this.bindContainerEvents(container);
+        if (typeof Alpine !== 'undefined' && Alpine.effect) {
+          this._renderEffect = Alpine.effect(function() {
+            self.renderToken;
+            if (cfg.sort) cfg.sort();
+            if (cfg.filter) cfg.filter();
+            self.renderTree();
+          });
+        }
         this.load();
       },
 
@@ -84,7 +95,7 @@ document.addEventListener('alpine:init', function() {
           this.error = '';
         }
         this.expandedDirs = new Set();
-        lazyHtml = {};
+        lazyNodes = {};
         this.isEmpty = !nodes.length;
         this.loading = false;
         this._pendingLoaded = true;
@@ -135,11 +146,13 @@ document.addEventListener('alpine:init', function() {
         return !hasMatch(nodes);
       },
 
-      treeHtml: function() {
+      renderTree: function() {
         var self = this;
-        this.renderToken;
+        var container = treeRoot(this);
         var filter = this.currentFilter();
-        function nodeRender(n, depth) {
+        var allowLazy = cfg.lazyUnindexed !== false;
+
+        function buildNode(n, depth) {
           if (!n.is_dir) {
             var ai = { pending: 0, running: 0, failed: 0 };
             if (n.indexed) {
@@ -147,34 +160,74 @@ document.addEventListener('alpine:init', function() {
               else if (n.ai_status === 'running') ai.running = 1;
               else if (n.ai_status === 'failed') ai.failed = 1;
             }
-            return { html: treeNodeMatches(n, filter) ? self.fileRowHtml(n) : '', ai: ai };
+            return { el: treeNodeMatches(n, filter) ? self.buildFileRowEl(n) : null, ai: ai };
           }
           var totalAi = { pending: 0, running: 0, failed: 0 };
-          var childHtml = [];
+          var childEls = [];
           (n.children || []).forEach(function(c) {
-            var res = nodeRender(c, depth + 1);
+            var res = buildNode(c, depth + 1);
             totalAi.pending += res.ai.pending;
             totalAi.running += res.ai.running;
             totalAi.failed += res.ai.failed;
-            if (res.html) childHtml.push(res.html);
+            if (res.el) childEls.push(res.el);
           });
-          if (filter !== 'all' && childHtml.length === 0) return { html: '', ai: totalAi };
-          var children = childHtml.length ? '<div class="tree-children">' + childHtml.join('') + '</div>' : '';
+          if (filter !== 'all' && childEls.length === 0) return { el: null, ai: totalAi };
+
           var dirPath = n.path || '';
-          var openAttr = '';
+          var key = 'tagfile_tree_open:' + dirPath;
+          var isOpen = false;
           try {
-            if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('tagfile_tree_open:' + dirPath) === '1') {
-              openAttr = ' open';
+            if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(key) === '1') {
+              isOpen = true;
             }
           } catch (e) {}
-          var html = '<details class="tree-dir"' + openAttr + ' data-tree-path="' + escHtml(dirPath) + '" style="--td:' + depth + '">' +
-            '<summary class="row tree-summary"><span class="tree-caret">' + iconHtml('chevron-right') + '</span>' +
-            '<span class="tree-dir-name">' + escHtml(n.name) + '/</span>' +
-            self.dirStatusHtml(n, totalAi) + '</summary>' +
-            children + '</details>';
-          return { html: html, ai: totalAi };
+
+          var summaryChildren = [
+            domEl('span', { className: 'tree-caret' }, [createIconEl('chevron-right')]),
+            domEl('span', { className: 'tree-dir-name', text: n.name + '/' })
+          ].concat(self.buildDirStatusEls(n, totalAi));
+
+          var details = domEl('details', {
+            className: 'tree-dir',
+            'data-tree-path': dirPath,
+            style: { '--td': String(depth) }
+          }, [
+            domEl('summary', { className: 'row tree-summary' }, summaryChildren)
+          ]);
+
+          if (childEls.length) {
+            details.appendChild(domEl('div', { className: 'tree-children' }, childEls));
+          }
+          var lastOpen = isOpen;
+          if (isOpen) details.open = true;
+
+          details.addEventListener('toggle', function() {
+            if (details.isConnected === false || details.open === lastOpen) return;
+            lastOpen = details.open;
+            writeStored(sessionStorage, key, details.open ? '1' : '0');
+            var liveCont = treeRoot(self);
+            if (liveCont) self.syncBand(liveCont);
+            if (allowLazy && details.open && !self.expandedDirs.has(dirPath) && !lazyNodes[dirPath]) {
+              self.expandDir(details, dirPath);
+            }
+          });
+
+          return { el: details, ai: totalAi };
         }
-        this.$nextTick(function() {
+
+        if (container) {
+          var frag = document.createDocumentFragment();
+          var sorted = this.sortedNodes(nodes);
+          if (sorted && sorted.length > 0) {
+            sorted.forEach(function(n) {
+              var res = buildNode(n, 0);
+              if (res.el) frag.appendChild(res.el);
+            });
+          }
+          container.replaceChildren(frag);
+        }
+
+        var finish = function() {
           self.afterRender();
           if (self._pendingLoaded) {
             self._pendingLoaded = false;
@@ -183,33 +236,40 @@ document.addEventListener('alpine:init', function() {
               error: self.error
             });
           }
-        });
-        var sorted = this.sortedNodes(nodes);
-        if (!sorted || sorted.length === 0) return '';
-        return sorted.map(function(n) { return nodeRender(n, 0).html; }).join('');
+        };
+        if (typeof this.$nextTick === 'function') this.$nextTick(finish);
+        else finish();
       },
 
-      fileRowHtml: function(n) {
+      buildFileRowEl: function(n) {
         var cls = 'row tree-file' + (n.indexed ? '' : ' tree-unindexed');
-        var nameHtml = n.indexed
-          ? '<a href="' + fileDetailHref(n.path) + '">' + escHtml(n.name) + '</a>'
-          : '<span>' + escHtml(n.name) + '</span>';
-        var icon = n.indexed ? fileThumbHtml(n.id, n.name, 'file-thumb-sm file-thumb-preview') : '';
-        var pick = cfg.picks ? '<span class="tree-pick">' +
-          ((n.indexed && this.isAiMedia(n.name))
-            ? '<input type="checkbox" data-ai-pick="1" data-path="' + escHtml(n.path || '') + '" title="选中后可批量识别">'
-            : '') + '</span>' : '';
-        var ind = this.fileStatusHtml(n);
-        return '<div class="' + cls + '" data-file-path="' + escHtml(n.path || '') + '">' +
-          pick +
-          '<span class="tree-icon">' + icon + '</span>' +
-          '<span class="tree-name">' + nameHtml + '</span>' +
-          '<span class="tree-size">' + formatSize(n.file_size || 0) + '</span>' +
-          ind +
-          '</div>';
+        var children = [];
+        if (cfg.picks) {
+          var pickEl = domEl('span', { className: 'tree-pick' });
+          if (n.indexed && this.isAiMedia(n.name)) {
+            pickEl.appendChild(domEl('input', {
+              type: 'checkbox',
+              'data-ai-pick': '1',
+              'data-path': n.path || '',
+              title: '选中后可批量识别'
+            }));
+          }
+          children.push(pickEl);
+        }
+        children.push(domEl('span', { className: 'tree-icon' },
+          n.indexed ? [createFileThumbEl(n.id, n.name, 'file-thumb-sm file-thumb-preview')] : []));
+        children.push(domEl('span', { className: 'tree-name' }, [
+          n.indexed
+            ? domEl('a', { href: fileDetailHref(n.path), text: n.name })
+            : domEl('span', { text: n.name })
+        ]));
+        children.push(domEl('span', { className: 'tree-size', text: formatSize(n.file_size || 0) }));
+        var indEl = this.buildFileStatusEl(n);
+        if (indEl) children.push(indEl);
+        return domEl('div', { className: cls, 'data-file-path': n.path || '' }, children);
       },
 
-      fileStatusHtml: function(n) {
+      buildFileStatusEl: function(n) {
         var states = [];
         if (!n.indexed) {
           states.push({ kind: 'unindexed', color: STATUS_COLOR.unindexed, label: '未索引', hollow: true });
@@ -220,25 +280,25 @@ document.addEventListener('alpine:init', function() {
           else if (n.ai_status === 'failed') states.push({ kind: 'failed', color: STATUS_COLOR.failed, label: 'AI 识别失败' });
         }
         var tagCnt = n.indexed ? (Number(n.tag_cnt) || 0) : 0;
-        if (states.length === 0 && tagCnt === 0) return '';
+        if (states.length === 0 && tagCnt === 0) return null;
 
         var dCls = 'tree-dot';
-        var dStyle = '';
+        var dStyle = null;
         if (states.length === 0) {
           dCls += ' tree-dot-plain';
         } else if (states.length === 1) {
           var s = states[0];
           if (s.hollow) dCls += ' tree-dot-hollow';
-          else dStyle = ' style="--dot-c1:' + s.color + '"';
+          else dStyle = { '--dot-c1': s.color };
           if (s.pulse) dCls += ' tree-dot-pulse';
         } else {
           dCls += ' tree-dot-split';
           if (states[0].pulse || states[1].pulse) dCls += ' tree-dot-pulse';
-          dStyle = ' style="--dot-c1:' + states[0].color + ';--dot-c2:' + states[1].color + '"';
+          dStyle = { '--dot-c1': states[0].color, '--dot-c2': states[1].color };
         }
 
-        var inner = tagCnt > 0 ? '<span class="tree-tag-num">' + tagCnt + '</span>' : '';
-        var dotHtml = '<span class="' + dCls + '"' + dStyle + '>' + inner + '</span>';
+        var dotEl = domEl('span', { className: dCls, style: dStyle },
+          tagCnt > 0 ? [domEl('span', { className: 'tree-tag-num', text: String(tagCnt) })] : []);
 
         var tipRows = states.map(function(it) { return { kind: it.kind, text: it.label }; });
         var labels = states.map(function(it) { return it.label; });
@@ -246,12 +306,17 @@ document.addEventListener('alpine:init', function() {
           tipRows.push({ kind: 'tags', text: '已贴 ' + tagCnt + ' 个标签' });
           labels.push('已贴 ' + tagCnt + ' 个标签');
         }
-        var labelText = labels.join(' · ');
-        return '<span class="tree-ind" tabindex="0" role="img" aria-label="' + escHtml(labelText) +
-          '" data-tree-tip="' + escHtml(JSON.stringify(tipRows)) + '">' + dotHtml + '</span>';
+        var indEl = domEl('span', {
+          className: 'tree-ind',
+          tabindex: '0',
+          role: 'img',
+          'aria-label': labels.join(' · ')
+        }, [dotEl]);
+        tipData.set(indEl, tipRows);
+        return indEl;
       },
 
-      dirStatusHtml: function(n, precomputedAi) {
+      buildDirStatusEls: function(n, precomputedAi) {
         var hasFiles = typeof n.file_count === 'number';
         var total = hasFiles ? Math.max(0, Number(n.file_count) || 0) : 0;
         var done = Math.max(0, Number(n.done_count) || 0);
@@ -264,25 +329,34 @@ document.addEventListener('alpine:init', function() {
         if (ai.running > 0) coreStates.push({ color: STATUS_COLOR.running, pulse: true });
         if (ai.pending > 0) coreStates.push({ color: STATUS_COLOR.pending });
 
-        var coreHtml = '';
+        var coreEl = null;
         if (coreStates.length === 1) {
-          coreHtml = '<span class="tree-dir-core' + (coreStates[0].pulse ? ' tree-dot-pulse' : '') +
-            '" style="--core-c1:' + coreStates[0].color + '"></span>';
+          coreEl = domEl('span', {
+            className: 'tree-dir-core' + (coreStates[0].pulse ? ' tree-dot-pulse' : ''),
+            style: { '--core-c1': coreStates[0].color }
+          });
         } else if (coreStates.length === 2) {
           var p2 = coreStates[0].pulse || coreStates[1].pulse;
-          coreHtml = '<span class="tree-dir-core tree-dir-core-split' + (p2 ? ' tree-dot-pulse' : '') +
-            '" style="--core-c1:' + coreStates[0].color + ';--core-c2:' + coreStates[1].color + '"></span>';
+          coreEl = domEl('span', {
+            className: 'tree-dir-core tree-dir-core-split' + (p2 ? ' tree-dot-pulse' : ''),
+            style: { '--core-c1': coreStates[0].color, '--core-c2': coreStates[1].color }
+          });
         } else if (coreStates.length >= 3) {
           var p3 = coreStates[0].pulse || coreStates[1].pulse || coreStates[2].pulse;
-          coreHtml = '<span class="tree-dir-core tree-dir-core-tri' + (p3 ? ' tree-dot-pulse' : '') +
-            '" style="--core-c1:' + coreStates[0].color + ';--core-c2:' + coreStates[1].color +
-            ';--core-c3:' + coreStates[2].color + '"></span>';
+          coreEl = domEl('span', {
+            className: 'tree-dir-core tree-dir-core-tri' + (p3 ? ' tree-dot-pulse' : ''),
+            style: {
+              '--core-c1': coreStates[0].color,
+              '--core-c2': coreStates[1].color,
+              '--core-c3': coreStates[2].color
+            }
+          });
         }
 
-        var ringHtml = '<span class="tree-dir-ring" style="--pct:' + pct + '%">' + coreHtml + '</span>';
-        var ratioHtml = hasFiles
-          ? '<span class="tree-dir-ratio' + (allDone ? ' is-done' : '') + '">' + done + '/' + total + '</span>'
-          : '';
+        var ringEl = domEl('span', {
+          className: 'tree-dir-ring',
+          style: { '--pct': pct + '%' }
+        }, coreEl ? [coreEl] : []);
 
         var tipRows = [];
         var labels = [];
@@ -307,8 +381,23 @@ document.addEventListener('alpine:init', function() {
           tipRows.push({ kind: 'tags', text: '累计 ' + tagCnt + ' 个标签' });
           labels.push('累计 ' + tagCnt + ' 个标签');
         }
-        return ratioHtml + '<span class="tree-ind tree-dir-ind" role="img" aria-label="' + escHtml(labels.join(' · ')) +
-          '" data-tree-tip="' + escHtml(JSON.stringify(tipRows)) + '">' + ringHtml + '</span>';
+
+        var indEl = domEl('span', {
+          className: 'tree-ind tree-dir-ind',
+          role: 'img',
+          'aria-label': labels.join(' · ')
+        }, [ringEl]);
+        tipData.set(indEl, tipRows);
+
+        var out = [];
+        if (hasFiles) {
+          out.push(domEl('span', {
+            className: 'tree-dir-ratio' + (allDone ? ' is-done' : ''),
+            text: done + '/' + total
+          }));
+        }
+        out.push(indEl);
+        return out;
       },
 
       isAiMedia: function(name) {
@@ -319,34 +408,28 @@ document.addEventListener('alpine:init', function() {
         return AI_IMAGE_EXTS.indexOf(ext) >= 0 || AI_VIDEO_EXTS.indexOf(ext) >= 0;
       },
 
-      afterRender: function() {
-        var container = treeRoot(this);
-        if (!container) return;
-        if (cfg.picks) {
-          this.bindPickEvents(container);
-          this.syncPicks(container);
-        }
+      bindContainerEvents: function(container) {
+        if (!container || boundContainers.has(container)) return;
+        boundContainers.add(container);
+        if (cfg.picks) this.bindPickEvents(container);
         this.bindNavEvents(container);
         this.bindTipEvents(container);
         this.bindScrollMemory(container);
+      },
+
+      afterRender: function() {
+        var container = treeRoot(this);
+        if (!container) return;
+        this.bindContainerEvents(container);
+        if (cfg.picks) this.syncPicks(container);
         var self = this;
         var allowLazy = cfg.lazyUnindexed !== false;
         container.querySelectorAll('.tree-dir[data-tree-path]').forEach(function(el) {
           var dirPath = el.getAttribute('data-tree-path');
-          var key = 'tagfile_tree_open:' + dirPath;
-          if (el.open && lazyHtml[dirPath] && !hasLazy(el)) self.insertLazy(el, lazyHtml[dirPath]);
-          if (allowLazy && el.open && !self.expandedDirs.has(dirPath) && !lazyHtml[dirPath]) {
+          if (el.open && lazyNodes[dirPath] && !hasLazy(el)) self.insertLazy(el, lazyNodes[dirPath]);
+          if (allowLazy && el.open && !self.expandedDirs.has(dirPath) && !lazyNodes[dirPath]) {
             self.expandDir(el, dirPath);
           }
-          if (el.dataset.toggleWired === '1') return;
-          el.dataset.toggleWired = '1';
-          el.addEventListener('toggle', function() {
-            writeStored(sessionStorage, key, el.open ? '1' : '0');
-            self.syncBand(container);
-            if (allowLazy && el.open && !self.expandedDirs.has(dirPath) && !lazyHtml[dirPath]) {
-              self.expandDir(el, dirPath);
-            }
-          });
         });
         if (cfg.scrollKey && !scrollRestored) {
           scrollRestored = true;
@@ -358,8 +441,8 @@ document.addEventListener('alpine:init', function() {
       bindScrollMemory: function(container) {
         if (!cfg.scrollKey) return;
         var host = container.closest('.dir-section, #file-tree');
-        if (!host || host.dataset.scrollMemBound === '1') return;
-        host.dataset.scrollMemBound = '1';
+        if (!host || boundScrollHosts.has(host)) return;
+        boundScrollHosts.add(host);
         var key = cfg.scrollKey;
         host.addEventListener('scroll', function() {
           writeStored(sessionStorage, key, String(Math.round(host.scrollTop || 0)));
@@ -376,8 +459,6 @@ document.addEventListener('alpine:init', function() {
       },
 
       bindPickEvents: function(container) {
-        if (container.dataset.aiPickBound === '1') return;
-        container.dataset.aiPickBound = '1';
         container.addEventListener('click', function(e) {
           if (e.target.closest('input[data-ai-pick]')) e.stopPropagation();
         });
@@ -397,8 +478,6 @@ document.addEventListener('alpine:init', function() {
 
       bindNavEvents: function(container) {
         if (!cfg.onFileClick) return;
-        if (container.dataset.navBound === '1') return;
-        container.dataset.navBound = '1';
         container.addEventListener('click', function(e) {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
           if (e.target.closest('input[data-ai-pick]')) return;
@@ -415,25 +494,23 @@ document.addEventListener('alpine:init', function() {
       },
 
       bindTipEvents: function(container) {
-        if (container.dataset.tipBound === '1') return;
-        container.dataset.tipBound = '1';
         var activeTarget = null;
         container.addEventListener('mouseover', function(e) {
-          var ind = e.target.closest('.tree-ind[data-tree-tip]');
-          if (!ind || ind === activeTarget) return;
+          var ind = e.target.closest('.tree-ind');
+          if (!ind || !tipData.has(ind) || ind === activeTarget) return;
           activeTarget = ind;
           showTreeTip(ind);
         });
         container.addEventListener('mouseout', function(e) {
           if (!activeTarget) return;
-          var next = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('.tree-ind[data-tree-tip]') : null;
+          var next = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('.tree-ind') : null;
           if (next === activeTarget) return;
           activeTarget = null;
           hideTreeTip();
         });
         container.addEventListener('focusin', function(e) {
-          var ind = e.target.closest('.tree-ind[data-tree-tip]');
-          if (!ind) return;
+          var ind = e.target.closest('.tree-ind');
+          if (!ind || !tipData.has(ind)) return;
           activeTarget = ind;
           showTreeTip(ind);
         });
@@ -442,8 +519,7 @@ document.addEventListener('alpine:init', function() {
           hideTreeTip();
         });
         var scrollHost = container.closest('.dir-section, #file-tree');
-        if (scrollHost && scrollHost.dataset.tipScrollBound !== '1') {
-          scrollHost.dataset.tipScrollBound = '1';
+        if (scrollHost) {
           scrollHost.addEventListener('scroll', function() {
             if (activeTarget) { activeTarget = null; hideTreeTip(); }
           }, { passive: true });
@@ -544,6 +620,10 @@ document.addEventListener('alpine:init', function() {
       },
 
       destroy: function() {
+        if (this._renderEffect && typeof Alpine !== 'undefined' && Alpine.release) {
+          Alpine.release(this._renderEffect);
+          this._renderEffect = null;
+        }
         if (this._settleTimer) clearTimeout(this._settleTimer);
       },
 
@@ -601,11 +681,8 @@ document.addEventListener('alpine:init', function() {
         for (var i = 0; i < rows.length; i++) {
           if (rows[i].getAttribute('data-file-path') === fields.path) {
             var oldInd = rows[i].querySelector('.tree-ind');
-            var indHtml = this.fileStatusHtml(node);
-            if (indHtml) {
-              var tmp = document.createElement('div');
-              tmp.innerHTML = indHtml;
-              var freshInd = tmp.firstElementChild;
+            var freshInd = this.buildFileStatusEl(node);
+            if (freshInd) {
               if (oldInd) oldInd.replaceWith(freshInd);
               else rows[i].appendChild(freshInd);
             } else if (oldInd) {
@@ -621,7 +698,9 @@ document.addEventListener('alpine:init', function() {
             var summary = dirEl && dirEl.querySelector(':scope > .tree-summary');
             if (!summary) return;
             summary.querySelectorAll('.tree-dir-ratio, .tree-dir-ind').forEach(function(el) { el.remove(); });
-            summary.insertAdjacentHTML('beforeend', self.dirStatusHtml(anc, countSubtreeAi(anc)));
+            self.buildDirStatusEls(anc, countSubtreeAi(anc)).forEach(function(el) {
+              summary.appendChild(el);
+            });
           });
         }
       },
@@ -636,15 +715,18 @@ document.addEventListener('alpine:init', function() {
         return null;
       },
 
-      insertLazy: function(detailsEl, html) {
+      insertLazy: function(detailsEl, items) {
         var childrenEl = detailsEl.querySelector('.tree-children');
         if (!childrenEl) {
-          childrenEl = document.createElement('div');
-          childrenEl.className = 'tree-children';
+          childrenEl = domEl('div', { className: 'tree-children' });
           detailsEl.appendChild(childrenEl);
         }
-        childrenEl.insertAdjacentHTML('beforeend', html);
-        childrenEl.dataset.lazyHtml = '1';
+        var frag = document.createDocumentFragment();
+        for (var i = 0; i < items.length; i++) {
+          frag.appendChild(this.buildFileRowEl(items[i]));
+        }
+        childrenEl.appendChild(frag);
+        childrenEl.dataset.lazyLoaded = '1';
       },
 
       expandDir: async function(detailsEl, dirPath) {
@@ -652,17 +734,17 @@ document.addEventListener('alpine:init', function() {
         var data = await API.get('/api/files/expand?dir=' + encodeURIComponent(dirPath));
         if (!data.ok || !data.unindexed) return;
 
-        var html = '';
+        var items = [];
         for (var i = 0; i < data.unindexed.length; i++) {
           var u = data.unindexed[i];
-          html += this.fileRowHtml({ name: u.name, path: u.path, indexed: false, file_size: u.size });
+          items.push({ name: u.name, path: u.path, indexed: false, file_size: u.size });
         }
-        if (!html) return;
-        lazyHtml[dirPath] = (lazyHtml[dirPath] || '') + html;
+        if (!items.length) return;
+        lazyNodes[dirPath] = (lazyNodes[dirPath] || []).concat(items);
         // 请求在途树可能已重绘，重新按路径取活节点。
         var live = this.findDirEl(dirPath);
         if (live && !hasLazy(live)) {
-          this.insertLazy(live, html);
+          this.insertLazy(live, items);
           var cont = treeRoot(this);
           if (cont) this.syncBand(cont);
         }
@@ -672,40 +754,42 @@ document.addEventListener('alpine:init', function() {
 
   function hasLazy(detailsEl) {
     var c = detailsEl.querySelector('.tree-children');
-    return !!(c && c.dataset.lazyHtml === '1');
+    return !!(c && c.dataset.lazyLoaded === '1');
   }
 
   var tipEl = null;
   function ensureTreeTip() {
     if (tipEl) return tipEl;
-    tipEl = document.createElement('div');
-    tipEl.className = 'tree-tip glass glass--pop glass--sm';
-    tipEl.setAttribute('role', 'tooltip');
-    tipEl.setAttribute('aria-hidden', 'true');
+    tipEl = domEl('div', {
+      className: 'tree-tip glass glass--pop glass--sm',
+      role: 'tooltip',
+      'aria-hidden': 'true'
+    });
     document.body.appendChild(tipEl);
     return tipEl;
   }
 
   function showTreeTip(target) {
-    var raw = target.getAttribute('data-tree-tip');
-    if (!raw) return;
+    var rows = tipData.get(target);
+    if (!rows || !rows.length) return;
     var el = ensureTreeTip();
-    var parsed;
-    try { parsed = JSON.parse(raw); } catch (e) { return; }
-    var rows = parsed.map(function(item) {
+    var frag = document.createDocumentFragment();
+    rows.forEach(function(item) {
       var kind = item.kind;
-      var text = item.text;
-      var dot = '';
+      var dotEl = null;
       if (kind === 'unindexed') {
-        dot = '<span class="tree-tip-dot tree-tip-dot-hollow"></span>';
+        dotEl = domEl('span', { className: 'tree-tip-dot tree-tip-dot-hollow' });
       } else if (STATUS_COLOR[kind]) {
-        dot = '<span class="tree-tip-dot" style="background:' + STATUS_COLOR[kind] + '"></span>';
+        dotEl = domEl('span', { className: 'tree-tip-dot', style: { background: STATUS_COLOR[kind] } });
       } else if (kind === 'tags') {
-        dot = '<span class="tree-tip-hash">#</span>';
+        dotEl = domEl('span', { className: 'tree-tip-hash', text: '#' });
       }
-      return '<div class="tree-tip-row">' + dot + '<span>' + escHtml(text) + '</span></div>';
-    }).join('');
-    el.innerHTML = rows;
+      frag.appendChild(domEl('div', { className: 'tree-tip-row' }, [
+        dotEl,
+        domEl('span', { text: item.text })
+      ]));
+    });
+    el.replaceChildren(frag);
     el.classList.add('is-open');
     el.setAttribute('aria-hidden', 'false');
 
