@@ -1,4 +1,4 @@
-.PHONY: all build build-webui test check clean install run run-webui setup demo completion fe-check fe-test
+.PHONY: all build build-webui test vet check clean install run demo completion fe-check fe-test build-linux build-windows docker-build docker-demo
 
 BINARY_NAME := tagfile.out
 WEBUI_NAME := tagfile-webui.out
@@ -14,12 +14,11 @@ build-webui:
 test:
 	go test ./... -count=1
 
-# 一次跑完全部验证（Go 侧 + 前端侧）。
-check:
+vet:
 	go vet ./...
-	go test ./... -count=1
-	bash scripts/check_frontend.sh
-	node --test tests/js/*.test.mjs
+
+# 一次跑完全部验证（Go 侧 + 前端侧）。
+check: vet test fe-check fe-test
 
 fe-check:
 	bash scripts/check_frontend.sh
@@ -31,6 +30,7 @@ clean:
 	rm -f $(BINARY_NAME) $(WEBUI_NAME)
 	rm -rf .tagfile
 	rm -rf ./dist
+	rm -rf ./temp/demo_workspace
 
 install:
 	go install ./cmd/cli
@@ -42,9 +42,10 @@ demo: build
 	bash scripts/setup_demo_workspace.sh
 
 completion: build
-	./$(BINARY_NAME) completion zsh > /tmp/_tagfile && echo "source /tmp/_tagfile" ; \
-	./$(BINARY_NAME) completion bash > /tmp/tagfile.bash && echo "source /tmp/tagfile.bash" ; \
-	./$(BINARY_NAME) completion fish > /tmp/tagfile.fish && echo "cp /tmp/tagfile.fish ~/.config/fish/completions/"
+	@tmp="$$(mktemp -d)"; \
+	./$(BINARY_NAME) completion zsh > "$$tmp/_tagfile" && echo "source $$tmp/_tagfile"; \
+	./$(BINARY_NAME) completion bash > "$$tmp/tagfile.bash" && echo "source $$tmp/tagfile.bash"; \
+	./$(BINARY_NAME) completion fish > "$$tmp/tagfile.fish" && echo "cp $$tmp/tagfile.fish ~/.config/fish/completions/"
 
 build-linux:
 	GOOS=linux GOARCH=amd64 go build -o dist/$(BINARY_NAME)-linux ./cmd/cli

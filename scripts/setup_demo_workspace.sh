@@ -19,10 +19,8 @@ PNG_NIGHT="iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAe0lEQVR4nO3PQQ0AIBDAs
 PNG_MOSS="iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeklEQVR4nO3PUQkAIBTAwJfTEMYxryH8OITBAtxmn/V1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWPHYBXiThPDxVSc0AAAAASUVORK5CYII="
 
 cd "$PROJECT_ROOT"
-if [ ! -f "$BIN" ]; then
-	echo "=== 构建 tagfile ==="
-	go build -o "$BIN" ./cmd/cli
-fi
+echo "=== 构建 tagfile ==="
+go build -o "$BIN" ./cmd/cli
 
 echo "=== 重建演示工作区：$WORKSPACE ==="
 rm -rf "$WORKSPACE"
@@ -99,92 +97,9 @@ run file done photos/sunset-beach.png
 run file done videos/cat-playing.mp4
 
 echo "=== 写入识别任务与建议 ==="
+(cd "$PROJECT_ROOT" && go run ./scripts/seed_demo_workspace.go "$WORKSPACE")
+
 sql() { sqlite3 "$DB" "$1"; }
-
-file_id() { sql "select file_id from files where file_path='$1' limit 1;"; }
-tag_id() { sql "select tag_id from tags where tag_name='$1' order by tag_id limit 1;"; }
-
-# 一个任务挂到某个文件上，状态与帧数可控；返回新任务 id。
-add_task() {
-	sql "insert into ai_tasks (file_id, status, error, frame_count, source_task_id, refine_status)
-	     values ($1, '$2', '$3', $4, 0, '');
-	     select last_insert_rowid();"
-}
-
-# 待审建议：matched 为 0 表示新词，否则复用该标签；第七个参数可给出与模型
-# 原始建议不同的最终标签，用来展示列表里的「（原 …）」提示。
-add_pending() {
-	local final_tag="${7:-$4}"
-	sql "insert into ai_suggestions
-	       (task_id, file_id, category_name, tag_name, tag_value,
-	        final_category_name, final_tag_name, final_value, matched_tag_id, review_status)
-	     values ($1, $2, '$3', '$4', '$5', '$3', '$final_tag', '$5',
-	             $( [ "$6" = 0 ] && echo NULL || echo "$6" ), 'pending');"
-}
-
-# 已通过的建议：保留审批链路的样子，便于查看「已审」状态。
-add_approved() {
-	sql "insert into ai_suggestions
-	       (task_id, file_id, category_name, tag_name, tag_value,
-	        final_category_name, final_tag_name, final_value,
-	        matched_tag_id, approved_tag_id, review_status, reviewed_at)
-	     values ($1, $2, '$3', '$4', '$5', '$3', '$4', '$5', $6, $6, 'approved', CURRENT_TIMESTAMP);"
-}
-
-seed_for() {
-	# $1 文件路径 $2 帧数；按文件写死几条建议，读起来像一次真实识别的结果。
-	local fid tid
-	fid=$(file_id "$1")
-	tid=$(add_task "$fid" done "" "$2")
-
-	case "$1" in
-	photos/cat-british.png)
-		add_pending "$tid" "$fid" "内容主体" "猫" "英短" "$(tag_id 猫)"
-		add_pending "$tid" "$fid" "画面属性" "室内" "" "$(tag_id 室内)"
-		add_pending "$tid" "$fid" "画面属性" "逆光" "" 0
-		;;
-	photos/cat-ragdoll.png)
-		add_pending "$tid" "$fid" "内容主体" "猫" "布偶" "$(tag_id 猫)"
-		add_pending "$tid" "$fid" "画面属性" "俯拍" "" 0
-		add_pending "$tid" "$fid" "内容主体" "毛绒" "" 0
-		;;
-	photos/dog-husky.png)
-		add_pending "$tid" "$fid" "内容主体" "狗" "哈士奇" "$(tag_id 狗)"
-		add_pending "$tid" "$fid" "画面属性" "户外" "" "$(tag_id 户外)"
-		add_pending "$tid" "$fid" "画面属性" "雪地" "" 0
-		;;
-	photos/sunset-beach.png)
-		add_pending "$tid" "$fid" "内容主体" "风景" "" "$(tag_id 风景)"
-		add_pending "$tid" "$fid" "画面属性" "户外" "海边" "$(tag_id 户外)"
-		add_pending "$tid" "$fid" "画面属性" "黄昏" "" 0
-		;;
-	photos/street-night.png)
-		add_pending "$tid" "$fid" "画面属性" "夜景" "" "$(tag_id 夜景)"
-		add_pending "$tid" "$fid" "画面属性" "霓虹" "" 0 "霓虹灯"
-		add_pending "$tid" "$fid" "画面属性" "车流" "" 0
-		;;
-	videos/cat-playing.mp4)
-		add_pending "$tid" "$fid" "内容主体" "猫" "" "$(tag_id 猫)"
-		add_pending "$tid" "$fid" "画面属性" "跳跃" "" 0
-		;;
-	inbox/portrait-window.png)
-		add_approved "$tid" "$fid" "内容主体" "人物" "" "$(tag_id 人物)"
-		add_pending "$tid" "$fid" "画面属性" "室内" "" "$(tag_id 室内)"
-		;;
-	esac
-}
-
-seed_for photos/cat-british.png 4
-seed_for photos/cat-ragdoll.png 5
-seed_for photos/dog-husky.png 3
-seed_for photos/sunset-beach.png 4
-seed_for photos/street-night.png 6
-seed_for videos/cat-playing.mp4 8
-seed_for inbox/portrait-window.png 3
-
-# 一个失败任务：任务表里的错误态也要有数据可看。
-failed_fid=$(file_id "videos/timelapse-city.mp4")
-add_task "$failed_fid" failed "抽帧失败: 视频时长过短" 0 > /dev/null
 
 echo ""
 echo "========================================="
