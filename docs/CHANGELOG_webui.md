@@ -2,6 +2,21 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.66] - 2026-12-16
+
+### Changed / 变更
+
+- Replaced SortableJS on the tag tree with a delegated Pointer Events drag engine and highlighted cross-category hover targets with `--danger`.
+- 标签树拖拽由 SortableJS 替换为单容器委托的 Pointer Events 引擎，跨分类悬停目标以 `--danger` 红框高亮并拦截落点。
+
+### Fixed / 修复
+
+- Anchored the tag page's tree/flat toggle to the left of the toolbar so toggling collapse/expand buttons no longer shifts its position.
+- 固定标签页「树形 / 平铺」切换按钮在工具栏左侧，切换视图显隐折叠/展开按钮时不再发生位置跳变。
+
+- Fixed the zero-height indeterminate checkbox bar and bound the indeterminate state to the review page's select-all checkbox.
+- 修复复选框半选态横条高度为 0 不可见的问题，并为审核页顶部「全选」复选框绑定半选态。
+
 ## [6.16.65] - 2026-12-16
 
 ### Fixed / 修复
