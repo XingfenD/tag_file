@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.62] - 2026-12-16
+
+### Changed / 变更
+
+- Removed the exact Chinese badge copy assertion and stale WebUI comments that contradicted current behavior.
+- 移除精确中文徽章文案断言及与当前行为不符的过期 WebUI 注释。
+
 ## [6.16.61] - 2026-12-16
 
 ### Changed / 变更

@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.22] - 2026-12-16
+
+### Changed / 变更
+
+- Removed stale comments that contradicted current behavior and the misleading tag-subtree help text.
+- 移除与当前行为不符的过期注释及误导性的标签子树说明。
+
 ## [1.7.21] - 2026-12-16
 
 ### Changed / 变更

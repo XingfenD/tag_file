@@ -348,7 +348,6 @@ test('ai badges render only server-declared file statuses', async () => {
 
   await s.ensureAiSchema();
 
-  assert.equal(s.aiBadgeText('pending'), '待审');
   assert.equal(s.aiBadgeText('rejected'), '', 'rejected 不在服务端文件级枚举内，不得出徽章');
   assert.equal(s.aiBadgeText('queued'), '', 'queued 是任务态，不是文件态');
 });

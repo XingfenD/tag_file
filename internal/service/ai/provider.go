@@ -59,8 +59,6 @@ var providerRegistry = map[string]providerSpec{
 	},
 }
 
-// resolveSpec is the ONLY fallback-to-ollama site: an unknown provider value
-// lands on the Ollama entry, mirroring the closed read-side enums.
 func resolveSpec(provider string) providerSpec {
 	if spec, ok := providerRegistry[provider]; ok {
 		return spec
