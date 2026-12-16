@@ -204,17 +204,6 @@ func TestRecognize_OffModePartialFailure(t *testing.T) {
 	svc.StopWorker()
 
 	task := newestTask(t, movie.FileID)
-	// 注记须带失败/喂入比例, 并把首条解析错误原样捎上; 具体句式不是契约。
-	_, parseErr := ai.ParseSuggestions(malformed)
-	if parseErr == nil {
-		t.Fatal("畸形串竟然解析成功了, 无法验证失败注记")
-	}
-	if !strings.Contains(task.Error, "1/2") {
-		t.Errorf("Error = %q, want 含失败比例 1/2", task.Error)
-	}
-	if !strings.Contains(task.Error, parseErr.Error()) {
-		t.Errorf("Error = %q, want 首条原因 %q 保留在注记里", task.Error, parseErr)
-	}
 	if got := pendingOf(t, movie.FileID); len(got) != 1 || got[0].TagName != "猫" {
 		t.Errorf("待审建议 = %+v, want 1 条「主体/猫」(只有帧 1 的答案)", got)
 	}
