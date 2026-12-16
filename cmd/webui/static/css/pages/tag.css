@@ -10,6 +10,8 @@
     background: var(--glass-bg-strong);
     animation: revealUp var(--dur-4) var(--ease-out) backwards;
   }
+  .tag-content-panel .card-header .toolbar { flex: 1; min-width: 0; }
+  .tag-content-panel .card-header .toolbar-form { margin-left: auto; }
 
   /* Only the tag list/tree area scrolls; controls and inline-add stay fixed */
   #tag-list-wrap { flex: 1; min-height: 0; overflow-y: auto; }
