@@ -72,25 +72,28 @@
   .tree-toggle-spacer { width: 16px; height: 16px; flex-shrink: 0; }
 
   /* drag and drop */
-  .sortable-drag {
+  body.drag-active,
+  body.drag-active * {
+    user-select: none;
+    cursor: grabbing !important;
+  }
+  .drag-preview {
     list-style: none;
     overflow: visible;
-    pointer-events: none;
   }
-  .sortable-drag .tag-tree-row-main {
+  .drag-preview .tag-tree-row-main {
     background: var(--glass-bg-strong);
     border: 1px dashed var(--accent);
     border-radius: var(--radius-sm);
     box-shadow: var(--shadow-3), 0 1px 0 color-mix(in srgb, var(--accent) 22%, transparent);
   }
-  .sortable-drag .tree-children,
-  .sortable-drag .tree-actions,
-  .sortable-drag .tag-tree-values { display: none; }
+  .drag-preview .tree-actions,
+  .drag-preview .tag-tree-values { display: none; }
 
-  .sortable-ghost {
+  .drag-source {
     opacity: 0.28;
   }
-  .sortable-ghost > .tag-tree-row-main {
+  .drag-source > .tag-tree-row-main {
     background: var(--accent-bg);
     border: 1px dashed var(--accent);
     border-radius: var(--radius-sm);
@@ -99,6 +102,10 @@
   .tag-tree-node.drag-target > .tag-tree-row-main {
     border: 1px dashed var(--accent);
     border-radius: var(--radius-sm);
+  }
+  .tag-tree-node.drag-target.drag-target-invalid > .tag-tree-row-main {
+    border-color: var(--danger);
+    background: var(--danger-bg);
   }
 
   .drop-zone {

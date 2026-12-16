@@ -20,18 +20,25 @@ const node = (id, cid, children, name, path) => {
   return n;
 };
 
-// drop-zone 行只在拖拽生命周期内滑出：dragging 状态由 Sortable 回调翻转。
 test('drop zones slide out only while a tag drag is in flight', () => {
-  const { obj } = loadTagPage();
+  let captured = null;
+  const { obj } = loadTagPage({
+    createTargetDrag: (_wrap, opts) => {
+      captured = opts;
+      return { destroy: () => {} };
+    },
+  });
+  obj.$el = { querySelector: () => ({}) };
+  obj.initDrag();
   assert.equal(obj.dragging, false);
+
   const item = {
-    getAttribute: () => '1',
-    classList: { remove: () => {} },
+    getAttribute: (k) => (k === 'data-tag-id' ? '1' : 't1'),
     contains: () => false,
   };
-  obj.onDragStart({ item });
+  captured.onStart(item);
   assert.equal(obj.dragging, true, 'drag start arms the drop zones');
-  obj.onDragEnd({ item });
+  captured.onEnd(item, null, { cancelled: true });
   assert.equal(obj.dragging, false, 'drag end retracts the drop zones');
 });
 
@@ -461,31 +468,57 @@ test('a move whose DOM nodes are missing falls back to a silent refresh', async 
   assert.equal(refreshArg, true);
 });
 
-test('initSortable destroys detached instances and reuses live list instances', () => {
+test('initDrag mounts one delegated controller, cleans up on re-init and destroy, and forwards drops', () => {
   const destroyed = [];
-  const stale = { el: { isConnected: false }, destroy: () => destroyed.push('stale') };
-  const live = { el: { isConnected: true }, destroy: () => destroyed.push('live') };
-  const existing = { el: { isConnected: true }, destroy: () => destroyed.push('existing') };
-  const existingUl = { _sortable: existing };
-  const freshUl = { _sortable: null };
-  const created = [];
-  function Sortable(el) {
-    this.el = el;
-    this.destroy = () => {};
-    created.push(this);
-  }
-  const { obj } = loadTagPage({ Sortable });
-  obj._sortables = [stale, live];
-  obj.$el = { querySelectorAll: () => [existingUl, freshUl] };
+  const mounted = [];
+  const moved = [];
+  const wrap = { id: 'tag-list-wrap' };
+  const { obj } = loadTagPage({
+    createTargetDrag: (el, opts) => {
+      const idx = mounted.length;
+      const ctrl = { el, opts, destroy: () => destroyed.push(idx) };
+      mounted.push(ctrl);
+      return ctrl;
+    },
+  });
+  obj.$el = { querySelector: (sel) => (sel === '#tag-list-wrap' ? wrap : null) };
+  obj.doDragMove = (...args) => moved.push(args);
 
-  obj.initSortable();
+  obj.initDrag();
+  assert.equal(mounted.length, 1);
+  assert.equal(mounted[0].el, wrap);
 
-  assert.deepEqual(destroyed, ['stale']);
-  assert.equal(created.length, 1);
-  assert.equal(created[0].el, freshUl);
-  assert.equal(freshUl._sortable, created[0]);
-  assert.equal(existingUl._sortable, existing);
-  assert.equal(obj._sortables.length, 2);
-  assert.equal(obj._sortables[0], existing);
-  assert.equal(obj._sortables[1], created[0]);
+  const makeNode = (id, name, cid) => {
+    const classes = new Set();
+    return {
+      getAttribute: (k) => ({ 'data-tag-id': String(id), 'data-tag-name': name, 'data-tag-cid': String(cid) }[k] ?? null),
+      contains: () => false,
+      classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
+    };
+  };
+  const src = makeNode(3, 'C', 1);
+  const dst = makeNode(2, 'B', 1);
+  const otherCat = makeNode(4, 'D', 2);
+
+  mounted[0].opts.onHover({ type: 'item', el: otherCat }, src);
+  assert.equal(otherCat.classList.contains('drag-target-invalid'), true);
+  mounted[0].opts.onHover({ type: 'item', el: dst }, src);
+  assert.equal(otherCat.classList.contains('drag-target-invalid'), false);
+  assert.equal(dst.classList.contains('drag-target-invalid'), false);
+
+  mounted[0].opts.onEnd(src, { type: 'item', el: dst });
+  mounted[0].opts.onEnd(src, { type: 'item', el: otherCat });
+  mounted[0].opts.onEnd(src, { type: 'zone', el: { id: 'drag-root-zone' } });
+  assert.deepEqual(moved, [
+    [3, 'C', 'B', 2],
+    [3, 'C', '', 0],
+  ]);
+
+  obj.initDrag();
+  assert.deepEqual(destroyed, [0]);
+  assert.equal(mounted.length, 2);
+
+  obj.destroy();
+  obj.destroy();
+  assert.deepEqual(destroyed, [0, 1]);
 });
