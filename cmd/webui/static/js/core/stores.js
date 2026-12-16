@@ -140,7 +140,7 @@ document.addEventListener('alpine:init', function() {
   });
 
   /* ── Confirm Modal ──
-     name 是被操作实体的名字：模态按 segments() 把它渲染成 .entity-chip
+     name 是被操作实体的名字：模态按 segments 把它渲染成 .entity-chip
      芯片（与 .tag 同一套 accent 配色）。 */
   Alpine.store('confirm', {
     active: false,
@@ -170,7 +170,7 @@ document.addEventListener('alpine:init', function() {
           document.getElementById(self.variant === 'primary' ? 'confirm-ok' : 'confirm-cancel'));
       });
     },
-    segments: function() {
+    get segments() {
       var i = this.name ? this.msg.indexOf(this.name) : -1;
       if (i < 0) return [{ text: this.msg, em: false }];
       var out = [];

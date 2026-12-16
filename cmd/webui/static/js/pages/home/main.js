@@ -86,11 +86,15 @@ document.addEventListener('alpine:init', function() {
         if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
       },
 
-      completionPct: function() {
+      get completionPct() {
         var total = Number(this.files) || 0;
         var done = Number(this.done) || 0;
         if (total <= 0) return 0;
         return Math.min(100, Math.round(done * 100 / total));
+      },
+
+      get completionScale() {
+        return this.completionPct / 100;
       }
     }, createScanImportState(function() { return this.refreshStats(); }));
   });

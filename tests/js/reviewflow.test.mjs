@@ -70,7 +70,7 @@ test('setSugFilter clears the previous page before the new response lands', () =
 test('fileAllSelected and fileSomeSelected track partial and full selection per file', () => {
   const { obj } = loadReviewPage();
   obj.sugGroups = [{ file_id: 1, file_path: 'a.jpg', suggestions: [sug(1), sug(2)] }];
-  const group = obj.visibleGroups()[0];
+  const group = obj.visibleGroups[0];
 
   obj.selected = [];
   assert.equal(obj.fileAllSelected(group), false);
@@ -157,7 +157,7 @@ test('toggleFile selects and clears every suggestion in one file', () => {
 
   obj.toggleFile(1, true);
   assert.deepEqual(obj.selected.slice().sort(), [1, 2]);
-  assert.equal(obj.fileAllSelected(obj.visibleGroups()[0]), true);
+  assert.equal(obj.fileAllSelected(obj.visibleGroups[0]), true);
 
   obj.toggleFile(1, false);
   assert.deepEqual(obj.selected, []);
@@ -188,7 +188,7 @@ test('grouped suggestion load flattens groups, drops empty groups and prunes sta
   assert.equal(urls[0], '/api/ai/suggestions?page=1');
   assert.deepEqual(Array.from(obj.sugGroups, (g) => g.file_id), [1, 2, 3]);
   assert.deepEqual(Array.from(obj.suggestions, (s) => s.suggestion_id), [1, 2]);
-  assert.deepEqual(Array.from(obj.visibleGroups(), (g) => g.file_id), [1, 2]); // 空组不渲染
+  assert.deepEqual(Array.from(obj.visibleGroups, (g) => g.file_id), [1, 2]); // 空组不渲染
   assert.deepEqual(Array.from(obj.selected), []);
 });
 

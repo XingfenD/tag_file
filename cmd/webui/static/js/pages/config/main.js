@@ -67,7 +67,7 @@ document.addEventListener('alpine:init', function() {
         this.loadSchema();
         var self = this;
         this._onBeforeUnload = function(e) {
-          if (!self.anyDirty()) return;
+          if (!self.anyDirty) return;
           e.preventDefault();
           e.returnValue = '';
         };
@@ -79,11 +79,11 @@ document.addEventListener('alpine:init', function() {
         return !!(g && g.input_boxes && g.input_boxes.some(this.fieldDirty, this));
       },
 
-      anyDirty: function() {
+      get anyDirty() {
         return this.blocks.some(function(g) { return this.groupDirty(g); }, this);
       },
 
-      dirtyCount: function() {
+      get dirtyCount() {
         var n = 0;
         this.blocks.forEach(function(g) {
           (g.input_boxes || []).forEach(function(f) { if (this.fieldDirty(f)) n++; }, this);

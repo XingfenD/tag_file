@@ -15,6 +15,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Route optional uint parsing through helpers that emit their own invalid-parameter response, and normalise the duplicated invalid-ID wording.
 - 可选 uint 参数解析统一走自带错误响应的 helper，并统一重复的无效 ID 文案。
 
+- Expose template-derived values as getters and move progress arithmetic out of template style bindings.
+- 模板派生值统一改为 getter，并把进度条算术从模板样式绑定移入 JS。
+
 ### Fixed / 修复
 
 - Skip updates when dropping a tag on its current parent and clear stale collapse state when a branch becomes a leaf.

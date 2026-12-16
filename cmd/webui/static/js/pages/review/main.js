@@ -278,7 +278,7 @@ document.addEventListener('alpine:init', function() {
         return this.loadSuggestions(false);
       },
 
-      visibleGroups: function() {
+      get visibleGroups() {
         return this.sugGroups.filter(function(g) {
           return g && g.suggestions && g.suggestions.length > 0;
         });
@@ -304,7 +304,7 @@ document.addEventListener('alpine:init', function() {
 
       toggleFile: function(fileID, checked) {
         var self = this;
-        this.visibleGroups().forEach(function(g) {
+        this.visibleGroups.forEach(function(g) {
           if (g.file_id !== fileID) return;
           g.suggestions.forEach(function(s) {
             sel.toggle.call(self, s.suggestion_id, checked);
@@ -315,7 +315,7 @@ document.addEventListener('alpine:init', function() {
 
       sugIds: function() {
         var ids = [];
-        this.visibleGroups().forEach(function(g) {
+        this.visibleGroups.forEach(function(g) {
           g.suggestions.forEach(function(s) { ids.push(s.suggestion_id); });
         });
         return ids;

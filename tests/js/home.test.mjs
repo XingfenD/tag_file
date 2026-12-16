@@ -58,7 +58,7 @@ test('home reads one stats request and renders every console number', async () =
   assert.equal(obj.categories, 3);
   assert.equal(obj.tags, 12);
   assert.equal(obj.configs, 5);
-  assert.equal(obj.completionPct(), 25);
+  assert.equal(obj.completionPct, 25);
 });
 
 test('a successful scan refreshes the stats', async () => {
@@ -79,10 +79,10 @@ test('a failed scan leaves the console numbers alone', async () => {
 
 test('completion is 0 on an empty library and never exceeds 100', () => {
   const { obj } = loadHomePage({});
-  assert.equal(obj.completionPct(), 0);
+  assert.equal(obj.completionPct, 0);
   obj.files = 2;
   obj.done = 5;
-  assert.equal(obj.completionPct(), 100);
+  assert.equal(obj.completionPct, 100);
 });
 
 // 「扫描目录」入口：先让折叠卡展开，再滚过去；只有一条折叠条时用户还得再点一次。
