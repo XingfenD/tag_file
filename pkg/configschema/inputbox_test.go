@@ -4,6 +4,49 @@ import (
 	"testing"
 )
 
+func TestInputBoxDescriptor_IsRequired(t *testing.T) {
+	cases := []struct {
+		name string
+		d    InputBoxDescriptor
+		want bool
+	}{
+		{"Int Single", InputBoxDescriptor{ValueType: ValueInt, Container: ContainerSingle}, true},
+		{"Int DynamicArray", InputBoxDescriptor{ValueType: ValueInt, Container: ContainerDynamicArray}, false},
+		{"String 无约束", InputBoxDescriptor{ValueType: ValueString, Container: ContainerSingle}, false},
+		{"String Required", InputBoxDescriptor{
+			ValueType: ValueString, Container: ContainerSingle,
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Required: true}},
+		}, true},
+		{"String 枚举无空选项", InputBoxDescriptor{
+			ValueType: ValueString, Container: ContainerSingle,
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{
+				Options: []Option{{Value: "a", Label: "A"}},
+			}},
+		}, true},
+		{"String 枚举含空选项", InputBoxDescriptor{
+			ValueType: ValueString, Container: ContainerSingle,
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{
+				Options: []Option{{Value: "", Label: "空"}, {Value: "a", Label: "A"}},
+			}},
+		}, false},
+		{"String Pattern 不要求非空", InputBoxDescriptor{
+			ValueType: ValueString, Container: ContainerSingle,
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Pattern: PatternURL}},
+		}, false},
+		{"String DynamicArray Required", InputBoxDescriptor{
+			ValueType: ValueString, Container: ContainerDynamicArray,
+			Constraint: InputBoxConstraintDescriptor{StringConstraint: &StringConstraintDescriptor{Required: true}},
+		}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := c.d.IsRequired(); got != c.want {
+				t.Errorf("IsRequired() = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
 func TestValidateDescriptor(t *testing.T) {
 	cases := []struct {
 		name string

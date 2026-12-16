@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.25] - 2026-12-16
+
+### Changed / 变更
+
+- Derived the schema required flag directly from the typed input-box descriptor instead of JSON round-tripping rule options.
+- 直接从类型化输入框描述符推导 Schema 必填标记，移除规则选项的 JSON 往返。
+
 ## [1.7.24] - 2026-12-16
 
 ### Changed / 变更

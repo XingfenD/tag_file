@@ -87,6 +87,35 @@ func (d *InputBoxDescriptor) IsSecret() bool {
 		d.Constraint.StringConstraint.Secret
 }
 
+func (d *InputBoxDescriptor) IsRequired() bool {
+	if d.Container != ContainerSingle {
+		return false
+	}
+	switch d.ValueType {
+	case ValueInt:
+		return true
+	case ValueString:
+		c := d.Constraint.StringConstraint
+		if c == nil {
+			return false
+		}
+		if c.Required {
+			return true
+		}
+		if len(c.Options) == 0 {
+			return false
+		}
+		for _, o := range c.Options {
+			if o.Value == "" {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
+}
+
 // validateDescriptor 检查描述符自身是否合法（先于值校验），供注册期自检。
 func validateDescriptor(d InputBoxDescriptor) error {
 	switch d.ValueType {
