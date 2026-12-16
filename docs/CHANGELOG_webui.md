@@ -18,6 +18,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Expose template-derived values as getters and move progress arithmetic out of template style bindings.
 - 模板派生值统一改为 getter，并把进度条算术从模板样式绑定移入 JS。
 
+- Reuse the toast z-index token for the drag preview and tokenise the sidebar white overlays.
+- 拖拽预览复用 toast 层级 token，侧栏白色叠加值收敛为 token。
+
 ### Fixed / 修复
 
 - Skip updates when dropping a tag on its current parent and clear stale collapse state when a branch becomes a leaf.
