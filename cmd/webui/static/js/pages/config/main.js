@@ -2,6 +2,8 @@
    推导控件并执行本地预校验；ruleCheckers 镜像指令原语的校验语义，
    未知 kind 放行并由服务端拒绝。 */
 
+(function() {
+
 /* 本地可执行的 validate 指令注册表。值级指令收到存储形态串（Int 已换算
    回整数，边界在显示单位判定）；失败文案不在此处——显示下发的 rule.message。 */
 var ruleCheckers = {
@@ -490,3 +492,5 @@ document.addEventListener('alpine:init', function() {
     };
   });
 });
+
+})();

@@ -1,6 +1,10 @@
 /* Alpine.js Shared Stores (Toast / Confirm / Form Modal).
    Loaded before Alpine so alpine:init registers all stores first. */
 
+var modalFocusEnter, modalFocusLeave;
+
+(function() {
+
 var TOAST_ICON_NAMES = {
   success: 'check-circle',
   error: 'alert',
@@ -25,16 +29,16 @@ function modalFocusables(root) {
   return out;
 }
 
-function modalFocusEnter(root, target) {
+modalFocusEnter = function(root, target) {
   if (!root) return;
   var items = modalFocusables(root);
   var to = target || items[0] || null;
   MODAL_FOCUS_STACK.push({ root: root, restore: document.activeElement || null });
   if (to && to.focus) to.focus();
-}
+};
 
 /* 非栈顶的关闭只出栈：上层遮罩还开着时把焦点抢回背后页面会打断它。 */
-function modalFocusLeave(root) {
+modalFocusLeave = function(root) {
   var idx = -1;
   for (var i = MODAL_FOCUS_STACK.length - 1; i >= 0; i--) {
     if (MODAL_FOCUS_STACK[i].root === root) { idx = i; break; }
@@ -44,7 +48,7 @@ function modalFocusLeave(root) {
   if (idx !== MODAL_FOCUS_STACK.length) return;
   var el = session.restore;
   if (el && el.focus && (!el.getClientRects || el.getClientRects().length)) el.focus();
-}
+};
 
 /* Tab 只在栈顶对话框内循环：越过首末元素绕回，焦点已在对话框外就拉回。 */
 function modalFocusTrap(e) {
@@ -321,3 +325,5 @@ document.addEventListener('keydown', function(e) {
     if (confirm && confirm.active) confirm.cancel();
   }
 });
+
+})();
