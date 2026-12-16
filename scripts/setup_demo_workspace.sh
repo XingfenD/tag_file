@@ -19,8 +19,10 @@ PNG_NIGHT="iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAe0lEQVR4nO3PQQ0AIBDAs
 PNG_MOSS="iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeklEQVR4nO3PUQkAIBTAwJfTEMYxryH8OITBAtxmn/V1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWPHYBXiThPDxVSc0AAAAASUVORK5CYII="
 
 cd "$PROJECT_ROOT"
-echo "=== 构建 tagfile ==="
-go build -o "$BIN" ./cmd/cli
+if [ ! -x "$BIN" ]; then
+	echo "=== 构建 tagfile ==="
+	go build -o "$BIN" ./cmd/cli
+fi
 
 echo "=== 重建演示工作区：$WORKSPACE ==="
 rm -rf "$WORKSPACE"
@@ -97,7 +99,11 @@ run file done photos/sunset-beach.png
 run file done videos/cat-playing.mp4
 
 echo "=== 写入识别任务与建议 ==="
-(cd "$PROJECT_ROOT" && go run ./scripts/seed_demo_workspace.go "$WORKSPACE")
+if [ -n "${SEED_BIN:-}" ]; then
+	"$SEED_BIN" "$WORKSPACE"
+else
+	(cd "$PROJECT_ROOT" && go run ./scripts/seed_demo_workspace.go "$WORKSPACE")
+fi
 
 sql() { sqlite3 "$DB" "$1"; }
 
