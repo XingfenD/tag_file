@@ -54,10 +54,8 @@ export function mountAlpine(relPaths, componentName, { core = [], stubs = {}, ar
   };
   const defaultDoc = {
     addEventListener: addListener,
-    removeEventListener: () => {},
     getElementById: () => null,
     querySelector: () => null,
-    querySelectorAll: () => [],
   };
   const doc = { ...defaultDoc, ...(stubs.document || {}) };
   const extraListener = stubs.document && stubs.document.addEventListener;
@@ -95,15 +93,9 @@ export function mountAlpine(relPaths, componentName, { core = [], stubs = {}, ar
   return { obj, sandbox, stores, factories };
 }
 
-function camelToDataAttr(k) {
-  return 'data-' + String(k).replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-}
-
 function matchSimpleSelector(el, sel) {
   if (!el || el.nodeType !== 1) return false;
   let rest = sel.trim();
-  const nots = [];
-  rest = rest.replace(/:not\(([^)]+)\)/g, (_, inner) => { nots.push(inner.trim()); return ''; });
   const attrs = [];
   rest = rest.replace(/\[([^\]=]+)(?:="([^"]*)")?\]/g, (_, k, v) => { attrs.push([k.trim(), v]); return ''; });
   const parts = rest.match(/([#.]?[a-zA-Z0-9_-]+)/g) || [];
@@ -119,9 +111,6 @@ function matchSimpleSelector(el, sel) {
   for (const [k, v] of attrs) {
     if (!el.hasAttribute(k)) return false;
     if (v !== undefined && el.getAttribute(k) !== v) return false;
-  }
-  for (const inner of nots) {
-    if (matchSimpleSelector(el, inner)) return false;
   }
   return true;
 }
@@ -181,13 +170,8 @@ class FakeFragment {
     this.nodeType = 11;
     this.childNodes = [];
   }
-  get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
   appendChild(child) {
     if (!child) return child;
-    if (child.nodeType === 11) {
-      while (child.childNodes.length) this.appendChild(child.childNodes[0]);
-      return child;
-    }
     if (child.parentNode) child.parentNode.removeChild(child);
     child.parentNode = this;
     this.childNodes.push(child);
@@ -203,7 +187,7 @@ class FakeFragment {
   }
 }
 
-export class FakeElement {
+class FakeElement {
   constructor(tag, namespaceURI = null) {
     this.nodeType = 1;
     this.tagName = String(tag).toUpperCase();
@@ -215,8 +199,6 @@ export class FakeElement {
     this._styles = {};
     const self = this;
     this.classList = {
-      add: (...cs) => { cs.forEach((c) => c && self._classes.add(c)); self._syncClassAttr(); },
-      remove: (...cs) => { cs.forEach((c) => self._classes.delete(c)); self._syncClassAttr(); },
       contains: (c) => self._classes.has(c),
       toggle: (c, force) => {
         const on = force === undefined ? !self._classes.has(c) : !!force;
@@ -228,15 +210,9 @@ export class FakeElement {
     this.style = new Proxy(this._styles, {
       get: (target, prop) => {
         if (prop === 'setProperty') return (k, v) => { target[k] = String(v); };
-        if (prop === 'getPropertyValue') return (k) => target[k] || '';
         return target[prop] || '';
       },
       set: (target, prop, val) => { target[prop] = String(val); return true; },
-    });
-    this.dataset = new Proxy({}, {
-      get: (_, prop) => self.getAttribute(camelToDataAttr(prop)) ?? undefined,
-      set: (_, prop, val) => { self.setAttribute(camelToDataAttr(prop), String(val)); return true; },
-      deleteProperty: (_, prop) => { self.removeAttribute(camelToDataAttr(prop)); return true; },
     });
   }
   _syncClassAttr() {
@@ -246,7 +222,6 @@ export class FakeElement {
   }
   get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
   get firstElementChild() { return this.children[0] || null; }
-  get className() { return Array.from(this._classes).join(' '); }
   set className(v) {
     this._classes = new Set(String(v || '').split(/\s+/).filter(Boolean));
     this._syncClassAttr();
@@ -254,7 +229,7 @@ export class FakeElement {
   get id() { return this._attrs.id || ''; }
   set id(v) { this.setAttribute('id', v); }
   get open() { return this.hasAttribute('open'); }
-  set open(v) { if (v) this.setAttribute('open', ''); else this.removeAttribute('open'); }
+  set open(v) { if (v) this.setAttribute('open', ''); else delete this._attrs.open; }
   get textContent() {
     return this.childNodes.map((n) => n.textContent || '').join('');
   }
@@ -273,10 +248,6 @@ export class FakeElement {
   }
   getAttribute(k) { return k in this._attrs ? this._attrs[k] : null; }
   hasAttribute(k) { return k in this._attrs; }
-  removeAttribute(k) {
-    if (k === 'class') this._classes.clear();
-    delete this._attrs[k];
-  }
   appendChild(child) {
     if (!child) return child;
     if (child.nodeType === 11) {
@@ -290,10 +261,6 @@ export class FakeElement {
   }
   insertBefore(child, ref) {
     if (!child) return child;
-    if (child.nodeType === 11) {
-      while (child.childNodes.length) this.insertBefore(child.childNodes[0], ref);
-      return child;
-    }
     if (child.parentNode) child.parentNode.removeChild(child);
     child.parentNode = this;
     if (!ref) { this.childNodes.push(child); return child; }
@@ -331,7 +298,6 @@ export class FakeElement {
     if (this.parentNode) this.parentNode.removeChild(this);
   }
   addEventListener() {}
-  removeEventListener() {}
   matches(sel) {
     return sel.split(',').some((s) => matchSimpleSelector(this, s));
   }
@@ -355,9 +321,6 @@ export function createFakeDocument() {
     createElementNS: (ns, tag) => new FakeElement(tag, ns),
     createTextNode: (text) => new FakeText(text),
     createDocumentFragment: () => new FakeFragment(),
-    querySelector: (sel) => body.querySelector(sel),
-    querySelectorAll: (sel) => body.querySelectorAll(sel),
-    getElementById: (id) => body.querySelector('#' + id),
   };
   return doc;
 }
