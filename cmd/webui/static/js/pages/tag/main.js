@@ -453,6 +453,7 @@ document.addEventListener('alpine:init', function() {
         this.refresh();
       },
 
+      renderTree: function() {
         var container = this._treeRootEl();
         if (!container) return;
         var self = this;
