@@ -270,9 +270,8 @@ func (rt *Router) HandleListAISuggestions(c *gin.Context) {
 		status = aiSvc.ReviewPending
 	}
 
-	fileID, ok := optionalUintQuery(c, "file_id")
+	fileID, ok := optionalUintQuery(c, "file_id", "无效的文件ID")
 	if !ok {
-		respondErr(c, "无效的文件ID")
 		return
 	}
 

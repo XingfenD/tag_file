@@ -17,9 +17,8 @@ func (rt *Router) HandleTagFile(c *gin.Context) {
 		return
 	}
 
-	gid, ok := optionalUintForm(c, "group_id")
+	gid, ok := optionalUintForm(c, "group_id", "无效的标签组ID")
 	if !ok {
-		respondErr(c, "无效的标签组ID")
 		return
 	}
 	var err error
@@ -50,9 +49,8 @@ func (rt *Router) HandleUntagFile(c *gin.Context) {
 		return
 	}
 
-	gid, ok := optionalUintQuery(c, "group_id")
+	gid, ok := optionalUintQuery(c, "group_id", "无效的标签组ID")
 	if !ok {
-		respondErr(c, "无效的标签组ID")
 		return
 	}
 	var err error

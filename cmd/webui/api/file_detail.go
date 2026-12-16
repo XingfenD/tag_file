@@ -147,9 +147,8 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	selectedGroupID, ok := optionalUintQuery(c, "group_id")
+	selectedGroupID, ok := optionalUintQuery(c, "group_id", "无效的标签组ID")
 	if !ok {
-		respondErr(c, "无效的标签组 ID")
 		return
 	}
 	if selectedGroupID == 0 && len(groupsWithCounts) > 0 {
@@ -240,9 +239,8 @@ func (rt *Router) HandleFileThumb(c *gin.Context) {
 	if !ok {
 		return
 	}
-	size, ok := optionalUintQuery(c, "s")
+	size, ok := optionalUintQuery(c, "s", "无效的缩略图尺寸")
 	if !ok {
-		respondErr(c, "无效的缩略图尺寸")
 		return
 	}
 

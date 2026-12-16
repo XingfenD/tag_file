@@ -236,12 +236,20 @@ func parseUintQuery(c *gin.Context, name, errMsg string) (uint, bool) {
 	return parseUintValue(c.Query(name), c, errMsg)
 }
 
-func optionalUintQuery(c *gin.Context, name string) (uint, bool) {
-	return parseOptionalUint(c.Query(name))
+func optionalUintQuery(c *gin.Context, name, errMsg string) (uint, bool) {
+	n, ok := parseOptionalUint(c.Query(name))
+	if !ok {
+		respondErr(c, errMsg)
+	}
+	return n, ok
 }
 
-func optionalUintForm(c *gin.Context, name string) (uint, bool) {
-	return parseOptionalUint(c.PostForm(name))
+func optionalUintForm(c *gin.Context, name, errMsg string) (uint, bool) {
+	n, ok := parseOptionalUint(c.PostForm(name))
+	if !ok {
+		respondErr(c, errMsg)
+	}
+	return n, ok
 }
 
 func parseOptionalUint(raw string) (uint, bool) {
@@ -278,6 +286,15 @@ func parsePageValue(raw string) int {
 		return 1
 	}
 	return page
+}
+
+// parseBoundedInt clamps a raw int param into [lo,hi], falling back to def.
+func parseBoundedInt(raw string, def, lo, hi int) int {
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < lo || n > hi {
+		return def
+	}
+	return n
 }
 
 // loadPaged reads one page and, when clamping moved the requested page, reads

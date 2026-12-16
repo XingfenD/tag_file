@@ -2,7 +2,6 @@ package api
 
 import (
 	"encoding/json"
-	"strconv"
 
 	searchSvc "github.com/XingfenD/tag_file/internal/service/search"
 	"github.com/gin-gonic/gin"
@@ -36,10 +35,7 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 	}
 
 	page := parsePageForm(c)
-	pageSize, _ := strconv.Atoi(c.PostForm("page_size"))
-	if pageSize < 1 || pageSize > 100 {
-		pageSize = 20
-	}
+	pageSize := parseBoundedInt(c.PostForm("page_size"), 20, 1, 100)
 
 	pageResults, pg, err := loadPaged(page, pageSize, func(offset, limit int) ([]searchSvc.FileWithTags, int64, error) {
 		return rt.SearchSvc.SearchByQueryPaged(query, offset, limit)
