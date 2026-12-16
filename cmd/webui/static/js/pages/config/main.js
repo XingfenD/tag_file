@@ -236,6 +236,10 @@ document.addEventListener('alpine:init', function() {
         return 'input';
       },
 
+      configSelectDisabled: function() {
+        return !this.schemaLoaded;
+      },
+
       /* 行内输入按值类型推导控件。 */
       rowWidget: function(f) {
         if (f.value_type === 'Int') return 'number';

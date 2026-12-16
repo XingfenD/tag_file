@@ -1,5 +1,6 @@
 {{define "inlineEditCell"}}
-<span x-data="inlineEdit({ value: () => ({{.Value}}), onSave: {{.OnSave}} })"
+<span x-data="inlineEdit"
+      {{with .Model}}data-model="{{.}}"{{end}}{{with .SaveMethod}} data-save-method="{{.}}"{{end}}{{with .SaveTarget}} data-save-target="{{.}}"{{end}}{{with .Placeholder}} data-placeholder="{{.}}"{{end}}
       @click.outside="editing && save()">
     {{if .Wrap}}<span class="inline-edit-display" x-show="!editing" x-text="display" @click="enter"></span>{{end}}
     <input x-ref="input" x-model="value" class="input-inline"

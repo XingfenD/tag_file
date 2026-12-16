@@ -1,11 +1,11 @@
 {{define "sugDiffCell"}}
-<td data-label="{{.Label}}">
-    <template x-if="!s.{{.Final}}"><span class="text-muted">—</span></template>
-    <template x-if="s.{{.Final}}">
+<td data-label="{{.Label}}" x-data="sugDiffCell" data-final-field="{{.Final}}" data-model-field="{{.Model}}">
+    <template x-if="!hasFinal"><span class="text-muted">—</span></template>
+    <template x-if="hasFinal">
         <span>
-            <span x-text="s.{{.Final}}"></span>
-            <template x-if="s.{{.Final}} !== s.{{.Model}}">
-                <span class="text-muted fs-xs" :title="'模型建议: ' + (s.{{.Model}} || '')" x-text="'（原 ' + clip(s.{{.Model}} || '(空)', 20) + '）'"></span>
+            <span x-text="finalValue"></span>
+            <template x-if="differs">
+                <span class="text-muted fs-xs" :title="modelTitle" x-text="modelHint"></span>
             </template>
         </span>
     </template>

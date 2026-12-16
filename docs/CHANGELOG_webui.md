@@ -2,6 +2,18 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [Unreleased]
+
+### Changed / 变更
+
+- Replaced inline JS expressions passed through template `dict` arguments with `data-*` attributes and Alpine components for select menus, tag search, thumbnails, inline edit, review actions, suggestion diff cells, sorting, scan/import cards, and pager.
+- 将模板 `dict` 拼接的内联 JS 表达式改为 `data-*` 属性与 Alpine 组件，覆盖下拉菜单、标签搜索、缩略图、行内编辑、审核操作、建议差异单元格、排序、扫描导入卡片与分页。
+
+### Fixed / 修复
+
+- Fixed empty-pagination protection in the pager and released component Alpine effects on destroy.
+- 修复分页空数据保护，并在组件销毁时释放 Alpine effect。
+
 ## [6.16.67] - 2026-12-16
 
 ### Changed / 变更

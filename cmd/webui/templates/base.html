@@ -137,7 +137,7 @@
                                        class="w-full">
                             </template>
                             <template x-if="f.autocomplete">
-                                {{template "tagSearchField" (dict "Bare" 1 "DataExpr" "tags: f.autocomplete.tags, value: f.value, onInput: v => f.value = v" "OnPicked" "f.value = $event.detail.name" "PlaceholderBind" "f.placeholder" "InputClass" "w-full" "KeyPrefix" "ma")}}
+                                {{template "tagSearchField" (dict "Bare" 1 "Tags" "f.autocomplete.tags" "Model" "f.value" "PlaceholderModel" "f.placeholder" "InputClass" "w-full")}}
                             </template>
                             <span class="text-muted form-help" x-show="f.help" x-text="f.help"></span>
                         </div>

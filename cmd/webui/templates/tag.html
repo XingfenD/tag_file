@@ -113,7 +113,7 @@
                                             </template>
                                             <a href="#" class="btn btn-ghost btn-xs ml-hair" @click.prevent="addTagValueModal(item.id, item.name)">+</a>
                                         </td>
-                                        <td data-label="描述">{{template "inlineEditCell" (dict "Value" "item.desc || ''" "OnSave" "(v) => saveTagDescription(item, v)" "Placeholder" "添加描述")}}</td>
+                                        <td data-label="描述">{{template "inlineEditCell" (dict "Model" "item.desc" "SaveMethod" "saveTagDescription" "SaveTarget" "item" "Placeholder" "添加描述")}}</td>
                                         <td data-label="操作"><span class="col-actions-inner">
                                             <button type="button" class="btn btn-default btn-xs glass" @click="editTag(item)">编辑</button>
                                             <button type="button" class="btn btn-danger btn-xs" @click="deleteTag(item.id, item.name)">删除</button>
@@ -135,10 +135,10 @@
                     <label>标签名</label>
                     <input name="tag_name" x-model="addName" required placeholder="例如: 作者" class="input-w-sm">
                 </div>
-                {{template "tagSearchField" (dict "DataExpr" "tags: () => parentTagChoices(), value: () => addParent, reset: () => addParentReset, onInput: v => addParent = v" "OnPicked" "addParent = $event.detail.name" "Label" "父标签（可选）" "InputName" "parent_tag_name" "InputId" "parent_tag_select" "InputClass" "input-w-sm" "Placeholder" "搜索..." "DropdownId" "parent-tag-dropdown" "DropdownClass" "dropdown--up" "KeyPrefix" "pt")}}
+                {{template "tagSearchField" (dict "Tags" "parentTagChoices" "Model" "addParent" "ResetModel" "addParentReset" "Label" "父标签（可选）" "InputName" "parent_tag_name" "InputId" "parent_tag_select" "InputClass" "input-w-sm" "Placeholder" "搜索..." "DropdownId" "parent-tag-dropdown" "DropdownClass" "dropdown--up")}}
                 <div class="form-group">
                     <label>分类</label>
-                    {{template "selectMenuField" (dict "DataExpr" "options: () => categoryOptions(), value: () => addCategoryID, onChange: v => addCategoryID = v" "OnChange" "addParent = ''; addParentReset++" "Class" "input-w-sm select-menu--up" "Id" "add-category" "Required" true "KeyExpr" "'ac' + o.value")}}
+                    {{template "selectMenuField" (dict "Options" "categoryOptions" "Model" "addCategoryID" "Change" "onAddCategoryChange" "Class" "input-w-sm select-menu--up" "Id" "add-category" "Required" true)}}
                 </div>
                 <div class="form-group">
                     <label>描述</label>

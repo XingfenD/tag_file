@@ -204,6 +204,9 @@ document.addEventListener('alpine:init', function() {
           return { value: op, label: searchOpLabel(type, op) };
         });
       },
+      rowOps: function() {
+        return this.opsOf(this.row);
+      },
       unitOptions: function() {
         return SIZE_UNITS.map(function(u) { return { value: String(u.v), label: u.l }; });
       },

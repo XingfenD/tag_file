@@ -40,7 +40,7 @@
             </div>
         </template>
         <template x-if="f.widget === 'select'">
-            {{template "selectMenuField" (dict "DataExpr" "options: () => f.options, value: () => f.value, onChange: v => f.value = v" "OnChange" "touch(f)" "DisabledBind" "!schemaLoaded" "KeyExpr" "f.key + '_' + o.value")}}
+            {{template "selectMenuField" (dict "Options" "f.options" "Model" "f.value" "Change" "touch" "ChangeTarget" "f" "Disabled" "configSelectDisabled")}}
         </template>
         <template x-if="f.widget === 'rows'">
             <div class="config-list">
