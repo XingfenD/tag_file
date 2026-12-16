@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════
    TagFile — Tag Page (Alpine.js)
-   State, CRUD, Tree/Flat Views, SortableJS Drag
+   State, CRUD, Tree/Flat Views, Target Drag
    ═══════════════════════════════════════════ */
 
 document.addEventListener('alpine:init', function() {
@@ -80,8 +80,6 @@ document.addEventListener('alpine:init', function() {
           return resp.id;
         },
         onRenamed: async function() {
-          /* 树里的 (分类) 与平铺表的所属分类列都读 categories；改名后 x-html
-             子树上的 Sortable 要重建，必须走 refresh() 经 $watch('tree')。 */
           await this.reloadCategories();
           this.refresh();
         },
@@ -189,7 +187,19 @@ document.addEventListener('alpine:init', function() {
         });
         this.$watch('collapsed', () => this.syncCollapsedDom());
         this.$watch('valuesMap', () => this.afterTreeRender());
+        this.initDrag();
         this.loadInitial();
+      },
+
+      destroy: function() {
+        if (this._drag) {
+          this._drag.destroy();
+          this._drag = null;
+        }
+        if (this._expandTimer) {
+          clearTimeout(this._expandTimer);
+          this._expandTimer = null;
+        }
       },
 
       saveTagDescription: async function(item, value) {
@@ -250,7 +260,6 @@ document.addEventListener('alpine:init', function() {
       afterTreeRender: function() {
         var self = this;
         this.$nextTick(function() {
-          self.initSortable();
           self.syncCollapsedDom();
         });
       },
@@ -480,95 +489,80 @@ document.addEventListener('alpine:init', function() {
         this.collapsed = {};
       },
 
-      /* ── SortableJS drag engine (track-only: never mutate DOM, we decide) ── */
-      initSortable: function() {
-        var self = this;
-        // x-html 换掉整棵子树后，旧容器已脱离文档；不销毁就会留下监听旧 DOM 的实例。
-        if (this._sortables) {
-          this._sortables.forEach(function(s) { if (!s.el.isConnected) s.destroy(); });
+      /* ── Target-highlight tree drag ── */
+      initDrag: function() {
+        if (this._drag) {
+          this._drag.destroy();
+          this._drag = null;
         }
-        this._sortables = [];
-        var lists = this.$el.querySelectorAll('#tag-list-wrap ul');
-        lists.forEach(function(ul) {
-          if (ul._sortable) { self._sortables.push(ul._sortable); return; }
-          ul._sortable = new Sortable(ul, {
-            draggable: '.tag-tree-node',
-            filter: '.tree-actions, button, a',
-            delay: 80,
-            forceFallback: true,
-            onStart: function(evt) { self.onDragStart(evt); },
-            onMove: function() { return false; },
-            onEnd: function(evt) { self.onDragEnd(evt); },
-            fallbackOnBody: true
-          });
-          self._sortables.push(ul._sortable);
+        if (typeof createTargetDrag !== 'function' || !this.$el || !this.$el.querySelector) return;
+        var wrap = this.$el.querySelector('#tag-list-wrap');
+        if (!wrap) return;
+        var self = this;
+        var invalidEl = null;
+        function clearInvalid() {
+          if (invalidEl && invalidEl.classList) invalidEl.classList.remove('drag-target-invalid');
+          invalidEl = null;
+        }
+        this._drag = createTargetDrag(wrap, {
+          itemSelector: '.tag-tree-node',
+          handleSelector: ':scope > .tag-tree-row-main',
+          filterSelector: '.tree-actions, button, a, .tree-toggle, .tag-clickable',
+          zoneSelector: '.drop-zone',
+          previewSelector: ':scope > .tag-tree-row-main',
+          onStart: function() {
+            self.dragging = true;
+          },
+          onHover: function(target, srcNode) {
+            clearInvalid();
+            if (target && target.type === 'item' && target.el) {
+              if (srcNode && srcNode.getAttribute('data-tag-cid') !== target.el.getAttribute('data-tag-cid')) {
+                if (target.el.classList) target.el.classList.add('drag-target-invalid');
+                invalidEl = target.el;
+                self._scheduleExpand(0);
+                return;
+              }
+              self._scheduleExpand(parseInt(target.el.getAttribute('data-tag-id'), 10));
+              return;
+            }
+            self._scheduleExpand(0);
+          },
+          onEnd: function(srcNode, target, meta) {
+            clearInvalid();
+            self.onDragEnd(srcNode, target, meta);
+          }
         });
       },
 
-      clearDragUI: function() {
-        document.querySelectorAll('.tag-tree-node.drag-target').forEach(function(n) { n.classList.remove('drag-target'); });
-        document.querySelectorAll('.drop-zone.drop-active').forEach(function(n) { n.classList.remove('drop-active'); });
-      },
-
-      onDragStart: function(evt) {
-        this.dragging = true;
-        this._dragSrc = evt.item;
-        this._dragTarget = null;
-        var self = this;
-        this._dragMove = function(e) {
-          var el = document.elementFromPoint(e.clientX, e.clientY);
-          self.clearDragUI();
-          if (!el || el.closest('.sortable-drag')) {
-            self._dragTarget = null;
-            return;
-          }
-          var zone = el.closest('.drop-zone');
-          if (zone) {
-            zone.classList.add('drop-active');
-            self._dragTarget = { type: 'zone', el: zone };
-            return;
-          }
-          var node = el.closest('.tag-tree-node');
-          if (node && node !== self._dragSrc && !self._dragSrc.contains(node)) {
-            node.classList.add('drag-target');
-            self._dragTarget = { type: 'node', el: node };
-            self._scheduleExpand(parseInt(node.getAttribute('data-tag-id'), 10));
-          } else {
-            self._dragTarget = null;
-            self._scheduleExpand(0);
-          }
-        };
-        document.addEventListener('pointermove', this._dragMove);
-      },
-
-      onDragEnd: function(evt) {
+      onDragEnd: function(srcNode, target, meta) {
         this.dragging = false;
-        document.removeEventListener('pointermove', this._dragMove);
         if (this._expandTimer) { clearTimeout(this._expandTimer); this._expandTimer = null; }
-        this.clearDragUI();
+        if (!srcNode) return;
 
-        var srcNode = evt.item;
-        var srcID = parseInt(srcNode.getAttribute('data-tag-id'));
+        if (target && target.type === 'item' && target.el &&
+            srcNode.getAttribute('data-tag-cid') !== target.el.getAttribute('data-tag-cid')) {
+          showToast('不能跨分类移动标签', 'error');
+          return;
+        }
+
+        var srcID = parseInt(srcNode.getAttribute('data-tag-id'), 10);
         var srcName = srcNode.getAttribute('data-tag-name');
 
         var parentName = null;
         var parentID = 0;
-        if (this._dragTarget) {
-          if (this._dragTarget.type === 'zone') {
-            if (this._dragTarget.el.id === 'drag-root-zone') {
-              parentName = '';
-            }
-          } else if (this._dragTarget.type === 'node') {
-            var node = this._dragTarget.el;
-            if (node && node !== srcNode && !srcNode.contains(node)) {
-              parentName = node.getAttribute('data-tag-name');
-              parentID = parseInt(node.getAttribute('data-tag-id'), 10) || 0;
-            }
+        if (target && target.el) {
+          if (target.type === 'zone') {
+            if (target.el.id === 'drag-root-zone') parentName = '';
+          } else if (target.type === 'item') {
+            parentName = target.el.getAttribute('data-tag-name');
+            parentID = parseInt(target.el.getAttribute('data-tag-id'), 10) || 0;
           }
         }
-        this._dragTarget = null;
 
-        if (parentName === null) { showToast('已取消移动', 'info'); return; }
+        if (parentName === null) {
+          if (!meta || !meta.destroyed) showToast('已取消移动', 'info');
+          return;
+        }
         this.doDragMove(srcID, srcName, parentName, parentID);
       },
 

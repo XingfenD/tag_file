@@ -8,7 +8,8 @@ RUN go mod download
 
 COPY . .
 RUN CGO_ENABLED=0 go build -o tagfile-webui ./cmd/webui \
- && CGO_ENABLED=0 go build -o tagfile ./cmd/cli
+ && CGO_ENABLED=0 go build -o tagfile ./cmd/cli \
+ && CGO_ENABLED=0 go build -o seed-demo ./scripts/seed_demo_workspace.go
 
 # 播种阶段复用同一个脚本，镜像数据与本地 `make demo` 完全一致。
 FROM alpine:3.22 AS seed
@@ -17,9 +18,10 @@ RUN apk add --no-cache bash sqlite
 
 WORKDIR /opt
 COPY --from=builder /src/tagfile /opt/tagfile.out
+COPY --from=builder /src/seed-demo /opt/seed-demo
 COPY scripts/setup_demo_workspace.sh /opt/scripts/setup_demo_workspace.sh
 
-RUN bash /opt/scripts/setup_demo_workspace.sh
+RUN SEED_BIN=/opt/seed-demo bash /opt/scripts/setup_demo_workspace.sh
 
 FROM alpine:3.22
 
