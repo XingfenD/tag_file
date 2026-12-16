@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.24] - 2026-12-16
+
+### Changed / 变更
+
+- Removed the unused SQL watch helper and dead test helper functions.
+- 移除未使用的 SQL 监看辅助文件与无调用的测试辅助函数。
+
 ## [1.7.23] - 2026-12-16
 
 ### Changed / 变更

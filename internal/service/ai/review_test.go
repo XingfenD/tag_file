@@ -89,7 +89,6 @@ func libraryNames(t *testing.T, categoryName string) []string {
 
 func TestApprove_CreatesTagAndAssociatesValue(t *testing.T) {
 	setupTestDB(t)
-	captureLogs(t)
 	f := seedFile(t, "clothes/pants.jpg")
 	if _, err := newCategorySvc(t).AddCategory("服饰", ""); err != nil {
 		t.Fatalf("seed category: %v", err)
@@ -138,7 +137,6 @@ func TestApprove_CreatesTagAndAssociatesValue(t *testing.T) {
 
 func TestApprove_ReusesExistingTagAndDedupesAcrossFiles(t *testing.T) {
 	setupTestDB(t)
-	captureLogs(t)
 	left := seedFile(t, "clothes/socks_left.jpg")
 	right := seedFile(t, "clothes/socks_right.jpg")
 	if _, err := newCategorySvc(t).AddCategory("服饰", ""); err != nil {
@@ -178,7 +176,6 @@ func TestApprove_ReusesExistingTagAndDedupesAcrossFiles(t *testing.T) {
 
 func TestApprove_DuplicatePendingRowsShareOneAssociation(t *testing.T) {
 	setupTestDB(t)
-	captureLogs(t)
 	f := seedFile(t, "clothes/pants.jpg")
 	if _, err := newCategorySvc(t).AddCategory("服饰", ""); err != nil {
 		t.Fatalf("seed category: %v", err)
@@ -240,7 +237,6 @@ func TestApprove_DuplicatePendingRowsShareOneAssociation(t *testing.T) {
 
 func TestApprove_TwiceIsNoOpAndKeepsTagCnt(t *testing.T) {
 	setupTestDB(t)
-	captureLogs(t)
 	first := seedFile(t, "clothes/pants.jpg")
 	second := seedFile(t, "clothes/shirt.jpg")
 	if _, err := newCategorySvc(t).AddCategory("服饰", ""); err != nil {
@@ -391,7 +387,6 @@ func TestApprove_SameTagNameInOtherCategoryNeverBorrowsTag(t *testing.T) {
 
 func TestUpdateSuggestion_OnlyFinalFieldsAndPendingOnly(t *testing.T) {
 	setupTestDB(t)
-	captureLogs(t)
 	f := seedFile(t, "clothes/pants.jpg")
 	if _, err := newCategorySvc(t).AddCategory("服饰", ""); err != nil {
 		t.Fatalf("seed category 服饰: %v", err)

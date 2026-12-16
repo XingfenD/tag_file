@@ -475,11 +475,6 @@ func TestFileThumbDownscalesCachesAndValidates(t *testing.T) {
 	}
 }
 
-func doRawRequest(t *testing.T, r *gin.Engine, target string) (int, string) {
-	t.Helper()
-	return doRequestRaw(t, r, httptest.NewRequest(http.MethodGet, target, nil))
-}
-
 func doRequestRaw(t *testing.T, r *gin.Engine, req *http.Request) (int, string) {
 	t.Helper()
 	w := httptest.NewRecorder()

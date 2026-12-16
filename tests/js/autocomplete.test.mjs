@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadCore, mountAlpine } from './helpers.mjs';
+import { mountAlpine } from './helpers.mjs';
 /* ── 原语 ── */
 function core() {
   return mountAlpine(['core/components.js'], null).sandbox;

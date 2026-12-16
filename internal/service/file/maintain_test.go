@@ -247,12 +247,3 @@ func TestRepairFileTypesRewritesNullType(t *testing.T) {
 		t.Errorf("file_type = %q, want video/mp4", file.FileType)
 	}
 }
-
-func leaf(p string) string {
-	for i := len(p) - 1; i >= 0; i-- {
-		if p[i] == '/' {
-			return p[i+1:]
-		}
-	}
-	return p
-}

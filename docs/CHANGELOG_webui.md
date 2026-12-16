@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.64] - 2026-12-16
+
+### Changed / 变更
+
+- Removed an unused WebUI test helper and an unused JS test import.
+- 移除无调用的 WebUI 测试辅助函数与未使用的 JS 测试导入。
+
 ## [6.16.63] - 2026-12-16
 
 ### Changed / 变更
