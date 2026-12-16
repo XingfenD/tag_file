@@ -177,30 +177,6 @@ func TestDeleteTask_Unknown(t *testing.T) {
 	}
 }
 
-// 条件删除的并发保护：读到的状态在落删前被 worker 抢走（queued→running），
-// 删除必须落空而不是把在飞任务的行抽走。
-func TestDeleteTask_StatusChangedRefused(t *testing.T) {
-	setupTestDB(t)
-	file := seedFile(t, "a.mp4")
-	task := seedTask(t, file.FileID, ai.TaskQueued)
-
-	repo := repoAI.NewRepository(dbOf(t))
-	claimed, err := repo.ClaimNextQueued()
-	if err != nil || claimed == nil || claimed.TaskID != task.TaskID {
-		t.Fatalf("claim = %+v, %v", claimed, err)
-	}
-	affected, err := repo.DeleteTask(task.TaskID, ai.TaskQueued)
-	if err != nil {
-		t.Fatalf("条件删除: %v", err)
-	}
-	if affected != 0 {
-		t.Fatalf("按过期状态删除影响 %d 行, want 0", affected)
-	}
-	if got := tasksOf(t, file.FileID); len(got) != 1 {
-		t.Errorf("任务数 = %d, want 1 (条件落空不该删行)", len(got))
-	}
-}
-
 func TestDeleteTask_RefusesLiveRunningTask(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)

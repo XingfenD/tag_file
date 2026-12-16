@@ -187,8 +187,7 @@ func TestRecognize_OffModePartialFailure(t *testing.T) {
 
 	const malformed = "这不是 JSON"
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
 		imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)),
 		imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)),
@@ -234,8 +233,7 @@ func TestRecognize_OnModeFreePromptAndRefine(t *testing.T) {
 
 	const freeText = "画面里有一只橘色的猫躺在沙滩上, 背景是海浪。"
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
 		imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)),
 		imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)),
@@ -325,8 +323,7 @@ func TestRefineBatched_PromptLibraryErrorDoesNotLeavePending(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
 		imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)),
 	}}
@@ -372,8 +369,7 @@ func TestRecognize_OnModeChunking(t *testing.T) {
 
 	const visionRaw = "一批互异帧的自由观察记录。"
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	movie := nFrameVideo(t, svc, 25)
 	vision := &scriptedClient{fallback: visionRaw}
 	refine := &scriptedClient{outs: map[int]string{
@@ -435,8 +431,7 @@ func TestRecognize_OnModeChunkPartialFailure(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	movie := nFrameVideo(t, svc, 30)
 	refine := &scriptedClient{
 		outs: map[int]string{1: tagsPayload("A", 2)},
@@ -479,8 +474,7 @@ func TestRecognize_OnModeAllChunksFail(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	movie := nFrameVideo(t, svc, 25)
 	svc.Client = &scriptedClient{fallback: "自由观察记录。"}
 	svc.RefineClient = &scriptedClient{fallbackErr: errors.New("整理端点不可达")}
@@ -517,8 +511,7 @@ func TestRecognize_OnModeRefineModelClearedAtExecution(t *testing.T) {
 	seedTagLibrary(t)
 	enableRefine(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	movie := nFrameVideo(t, svc, 2)
 	vision := &scriptedClient{fallback: "自由观察记录。"}
 	refine := &scriptedClient{fallback: suggestionsJSON}
@@ -569,8 +562,7 @@ func TestRecognize_RefineTaskSkipsVision(t *testing.T) {
 	}
 	seedSourceFrames(t, source.TaskID, file.FileID, "第 1 帧的自由原文", "第 2 帧的自由原文")
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	vision := &scriptedClient{fallback: matchedJSON}
 	svc.Client = vision
 	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
@@ -625,8 +617,7 @@ func TestRecognize_RefineTaskDerivesFrameCount(t *testing.T) {
 	source := seedTask(t, file.FileID, ai.TaskDone)
 	seedSourceFrames(t, source.TaskID, file.FileID, "第 1 帧", "第 2 帧", "第 3 帧")
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
 
 	refine := seedRefineTask(t, file.FileID, source.TaskID)
@@ -654,8 +645,7 @@ func TestRecognize_RefineTaskSourceGone(t *testing.T) {
 
 	file := seedFile(t, "a.jpg")
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Client = &scriptedClient{fallback: matchedJSON}
 	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
 
@@ -686,8 +676,7 @@ func TestRecognize_RefineTaskEndpointOffAtExecution(t *testing.T) {
 	source := seedTask(t, file.FileID, ai.TaskDone)
 	seedSourceFrames(t, source.TaskID, file.FileID, "第 1 帧的自由原文")
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Client = &scriptedClient{fallback: matchedJSON}
 	svc.RefineClient = &scriptedClient{fallback: suggestionsJSON}
 
@@ -724,8 +713,7 @@ func TestRefineTask_Guards(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 
 	if err := svc.RefineTask(999999); !errors.Is(err, serr.NotFound) {
 		t.Errorf("RefineTask(999999) = %v, want serr.NotFound", err)

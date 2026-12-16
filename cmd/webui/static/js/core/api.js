@@ -100,8 +100,15 @@ var API = {
     }
 };
 
-/* 识别扩展清单单源在服务端 media.go：启动时拉取一次填入 utils.js 的表。
-   tree.js 用 mediaExtsReady 等清单就位再渲染勾选列；拉取失败退化为仅
-   展示格式的图标分类。 */
-API.mediaExtsReady = API.get('/api/ai/media/exts')
-    .then(function (d) { if (d && d.ok) setMediaExts(d.image || [], d.video || []); });
+/* 识别扩展清单单源在服务端 media.go：首次读取 mediaExtsReady 时拉取一次填入
+   utils.js 的表。tree.js 等清单就位再渲染勾选列；拉取失败退化为仅展示格式的
+   图标分类。 */
+Object.defineProperty(API, 'mediaExtsReady', {
+    get: function() {
+        if (!this._mediaExtsPromise) {
+            this._mediaExtsPromise = API.get('/api/ai/media/exts')
+                .then(function (d) { if (d && d.ok) setMediaExts(d.image || [], d.video || []); });
+        }
+        return this._mediaExtsPromise;
+    }
+});

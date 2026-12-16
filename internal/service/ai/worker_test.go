@@ -143,7 +143,15 @@ func pendingOf(t *testing.T, fileID uint) []model.AISuggestion {
 	return items
 }
 
-// waitFor polls check every 50ms for at most 2s. The worker is asynchronous, so
+// workerSvc builds a fresh service and stops its worker when the test ends.
+func newWorkerSvc(t *testing.T) *ai.Service {
+	t.Helper()
+	svc := newAISvc(t)
+	t.Cleanup(svc.StopWorker)
+	return svc
+}
+
+// waitFor polls check every 10ms for at most 2s. The worker is asynchronous, so
 // every assertion about what it produced goes through here instead of a fixed sleep.
 func waitFor(t *testing.T, what string, check func() bool) {
 	t.Helper()
@@ -155,7 +163,7 @@ func waitFor(t *testing.T, what string, check func() bool) {
 		if time.Now().After(deadline) {
 			t.Fatalf("等待超时(2s): %s", what)
 		}
-		time.Sleep(50 * time.Millisecond)
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
@@ -211,8 +219,7 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 	frameRed := imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111))
 	frameBlue := imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000))
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	// Three frames, two of them byte-identical: the task's frame count is what the
 	// dedupe filter kept, so it proves both Extract and FilterSimilarFrames ran.
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{frameRed, frameRed, frameBlue}}
@@ -289,8 +296,7 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 	logs := captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	// StopWorker before any StartWorker is a no-op, and must stay one: there is no
 	// live run to stop, and the real shutdown below has to stop and wait for the pair
 	// started later, or the test binary hangs.
@@ -367,8 +373,7 @@ func TestWorker_RestartMarksRunningFailedAndResumesQueued(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Extractor = fakeExtractor{}
 	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
@@ -404,8 +409,7 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 
 	const dwell = 20 * time.Millisecond
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Extractor = fakeExtractor{}
 	// The fourth call (index 3) is the one the shutdown phase parks inside
 	// Recognize, so the first three run at their normal length.
@@ -498,8 +502,7 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Extractor = fakeExtractor{}
 
 	frame := imgtest.EncodeFrame(t, imgtest.TintGreen, imgtest.BandBrightness(0b0011_0011))
@@ -576,8 +579,7 @@ func TestWorker_StartStopStart(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Extractor = fakeExtractor{}
 	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
@@ -634,8 +636,7 @@ func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	movie := threeFrameVideo(t, svc)
 	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
@@ -688,8 +689,7 @@ func TestWorker_BadFrameIsolated(t *testing.T) {
 			captureLogs(t)
 			seedTagLibrary(t)
 
-			svc := newAISvc(t)
-			defer svc.StopWorker()
+			svc := newWorkerSvc(t)
 			movie := threeFrameVideo(t, svc)
 			client := tc.script()
 			svc.Client = client
@@ -725,8 +725,7 @@ func TestWorker_AllFramesFail(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	movie := threeFrameVideo(t, svc)
 	svc.Client = &scriptedClient{fallbackErr: errors.New("模型不可达")}
 
@@ -756,8 +755,7 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	// Not threeFrameVideo: this test pins two frames of 40 tags each, so the frame
 	// count must not be fixed at three by the helper.
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
@@ -795,8 +793,7 @@ func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 	before := tagNames(t)
 	categoriesBefore := categoryNames(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Extractor = fakeExtractor{}
 	// suggestionsJSON names 主体/猫 (in the library) and 材质/皮革 (invented): the two
 	// ways a stray write could appear — reusing a real tag, or creating a new one.
@@ -890,8 +887,7 @@ func TestWorker_PanicFailsTaskAndKeepsWorkerAlive(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Extractor = fakeExtractor{}
 	svc.Client = &scriptedClient{fallback: matchedJSON, panics: map[int]bool{1: true}}
 
@@ -969,8 +965,7 @@ func TestRetryTask_RefusesLiveRunningTask(t *testing.T) {
 	captureLogs(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Extractor = fakeExtractor{}
 	hold := make(chan struct{})
 	release := sync.OnceFunc(func() { close(hold) })
@@ -1059,8 +1054,7 @@ func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 			}
 			// The other providers default to an empty (unconfigured) model name already.
 
-			svc := newAISvc(t)
-			defer svc.StopWorker()
+			svc := newWorkerSvc(t)
 			svc.Extractor = fakeExtractor{}
 			client := &scriptedClient{fallback: matchedJSON}
 			svc.Client = client
@@ -1097,8 +1091,7 @@ func TestWorker_ProviderDispatchFollowsConfig(t *testing.T) {
 	workerFixture(t)
 	seedTagLibrary(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := newWorkerSvc(t)
 	svc.Extractor = fakeExtractor{}
 	config := newConfigSvc(t)
 	set := func(key, value string) {

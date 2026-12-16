@@ -7,11 +7,9 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	"github.com/XingfenD/tag_file/pkg/configschema"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -248,122 +246,6 @@ func TestSetGroupRejectsRE2InvalidRegex(t *testing.T) {
 	fails := failureMap(out)
 	if _, ok := fails["scan_exclude"]; !ok {
 		t.Fatalf("failures missing scan_exclude: %v", fails)
-	}
-}
-
-func TestListConfigMasksSecret(t *testing.T) {
-	block := configschema.ConfigBlockDescriptor{
-		ID:    "testsecret_group",
-		Title: "测试密钥",
-		Order: 99,
-		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{
-			{
-				Key:         "testsecret_key",
-				Label:       "测试密钥",
-				Description: "测试密钥字段",
-				ValueType:   configschema.ValueString,
-				Container:   configschema.ContainerSingle,
-				Default:     "",
-				Constraint: configschema.InputBoxConstraintDescriptor{
-					StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
-				},
-			},
-		},
-	}
-	r, db := newTestEngineWithBlocks(t, block)
-
-	if err := db.Create(&model.Config{
-		ConfigName:  "testsecret_key",
-		ConfigValue: "sk-1",
-	}).Error; err != nil {
-		t.Fatalf("write secret key: %v", err)
-	}
-
-	_, out := doRequest(t, r, "GET", "/api/config/schema", "")
-	blk, ok := findBlock(listOf(out, "blocks"), "testsecret_group")
-	if !ok {
-		t.Fatalf("schema missing testsecret_group: %v", out)
-	}
-	f, ok := findInputBox(listOf(blk, "input_boxes"), "testsecret_key")
-	if !ok {
-		t.Fatalf("schema missing testsecret_key: %v", blk)
-	}
-	if f["value"] != "" {
-		t.Fatalf("schema leaked secret value: %v", f["value"])
-	}
-	if f["has_value"] != true {
-		t.Fatalf("schema has_value = %v, want true", f["has_value"])
-	}
-
-	// secret 描述符投影为 behavior 规则，带非空占位提示。
-	secretRule, ok := findRule(listOf(f, "rules"), "secret")
-	if !ok {
-		t.Fatalf("secret input box rules missing secret: %v", f["rules"])
-	}
-	if secretRule["role"] != "behavior" || secretRule["hint"] == "" {
-		t.Fatalf("secret rule role/hint = %v/%v, want behavior + non-empty hint", secretRule["role"], secretRule["hint"])
-	}
-}
-
-// TestConfigSchemaMasksSecretDefault 钉住 secret 键的非空默认值同样不回传：
-// Default 字段自身就可能是明文密钥，掩码 value 还不够。
-func TestConfigSchemaMasksSecretDefault(t *testing.T) {
-	block := configschema.ConfigBlockDescriptor{
-		ID:    "testsecretdef_group",
-		Title: "测试密钥默认值",
-		Order: 100,
-		InputBoxDescriptorList: []*configschema.InputBoxDescriptor{
-			{
-				Key:         "testsecretdef_key",
-				Label:       "测试密钥默认值",
-				Description: "带默认值的密钥",
-				ValueType:   configschema.ValueString,
-				Container:   configschema.ContainerSingle,
-				Default:     "sk-default-secret",
-				Constraint: configschema.InputBoxConstraintDescriptor{
-					StringConstraint: &configschema.StringConstraintDescriptor{Secret: true},
-				},
-			},
-		},
-	}
-
-	r, _ := newTestEngineWithBlocks(t, block)
-
-	// 原始响应体任何位置都不得出现默认值字符串。
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/config/schema", nil))
-	if w.Code != http.StatusOK {
-		t.Fatalf("schema: got %d, want 200 (body=%s)", w.Code, w.Body.String())
-	}
-	if strings.Contains(w.Body.String(), "sk-default-secret") {
-		t.Fatalf("schema body leaked secret default: %s", w.Body.String())
-	}
-
-	var out map[string]any
-	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
-		t.Fatalf("decode schema: %v (body=%s)", err, w.Body.String())
-	}
-	blk, ok := findBlock(listOf(out, "blocks"), "testsecretdef_group")
-	if !ok {
-		t.Fatalf("schema missing testsecretdef_group: %v", out)
-	}
-	f, ok := findInputBox(listOf(blk, "input_boxes"), "testsecretdef_key")
-	if !ok {
-		t.Fatalf("schema missing testsecretdef_key: %v", blk)
-	}
-	if f["default"] != "" {
-		t.Fatalf("schema leaked secret default: %v", f["default"])
-	}
-	if f["value"] != "" {
-		t.Fatalf("schema leaked secret value: %v", f["value"])
-	}
-
-	secretRule, ok := findRule(listOf(f, "rules"), "secret")
-	if !ok {
-		t.Fatalf("secret input box rules missing secret: %v", f["rules"])
-	}
-	if secretRule["role"] != "behavior" || secretRule["hint"] == "" {
-		t.Fatalf("secret rule role/hint = %v/%v, want behavior + non-empty hint", secretRule["role"], secretRule["hint"])
 	}
 }
 

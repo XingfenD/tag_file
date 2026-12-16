@@ -27,7 +27,7 @@ test('enqueueAi: non-2xx failure envelope returns null and toasts server msg', a
 test('fileDetail assembles query from provided opts only', async () => {
   const urls = [];
   const s = loadCore(['api.js', 'utils.js'], {
-    fetch: async (u) => { if (u !== '/api/ai/media/exts') urls.push(u); return new Response(JSON.stringify({ ok: true, detail: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } }); },
+    fetch: async (u) => { urls.push(u); return new Response(JSON.stringify({ ok: true, detail: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } }); },
     Response,
   });
   await s.API.fileDetail('sub/中 a.mp4', { groupId: 2, page: 3 });
@@ -53,7 +53,7 @@ test('loadAllTags fetches the whole list in one request', async () => {
   const urls = [];
   const s = loadCore(['api.js', 'utils.js'], {
     fetch: async (u) => {
-      if (u !== '/api/ai/media/exts') urls.push(u);
+      urls.push(u);
       return new Response(JSON.stringify({
         ok: true,
         view: 'flat',
