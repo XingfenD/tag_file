@@ -2,6 +2,18 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [Unreleased]
+
+### Changed / 变更
+
+- Reuse tag tree nodes by ID across drag moves, edits, and refreshes, and update only affected rows.
+- 标签树在拖拽、编辑和刷新时按 ID 复用节点，仅更新受影响的行。
+
+### Fixed / 修复
+
+- Skip updates when dropping a tag on its current parent and clear stale collapse state when a branch becomes a leaf.
+- 标签拖回当前父级时跳过更新，节点失去全部子标签时清除失效的折叠状态。
+
 ## [6.16.68] - 2026-12-16
 
 ### Changed / 变更

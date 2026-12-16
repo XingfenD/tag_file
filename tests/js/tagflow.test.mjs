@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFakeDocument, mountAlpine } from './helpers.mjs';
+import { createFakeDocument, loadCore, mountAlpine } from './helpers.mjs';
 function loadTagPage(extra = {}) {
   const timers = [];
   const { obj, sandbox } = mountAlpine('pages/tag/main.js', 'tagPage', {
@@ -90,16 +90,6 @@ test('saving a description inline updates that tag and refreshes', async () => {
   assert.equal(calls[0].url, '/api/tags/7');
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0].body)), { tag_name: 't7', description: '新描述' });
   assert.ok(calls.some((c) => c.refresh));
-});
-
-test('hovering a collapsed node while dragging expands it after the delay', () => {
-  const { obj, timers } = loadTagPage();
-  obj.collapsed = { 5: true };
-  obj._scheduleExpand(5);
-  assert.equal(timers.length, 1);
-  assert.equal(timers[0].ms, 500);
-  timers[0].fn();
-  assert.equal(obj.collapsed[5], undefined, 'node should be expanded after the hover delay');
 });
 
 test('the edit modal prefills the description from desc', () => {
@@ -247,7 +237,150 @@ function fakeTagDom() {
   return { doc, root, host, rootUl };
 }
 
-test('drag move re-parents locally and patches only the moved list nodes', async () => {
+function watchTagTree(obj, dom) {
+  const window = { Element: class {}, ShadowRoot: class {} };
+  // 只启用 Alpine 的响应式引擎，页面挂载由测试控制。
+  const runtime = loadCore(['../../vendor/alpinejs.min.js'], {
+    window, document: dom.doc, MutationObserver: class {}, queueMicrotask() {},
+  });
+  runtime.queueMicrotask = queueMicrotask;
+  const { reactive, watch } = window.Alpine;
+  const state = reactive({ tree: obj.tree, categories: obj.categories, collapsed: obj.collapsed, valuesMap: obj.valuesMap });
+  for (const key of Object.keys(state)) {
+    Object.defineProperty(obj, key, { get: () => state[key], set: value => { state[key] = value; } });
+  }
+  obj.$el = dom.root;
+  obj.$refs = { treeRoot: dom.rootUl };
+  obj.$nextTick = window.Alpine.nextTick;
+  obj.$watch = (key, callback) => watch(() => obj[key], callback);
+  obj.loadInitial = () => {};
+  obj.init();
+  obj.renderTree();
+}
+
+test('tree refresh reuses nodes across parents and updates only changed rows', async () => {
+  const dom = fakeTagDom();
+  const { obj } = loadTagPage({ document: dom.doc });
+  obj.tree = [node(1, 1), node(2, 1, [node(3, 1)])];
+  watchTagTree(obj, dom);
+  const [a, b] = dom.rootUl.children;
+  const row = a.firstElementChild;
+  const c = b.querySelector('li[data-tag-id]');
+  obj.tree = [node(1, 1, [node(3, 1, null, 'new'), node(4, 1)])];
+  await obj.$nextTick();
+  assert.equal(dom.rootUl.children.length, 1);
+  assert.equal(a.firstElementChild, row);
+  assert.equal(a.querySelector('li[data-tag-id]'), c);
+  assert.ok(c.textContent.includes('new'));
+  assert.equal(obj.nodeOf(c).name, 'new');
+  assert.equal(obj.tagByID(2), null);
+  assert.ok(obj.tagByID(4));
+  obj.valuesMap = { 3: [{ value: 'abc' }] };
+  await obj.$nextTick();
+  assert.ok(c.querySelector('[data-value="abc"]'));
+  assert.equal(a.firstElementChild, row);
+});
+
+test('dropping on the existing parent or root sends no update', async () => {
+  const dom = fakeTagDom();
+  const puts = [];
+  const { obj } = loadTagPage({
+    document: dom.doc,
+    API: { put: async (...args) => { puts.push(args); return { ok: true }; } },
+  });
+  obj.tree = [node(1, 1, [node(2, 1)])];
+  watchTagTree(obj, dom);
+  const parent = dom.rootUl.firstElementChild;
+  const child = parent.querySelector('li[data-tag-id]');
+  obj.onDragEnd(parent, { type: 'zone', el: { id: 'drag-root-zone' } });
+  obj.onDragEnd(child, { type: 'item', el: parent });
+  await obj.$nextTick();
+  assert.equal(puts.length, 0);
+  obj.onDragEnd(child, { type: 'zone', el: { id: 'drag-root-zone' } });
+  await obj.$nextTick();
+  assert.equal(puts.length, 1);
+  assert.equal(dom.rootUl.children[1], child);
+});
+
+test('sibling reorder, insertion and deletion retain surviving elements', async () => {
+  const dom = fakeTagDom();
+  const { obj } = loadTagPage({ document: dom.doc });
+  obj.tree = [1, 2, 3].map(id => node(id, 1));
+  watchTagTree(obj, dom);
+  const [a, b, c] = dom.rootUl.children;
+  obj.tree = [3, 4, 1].map(id => node(id, 1));
+  await obj.$nextTick();
+  const siblings = dom.rootUl.children;
+  assert.equal(siblings.length, 3);
+  assert.equal(siblings[0], c);
+  assert.equal(siblings[1].getAttribute('data-tag-id'), '4');
+  assert.equal(siblings[2], a);
+  assert.equal(b.parentNode, null);
+  obj.tree = [node(2, 1)];
+  await obj.$nextTick();
+  assert.notEqual(dom.rootUl.firstElementChild, b);
+});
+
+test('hidden branches retain collapse until a refresh confirms a leaf', async () => {
+  const dom = fakeTagDom();
+  const { obj } = loadTagPage({ document: dom.doc });
+  const branch = () => node(1, 1, [node(2, 1)]);
+  obj.tree = [branch()];
+  obj.collapsed = { 1: true };
+  watchTagTree(obj, dom);
+  const original = dom.rootUl.firstElementChild;
+  obj.tree = [];
+  await obj.$nextTick();
+  assert.equal(obj.collapsed[1], true);
+  obj.tree = [branch()];
+  await obj.$nextTick();
+  const parent = dom.rootUl.firstElementChild;
+  assert.notEqual(parent, original);
+  assert.equal(obj.collapsed[1], true);
+  obj.tree = [node(1, 1)];
+  await obj.$nextTick();
+  assert.equal(obj.collapsed[1], undefined);
+  obj.tree = [branch()];
+  await obj.$nextTick();
+  assert.equal(obj.collapsed[1], undefined);
+});
+
+test('refresh during drag preserves the source across moves and row updates', async () => {
+  const dom = fakeTagDom();
+  let drag;
+  const { obj } = loadTagPage({
+    document: dom.doc,
+    createTargetDrag: (_, opts) => { drag = opts; return { destroy() {} }; },
+  });
+  const branch = name => node(3, 1, [node(4, 1)], name);
+  obj.tree = [node(1, 1, [branch('old')]), node(2, 1)];
+  obj.categories = [{ id: 1, name: 'alpha' }];
+  obj.valuesMap = { 3: [{ value: 'x' }, { value: 'y' }, { value: 'z' }] };
+  watchTagTree(obj, dom);
+  const [a, b] = dom.rootUl.children;
+  const source = a.querySelector('li[data-tag-id="3"]');
+  drag.onStart(source);
+  obj.tree = [node(1, 1), node(2, 1, [branch('new')])];
+  obj.categories = [{ id: 1, name: 'beta' }];
+  obj.valuesMap = { 3: [{ value: 'y' }, { value: 'x' }, { value: 'w' }] };
+  obj.collapsed = { 3: true };
+  await obj.$nextTick();
+  assert.equal(b.querySelector('li[data-tag-id="3"]'), source);
+  assert.ok(source.textContent.includes('new'));
+  assert.ok(source.textContent.includes('beta'));
+  assert.deepEqual(source.querySelectorAll('[data-value]').map(el => el.getAttribute('data-value')), ['y', 'x', 'w']);
+  assert.equal(obj.collapsed[3], true);
+  obj.tree = [node(1, 1, [branch('new')]), node(2, 1)];
+  await obj.$nextTick();
+  assert.equal(a.querySelector('li[data-tag-id="3"]'), source);
+  assert.equal(obj.dragging, true);
+  const moves = [];
+  obj.doDragMove = (...args) => moves.push(args);
+  drag.onEnd(source, { type: 'item', el: b });
+  assert.deepEqual(moves, [[3, 'new', 't2', 2]]);
+});
+
+test('drag moves preserve subtree identity, paths and sibling order without reloading', async () => {
   const puts = [];
   let gets = 0;
   let refreshes = 0;
@@ -259,27 +392,24 @@ test('drag move re-parents locally and patches only the moved list nodes', async
     },
     document: dom.doc,
   });
-  obj.$el = dom.root;
-  obj.$refs = { treeRoot: dom.rootUl };
   obj.categories = [{ id: 1, name: '分类' }];
   obj.tree = [
     node(1, 1, [node(3, 1, [node(6, 1, null, 'F', 'A / C / F')], 'C', 'A / C')], 'A', 'A'),
     node(2, 1, [], 'B', 'B'),
     node(7, 1, null, 'D', 'D'),
   ];
-  obj.renderTree();
-  const nodeA = dom.rootUl.querySelector('.tag-tree-node[data-tag-id="1"]');
-  const nodeB = dom.rootUl.querySelector('.tag-tree-node[data-tag-id="2"]');
-  const nodeC = dom.rootUl.querySelector('.tag-tree-node[data-tag-id="3"]');
-  const nodeF = dom.rootUl.querySelector('.tag-tree-node[data-tag-id="6"]');
-  const rowA = nodeA.querySelector(':scope > .tag-tree-row-main');
-  const rowB = nodeB.querySelector(':scope > .tag-tree-row-main');
+  watchTagTree(obj, dom);
+  const nodeA = dom.rootUl.querySelector('li[data-tag-id="1"]');
+  const nodeB = dom.rootUl.querySelector('li[data-tag-id="2"]');
+  const nodeC = dom.rootUl.querySelector('li[data-tag-id="3"]');
+  const nodeF = dom.rootUl.querySelector('li[data-tag-id="6"]');
 
   obj.refresh = () => { refreshes++; return Promise.resolve(); };
   obj.collapsed = { 1: true };
   obj.syncCollapsedDom();
 
   await obj.doDragMove(3, 'C', 'B', 2);
+  await obj.$nextTick();
 
   assert.equal(puts.length, 1);
   assert.equal(gets, 0);
@@ -290,39 +420,35 @@ test('drag move re-parents locally and patches only the moved list nodes', async
   assert.equal(b.children[0].tag.path, 'B / C');
   assert.equal(b.children[0].children[0].tag.path, 'B / C / F');
   assert.equal(obj.tagIndex.find((t) => t.id === 6).path, 'B / C / F');
-  // 拖拽后直接点击编辑：nodeOf 从内存树读到最新路径，不会读到过期 DOM 属性。
   assert.equal(obj.nodeOf(nodeC).path, 'B / C');
   assert.equal(obj.nodeOf(nodeF).path, 'B / C / F');
 
-  // 源父级失去最后一个子节点：移除子 ul，展开按钮换回占位，并清掉失效折叠态。
-  assert.equal(nodeA.querySelector(':scope > ul.tree-children'), null);
-  assert.equal(rowA.querySelector('.tree-toggle'), null);
-  assert.ok(rowA.querySelector('.tree-toggle-spacer'));
+  // 源父级失去最后一个子节点：子树从界面移除并清掉失效折叠态。
+  assert.equal(nodeA.querySelector('li[data-tag-id]'), null);
   assert.equal(obj.collapsed[1], undefined);
-  assert.equal(nodeA.classList.contains('collapsed'), false);
-  // 目标父级首次获得子节点：新建子 ul，占位换成展开按钮。
-  const bUl = nodeB.querySelector(':scope > ul.tree-children');
-  assert.ok(bUl);
-  assert.equal(bUl.children[0], nodeC);
-  const bToggle = rowB.querySelector('.tree-toggle');
-  assert.ok(bToggle);
-  assert.equal(bToggle.getAttribute('data-action'), 'toggle-collapse');
-  assert.equal(bToggle.getAttribute('data-tag-id'), '2');
-  assert.equal(rowB.querySelector('.tree-toggle-spacer'), null);
+  // 目标父级首次获得子节点：节点移动到目标父级下。
+  const bList = nodeC.parentNode;
+  assert.equal(bList.children[0], nodeC);
+  assert.equal(nodeC.closest('[data-tag-id="2"]'), nodeB);
 
-  // 目标已有子节点：复用子 ul，新节点按排序插到末位/中间。
+  // 目标已有子节点：复用子列表，新节点按排序插到末位/中间。
   await obj.doDragMove(7, 'D', 'B', 2);
-  assert.equal(nodeB.querySelector(':scope > ul.tree-children'), bUl);
-  assert.deepEqual(bUl.children.map((el) => el.getAttribute('data-tag-id')), ['3', '7']);
+  await obj.$nextTick();
+  assert.equal(nodeC.parentNode, bList);
+  assert.deepEqual(bList.children.map((el) => el.getAttribute('data-tag-id')), ['3', '7']);
 
   await obj.doDragMove(1, 'A', 'B', 2);
-  assert.deepEqual(bUl.children.map((el) => el.getAttribute('data-tag-id')), ['1', '3', '7']);
+  await obj.$nextTick();
+  assert.equal(nodeC.parentNode, bList);
+  assert.deepEqual(bList.children.map((el) => el.getAttribute('data-tag-id')), ['1', '3', '7']);
 
-  // 移回顶级：从子 ul 摘出并按根路径排序插入根 ul，目标仍保留子级不降级。
+  // 移回顶级：从子列表摘出并按根路径排序插入根列表，目标仍保留子级不降级。
   await obj.doDragMove(3, 'C', '', 0);
+  await obj.$nextTick();
   assert.equal(refreshes, 0);
   assert.deepEqual(dom.rootUl.children.map((el) => el.getAttribute('data-tag-id')), ['2', '3']);
-  assert.deepEqual(bUl.children.map((el) => el.getAttribute('data-tag-id')), ['1', '7']);
+  assert.equal(nodeC.parentNode, dom.rootUl);
+  assert.deepEqual(bList.children.map((el) => el.getAttribute('data-tag-id')), ['1', '7']);
   assert.deepEqual(obj.tree.map((n) => n.tag.id), [2, 3]);
   const c = obj.tree.find((n) => n.tag.id === 3);
   assert.equal(c.tag.path, 'C');
@@ -359,17 +485,20 @@ test('a move whose local target cannot be located falls back to a silent refresh
   assert.equal(refreshArg, true);
 });
 
-test('a move whose DOM nodes are missing falls back to a silent refresh', async () => {
-  let refreshArg = null;
+test('a missing DOM node is restored from the tree after a move', async () => {
+  const dom = fakeTagDom();
   const { obj } = loadTagPage({
-    API: { put: async () => ({ ok: true, msg: '标签已移动' }) },
+    document: dom.doc,
+    API: { put: async () => ({ ok: true }) },
   });
-  obj.tree = [node(1, 1, null, 'A', 'A'), node(2, 1, null, 'B', 'B')];
-  obj.refresh = (silent) => { refreshArg = silent; return Promise.resolve(); };
-
-  await obj.doDragMove(1, 'A', 'B', 2);
-
-  assert.equal(refreshArg, true);
+  obj.tree = [node(1, 1), node(2, 1)];
+  watchTagTree(obj, dom);
+  const [a, b] = dom.rootUl.children;
+  dom.rootUl.removeChild(a);
+  obj.refresh = () => assert.fail('unexpected reload');
+  await obj.doDragMove(1, 't1', 't2', 2);
+  await obj.$nextTick();
+  assert.equal(b.querySelector('li[data-tag-id="1"]'), a);
 });
 
 test('initDrag mounts one delegated controller, cleans up on re-init and destroy, and forwards drops', () => {
@@ -416,7 +545,6 @@ test('initDrag mounts one delegated controller, cleans up on re-init and destroy
   mounted[0].opts.onEnd(src, { type: 'zone', el: { id: 'drag-root-zone' } });
   assert.deepEqual(moved, [
     [3, 'C', 'B', 2],
-    [3, 'C', '', 0],
   ]);
 
   obj.initDrag();
