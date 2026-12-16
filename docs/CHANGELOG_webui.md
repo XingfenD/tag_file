@@ -9,6 +9,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Reuse tag tree nodes by ID across drag moves, edits, and refreshes, and update only affected rows.
 - 标签树在拖拽、编辑和刷新时按 ID 复用节点，仅更新受影响的行。
 
+- Keep module-internal state (AI schema cache, event hubs, modal focus stack, search schema and row sequence, config rule checkers, media extension tables, header scroll helpers) inside closures, leaving only the shared functions on the global scope.
+- 将模块内部状态（AI schema 缓存、事件 hub、弹窗焦点栈、搜索 schema 与行序号、配置规则校验表、媒体扩展名表、顶栏滚动辅助函数）收进闭包，全局只保留共享函数。
+
 ### Fixed / 修复
 
 - Skip updates when dropping a tag on its current parent and clear stale collapse state when a branch becomes a leaf.

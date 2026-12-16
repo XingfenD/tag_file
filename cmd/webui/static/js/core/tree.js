@@ -246,7 +246,7 @@ document.addEventListener('alpine:init', function() {
         var children = [];
         if (cfg.picks) {
           var pickEl = domEl('span', { className: 'tree-pick' });
-          if (n.indexed && this.isAiMedia(n.name)) {
+          if (n.indexed && isAiMediaName(n.name)) {
             pickEl.appendChild(domEl('input', {
               type: 'checkbox',
               'data-ai-pick': '1',
@@ -398,14 +398,6 @@ document.addEventListener('alpine:init', function() {
         }
         out.push(indEl);
         return out;
-      },
-
-      isAiMedia: function(name) {
-        if (!name) return false;
-        var dot = name.lastIndexOf('.');
-        if (dot < 0) return false;
-        var ext = name.slice(dot + 1).toLowerCase();
-        return AI_IMAGE_EXTS.indexOf(ext) >= 0 || AI_VIDEO_EXTS.indexOf(ext) >= 0;
       },
 
       bindContainerEvents: function(container) {
