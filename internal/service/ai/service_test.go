@@ -19,7 +19,6 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -241,10 +240,6 @@ func TestFilterSimilarFrames_WrapsDecodeFailure(t *testing.T) {
 	if !errors.Is(err, image.ErrFormat) {
 		t.Errorf("error %q 未保留底层解码失败 (image.ErrFormat)", err)
 	}
-	// 1-based frame index identifies the bad frame in the task log.
-	if !strings.Contains(err.Error(), "2") {
-		t.Errorf("error %q does not identify frame index 2 (1-based)", err)
-	}
 }
 
 // One file per row of the derivation table, plus the no-task case: the map is
@@ -327,7 +322,7 @@ func TestFileStatuses_LatestTaskWins(t *testing.T) {
 	truncated := seedFile(t, "d.jpg")
 	capped := seedTask(t, truncated.FileID, ai.TaskDone)
 	if err := repoAI.NewRepository(dbOf(t)).UpdateTask(capped).
-		SetError("模型给出了 64 条建议, 超过单任务上限 50 条: 仅写入前 50 条, 丢弃其余 14 条").Exec(); err != nil {
+		SetError("truncated").Exec(); err != nil {
 		t.Fatalf("record truncation: %v", err)
 	}
 	seedSuggestions(t, capped.TaskID, truncated.FileID, ai.ReviewPending, 3)

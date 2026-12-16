@@ -1,8 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mountAlpine } from './helpers.mjs';
+function createIntervals() {
+  let nextId = 1;
+  const timers = new Map();
+  return {
+    setInterval: (fn) => { const id = nextId++; timers.set(id, fn); return id; },
+    clearInterval: (id) => { timers.delete(id); },
+    flush: () => {
+      let guard = 0;
+      while (timers.size) {
+        if (++guard > 1000) throw new Error('intervals did not settle');
+        for (const [id, fn] of [...timers]) {
+          if (timers.has(id)) fn();
+        }
+      }
+    },
+  };
+}
 function loadHomePage(stats, opts = {}) {
   const calls = [];
+  const intervals = createIntervals();
   const { obj, sandbox } = mountAlpine('pages/home/main.js', 'homePage', {
     core: ['utils.js'],
     stubs: {
@@ -16,11 +34,11 @@ function loadHomePage(stats, opts = {}) {
         onError: () => {},
       },
       subscribeEvents: opts.subscribeEvents || (() => () => {}),
-      setInterval: (fn) => { for (let i = 0; i < 12; i++) fn(); return 0; },
-      clearInterval: () => {},
+      setInterval: intervals.setInterval,
+      clearInterval: intervals.clearInterval,
     },
   });
-  return { obj, calls, sandbox };
+  return { obj, calls, sandbox, flushIntervals: intervals.flush };
 }
 
 // 首页只发一次聚合请求即可填充全部控制台统计数。
@@ -87,14 +105,15 @@ test('the scan shortcut expands the scan card before scrolling to it', () => {
 test('home subscribes to AI events and animates stats on push', async () => {
   let stats = { files: 8, done_files: 2, categories: 3, tags: 12, configs: 5 };
   const calls = [];
+  const intervals = createIntervals();
   let push = null;
   const { obj } = mountAlpine('pages/home/main.js', 'homePage', {
     core: ['utils.js'],
     stubs: {
       API: { get: async (url) => { calls.push(url); return { ok: true, stats }; }, onError: () => {} },
       subscribeEvents: (url, opts) => { push = opts.onEvent; return () => {}; },
-      setInterval: (fn) => { for (let i = 0; i < 12; i++) fn(); return 0; },
-      clearInterval: () => {},
+      setInterval: intervals.setInterval,
+      clearInterval: intervals.clearInterval,
     },
   });
   await obj.init();
@@ -103,6 +122,7 @@ test('home subscribes to AI events and animates stats on push', async () => {
 
   stats = { files: 10, done_files: 4, categories: 3, tags: 12, configs: 5 };
   await push();
+  intervals.flush();
   assert.equal(calls.length, 2);
   assert.equal(obj.files, 10);
   assert.equal(obj.done, 4);

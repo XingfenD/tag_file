@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFakeDocument, loadCore, mapStore, mountAlpine } from './helpers.mjs';
+import { loadCore, mapStore, mountAlpine } from './helpers.mjs';
 function loadDetailPage(extra = {}) {
   const { obj, sandbox } = mountAlpine('pages/file/detail.js', 'fileDetailPage', {
     core: ['utils.js', 'ai.js', 'paged.js'],
@@ -515,78 +515,3 @@ test('renameFile updates url, detail and sidebar in place without a full reload'
   assert.deepEqual(reveals, ['sub/new.jpg']);
 });
 
-function mountTree(cfg = {}, { apiGet, el, document: docStub, refs } = {}) {
-  const doc = docStub || createFakeDocument();
-  const host = el || (() => {
-    const h = doc.createElement('div');
-    const r = doc.createElement('div');
-    r.className = 'tree-root';
-    h.appendChild(r);
-    doc.body.appendChild(h);
-    return h;
-  })();
-  const treeRoot = (refs && refs.treeRoot) || (host.querySelector ? host.querySelector('.tree-root') : null);
-  return mountAlpine('core/tree.js', 'directoryTree', {
-    core: ['utils.js'],
-    args: [cfg],
-    props: { $el: host, $refs: { treeRoot }, $nextTick: (fn) => fn() },
-    stubs: {
-      document: doc,
-      window: { innerWidth: 1200 },
-      API: {
-        get: apiGet || (async () => ({ ok: true, tree: [] })),
-        mediaExtsReady: Promise.resolve(),
-      },
-    },
-  });
-}
-
-test('refreshFileRow skips unchanged payloads and updates only indicator plus ancestor totals on change', async () => {
-  const tree = [
-    {
-      name: 'dir', path: 'dir', is_dir: true, indexed: false, tag_cnt: 1, file_count: 1, done_count: 0,
-      children: [
-        { id: 1, name: 'a.jpg', path: 'dir/a.jpg', is_dir: false, indexed: true, tag_cnt: 1, tag_done: false, ai_status: '' },
-      ],
-    },
-  ];
-  const { obj, sandbox } = mountTree({}, {
-    apiGet: async () => ({ ok: true, tree }),
-  });
-  sandbox.setMediaExts(['jpg'], []);
-  await obj.load();
-  obj.renderTree();
-
-  const rowBefore = obj.$refs.treeRoot.querySelector('.tree-file');
-  const imgBefore = rowBefore.querySelector('img');
-  const indBefore = rowBefore.querySelector('.tree-ind');
-  assert.ok(imgBefore);
-  assert.ok(indBefore);
-
-  obj.refreshFileRow({ path: 'dir/a.jpg', tag_cnt: 1, tag_done: false, ai_status: '' });
-  assert.equal(rowBefore.querySelector('.tree-ind'), indBefore, 'unchanged payload leaves indicator untouched');
-
-  obj.refreshFileRow({ path: 'dir/a.jpg', tag_cnt: 3, tag_done: true, ai_status: 'pending' });
-  const rowAfter = obj.$refs.treeRoot.querySelector('.tree-file');
-  assert.equal(rowAfter, rowBefore, 'file row itself is never replaced');
-  assert.equal(rowAfter.querySelector('img'), imgBefore, 'thumbnail img instance is preserved');
-  assert.notEqual(rowAfter.querySelector('.tree-ind'), indBefore, 'indicator element updates in place');
-  const ratio = obj.$refs.treeRoot.querySelector('.tree-dir-ratio');
-  assert.equal(ratio.textContent, '1/1', 'ancestor directory ratio reflects updated done_count');
-});
-
-test('directoryTree with lazyUnindexed:false skips /api/files/expand when directories are open', async () => {
-  const expandCalls = [];
-  const { obj } = mountTree({ lazyUnindexed: false }, {
-    apiGet: async (url) => {
-      if (url.startsWith('/api/files/expand')) expandCalls.push(url);
-      return { ok: true, tree: [{ name: 'sub', path: 'sub', is_dir: true, children: [] }] };
-    },
-  });
-  await obj.load();
-  obj.renderTree();
-  const dirEl = obj.$refs.treeRoot.querySelector('.tree-dir');
-  dirEl.open = true;
-  obj.afterRender();
-  assert.deepEqual(expandCalls, []);
-});

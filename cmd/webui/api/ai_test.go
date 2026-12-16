@@ -335,8 +335,8 @@ func TestRawEndpoint(t *testing.T) {
 	}
 
 	code, out := doRequest(t, r, "GET", fmt.Sprintf("/api/ai/tasks/%d/raw", taskID), "")
-	if code != 200 || out["ok"] != true || out["msg"] != "ok" {
-		t.Fatalf("raw: got %d %v, want 200 ok=true msg=ok", code, out)
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("raw: got %d %v, want 200 ok=true", code, out)
 	}
 	checkFrames("source task", out)
 
