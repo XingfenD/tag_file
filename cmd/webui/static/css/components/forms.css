@@ -173,11 +173,14 @@
     border-color: var(--accent);
   }
   input[type="checkbox"]:indeterminate::after {
-    inset: 7px 3px;
+    inset: auto 3px;
+    top: 50%;
+    height: 2px;
+    border-radius: 1px;
     background: var(--on-accent);
     -webkit-mask: none;
     mask: none;
-    transform: scale(1);
+    transform: translateY(-50%) scale(1);
   }
   input[type="checkbox"]:focus-visible {
     outline: none;

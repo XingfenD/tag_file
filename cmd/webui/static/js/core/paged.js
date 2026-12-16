@@ -122,6 +122,9 @@ function createSelection(key) {
   bag.allSelected = function(ids) {
     return ids.length > 0 && this[key].length === ids.length;
   };
+  bag.someSelected = function(ids) {
+    return this[key].length > 0 && this[key].length < ids.length;
+  };
   bag.prune = function(aliveIds) {
     var alive = {};
     aliveIds.forEach(function(id) { alive[id] = true; });

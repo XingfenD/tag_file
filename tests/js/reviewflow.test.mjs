@@ -75,14 +75,20 @@ test('fileAllSelected and fileSomeSelected track partial and full selection per 
   obj.selected = [];
   assert.equal(obj.fileAllSelected(group), false);
   assert.equal(obj.fileSomeSelected(group), false);
+  assert.equal(obj.allSelected(), false);
+  assert.equal(obj.someSelected(), false);
 
   obj.selected = [1];
   assert.equal(obj.fileAllSelected(group), false);
   assert.equal(obj.fileSomeSelected(group), true);
+  assert.equal(obj.allSelected(), false);
+  assert.equal(obj.someSelected(), true);
 
   obj.selected = [1, 2];
   assert.equal(obj.fileAllSelected(group), true);
   assert.equal(obj.fileSomeSelected(group), false);
+  assert.equal(obj.allSelected(), true);
+  assert.equal(obj.someSelected(), false);
 });
 
 test('a silent refresh that supersedes a visible load clears the loading flag', async () => {
