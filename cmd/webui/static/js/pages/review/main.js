@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — AI Review Queue Page (Alpine.js)
-   发起识别 / 任务状态（SSE 推送）/ 待审建议（多选 + 批量 + 逐条编辑）
-   ═══════════════════════════════════════════ */
+/* TagFile — AI 审核队列页：任务状态（SSE）、待审建议多选/批量/逐条编辑。 */
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('reviewPage', function() {

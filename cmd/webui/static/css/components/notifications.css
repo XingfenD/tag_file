@@ -47,10 +47,9 @@
 
   .flash-warning { background: var(--warning-bg); color: var(--warning-dim); border: 1px solid color-mix(in srgb, var(--warning) 15%, transparent); }
 
-  /* ── Toast ──
-     玻璃卡片：语义色图标底座 + 墨色正文（实体芯片保留）+ 悬停浮现的关闭按钮 +
-     底部寿命进度条。每种类型只钉一个 --toast-c，图标、边框染色、进度条与光晕
-     全部由它派生；悬停时倒计时与进度条一同暂停（JS 计时器 + animation-play-state）。 */
+/* ── Toast ──
+   玻璃卡片：语义色图标底座 + 墨色正文 + 悬停关闭按钮 + 寿命进度条；
+   每种类型只钉一个 --toast-c 派生其余，悬停暂停倒计时与进度条。 */
   .toast-container {
     position: fixed; top: 20px; right: 20px; z-index: var(--z-toast);
     display: flex; flex-direction: column; gap: var(--space-2); pointer-events: none;

@@ -7,10 +7,9 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 )
 
-// visionFreePrompt is the vision half of the two-pass refine pipeline: the model
-// just describes what it sees, and the format discipline moves to formatRefinePrompt.
-// Deliberately no contract and no JSON wording — an answer forced into free text is
-// what gets stored per frame, and a model shown the contract cannot ignore it.
+// visionFreePrompt is the vision half of the two-pass refine pipeline: free
+// observation per frame with no JSON contract, leaving format discipline to
+// formatRefinePrompt.
 const visionFreePrompt = `你是图像标签助手。观察图片, 描述画面内容并列出你看到的标签, 自由文本即可, 不需要任何格式。`
 
 // promptRefineHead frames the second pass: nothing is observed here, the model only
@@ -19,11 +18,9 @@ const promptRefineHead = `你是标签整理助手。下面是同一段视频逐
 
 const promptRefineFrames = `各帧原始观察记录:`
 
-// promptRefineRules is the refine counterpart of promptRules: same fixed contract,
-// but aimed at merging several raw observations instead of looking at a picture —
-// verbatim library names with synonyms normalised (「沙滩」→「海滩」 is the exact
-// failure the library rendering exists to prevent), one entry per meaning across
-// frames, preset values first, and invention limited to re-wording what is written.
+// promptRefineRules is the refine counterpart of promptRules: verbatim library
+// names with synonyms normalized, one entry per meaning across frames, preset
+// values first, and invention limited to re-wording the observations.
 const promptRefineRules = `整理要求:
 1. 只输出 JSON: 一个 JSON 对象, 不要解释, 不要 markdown 代码围栏, 除 JSON 外不要有任何其他文字。
 2. 输出格式固定为: ` + promptContract + `

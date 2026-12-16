@@ -1,8 +1,6 @@
-// Package eventbus is a minimal publish/coalesce broadcast: every subscriber
-// owns one buffer-1 signal channel, a Publish does a non-blocking send to each,
-// and bursts therefore collapse into a single pending wake-up. The contract is
-// "go re-read the state", not "here is event N", so a slow or stalled listener
-// can never delay a publisher. The zero value is ready to use.
+// Package eventbus is a minimal publish/coalesce broadcast: each subscriber owns
+// a buffer-1 signal channel, Publish does a non-blocking send, bursts collapse
+// into one wake-up, and the contract is "re-read state", never event ordering.
 package eventbus
 
 import "sync"

@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — Skeleton Shimmer（玻璃流光骨架屏）
-   通用形态：rows（列表/树/表格/侧栏）、cards（网格/分组卡）；工作台 stage 骨架住 pages/workbench.css。
-   ═══════════════════════════════════════════ */
+/* TagFile — 玻璃流光骨架屏：rows / cards 通用形态，stage 骨架在 pages/workbench.css。 */
 
 @layer components {
   .skel {

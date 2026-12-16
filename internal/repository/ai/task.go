@@ -130,10 +130,8 @@ func (r *Repository) DeleteTask(id uint, status string) (int64, error) {
 }
 
 // ClaimNextQueued picks the queued task with the smallest task_id and marks it
-// running. It returns (nil, nil) only when nothing is queued; a candidate that
-// vanished between the select and the conditional update (a concurrent delete)
-// is skipped by re-selecting, so the worker does not idle with work still
-// queued behind that row.
+// running; it returns (nil, nil) only when nothing is queued, re-selecting past
+// candidates deleted between select and conditional update.
 func (r *Repository) ClaimNextQueued() (*model.AITask, error) {
 	for {
 		var task model.AITask

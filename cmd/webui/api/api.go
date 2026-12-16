@@ -280,10 +280,9 @@ func parsePageValue(raw string) int {
 	return page
 }
 
-// loadPaged reads one page and, when clamping moved the requested page
-// (deleted rows shrank the list), reads the moved-to page too, so a response
-// always carries rows instead of an empty page the client would immediately
-// request again.
+// loadPaged reads one page and, when clamping moved the requested page, reads
+// the moved-to page too so the response is never an empty page the client would
+// immediately request again.
 func loadPaged[T any](page, pageSize int, load func(offset, limit int) ([]T, int64, error)) ([]T, Pagination, error) {
 	rows, total, err := load((page-1)*pageSize, pageSize)
 	if err != nil {

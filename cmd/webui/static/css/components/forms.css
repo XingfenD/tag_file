@@ -197,10 +197,9 @@
     border-color: var(--accent);
   }
 
-  /* ── 行内可编辑原语（.input-inline）──
-     点击即改的单元格（inlineEditCell）与原位新建/改名的输入框（inlineRowInput）共用。
-     常态 [readonly] 隐形、悬停给浅框提示可点；去 readonly 即编辑态。
-     两态同内边距同行高，文字不随状态跳动；高度不参与 --ctrl-h 契约。 */
+/* ── 行内可编辑原语（.input-inline）──
+   inlineEditCell 与原位新建/改名输入框共用：常态 [readonly] 隐形、悬停提示可点，
+   去 readonly 即编辑态；两态同内边距同行高，高度不参与 --ctrl-h 契约。 */
   .input-inline {
     width: 100%; padding: var(--space-0-5) var(--space-2); line-height: var(--lh-snug);
     border: 1px solid var(--accent); border-radius: var(--radius-sm);

@@ -1,11 +1,5 @@
-/* ═══════════════════════════════════════════
-   TagFile — Push Subscription (core)
-   subscribeEvents(url, { onEvent, onFallback, interval, event? }) → unsubscribe()
-   同 url（同事件名）的订阅者共享一条 EventSource 或一个轮询定时器；最后一个
-   退订时才关闭连接。载荷不进回调语义：onEvent 只把原始 event 透给宿主
-   （宿主自己决定重读什么），事件之外的刷新节流由调用方负责。
-   加载契约：由 base.html 统一加载；页面在 init 订阅、destroy 调
-   unsubscribe()，重复调用幂等。 */
+/* TagFile — push 订阅：同 url/事件名共享一条 EventSource 或轮询定时器，
+   最后一个退订时关闭；onEvent 只透传原始事件，加载契约由 base.html 统一加载。 */
 /* ═══════════════════════════════════════════ */
 
 var EVENT_HUBS = {};

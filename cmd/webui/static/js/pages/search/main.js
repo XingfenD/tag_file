@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — Search Page (Alpine.js)
-   Query Builder + Results + History
-   ═══════════════════════════════════════════ */
+/* TagFile — 搜索页：Query Builder、结果与历史。 */
 
 /* 搜索页状态 ↔ URL 片段：JSON + encodeURIComponent，刷新/分享都能还原。 */
 function encodeSearchState(state) {

@@ -4,10 +4,8 @@ package ai
 // order: exact (Category, Tag, Value) triples appear once, any valued row for a
 // (Category, Tag) drops valueless rows of the same pair, and distinct values stay.
 func mergeRawTags(raws []RawTag) []RawTag {
-	// First pass: which (Category, Tag) pairs are already known to carry a value.
-	// Collected up front because rule 2 looks at the whole file, not at the frames
-	// that came before — an empty row in frame 1 still loses to a valued row from
-	// frame 9.
+	// First pass: which (Category, Tag) pairs already carry a value; rule 2 looks
+	// at the whole file, not just preceding frames, so a valued later frame wins.
 	valued := make(map[[2]string]bool, len(raws))
 	for _, raw := range raws {
 		if raw.Value != "" {

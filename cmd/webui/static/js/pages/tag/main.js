@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — Tag Page (Alpine.js)
-   State, CRUD, Tree/Flat Views, Target Drag
-   ═══════════════════════════════════════════ */
+/* TagFile — 标签管理页：状态、CRUD、树/平铺视图与拖拽。 */
 
 document.addEventListener('alpine:init', function() {
   function findTreeEntry(list, tagID, parent) {

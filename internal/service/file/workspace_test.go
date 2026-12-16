@@ -85,10 +85,9 @@ func workspaceSvc(t *testing.T) *file.Service {
 	return graphOf(t).app.File
 }
 
-// setupWorkspace turns a throwaway directory into the tagging workspace and
-// makes it the process working directory, which is the basis every stored
-// file_path is resolved against. Boot runs here for the same reason the
-// binaries run it: the seeded scan_exclude patterns have to be in play.
+// setupWorkspace turns a throwaway directory into the tagging workspace and makes
+// it the process working directory, the basis every stored file_path resolves
+// against; Boot runs here so seeded scan_exclude patterns are active.
 func setupWorkspace(t *testing.T) string {
 	t.Helper()
 	ws := t.TempDir()

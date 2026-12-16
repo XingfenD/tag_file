@@ -41,10 +41,9 @@ export function mapStore(init = {}) {
   };
 }
 
-/* 挂载一个或多个脚本并实例化指定 Alpine.data 组件（relPaths 支持单文件或数组）。
-   支持 Alpine.data / Alpine.store / Alpine.effect，返回 { obj, sandbox, stores, factories }。
-   opts.props 在 init 之前合并进实例（$el、$dispatch 等）；opts.initialize
-   调用 obj.init()。 */
+/* 挂载脚本并实例化 Alpine.data 组件（relPaths 支持单文件或数组）。
+   返回 { obj, sandbox, stores, factories }；opts.props 在 init 前合并，
+   opts.initialize 为 true 时调用 obj.init()。 */
 export function mountAlpine(relPaths, componentName, { core = [], stubs = {}, args = [], props = null, initialize = false } = {}) {
   const paths = Array.isArray(relPaths) ? relPaths : [relPaths];
   const initListeners = [];

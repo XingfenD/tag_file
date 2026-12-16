@@ -1,9 +1,5 @@
-/* ═══════════════════════════════════════════
-   TagFile — Global Navigation (core)
-   Command palette + sidebar review badge.
-   加载契约：base.html 在 stores.js 之后加载；store 在 alpine:init 注册，
-   Ctrl/Cmd+K 由 stores.js 的全局键处理器打开。
-   ═══════════════════════════════════════════ */
+/* TagFile — 全局导航：命令面板与侧栏审核徽章；store 在 alpine:init 注册，
+   Ctrl/Cmd+K 由 stores.js 全局键处理器打开，导航项来自 core/routes.js。 */
 
 /* 导航清单唯一来源是 core/routes.js，base.html 保证本文件在其后加载。 */
 var COMMAND_ITEMS = navCommandItems();

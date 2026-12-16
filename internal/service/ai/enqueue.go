@@ -184,10 +184,9 @@ func (s *Service) enqueue(items []candidate, force bool) (*EnqueueResult, error)
 	return result, nil
 }
 
-// queueTaskClearingPending inserts one queued task for fileID and clears that
-// file's unreviewed proposals in the same transaction: a clear that landed
-// without its replacement task would silently drop the pending set. A zero
-// sourceTaskID means a normal vision run rather than a stage-two rerun.
+// queueTaskClearingPending inserts one queued task for fileID and clears its
+// unreviewed proposals in the same transaction; a zero sourceTaskID means a
+// normal vision run rather than a stage-two rerun.
 func (s *Service) queueTaskClearingPending(fileID, sourceTaskID uint) (*model.AITask, error) {
 	task := &model.AITask{FileID: fileID, Status: TaskQueued, SourceTaskID: sourceTaskID}
 	err := s.aiRepo.Transaction(func(tx *gorm.DB) error {
@@ -220,10 +219,8 @@ func (s *Service) latestTasks() (map[uint]*model.AITask, error) {
 	return latest, nil
 }
 
-// inFlightTask returns the newest queued or running task of one file that is
-// newer than sinceID, or nil when the file has nothing in flight. RetryTask
-// needs this per file, so it goes through the by-file builder instead of the
-// whole-table read the batch path uses.
+// inFlightTask returns the newest queued or running task of one file newer than
+// sinceID, or nil when nothing is in flight.
 func (s *Service) inFlightTask(fileID, sinceID uint) (*model.AITask, error) {
 	task, err := s.aiRepo.NewestInFlightTask(fileID, sinceID)
 	if err != nil {

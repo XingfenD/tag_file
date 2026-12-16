@@ -44,10 +44,9 @@ func HintRetryByID(err error, hint string) {
 	}
 }
 
-// Truncate keeps the tail of s within maxLen characters, prefixing an ellipsis
-// when text is dropped. It slices runes so a multi-byte character is never cut
-// in half, and a budget of at most 3 returns the leading runes instead of an
-// ellipsis that would not fit.
+// Truncate keeps the tail of s within maxLen runes, prefixing an ellipsis when
+// text is dropped; multi-byte runes stay intact, and maxLen <= 3 returns the
+// leading runes without an ellipsis.
 func Truncate(s string, maxLen int) string {
 	if maxLen <= 0 {
 		return ""

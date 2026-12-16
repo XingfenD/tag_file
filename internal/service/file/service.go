@@ -36,10 +36,9 @@ func NewService(
 	workspaceRoot string,
 	metaDir string,
 ) (*Service, error) {
-	// Abs also resolves the empty default through the process working
-	// directory; a failure here means no stored path can ever be resolved, so
-	// the invariant "workspaceRoot is a non-empty absolute path" holds for
-	// every constructed service and no call site re-checks it.
+	// Abs also resolves the empty default through the process working directory;
+	// failure means no stored path can ever be resolved, so workspaceRoot is
+	// guaranteed to be a non-empty absolute path after construction.
 	abs, err := filepath.Abs(workspaceRoot)
 	if err != nil {
 		return nil, fmt.Errorf("解析工作目录失败: %w", err)
@@ -107,9 +106,7 @@ func matchExclude(patterns []*regexp.Regexp, name string) bool {
 }
 
 // walkRoot resolves a scan/diff argument into the directory to walk plus the
-// workspace root that indexed paths are relative to. Stored paths only mean
-// anything against the workspace root — the tree, detail and raw endpoints all
-// resolve them there — so a walk may not start outside it.
+// workspace root that indexed paths are relative to; a walk may not leave it.
 func (s *Service) walkRoot(dir string) (root, base string, err error) {
 	if dir == "" {
 		dir = "."

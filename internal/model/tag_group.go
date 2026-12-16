@@ -17,10 +17,9 @@ func (TagGroup) TableName() string {
 	return "tag_groups"
 }
 
-// TagGroupTag is one file's tag association. Its TagValue is the association's own
-// free text (part of the (group, tag, value) uniqueness), independent from the
-// TagValue dictionary in tag_values: picking a predefined value copies its text
-// here, it does not reference or create a dictionary row.
+// TagGroupTag is one file's tag association. Its TagValue is the association's
+// own text, independent of the tag_values dictionary; picking a predefined value
+// copies its text here without referencing or creating a dictionary row.
 type TagGroupTag struct {
 	ID       uint     `gorm:"primaryKey;column:id;autoIncrement" json:"id"`
 	GroupID  uint     `gorm:"column:group_id;not null;uniqueIndex:idx_group_tag_val" json:"group_id"`

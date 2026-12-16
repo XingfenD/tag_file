@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — Tags & Badges (Glassmorphism)
-   基类在 core/primitives.css（.tag / .badge）；这里留配色变体与胶囊内动作。
-   ═══════════════════════════════════════════ */
+/* TagFile — Tags & Badges 配色变体与胶囊内动作；基类在 core/primitives.css。 */
 
 @layer components {
   /* 可点击 chip（删除值、筛选回填等）的 cursor/text-decoration 单源。 */

@@ -110,10 +110,9 @@ func (op *DeleteOperation) ExecCount() (int64, error) {
 	return op.exec()
 }
 
-// exec removes the selected tags together with everything that references them.
-// Nothing here is enforced by the database (foreign keys stay off, and
-// AutoMigrate emits no useful constraints), so skipping any step leaves rows
-// that keep presenting a deleted tag as still applied to a file.
+// exec removes the selected tags and everything referencing them. Foreign keys
+// stay off and AutoMigrate emits no useful constraints, so every step must run
+// or deleted tags keep appearing as applied to files.
 func (op *DeleteOperation) exec() (int64, error) {
 	if len(op.ids) == 0 {
 		return 0, errors.New("Delete: ID 未设置")

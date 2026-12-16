@@ -1,9 +1,5 @@
-/* ═══════════════════════════════════════════
-   TagFile — API helper（所有页面共用）
-   加载契约：本文件在 base.html 中先于 stores.js 加载；onError 运行时才引用
-   stores.js 定义的 showToast（此时两者都已就位）。页面脚本只在 alpine:init
-   的回调里用到 API，所以本文件的 var API 一定先于任何调用存在。
-   ═══════════════════════════════════════════ */
+/* TagFile — API helper（所有页面共用）。base.html 先于 stores.js 加载；
+   onError 运行时才引用 showToast，页面脚本在 alpine:init 后才调用 API。 */
 var API = {
     /* 解析 JSON 信封；遇到非 JSON 的网关/服务端错误响应时降级为标准失败信封，
        避免调用方在 r.json() 上直接抛 SyntaxError。 */

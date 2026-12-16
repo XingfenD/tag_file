@@ -1,8 +1,5 @@
-/* ═══════════════════════════════════════════
-   TagFile — 路由清单（core）
-   侧边栏导航与命令面板的唯一数据源；页面文案/图标/高亮规则全在前端，
-   Go 模板层零注入（路由须与 handlers.Pages 注册表一致，fe-check 校验）。
-   ═══════════════════════════════════════════ */
+/* TagFile — 路由清单（core）
+   侧边栏导航与命令面板的唯一数据源；路由须与 handlers.Pages 注册表保持一致。 */
 
 var TAGFILE_NAV_ITEMS = [
   { route: '/', active: 'home', label: '首页', icon: 'home', hint: '控制台' },

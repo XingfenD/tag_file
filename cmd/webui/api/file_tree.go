@@ -5,8 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AIStatus is only ever set on file leaves; a directory has no status of its
-// own.
+// FileTreeNode is one node of GET /api/files; AIStatus is set only on file leaves.
 type FileTreeNode struct {
 	ID        uint            `json:"id,omitempty"`
 	Name      string          `json:"name"`

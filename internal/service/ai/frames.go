@@ -10,10 +10,8 @@ import (
 	"github.com/XingfenD/tag_file/pkg/videoframe"
 )
 
-// frameExtractor adapts pkg/videoframe to the pipeline's FrameExtractor seam.
-// The extractor itself knows nothing about tag_file; this wrapper supplies the
-// business defaults (scratch directory name, log prefix) and words its errors
-// for the task log and the review queue.
+// frameExtractor adapts pkg/videoframe to the pipeline's FrameExtractor seam,
+// supplying business defaults and wording errors for the task log and review queue.
 type frameExtractor struct{}
 
 var _ FrameExtractor = (*frameExtractor)(nil)
@@ -87,10 +85,8 @@ func wrapExtractError(callerCtx context.Context, err error) error {
 	return err
 }
 
-// ffmpegError builds the user-facing error of a failed run: the exit status (when
-// there is one) first, then whatever ffmpeg complained about. -loglevel error
-// means any stderr output is about this very run, so it belongs in the message
-// instead of being dropped or logged.
+// ffmpegError builds a failed run's user-facing error: exit status first, then
+// ffmpeg's stderr (-loglevel error means stderr belongs to this run).
 func ffmpegError(action string, err error, stderr []byte) error {
 	if err != nil {
 		err = fmt.Errorf("%s: %w", action, err)

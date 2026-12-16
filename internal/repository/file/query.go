@@ -130,10 +130,9 @@ func (op *RandomOperation) base() *gorm.DB {
 	return q
 }
 
-// Exec draws one file at random. When every candidate has already been shown,
-// it draws again from the whole scope and marks the pool exhausted, so a
-// recommendation loop never dead-ends. A nil file with no error means the
-// scope itself is empty.
+// Exec draws one file at random; once every candidate has been shown it resets
+// the pool and marks it exhausted, so recommendation never dead-ends. A nil file
+// with no error means the scope itself is empty.
 func (op *RandomOperation) Exec() (*model.File, *RandomPool, error) {
 	var pool RandomPool
 	if err := op.base().Count(&pool.Total).Error; err != nil {
@@ -227,10 +226,9 @@ func (r *Repository) FindIDsByPaths(paths []string) (map[string]uint, error) {
 	return index, nil
 }
 
-// underFilter narrows to paths inside prefix (workspace-relative, trailing
-// slash: "" is the workspace root); recursive=false keeps direct children
-// only. The range comparison stays byte-exact, so a directory name containing
-// % or _ needs no escaping.
+// underFilter narrows to paths inside prefix (workspace-relative, trailing slash;
+// "" is the root); recursive=false keeps direct children only. The byte-exact
+// range comparison needs no escaping for % or _ in directory names.
 func (r *Repository) underFilter(q *gorm.DB, prefix string, recursive bool) *gorm.DB {
 	if prefix != "" && !strings.HasSuffix(prefix, "/") {
 		prefix += "/"

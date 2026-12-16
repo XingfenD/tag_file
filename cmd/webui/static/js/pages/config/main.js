@@ -149,10 +149,8 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      /* ── 条件字段分槽布局 ──
-         同一 show_if.key 的条件字段按「同 equals 内的出现序」入槽（第 i 个地址同槽、
-         第 i 个模型同槽）：每槽是 layout 一个条目，候选在槽内原位互换，无候选时整槽收起。
-         切换控制键时段位出现/消失是正常语义，不用隐形占位行撑高。 */
+/* ── 条件字段分槽布局 ──
+   同 show_if.key 的条件字段按「同 equals 内出现序」入槽，切控制键时槽位原位显隐。 */
       buildLayout: function(boxes) {
         var layout = [];
         var zones = {};      // show_if.key -> 该控制键的槽条目数组
@@ -332,10 +330,8 @@ document.addEventListener('alpine:init', function() {
         return true;
       },
 
-      /* 值级/项级校验：显示值先换算成服务端收到的存储形态（Int 按该
-         指令组的 shift 取整；NaN/Inf 借 int 指令下发的文案提示），
-         逐条跑已知 checker，失败返回该指令下发的 message。未知 kind
-         跳过本地预检，信任服务端。 */
+/* 校验：显示值先换算为存储形态（Int 按 shift 取整），逐条跑已知 checker；
+   失败返回该指令 message，未知 kind 跳过本地预检。 */
       rulesError: function(f, rules, display) {
         var v = display == null ? '' : String(display).trim();
         if (f.value_type === 'Int') {

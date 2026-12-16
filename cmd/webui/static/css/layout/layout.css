@@ -108,10 +108,9 @@
 
   .sidebar nav a .nav-icon { width: var(--nav-icon-size); height: var(--nav-icon-size); flex-shrink: 0; }
 
-  /* ── 导航折叠（桌面）：根元素挂 nav-collapsed，侧栏收成图标栏 ──
-     折叠全程只动可插值的量（width/padding/margin/gap/max-width/opacity）：
-     文字收进零宽并淡出，图标留在原流里被宽度推着走——没有 display 切换、
-     没有对齐翻转，宽度过渡中不会瞬时重排（抽搐）。 */
+/* ── 导航折叠（桌面）：根元素挂 nav-collapsed，侧栏收成图标栏 ──
+   折叠只动可插值的量（width/padding/margin/gap/max-width/opacity），
+   文字收进零宽淡出，图标随宽度移动，避免过渡中重排。 */
   #nav-collapse {
     margin-left: auto;
     background: none; border: none; cursor: pointer;

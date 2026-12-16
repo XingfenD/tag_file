@@ -49,10 +49,8 @@ function aiBadgeText(status) {
   return m ? m.label : '';
 }
 
-/* ── 批量识别跳过播报 ──
-   文件树的「批量识别」与待审队列的「发起识别」拿到同一形状的 skipped
-   （[{path, reason}]），播报文案逐字相同——这份汇总住在 core，两处页面
-   共用这一份。原因按首次出现顺序聚合。 */
+/* 批量识别跳过播报：文件树与待审队列共用同一 skipped 汇总文案，
+   原因按首次出现顺序聚合。 */
 function skipSummary(skipped) {
   var counts = {}, order = [];
   skipped.forEach(function(s) {

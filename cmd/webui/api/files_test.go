@@ -55,9 +55,8 @@ func wantInt(t *testing.T, node map[string]any, key string, want int) {
 	}
 }
 
-// The directory aggregates are computed in one post-order pass
-// (computeDirStats): a directory's tag count is the sum of its subtree, its
-// file count every file underneath, and its done count only the finished ones.
+// Directory aggregates cover the whole subtree: tag count sums descendants,
+// file count counts files, and done count counts finished files.
 func TestFileTreeAggregatesSubtreeTotals(t *testing.T) {
 	r, db := newTestEngine(t)
 	seed := []model.File{

@@ -8,11 +8,8 @@ import (
 	"strings"
 )
 
-// RawTag is one suggestion exactly as the model wrote it: the three strings are
-// trimmed and cut to the width of the column they will be stored in, nothing else.
-// They are not checked against the tag library, not resolved to ids and not stored —
-// that is matchTag below for lookups and the review gate for writes, behind a human
-// decision.
+// RawTag is one suggestion as the model wrote it: trimmed and cut to column width,
+// not checked against the tag library, not resolved to ids, and not stored.
 type RawTag struct {
 	Category string `json:"category"`
 	Tag      string `json:"tag"`

@@ -248,10 +248,6 @@ func TestListAITasks_RefineFields(t *testing.T) {
 	wantBool(t, byID[refine], "can_refine", true)
 }
 
-// TestRefineEndpoint checks parameter validation, one status mapping per serr
-// kind, and enqueueing a queued refine task linked to the source task. The full
-// guard matrix (which condition yields NotFound vs Conflict) lives in the
-// service-layer test; here only the HTTP mapping is pinned.
 func TestRefineEndpoint(t *testing.T) {
 	r, db := newTestEngine(t)
 

@@ -200,11 +200,8 @@ function reportResultOrThrow(d, okFallback, failFallback, okType) {
   }
 }
 
-/* ── 行内改名 / 行内新建 共享状态机 ──
-   聚焦由模板输入框的 x-init 完成（x-if 条件挂载即聚焦），不合成 DOM ID。
-   提交成功才退出编辑态并清空草稿；失败（409 重名、校验错）保留编辑态与草稿。
-   cfg：emptyID 表示「无行在编辑」的哨兵值；canRename(item) 挡不可改名的行；
-   rename(item,next)/create(name) 自行播报并回布尔/新 ID；
+/* 行内改名 / 行内新建共享状态机：成功才退出并清空草稿，失败保留编辑态与草稿。
+   cfg：emptyID 为空态哨兵；canRename 挡不可改名行；rename/create 自行播报并返回结果；
    onRenamed/onCreated 以页面为 this 调用，负责成功后的本地收敛。 */
 function createInlineRowEditor(cfg) {
   return {

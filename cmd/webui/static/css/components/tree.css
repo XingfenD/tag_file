@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — File Tree (Glassmorphism)
-   文件树通用组件（file 与 file_detail 共用）；标签树与分类侧栏住 pages/tag.css。
-   ═══════════════════════════════════════════ */
+/* TagFile — 文件树通用组件（file 与 file_detail 共用）；标签树在 pages/tag.css。 */
 
 @layer components {
   :root { --tree-row-h: 31px; }

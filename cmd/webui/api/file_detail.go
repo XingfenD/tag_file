@@ -17,7 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AIStatus is the derived AI tagging label (running/failed/pending/approved).
+// FileItem is one file row returned by the file APIs.
 type FileItem struct {
 	ID       uint   `json:"id"`
 	Path     string `json:"path"`

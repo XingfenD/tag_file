@@ -35,9 +35,7 @@ func TestFFmpegExtractor_ExtractsFramesInTimeOrder(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 
 	// The caller's Cleanup removes the directory; anything left behind shows up
-	// here as a new entry.
-	// Snapshotted before the call and compared on cleanup, so the check also runs
-	// when an assertion below fails.
+	// here as a new entry, checked on cleanup even when an assertion fails.
 	before := scratchDirs(t)
 	t.Cleanup(func() {
 		after := scratchDirs(t)
@@ -99,11 +97,9 @@ func TestFFmpegExtractor_ExtractsFramesInTimeOrder(t *testing.T) {
 	}
 }
 
-// TestFFmpegExtractor_CallerDeadlineIsNotBlamedOnInternalTimeout pins the error
-// attribution of a run cut short by the *caller's* deadline. One millisecond is
-// never enough for ffmpeg to start, let alone decode a clip, so Extract must
-// report the caller's limit rather than its own TimeoutError: a caller that
-// cancelled a task would otherwise be told the extraction was too slow.
+// TestFFmpegExtractor_CallerDeadlineIsNotBlamedOnInternalTimeout pins error
+// attribution when the caller's deadline cuts the run short: Extract must report
+// the caller's limit, not its own TimeoutError.
 func TestFFmpegExtractor_CallerDeadlineIsNotBlamedOnInternalTimeout(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("no ffmpeg")
@@ -153,10 +149,8 @@ const (
 	rampSeconds = 6
 )
 
-// writeRampClip generates a rampSeconds clip whose frames get steadily brighter
-// (level = 255*timestamp/duration) with ffmpeg's own lavfi source, so no media
-// file is committed. mpeg4 is libavcodec's built-in encoder, available whatever
-// optional external encoders the host ffmpeg carries.
+// writeRampClip generates a clip whose frames get steadily brighter with
+// ffmpeg's lavfi source; mpeg4 is built in everywhere, so no media is committed.
 func writeRampClip(t *testing.T, path string) {
 	t.Helper()
 	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
@@ -299,16 +293,15 @@ func TestFFmpegExtractor_AdaptiveIntervalCoversTail(t *testing.T) {
 	}
 }
 
-func TestFFmpegExtractor_CandidatesThinnedToBudgetStillCoverTail(t *testing.T) {
+func TestFFmpegExtractor_CandidatesThinnedToBudgetCoverTail(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("no ffmpeg")
 	}
 	videoPath := filepath.Join(t.TempDir(), "cuts.mp4")
 	writeCutClip(t, videoPath)
-	// 必须用硬切片段: ramp 片段的候选会被自适应间隔拉回预算内, 永远触发不了薄化。
-	// 有 ffprobe: 间隔 0.6s → 10 周期候选 + 2 硬切(2s/4s) = 12 > 预算 10 → 薄化。
-	// 无 ffprobe: 间隔停在 0.1s → ~60 候选, 同样薄化到 10——本测试不 skip ffprobe,
-	// 顺带验证降级路径。两种情况尾帧都必须落在绿段(4-6s)。
+	// 必须用硬切片段: ramp 的候选会被自适应间隔拉回预算, 触发不了薄化。
+	// 有 ffprobe 时 0.6s 间隔加 2 硬切共 12 候选，无 ffprobe 时 ~60 候选，
+	// 两者都薄化到 10；尾帧必须落在绿段(4-6s)。
 	extracted, err := videoframe.Extract(context.Background(), videoPath, videoframe.ExtractOptions{IntervalSeconds: 0.1, MaxFrames: 1})
 	if err != nil {
 		t.Fatalf("Extract: %v", err)

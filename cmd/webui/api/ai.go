@@ -14,9 +14,8 @@ const (
 	aiSuggestionGroupPageSize = 10
 )
 
-// Status decides success or failure (Error may also carry non-fatal truncation
-// notes); timestamps are UTC RFC3339; CanRefine is HasRaw gated by the
-// server's refine toggle.
+// AITaskItem is one recognition task row; Status decides success or failure,
+// timestamps are UTC RFC3339, and CanRefine is HasRaw gated by the refine toggle.
 type AITaskItem struct {
 	TaskID       uint   `json:"task_id"`
 	FileID       uint   `json:"file_id"`
@@ -34,10 +33,8 @@ type AITaskItem struct {
 	UpdatedAt    string `json:"updated_at"`
 }
 
-// CategoryName / TagName / TagValue are what the model said and are never
-// rewritten; the Final* values are the reviewer-editable effective ones,
-// starting as a copy — an untouched row has both halves equal. MatchedTagPath
-// is the tag-tree path behind MatchedTagID, empty when nothing matched.
+// AISuggestionItem carries the model's original names and the reviewer-editable
+// Final* copies; MatchedTagPath is the tag-tree path behind MatchedTagID.
 type AISuggestionItem struct {
 	SuggestionID      uint   `json:"suggestion_id"`
 	FileID            uint   `json:"file_id"`
@@ -65,10 +62,9 @@ type AISuggestionGroup struct {
 // Tasks
 // ---------------------------------------------------------------------------
 
-// HandleEnqueueAITasks answers POST /api/ai/tasks with repeatable paths, or
-// dir(+recursive), plus force; both are relative to the scan root and paths
-// win over dir. Rejected files land in skipped ({path,code,reason}): partial
-// acceptance is a success, not an error.
+// HandleEnqueueAITasks accepts repeatable paths or dir(+recursive) plus force,
+// relative to the scan root; paths win over dir, and skipped files keep partial
+// acceptance a success.
 func (rt *Router) HandleEnqueueAITasks(c *gin.Context) {
 	paths := c.PostFormArray("paths")
 	dir := c.PostForm("dir")
@@ -480,10 +476,9 @@ func nonNilFailures(failures []aiSvc.Failure) []aiSvc.Failure {
 	return failures
 }
 
-// filesOf loads the file rows behind a page of ids in one deduplicated query,
-// because the AI tables only carry file ids. A file that has since left the
-// index renders as a blank path while its task and proposal rows stay visible,
-// so review history is not lost.
+// filesOf loads the file rows behind a page of ids in one deduplicated query;
+// a file no longer in the index renders with a blank path so review history
+// remains visible.
 func (rt *Router) filesOf(fileIDs []uint) (map[uint]*model.File, error) {
 	seen := make(map[uint]bool, len(fileIDs))
 	ids := make([]uint, 0, len(fileIDs))

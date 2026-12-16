@@ -1,7 +1,5 @@
 // Package app is the composition root: it builds every repository and service
-// exactly once from a single *gorm.DB and wires the dependency graph, so both
-// the CLI and the WebUI run against one shared set of instances. The caller
-// hands in the handle; no global is read.
+// once from one *gorm.DB and wires the CLI and WebUI to the same instances.
 package app
 
 import (
@@ -109,10 +107,8 @@ func New(db *gorm.DB, opts ...Option) *App {
 	}
 }
 
-// Boot runs the best-effort startup hooks over an already-migrated database:
-// config default seeding and stored file-type repair. Each failure is logged
-// and startup continues — none of them can leave the database in a state
-// worth refusing to serve over.
+// Boot runs best-effort startup hooks over an already-migrated database (config
+// seeding, stored file-type repair); failures are logged and startup continues.
 func (a *App) Boot() {
 	if err := a.Config.SeedDefaults(); err != nil {
 		log.Printf("[app] seed defaults failed, continuing startup: %v", err)

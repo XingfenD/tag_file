@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — Primitives（跨组件共享配方单源）
-   层序 base < primitives < layout < components < utilities
-   ═══════════════════════════════════════════ */
+/* TagFile — Primitives（跨组件共享配方单源）；层序 base < primitives < layout < components < utilities。 */
 
 @layer primitives {
   .glass, .panel, .card {
@@ -122,10 +119,9 @@
   }
   .progress--sm { height: 4px; }
 
-  /* ── 按钮基类 ──
-     表面不在这里：挂 .glass 就是玻璃按钮，否则由 :not() 兜成透明。
-     基类不得声明 background / border / box-shadow / backdrop-filter，
-     否则组件层的变体压不过它，玻璃按钮会整片丢底。 */
+/* ── 按钮基类 ──
+   表面由 .glass 或透明兜底提供；基类不得声明 background / border / box-shadow /
+   backdrop-filter，否则组件变体压不过它。 */
   .btn {
     display: inline-flex; align-items: center; gap: var(--space-1);
     min-height: var(--ctrl-h); padding: var(--space-1) var(--space-4);

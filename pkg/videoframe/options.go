@@ -1,7 +1,5 @@
 // Package videoframe extracts still frames from a video by shelling out to
-// ffmpeg: a first pass scans the whole timeline for periodic and scene-change
-// candidates, and a second pass fast-seeks each candidate and writes one JPEG.
-// It knows nothing about what the frames are used for.
+// ffmpeg in two passes: scan timeline candidates, then fast-seek and write JPEGs.
 package videoframe
 
 import (
@@ -11,10 +9,8 @@ import (
 	"time"
 )
 
-// Defaults chosen for the common case: one frame per second, a ten-frame
-// budget, and a 768 px width cap. The sampling interval, frame budget and
-// scratch-prefix are overridable through ExtractOptions; the remaining values
-// are fixed package behaviour.
+// Defaults: one frame per second, ten-frame budget, 768 px width cap; interval,
+// frame budget and scratch prefix are overridable through ExtractOptions.
 const (
 	DefaultIntervalSeconds     = 1.0
 	DefaultSceneCutThreshold   = 0.3
@@ -83,10 +79,8 @@ func (e *TimeoutError) Error() string {
 
 func (e *TimeoutError) Unwrap() error { return e.Err }
 
-// ExtractOptions configures one extraction. Zero values take the package
-// defaults, so the common call site only sets what it cares about. The scene
-// threshold, width cap, candidate multiplier and timeout bounds are not
-// options: they are the extraction's fixed behaviour.
+// ExtractOptions configures one extraction; zero values take package defaults.
+// Scene threshold, width cap, candidate multiplier and timeout bounds are fixed.
 type ExtractOptions struct {
 	// IntervalSeconds is the periodic sampling interval before adaptation.
 	IntervalSeconds float64
