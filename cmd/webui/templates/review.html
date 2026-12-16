@@ -126,7 +126,7 @@
                 <button type="button" :class="{active: sugFilter === 'reuse'}" @click="setSugFilter('reuse')">仅复用</button>
                 <button type="button" :class="{active: sugFilter === 'new'}" @click="setSugFilter('new')">仅新词</button>
             </div>
-            <label class="checkbox-label"><input type="checkbox" id="ai-select-all" :checked="allSelected()" @change="toggleAll($el.checked)"> 全选</label>
+            <label class="checkbox-label"><input type="checkbox" id="ai-select-all" :checked="allSelected()" x-effect="$el.indeterminate = someSelected()" @change="toggleAll($el.checked)"> 全选</label>
             <button type="button" class="btn btn--fixed btn--sm btn-primary" id="ai-approve-btn"
                     :disabled="busy || selected.length === 0"
                     :aria-label="'批量通过 ' + selected.length + ' 条'"

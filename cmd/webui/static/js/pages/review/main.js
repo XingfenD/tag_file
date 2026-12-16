@@ -326,6 +326,8 @@ document.addEventListener('alpine:init', function() {
 
       allSelected: function() { return sel.allSelected.call(this, this.sugIds()); },
 
+      someSelected: function() { return sel.someSelected.call(this, this.sugIds()); },
+
       pruneSelected: function() { sel.prune.call(this, this.sugIds()); },
 
       toggleOne: function(id, checked, shift) {
