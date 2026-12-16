@@ -92,8 +92,6 @@ func (s *Service) FindByCategoryNameAndName(categoryName, tagName string) (*mode
 	return tag, nil
 }
 
-// RemoveTag deletes the one tag named tagName (with its subtree); an ambiguous
-// name answers AmbiguousTagError instead of mass-deleting every match.
 func (s *Service) RemoveTag(tagName string) (int64, error) {
 	tagID, err := s.ResolveTagID(tagName)
 	if err != nil {

@@ -1,9 +1,5 @@
-/* ═══════════════════════════════════════════
-   TagFile — File Tree Page (Alpine.js)
-   树的全部机制住在 core/tree.js 的 directoryTree 组件里（模板 #file-tree
-   挂载）；本页只留批量识别勾选这类页面职责，以及供组件闭包读取的排序状态。组件实例经 $el.querySelector('#file-tree') + Alpine.$data 取
-   （x-ref 注册在最近的 x-data 上，页面拿不到嵌套组件）。
-   ═══════════════════════════════════════════ */
+/* TagFile — File Tree Page (Alpine.js)
+   本页只负责批量识别勾选与排序状态；树的机制在 core/tree.js 的 directoryTree。 */
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('fileTreePage', function() {

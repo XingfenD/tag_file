@@ -1,7 +1,6 @@
 package config
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 	"sort"
@@ -279,7 +278,7 @@ func schemaInputBoxView(d *configschema.InputBoxDescriptor, stored map[string]st
 		Description:   d.Description,
 		ValueType:     string(d.ValueType),
 		Container:     string(d.Container),
-		Required:      ruleSetRequired(d, rs),
+		Required:      d.IsRequired(),
 		Default:       defaultValue,
 		Unit:          d.Unit,
 		ShowIf:        showIf,
@@ -289,40 +288,6 @@ func schemaInputBoxView(d *configschema.InputBoxDescriptor, stored map[string]st
 		Invalid:       invalid,
 		InvalidReason: invalidReason,
 	}
-}
-
-// ruleSetRequired judges emptiness from the rule set alone: the empty wire is
-// a missing value only when some validate rule rejects it — the non-empty
-// rule, the int wire ("" never parses) or an enum without an empty candidate.
-// A container legitimately stores "[]" (an empty list is a value), so empty
-// is never missing there.
-func ruleSetRequired(d *configschema.InputBoxDescriptor, rs configschema.RuleSet) bool {
-	if d.Container != configschema.ContainerSingle {
-		return false
-	}
-	for _, r := range rs.Rules {
-		switch r.Kind {
-		case configschema.RuleRequired, configschema.RuleInt:
-			return true
-		case configschema.RuleOneOf:
-			var opts []struct {
-				Value string `json:"value"`
-			}
-			if err := json.Unmarshal([]byte(r.Params["options"]), &opts); err != nil {
-				continue
-			}
-			emptyAllowed := false
-			for _, o := range opts {
-				if o.Value == "" {
-					emptyAllowed = true
-				}
-			}
-			if !emptyAllowed {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func schemaRuleViews(rules []configschema.Rule) []SchemaRuleView {

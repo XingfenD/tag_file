@@ -69,9 +69,6 @@
     mix-blend-mode: normal;
   }
 
-  /* 图标独立成快照单元，与圆形揭示同时进行：root 快照不含它，它的 old/new 快照
-     自己交叉淡入并旋转。真实 DOM 的 transition 会被 root 快照盖住，所以形态切换
-     改由这里驱动——layout.css 相应关掉 svg 的 transition，新快照才拍到目标形态。 */
   @supports (view-transition-name: none) {
     .theme-toggle-icon { view-transition-name: theme-icon; }
 

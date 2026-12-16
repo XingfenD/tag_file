@@ -29,7 +29,6 @@ type FileItem struct {
 	AIStatus string `json:"ai_status,omitempty"`
 }
 
-// FileTagItem is the JSON representation of a tag applied to a file.
 type FileTagItem struct {
 	ID       uint   `json:"id"`
 	TagID    uint   `json:"tag_id"`

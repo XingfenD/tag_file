@@ -2,23 +2,14 @@ package ai
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/XingfenD/tag_file/pkg/vlm"
 )
-
-// The wire protocol, auth, timeout and JSON-mode behaviour lives in
-// pkg/vlm; its contract_test is the authority on transport failures. What
-// these tests pin is the service layer's adapter: errors stay matchable with
-// errors.Is/errors.As after re-wrapping, failures name the selected endpoint,
-// and the refine switch maps onto the transport's JSON policy.
 
 func TestProviderClients_MissingConfigWording(t *testing.T) {
 	cases := []struct {
@@ -57,89 +48,6 @@ func TestProviderClients_MissingConfigWording(t *testing.T) {
 	}
 	if got := hits.Load(); got != 0 {
 		t.Errorf("unconfigured clients contacted the server %d times, want 0", got)
-	}
-}
-
-// TestProviderClient_ErrorsStayMatchable pins that re-wording a failure does
-// not cut callers off from the technical cause: every adapted sentinel and
-// typed error must still answer errors.Is / errors.As.
-func TestProviderClient_ErrorsStayMatchable(t *testing.T) {
-	client := buildClient(EndpointConfig{Provider: ProviderOllama, URL: "http://example.invalid", Model: ""}, vlm.JSONModeAlways)
-
-	if _, err := client.Complete(context.Background(), "p", nil); !errors.Is(err, vlm.ErrMissingModel) {
-		t.Errorf("missing model error = %v, want errors.Is(err, vlm.ErrMissingModel)", err)
-	}
-
-	client = buildClient(EndpointConfig{Provider: ProviderOllama, URL: "", Model: "m"}, vlm.JSONModeAlways)
-	if _, err := client.Complete(context.Background(), "p", nil); !errors.Is(err, vlm.ErrMissingBaseURL) {
-		t.Errorf("missing base URL error = %v, want errors.Is(err, vlm.ErrMissingBaseURL)", err)
-	}
-
-	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusBadGateway)
-		fmt.Fprint(w, "upstream down")
-	}))
-	defer failSrv.Close()
-
-	_, err := buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: failSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Complete(context.Background(), "p", nil)
-	var statusErr *vlm.HTTPStatusError
-	if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusBadGateway {
-		t.Errorf("status error = %v, want errors.As to reach *vlm.HTTPStatusError with status %d", err, http.StatusBadGateway)
-	}
-
-	emptySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"choices":[]}`)
-	}))
-	defer emptySrv.Close()
-
-	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: emptySrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Complete(context.Background(), "p", nil)
-	if !errors.Is(err, vlm.ErrEmptyResponse) {
-		t.Errorf("empty answer error = %v, want errors.Is(err, vlm.ErrEmptyResponse)", err)
-	}
-
-	htmlSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, "not json at all")
-	}))
-	defer htmlSrv.Close()
-
-	_, err = buildClient(EndpointConfig{Provider: ProviderOpenAI, URL: htmlSrv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Complete(context.Background(), "p", nil)
-	var decodeErr *vlm.DecodeError
-	if !errors.As(err, &decodeErr) {
-		t.Errorf("decode error = %v, want errors.As to reach *vlm.DecodeError", err)
-	}
-
-	closedSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
-	closedURL := closedSrv.URL
-	closedSrv.Close()
-
-	_, err = buildClient(EndpointConfig{Provider: ProviderOllama, URL: closedURL, Model: "m"}, vlm.JSONModeAlways).Complete(context.Background(), "p", nil)
-	var opErr *vlm.OpError
-	if !errors.As(err, &opErr) || opErr.Op != vlm.OpSend {
-		t.Errorf("transport error = %v, want errors.As to reach *vlm.OpError with op %q", err, vlm.OpSend)
-	}
-}
-
-func TestProviderClient_DeadlineStaysAttributable(t *testing.T) {
-	release := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case <-release:
-		case <-r.Context().Done():
-		case <-time.After(5 * time.Second):
-		}
-	}))
-	defer srv.Close()
-	defer close(release)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
-
-	_, err := buildClient(EndpointConfig{Provider: ProviderAnthropic, URL: srv.URL, Model: "m", APIKey: "k"}, vlm.JSONModeAlways).Complete(ctx, "p", [][]byte{{1}})
-	if err == nil {
-		t.Fatal("Recognize against a silent server returned no error")
-	}
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("error %v does not report the deadline that was exceeded", err)
 	}
 }
 

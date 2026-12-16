@@ -2,6 +2,41 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.65] - 2026-12-16
+
+### Fixed / 修复
+
+- Rendered the indeterminate checkbox state with an accent background and horizontal bar.
+- 补全复选框半选态样式，显示强调底色与横条标记。
+
+## [6.16.64] - 2026-12-16
+
+### Changed / 变更
+
+- Removed an unused WebUI test helper and an unused JS test import.
+- 移除无调用的 WebUI 测试辅助函数与未使用的 JS 测试导入。
+
+## [6.16.63] - 2026-12-16
+
+### Changed / 变更
+
+- Removed historical wording from WebUI test names and deleted stale or duplicated comments.
+- 移除 WebUI 测试名中的历史措辞，并删除过期或重复的注释。
+
+## [6.16.62] - 2026-12-16
+
+### Changed / 变更
+
+- Removed the exact Chinese badge copy assertion and stale WebUI comments that contradicted current behavior.
+- 移除精确中文徽章文案断言及与当前行为不符的过期 WebUI 注释。
+
+## [6.16.61] - 2026-12-16
+
+### Changed / 变更
+
+- Cleaned up brittle WebUI test assertions and removed stale or oversized comments from templates, styles, and scripts.
+- 清理 WebUI 测试中的脆弱断言，并移除模板、样式和脚本中的过期或超长注释。
+
 ## [6.16.60] - 2026-12-15
 
 ### Changed / 变更

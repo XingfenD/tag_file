@@ -17,7 +17,6 @@ const (
 
 // DHash 取 9x8 网格每格平均亮度与右邻比较得 64 位哈希：缩放与轻微模糊不改符号，
 // 故可给视频帧去重；整块区域求均值而非单点采样，稀释像素级毛刺与 JPEG 振铃。
-// *image.YCbCr 走 Y 平面直读，其余回退 At()；两条路径对同一图像产出相同符号。
 func DHash(img image.Image) uint64 {
 	switch m := img.(type) {
 	case *image.YCbCr:

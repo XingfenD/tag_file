@@ -40,7 +40,7 @@ func NewCmd(a *app.App) *cobra.Command {
 	tagRemoveCmd := &cobra.Command{
 		Use:   "remove <标签名或ID>",
 		Short: "删除标签",
-		Long:  `删除指定标签（连同其子标签）。名称须能唯一确定一个标签，同名多标签会列出候选并提示改用 ID。`,
+		Long:  `删除指定标签。名称须能唯一确定一个标签，同名多标签会列出候选并提示改用 ID。`,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]

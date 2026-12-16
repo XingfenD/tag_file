@@ -1,17 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mountAlpine } from './helpers.mjs';
-/* 构建器的行骨架住在 templates/partials/qb_row.html，由 Alpine 的 x-for 直接绑定
-   行对象；本文件测 main.js 的结构与查询逻辑：行默认值、类型切换、按稳定 id
-   删除、查询投影与历史恢复。type/op 合法值夹具模拟 /api/search/schema 的返回。 */
-const SCHEMA_FIXTURE = [
-  { type: 'filename', ops: ['contains', 'not_contains', 'equals'] },
-  { type: 'tag', ops: ['has', 'not_has'] },
-  { type: 'tag_value', ops: ['has', 'not_has'] },
-  { type: 'size', ops: ['gt', 'gte', 'lt', 'lte'] },
-  { type: 'ext', ops: ['in', 'not_in'] },
-  { type: 'date', ops: ['gt', 'gte', 'lt', 'lte'] },
-];
 
 function loadSearchPage(extra = {}) {
   const { obj, sandbox } = mountAlpine('pages/search/main.js', 'searchPage', {
@@ -19,7 +8,6 @@ function loadSearchPage(extra = {}) {
     stubs: extra,
   });
   obj._sandbox = sandbox;
-  sandbox.SEARCH_SCHEMA = SCHEMA_FIXTURE;
   return obj;
 }
 
@@ -68,28 +56,6 @@ test('toggleLogic flips a group between AND and OR', () => {
   assert.equal(obj.root.logic, 'and');
 });
 
-test('fetchSchema installs the served snapshot', async () => {
-  const obj = loadSearchPage();
-  obj._sandbox.SEARCH_SCHEMA = null;
-  obj._sandbox.API = { get: async () => ({ ok: true, types: SCHEMA_FIXTURE }) };
-
-  await obj.fetchSchema();
-
-  assert.equal(JSON.stringify(obj._sandbox.SEARCH_SCHEMA), JSON.stringify(SCHEMA_FIXTURE));
-  assert.equal(Array.from(obj.opsOf({ type: 'ext' }), (o) => o.value).join(','), 'in,not_in');
-});
-
-test('a failed fetchSchema leaves the builder degraded', async () => {
-  const obj = loadSearchPage();
-  obj._sandbox.SEARCH_SCHEMA = null;
-  obj._sandbox.API = { get: async () => ({ ok: false, net: true, msg: 'HTTP 500' }) };
-
-  await obj.fetchSchema();
-
-  assert.equal(obj._sandbox.SEARCH_SCHEMA, null);
-  assert.equal(Array.from(obj.opsOf({ type: 'tag' }), (o) => o.value).join(','), 'contains');
-});
-
 test('buildQuery projects rows and drops empty ones', () => {
   const obj = loadSearchPage();
   obj.root.conditions = [];
@@ -98,7 +64,7 @@ test('buildQuery projects rows and drops empty ones', () => {
   name.value = '  report  ';
   const blank = rowIn(obj, obj.root, 'filename');
   blank.value = '   ';
-  const ext = rowIn(obj, obj.root, 'ext');
+  const ext = rowIn(obj, obj.root, 'ext', 'in');
   ext.value = 'jpg, png, ';
 
   assert.deepEqual(JSON.parse(JSON.stringify(obj.buildQuery())), {

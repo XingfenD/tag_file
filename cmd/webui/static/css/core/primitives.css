@@ -4,8 +4,6 @@
    ═══════════════════════════════════════════ */
 
 @layer primitives {
-  /* ── 玻璃表面 ──
-     .panel / .card 是历史别名：现有 29 处标记靠它们，新标记一律写 .glass。 */
   .glass, .panel, .card {
     background: var(--glass-bg);
     backdrop-filter: blur(var(--glass-blur));
@@ -17,7 +15,6 @@
   .glass--strong { background: var(--glass-bg-strong); }
   .glass--sm { border-radius: var(--radius-sm); }
   .glass--flat { box-shadow: none; }
-  /* 浮层：底色换 --menu-bg（variables.css:84-87：浮层不能靠 backdrop-filter 隔离） */
   .glass--pop {
     background: var(--menu-bg);
     backdrop-filter: blur(var(--glass-blur-sm));
@@ -78,14 +75,11 @@
     transition: background var(--transition), border-color var(--transition),
       color var(--transition), transform var(--transition), box-shadow var(--transition);
   }
-  /* --static 是非交互芯片（文案里的实体名）：不抬升、不发光、不过渡 */
   .tag:not(.tag--static):hover {
     background: var(--accent-glow);
     transform: translateY(-1px);
     box-shadow: var(--glow-sm);
   }
-  /* --static 是非交互芯片（文案里的实体名）：不抬升、不发光、不过渡，
-     并且按正文语义折行——长实体名必须能在 toast / 弹窗的窄盒里换行。 */
   .tag--static { transition: none; white-space: normal; }
 
   /* ── 图标按钮 ──

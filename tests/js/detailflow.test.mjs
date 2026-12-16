@@ -204,8 +204,7 @@ test('全部通过 posts every pending id without confirmation', async () => {
   obj.detail = { pending_suggestions: [pendingSug(3), pendingSug(9)] };
   obj.reloadGroupsAndTags = () => {};
 
-  obj.reviewAllSuggestions('approve');
-  await new Promise((r) => setTimeout(r, 0));
+  await obj.reviewAllSuggestions('approve');
 
   assert.equal(confirms, 0);
   assert.equal(calls[0].url, '/api/ai/suggestions/approve');
@@ -231,8 +230,7 @@ test('全部拒绝 goes through the confirm dialog before rejecting', async () =
   assert.match(confirmMsg, /(^|\D)2(\D|$)/, 'confirmation names the suggestion count');
   assert.equal(posts.length, 0, 'nothing is rejected before confirming');
 
-  onOk();
-  await new Promise((r) => setTimeout(r, 0));
+  await onOk();
   assert.equal(posts[0].url, '/api/ai/suggestions/reject');
   assert.deepEqual(posts[0].ids, ['1', '2']);
 });
@@ -287,8 +285,7 @@ test('一个迟到的旧文件响应不得覆盖切换后的当前文件', async
   obj.filePath = 'a.jpg';
 
   const first = obj.fetchDetail();
-  obj.navigateToFile('b.jpg');
-  await new Promise((r) => setTimeout(r, 0));
+  await obj.navigateToFile('b.jpg');
   assert.equal(obj.detail.file.id, 2);
 
   release();
@@ -470,7 +467,7 @@ test('navigateToFile keeps the workbench mounted via switching, resets draft and
   obj.stageLoaded = true;
   obj.stageMeta = '100×100';
 
-  obj.navigateToFile('b.jpg');
+  const switching = obj.navigateToFile('b.jpg');
 
   assert.equal(obj.loading, false, 'switching files must not fall back to cold loading');
   assert.equal(obj.switching, true);
@@ -486,7 +483,7 @@ test('navigateToFile keeps the workbench mounted via switching, resets draft and
   assert.equal(pushed[0][2], '/files/detail/b.jpg');
 
   release();
-  await new Promise((r) => setTimeout(r, 0));
+  await switching;
   assert.equal(obj.switching, false);
   assert.equal(obj.detail.file.id, 2);
 });

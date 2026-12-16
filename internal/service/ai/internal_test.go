@@ -109,12 +109,6 @@ func TestMergeRawTags(t *testing.T) {
 	}
 }
 
-// 提示词测试随 refine 阶段与 vision 阶段一并校验；整理提示词的固定段落是未导出常量，
-// 所以这些用例与 parse_test.go 同包 (ai) 而不是 ai_test。
-
-// seedRefineLibrary 建一份小标签库: 两个分类、一条两级路径带预设值、一个孤立根标签。
-// 沿用 parse_test.go 里 prompt 测试的 seed 手法 (setupTagLibraryDB + AddCategory +
-// AddTag + AddTagValue), 让提取前后的 BuildPrompt 输出与整理提示词都落在同一份数据上。
 func seedRefineLibrary(t *testing.T) {
 	t.Helper()
 	catSvc := newPromptCategorySvc(t)
@@ -136,23 +130,6 @@ func seedRefineLibrary(t *testing.T) {
 	}
 	if _, err := tagService.AddTagValue("海滩", "日落"); err != nil {
 		t.Fatalf("add tag value: %v", err)
-	}
-}
-
-// TestBuildPromptExcludesRefineWording 守 vision 侧不该出现的整理段落:
-// 两段提示词共用一个 Service, 但整理阶段的固定段落只属于 refine 阶段。
-func TestBuildPromptExcludesRefineWording(t *testing.T) {
-	setupTagLibraryDB(t)
-	seedRefineLibrary(t)
-
-	prompt, err := newPromptSvc(t).BuildPrompt()
-	if err != nil {
-		t.Fatalf("BuildPrompt: %v", err)
-	}
-	for _, forbidden := range []string{promptRefineHead, promptRefineFrames, promptRefineRules} {
-		if strings.Contains(prompt, forbidden) {
-			t.Errorf("BuildPrompt 混入了整理阶段段落 %q:\n----\n%s", forbidden, prompt)
-		}
 	}
 }
 

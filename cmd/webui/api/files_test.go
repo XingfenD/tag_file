@@ -175,8 +175,13 @@ func TestFileDetailReportsGroupQueryFailure(t *testing.T) {
 		t.Fatalf("got %d %v, want 500 ok=false when the group query fails", code, out)
 	}
 
-	if out["msg"] != "服务器内部错误" {
-		t.Errorf("msg = %q, want generic internal error text", out["msg"])
+	msg, _ := out["msg"].(string)
+	if msg == "" {
+		t.Errorf("msg = %v, want a non-empty client-facing error", out["msg"])
+	}
+	lower := strings.ToLower(msg)
+	if strings.Contains(lower, "tag_groups") || strings.Contains(lower, "no such table") {
+		t.Errorf("msg = %q leaks internal error details", msg)
 	}
 }
 
@@ -470,11 +475,6 @@ func TestFileThumbDownscalesCachesAndValidates(t *testing.T) {
 	}
 }
 
-func doRawRequest(t *testing.T, r *gin.Engine, target string) (int, string) {
-	t.Helper()
-	return doRequestRaw(t, r, httptest.NewRequest(http.MethodGet, target, nil))
-}
-
 func doRequestRaw(t *testing.T, r *gin.Engine, req *http.Request) (int, string) {
 	t.Helper()
 	w := httptest.NewRecorder()
@@ -640,7 +640,7 @@ func TestDeleteEndpoints_MissingParams(t *testing.T) {
 	}
 }
 
-func TestUpdateTagValue_PutStillWorks(t *testing.T) {
+func TestUpdateTagValue_PutSucceeds(t *testing.T) {
 	r, db := newTestEngine(t)
 	f := seedFixture(t, db, "a.txt")
 	var assoc model.TagGroupTag

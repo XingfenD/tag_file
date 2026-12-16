@@ -65,7 +65,6 @@ func (s *Service) BuildTreeFromDB() ([]*TreeNode, error) {
 			node := parent.child[part]
 			if node == nil {
 				node = &TreeNode{
-					// filepath.Join(".", part) already yields the root-relative part
 					Name:  part,
 					Path:  filepath.ToSlash(filepath.Join(parent.Path, part)),
 					IsDir: true,

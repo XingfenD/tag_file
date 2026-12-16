@@ -49,8 +49,6 @@
     .table-wrap tbody tr:focus-within .col-actions-inner { opacity: 1; }
   }
 
-  /* tbody tr 不做全局入场动画：翻页/筛选/折叠会整体重建 DOM。 */
-
   /* ── 列宽档：数字即 px；表内宽度互衡，分类化零变形 ── */
   .col-w-32 { width: 32px; }
   .col-w-60 { width: 60px; }

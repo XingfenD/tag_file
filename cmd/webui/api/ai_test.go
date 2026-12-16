@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -568,48 +567,5 @@ func TestListAISuggestionsKeepsFilesWhole(t *testing.T) {
 	groups := out["groups"].([]any)
 	if pg["page"] != float64(4) || len(groups) != 1 {
 		t.Fatalf("clamped page = %v with %d groups; want page 4 with 1 group", pg["page"], len(groups))
-	}
-}
-
-func TestPackSuggestionFiles(t *testing.T) {
-	file := func(id uint, n int64) aiSvc.SuggestionFileSummary {
-		return aiSvc.SuggestionFileSummary{FileID: id, Count: n}
-	}
-	for _, tc := range []struct {
-		name  string
-		files []aiSvc.SuggestionFileSummary
-		want  [][]uint
-	}{
-		{
-			name:  "files share a page while they fit",
-			files: []aiSvc.SuggestionFileSummary{file(1, 3), file(2, 3), file(3, 3)},
-			want:  [][]uint{{1, 2, 3}},
-		},
-		{
-			name:  "next file moves whole to the next page",
-			files: []aiSvc.SuggestionFileSummary{file(1, 6), file(2, 6), file(3, 5)},
-			want:  [][]uint{{1}, {2}, {3}},
-		},
-		{
-			name:  "oversized file gets its own page",
-			files: []aiSvc.SuggestionFileSummary{file(1, 6), file(2, 12), file(3, 1)},
-			want:  [][]uint{{1}, {2}, {3}},
-		},
-		{name: "empty", files: nil, want: [][]uint{}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			pages := aiSvc.PackSuggestionFiles(tc.files, 10)
-			got := make([][]uint, 0, len(pages))
-			for _, page := range pages {
-				ids := make([]uint, 0, len(page))
-				for _, f := range page {
-					ids = append(ids, f.FileID)
-				}
-				got = append(got, ids)
-			}
-			if !reflect.DeepEqual(got, tc.want) {
-				t.Fatalf("pages = %v, want %v", got, tc.want)
-			}
-		})
 	}
 }

@@ -190,7 +190,7 @@ document.addEventListener('alpine:init', function() {
 
       navigateToFile: function(newPath) {
         history.pushState({ filePath: newPath, from: this.from }, '', fileDetailHref(newPath, this.from));
-        this.beginSwitch(newPath);
+        return this.beginSwitch(newPath);
       },
 
       openViewer: function() {
@@ -455,10 +455,10 @@ document.addEventListener('alpine:init', function() {
       reviewAllSuggestions: function(kind) {
         var ids = this.pendingSuggestions().map(function(s) { return s.suggestion_id; });
         if (!ids.length) return;
-        if (kind !== 'reject') { this.postSuggestionReview(ids, kind); return; }
+        if (kind !== 'reject') return this.postSuggestionReview(ids, kind);
         var self = this;
         showConfirm('拒绝该文件的 ' + ids.length + ' 条待审建议？', function() {
-          self.postSuggestionReview(ids, 'reject');
+          return self.postSuggestionReview(ids, 'reject');
         }, null, '', { title: '全部拒绝', confirmText: '全部拒绝' });
       },
 

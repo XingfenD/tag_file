@@ -181,8 +181,6 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 	})
 }
 
-// HandleRetryAITask: retry eligibility and rejection wording live in
-// ai.Service.RetryTask, and its error text is the response.
 func (rt *Router) HandleRetryAITask(c *gin.Context) {
 	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
 	if !ok {
@@ -195,8 +193,6 @@ func (rt *Router) HandleRetryAITask(c *gin.Context) {
 	respondOK(c, "任务已重新加入队列")
 }
 
-// HandleRefineAITask: gating and rejection live in ai.Service.RefineTask,
-// and its error text is the response.
 func (rt *Router) HandleRefineAITask(c *gin.Context) {
 	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
 	if !ok {

@@ -1,14 +1,3 @@
-/* ═══════════════════════════════════════════
-   TagFile — 目录侧栏宽度调节（纯 DOM，无 Alpine）
-   把手 .dir-resize 夹在 aside.dir-sidebar 与主区之间（.detail-layout 的缝）：
-   拖拽实时改宽，180–480px 夹住；宽度写进根元素 CSS 变量 --dir-sidebar-w，
-   两个共用 .dir-sidebar 的页面（工作台 / 标签页）天然同一份宽度；松手落
-   localStorage 的 tagfile_dir_width——这是偏好不是会话状态，关浏览器也该在。
-   双击把手或 Enter 回默认；←/→ 步进 16px。窄屏堆叠布局下把手由 CSS 隐藏，
-   变量留着也不生效（media query 把 width 钉回 auto）。
-   另负责导航侧栏的折叠按钮 #nav-collapse：切根元素 nav-collapsed 类并落
-   localStorage 的 tagfile_sidebar_collapsed（首帧由 base.html head 内联脚本恢复）。
-   ═══════════════════════════════════════════ */
 (function () {
   var KEY = 'tagfile_dir_width';
   var MIN = 180, MAX = 480, STEP = 16;

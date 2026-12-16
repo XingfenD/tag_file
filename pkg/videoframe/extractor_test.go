@@ -269,10 +269,6 @@ func TestFFmpegExtractor_AdaptiveIntervalCoversTail(t *testing.T) {
 	}
 	videoPath := filepath.Join(t.TempDir(), "ramp.mp4")
 	writeRampClip(t, videoPath)
-	// maxFrames=1 → 候选预算 10；6s 时长把 0.1s 拉伸到 0.6s，候选铺满全片（无需薄化）。
-	// 不钉绝对时间戳与固定亮度窗口：gte 在 10fps PTS 上有浮点漂移，mpeg4 受限范围 Y 解码
-	// 拉伸后高亮饱和到 255。钉的是预算内全片覆盖：候选不止一两张、≤预算、亮度随帧序严格
-	// 递增、尾帧到后段；拉伸计算由 TestAdaptiveInterval 单独把守。
 	extracted, err := videoframe.Extract(context.Background(), videoPath, videoframe.ExtractOptions{IntervalSeconds: 0.1, MaxFrames: 1})
 	if err != nil {
 		t.Fatalf("Extract: %v", err)

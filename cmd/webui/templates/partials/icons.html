@@ -1,8 +1,4 @@
 {{define "iconSprite"}}
-{{/* 描边图标唯一来源（sprite）：全站图标一律取自 sprite，不使用 emoji / unicode 字符。
-    用法见 partials/icon.html（模板侧）与 core/utils.js 的 iconHtml()（JS 侧）。
-    纪律：24 格 viewBox、只画轮廓、不填色（点状部件除外，用 fill="currentColor"），
-    线宽/端点/圆角一律由 core/base.css 的 .icon 提供，symbol 内不写表现属性。 */}}
 <svg class="sprite-root" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <symbol id="i-home" viewBox="0 0 24 24">
         <path d="M3 10.5 12 3l9 7.5"/>

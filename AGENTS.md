@@ -4,7 +4,7 @@
 - Dev branches: `{feat|fix|docs|chore}/{name}`. Before `git commit`, run `git branch --show-current`; if on `master`, stop and ask the user for a branch name before committing.
 - Commit messages: English only (no Chinese). Use Conventional Commits `<type>(<scope>): <summary>` (`feat|fix|refactor|style|docs|test|chore`; scope such as `core`, `cli`, `webui` when applicable) — concise single-line imperative subject with no trailing period; put extra details in an optional body separated by a blank line.
 - Merges into `master` always use `git merge --no-ff`, so every branch keeps a visible merge commit.
-- Changelogs (newest on top): core (`internal/`, `cmd/cli/`, `pkg/`) → `docs/CHANGELOG.md` + `internal/constant.CoreVersion`; WebUI (`cmd/webui/`) → `docs/CHANGELOG_webui.md` + `cmd/webui/constant.WebuiVersion`. Bump the version constant in the same commit.
+- Changelogs (newest on top): core (`internal/`, `cmd/cli/`, `pkg/`) → `docs/CHANGELOG.md` + `internal/constant.CoreVersion`; WebUI (`cmd/webui/`) → `docs/CHANGELOG_webui.md` + `cmd/webui/constant.WebuiVersion`. Write changelog entries and bump versions for releases, not on every commit.
 - Changelog entry format: English line then Chinese line on consecutive lines, separated from other entries by a blank line; one concise line per language stating what changed, no rationale paragraphs.
 
 ## Project & Commands
@@ -20,7 +20,7 @@
 
 ## Testing Discipline
 - **Test observable behavior and contracts, not source text or phrasing**: assert return values, state transitions, HTTP/JSON envelopes, error types (`errors.Is`/`errors.As`), and parsed DOM (`html.Parse` or JS execution) — never raw regex/substring scans over `.html`/`.js`/`.css` source.
-- Never assert exact Chinese UI copy, tooltip/help sentences, or prompt prose unless it is a wire contract. For prompts, assert structural facts (required inputs present, forbidden keys absent), not byte-for-byte snapshots.
+- Never assert UI copy, error messages, tooltip/help sentences, or prompt prose unless it is a wire contract. For prompts, assert structural facts (required inputs present, forbidden keys absent), not byte-for-byte snapshots.
 - Never mirror production formulas in `want`, test for already-deleted mechanisms (e.g. `!includes('__QB')`), or duplicate the same full key/order list across both service and API tests.
 - **Pre-commit check**: if a comment reads like a commit message or a test breaks on a harmless wording/formatting tweak, rewrite or delete it.
 
@@ -32,4 +32,5 @@
 - **WebUI API contract**: handlers answer `{ok, msg, ...extra}` via `respondOK`/`respondErr` (HTTP 400 on error). Service failures go through `respondServiceErr`, which maps `serr.NotFound`/`serr.Conflict`/`serr.Invalid` to 404/409/400 with the service wording, while any other error is logged server-side and answered with a generic 500 message — raw internal error text never reaches the client; a service wraps its own wording with `serr.NotFoundf`/`Conflictf`/`Invalidf`. Missing-row lookups answer `serr.NotFoundf`, never `(nil, nil)` + a handler-built status — `respondNotFound`/`respondConflict`/`respondInternalErr`/`respondErr` are called only inside `respondServiceErr`. `API.post`/`put` send `application/x-www-form-urlencoded` (use real `URLSearchParams` for repeatable keys) and return parsed JSON regardless of status — JS checks `data.ok`, not `try/catch`.
 - **WebUI pages**: `handlers.Pages` is the single registry (template name + gin route only); `main.go` parses templates from it and `RegisterRoutes` serves them. `Render` executes templates with zero data — the sidebar and command palette render client-side from `static/js/core/routes.js`, mode detection (e.g. `/files/recommend`) from `location.pathname`. Adding a page is one registry entry plus its template (and a `routes.js` entry when it shows in the nav).
 - **WebUI DELETE & wildcards**: `API.del` sends bodyless `DELETE`, so DELETE handlers must read `c.Query`/`c.Param` only (never `c.PostForm`). Gin `*path` wildcards include a leading `/` while `File.FilePath` is relative — strip it before lookup.
-- **Recursive UI**: the tag tree is rendered in JS because Alpine has no recursive templates.
+- **No hand-built HTML strings**: never assemble markup by concatenating HTML strings in JS or Go. Use Go templates/partials, declarative Alpine bindings (`x-for`/`x-if`/`x-text`/attribute bindings), or DOM APIs (`createElement`, `textContent`, `setAttribute`).
+- **Recursive UI**: the tag tree is rendered in JS because Alpine has no recursive templates; build its nodes with DOM APIs, never HTML strings.

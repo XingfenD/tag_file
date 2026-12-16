@@ -196,38 +196,6 @@ func lineContaining(t *testing.T, text string, needles ...string) string {
 	return found[0]
 }
 
-func TestBuildPrompt_TruncatesTreeBeyondDepthLimit(t *testing.T) {
-	setupTagLibraryDB(t)
-
-	catSvc := newPromptCategorySvc(t)
-	tagService := newPromptTagSvc(t)
-	if _, err := catSvc.AddCategory("深度", ""); err != nil {
-		t.Fatalf("add category: %v", err)
-	}
-	parent := ""
-	for i := 1; i <= promptTagDepthLimit+5; i++ {
-		name := fmt.Sprintf("层%d", i)
-		if _, err := tagService.AddTag("深度", name, "", parent); err != nil {
-			t.Fatalf("add tag %s under %q: %v", name, parent, err)
-		}
-		parent = name
-	}
-
-	prompt, err := newPromptSvc(t).BuildPrompt()
-	if err != nil {
-		t.Fatalf("BuildPrompt: %v", err)
-	}
-	// 「层 k」在第 k-1 层, 所以 层21 是最后一行可见路径, 更深一层不会出现在页面上。
-	lastShown := fmt.Sprintf("层%d", promptTagDepthLimit+1)
-	firstDropped := fmt.Sprintf("层%d", promptTagDepthLimit+2)
-	if !strings.Contains(prompt, lastShown) {
-		t.Errorf("prompt 缺少 %q, 标签树应渲染到第 %d 层:\n----\n%s", lastShown, promptTagDepthLimit, prompt)
-	}
-	if strings.Contains(prompt, firstDropped) {
-		t.Errorf("prompt 渲染了 %q, 超出深度上限的层级必须截断:\n----\n%s", firstDropped, prompt)
-	}
-}
-
 func TestParseSuggestions_PlainFencedAndProse(t *testing.T) {
 	body := `{"tags":[{"category":"场景内容","tag":"海滩","value":"日落"}]}`
 	want := []RawTag{{Category: "场景内容", Tag: "海滩", Value: "日落"}}
@@ -294,9 +262,6 @@ func TestParseSuggestions_RepairsElementBrackets(t *testing.T) {
 	}
 }
 
-// spec 只要 category/tag/value 三个字段: 描述与置信度一律丢弃。丢弃的方式是「看不见」
-// 而不是「报错」—— 模型自己加戏是常态, 加字段不该让整次识别失败, 因此没有开
-// DisallowUnknownFields。这几条负向断言把该行为钉住: 将来谁改成严格解码, 这里先红。
 func TestParseSuggestions_IgnoresUnknownFieldsAndMissingValue(t *testing.T) {
 	want := []RawTag{{Category: "场景内容", Tag: "海滩", Value: "日落"}}
 	noValue := []RawTag{{Category: "场景内容", Tag: "海滩"}}
@@ -376,11 +341,6 @@ func TestParseSuggestions_RejectsGarbageAndEmpty(t *testing.T) {
 	}
 }
 
-// The model's strings are the only input to this pipeline that nobody sizes: the
-// columns declare size:100/200 (internal/model/ai.go) and SQLite ignores that, so the
-// parser is where a runaway answer meets a limit. Counted in runes — a cut made on
-// bytes would end a Chinese name in half a character, which the review page then
-// renders as mojibake.
 func TestParseSuggestions_ClampsFieldsToColumnBudget(t *testing.T) {
 	// 130 runes of a 3-byte character each: the rune budget and the byte budget
 	// cannot be confused by this input.

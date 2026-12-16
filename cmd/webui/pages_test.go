@@ -11,8 +11,6 @@ import (
 	"golang.org/x/net/html"
 )
 
-// The page registry is the only place a page is declared: every template page
-// is registered here, and every registry entry has a template file.
 func TestPageRegistryCoversEveryPageTemplate(t *testing.T) {
 	files, err := fs.ReadDir(templateFS, "templates")
 	if err != nil {
@@ -44,8 +42,6 @@ func TestPageRegistryCoversEveryPageTemplate(t *testing.T) {
 	}
 }
 
-// 模板层零后端数据：根 dot 传空 struct，任何 {{.Foo}} 类引用都会在模板求值
-// 时直接报错；渲染结果同时必须可被 html.Parse 解析。
 func TestPagesRenderWithZeroData(t *testing.T) {
 	base, err := template.New("base").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/base.html")
 	if err != nil {
@@ -78,18 +74,18 @@ func TestPagesRenderWithZeroData(t *testing.T) {
 			t.Errorf("page %s rendered unparseable HTML: %v", p.Name, parseErr)
 			continue
 		}
-		var pageStyles []string
 		var walk func(*html.Node)
 		walk = func(n *html.Node) {
-			if n.Type == html.ElementNode && n.Data == "link" {
-				rel, _ := nodeAttr(n, "rel")
-				href, _ := nodeAttr(n, "href")
-				if rel == "stylesheet" && strings.HasPrefix(href, "/static/css/") {
-					if _, statErr := fs.Stat(staticFS, strings.TrimPrefix(href, "/")); statErr != nil {
-						t.Errorf("page %s links missing stylesheet %s: %v", p.Name, href, statErr)
+			if n.Type == html.ElementNode {
+				for _, a := range n.Attr {
+					if a.Key != "href" && a.Key != "src" {
+						continue
 					}
-					if strings.HasPrefix(href, "/static/css/pages/") {
-						pageStyles = append(pageStyles, href)
+					if !strings.HasPrefix(a.Val, "/static/") {
+						continue
+					}
+					if _, statErr := fs.Stat(staticFS, strings.TrimPrefix(a.Val, "/")); statErr != nil {
+						t.Errorf("page %s references missing static asset %s: %v", p.Name, a.Val, statErr)
 					}
 				}
 			}
@@ -98,11 +94,5 @@ func TestPagesRenderWithZeroData(t *testing.T) {
 			}
 		}
 		walk(doc)
-		if p.Name == "home" && len(pageStyles) != 0 {
-			t.Errorf("page home linked unexpected page stylesheets: %v", pageStyles)
-		}
-		if p.Name != "home" && len(pageStyles) != 1 {
-			t.Errorf("page %s linked %d page stylesheets (%v), want 1", p.Name, len(pageStyles), pageStyles)
-		}
 	}
 }

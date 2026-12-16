@@ -46,7 +46,6 @@ func (rt *Router) HandleRemoveGroup(c *gin.Context) {
 	respondOK(c, "标签组已删除")
 }
 
-// HandleRenameGroup 从表单读 file_path 与新名。
 func (rt *Router) HandleRenameGroup(c *gin.Context) {
 	filePath := c.PostForm("file_path")
 	newName := c.PostForm("group_name")

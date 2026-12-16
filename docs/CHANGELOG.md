@@ -2,6 +2,41 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.25] - 2026-12-16
+
+### Changed / 变更
+
+- Derived the schema required flag directly from the typed input-box descriptor instead of JSON round-tripping rule options.
+- 直接从类型化输入框描述符推导 Schema 必填标记，移除规则选项的 JSON 往返。
+
+## [1.7.24] - 2026-12-16
+
+### Changed / 变更
+
+- Removed the unused SQL watch helper and dead test helper functions.
+- 移除未使用的 SQL 监看辅助文件与无调用的测试辅助函数。
+
+## [1.7.23] - 2026-12-16
+
+### Changed / 变更
+
+- Removed historical wording from comments and test names, and deleted stale explanatory comments.
+- 移除注释与测试名中的历史措辞，并删除过期的说明注释。
+
+## [1.7.22] - 2026-12-16
+
+### Changed / 变更
+
+- Removed stale comments that contradicted current behavior and the misleading tag-subtree help text.
+- 移除与当前行为不符的过期注释及误导性的标签子树说明。
+
+## [1.7.21] - 2026-12-16
+
+### Changed / 变更
+
+- Cleaned up brittle core and AI test assertions and removed stale or oversized comments.
+- 清理核心与 AI 测试中的脆弱断言，并移除过期或超长的注释。
+
 ## [1.7.20] - 2026-12-09
 
 ### Added / 新增

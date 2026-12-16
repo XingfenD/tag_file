@@ -93,7 +93,6 @@
   }
   .config-filter { flex: none; }
   .config-filter input { width: 100%; }
-  /* 未保存点：与非法计数徽章并排，保存后随 refreshed 字段消失。 */
   .nav-dirty {
     width: 7px; height: 7px; flex: none;
     border-radius: var(--radius-pill);
@@ -107,8 +106,6 @@
     padding: var(--space-3) var(--space-2);
     overflow-y: auto;
   }
-  /* 配置目录复用 section-nav 体系（layout.css）；差异只有行内子元素排布，
-     以及侧栏自带 padding 后列表不再需要内缩。 */
   .config-layout .section-nav-list { padding: 0; }
   .config-layout .section-nav-item { gap: var(--space-2); }
   .config-layout .section-nav-item .nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

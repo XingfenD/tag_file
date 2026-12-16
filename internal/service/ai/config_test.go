@@ -167,9 +167,6 @@ func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 	}
 }
 
-// 旧格式小数 wire（如 "0.5"）在定点数读侧不是整数，必须当成解析
-// 失败，回落默认值 1.0——绝不 panic、也绝不读出 0.5 或 5.0；"0" 非正数同样
-// 回落（0 会让抽帧失去意义）。
 func TestAISettings_LegacyDecimalWireFallsBackToDefault(t *testing.T) {
 	setupTestDB(t)
 
@@ -202,10 +199,6 @@ func TestAISettings_RejectsNonPositiveNumbers(t *testing.T) {
 	}
 }
 
-// ai_max_frames is read into ffmpeg's -frames:v (multiplied by 10) and every
-// extracted JPEG is held in process memory, so an unbounded value is a typo away
-// from OOM-killing the WebUI. Values above maxFramesLimit fall back to the
-// default exactly like any other unusable value.
 func TestAISettings_RejectsMaxFramesAboveBound(t *testing.T) {
 	setupTestDB(t)
 
@@ -240,7 +233,7 @@ func TestSettings_RefineDefaults(t *testing.T) {
 	got := newAISvc(t).Settings()
 
 	if got.Vision.Provider != ai.ProviderOllama {
-		t.Fatalf("Provider = %q, want default ollama (识图组不受新增枚举影响)", got.Vision.Provider)
+		t.Fatalf("Provider = %q, want default ollama", got.Vision.Provider)
 	}
 	if got.Refine.Provider != ai.RefineOff {
 		t.Fatalf("RefineProvider = %q, want default off", got.Refine.Provider)
@@ -314,10 +307,6 @@ func TestSettings_RefineCredentialsAreIndependent(t *testing.T) {
 	}
 }
 
-// ai_frame_diff_threshold is bounded by the hash, not by memory: dHash is 64 bits
-// (diff.go), so no Hamming distance above 64 exists and a larger threshold drops
-// every frame but the first — a whole video silently tagged from one still. That
-// is as unusable as a negative number, so it takes the same logged fallback.
 func TestAISettings_RejectsDiffThresholdAboveBound(t *testing.T) {
 	setupTestDB(t)
 

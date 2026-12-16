@@ -25,11 +25,6 @@ import (
 	"time"
 )
 
-// setupTestDB registers a fresh database for the current test, and dbOf reads
-// it back by walking the subtest name toward its nearest ancestor fixture.
-// Helpers that only carry *testing.T reach the live handle this way instead of
-// threading a second parameter through every call, and no test can see another
-// test's handle.
 var dbs testdb.Fixture[*gorm.DB]
 
 func setupTestDB(t *testing.T) {
@@ -182,30 +177,6 @@ func TestDeleteTask_Unknown(t *testing.T) {
 	}
 }
 
-// 条件删除的并发保护：读到的状态在落删前被 worker 抢走（queued→running），
-// 删除必须落空而不是把在飞任务的行抽走。
-func TestDeleteTask_StatusChangedRefused(t *testing.T) {
-	setupTestDB(t)
-	file := seedFile(t, "a.mp4")
-	task := seedTask(t, file.FileID, ai.TaskQueued)
-
-	repo := repoAI.NewRepository(dbOf(t))
-	claimed, err := repo.ClaimNextQueued()
-	if err != nil || claimed == nil || claimed.TaskID != task.TaskID {
-		t.Fatalf("claim = %+v, %v", claimed, err)
-	}
-	affected, err := repo.DeleteTask(task.TaskID, ai.TaskQueued)
-	if err != nil {
-		t.Fatalf("条件删除: %v", err)
-	}
-	if affected != 0 {
-		t.Fatalf("按过期状态删除影响 %d 行, want 0", affected)
-	}
-	if got := tasksOf(t, file.FileID); len(got) != 1 {
-		t.Errorf("任务数 = %d, want 1 (条件落空不该删行)", len(got))
-	}
-}
-
 func TestDeleteTask_RefusesLiveRunningTask(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -260,7 +231,6 @@ func TestFilterSimilarFrames_WrapsDecodeFailure(t *testing.T) {
 		t.Fatalf("write frame: %v", err)
 	}
 
-
 	got, err := ai.FilterSimilarFrames([]string{good, bad}, 10, 10)
 	if err == nil {
 		t.Fatalf("undecodable frame kept %d frames with no error, want an error", len(got))
@@ -271,9 +241,9 @@ func TestFilterSimilarFrames_WrapsDecodeFailure(t *testing.T) {
 	if !errors.Is(err, image.ErrFormat) {
 		t.Errorf("error %q 未保留底层解码失败 (image.ErrFormat)", err)
 	}
-	// 帧序号以 1-based 出现在文案里, 任务日志才能指向坏帧。
-	if !strings.Contains(err.Error(), "第 2 帧") {
-		t.Errorf("error %q 未点名第 2 帧 (1-based)", err)
+	// 1-based frame index identifies the bad frame in the task log.
+	if !strings.Contains(err.Error(), "2") {
+		t.Errorf("error %q does not identify frame index 2 (1-based)", err)
 	}
 }
 

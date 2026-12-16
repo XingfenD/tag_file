@@ -87,7 +87,6 @@ func TestIsMediaFile(t *testing.T) {
 		// 表内音频扩展名有 MIME，但模型管线只吃 image/video。
 		{"song.mp3", "", false},
 		{"song.flac", "", false},
-		// 表外扩展即便系统 MIME 表认识也不入队，闸门必须跨环境确定。
 		{"anim.gif", "", false},
 		{"c.txt", "", false},
 		{"d", "", false},
@@ -246,11 +245,6 @@ func TestEnqueuePaths_ForceClearsPendingAndRequeues(t *testing.T) {
 	}
 }
 
-// Force re-recognises finished or failed work. A file whose newest task is
-// still in flight must be left completely untouched: a second queued row would
-// mean a second model call and a second set of pending proposals, and
-// clearing the existing ones without producing anything would just
-// destroy them.
 func TestEnqueuePaths_ForceLeavesInFlightUntouched(t *testing.T) {
 	setupTestDB(t)
 
@@ -417,11 +411,6 @@ func TestEnqueueDir_RecursiveFilter(t *testing.T) {
 	}
 }
 
-// A non-ASCII directory name is several bytes longer than its rune count, and
-// SQLite's substr/instr index by character: the prefix length handed to them
-// must be measured in runes or every file under 照片/ drops out of the batch.
-// Each direction runs on its own fresh DB because an accepted enqueue leaves a
-// live queued row behind, which the in-flight rule would answer on a second pass.
 func TestEnqueueDir_UnicodeDirectory(t *testing.T) {
 	t.Run("non-recursive takes direct children", func(t *testing.T) {
 		setupTestDB(t)
@@ -550,11 +539,6 @@ func TestRetryTask_SkipsWhenFileAlreadyInFlight(t *testing.T) {
 	}
 }
 
-// The gate is a snapshot-then-insert with no database-level guard behind it:
-// two concurrent batches for one never-recognised file each read "no previous
-// task" and both queue it — two model runs and two sets of duplicate pending
-// proposals for one file. Callers do arrive at once (two browser tabs, one
-// double click), hence a permanent guard rather than a one-off check.
 func TestEnqueuePaths_ConcurrentCallersQueueOnce(t *testing.T) {
 	setupTestDB(t)
 
@@ -640,11 +624,6 @@ func TestEnqueueDir_ConcurrentWithRetryQueuesOnce(t *testing.T) {
 			t.Fatalf("enqueue dir %d: %v", i, dirErr[i])
 		}
 	}
-	// Two interleavings are both correct here, and the lock cannot decide which
-	// one happens: RetryTask wins the critical section and queues, or one of the
-	// EnqueueDir callers queues the file first and RetryTask then answers with its
-	// in-flight refusal — which is the point of that guard, not a failure. Only
-	// any other error means the gate misbehaved.
 	if retryErr != nil && !errors.Is(retryErr, serr.Conflict) {
 		t.Fatalf("retry: %v", retryErr)
 	}
