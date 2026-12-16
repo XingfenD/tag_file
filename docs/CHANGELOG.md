@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.21] - 2026-12-16
+
+### Changed / 变更
+
+- Cleaned up brittle core and AI test assertions and removed stale or oversized comments.
+- 清理核心与 AI 测试中的脆弱断言，并移除过期或超长的注释。
+
 ## [1.7.20] - 2026-12-09
 
 ### Added / 新增

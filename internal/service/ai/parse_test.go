@@ -376,11 +376,6 @@ func TestParseSuggestions_RejectsGarbageAndEmpty(t *testing.T) {
 	}
 }
 
-// The model's strings are the only input to this pipeline that nobody sizes: the
-// columns declare size:100/200 (internal/model/ai.go) and SQLite ignores that, so the
-// parser is where a runaway answer meets a limit. Counted in runes — a cut made on
-// bytes would end a Chinese name in half a character, which the review page then
-// renders as mojibake.
 func TestParseSuggestions_ClampsFieldsToColumnBudget(t *testing.T) {
 	// 130 runes of a 3-byte character each: the rune budget and the byte budget
 	// cannot be confused by this input.

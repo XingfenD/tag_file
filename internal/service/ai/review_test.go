@@ -52,10 +52,6 @@ func setFinal(t *testing.T, id uint, category, tag, value string) {
 	}
 }
 
-// fileTagState returns the file's associations and additionally fails when
-// File.TagCnt disagrees with their count: TagCnt is the redundant counter the
-// review gate is required to maintain through the file service, so every approval
-// path is checked against both numbers, not just one of them.
 func fileTagState(t *testing.T, filePath string, fileID uint) []model.TagGroupTag {
 	t.Helper()
 	fs := newFileSvc(t)
@@ -90,10 +86,6 @@ func libraryNames(t *testing.T, categoryName string) []string {
 	}
 	return names
 }
-
-// 下述审批驱动真实 file service：无默认组的文件会先报 find default group: record not found
-// 再创建（internal/service/file/tag.go:29-37），属正常路径噪音，各测试用 captureLogs 收走，
-// 不让它漏进 go test 输出。
 
 func TestApprove_CreatesTagAndAssociatesValue(t *testing.T) {
 	setupTestDB(t)
@@ -184,10 +176,6 @@ func TestApprove_ReusesExistingTagAndDedupesAcrossFiles(t *testing.T) {
 	}
 }
 
-// TestApprove_DuplicatePendingRowsShareOneAssociation 锁住审批的幂等入库：同文件
-// 两条 (tag,value) 相同的待审行（模型重复词、或对已通过文件重识别）在同一批次里
-// 先后审批——第二条的关联被唯一索引吸收，但必须收口自己的审核行。
-// 把 SetReview 挪进 added 分支或提前返回，这些行会永远卡在待审，而其他测试全绿。
 func TestApprove_DuplicatePendingRowsShareOneAssociation(t *testing.T) {
 	setupTestDB(t)
 	captureLogs(t)
@@ -371,10 +359,6 @@ func TestApprove_SameTagNameInOtherCategoryNeverBorrowsTag(t *testing.T) {
 	id := seedSuggestion(t, f.FileID, "动物", "猫", "橘色")
 	setFinal(t, id, "植物", "猫", "橘色")
 
-	// 「在 植物 下新建「猫」且两条 TagID 不同」经合法路径不可达，故不钉此分支：AddTag 用
-	// ByParentAndName 按 (parent_id IS NULL, tag_name) 查重，根标签名全库唯一（产品决定），绕过
-	// AddTag 直接建标签被禁止。本测试钉可达的一半：查找限定在审阅者的分类内，植物下通过绝不
-	// 悄悄借用动物的标签；拒绝按 failure 上报且一切保持原状。
 	n, failures, err := newAISvc(t).Approve([]uint{id})
 	if err != nil {
 		t.Fatalf("Approve returned error: %v", err)

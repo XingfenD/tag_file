@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.61] - 2026-12-16
+
+### Changed / 变更
+
+- Cleaned up brittle WebUI test assertions and removed stale or oversized comments from templates, styles, and scripts.
+- 清理 WebUI 测试中的脆弱断言，并移除模板、样式和脚本中的过期或超长注释。
+
 ## [6.16.60] - 2026-12-15
 
 ### Changed / 变更

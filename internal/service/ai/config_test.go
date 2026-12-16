@@ -202,10 +202,6 @@ func TestAISettings_RejectsNonPositiveNumbers(t *testing.T) {
 	}
 }
 
-// ai_max_frames is read into ffmpeg's -frames:v (multiplied by 10) and every
-// extracted JPEG is held in process memory, so an unbounded value is a typo away
-// from OOM-killing the WebUI. Values above maxFramesLimit fall back to the
-// default exactly like any other unusable value.
 func TestAISettings_RejectsMaxFramesAboveBound(t *testing.T) {
 	setupTestDB(t)
 
@@ -314,10 +310,6 @@ func TestSettings_RefineCredentialsAreIndependent(t *testing.T) {
 	}
 }
 
-// ai_frame_diff_threshold is bounded by the hash, not by memory: dHash is 64 bits
-// (diff.go), so no Hamming distance above 64 exists and a larger threshold drops
-// every frame but the first — a whole video silently tagged from one still. That
-// is as unusable as a negative number, so it takes the same logged fallback.
 func TestAISettings_RejectsDiffThresholdAboveBound(t *testing.T) {
 	setupTestDB(t)
 

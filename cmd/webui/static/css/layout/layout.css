@@ -309,8 +309,6 @@
        宽度与字号仍随 --hp 连续插值。 */
     margin-bottom: calc(var(--space-4) + var(--space-2) * var(--hp));
     padding: calc(var(--space-4) - var(--space-1) * var(--hp)) calc(var(--space-5) - var(--space-1) * var(--hp)) calc(var(--space-3) - var(--space-1) * var(--hp));
-    /* 玻璃表面来自 .glass（标记带 glass glass--strong glass--flat）；
-       只留底边分隔线，其余三边不占宽，页头总高与改前一致。 */
     border-width: 0 0 1px;
     border-bottom-color: color-mix(in srgb, var(--glass-border-hover) calc(var(--hp) * 100%), var(--border));
   }

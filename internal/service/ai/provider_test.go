@@ -14,12 +14,6 @@ import (
 	"github.com/XingfenD/tag_file/pkg/vlm"
 )
 
-// The wire protocol, auth, timeout and JSON-mode behaviour lives in
-// pkg/vlm; its contract_test is the authority on transport failures. What
-// these tests pin is the service layer's adapter: errors stay matchable with
-// errors.Is/errors.As after re-wrapping, failures name the selected endpoint,
-// and the refine switch maps onto the transport's JSON policy.
-
 func TestProviderClients_MissingConfigWording(t *testing.T) {
 	cases := []struct {
 		label string

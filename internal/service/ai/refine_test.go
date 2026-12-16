@@ -17,11 +17,6 @@ import (
 	"github.com/XingfenD/tag_file/pkg/imghash/imgtest"
 )
 
-// scriptedClient is the shared fake for both stages: it records the prompt,
-// image count and time window of every call, and can return per-call answers
-// or errors, hold a call, or panic. The two-stage tests need to see what each
-// model was handed; the worker tests use the same type for ordering and
-// lifecycle checks.
 type scriptedClient struct {
 	mu          sync.Mutex
 	outs        map[int]string // 1-based 调用序号 → 答案
@@ -123,11 +118,6 @@ func enableRefine(t *testing.T) {
 	}
 }
 
-// frameCodes returns n band codes that survive the dedupe filter pairwise: two
-// codes of equal parity differ in at least two of the eight bands (their XOR
-// has even popcount), and two bands apart is 16 of the 64 hash bits, above the
-// default threshold of 10 — the mechanism pinned by
-// TestFilterSimilarFrames_WrapsDecodeFailure.
 func frameCodes(t *testing.T, n int) []uint8 {
 	t.Helper()
 	codes := make([]uint8, 0, n)
@@ -190,10 +180,7 @@ func frameOutputsOf(t *testing.T, taskID uint) []model.AIFrameOutput {
 	return outputs
 }
 
-// TestRecognize_OffModeRegression 是拆分的契约：整理端点 off 时帧 1 答合法 JSON、帧 2 答散文，
-// 任务仍 done 且只落帧 1 的建议，部分失败注记带失败比例与首因；两帧原文（含坏帧）都进帧表——
-// 逐字存档正是拆分的意义。
-func TestRecognize_OffModeRegression(t *testing.T) {
+func TestRecognize_OffModePartialFailure(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
 	seedTagLibrary(t)
@@ -220,7 +207,7 @@ func TestRecognize_OffModeRegression(t *testing.T) {
 	// 注记须带失败/喂入比例, 并把首条解析错误原样捎上; 具体句式不是契约。
 	_, parseErr := ai.ParseSuggestions(malformed)
 	if parseErr == nil {
-		t.Fatal("畸形串竟然解析成功了, 这条回归断言失去了对象")
+		t.Fatal("畸形串竟然解析成功了, 无法验证失败注记")
 	}
 	if !strings.Contains(task.Error, "1/2") {
 		t.Errorf("Error = %q, want 含失败比例 1/2", task.Error)
@@ -250,10 +237,6 @@ func TestRecognize_OffModeRegression(t *testing.T) {
 	}
 }
 
-// TestRecognize_OnModeFreePromptAndRefine pins the two-stage shape: the vision
-// model gets the free-text prompt (no output contract anywhere in it), the
-// refine model gets one text-only call carrying the library and both frames'
-// stored raws, and the suggestions come from the refine answer alone.
 func TestRecognize_OnModeFreePromptAndRefine(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -457,11 +440,6 @@ func TestRecognize_OnModeChunking(t *testing.T) {
 	}
 }
 
-// TestRecognize_OnModeChunkPartialFailure pins the batch-level translation of
-// partial success: the second batch's refine call errors, the first batch's
-// suggestions still land, the task lands on done, the Error names the lost
-// batch's frame span (21、30) with the batch-level ratio, and RefineStatus
-// still says done — the lost raws stay in the table for a cheap re-refine.
 func TestRecognize_OnModeChunkPartialFailure(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -589,10 +567,6 @@ func TestRecognize_OnModeRefineModelClearedAtExecution(t *testing.T) {
 	}
 }
 
-// TestRecognize_RefineTaskSkipsVision pins the second entry: a queued task
-// with SourceTaskID runs stage two over the source's stored raws without ever
-// touching the vision endpoint, keeps the source's FrameCount, and writes its
-// own suggestions.
 func TestRecognize_RefineTaskSkipsVision(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -713,10 +687,6 @@ func TestRecognize_RefineTaskSourceGone(t *testing.T) {
 	}
 }
 
-// TestRecognize_RefineTaskEndpointOffAtExecution pins the per-task client
-// precedent for the refine endpoint: switched to off after the task was
-// enqueued, the run must fail saying so rather than quietly falling back to
-// the single-stage parse.
 func TestRecognize_RefineTaskEndpointOffAtExecution(t *testing.T) {
 	workerFixture(t)
 	captureLogs(t)
@@ -850,10 +820,6 @@ func TestRefineTask_Guards(t *testing.T) {
 	}
 }
 
-// The action half of the entry, mirroring TestRetryTask_OnlyFailed's shape:
-// pending is cleared before the new row lands (「最新任务拥有待审集合」), the
-// new row is queued and carries the normalized SourceTaskID, and the old row
-// plus every reviewed suggestion stay exactly as they were.
 func TestRefineTask_ReplacesPendingAndKeepsHistory(t *testing.T) {
 	setupTestDB(t)
 	enableRefine(t)
@@ -937,11 +903,6 @@ func TestRefineTask_NormalizesSourceChain(t *testing.T) {
 	}
 }
 
-// The read-decide-write runs under enqueueMu, so a double click cannot land two
-// queued rows: the loser waits on the mutex, then its in-flight guard sees the
-// winner's row. Without the lock both callers would pass the guard on the same
-// snapshot and both insert — the same failure
-// TestEnqueuePaths_ConcurrentCallersQueueOnce pins for the batch path.
 func TestRefineTask_ConcurrentClicks(t *testing.T) {
 	setupTestDB(t)
 	enableRefine(t)

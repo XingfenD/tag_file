@@ -4,8 +4,6 @@
    ═══════════════════════════════════════════ */
 
 @layer primitives {
-  /* ── 玻璃表面 ──
-     .panel / .card 是历史别名：现有 29 处标记靠它们，新标记一律写 .glass。 */
   .glass, .panel, .card {
     background: var(--glass-bg);
     backdrop-filter: blur(var(--glass-blur));
@@ -17,7 +15,6 @@
   .glass--strong { background: var(--glass-bg-strong); }
   .glass--sm { border-radius: var(--radius-sm); }
   .glass--flat { box-shadow: none; }
-  /* 浮层：底色换 --menu-bg（variables.css:84-87：浮层不能靠 backdrop-filter 隔离） */
   .glass--pop {
     background: var(--menu-bg);
     backdrop-filter: blur(var(--glass-blur-sm));

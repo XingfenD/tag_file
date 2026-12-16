@@ -112,9 +112,6 @@ func TestMergeRawTags(t *testing.T) {
 // 提示词测试随 refine 阶段与 vision 阶段一并校验；整理提示词的固定段落是未导出常量，
 // 所以这些用例与 parse_test.go 同包 (ai) 而不是 ai_test。
 
-// seedRefineLibrary 建一份小标签库: 两个分类、一条两级路径带预设值、一个孤立根标签。
-// 沿用 parse_test.go 里 prompt 测试的 seed 手法 (setupTagLibraryDB + AddCategory +
-// AddTag + AddTagValue), 让提取前后的 BuildPrompt 输出与整理提示词都落在同一份数据上。
 func seedRefineLibrary(t *testing.T) {
 	t.Helper()
 	catSvc := newPromptCategorySvc(t)

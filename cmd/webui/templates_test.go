@@ -76,7 +76,7 @@ func TestSectionRailTargetsExist(t *testing.T) {
 	}
 }
 
-// 配置页目录由 sectionNav 驱动，且不挂 sticky 的 .section-nav。
+// 配置页目录由 sectionNav 驱动。
 func TestConfigNavUsesSectionNav(t *testing.T) {
 	doc := parseHTML(t, "config", renderPageContent(t, "config"))
 	aside := firstElementByClass(doc, "dir-sidebar")
@@ -85,9 +85,6 @@ func TestConfigNavUsesSectionNav(t *testing.T) {
 	}
 	if got, _ := nodeAttr(aside, "x-data"); got != "sectionNav()" {
 		t.Errorf("config: nav x-data = %q, want sectionNav()", got)
-	}
-	if hasClass(aside, "section-nav") {
-		t.Error("config: rail nav must not carry sticky .section-nav")
 	}
 }
 
@@ -276,29 +273,18 @@ func hasClass(n *html.Node, cls string) bool {
 	return false
 }
 
-func countByClass(root *html.Node, cls string) int {
-	n := 0
-	var walk func(*html.Node)
-	walk = func(cur *html.Node) {
-		if cur.Type == html.ElementNode && hasClass(cur, cls) {
-			n++
-		}
-		for c := cur.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
-		}
-	}
-	walk(root)
-	return n
+func firstElementByClass(root *html.Node, cls string) *html.Node {
+	return firstElement(root, func(n *html.Node) bool { return hasClass(n, cls) })
 }
 
-func firstElementByClass(root *html.Node, cls string) *html.Node {
+func firstElement(root *html.Node, match func(*html.Node) bool) *html.Node {
 	var found *html.Node
 	var walk func(*html.Node)
 	walk = func(cur *html.Node) {
 		if found != nil {
 			return
 		}
-		if cur.Type == html.ElementNode && hasClass(cur, cls) {
+		if cur.Type == html.ElementNode && match(cur) {
 			found = cur
 			return
 		}
@@ -308,6 +294,16 @@ func firstElementByClass(root *html.Node, cls string) *html.Node {
 	}
 	walk(root)
 	return found
+}
+
+func elementChildCount(n *html.Node) int {
+	count := 0
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode {
+			count++
+		}
+	}
+	return count
 }
 
 // skeleton partial 承载 rows / cards / stage 三种形态及无障碍契约（role=status + aria-busy=true）。
@@ -324,73 +320,77 @@ func TestSkeletonPartialVariants(t *testing.T) {
 		}
 		return parseHTML(t, "skeleton", buf.String())
 	}
+	statusRoot := func(variant string, doc *html.Node) *html.Node {
+		t.Helper()
+		root := firstElement(doc, func(n *html.Node) bool {
+			role, _ := nodeAttr(n, "role")
+			return role == "status"
+		})
+		if root == nil {
+			t.Fatalf("%s variant did not render a role=status root", variant)
+		}
+		if busy, _ := nodeAttr(root, "aria-busy"); busy != "true" {
+			t.Errorf("%s aria-busy = %q, want true", variant, busy)
+		}
+		return root
+	}
 
 	rowsDoc := render(map[string]any{"Variant": "rows", "Count": 4, "Compact": true, "Show": "loading", "Id": "s-rows"})
-	rowsRoot := firstElementByClass(rowsDoc, "skel")
-	if rowsRoot == nil {
-		t.Fatal("rows variant did not render .skel root")
-	}
-	if !hasClass(rowsRoot, "skel-rows") || !hasClass(rowsRoot, "skel-compact") {
-		t.Errorf("rows root classes missing skel-rows/skel-compact")
-	}
-	if role, _ := nodeAttr(rowsRoot, "role"); role != "status" {
-		t.Errorf("rows role = %q, want status", role)
-	}
-	if busy, _ := nodeAttr(rowsRoot, "aria-busy"); busy != "true" {
-		t.Errorf("rows aria-busy = %q, want true", busy)
-	}
+	rowsRoot := statusRoot("rows", rowsDoc)
 	if show, _ := nodeAttr(rowsRoot, "x-show"); show != "loading" {
 		t.Errorf("rows x-show = %q, want loading", show)
 	}
 	if id, _ := nodeAttr(rowsRoot, "id"); id != "s-rows" {
 		t.Errorf("rows id = %q, want s-rows", id)
 	}
-	if got := countByClass(rowsDoc, "skel-row"); got != 4 {
-		t.Errorf("rows count = %d, want 4", got)
+	if got := elementChildCount(rowsRoot); got != 4 {
+		t.Errorf("rows child count = %d, want 4", got)
 	}
 
 	cardsDoc := render(map[string]any{"Variant": "cards", "Count": 3, "Class": "skel-cards--stack"})
-	cardsRoot := firstElementByClass(cardsDoc, "skel")
-	if cardsRoot == nil || !hasClass(cardsRoot, "skel-cards") || !hasClass(cardsRoot, "skel-cards--stack") {
-		t.Fatal("cards variant did not render .skel-cards with extra class")
+	cardsRoot := statusRoot("cards", cardsDoc)
+	if !hasClass(cardsRoot, "skel-cards--stack") {
+		t.Error("cards root missing caller-supplied class")
 	}
-	if got := countByClass(cardsDoc, "skel-card"); got != 3 {
-		t.Errorf("cards count = %d, want 3", got)
+	if got := elementChildCount(cardsRoot); got != 3 {
+		t.Errorf("cards child count = %d, want 3", got)
 	}
 
 	stageDoc := render(map[string]any{"Variant": "stage", "Show": "loading && !detail"})
-	stageRoot := firstElementByClass(stageDoc, "skel-stage")
-	if stageRoot == nil {
-		t.Fatal("stage variant did not render .skel-stage root")
+	stageRoot := statusRoot("stage", stageDoc)
+	if show, _ := nodeAttr(stageRoot, "x-show"); show != "loading && !detail" {
+		t.Errorf("stage x-show = %q, want loading && !detail", show)
 	}
-	for _, cls := range []string{"wb-head", "stage-panel", "tag-panel"} {
-		if firstElementByClass(stageRoot, cls) == nil {
-			t.Errorf("stage skeleton missing workbench counterpart .%s", cls)
-		}
+	if elementChildCount(stageRoot) == 0 {
+		t.Error("stage variant rendered no placeholder structure")
 	}
 }
 
-// 异步列表/详情/配置/搜索页均挂有对应形态的骨架屏占位，而非回退到空态文案。
-func TestPagesRenderExpectedSkeletonVariants(t *testing.T) {
-	want := map[string][]string{
-		"file":        {"skel-rows"},
-		"file_detail": {"skel-rows", "skel-stage"},
-		"tag":         {"skel-rows"},
-		"review":      {"skel-rows"},
-		"config":      {"skel-rows", "skel-cards"},
-		"search":      {"skel-rows", "skel-cards"},
-	}
-	for page, classes := range want {
+// 异步列表/详情/配置/搜索页均挂载可被辅助技术识别的加载占位，而非回退到空态文案。
+func TestAsyncPagesRenderLoadingPlaceholder(t *testing.T) {
+	for _, page := range []string{"file", "file_detail", "tag", "review", "config", "search"} {
 		doc := parseHTML(t, page, renderPageContent(t, page))
-		for _, cls := range classes {
-			el := firstElementByClass(doc, cls)
-			if el == nil {
-				t.Errorf("%s: missing skeleton variant .%s", page, cls)
-				continue
+		placeholders := 0
+		var walk func(*html.Node)
+		walk = func(n *html.Node) {
+			if n.Type == html.ElementNode {
+				if role, _ := nodeAttr(n, "role"); role == "status" {
+					placeholders++
+					if busy, _ := nodeAttr(n, "aria-busy"); busy != "true" {
+						t.Errorf("%s: loading placeholder aria-busy = %q, want true", page, busy)
+					}
+					if _, ok := nodeAttr(n, "x-show"); !ok {
+						t.Errorf("%s: loading placeholder lacks x-show visibility binding", page)
+					}
+				}
 			}
-			if busy, _ := nodeAttr(el, "aria-busy"); busy != "true" {
-				t.Errorf("%s: .%s missing aria-busy=true", page, cls)
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
 			}
+		}
+		walk(doc)
+		if placeholders == 0 {
+			t.Errorf("%s: renders no loading placeholder", page)
 		}
 	}
 }

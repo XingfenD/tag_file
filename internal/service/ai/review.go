@@ -65,8 +65,6 @@ func (s *Service) UpdateSuggestion(id uint, categoryName, tagName, tagValue stri
 
 // Approve 批量入库：按需要建标签、把值挂到文件、把审核行落成 approved。
 // 单条失败只记 Failure 不中断——审阅者是手选的行，必须逐条点名没落库的。
-// 重跑安全：已 approved 的行只读，已存在的关联跳过（见 alreadyTagged），
-// TagCnt 不会双计。
 func (s *Service) Approve(ids []uint) (int, []Failure, error) {
 	var (
 		approved int

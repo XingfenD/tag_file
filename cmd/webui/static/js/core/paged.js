@@ -33,9 +33,6 @@ function clampToLastPage(pagination, page) {
   return page > 1 && pages > 0 && page > pages ? pages : null;
 }
 
-/* 分页加载单源。spec 键：{url|fetch, pageKey, itemsKey, dataKey, pagKey, loadingKey, errMsg, warnMsg,
-   after, clamp, stampKey, stampOf, errKey, netErrMsg}；silent 轮询不翻 loading、不弹 toast。越界时对齐到服务端
-   已夹回的末页；stampKey+stampOf 是指纹去重：指纹没变就跳过赋值——相同字符串重复赋给 x-html 也会重建 DOM。 */
 async function pagedLoad(self, spec, silent, seqGuard) {
   var pageKey = spec.pageKey || 'page';
   var itemsKey = spec.itemsKey || 'items';

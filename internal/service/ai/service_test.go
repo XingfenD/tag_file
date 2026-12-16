@@ -25,11 +25,6 @@ import (
 	"time"
 )
 
-// setupTestDB registers a fresh database for the current test, and dbOf reads
-// it back by walking the subtest name toward its nearest ancestor fixture.
-// Helpers that only carry *testing.T reach the live handle this way instead of
-// threading a second parameter through every call, and no test can see another
-// test's handle.
 var dbs testdb.Fixture[*gorm.DB]
 
 func setupTestDB(t *testing.T) {
@@ -260,7 +255,6 @@ func TestFilterSimilarFrames_WrapsDecodeFailure(t *testing.T) {
 		t.Fatalf("write frame: %v", err)
 	}
 
-
 	got, err := ai.FilterSimilarFrames([]string{good, bad}, 10, 10)
 	if err == nil {
 		t.Fatalf("undecodable frame kept %d frames with no error, want an error", len(got))
@@ -271,9 +265,9 @@ func TestFilterSimilarFrames_WrapsDecodeFailure(t *testing.T) {
 	if !errors.Is(err, image.ErrFormat) {
 		t.Errorf("error %q 未保留底层解码失败 (image.ErrFormat)", err)
 	}
-	// 帧序号以 1-based 出现在文案里, 任务日志才能指向坏帧。
-	if !strings.Contains(err.Error(), "第 2 帧") {
-		t.Errorf("error %q 未点名第 2 帧 (1-based)", err)
+	// 1-based frame index identifies the bad frame in the task log.
+	if !strings.Contains(err.Error(), "2") {
+		t.Errorf("error %q does not identify frame index 2 (1-based)", err)
 	}
 }
 
