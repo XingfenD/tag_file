@@ -39,7 +39,7 @@
                         <div class="wb-identity">
                             <div class="wb-name-row">
                                 <span class="wb-name" title="点击重命名">
-                                    {{template "inlineEditCell" (dict "Value" "detail.file.name" "OnSave" "(v) => renameFile(v)" "Wrap" true)}}
+                                    {{template "inlineEditCell" (dict "Model" "detail.file.name" "SaveMethod" "renameFile" "Wrap" true)}}
                                 </span>
                                 <span class="badge" :class="aiBadgeClass(detail.file.ai_status)" x-show="aiBadgeText(detail.file.ai_status)" x-text="aiBadgeText(detail.file.ai_status)"></span>
                                 <span class="badge badge-done" x-show="detail.file.tag_done">{{template "icon" (dict "Name" "check")}} 已完成</span>
@@ -69,7 +69,7 @@
                     <div class="card-section wb-pipeline">
                         <div class="toolbar">
                             <strong class="wb-pipeline-title">{{template "icon" (dict "Name" "dice")}} 随机打标</strong>
-                            {{template "selectMenuField" (dict "DataExpr" "options: recScopeOptions(), value: () => recScope, onChange: v => recScope = v" "OnChange" "nextFile()" "KeyExpr" "'rs' + o.value")}}
+                            {{template "selectMenuField" (dict "Options" "recScopeOptions" "Model" "recScope" "Change" "nextFile")}}
                             <button type="button" class="btn btn-ghost btn-sm" @click="nextFile()" :disabled="loading || switching">跳过</button>
                         </div>
                         <span class="text-muted wb-rec-counts"
@@ -162,10 +162,10 @@
                                 </div>
 
                                 <form class="tag-add-form" @submit.prevent="submitAddTag()">
-                                    {{template "tagSearchField" (dict "DataExpr" "tags: allTags, reset: () => addTagReset" "OnPicked" "onTagPicked($event.detail)" "InputId" "add-tag-input" "InputClass" "w-full" "Required" true "Placeholder" "搜索标签..." "DropdownId" "tag-dropdown" "KeyPrefix" "dt")}}
+                                    {{template "tagSearchField" (dict "Tags" "allTags" "ResetModel" "addTagReset" "PickMethod" "onTagPicked" "InputId" "add-tag-input" "InputClass" "w-full" "Required" true "Placeholder" "搜索标签..." "DropdownId" "tag-dropdown")}}
                                     <div class="tag-add-row" x-show="addTagSelectedId">
                                         <template x-if="tagValueChoices.length > 0">
-                                            {{template "selectMenuField" (dict "DataExpr" "options: () => tagValueOptions(), value: () => addTagValue, onChange: v => addTagValue = v" "Class" "tag-add-value" "KeyExpr" "'tv' + o.value")}}
+                                            {{template "selectMenuField" (dict "Options" "tagValueOptions" "Model" "addTagValue" "Class" "tag-add-value")}}
                                         </template>
                                         <input x-model="addTagValue" placeholder="值（可选）" class="tag-add-value" x-show="tagValueChoices.length === 0">
                                         <button type="submit" class="btn btn-primary btn-sm" :disabled="tagAdding">添加</button>
@@ -206,11 +206,7 @@
                                                         <span class="ft-cat" x-text="s.final_category_name || '—'"></span>
                                                         <span class="ai-sug-value" x-show="s.final_value" x-text="s.final_value"
                                                               :title="s.final_value !== s.tag_value ? '模型建议: ' + (s.tag_value || '(空)') : ''"></span>
-                                                        {{template "reviewDecisionButtons" (dict
-                                                            "Approve" "reviewSuggestion(s.suggestion_id, 'approve')"
-                                                            "Reject" "reviewSuggestion(s.suggestion_id, 'reject')"
-                                                            "Edit" "editPendingSuggestion(s)"
-                                                            "Disabled" "aiReviewBusy")}}
+                                                        {{template "reviewDecisionButtons" (dict "Mode" "detail")}}
                                                     </div>
                                                 </div>
                                             </template>
@@ -225,7 +221,7 @@
                                             </div>
                                             <div class="ft-row-sub">
                                                 <span class="ft-cat" x-text="t.category"></span>
-                                                <span class="ft-value">{{template "inlineEditCell" (dict "Value" "t.value || ''" "OnSave" "(v) => saveFileTagValue(t, v)" "Placeholder" "添加值")}}</span>
+                                                <span class="ft-value">{{template "inlineEditCell" (dict "Model" "t.value" "SaveMethod" "saveFileTagValue" "SaveTarget" "t" "Placeholder" "添加值")}}</span>
                                             </div>
                                         </div>
                                     </template>

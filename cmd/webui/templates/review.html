@@ -64,7 +64,7 @@
                         <td data-label="文件">
                             <template x-if="t.file_path">
                                 <span class="file-cell">
-                                    {{template "fileThumb" (dict "Id" "t.file_id" "Source" "t.file_name || t.file_path" "Class" "file-thumb-sm file-thumb-preview")}}
+                                    {{template "fileThumb" (dict "IdPath" "t.file_id" "SourcePath" "t.file_name" "SourceFallback" "t.file_path" "Class" "file-thumb-sm file-thumb-preview")}}
                                     <a :href="fileDetailHref(t.file_path, 'review')" :title="t.file_path" x-text="t.file_name || t.file_path"></a>
                                 </span>
                             </template>
@@ -145,7 +145,7 @@
                            @change="toggleFile(g.file_id, $el.checked)">
                     <template x-if="g.file_path">
                         <span class="file-cell">
-                            {{template "fileThumb" (dict "Id" "g.file_id" "Source" "g.file_path" "Class" "file-thumb-sm file-thumb-preview")}}
+                            {{template "fileThumb" (dict "IdPath" "g.file_id" "SourcePath" "g.file_path" "Class" "file-thumb-sm file-thumb-preview")}}
                             <a class="sug-file-path" :href="fileDetailHref(g.file_path, 'review')" :title="g.file_path" x-text="g.file_path"></a>
                         </span>
                     </template>
@@ -179,10 +179,7 @@
                                         </template>
                                     </td>
                                     <td class="col-actions" data-label="操作">
-                                        {{template "reviewDecisionButtons" (dict
-                                            "Approve" "submitReview([s.suggestion_id], 'approve')"
-                                            "Reject" "submitReview([s.suggestion_id], 'reject')"
-                                            "Edit" "editSuggestion(s)")}}
+                                        {{template "reviewDecisionButtons" (dict "Mode" "review")}}
                                     </td>
                                 </tr>
                             </template>

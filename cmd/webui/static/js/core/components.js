@@ -24,22 +24,68 @@ function suggestKeydown(e, api) {
 
 document.addEventListener('alpine:init', function() {
 
+  function readPath(root, path) {
+    if (!path) return undefined;
+    var parts = String(path).split('.');
+    var cur = root;
+    for (var i = 0; i < parts.length; i++) {
+      if (cur == null) return undefined;
+      cur = cur[parts[i]];
+    }
+    return cur;
+  }
+
+  function writePath(root, path, value) {
+    var parts = String(path || '').split('.');
+    if (!parts[0]) return;
+    var cur = root;
+    for (var i = 0; i < parts.length - 1; i++) {
+      if (cur == null) return;
+      cur = cur[parts[i]];
+    }
+    if (cur == null) return;
+    cur[parts[parts.length - 1]] = value;
+  }
+
+  function outerData(el) {
+    var parent = el && el.parentElement;
+    if (!parent || typeof Alpine === 'undefined' || typeof Alpine.$data !== 'function') return null;
+    try { return Alpine.$data(parent); } catch (e) { return null; }
+  }
+
   Alpine.data('tagSearch', function(cfg) {
     cfg = cfg || {};
+    var scope = null;
     return {
-      value: '',
-      tags: [],
+      _value: '',
+      _tagsPath: '',
+      _modelPath: '',
+      _resetPath: '',
+      _pickPath: '',
+      _placeholderPath: '',
+      _staticPlaceholder: '',
+      _resetEffect: null,
       open: false,
       highlight: -1,
       selectedId: null,
       init: function() {
-        this.tags = cfg.tags || [];
-        this.value = (typeof cfg.value === 'function' ? cfg.value() : (cfg.value || ''));
-        if (typeof cfg.reset === 'function') {
-          var self = this;
-          var last = cfg.reset();
-          Alpine.effect(function() {
-            var cur = cfg.reset();
+        var ds = (this.$el && this.$el.dataset) || {};
+        scope = outerData(this.$el) || this;
+        this._tagsPath = ds.tags || '';
+        this._modelPath = ds.model || '';
+        this._resetPath = ds.resetModel || '';
+        this._pickPath = ds.pickMethod || '';
+        this._placeholderPath = ds.placeholderModel || '';
+        this._staticPlaceholder = ds.placeholder || '';
+        if (!this._modelPath) {
+          this._value = typeof cfg.value === 'function' ? cfg.value() : (cfg.value || '');
+        }
+        var self = this;
+        if (this._resetPath) {
+          var readReset = function() { return readPath(scope, self._resetPath); };
+          var last = readReset();
+          this._resetEffect = Alpine.effect(function() {
+            var cur = readReset();
             if (cur !== last) {
               last = cur;
               self.value = '';
@@ -48,10 +94,51 @@ document.addEventListener('alpine:init', function() {
               self.highlight = -1;
             }
           });
+        } else if (typeof cfg.reset === 'function') {
+          var lastLegacy = cfg.reset();
+          this._resetEffect = Alpine.effect(function() {
+            var cur = cfg.reset();
+            if (cur !== lastLegacy) {
+              lastLegacy = cur;
+              self.value = '';
+              self.selectedId = null;
+              self.open = false;
+              self.highlight = -1;
+            }
+          });
         }
       },
+      destroy: function() {
+        if (this._resetEffect) { Alpine.release(this._resetEffect); this._resetEffect = null; }
+      },
+      get value() {
+        if (this._modelPath) {
+          var v = readPath(scope || this, this._modelPath);
+          return v == null ? '' : String(v);
+        }
+        return this._value == null ? '' : String(this._value);
+      },
+      set value(v) {
+        var s = v == null ? '' : String(v);
+        if (this._modelPath) { writePath(scope || this, this._modelPath, s); return; }
+        this._value = s;
+      },
+      get placeholderText() {
+        if (this._placeholderPath) {
+          var v = readPath(scope || this, this._placeholderPath);
+          return v == null ? '' : String(v);
+        }
+        return this._staticPlaceholder || '';
+      },
       tagsLive: function() {
-        return typeof cfg.tags === 'function' ? cfg.tags() : (cfg.tags || this.tags);
+        var src = scope || this;
+        if (this._tagsPath) {
+          var v = readPath(src, this._tagsPath);
+          if (typeof v === 'function') v = v.call(src);
+          return v || [];
+        }
+        var legacy = typeof cfg.tags === 'function' ? cfg.tags.call(src) : cfg.tags;
+        return legacy || [];
       },
       get filtered() {
         var v = (this.value || '').trim().toLowerCase();
@@ -62,6 +149,7 @@ document.addEventListener('alpine:init', function() {
           return name.indexOf(v) !== -1 || path.indexOf(v) !== -1;
         });
       },
+      tagKey: function(t) { return t && t.id != null ? String(t.id) : ''; },
       render: function() {
         this.selectedId = null;
         this.open = this.filtered.length > 0;
@@ -76,7 +164,13 @@ document.addEventListener('alpine:init', function() {
         this.value = t.name;
         this.selectedId = t.id || '';
         this.close();
-        this.$dispatch('tag-selected', { id: this.selectedId, name: this.value, tag: t });
+        var detail = { id: this.selectedId, name: this.value, tag: t };
+        if (this._pickPath) {
+          var outer = scope || this;
+          var fn = readPath(outer, this._pickPath);
+          if (typeof fn === 'function') fn.call(outer, detail);
+        }
+        if (typeof this.$dispatch === 'function') this.$dispatch('tag-selected', detail);
       },
       close: function() {
         this.open = false;
@@ -100,19 +194,37 @@ document.addEventListener('alpine:init', function() {
 
   Alpine.data('inlineEdit', function(cfg) {
     cfg = cfg || {};
+    var scope = null;
     return {
       value: '',
       original: '',
       editing: false,
       saving: false,
+      _modelPath: '',
+      _saveMethod: '',
+      _saveTarget: '',
+      _emptyText: '',
       init: function() {
+        var ds = (this.$el && this.$el.dataset) || {};
+        scope = outerData(this.$el) || this;
+        this._modelPath = ds.model || '';
+        this._saveMethod = ds.saveMethod || '';
+        this._saveTarget = ds.saveTarget || '';
+        this._emptyText = ds.emptyText || cfg.emptyText || '';
         var self = this;
-        this.value = cfg.value ? cfg.value() : '';
+        var readSource = function() {
+          if (self._modelPath) {
+            var v = readPath(scope, self._modelPath);
+            return v == null ? '' : String(v);
+          }
+          return cfg.value ? cfg.value() : '';
+        };
+        this.value = readSource();
         this.original = this.value;
         /* 宿主数据变化（如详情页切换文件）同步进来；编辑中的本地输入不被打断。 */
         this._effect = Alpine.effect(function() {
           if (self.editing) return;
-          var v = cfg.value ? cfg.value() : '';
+          var v = readSource();
           if (v !== self.value) { self.value = v; self.original = v; }
         });
       },
@@ -120,8 +232,18 @@ document.addEventListener('alpine:init', function() {
       destroy: function() {
         if (this._effect) Alpine.release(this._effect);
       },
+      callOnSave: function(newVal) {
+        if (this._saveMethod) {
+          var outer = scope || this;
+          var fn = readPath(outer, this._saveMethod);
+          if (typeof fn !== 'function') return null;
+          if (this._saveTarget) return fn.call(outer, readPath(outer, this._saveTarget), newVal);
+          return fn.call(outer, newVal);
+        }
+        return cfg.onSave ? cfg.onSave(newVal) : null;
+      },
       get display() {
-        return this.value || (cfg.emptyText || '');
+        return this.value || this._emptyText;
       },
       enter: function() {
         if (this.editing || this.saving) return;
@@ -139,7 +261,7 @@ document.addEventListener('alpine:init', function() {
         await withBusy(this, 'saving', function() {
           self.editing = false;
           // 编辑期间 x-model 持续把输入写进 value，回滚必须用 original（编辑前快照），不能用 save 时刻的 value
-          return Promise.resolve(cfg.onSave ? cfg.onSave(newVal) : null)
+          return Promise.resolve(self.callOnSave(newVal))
             .then(function() { self.value = newVal; self.original = newVal; })
             .catch(function() { self.value = self.original; });
         });
@@ -159,21 +281,38 @@ document.addEventListener('alpine:init', function() {
 
   Alpine.data('fileThumb', function(cfg) {
     cfg = cfg || {};
+    var scope = null;
     return {
       brokenId: 0,
       extsVer: 0,
+      _idPath: '',
+      _sourcePath: '',
+      _sourceFallback: '',
       init: function() {
+        var ds = (this.$el && this.$el.dataset) || {};
+        scope = outerData(this.$el) || this;
+        this._idPath = ds.idPath || '';
+        this._sourcePath = ds.sourcePath || '';
+        this._sourceFallback = ds.sourceFallback || '';
         var self = this;
         if (typeof API !== 'undefined' && API.mediaExtsReady) {
           API.mediaExtsReady.then(function() { self.extsVer++; });
         }
       },
       get id() {
+        if (this._idPath) return readPath(scope || this, this._idPath);
         return typeof cfg.id === 'function' ? cfg.id() : cfg.id;
       },
       get kind() {
         this.extsVer;
-        var src = typeof cfg.source === 'function' ? cfg.source() : cfg.source;
+        var src;
+        if (this._sourcePath) {
+          var outer = scope || this;
+          src = readPath(outer, this._sourcePath);
+          if (!src && this._sourceFallback) src = readPath(outer, this._sourceFallback);
+        } else {
+          src = typeof cfg.source === 'function' ? cfg.source() : cfg.source;
+        }
         return fileThumbKind(src);
       },
       get iconHref() {
@@ -217,13 +356,23 @@ document.addEventListener('alpine:init', function() {
 
   Alpine.data('sortControls', function(cfg) {
     cfg = cfg || {};
+    var scope = null;
     return {
       field: 'name',
       order: 'asc',
       fieldOptions: SORT_FIELD_OPTIONS,
+      _prefix: 'tagfile',
+      _defaultField: 'name',
+      _defaultOrder: 'asc',
+      _onChangePath: '',
       init: function() {
-        var prefix = cfg.prefix || 'tagfile';
-        var st = readSortState(prefix, { field: cfg.defaultField || 'name', order: cfg.defaultOrder || 'asc' });
+        var ds = (this.$el && this.$el.dataset) || {};
+        scope = outerData(this.$el) || this;
+        this._prefix = ds.prefix || cfg.prefix || 'tagfile';
+        this._defaultField = ds.defaultField || cfg.defaultField || 'name';
+        this._defaultOrder = ds.defaultOrder || cfg.defaultOrder || 'asc';
+        this._onChangePath = ds.onChange || '';
+        var st = readSortState(this._prefix, { field: this._defaultField, order: this._defaultOrder });
         this.field = st.field;
         this.order = st.order;
       },
@@ -234,10 +383,15 @@ document.addEventListener('alpine:init', function() {
         return this.order === 'desc' ? 'chevron-down' : 'chevron-up';
       },
       change: function() {
-        var prefix = cfg.prefix || 'tagfile';
-        writeStored(sessionStorage, prefix + '_sort_field', this.field);
-        writeStored(sessionStorage, prefix + '_sort_order', this.order);
-        if (cfg.onChange) cfg.onChange(this.field, this.order);
+        writeStored(sessionStorage, this._prefix + '_sort_field', this.field);
+        writeStored(sessionStorage, this._prefix + '_sort_order', this.order);
+        if (this._onChangePath) {
+          var outer = scope || this;
+          var fn = readPath(outer, this._onChangePath);
+          if (typeof fn === 'function') fn.call(outer, this.field, this.order);
+        } else if (typeof cfg.onChange === 'function') {
+          cfg.onChange(this.field, this.order);
+        }
       },
       toggle: function() {
         this.order = this.order === 'asc' ? 'desc' : 'asc';
@@ -246,19 +400,36 @@ document.addEventListener('alpine:init', function() {
     };
   });
 
-  /* Config Group: owns only collapsed state persisted under cfg.key. */
+  /* Config Group: owns only collapsed state persisted under its storage key. */
   Alpine.data('configGroup', function(cfg) {
     cfg = cfg || {};
-    var storageKey = cfg.key || 'tagfile_config_collapsed';
     return {
       collapsed: false,
+      clipBody: false,
+      _storageKey: 'tagfile_config_collapsed',
+      _configId: '',
+      _startCollapsed: false,
+      _showPath: '',
       readMap: function() {
-        return readStoredJSON(localStorage, storageKey, {});
+        return readStoredJSON(localStorage, this._storageKey, {});
+      },
+      get shown() {
+        if (!this._showPath) return true;
+        return !!readPath(this, this._showPath);
+      },
+      onExpandSection: function(e) {
+        if (e && String(e.detail) === String(this._configId)) this.expand();
       },
       init: function() {
-        var stored = this.readMap()[cfg.id];
-        this.collapsed = stored === undefined ? !!cfg.startCollapsed : !!stored;
-        var anchorId = (this.$el && this.$el.id) || cfg.id;
+        var ds = (this.$el && this.$el.dataset) || {};
+        this._storageKey = ds.configKey || cfg.key || 'tagfile_config_collapsed';
+        this._configId = ds.configId || cfg.id;
+        if (ds.startCollapsed !== undefined) this._startCollapsed = ds.startCollapsed !== 'false';
+        else this._startCollapsed = !!cfg.startCollapsed;
+        this._showPath = ds.showPath || '';
+        var stored = this.readMap()[this._configId];
+        this.collapsed = stored === undefined ? this._startCollapsed : !!stored;
+        var anchorId = (this.$el && this.$el.id) || this._configId;
         if (typeof location !== 'undefined' && location.hash === '#' + anchorId) this.collapsed = false;
         var body = this.$el && this.$el.querySelector ? this.$el.querySelector('.config-group-body') : null;
         if (body) {
@@ -292,10 +463,9 @@ document.addEventListener('alpine:init', function() {
       setCollapsed: function(collapsed) {
         this.collapsed = collapsed;
         var map = this.readMap();
-        map[cfg.id] = collapsed;
-        writeStored(localStorage, storageKey, JSON.stringify(map));
-      },
-      clipBody: false
+        map[this._configId] = collapsed;
+        writeStored(localStorage, this._storageKey, JSON.stringify(map));
+      }
     };
   });
 
@@ -303,27 +473,77 @@ document.addEventListener('alpine:init', function() {
   Alpine.data('selectMenu', function(cfg) {
     cfg = cfg || {};
     var uid = ++selectMenuSeq;
+    var scope = null;
+    var legacyOptions = cfg.options;
+    var legacyValue = cfg.value;
+    var legacyOnChange = cfg.onChange;
+    var legacyDisabled = cfg.disabled;
+    var legacyPlaceholder = cfg.placeholder || '';
     return {
-      value: '',
+      _optionsPath: '',
+      _modelPath: '',
+      _changePath: '',
+      _changeTargetPath: '',
+      _disabledPath: '',
+      _placeholder: '',
+      _value: '',
+      _legacyEffect: null,
       open: false,
       highlight: -1,
       init: function() {
-        var self = this;
-        this.value = this.readValue();
-        if (typeof cfg.value === 'function') {
-          Alpine.effect(function() { self.value = self.readValue(); });
+        var ds = (this.$el && this.$el.dataset) || {};
+        scope = outerData(this.$el) || this;
+        this._optionsPath = ds.options || '';
+        this._modelPath = ds.model || '';
+        this._changePath = ds.change || '';
+        this._changeTargetPath = ds.changeTarget || '';
+        this._disabledPath = ds.disabled || '';
+        this._placeholder = ds.placeholder || legacyPlaceholder;
+        if (!this._modelPath) {
+          var self = this;
+          var readLegacy = function() {
+            var v = typeof legacyValue === 'function' ? legacyValue.call(self) : legacyValue;
+            return v == null ? '' : String(v);
+          };
+          this._value = readLegacy();
+          if (typeof legacyValue === 'function') {
+            this._legacyEffect = Alpine.effect(function() { self._value = readLegacy(); });
+          }
         }
       },
-      readValue: function() {
-        var v = typeof cfg.value === 'function' ? cfg.value() : cfg.value;
-        return v == null ? '' : String(v);
+      destroy: function() {
+        if (this._legacyEffect) { Alpine.release(this._legacyEffect); this._legacyEffect = null; }
+      },
+      get value() {
+        if (this._modelPath) {
+          var v = readPath(scope || this, this._modelPath);
+          return v == null ? '' : String(v);
+        }
+        return this._value == null ? '' : String(this._value);
+      },
+      set value(v) {
+        var s = v == null ? '' : String(v);
+        if (this._modelPath) { writePath(scope || this, this._modelPath, s); return; }
+        this._value = s;
       },
       get options() {
-        var o = typeof cfg.options === 'function' ? cfg.options() : cfg.options;
+        var outer = scope || this;
+        if (this._optionsPath) {
+          var src = readPath(outer, this._optionsPath);
+          if (typeof src === 'function') src = src.call(outer);
+          return src || [];
+        }
+        var o = typeof legacyOptions === 'function' ? legacyOptions.call(this) : legacyOptions;
         return o || [];
       },
       get disabled() {
-        return !!(typeof cfg.disabled === 'function' ? cfg.disabled() : cfg.disabled);
+        var outer = scope || this;
+        if (this._disabledPath) {
+          var d = readPath(outer, this._disabledPath);
+          if (typeof d === 'function') d = d.call(outer);
+          return !!d;
+        }
+        return !!(typeof legacyDisabled === 'function' ? legacyDisabled.call(this) : legacyDisabled);
       },
       get selected() {
         var opts = this.options;
@@ -334,8 +554,9 @@ document.addEventListener('alpine:init', function() {
       },
       get label() {
         var s = this.selected;
-        return s ? s.label : (cfg.placeholder || '');
+        return s ? s.label : this._placeholder;
       },
+      optionKey: function(o, i) { return o && o.value != null ? String(o.value) : String(i); },
       optionId: function(i) { return 'sm-opt-' + uid + '-' + i; },
       listId: 'sm-list-' + uid,
       openMenu: function() {
@@ -364,8 +585,17 @@ document.addEventListener('alpine:init', function() {
       setValue: function(v) {
         if (v === this.value) return;
         this.value = v;
-        if (cfg.onChange) cfg.onChange(v);
-        this.$dispatch('change', { value: v });
+        var outer = scope || this;
+        if (this._changePath) {
+          var fn = readPath(outer, this._changePath);
+          if (typeof fn === 'function') {
+            if (this._changeTargetPath) fn.call(outer, readPath(outer, this._changeTargetPath), v);
+            else fn.call(outer, v);
+          }
+        } else if (typeof legacyOnChange === 'function') {
+          legacyOnChange.call(this, v);
+        }
+        if (typeof this.$dispatch === 'function') this.$dispatch('change', { value: v });
       },
       move: function(delta) {
         var n = this.options.length;
@@ -404,6 +634,103 @@ document.addEventListener('alpine:init', function() {
         } else if (k.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
           this.typeAhead(k.toLowerCase());
         }
+      }
+    };
+  });
+
+  Alpine.data('pager', function(cfg) {
+    cfg = cfg || {};
+    var scope = null;
+    return {
+      _paginationPath: '',
+      _pageMethod: '',
+      init: function() {
+        var ds = (this.$el && this.$el.dataset) || {};
+        scope = outerData(this.$el) || this;
+        this._paginationPath = ds.pagination || '';
+        this._pageMethod = ds.pageMethod || '';
+      },
+      get pagination() {
+        var p = this._paginationPath ? readPath(scope || this, this._paginationPath) : null;
+        return p || {};
+      },
+      get page() { return Number(this.pagination.page) || 1; },
+      get totalPages() { return Number(this.pagination.total_pages) || 0; },
+      get hasPrev() { return !!this.pagination.has_prev; },
+      get hasNext() { return !!this.pagination.has_next; },
+      get prevPage() { return Number(this.pagination.prev_page) || 1; },
+      get nextPage() { return Number(this.pagination.next_page) || 1; },
+      get pages() {
+        if (typeof pagerPages !== 'function') return [];
+        return pagerPages(this.page, this.totalPages);
+      },
+      go: function(page) {
+        if (!this._pageMethod) return;
+        var outer = scope || this;
+        var fn = readPath(outer, this._pageMethod);
+        if (typeof fn === 'function') fn.call(outer, page);
+      }
+    };
+  });
+
+  Alpine.data('reviewButtons', function(cfg) {
+    cfg = cfg || {};
+    var scope = null;
+    return {
+      mode: '',
+      init: function() {
+        var ds = (this.$el && this.$el.dataset) || {};
+        scope = outerData(this.$el) || this;
+        this.mode = ds.mode || cfg.mode || '';
+      },
+      isBusy: function() {
+        var outer = scope || this;
+        return this.mode === 'detail' && !!readPath(outer, 'aiReviewBusy');
+      },
+      approve: function() {
+        var outer = scope || this;
+        var item = readPath(outer, 's') || {};
+        if (this.mode === 'detail') return outer.reviewSuggestion(item.suggestion_id, 'approve');
+        return outer.submitReview([item.suggestion_id], 'approve');
+      },
+      reject: function() {
+        var outer = scope || this;
+        var item = readPath(outer, 's') || {};
+        if (this.mode === 'detail') return outer.reviewSuggestion(item.suggestion_id, 'reject');
+        return outer.submitReview([item.suggestion_id], 'reject');
+      },
+      edit: function() {
+        var outer = scope || this;
+        var item = readPath(outer, 's') || {};
+        if (this.mode === 'detail') return outer.editPendingSuggestion(item);
+        return outer.editSuggestion(item);
+      }
+    };
+  });
+
+  Alpine.data('sugDiffCell', function(cfg) {
+    cfg = cfg || {};
+    return {
+      finalField: '',
+      modelField: '',
+      init: function() {
+        var ds = (this.$el && this.$el.dataset) || {};
+        this.finalField = ds.finalField || cfg.finalField || '';
+        this.modelField = ds.modelField || cfg.modelField || '';
+      },
+      get item() { return this.s || {}; },
+      get finalValue() { return this.item[this.finalField]; },
+      get hasFinal() { return !!this.finalValue; },
+      get differs() { return this.finalValue !== this.item[this.modelField]; },
+      get modelTitle() { return '模型建议: ' + (this.item[this.modelField] || ''); },
+      get modelHint() {
+        var raw = this.item[this.modelField];
+        var text = raw || '(空)';
+        var clipFn = typeof this.clip === 'function' ? this.clip : function(s, n) {
+          var str = s === undefined || s === null ? '' : String(s);
+          return str.length > n ? str.slice(0, n) + '…' : str;
+        };
+        return '（原 ' + clipFn.call(this, text, 20) + '）';
       }
     };
   });

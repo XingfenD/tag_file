@@ -3,8 +3,8 @@
 {{$id := or .Id "home-scan"}}
 {{$key := or .Key "tagfile_home_scan_collapsed"}}
 <div class="card config-group" id="{{$id}}"{{if not .Embedded}} data-section{{end}}
-     x-data="configGroup({ id: '{{$id}}', key: '{{$key}}', startCollapsed: {{if .Expanded}}false{{else}}true{{end}} })"{{with .Show}} x-show="{{.}}" x-cloak{{end}}{{if not .Embedded}}
-     @expand-section.window="if ($event.detail === '{{$id}}') expand()"{{end}}>
+     x-data="configGroup" data-config-id="{{$id}}" data-config-key="{{$key}}" data-start-collapsed="{{if .Expanded}}false{{else}}true{{end}}"{{with .Show}} data-show-path="{{.}}" x-show="shown" x-cloak{{end}}{{if not .Embedded}}
+     @expand-section.window="onExpandSection($event)"{{end}}>
     {{template "collapseHead" (dict "Title" "扫描与导入" "BodyID" (printf "%s-body" $id))}}
     <div class="config-group-body" id="{{$id}}-body" x-cloak
          :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">

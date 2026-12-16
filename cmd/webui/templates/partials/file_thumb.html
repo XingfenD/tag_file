@@ -1,6 +1,7 @@
 {{define "fileThumb"}}
-{{/* 避免在 :href / :src 属性里插值 Go 表达式，否则 html/template 会按 URL 上下文百分号转义 JS 运算符。 */}}
-<span class="file-thumb{{with .Class}} {{.}}{{end}}" x-data="fileThumb({ id: () => ({{.Id}}), source: () => ({{.Source}}) })">
+{{/* 路径经 data-* 传给组件解析，模板不拼接 Go 参数到 JS 表达式。 */}}
+<span class="file-thumb{{with .Class}} {{.}}{{end}}" x-data="fileThumb"
+      {{with .IdPath}}data-id-path="{{.}}"{{end}}{{with .SourcePath}} data-source-path="{{.}}"{{end}}{{with .SourceFallback}} data-source-fallback="{{.}}"{{end}}>
     <svg class="icon" aria-hidden="true"><use :href="iconHref"/></svg>
     <template x-if="showImg">
         <img class="file-thumb-img" loading="lazy" decoding="async" width="22" height="22" alt=""

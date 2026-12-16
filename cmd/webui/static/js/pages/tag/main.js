@@ -142,6 +142,11 @@ document.addEventListener('alpine:init', function() {
         );
       },
 
+      onAddCategoryChange: function() {
+        this.addParent = '';
+        this.addParentReset++;
+      },
+
       updateSideCounts: function(tree) {
         var counts = {};
         var total = 0;
