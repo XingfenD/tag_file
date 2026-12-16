@@ -9,7 +9,7 @@ import (
 
 // The tag list is addressed by category_id on the wire; resolving it to a name
 // and back to an id inside the service is two lookups for one key.
-func TestAddTagStillRejectsDuplicateRoot(t *testing.T) {
+func TestAddTagRejectsDuplicateRoot(t *testing.T) {
 	r, db := newTestEngine(t)
 	seedFixture(t, db, "a.txt")
 

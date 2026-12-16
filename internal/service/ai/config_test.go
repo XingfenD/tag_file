@@ -167,9 +167,6 @@ func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 	}
 }
 
-// 旧格式小数 wire（如 "0.5"）在定点数读侧不是整数，必须当成解析
-// 失败，回落默认值 1.0——绝不 panic、也绝不读出 0.5 或 5.0；"0" 非正数同样
-// 回落（0 会让抽帧失去意义）。
 func TestAISettings_LegacyDecimalWireFallsBackToDefault(t *testing.T) {
 	setupTestDB(t)
 
@@ -236,7 +233,7 @@ func TestSettings_RefineDefaults(t *testing.T) {
 	got := newAISvc(t).Settings()
 
 	if got.Vision.Provider != ai.ProviderOllama {
-		t.Fatalf("Provider = %q, want default ollama (识图组不受新增枚举影响)", got.Vision.Provider)
+		t.Fatalf("Provider = %q, want default ollama", got.Vision.Provider)
 	}
 	if got.Refine.Provider != ai.RefineOff {
 		t.Fatalf("RefineProvider = %q, want default off", got.Refine.Provider)

@@ -645,7 +645,7 @@ func TestDeleteEndpoints_MissingParams(t *testing.T) {
 	}
 }
 
-func TestUpdateTagValue_PutStillWorks(t *testing.T) {
+func TestUpdateTagValue_PutSucceeds(t *testing.T) {
 	r, db := newTestEngine(t)
 	f := seedFixture(t, db, "a.txt")
 	var assoc model.TagGroupTag

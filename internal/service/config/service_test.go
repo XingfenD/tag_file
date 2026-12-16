@@ -328,7 +328,7 @@ func TestSchemaView_MasksSecretsAndReportsRequired(t *testing.T) {
 	}
 }
 
-func TestFindReturnsNilForMissingKeyAndGetStillReportsIt(t *testing.T) {
+func TestFindReturnsNilForMissingKeyAndGetReportsIt(t *testing.T) {
 	svc, _ := newTestService(t)
 
 	cfg, err := svc.Find("no_such_key")

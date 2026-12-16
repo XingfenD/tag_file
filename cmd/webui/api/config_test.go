@@ -16,7 +16,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// listOf 从 respond 信封里取出一个 JSON 数组字段（缺省返回 nil）。
 func listOf(m map[string]any, key string) []any {
 	if m == nil {
 		return nil
@@ -25,7 +24,6 @@ func listOf(m map[string]any, key string) []any {
 	return l
 }
 
-// mapOf 把一个 any 断言成 map[string]any（失败返回 nil）。
 func mapOf(v any) map[string]any {
 	m, _ := v.(map[string]any)
 	return m
@@ -51,7 +49,6 @@ func findInputBox(boxes []any, key string) (map[string]any, bool) {
 	return nil, false
 }
 
-// findRule 在规则列表里按 kind 找一条指令。
 func findRule(rules []any, kind string) (map[string]any, bool) {
 	for _, r := range rules {
 		m := mapOf(r)
@@ -62,7 +59,6 @@ func findRule(rules []any, kind string) (map[string]any, bool) {
 	return nil, false
 }
 
-// failureMap 把 failures 列表压成 key→msg。
 func failureMap(out map[string]any) map[string]string {
 	fails := listOf(out, "failures")
 	res := make(map[string]string, len(fails))
@@ -75,7 +71,6 @@ func failureMap(out map[string]any) map[string]string {
 	return res
 }
 
-// dbConfigValue 直接读库，返回 (value, found)。
 func dbConfigValue(t *testing.T, db *gorm.DB, key string) (string, bool) {
 	t.Helper()
 	var cfg model.Config

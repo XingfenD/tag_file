@@ -106,7 +106,7 @@ func TestSearchByQuery_UnknownTagNotHas_ReturnsAllFiles(t *testing.T) {
 }
 
 // An unknown tag inside a group must not take its sibling conditions with it.
-func TestSearchByQuery_UnknownTagInGroup_StillConstrainsSiblings(t *testing.T) {
+func TestSearchByQuery_UnknownTagInGroupConstrainsSiblings(t *testing.T) {
 	svc := setupSearchDB(t)
 
 	got, err := svc.SearchByQuery(search.SearchQuery{
@@ -177,7 +177,7 @@ func TestSearchByQuery_EmptyExtList_IsAnError(t *testing.T) {
 }
 
 // Guards the happy paths the rejections above must not break.
-func TestSearchByQuery_KnownConditions_StillFilter(t *testing.T) {
+func TestSearchByQuery_KnownConditionsFilter(t *testing.T) {
 	svc := setupSearchDB(t)
 
 	got, err := svc.SearchByQuery(search.SearchQuery{

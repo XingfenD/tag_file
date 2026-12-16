@@ -20,7 +20,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Pagination holds pagination metadata for list endpoints.
 type Pagination struct {
 	Page       int   `json:"page"`
 	Total      int64 `json:"total"`
@@ -184,10 +183,6 @@ func respondStatus(c *gin.Context, msg string, ok bool, status int, extra ...map
 	}
 	c.JSON(status, resp)
 }
-
-// Batch ids arrive comma-separated in GET query, as repeated form keys in POST bodies.
-// parseIDs drops malformed entries; a caller whose result is shorter than its
-// input met a bad value and can refuse the batch by comparing lengths.
 
 // parseIDs parses raw id strings, capping the result at max.
 func parseIDs(raws []string, max int) []uint {

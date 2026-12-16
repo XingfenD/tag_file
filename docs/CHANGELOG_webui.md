@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.63] - 2026-12-16
+
+### Changed / 变更
+
+- Removed historical wording from WebUI test names and deleted stale or duplicated comments.
+- 移除 WebUI 测试名中的历史措辞，并删除过期或重复的注释。
+
 ## [6.16.62] - 2026-12-16
 
 ### Changed / 变更

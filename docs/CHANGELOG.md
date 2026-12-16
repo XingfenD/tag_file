@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [1.7.23] - 2026-12-16
+
+### Changed / 变更
+
+- Removed historical wording from comments and test names, and deleted stale explanatory comments.
+- 移除注释与测试名中的历史措辞，并删除过期的说明注释。
+
 ## [1.7.22] - 2026-12-16
 
 ### Changed / 变更

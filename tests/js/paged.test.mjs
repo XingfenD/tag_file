@@ -131,7 +131,7 @@ test('stamp guard treats a pagination-only move as a change', async () => {
   assert.equal(self.pagination.page, 2);
 });
 
-test('specs without stampKey keep assigning unconditionally (backward compatible)', async () => {
+test('specs without stampKey keep assigning unconditionally', async () => {
   const s = loadCore(['utils.js', 'paged.js'], {
     API: { get: async () => ({ ok: true, items: ['x'], pagination: { page: 1 } }), onError: () => {} },
   });
