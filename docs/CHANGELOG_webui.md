@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.65] - 2026-12-16
+
+### Fixed / 修复
+
+- Rendered the indeterminate checkbox state with an accent background and horizontal bar.
+- 补全复选框半选态样式，显示强调底色与横条标记。
+
 ## [6.16.64] - 2026-12-16
 
 ### Changed / 变更

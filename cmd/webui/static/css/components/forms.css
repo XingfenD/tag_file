@@ -141,9 +141,6 @@
     outline: var(--focus-ring); outline-offset: var(--focus-ring-offset);
   }
 
-  /* ── Checkbox 全局单源 ──
-     底座选择器已排除 checkbox：这里自绘 16px 方形，勾选态用 mask 勾，
-     缩放过渡挂在 ::after 上，随 :checked 触发。 */
   input[type="checkbox"] {
     appearance: none; -webkit-appearance: none;
     position: relative;
@@ -171,6 +168,17 @@
     border-color: var(--accent);
   }
   input[type="checkbox"]:checked::after { transform: scale(1); }
+  input[type="checkbox"]:indeterminate {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  input[type="checkbox"]:indeterminate::after {
+    inset: 7px 3px;
+    background: var(--on-accent);
+    -webkit-mask: none;
+    mask: none;
+    transform: scale(1);
+  }
   input[type="checkbox"]:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px var(--accent-glow);
