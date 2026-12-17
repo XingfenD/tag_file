@@ -364,6 +364,84 @@ test('modal save ignores repeated Enter calls while saving', async () => {
   assert.equal(modal.active, false);
 });
 
+async function mountDialogs() {
+  const API = {
+    get: async (req) => (req === '/api/stats' || req === '/api/meta'
+      ? { ok: true, stats: {}, meta: {} }
+      : { ok: false }),
+  };
+  return mountPage([], {
+    core: ['utils.js', 'stores.js', 'routes.js', 'nav.js'],
+    xData: '{}',
+    beforeScripts: (sandbox) => {
+      sandbox.Element.prototype.getClientRects = function () { return [{}]; };
+    },
+    stubs: { API, subscribeEvents: () => () => {} },
+    build: (doc) => {
+      const wrap = doc.createElement('div');
+      const trigger = doc.createElement('button');
+      trigger.id = 'trigger';
+      const palette = doc.createElement('div');
+      palette.id = 'cmd-palette';
+      palette.setAttribute('x-data', "dialogFocus({ open: () => $store.palette.open, target: '#cmd-palette-input' })");
+      palette.innerHTML = '<input id="cmd-palette-input">';
+      const confirm = doc.createElement('div');
+      confirm.id = 'confirm-modal';
+      confirm.setAttribute('x-data', "dialogFocus({ open: () => $store.confirm.active, target: () => $store.confirm.variant === 'primary' ? '#confirm-ok' : '#confirm-cancel' })");
+      confirm.innerHTML = '<button id="confirm-cancel">c</button><button id="confirm-ok">o</button>';
+      const form = doc.createElement('div');
+      form.id = 'form-modal';
+      form.setAttribute('x-data', "dialogFocus({ open: () => $store.modal.active, target: 'input:not([readonly])' })");
+      form.innerHTML = '<input id="readonly-input" readonly><input id="editable-input"><button>s</button>';
+      wrap.append(trigger, palette, confirm, form);
+      return wrap;
+    },
+  });
+}
+
+test('dialogFocus focuses targets, restores stacked focus, and drops stale open tasks', async () => {
+  const { doc, sandbox, settle } = await mountDialogs();
+  await settle();
+  const trigger = doc.getElementById('trigger');
+  trigger.focus();
+  const palette = sandbox.Alpine.store('palette');
+  const confirm = sandbox.Alpine.store('confirm');
+  const modal = sandbox.Alpine.store('modal');
+
+  palette.show();
+  await settle();
+  assert.equal(doc.activeElement, doc.getElementById('cmd-palette-input'));
+
+  confirm.show('x');
+  await settle();
+  assert.equal(doc.activeElement, doc.getElementById('confirm-cancel'));
+  confirm.cancel();
+  await settle();
+  assert.equal(doc.activeElement, doc.getElementById('cmd-palette-input'));
+  palette.close();
+  await settle();
+  assert.equal(doc.activeElement, trigger);
+
+  confirm.show('x', null, null, '', { variant: 'primary' });
+  await settle();
+  assert.equal(doc.activeElement, doc.getElementById('confirm-ok'));
+  confirm.cancel();
+  await settle();
+
+  modal.show({ title: 'm', fields: [] });
+  await settle();
+  assert.equal(doc.activeElement, doc.getElementById('editable-input'));
+  modal.close();
+  await settle();
+  assert.equal(doc.activeElement, trigger);
+
+  palette.show();
+  await Promise.resolve();
+  palette.close();
+  await settle();
+  assert.equal(doc.activeElement, trigger);
+});
+
 test('inline edit ignores enter/save while a save is pending and applies the result once', async () => {
   const gate = deferred();
   const { root, data, sandbox, requests, settle } = await mountDetailGuard({

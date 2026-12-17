@@ -6,6 +6,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Move dialog focus handling for the command palette, confirm dialog, and form modal into a shared `dialogFocus` component, leaving stores responsible for state and callbacks.
+- 将命令面板、确认弹窗与表单弹窗的焦点管理移入共享的 `dialogFocus` 组件，Store 只保留状态与回调。
+
 - Replace cross-component DOM lookups with page `$refs`, an explicit directory tree connect interface with ordered navigation paths, and `aria-controls` sidebar resizers.
 - 页面内元素改用 `$refs`，目录树通过显式 connect 接口提供能力并在内部记录有序导航路径，侧栏缩放器改用 `aria-controls` 关联目标。
 

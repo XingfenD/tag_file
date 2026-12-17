@@ -43,12 +43,8 @@ document.addEventListener('alpine:init', function() {
       this.query = '';
       this.highlight = 0;
       this.open = true;
-      Alpine.nextTick(function() {
-        modalFocusEnter(document.getElementById('cmd-palette'), document.getElementById('cmd-palette-input'));
-      });
     },
     close: function() {
-      modalFocusLeave(document.getElementById('cmd-palette'));
       this.open = false;
     },
     onInput: function() { this.highlight = 0; },

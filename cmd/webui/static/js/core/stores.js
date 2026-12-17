@@ -1,8 +1,6 @@
 /* Alpine.js Shared Stores (Toast / Confirm / Form Modal).
    Loaded before Alpine so alpine:init registers all stores first. */
 
-var modalFocusEnter, modalFocusLeave;
-
 (function() {
 
 var TOAST_ICON_NAMES = {
@@ -29,16 +27,16 @@ function modalFocusables(root) {
   return out;
 }
 
-modalFocusEnter = function(root, target) {
+function modalFocusEnter(root, target) {
   if (!root) return;
   var items = modalFocusables(root);
   var to = target || items[0] || null;
   MODAL_FOCUS_STACK.push({ root: root, restore: document.activeElement || null });
   if (to && to.focus) to.focus();
-};
+}
 
 /* 非栈顶的关闭只出栈：上层遮罩还开着时把焦点抢回背后页面会打断它。 */
-modalFocusLeave = function(root) {
+function modalFocusLeave(root) {
   var idx = -1;
   for (var i = MODAL_FOCUS_STACK.length - 1; i >= 0; i--) {
     if (MODAL_FOCUS_STACK[i].root === root) { idx = i; break; }
@@ -48,7 +46,7 @@ modalFocusLeave = function(root) {
   if (idx !== MODAL_FOCUS_STACK.length) return;
   var el = session.restore;
   if (el && el.focus && (!el.getClientRects || el.getClientRects().length)) el.focus();
-};
+}
 
 /* Tab 只在栈顶对话框内循环：越过首末元素绕回，焦点已在对话框外就拉回。 */
 function modalFocusTrap(e) {
@@ -163,12 +161,6 @@ document.addEventListener('alpine:init', function() {
       this.onOk = onOk || null;
       this.onCancel = onCancel || null;
       this.active = true;
-      var self = this;
-      Alpine.nextTick(function() {
-        /* 破坏性确认默认落在取消按钮：Enter 不该一键删除；primary 变体落在动作按钮。 */
-        modalFocusEnter(document.getElementById('confirm-modal'),
-          document.getElementById(self.variant === 'primary' ? 'confirm-ok' : 'confirm-cancel'));
-      });
     },
     get segments() {
       var i = this.name ? this.msg.indexOf(this.name) : -1;
@@ -180,14 +172,12 @@ document.addEventListener('alpine:init', function() {
       return out;
     },
     ok: function() {
-      modalFocusLeave(document.getElementById('confirm-modal'));
       this.active = false;
       var f = this.onOk;
       this.onOk = null;
       if (f) f();
     },
     cancel: function() {
-      modalFocusLeave(document.getElementById('confirm-modal'));
       this.active = false;
       var f = this.onCancel;
       this.onCancel = null;
@@ -219,13 +209,8 @@ document.addEventListener('alpine:init', function() {
       this.onSave = opts.onSave || null;
       this.loading = false;
       this.active = true;
-      var root = document.getElementById('form-modal');
-      Alpine.nextTick(function() {
-        modalFocusEnter(root, root && root.querySelector('input:not([readonly])'));
-      });
     },
     close: function() {
-      modalFocusLeave(document.getElementById('form-modal'));
       this.active = false;
       this.fields = [];
       this.onSave = null;
@@ -257,6 +242,45 @@ document.addEventListener('alpine:init', function() {
         }
       });
     }
+  });
+
+  /* 弹窗根节点上的焦点管理：跟随 store 开关进入焦点栈、按配置聚焦目标并在关闭时恢复。 */
+  Alpine.data('dialogFocus', function(cfg) {
+    cfg = cfg || {};
+    var root = null;
+    var opened = false;
+    var ticket = 0;
+    function sync() {
+      var next = !!(cfg.open ? cfg.open() : false);
+      if (next === opened) return;
+      opened = next;
+      var mine = ++ticket;
+      if (!next) {
+        modalFocusLeave(root);
+        return;
+      }
+      Alpine.nextTick(function() {
+        if (mine !== ticket) return;
+        var spec = cfg.target;
+        var target = typeof spec === 'function' ? spec() : spec;
+        if (typeof target === 'string') target = root.querySelector(target);
+        modalFocusEnter(root, target || null);
+      });
+    }
+    return {
+      init: function() {
+        root = this.$el;
+        this._focusEffect = Alpine.effect(sync);
+      },
+      destroy: function() {
+        ticket++;
+        if (this._focusEffect) {
+          Alpine.release(this._focusEffect);
+          this._focusEffect = null;
+        }
+        modalFocusLeave(root);
+      }
+    };
   });
 });
 
