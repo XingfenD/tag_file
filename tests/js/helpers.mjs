@@ -157,6 +157,48 @@ function queryMatches(root, selector, firstOnly) {
   return firstOnly ? null : results;
 }
 
+/* Alpine 用 instanceof Element 判定节点，window.Element 必须是这个基类。 */
+class Element {}
+
+class FakeEvent {
+  constructor(type, init = {}) {
+    this.type = type;
+    this.detail = init.detail;
+    this.bubbles = !!init.bubbles;
+    this.cancelable = !!init.cancelable;
+    this.defaultPrevented = false;
+    this.cancelBubble = false;
+    this.target = null;
+  }
+  preventDefault() { this.defaultPrevented = true; }
+  stopPropagation() { this.cancelBubble = true; }
+}
+
+const LISTENERS = new WeakMap();
+
+function listen(node, type, fn) {
+  let byType = LISTENERS.get(node);
+  if (!byType) { byType = new Map(); LISTENERS.set(node, byType); }
+  let list = byType.get(type);
+  if (!list) { list = []; byType.set(type, list); }
+  list.push(fn);
+}
+
+/* 沿 parentNode 冒泡；测试可以直接传 { type } 这样的裸对象。 */
+function fire(node, ev) {
+  if (!ev.target) ev.target = node;
+  if (typeof ev.preventDefault !== 'function') ev.preventDefault = () => { ev.defaultPrevented = true; };
+  if (typeof ev.stopPropagation !== 'function') ev.stopPropagation = () => { ev.cancelBubble = true; };
+  let cur = node;
+  while (cur) {
+    const fns = ((LISTENERS.get(cur) || new Map()).get(ev.type)) || [];
+    for (const fn of fns.slice()) fn.call(cur, ev);
+    if (ev.cancelBubble) break;
+    cur = cur.parentNode || null;
+  }
+  return !ev.defaultPrevented;
+}
+
 class FakeText {
   constructor(text) {
     this.nodeType = 3;
@@ -187,8 +229,9 @@ class FakeFragment {
   }
 }
 
-class FakeElement {
+class FakeElement extends Element {
   constructor(tag, namespaceURI = null) {
+    super();
     this.nodeType = 1;
     this.tagName = String(tag).toUpperCase();
     this.namespaceURI = namespaceURI;
@@ -200,6 +243,8 @@ class FakeElement {
     const self = this;
     this.classList = {
       contains: (c) => self._classes.has(c),
+      add: (...cs) => { cs.forEach((c) => self._classes.add(c)); self._syncClassAttr(); },
+      remove: (...cs) => { cs.forEach((c) => self._classes.delete(c)); self._syncClassAttr(); },
       toggle: (c, force) => {
         const on = force === undefined ? !self._classes.has(c) : !!force;
         if (on) self._classes.add(c); else self._classes.delete(c);
@@ -221,7 +266,28 @@ class FakeElement {
     else delete this._attrs.class;
   }
   get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
+  /* 响应式库按 toStringTag 判断是否代理对象，真实 DOM 节点不会被代理；假节点保持同一
+     契约，否则经由 data 代理读到的元素会多套一层代理，事件注册与节点身份比较都会错位。 */
+  get [Symbol.toStringTag]() { return 'HTMLElement'; }
   get firstElementChild() { return this.children[0] || null; }
+  get parentElement() {
+    return this.parentNode && this.parentNode.nodeType === 1 ? this.parentNode : null;
+  }
+  get nextElementSibling() {
+    const siblings = this.parentNode ? this.parentNode.childNodes : [];
+    for (let i = siblings.indexOf(this) + 1; i < siblings.length; i++) {
+      if (siblings[i].nodeType === 1) return siblings[i];
+    }
+    return null;
+  }
+  get isConnected() {
+    let top = this;
+    while (top.parentNode) top = top.parentNode;
+    return top._documentRoot === true;
+  }
+  get attributes() {
+    return Object.entries(this._attrs).map(([name, value]) => ({ name, value }));
+  }
   set className(v) {
     this._classes = new Set(String(v || '').split(/\s+/).filter(Boolean));
     this._syncClassAttr();
@@ -297,7 +363,8 @@ class FakeElement {
   remove() {
     if (this.parentNode) this.parentNode.removeChild(this);
   }
-  addEventListener() {}
+  addEventListener(type, fn) { listen(this, type, fn); }
+  dispatchEvent(ev) { return fire(this, ev); }
   matches(sel) {
     return sel.split(',').some((s) => matchSimpleSelector(this, s));
   }
@@ -313,14 +380,93 @@ class FakeElement {
   querySelectorAll(sel) { return queryMatches(this, sel, false); }
 }
 
-export function createFakeDocument() {
+function createFakeDocument() {
   const body = new FakeElement('body');
+  body._documentRoot = true;
   const doc = {
     body,
     createElement: (tag) => new FakeElement(tag),
     createElementNS: (ns, tag) => new FakeElement(tag, ns),
     createTextNode: (text) => new FakeText(text),
     createDocumentFragment: () => new FakeFragment(),
+    addEventListener: (type, fn) => listen(doc, type, fn),
+    dispatchEvent: (ev) => fire(doc, ev),
+    querySelector: (sel) => body.querySelector(sel),
+    querySelectorAll: (sel) => body.querySelectorAll(sel),
   };
   return doc;
+}
+
+const VENDOR_ALPINE = path.resolve(STATIC_JS, '../vendor/alpinejs.min.js');
+
+/* 模板只允许 x-data/x-ref：其余指令都需要更完整的 DOM 能力，漏配时静默失败更难查。 */
+function assertSupportedTemplate(root) {
+  const walk = (el) => {
+    for (const name of Object.keys(el._attrs)) {
+      const directive = name.startsWith('x-') || name.startsWith('@') || name.startsWith(':');
+      if (directive && name !== 'x-data' && name !== 'x-ref') {
+        throw new Error(`test template uses unsupported directive ${name}`);
+      }
+    }
+    el.children.forEach(walk);
+  };
+  walk(root);
+}
+
+/* 用仓库自带的 vendor Alpine 真实挂载：脚本先注册 alpine:init，build(doc, sandbox) 搭出
+   模板根节点，再跑 Alpine 让它自己 start()。data 是响应式代理，节点身份比较必须走
+   root.querySelector 或 Alpine.raw()。settle() 用宿主定时器排空微任务与 nextTick。 */
+export async function mountPage(relPaths, { core = [], xData, build, stubs = {}, globals = {} } = {}) {
+  const paths = Array.isArray(relPaths) ? relPaths : [relPaths];
+  const doc = createFakeDocument();
+  const warnings = [];
+  const sandbox = {
+    showToast: () => {},
+    showConfirm: (msg, onOk) => { if (onOk) onOk(); },
+    console: { ...console, warn: (...args) => { warnings.push(args.join(' ')); } },
+    URLSearchParams,
+    setTimeout,
+    clearTimeout,
+    queueMicrotask,
+    requestAnimationFrame: (fn) => fn(),
+    CustomEvent: FakeEvent,
+    MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
+    localStorage: mapStore(),
+    sessionStorage: mapStore(),
+    ...stubs,
+    ...globals,
+    document: doc,
+  };
+  sandbox.window = sandbox;
+  sandbox.Element = Element;
+  sandbox.ShadowRoot = class ShadowRoot {};
+  vm.createContext(sandbox);
+
+  for (const f of core) {
+    vm.runInContext(readFileSync(path.join(STATIC_JS, 'core', f), 'utf8'), sandbox, { filename: f });
+  }
+  for (const relPath of paths) {
+    vm.runInContext(readFileSync(path.join(STATIC_JS, relPath), 'utf8'), sandbox, { filename: relPath });
+  }
+
+  const root = build(doc, sandbox);
+  assertSupportedTemplate(root);
+  root.setAttribute('x-data', xData);
+  doc.body.appendChild(root);
+
+  vm.runInContext(readFileSync(VENDOR_ALPINE, 'utf8'), sandbox, { filename: 'alpinejs.min.js' });
+  const Alpine = sandbox.Alpine;
+  const settle = async (rounds = 3) => {
+    for (let i = 0; i < rounds; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await Alpine.nextTick();
+    }
+  };
+  await settle();
+
+  const warning = warnings.find((w) => w.includes('Alpine Warning'));
+  if (warning) throw new Error(warning);
+  const data = root._x_dataStack && root._x_dataStack[0];
+  if (!data) throw new Error(`x-data="${xData}" did not mount`);
+  return { root, data, doc, sandbox, settle };
 }

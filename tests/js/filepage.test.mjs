@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFakeDocument, loadCore, mountAlpine } from './helpers.mjs';
+import { loadCore, mountPage } from './helpers.mjs';
 
 function createScanState(API, afterChange) {
   const sandbox = loadCore(['utils.js'], {
@@ -61,41 +61,23 @@ test('onFilePicked mirrors the picked filename and clears on cancel', () => {
   assert.equal(state.importPath, '');
 });
 
-test('directoryTree reports empty and error state to onLoaded after rendering', async () => {
-  const states = [];
-  const { obj } = mountAlpine('core/tree.js', 'directoryTree', {
+function buildFileTreeTemplate(doc, sandbox) {
+  sandbox.setMediaExts(['jpg'], []);
+  const root = doc.createElement('div');
+  const treeRoot = doc.createElement('div');
+  treeRoot.className = 'tree-root';
+  treeRoot.setAttribute('x-ref', 'treeRoot');
+  root.appendChild(treeRoot);
+  return root;
+}
+
+function mountFileTree({ cfg = {}, apiGet } = {}) {
+  return mountPage('core/tree.js', {
     core: ['utils.js'],
-    args: [{ onLoaded: (state) => states.push(state) }],
-    props: { $el: { querySelector: () => null }, $nextTick: (fn) => fn() },
+    xData: 'directoryTree(__cfg)',
+    build: buildFileTreeTemplate,
+    globals: { __cfg: cfg },
     stubs: {
-      API: {
-        get: async () => ({ ok: false, msg: '加载失败' }),
-        mediaExtsReady: Promise.resolve(),
-      },
-    },
-  });
-
-  await obj.load();
-  obj.renderTree();
-
-  assert.equal(states.length, 1);
-  assert.equal(states[0].isEmpty, true);
-  assert.equal(states[0].error, '加载失败');
-});
-
-function mountTree(cfg = {}, { apiGet } = {}) {
-  const doc = createFakeDocument();
-  const host = doc.createElement('div');
-  const treeRoot = doc.createElement('ul');
-  host.appendChild(treeRoot);
-  doc.body.appendChild(host);
-  return mountAlpine('core/tree.js', 'directoryTree', {
-    core: ['utils.js'],
-    args: [cfg],
-    props: { $el: host, $refs: { treeRoot }, $nextTick: (fn) => fn() },
-    stubs: {
-      document: doc,
-      window: { innerWidth: 1200 },
       API: {
         get: apiGet || (async () => ({ ok: true, tree: [] })),
         mediaExtsReady: Promise.resolve(),
@@ -104,6 +86,19 @@ function mountTree(cfg = {}, { apiGet } = {}) {
   });
 }
 
+test('directoryTree reports empty and error state to onLoaded after rendering', async () => {
+  const states = [];
+  await mountFileTree({
+    cfg: { onLoaded: (state) => states.push(state) },
+    apiGet: async () => ({ ok: false, msg: 'boom' }),
+  });
+
+  assert.equal(states.length, 1);
+  assert.equal(states[0].isEmpty, true);
+  assert.equal(states[0].error, 'boom');
+});
+
+/* refreshFileRow 是详情页跨页调用的行级契约，文件页自身没有触发它的 DOM 入口。 */
 test('refreshFileRow skips unchanged payloads and updates only indicator plus ancestor totals on change', async () => {
   const tree = [
     {
@@ -113,45 +108,41 @@ test('refreshFileRow skips unchanged payloads and updates only indicator plus an
       ],
     },
   ];
-  const { obj, sandbox } = mountTree({}, {
-    apiGet: async () => ({ ok: true, tree }),
-  });
-  sandbox.setMediaExts(['jpg'], []);
-  await obj.load();
-  obj.renderTree();
+  const { root, data } = await mountFileTree({ apiGet: async () => ({ ok: true, tree }) });
 
-  const rowBefore = obj.$refs.treeRoot.querySelector('[data-file-path="dir/a.jpg"]');
+  const rowBefore = root.querySelector('[data-file-path="dir/a.jpg"]');
   const imgBefore = rowBefore.querySelector('img');
   const indBefore = rowBefore.querySelector('[role="img"]');
-  const summaryBefore = obj.$refs.treeRoot.querySelector('[data-tree-path="dir"]').querySelector('summary');
+  const summaryBefore = root.querySelector('[data-tree-path="dir"]').querySelector('summary');
   assert.ok(imgBefore);
   assert.ok(indBefore);
   assert.ok(summaryBefore.textContent.includes('0/1'));
 
-  obj.refreshFileRow({ path: 'dir/a.jpg', tag_cnt: 1, tag_done: false, ai_status: '' });
+  data.refreshFileRow({ path: 'dir/a.jpg', tag_cnt: 1, tag_done: false, ai_status: '' });
   assert.equal(rowBefore.querySelector('[role="img"]'), indBefore, 'unchanged payload leaves indicator untouched');
 
-  obj.refreshFileRow({ path: 'dir/a.jpg', tag_cnt: 3, tag_done: true, ai_status: 'pending' });
-  const rowAfter = obj.$refs.treeRoot.querySelector('[data-file-path="dir/a.jpg"]');
+  data.refreshFileRow({ path: 'dir/a.jpg', tag_cnt: 3, tag_done: true, ai_status: 'pending' });
+  const rowAfter = root.querySelector('[data-file-path="dir/a.jpg"]');
   assert.equal(rowAfter, rowBefore, 'file row itself is never replaced');
   assert.equal(rowAfter.querySelector('img'), imgBefore, 'thumbnail img instance is preserved');
   assert.notEqual(rowAfter.querySelector('[role="img"]'), indBefore, 'indicator element updates in place');
-  const summaryAfter = obj.$refs.treeRoot.querySelector('[data-tree-path="dir"]').querySelector('summary');
+  const summaryAfter = root.querySelector('[data-tree-path="dir"]').querySelector('summary');
   assert.ok(summaryAfter.textContent.includes('1/1'), 'ancestor directory ratio reflects updated done_count');
 });
 
 test('directoryTree with lazyUnindexed:false skips /api/files/expand when directories are open', async () => {
   const expandCalls = [];
-  const { obj } = mountTree({ lazyUnindexed: false }, {
+  const { root } = await mountFileTree({
+    cfg: { lazyUnindexed: false },
     apiGet: async (url) => {
       if (url.startsWith('/api/files/expand')) expandCalls.push(url);
       return { ok: true, tree: [{ name: 'sub', path: 'sub', is_dir: true, children: [] }] };
     },
   });
-  await obj.load();
-  obj.renderTree();
-  const dirEl = obj.$refs.treeRoot.querySelector('[data-tree-path="sub"]');
+
+  const dirEl = root.querySelector('[data-tree-path="sub"]');
   dirEl.open = true;
-  obj.afterRender();
+  dirEl.dispatchEvent({ type: 'toggle' });
+
   assert.deepEqual(expandCalls, []);
 });
