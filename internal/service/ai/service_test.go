@@ -177,12 +177,9 @@ func TestDeleteTask_Unknown(t *testing.T) {
 }
 
 func TestDeleteTask_RefusesLiveRunningTask(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
-	svc := newAISvc(t)
-	defer svc.StopWorker()
+	svc := env.svc
 	svc.Extractor = fakeExtractor{}
 	hold := make(chan struct{})
 	release := sync.OnceFunc(func() { close(hold) })
@@ -242,9 +239,6 @@ func TestFilterSimilarFrames_WrapsDecodeFailure(t *testing.T) {
 	}
 }
 
-// One file per row of the derivation table, plus the no-task case: the map is
-// what the file tree, the detail panel and the queue page read, so the labels
-// and the absences are both part of the contract.
 func TestFileStatuses_AllTransitions(t *testing.T) {
 	setupTestDB(t)
 
@@ -299,9 +293,6 @@ func TestFileStatuses_AllTransitions(t *testing.T) {
 	}
 }
 
-// The reduction keeps the task with the largest task id, and only that row's
-// Status decides the label. A non-empty error column is not a failure signal:
-// the pipeline's successful truncation also leaves text there.
 func TestFileStatuses_LatestTaskWins(t *testing.T) {
 	setupTestDB(t)
 

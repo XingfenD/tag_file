@@ -6,6 +6,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Changed / 变更
 
+- Replaced repeated AI worker test setup calls with an explicit per-test environment fixture.
+- AI worker 测试改用显式单测环境 fixture，替代重复的初始化调用。
+
 - Replaced production budget constants in the AI suggestion clamp test with independent expected values.
 - AI 建议截断测试改用独立的期望值，不再引用生产预算常量。
 

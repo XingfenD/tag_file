@@ -16,9 +16,11 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/pkg/imghash/imgtest"
 	"github.com/XingfenD/tag_file/pkg/videoframe"
+	"gorm.io/gorm"
 )
 
 // The two seams of ports.go, faked: everything below drives the real pipeline
@@ -77,15 +79,35 @@ const suggestionsJSON = `{"tags":[{"category":"主体","tag":"猫","value":"橘�
 // review-facing noise at all.
 const matchedJSON = `{"tags":[{"category":"主体","tag":"猫","value":"橘色"}]}`
 
-// workerFixture gives each test its own scan root, fresh database, and configured model
-// name. The chdir is what makes the pipeline testable: File.FilePath is relative to the
+// workerEnv is the per-test environment for the worker pipeline: isolated scan root
+// and database, configured model, seeded tag library, captured logs, and a fresh service.
+// The chdir is what makes the pipeline testable: File.FilePath is relative to the
 // cwd, so the media the worker reads lives in a directory Go cleans up afterwards.
-func workerFixture(t *testing.T) {
+type workerEnv struct {
+	db     *gorm.DB
+	config *configSvc.Service
+	svc    *ai.Service
+	logs   *lineBuffer
+	tag    *model.Tag
+}
+
+func newWorkerEnv(t *testing.T) *workerEnv {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	setupTestDB(t)
-	if err := newConfigSvc(t).Set(ai.KeyOllamaModel, "qwen2.5vl:7b"); err != nil {
+	config := newConfigSvc(t)
+	if err := config.Set(ai.KeyOllamaModel, "qwen2.5vl:7b"); err != nil {
 		t.Fatalf("seed ollama_model: %v", err)
+	}
+	logs := captureLogs(t)
+	tag := seedTagLibrary(t)
+	svc := newWorkerSvc(t)
+	return &workerEnv{
+		db:     dbOf(t),
+		config: config,
+		svc:    svc,
+		logs:   logs,
+		tag:    tag,
 	}
 }
 
@@ -218,14 +240,14 @@ type callWindow struct {
 }
 
 func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
-	workerFixture(t)
-	logs := captureLogs(t)
-	matched := seedTagLibrary(t)
+	env := newWorkerEnv(t)
+	logs := env.logs
+	matched := env.tag
 
 	frameRed := imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111))
 	frameBlue := imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000))
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	// Three frames, two of them byte-identical: the task's frame count is what the
 	// dedupe filter kept, so it proves both Extract and FilterSimilarFrames ran.
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{frameRed, frameRed, frameBlue}}
@@ -298,11 +320,10 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 }
 
 func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
-	workerFixture(t)
-	logs := captureLogs(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
+	logs := env.logs
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	// StopWorker before any StartWorker is a no-op, and must stay one: there is no
 	// live run to stop, and the real shutdown below has to stop and wait for the pair
 	// started later, or the test binary hangs.
@@ -377,10 +398,9 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 }
 
 func TestWorker_RestartMarksRunningFailedAndResumesQueued(t *testing.T) {
-	workerFixture(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	svc.Extractor = fakeExtractor{}
 	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
@@ -411,12 +431,11 @@ func TestWorker_RestartMarksRunningFailedAndResumesQueued(t *testing.T) {
 }
 
 func TestWorker_SequentialNotConcurrent(t *testing.T) {
-	workerFixture(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
 	const dwell = 20 * time.Millisecond
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	svc.Extractor = fakeExtractor{}
 	// The fourth call (index 3) is the one the shutdown phase parks inside
 	// Recognize, so the first three run at their normal length.
@@ -506,10 +525,9 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 }
 
 func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
-	workerFixture(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	svc.Extractor = fakeExtractor{}
 
 	frame := imgtest.EncodeFrame(t, imgtest.TintGreen, imgtest.BandBrightness(0b0011_0011))
@@ -583,10 +601,9 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 // belong to one start→stop cycle, so the second StopWorker closes a channel its own
 // StartWorker created. A second stop nobody closes would hang, hence the watchdog wait.
 func TestWorker_StartStopStart(t *testing.T) {
-	workerFixture(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	svc.Extractor = fakeExtractor{}
 	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
@@ -639,11 +656,9 @@ func TestWorker_StartStopStart(t *testing.T) {
 // frame gets exactly one Recognize carrying exactly one image, FrameCount counts every fed
 // frame, and identical answers fold into one review row through mergeRawTags.
 func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	movie := threeFrameVideo(t, svc)
 	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
@@ -691,11 +706,9 @@ func TestWorker_BadFrameIsolated(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			workerFixture(t)
-			captureLogs(t)
-			seedTagLibrary(t)
+			env := newWorkerEnv(t)
 
-			svc := newWorkerSvc(t)
+			svc := env.svc
 			movie := threeFrameVideo(t, svc)
 			client := tc.script()
 			svc.Client = client
@@ -724,11 +737,9 @@ func TestWorker_BadFrameIsolated(t *testing.T) {
 // nothing to persist, so the task fails with the pinned summary that wraps (not flattens)
 // the first reason.
 func TestWorker_AllFramesFail(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	movie := threeFrameVideo(t, svc)
 	svc.Client = &scriptedClient{fallbackErr: errors.New("模型不可达")}
 
@@ -752,11 +763,9 @@ func TestWorker_AllFramesFail(t *testing.T) {
 // folds: merge first, cap second. Two frames of 40 distinct tags merge to 80, so the cap
 // keeps 50 — impossible if the cap were applied per frame.
 func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	// Not threeFrameVideo: this test pins two frames of 40 tags each, so the frame
 	// count must not be fixed at three by the helper.
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
@@ -783,14 +792,12 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 // library or the file's own tags — every proposal waits in the review queue until a human
 // approves it. Without this check, stray writes at suggestion time stay invisible.
 func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
 	before := tagNames(t)
 	categoriesBefore := categoryNames(t)
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	svc.Extractor = fakeExtractor{}
 	// suggestionsJSON names 主体/猫 (in the library) and 材质/皮革 (invented): the two
 	// ways a stray write could appear — reusing a real tag, or creating a new one.
@@ -880,11 +887,9 @@ func equalNames(a, b []string) bool {
 // process down — this feature runs inside the WebUI. The row lands on the same terminal
 // failure an ordinary error produces, and the next queued file is still recognised.
 func TestWorker_PanicFailsTaskAndKeepsWorkerAlive(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	svc.Extractor = fakeExtractor{}
 	svc.Client = &scriptedClient{fallback: matchedJSON, panics: map[int]bool{1: true}}
 
@@ -915,9 +920,7 @@ func TestWorker_PanicFailsTaskAndKeepsWorkerAlive(t *testing.T) {
 // A "running" row nobody in this process is executing — a previous process's, or one
 // whose failure write failed — is never claimed again, so RetryTask is its only recovery.
 func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
 	stalled := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	queuedFile := registerMedia(t, "b.jpg", imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)))
@@ -927,7 +930,7 @@ func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
 
 	// No StartWorker: nothing owns the running row, which is exactly the state a
 	// restart sweep did not reach (a long-lived process, or a failed failure write).
-	svc := newAISvc(t)
+	svc := env.svc
 	if err := svc.RetryTask(stuck.TaskID); err != nil {
 		t.Fatalf("重试中断的 running 任务: %v", err)
 	}
@@ -958,11 +961,9 @@ func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
 // The guard that makes recovery safe: a row the worker is inside right now keeps its
 // suggestions and its single model run, so RetryTask refuses it.
 func TestRetryTask_RefusesLiveRunningTask(t *testing.T) {
-	workerFixture(t)
-	captureLogs(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	svc.Extractor = fakeExtractor{}
 	hold := make(chan struct{})
 	release := sync.OnceFunc(func() { close(hold) })
@@ -1003,9 +1004,6 @@ func TestRetryTask_RefusesLiveRunningTask(t *testing.T) {
 	}
 }
 
-// closedLocalPort reserves a loopback TCP port and closes the listener again,
-// handing back a 127.0.0.1 address with provably nothing behind it: dialing it
-// fails immediately with "connection refused", no external network involved.
 func closedLocalPort(t *testing.T) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -1026,28 +1024,23 @@ func derefAny(id *uint) any {
 	return *id
 }
 
-// TestWorker_EmptyModelConfigFailsPerProvider checks each provider in turn: the missing
-// model name is the current endpoint's (the fixture's ollama_model cannot cover openai or
-// anthropic) and must stop the task before any client — hence the fake seam — is built.
 func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 	for _, provider := range []string{ai.ProviderOllama, ai.ProviderOpenAI, ai.ProviderAnthropic} {
 		t.Run(provider, func(t *testing.T) {
-			workerFixture(t)
-			captureLogs(t)
-			seedTagLibrary(t)
-			if err := newConfigSvc(t).Set(ai.KeyProvider, provider); err != nil {
+			env := newWorkerEnv(t)
+			if err := env.config.Set(ai.KeyProvider, provider); err != nil {
 				t.Fatalf("set ai_provider: %v", err)
 			}
 			if provider == ai.ProviderOllama {
 				// The fixture seeded the vision model name, so it must be cleared
 				// explicitly — what the config page can do.
-				if err := newConfigSvc(t).Set(ai.KeyOllamaModel, ""); err != nil {
+				if err := env.config.Set(ai.KeyOllamaModel, ""); err != nil {
 					t.Fatalf("clear ollama_model: %v", err)
 				}
 			}
 			// The other providers default to an empty (unconfigured) model name already.
 
-			svc := newWorkerSvc(t)
+			svc := env.svc
 			svc.Extractor = fakeExtractor{}
 			client := &scriptedClient{fallback: matchedJSON}
 			svc.Client = client
@@ -1070,16 +1063,12 @@ func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 	}
 }
 
-// TestWorker_ProviderDispatchFollowsConfig pins dispatch and per-task rebuild in one run:
-// every leg edits config while no worker runs, retries the same file, and the failure names
-// the port the config now selects (garbage ai_provider falls back to the ollama URL).
 func TestWorker_ProviderDispatchFollowsConfig(t *testing.T) {
-	workerFixture(t)
-	seedTagLibrary(t)
+	env := newWorkerEnv(t)
 
-	svc := newWorkerSvc(t)
+	svc := env.svc
 	svc.Extractor = fakeExtractor{}
-	config := newConfigSvc(t)
+	config := env.config
 	set := func(key, value string) {
 		t.Helper()
 		if err := config.Set(key, value); err != nil {
