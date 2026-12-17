@@ -1,4 +1,5 @@
-{{define "styles"}}<link rel="stylesheet" href="/static/css/pages/workbench.css">{{end}}
+{{define "styles"}}<link rel="stylesheet" href="/static/css/pages/workbench.css"><link rel="stylesheet" href="/static/vendor/photoswipe.css">{{end}}
+{{define "scripts"}}<script src="/static/js/core/lightbox.js"></script>{{end}}
 {{define "content"}}
 <div class="detail-layout split-layout workbench-layout" x-data="fileDetailPage()" @keydown.window="onKeydown($event)">
     <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title"><a :href="backHref">{{template "icon" (dict "Name" "arrow-left")}} <span x-text="backLabel"></span></a></h2></div>

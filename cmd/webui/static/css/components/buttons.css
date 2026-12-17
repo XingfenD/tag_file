@@ -31,7 +31,7 @@
   }
 
   /* 玻璃态：底色/边框/模糊来自 .glass；--soft 档不抬阴影 */
-  .btn-default { color: var(--ink-light); }
+  .btn-default, .btn--soft { color: var(--ink-light); }
   .btn-default:hover, .btn--soft:hover {
     background: var(--glass-bg-strong); border-color: var(--glass-border-hover); color: var(--ink);
   }
@@ -46,7 +46,6 @@
   }
 
   .btn--soft, .btn--soft-approve, .btn--soft-danger { box-shadow: none; }
-  .btn--soft { color: var(--ink-light); }
   .btn--soft-approve { color: var(--accent-dim); }
   .btn--soft-approve:hover {
     background: var(--accent-bg);

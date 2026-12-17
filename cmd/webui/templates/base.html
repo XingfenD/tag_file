@@ -27,7 +27,6 @@
     <link rel="stylesheet" href="/static/css/components/skeleton.css">
     <link rel="stylesheet" href="/static/css/core/animations.css">
     {{block "styles" .}}{{end}}
-    <link rel="stylesheet" href="/static/vendor/photoswipe.css">
     <script src="/static/js/core/theme.js"></script>
     <script src="/static/js/core/sidebar-boot.js"></script>
     <script defer src="/static/vendor/alpinejs.min.js"></script>
@@ -160,14 +159,13 @@
     <script src="/static/js/core/paged.js"></script>
     <script src="/static/js/core/ai.js"></script>
     <script src="/static/js/core/events.js"></script>
-    <script src="/static/js/core/lightbox.js"></script>
     <script src="/static/js/core/stores.js"></script>
     <script src="/static/js/core/routes.js"></script>
     <script src="/static/js/core/nav.js"></script>
-    <script src="/static/js/core/scrollspy.js"></script>
     <script src="/static/js/core/components.js"></script>
     <script src="/static/js/core/tree.js"></script>
     <script src="/static/js/core/sidebar.js"></script>
+    {{block "scripts" .}}{{end}}
 </body>
 </html>
 {{end}}

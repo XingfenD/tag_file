@@ -6,6 +6,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Load PhotoSwipe CSS/lightbox script and scrollspy only on the pages that use them, and consolidate duplicated form and button selectors.
+- 仅在使用页面加载 PhotoSwipe CSS、lightbox 脚本与 scrollspy，并合并 forms/buttons 中重复的选择器。
+
 - Move sidebar boot, drawer handling, and theme toggle binding out of `base.html` into core scripts, and use shared focus-ring tokens in cards and layout.
 - 将侧栏首屏恢复、抽屉交互与主题切换绑定从 `base.html` 移入核心脚本，并让卡片与布局复用统一焦点环 token。
 
