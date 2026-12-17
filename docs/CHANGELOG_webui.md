@@ -6,6 +6,12 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Route AI task retry and refine through `/api/ai/tasks/:id/...` and send the search request as a JSON body instead of a JSON string inside a form field.
+- AI 任务重试与重新整理改用 `/api/ai/tasks/:id/...` 路径参数，搜索请求改为 JSON 请求体而非塞进表单字段的 JSON 字符串。
+
+- Save config groups from the parsed form map instead of merging multipart fields separately.
+- 配置分组保存直接读取解析后的表单 map，不再单独合并 multipart 字段。
+
 - Reuse tag tree nodes by ID across drag moves, edits, and refreshes, and update only affected rows.
 - 标签树在拖拽、编辑和刷新时按 ID 复用节点，仅更新受影响的行。
 

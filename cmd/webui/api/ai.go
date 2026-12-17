@@ -178,7 +178,7 @@ func (rt *Router) HandleListAITasks(c *gin.Context) {
 }
 
 func (rt *Router) HandleRetryAITask(c *gin.Context) {
-	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
+	taskID, ok := parseUintParam(c, "id", "无效的任务ID")
 	if !ok {
 		return
 	}
@@ -190,7 +190,7 @@ func (rt *Router) HandleRetryAITask(c *gin.Context) {
 }
 
 func (rt *Router) HandleRefineAITask(c *gin.Context) {
-	taskID, ok := parseUintForm(c, "task_id", "无效的任务ID")
+	taskID, ok := parseUintParam(c, "id", "无效的任务ID")
 	if !ok {
 		return
 	}

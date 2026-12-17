@@ -190,8 +190,8 @@ test('retry and refine are guarded per task', async () => {
   const calls = [];
   const obj = loadReviewPage({
     API: {
-      post: async (url, body) => {
-        calls.push({ url, id: body.task_id });
+      post: async (url) => {
+        calls.push(url);
         return gate.promise;
       },
     },
@@ -202,7 +202,7 @@ test('retry and refine are guarded per task', async () => {
   const dup = obj.retryTask(5);
   const overlap = obj.refineTask(5);
   const other = obj.retryTask(6);
-  assert.deepEqual(calls.map((c) => c.id), [5, 6]);
+  assert.deepEqual(calls, ['/api/ai/tasks/5/retry', '/api/ai/tasks/6/retry']);
   assert.equal(obj.taskBusy[5], true);
   assert.equal(obj.taskBusy[6], true);
 

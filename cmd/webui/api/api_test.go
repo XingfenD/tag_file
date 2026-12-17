@@ -49,11 +49,23 @@ func doRequest(t *testing.T, r *gin.Engine, method, target, body string) (int, m
 		req = httptest.NewRequest(method, target, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
+	return serveRequest(t, r, req)
+}
+
+func doJSONRequest(t *testing.T, r *gin.Engine, method, target, body string) (int, map[string]any) {
+	t.Helper()
+	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	return serveRequest(t, r, req)
+}
+
+func serveRequest(t *testing.T, r *gin.Engine, req *http.Request) (int, map[string]any) {
+	t.Helper()
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	var out map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
-		t.Fatalf("decode %s %s: %v (body=%s)", method, target, err, w.Body.String())
+		t.Fatalf("decode %s %s: %v (body=%s)", req.Method, req.URL.Path, err, w.Body.String())
 	}
 	return w.Code, out
 }
@@ -185,8 +197,8 @@ func TestHandleSearchReturnsTagDone(t *testing.T) {
 		FilePath: "a.jpg", FileName: "a.jpg", FileSize: 1, FileType: "image/jpeg", TagDone: true,
 	})
 
-	query := `{"logic":"and","conditions":[{"type":"filename","op":"contains","value":"a"}]}`
-	code, out := doRequest(t, r, "POST", "/api/search", "query="+url.QueryEscape(query))
+	body := `{"query":{"logic":"and","conditions":[{"type":"filename","op":"contains","value":"a"}]}}`
+	code, out := doJSONRequest(t, r, "POST", "/api/search", body)
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}
@@ -207,8 +219,8 @@ func TestHandleSearchTagsCarryOnlyPaths(t *testing.T) {
 	r, db := newTestEngine(t)
 	seedFixture(t, db, "a.jpg")
 
-	query := `{"logic":"and","conditions":[{"type":"filename","op":"contains","value":"a"}]}`
-	code, out := doRequest(t, r, "POST", "/api/search", "query="+url.QueryEscape(query))
+	body := `{"query":{"logic":"and","conditions":[{"type":"filename","op":"contains","value":"a"}]}}`
+	code, out := doJSONRequest(t, r, "POST", "/api/search", body)
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("got %d %v, want 200 ok=true", code, out)
 	}

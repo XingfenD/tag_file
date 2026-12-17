@@ -242,7 +242,7 @@ document.addEventListener('alpine:init', function() {
       retryTask: async function(taskID) {
         var self = this;
         await withBusy(this.taskBusy, String(taskID), async function() {
-          var d = await API.post('/api/ai/tasks/retry', { task_id: taskID });
+          var d = await API.post('/api/ai/tasks/' + taskID + '/retry', {});
           if (reportResult(d, '任务已重新加入队列', '重试失败')) self.refresh();
         });
       },
@@ -250,7 +250,7 @@ document.addEventListener('alpine:init', function() {
       refineTask: async function(taskID) {
         var self = this;
         await withBusy(this.taskBusy, String(taskID), async function() {
-          var d = await API.post('/api/ai/tasks/refine', { task_id: taskID });
+          var d = await API.post('/api/ai/tasks/' + taskID + '/refine', {});
           if (reportResult(d, '任务已加入重新整理队列', '重新整理失败')) self.refresh();
         });
       },

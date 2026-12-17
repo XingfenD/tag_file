@@ -16,20 +16,13 @@ func (rt *Router) HandleSetConfigGroup(c *gin.Context) {
 		return
 	}
 
+	// c.PostForm parses the body; net/http copies multipart fields into Request.PostForm.
 	values := make(map[string]string, len(c.Request.PostForm))
-	collect := func(form map[string][]string) {
-		for key, vals := range form {
-			if key == "group" || len(vals) == 0 {
-				continue
-			}
-			values[key] = vals[0]
+	for key, vals := range c.Request.PostForm {
+		if key == "group" || len(vals) == 0 {
+			continue
 		}
-	}
-	// Multipart values live only in MultipartForm.Value (PostForm stays empty);
-	// c.PostForm("group") already triggered the parse, so collect both sources.
-	collect(c.Request.PostForm)
-	if c.Request.MultipartForm != nil {
-		collect(c.Request.MultipartForm.Value)
+		values[key] = vals[0]
 	}
 
 	if err := rt.ConfigSvc.SetGroup(group, values); err != nil {

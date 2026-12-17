@@ -122,8 +122,8 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 	{
 		ai.POST("/tasks", rt.HandleEnqueueAITasks)
 		ai.GET("/tasks", rt.HandleListAITasks)
-		ai.POST("/tasks/retry", rt.HandleRetryAITask)
-		ai.POST("/tasks/refine", rt.HandleRefineAITask)
+		ai.POST("/tasks/:id/retry", rt.HandleRetryAITask)
+		ai.POST("/tasks/:id/refine", rt.HandleRefineAITask)
 		ai.GET("/tasks/:id/raw", rt.HandleAITaskRaw)
 		ai.DELETE("/tasks/:id", rt.HandleDeleteAITask)
 		ai.GET("/suggestions", rt.HandleListAISuggestions)
@@ -276,25 +276,12 @@ func parsePage(c *gin.Context) int {
 	return parsePageValue(c.Query("page"))
 }
 
-func parsePageForm(c *gin.Context) int {
-	return parsePageValue(c.PostForm("page"))
-}
-
 func parsePageValue(raw string) int {
 	page, _ := strconv.Atoi(raw)
 	if page < 1 {
 		return 1
 	}
 	return page
-}
-
-// parseBoundedInt clamps a raw int param into [lo,hi], falling back to def.
-func parseBoundedInt(raw string, def, lo, hi int) int {
-	n, err := strconv.Atoi(raw)
-	if err != nil || n < lo || n > hi {
-		return def
-	}
-	return n
 }
 
 // loadPaged reads one page and, when clamping moved the requested page, reads

@@ -21,7 +21,7 @@ var API = {
     /* loadAllTags 的传输失败哨兵，与「空标签表」区分开。 */
     NET: [],
 
-    /* ── 动词：POST/PUT 走 x-www-form-urlencoded，DELETE 无 body、参数在 URL ── */
+    /* ── 动词：POST/PUT 走 x-www-form-urlencoded；嵌套载荷用 postJSON；DELETE 无 body、参数在 URL ── */
     async get(url) {
         var r;
         try { r = await fetch(url); } catch (e) { return API._netEnvelope(e); }
@@ -35,6 +35,11 @@ var API = {
     async put(url, data) {
         var r;
         try { r = await fetch(url, {method:'PUT', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: new URLSearchParams(data)}); } catch (e) { return API._netEnvelope(e); }
+        return API._json(r);
+    },
+    async postJSON(url, data) {
+        var r;
+        try { r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)}); } catch (e) { return API._netEnvelope(e); }
         return API._json(r);
     },
     async del(url) {

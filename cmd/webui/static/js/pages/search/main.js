@@ -76,7 +76,7 @@ document.addEventListener('alpine:init', function() {
   Alpine.data('searchPage', function() {
     var searchLoader = createListLoader({
       fetch: function(self) {
-        return API.post('/api/search', { query: JSON.stringify(self._lastQuery), page: self.page, page_size: 20 });
+        return API.postJSON('/api/search', { query: self._lastQuery, page: self.page, page_size: 20 });
       },
       itemsKey: 'results',
       dataKey: 'results',
