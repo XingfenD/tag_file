@@ -6,6 +6,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Changed / 变更
 
+- Replaced production budget constants in the AI suggestion clamp test with independent expected values.
+- AI 建议截断测试改用独立的期望值，不再引用生产预算常量。
+
 - Removed the unused suggestion list builder and tag delete-by-IDs wrapper, and updated tests to use the production suggestion query methods.
 - 移除未使用的建议列表 Builder 与标签批量 ID 删除包装，测试改用生产建议查询方法。
 
