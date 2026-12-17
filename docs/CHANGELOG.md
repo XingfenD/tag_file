@@ -2,7 +2,7 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
-## [Unreleased]
+## [1.7.26] - 2026-12-17
 
 ### Changed / 变更
 
