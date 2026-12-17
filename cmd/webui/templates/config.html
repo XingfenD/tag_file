@@ -16,7 +16,7 @@
     <div class="config-filter">
         <input type="search" x-model="filter" placeholder="筛选配置项（名称、键或说明）" aria-label="筛选配置项">
     </div>
-    <aside class="panel dir-sidebar" x-data="sectionNav()">
+    <aside id="config-sidebar" class="panel dir-sidebar" x-data="sectionNav()">
         <div class="dir-section-title">配置目录</div>
         {{template "skeleton" (dict "Variant" "rows" "Count" 5 "Compact" true "Show" "!schemaLoaded && !schemaLoadError")}}
         <nav class="section-nav-list" x-show="schemaLoaded">
@@ -33,7 +33,7 @@
     </aside>
 </div>
 <div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
-     title="拖动调节配置目录宽度，双击恢复默认"></div>
+     aria-controls="config-sidebar" title="拖动调节配置目录宽度，双击恢复默认"></div>
 
 <div class="config-content split-main">
     {{template "skeleton" (dict "Variant" "cards" "Count" 3 "Class" "skel-cards--stack" "Glass" true "Show" "!schemaLoaded && !schemaLoadError")}}

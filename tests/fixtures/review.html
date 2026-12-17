@@ -44,7 +44,7 @@
                            autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ai-enqueue-dir-list"
                            :aria-expanded="dirOpen ? 'true' : 'false'"
                            @focus="openDir" @input="openDir" @keydown="onDirKeydown" @blur="closeDir">
-                    <div class="dropdown dir-dropdown glass glass--pop" id="ai-enqueue-dir-list" role="listbox" :class="{active: dirOpen}">
+                    <div class="dropdown dir-dropdown glass glass--pop" id="ai-enqueue-dir-list" role="listbox" :class="{active: dirOpen}" @dropdown-close="closeDir(); $event.preventDefault()">
                         <div class="skel skel-rows skel-compact skel-dropdown" role="status" aria-busy="true" aria-label="加载中" x-show="dirLoading">
     <div class="skel-row">
         <span class="skel-bar skel-lead"></span>

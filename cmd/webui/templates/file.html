@@ -26,6 +26,7 @@
         </div>
     </div>
     <div id="file-tree" x-data="directoryTree({
+             connect: (api) => connectTree(api),
              picks: true,
              scrollKey: 'tagfile_tree_scroll',
              sort: () => ({field: sortField, order: sortOrder}),

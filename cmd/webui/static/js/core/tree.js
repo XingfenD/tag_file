@@ -41,6 +41,7 @@ document.addEventListener('alpine:init', function() {
   Alpine.data('directoryTree', function(cfg) {
     cfg = cfg || {};
     var lazyNodes = {};
+    var orderedPaths = [];
     var scrollRestored = false;
     var loadSeq = createSeq();
 
@@ -66,6 +67,14 @@ document.addEventListener('alpine:init', function() {
 
       init: function() {
         var self = this;
+        if (cfg.connect) {
+          this._disconnect = cfg.connect({
+            reload: function(opts) { return self.load(opts); },
+            reveal: function(path) { self.reveal(path); },
+            refreshFileRow: function(fields) { self.refreshFileRow(fields); },
+            adjacent: function(path, delta) { return self.adjacent(path, delta); }
+          });
+        }
         var container = treeRoot(this);
         if (container) this.bindContainerEvents(container);
         if (typeof Alpine !== 'undefined' && Alpine.effect) {
@@ -132,6 +141,7 @@ document.addEventListener('alpine:init', function() {
         var nodes = Alpine.raw(this.nodes);
         var filter = cfg.filter ? cfg.filter() : 'all';
         var allowLazy = cfg.lazyUnindexed !== false;
+        orderedPaths = [];
 
         function buildNode(n, depth) {
           if (!n.is_dir) {
@@ -141,7 +151,9 @@ document.addEventListener('alpine:init', function() {
               else if (n.ai_status === 'running') ai.running = 1;
               else if (n.ai_status === 'failed') ai.failed = 1;
             }
-            return { el: treeNodeMatches(n, filter) ? self.buildFileRowEl(n) : null, ai: ai };
+            var matches = treeNodeMatches(n, filter);
+            if (matches && n.indexed && n.path) orderedPaths.push(n.path);
+            return { el: matches ? self.buildFileRowEl(n) : null, ai: ai };
           }
           var totalAi = { pending: 0, running: 0, failed: 0 };
           var childEls = [];
@@ -497,9 +509,13 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
+      adjacent: function(path, delta) {
+        return adjacentPath(orderedPaths, path, delta);
+      },
+
       // 按属性遍历定位，避免文件名中的引号/反斜杠破坏 CSS 选择器。
       reveal: function(path) {
-        if (!path) return;
+        if (!path || this.loading) return;
         var container = treeRoot(this);
         if (!container) return;
         var segs = path.split('/');
@@ -591,6 +607,10 @@ document.addEventListener('alpine:init', function() {
       },
 
       destroy: function() {
+        if (this._disconnect) {
+          this._disconnect();
+          this._disconnect = null;
+        }
         if (this._renderEffect && typeof Alpine !== 'undefined' && Alpine.release) {
           Alpine.release(this._renderEffect);
           this._renderEffect = null;

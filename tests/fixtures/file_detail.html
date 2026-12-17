@@ -3,7 +3,7 @@
     <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title"><a :href="backHref">
 <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg>
  <span x-text="backLabel"></span></a></h2></div>
-    <aside class="panel dir-sidebar scroll">
+    <aside id="detail-sidebar" class="panel dir-sidebar scroll">
         <div class="dir-header">
             
 <div class="sort-controls" id="sort-controls"
@@ -24,7 +24,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"
@@ -42,6 +42,7 @@
         </div>
         <div class="dir-section">
             <div id="wb-dir-tree" x-data="directoryTree({
+                     connect: (api) => connectTree(api),
                      sort: () => ({field: sortField, order: sortOrder}),
                      getCurrent: () => filePath,
                      lazyUnindexed: false,
@@ -106,7 +107,7 @@
         </div>
     </aside>
     <div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
-         title="拖动调节目录栏宽度，双击恢复默认"></div>
+         aria-controls="detail-sidebar" title="拖动调节目录栏宽度，双击恢复默认"></div>
 
     <main class="detail-main">
         <div class="skel skel-stage wb split-main" role="status" aria-busy="true" aria-label="加载中" x-show="loading &amp;&amp; !detail">
@@ -262,7 +263,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"
@@ -398,11 +399,11 @@
 <div class="form-group pos-rel" x-data="tagSearch"
      data-tags="allTags" data-reset-model="addTagReset" data-pick-method="onTagPicked" data-placeholder="搜索标签...">
     
-    <input id="add-tag-input" required class="w-full" x-model="value"
+    <input id="add-tag-input" name="tag" required class="w-full" x-model="value"
            :placeholder="placeholderText" autocomplete="off"
            :class="{'tag-selected': selectedId}"
            @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
-    <div id="tag-dropdown" class="dropdown glass glass--pop" :class="{active: open}">
+    <div id="tag-dropdown" class="dropdown glass glass--pop" :class="{active: open}" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(t, i) in filtered" :key="tagKey(t)">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"
                  @mouseover="highlight = i" @mousedown.prevent="select(t)">
@@ -430,7 +431,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"

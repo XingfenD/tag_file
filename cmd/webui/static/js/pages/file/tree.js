@@ -3,6 +3,7 @@
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('fileTreePage', function() {
+    var tree = null;
     var picks = createSelection('selectedPaths');
     return Object.assign({
       /* 批量识别：勾选的是已索引媒体文件的相对路径（与 File.FilePath 同形） */
@@ -22,13 +23,16 @@ document.addEventListener('alpine:init', function() {
         picks.toggle.call(this, path, checked);
       },
 
-      /* 组件重取全树前清空勾选（load 是组件方法，清勾选是本页职责）。
-         x-ref 注册在最近的 x-data 作用域上——嵌套作用域的 ref 页面拿不到，
-         组件实例一律经 DOM 查询 + Alpine.$data 获取。 */
+      connectTree: function(api) {
+        tree = api;
+        return function() {
+          if (tree === api) tree = null;
+        };
+      },
+
       reloadTree: function() {
         this.selectedPaths = [];
-        var el = this.$el.querySelector('#file-tree');
-        if (el) return Alpine.$data(el).load();
+        if (tree) return tree.reload();
       },
 
       onTreeLoaded: function(state) {

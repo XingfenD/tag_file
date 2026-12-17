@@ -31,7 +31,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"
@@ -60,6 +60,7 @@
         </div>
     </div>
     <div id="file-tree" x-data="directoryTree({
+             connect: (api) => connectTree(api),
              picks: true,
              scrollKey: 'tagfile_tree_scroll',
              sort: () => ({field: sortField, order: sortOrder}),

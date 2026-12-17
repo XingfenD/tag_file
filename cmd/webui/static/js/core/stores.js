@@ -267,21 +267,16 @@ window.Modal = {
   show: function(opts) { Alpine.store('modal').show(opts); }
 };
 
-/* 全站唯一的下拉关闭入口：组件不在 window 上挂监听，模板子树反复替换
-   也不会累积监听器。只遍历仍挂在 DOM 里的 .dropdown.active，返回是否
-   至少关掉了一个，供 Esc 分层判断。 */
+/* 向活跃下拉派发局部事件；处理器关闭后 preventDefault 认领，供 Esc 分层判断。 */
 function closeActiveDropdowns() {
   if (typeof document === 'undefined' || !document.querySelectorAll) return false;
   var lists = document.querySelectorAll('.dropdown.active');
   var closed = false;
   for (var i = 0; i < lists.length; i++) {
-    var host = lists[i].closest ? lists[i].closest('[x-data]') : null;
-    if (!host || typeof Alpine === 'undefined' || !Alpine.$data) continue;
-    var data = Alpine.$data(host);
-    if (data && typeof data.close === 'function') {
-      data.close();
-      closed = true;
-    }
+    var ev = new CustomEvent('dropdown-close', { cancelable: true });
+    lists[i].dispatchEvent(ev);
+    if (ev.defaultPrevented) closed = true;
+    else console.warn('dropdown-close handler did not acknowledge', lists[i]);
   }
   return closed;
 }

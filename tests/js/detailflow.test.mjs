@@ -610,6 +610,66 @@ test('navigateToFile keeps the workbench mounted via switching, resets draft and
   assert.equal(data.detail.file.id, 2);
 });
 
+test('shortcut during initial detail load does not cache empty refs', async () => {
+  const gate = Promise.withResolvers();
+  const { root, data, doc, settle } = await mountDetail({
+    path: 'a.jpg',
+    fileDetail: () => gate.promise.then(() => ({ ok: true, detail: detailForPath('a.jpg') })),
+  });
+  assert.equal(data.loading, true);
+  keydown(doc.body, '/');
+  gate.resolve();
+  await settle(8);
+  assert.equal(data.loading, false);
+
+  const input = root.querySelector('#add-tag-input');
+  keydown(doc.body, '/');
+  assert.equal(doc.activeElement, input);
+});
+
+test('bracket navigation follows sorted indexed files including collapsed directories', async () => {
+  const tree = [
+    treeFile('a.jpg'),
+    treeFile('b.jpg'),
+    treeFile('skip.jpg', { indexed: false }),
+    {
+      name: 'sub', path: 'sub', is_dir: true,
+      children: [
+        treeFile('sub/d.jpg'),
+        treeFile('sub/e.jpg', { indexed: false }),
+        treeFile('sub/f.jpg'),
+      ],
+    },
+  ];
+  const { root, data, doc, settle } = await mountDetail({ path: 'a.jpg', tree });
+  assert.equal(root.querySelector('[data-tree-path="sub"]').open, false);
+
+  keydown(doc.body, ']');
+  await settle(5);
+  assert.equal(data.filePath, 'b.jpg');
+  keydown(doc.body, ']');
+  await settle(5);
+  assert.equal(data.filePath, 'sub/d.jpg');
+  keydown(doc.body, ']');
+  await settle(5);
+  assert.equal(data.filePath, 'sub/f.jpg');
+  keydown(doc.body, ']');
+  await settle(5);
+  assert.equal(data.filePath, 'a.jpg');
+  keydown(doc.body, '[');
+  await settle(5);
+  assert.equal(data.filePath, 'sub/f.jpg');
+
+  data.applySort('name', 'desc');
+  await settle();
+  keydown(doc.body, ']');
+  await settle(5);
+  assert.equal(data.filePath, 'sub/d.jpg');
+  keydown(doc.body, ']');
+  await settle(5);
+  assert.equal(data.filePath, 'b.jpg');
+});
+
 test('renameFile updates url, detail and sidebar in place without a full reload', async () => {
   const treeNodes = [treeFile('sub/old.jpg')];
   const { root, data, sandbox, requests, settle } = await mountDetail({

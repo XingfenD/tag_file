@@ -3,12 +3,13 @@
 {{define "content"}}
 <div class="detail-layout split-layout workbench-layout" x-data="fileDetailPage()" @keydown.window="onKeydown($event)">
     <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title"><a :href="backHref">{{template "icon" (dict "Name" "arrow-left")}} <span x-text="backLabel"></span></a></h2></div>
-    <aside class="panel dir-sidebar scroll">
+    <aside id="detail-sidebar" class="panel dir-sidebar scroll">
         <div class="dir-header">
             {{template "sortControlsField" (dict "IdRoot" "sort" "Prefix" "tagfile_detail")}}
         </div>
         <div class="dir-section">
             <div id="wb-dir-tree" x-data="directoryTree({
+                     connect: (api) => connectTree(api),
                      sort: () => ({field: sortField, order: sortOrder}),
                      getCurrent: () => filePath,
                      lazyUnindexed: false,
@@ -23,7 +24,7 @@
         </div>
     </aside>
     <div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
-         title="拖动调节目录栏宽度，双击恢复默认"></div>
+         aria-controls="detail-sidebar" title="拖动调节目录栏宽度，双击恢复默认"></div>
 
     <main class="detail-main">
         {{template "skeleton" (dict "Variant" "stage" "Show" "loading && !detail")}}
@@ -163,7 +164,7 @@
                                 </div>
 
                                 <form class="tag-add-form" @submit.prevent="submitAddTag()">
-                                    {{template "tagSearchField" (dict "Tags" "allTags" "ResetModel" "addTagReset" "PickMethod" "onTagPicked" "InputId" "add-tag-input" "InputClass" "w-full" "Required" true "Placeholder" "搜索标签..." "DropdownId" "tag-dropdown")}}
+                                    {{template "tagSearchField" (dict "Tags" "allTags" "ResetModel" "addTagReset" "PickMethod" "onTagPicked" "InputName" "tag" "InputId" "add-tag-input" "InputClass" "w-full" "Required" true "Placeholder" "搜索标签..." "DropdownId" "tag-dropdown")}}
                                     <div class="tag-add-row" x-show="addTagSelectedId">
                                         <template x-if="tagValueChoices.length > 0">
                                             {{template "selectMenuField" (dict "Options" "tagValueOptions" "Model" "addTagValue" "Class" "tag-add-value")}}

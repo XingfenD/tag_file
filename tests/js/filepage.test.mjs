@@ -82,7 +82,7 @@ test('file page sorts rows and clears the filter empty state when a match arrive
   const a = { id: 1, name: 'a.jpg', path: 'a.jpg', indexed: true };
   const b = { id: 2, name: 'b.jpg', path: 'b.jpg', indexed: true };
   let tree = [b, a];
-  const { root, data, sandbox, settle } = await mountPage('pages/file/tree.js', {
+  const { root, data, settle } = await mountPage('pages/file/tree.js', {
     core: ['utils.js', 'paged.js', 'components.js', 'tree.js'],
     fixture: 'file',
     xData: 'fileTreePage()',
@@ -100,9 +100,11 @@ test('file page sorts rows and clears the filter empty state when a match arrive
   assert.deepEqual(paths(), []);
   assert.notEqual(noMatches.style.display, 'none');
   tree = [a, { ...b, ai_status: 'pending' }];
-  await sandbox.Alpine.$data(host).load({ silent: true });
+  data.selectedPaths = ['a.jpg'];
+  await data.reloadTree();
   await settle();
   assert.deepEqual(paths(), ['b.jpg']);
+  assert.deepEqual(Array.from(data.selectedPaths), []);
   assert.equal(noMatches.style.display, 'none');
 });
 

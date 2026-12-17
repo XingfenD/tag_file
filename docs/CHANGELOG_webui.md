@@ -6,6 +6,12 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Replace cross-component DOM lookups with page `$refs`, an explicit directory tree connect interface with ordered navigation paths, and `aria-controls` sidebar resizers.
+- 页面内元素改用 `$refs`，目录树通过显式 connect 接口提供能力并在内部记录有序导航路径，侧栏缩放器改用 `aria-controls` 关联目标。
+
+- Close active dropdowns through local `dropdown-close` events instead of looking up Alpine component instances.
+- 全局下拉关闭改为派发局部 `dropdown-close` 事件，不再反查 Alpine 组件实例。
+
 - Track directory tree replacements in Alpine, update file statuses in place, and derive the filtered empty state during rendering.
 - 目录树通过 Alpine 追踪整树替换，局部更新文件状态，并在渲染时判断筛选结果是否为空。
 
