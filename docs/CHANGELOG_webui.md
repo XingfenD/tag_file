@@ -2,7 +2,7 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
-## [6.16.69] - 2026-12-17
+## [7.0.0] - 2026-12-17
 
 ### Changed / 变更
 
@@ -41,6 +41,11 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 - Reuse the toast z-index token for the drag preview and tokenise the sidebar white overlays.
 - 拖拽预览复用 toast 层级 token，侧栏白色叠加值收敛为 token。
+
+### Removed / 移除
+
+- Dropped the vendored SortableJS dependency after replacing the tag tree drag behavior with the Pointer Events engine, making this a major WebUI release.
+- 移除随包分发的 SortableJS 依赖，标签树拖拽已由 Pointer Events 引擎接管，因此本次为 WebUI 主版本升级。
 
 ### Fixed / 修复
 
