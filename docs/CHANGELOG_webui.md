@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [Unreleased]
+
+### Changed / 变更
+
+- Keep search page schema in reactive Alpine state instead of module globals, and resolve operator labels in stored history summaries.
+- 搜索页 schema 改用 Alpine 响应式状态而非模块全局变量，并确保历史记录摘要正确解析操作符文案。
+
 ## [7.0.0] - 2026-12-17
 
 ### Changed / 变更

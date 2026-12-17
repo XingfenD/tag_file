@@ -34,15 +34,16 @@ var SEARCH_OP_LABELS = {
     date:      {gt: '晚于', gte: '不早于', lt: '早于', lte: '不晚于'}
 };
 
-/* SEARCH_SCHEMA = /api/search/schema 的 [{type, ops}]；未加载时为 null。 */
-var SEARCH_SCHEMA = null;
-
-function schemaTypes() {
-  return SEARCH_SCHEMA || [];
+function schemaHasType(schema, type) {
+  var list = schema || [];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].type === type) return true;
+  }
+  return false;
 }
 
-function schemaOpsOf(type) {
-  var list = SEARCH_SCHEMA || [];
+function schemaOpsOf(schema, type) {
+  var list = schema || [];
   for (var i = 0; i < list.length; i++) {
     if (list[i].type === type) return list[i].ops;
   }
@@ -105,7 +106,7 @@ document.addEventListener('alpine:init', function() {
     return {
       root: { qbid: nextNodeId(), logic: 'and', conditions: [] },
       allTags: [],
-      schemaVersion: 0,
+      schema: [],
       searching: false,
       searched: false,
       showInvalid: false,
@@ -114,19 +115,19 @@ document.addEventListener('alpine:init', function() {
       history: [],
       resultView: 'list',
 
-      init: async function() {
-        this.loadHistory();
+      init: function() {
         this.fetchAllTags();
-        await this.fetchSchema();
+        this.loadHistory();
         this.restoreFromUrl();
+        this.fetchSchema();
       },
 
       fetchSchema: async function() {
         var d = await API.get('/api/search/schema');
         if (!d || !d.ok) { reportFailure(d, '搜索类型加载失败'); return; }
         if (Array.isArray(d.types) && d.types.length) {
-          SEARCH_SCHEMA = d.types;
-          this.schemaVersion += 1;
+          this.schema = d.types;
+          this.loadHistory();
         }
       },
 
@@ -192,16 +193,14 @@ document.addEventListener('alpine:init', function() {
 
       /* ── selectMenu 的选项与写回：行对象直接进参数，无路径寻址 ── */
       typeOptions: function() {
-        void this.schemaVersion;
-        return schemaTypes().map(function(t) {
+        return (this.schema || []).map(function(t) {
           return { value: t.type, label: searchTypeLabel(t.type) };
         });
       },
       opsOf: function(row) {
-        void this.schemaVersion;
         var type = row && row.type;
-        if (!schemaTypes().some(function(t) { return t.type === type; })) type = 'filename';
-        return schemaOpsOf(type).map(function(op) {
+        if (!schemaHasType(this.schema, type)) type = 'filename';
+        return schemaOpsOf(this.schema, type).map(function(op) {
           return { value: op, label: searchOpLabel(type, op) };
         });
       },
@@ -214,7 +213,7 @@ document.addEventListener('alpine:init', function() {
       setRowType: function(row, v) {
         row.type = v;
         // 操作符集合随类型变：旧 op 不在新集合里会让 listbox 显示空标签；取值也一并清空。
-        row.op = schemaOpsOf(v)[0];
+        row.op = schemaOpsOf(this.schema, v)[0];
         row.value = '';
         row.tag = '';
         row.num = '1';
@@ -296,12 +295,13 @@ document.addEventListener('alpine:init', function() {
 
       /* ── History ── */
       loadHistory: function() {
+        var schema = this.schema;
         var entries = readStoredJSON(localStorage, HISTORY_KEY, []);
         if (!Array.isArray(entries)) entries = [];
         this.history = entries.map(function(entry) {
           var q;
           try { q = JSON.parse(entry); } catch (e) { return null; }
-          return { raw: entry, query: q, summary: queryToSummary(q) || '...' };
+          return { raw: entry, query: q, summary: queryToSummary(q, schema) || '...' };
         }).filter(Boolean);
       },
 
@@ -366,7 +366,7 @@ document.addEventListener('alpine:init', function() {
 });
 
 /* ── Summary text for history ── */
-queryToSummary = function(query) {
+queryToSummary = function(query, schema) {
   if (!query || !query.conditions || query.conditions.length === 0) return '';
   function conditionsToSummary(group) {
     var parts = [];
@@ -378,7 +378,7 @@ queryToSummary = function(query) {
       } else {
         var typeName = searchTypeLabel(c.type);
         var opName = '';
-        var typeOps = schemaTypes().some(function(t) { return t.type === c.type; }) ? schemaOpsOf(c.type) : [];
+        var typeOps = schemaHasType(schema, c.type) ? schemaOpsOf(schema, c.type) : [];
         for (var j = 0; j < typeOps.length; j++) {
           if (typeOps[j] === c.op) { opName = searchOpLabel(c.type, c.op); break; }
         }
