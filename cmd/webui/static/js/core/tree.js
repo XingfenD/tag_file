@@ -40,7 +40,6 @@ document.addEventListener('alpine:init', function() {
 
   Alpine.data('directoryTree', function(cfg) {
     cfg = cfg || {};
-    var nodes = [];
     var lazyNodes = {};
     var scrollRestored = false;
     var loadSeq = createSeq();
@@ -58,7 +57,8 @@ document.addEventListener('alpine:init', function() {
     }
 
     return {
-      renderToken: 0,
+      nodes: [],
+      filterEmpty: false,
       loading: true,
       error: '',
       isEmpty: true,
@@ -70,9 +70,6 @@ document.addEventListener('alpine:init', function() {
         if (container) this.bindContainerEvents(container);
         if (typeof Alpine !== 'undefined' && Alpine.effect) {
           this._renderEffect = Alpine.effect(function() {
-            self.renderToken;
-            if (cfg.sort) cfg.sort();
-            if (cfg.filter) cfg.filter();
             self.renderTree();
           });
         }
@@ -87,19 +84,18 @@ document.addEventListener('alpine:init', function() {
         if (API.mediaExtsReady) await API.mediaExtsReady;
         if (!loadSeq.isCurrent(seq)) return;
         if (data.net || !data.ok) {
-          if (silent && nodes.length > 0) { this.loading = false; return; }
-          nodes = [];
+          if (silent && this.nodes.length > 0) { this.loading = false; return; }
+          this.nodes = [];
           this.error = data.net ? '加载失败' : (data.msg || '加载失败');
         } else {
-          nodes = data.tree || [];
+          this.nodes = data.tree || [];
           this.error = '';
         }
         this.expandedDirs = new Set();
         lazyNodes = {};
-        this.isEmpty = !nodes.length;
+        this.isEmpty = !this.nodes.length;
         this.loading = false;
         this._pendingLoaded = true;
-        this.renderToken++;
       },
 
       sortedNodes: function(list) {
@@ -129,27 +125,12 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      currentFilter: function() {
-        return cfg.filter ? cfg.filter() : 'all';
-      },
-
-      filterEmpty: function() {
-        this.renderToken;
-        var filter = this.currentFilter();
-        if (filter === 'all' || nodes.length === 0) return false;
-        function hasMatch(list) {
-          return (list || []).some(function(n) {
-            if (n.is_dir) return hasMatch(n.children);
-            return treeNodeMatches(n, filter);
-          });
-        }
-        return !hasMatch(nodes);
-      },
-
       renderTree: function() {
         var self = this;
         var container = treeRoot(this);
-        var filter = this.currentFilter();
+        // 只追踪根数组的替换，节点状态由 refreshFileRow 局部更新。
+        var nodes = Alpine.raw(this.nodes);
+        var filter = cfg.filter ? cfg.filter() : 'all';
         var allowLazy = cfg.lazyUnindexed !== false;
 
         function buildNode(n, depth) {
@@ -217,13 +198,11 @@ document.addEventListener('alpine:init', function() {
 
         if (container) {
           var frag = document.createDocumentFragment();
-          var sorted = this.sortedNodes(nodes);
-          if (sorted && sorted.length > 0) {
-            sorted.forEach(function(n) {
-              var res = buildNode(n, 0);
-              if (res.el) frag.appendChild(res.el);
-            });
-          }
+          this.sortedNodes(nodes).forEach(function(n) {
+            var res = buildNode(n, 0);
+            if (res.el) frag.appendChild(res.el);
+          });
+          this.filterEmpty = filter !== 'all' && nodes.length > 0 && !frag.firstChild;
           container.replaceChildren(frag);
         }
 
@@ -633,7 +612,7 @@ document.addEventListener('alpine:init', function() {
           }
           return null;
         }
-        var found = find(nodes, []);
+        var found = find(Alpine.raw(this.nodes), []);
         if (!found) return;
         var node = found.node;
         var oldTagCnt = Number(node.tag_cnt) || 0;

@@ -6,6 +6,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Track directory tree replacements in Alpine, update file statuses in place, and derive the filtered empty state during rendering.
+- 目录树通过 Alpine 追踪整树替换，局部更新文件状态，并在渲染时判断筛选结果是否为空。
+
 - Keep search page schema in reactive Alpine state instead of module globals, and resolve operator labels in stored history summaries.
 - 搜索页 schema 改用 Alpine 响应式状态而非模块全局变量，并确保历史记录摘要正确解析操作符文案。
 
