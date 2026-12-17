@@ -2,7 +2,7 @@
 {{define "content"}}
 <div class="detail-layout split-layout workbench-layout" x-data="tagPage()">
     <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title">标签管理</h2></div>
-    <aside class="panel dir-sidebar">
+    <aside id="tag-sidebar" class="panel dir-sidebar">
         <div class="dir-header dir-header--split">
             <h4>
                 {{template "icon" (dict "Name" "folder" "Class" "folder-icon")}}
@@ -53,7 +53,7 @@
         </div>
     </aside>
     <div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
-         title="拖动调节分类栏宽度，双击恢复默认"></div>
+         aria-controls="tag-sidebar" title="拖动调节分类栏宽度，双击恢复默认"></div>
 
     <div class="panel tag-content-panel split-main">
         <div class="card-header">
@@ -82,7 +82,7 @@
             </div>
         </div>
 
-        <div id="tag-list-wrap">
+        <div id="tag-list-wrap" x-ref="tagListWrap">
             {{template "skeleton" (dict "Variant" "rows" "Count" 8 "Show" "loading")}}
             {{template "empty" (dict "TextExpr" "error" "Show" "!loading && error")}}
             {{template "empty" (dict "Text" "暂无标签" "Icon" "tag" "Show" "!loading && !error && view === 'tree' && tree.length === 0")}}

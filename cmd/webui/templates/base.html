@@ -64,7 +64,8 @@
         {{template "content" .}}
     </div>
     <div class="modal-overlay cmd-palette" id="cmd-palette" role="dialog" aria-modal="true" aria-label="命令面板"
-         x-data :class="$store.palette.open && 'active'" @click.self="$store.palette.close()">
+         x-data="dialogFocus({ open: () => $store.palette.open, target: '#cmd-palette-input' })"
+         :class="$store.palette.open && 'active'" @click.self="$store.palette.close()">
         <div class="modal cmd-palette-box glass glass--strong">
             <input id="cmd-palette-input" class="cmd-palette-input" type="text" autocomplete="off"
                    placeholder="跳转到页面（Ctrl/Cmd + K）"
@@ -83,7 +84,8 @@
         </div>
     </div>
     <div class="modal-overlay" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title"
-         x-data :class="$store.confirm.active && 'active'" @click.self="$store.confirm.cancel()">
+         x-data="dialogFocus({ open: () => $store.confirm.active, target: () => $store.confirm.variant === 'primary' ? '#confirm-ok' : '#confirm-cancel' })"
+         :class="$store.confirm.active && 'active'" @click.self="$store.confirm.cancel()">
         <div class="modal glass glass--strong">
             <div class="modal-title" id="confirm-modal-title" x-text="$store.confirm.title"></div>
             <div class="modal-body">
@@ -120,7 +122,8 @@
         </template>
     </div>
     <div class="modal-overlay" id="form-modal" role="dialog" aria-modal="true" aria-labelledby="form-modal-title"
-         x-data :class="$store.modal.active && 'active'" @click.self="$store.modal.close()">
+         x-data="dialogFocus({ open: () => $store.modal.active, target: 'input:not([readonly])' })"
+         :class="$store.modal.active && 'active'" @click.self="$store.modal.close()">
         <div class="modal modal-form glass glass--strong" :class="{'modal-lg': $store.modal.sizeLg}">
             <div class="modal-header"><h3 class="modal-title" id="form-modal-title" x-text="$store.modal.title"></h3></div>
             <div class="modal-body" x-show="!$store.modal.loading">

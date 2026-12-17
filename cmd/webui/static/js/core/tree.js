@@ -40,8 +40,8 @@ document.addEventListener('alpine:init', function() {
 
   Alpine.data('directoryTree', function(cfg) {
     cfg = cfg || {};
-    var nodes = [];
     var lazyNodes = {};
+    var orderedPaths = [];
     var scrollRestored = false;
     var loadSeq = createSeq();
 
@@ -58,7 +58,8 @@ document.addEventListener('alpine:init', function() {
     }
 
     return {
-      renderToken: 0,
+      nodes: [],
+      filterEmpty: false,
       loading: true,
       error: '',
       isEmpty: true,
@@ -66,13 +67,18 @@ document.addEventListener('alpine:init', function() {
 
       init: function() {
         var self = this;
+        if (cfg.connect) {
+          this._disconnect = cfg.connect({
+            reload: function(opts) { return self.load(opts); },
+            reveal: function(path) { self.reveal(path); },
+            refreshFileRow: function(fields) { self.refreshFileRow(fields); },
+            adjacent: function(path, delta) { return self.adjacent(path, delta); }
+          });
+        }
         var container = treeRoot(this);
         if (container) this.bindContainerEvents(container);
         if (typeof Alpine !== 'undefined' && Alpine.effect) {
           this._renderEffect = Alpine.effect(function() {
-            self.renderToken;
-            if (cfg.sort) cfg.sort();
-            if (cfg.filter) cfg.filter();
             self.renderTree();
           });
         }
@@ -87,19 +93,18 @@ document.addEventListener('alpine:init', function() {
         if (API.mediaExtsReady) await API.mediaExtsReady;
         if (!loadSeq.isCurrent(seq)) return;
         if (data.net || !data.ok) {
-          if (silent && nodes.length > 0) { this.loading = false; return; }
-          nodes = [];
+          if (silent && this.nodes.length > 0) { this.loading = false; return; }
+          this.nodes = [];
           this.error = data.net ? '加载失败' : (data.msg || '加载失败');
         } else {
-          nodes = data.tree || [];
+          this.nodes = data.tree || [];
           this.error = '';
         }
         this.expandedDirs = new Set();
         lazyNodes = {};
-        this.isEmpty = !nodes.length;
+        this.isEmpty = !this.nodes.length;
         this.loading = false;
         this._pendingLoaded = true;
-        this.renderToken++;
       },
 
       sortedNodes: function(list) {
@@ -129,28 +134,14 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      currentFilter: function() {
-        return cfg.filter ? cfg.filter() : 'all';
-      },
-
-      filterEmpty: function() {
-        this.renderToken;
-        var filter = this.currentFilter();
-        if (filter === 'all' || nodes.length === 0) return false;
-        function hasMatch(list) {
-          return (list || []).some(function(n) {
-            if (n.is_dir) return hasMatch(n.children);
-            return treeNodeMatches(n, filter);
-          });
-        }
-        return !hasMatch(nodes);
-      },
-
       renderTree: function() {
         var self = this;
         var container = treeRoot(this);
-        var filter = this.currentFilter();
+        // 只追踪根数组的替换，节点状态由 refreshFileRow 局部更新。
+        var nodes = Alpine.raw(this.nodes);
+        var filter = cfg.filter ? cfg.filter() : 'all';
         var allowLazy = cfg.lazyUnindexed !== false;
+        orderedPaths = [];
 
         function buildNode(n, depth) {
           if (!n.is_dir) {
@@ -160,7 +151,9 @@ document.addEventListener('alpine:init', function() {
               else if (n.ai_status === 'running') ai.running = 1;
               else if (n.ai_status === 'failed') ai.failed = 1;
             }
-            return { el: treeNodeMatches(n, filter) ? self.buildFileRowEl(n) : null, ai: ai };
+            var matches = treeNodeMatches(n, filter);
+            if (matches && n.indexed && n.path) orderedPaths.push(n.path);
+            return { el: matches ? self.buildFileRowEl(n) : null, ai: ai };
           }
           var totalAi = { pending: 0, running: 0, failed: 0 };
           var childEls = [];
@@ -217,13 +210,11 @@ document.addEventListener('alpine:init', function() {
 
         if (container) {
           var frag = document.createDocumentFragment();
-          var sorted = this.sortedNodes(nodes);
-          if (sorted && sorted.length > 0) {
-            sorted.forEach(function(n) {
-              var res = buildNode(n, 0);
-              if (res.el) frag.appendChild(res.el);
-            });
-          }
+          this.sortedNodes(nodes).forEach(function(n) {
+            var res = buildNode(n, 0);
+            if (res.el) frag.appendChild(res.el);
+          });
+          this.filterEmpty = filter !== 'all' && nodes.length > 0 && !frag.firstChild;
           container.replaceChildren(frag);
         }
 
@@ -518,9 +509,13 @@ document.addEventListener('alpine:init', function() {
         }
       },
 
+      adjacent: function(path, delta) {
+        return adjacentPath(orderedPaths, path, delta);
+      },
+
       // 按属性遍历定位，避免文件名中的引号/反斜杠破坏 CSS 选择器。
       reveal: function(path) {
-        if (!path) return;
+        if (!path || this.loading) return;
         var container = treeRoot(this);
         if (!container) return;
         var segs = path.split('/');
@@ -612,6 +607,10 @@ document.addEventListener('alpine:init', function() {
       },
 
       destroy: function() {
+        if (this._disconnect) {
+          this._disconnect();
+          this._disconnect = null;
+        }
         if (this._renderEffect && typeof Alpine !== 'undefined' && Alpine.release) {
           Alpine.release(this._renderEffect);
           this._renderEffect = null;
@@ -633,7 +632,7 @@ document.addEventListener('alpine:init', function() {
           }
           return null;
         }
-        var found = find(nodes, []);
+        var found = find(Alpine.raw(this.nodes), []);
         if (!found) return;
         var node = found.node;
         var oldTagCnt = Number(node.tag_cnt) || 0;

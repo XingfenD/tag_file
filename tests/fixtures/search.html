@@ -57,7 +57,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"
@@ -87,7 +87,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"
@@ -113,7 +113,7 @@
            :placeholder="placeholderText" autocomplete="off"
            :class="{'tag-selected': selectedId}"
            @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
-    <div class="dropdown glass glass--pop" :class="{active: open}">
+    <div class="dropdown glass glass--pop" :class="{active: open}" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(t, i) in filtered" :key="tagKey(t)">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"
                  @mouseover="highlight = i" @mousedown.prevent="select(t)">
@@ -135,7 +135,7 @@
            :placeholder="placeholderText" autocomplete="off"
            :class="{'tag-selected': selectedId}"
            @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
-    <div class="dropdown glass glass--pop" :class="{active: open}">
+    <div class="dropdown glass glass--pop" :class="{active: open}" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(t, i) in filtered" :key="tagKey(t)">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"
                  @mouseover="highlight = i" @mousedown.prevent="select(t)">
@@ -168,7 +168,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"
@@ -217,7 +217,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"
@@ -247,7 +247,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"
@@ -273,7 +273,7 @@
            :placeholder="placeholderText" autocomplete="off"
            :class="{'tag-selected': selectedId}"
            @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
-    <div class="dropdown glass glass--pop" :class="{active: open}">
+    <div class="dropdown glass glass--pop" :class="{active: open}" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(t, i) in filtered" :key="tagKey(t)">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"
                  @mouseover="highlight = i" @mousedown.prevent="select(t)">
@@ -295,7 +295,7 @@
            :placeholder="placeholderText" autocomplete="off"
            :class="{'tag-selected': selectedId}"
            @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
-    <div class="dropdown glass glass--pop" :class="{active: open}">
+    <div class="dropdown glass glass--pop" :class="{active: open}" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(t, i) in filtered" :key="tagKey(t)">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"
                  @mouseover="highlight = i" @mousedown.prevent="select(t)">
@@ -328,7 +328,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"

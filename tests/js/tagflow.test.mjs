@@ -16,6 +16,7 @@ function buildTagPageTemplate(doc) {
   root.appendChild(zone);
   const wrap = doc.createElement('div');
   wrap.setAttribute('id', 'tag-list-wrap');
+  wrap.setAttribute('x-ref', 'tagListWrap');
   const ul = doc.createElement('ul');
   ul.className = 'tree-root';
   ul.setAttribute('x-ref', 'treeRoot');

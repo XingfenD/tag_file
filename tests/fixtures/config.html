@@ -14,7 +14,7 @@
     <div class="config-filter">
         <input type="search" x-model="filter" placeholder="筛选配置项（名称、键或说明）" aria-label="筛选配置项">
     </div>
-    <aside class="panel dir-sidebar" x-data="sectionNav()">
+    <aside id="config-sidebar" class="panel dir-sidebar" x-data="sectionNav()">
         <div class="dir-section-title">配置目录</div>
         <div class="skel skel-rows skel-compact" role="status" aria-busy="true" aria-label="加载中" x-show="!schemaLoaded &amp;&amp; !schemaLoadError">
     <div class="skel-row">
@@ -57,7 +57,7 @@
     </aside>
 </div>
 <div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
-     title="拖动调节配置目录宽度，双击恢复默认"></div>
+     aria-controls="config-sidebar" title="拖动调节配置目录宽度，双击恢复默认"></div>
 
 <div class="config-content split-main">
     <div class="skel skel-cards skel-cards--stack" role="status" aria-busy="true" aria-label="加载中" x-show="!schemaLoaded &amp;&amp; !schemaLoadError">
@@ -184,7 +184,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"

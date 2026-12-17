@@ -268,12 +268,6 @@ document.addEventListener('alpine:init', function() {
         this.collapsed = Object.assign({}, this.collapsed);
       },
 
-      _treeRootEl: function() {
-        if (this.$refs && this.$refs.treeRoot) return this.$refs.treeRoot;
-        if (this.$el && this.$el.querySelector) return this.$el.querySelector('ul.tree-root');
-        return null;
-      },
-
       tagByID: function(tagID) {
         var entry = entries.get(Number(tagID));
         if (entry) return entry.tag;
@@ -480,7 +474,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       renderTree: function() {
-        var container = this._treeRootEl();
+        var container = this.$refs.treeRoot;
         if (!container) return;
         var self = this;
         function rowData(t) {
@@ -616,8 +610,8 @@ document.addEventListener('alpine:init', function() {
           this._drag.destroy();
           this._drag = null;
         }
-        if (typeof createTargetDrag !== 'function' || !this.$el || !this.$el.querySelector) return;
-        var wrap = this.$el.querySelector('#tag-list-wrap');
+        if (typeof createTargetDrag !== 'function') return;
+        var wrap = this.$refs.tagListWrap;
         if (!wrap) return;
         var self = this;
         var invalidEl = null;

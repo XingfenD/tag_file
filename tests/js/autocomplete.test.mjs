@@ -18,7 +18,7 @@ function mountTagPage({ tree = [] } = {}) {
     del: async () => ({ ok: true }),
   };
   return mountPage('pages/tag/main.js', {
-    core: ['utils.js', 'paged.js', 'components.js'],
+    core: ['utils.js', 'paged.js', 'components.js', 'stores.js'],
     fixture: 'tag',
     xData: 'tagPage()',
     stubs: { API, createTargetDrag: () => ({ destroy() {} }) },
@@ -154,7 +154,7 @@ function mountReviewPage({ dirs = [] } = {}) {
     loadAllTagsSafe: async () => [],
   };
   return mountPage('pages/review/main.js', {
-    core: ['utils.js', 'ai.js', 'paged.js', 'components.js', 'scrollspy.js'],
+    core: ['utils.js', 'ai.js', 'paged.js', 'components.js', 'stores.js', 'scrollspy.js'],
     fixture: 'review',
     xData: 'reviewPage()',
     stubs: { API, subscribeEvents: () => () => {} },
@@ -162,7 +162,7 @@ function mountReviewPage({ dirs = [] } = {}) {
 }
 
 test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', async () => {
-  const { root, data, settle } = await mountReviewPage({ dirs: ['a', 'ab'] });
+  const { root, data, doc, settle } = await mountReviewPage({ dirs: ['a', 'ab'] });
   const input = root.querySelector('#ai-enqueue-dir');
   const list = root.querySelector('#ai-enqueue-dir-list');
 
@@ -194,9 +194,42 @@ test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', async ()
   fire(input, 'focus');
   await settle();
   assert.equal(list.classList.contains('active'), true);
+  keydown(doc.body, 'Escape');
+  await settle();
+  assert.equal(list.classList.contains('active'), false);
+  fire(input, 'focus');
+  await settle();
   const bareEnter = keydown(input, 'Enter');
   await settle();
   assert.equal(bareEnter.defaultPrevented, false, '无高亮时 Enter 放行给表单提交');
   assert.equal(input.value, 'a');
   assert.equal(data.dir, 'a');
+});
+
+test('document Escape closes active dropdowns via dropdown-close events before modals', async () => {
+  const { root, data, doc, sandbox, settle } = await mountTagPage({ tree: [tag(1, 'tag0')] });
+  const { input, dropdown } = field(root);
+  data.addParent = 'tag';
+  input.value = 'tag';
+  fire(input, 'input');
+  const trigger = root.querySelector('#add-category');
+  fire(trigger, 'click');
+  await settle();
+  assert.equal(dropdown.classList.contains('active'), true);
+  const menu = trigger.parentElement.querySelector('.select-menu-list');
+  assert.equal(menu.classList.contains('active'), true);
+
+  const modal = sandbox.Alpine.store('modal');
+  modal.show({ title: 't', fields: [] });
+  await settle();
+
+  keydown(doc.body, 'Escape');
+  await settle();
+  assert.equal(dropdown.classList.contains('active'), false);
+  assert.equal(menu.classList.contains('active'), false);
+  assert.equal(modal.active, true, 'closing a dropdown leaves the modal open');
+
+  keydown(doc.body, 'Escape');
+  await settle();
+  assert.equal(modal.active, false);
 });

@@ -25,7 +25,12 @@
   });
 
   document.querySelectorAll('.dir-resize').forEach(function (el) {
-    var aside = el.previousElementSibling;
+    var targetId = el.getAttribute('aria-controls');
+    var aside = targetId ? document.getElementById(targetId) : null;
+    if (!aside) {
+      console.warn('dir-resize: aria-controls target not found', targetId || '');
+      return;
+    }
 
     function save() { writeStored(localStorage, KEY, String(currentW(aside))); }
 

@@ -1,7 +1,7 @@
 
 <div class="detail-layout split-layout workbench-layout" x-data="tagPage()">
     <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title">标签管理</h2></div>
-    <aside class="panel dir-sidebar">
+    <aside id="tag-sidebar" class="panel dir-sidebar">
         <div class="dir-header dir-header--split">
             <h4>
                 
@@ -102,7 +102,7 @@
         </div>
     </aside>
     <div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
-         title="拖动调节分类栏宽度，双击恢复默认"></div>
+         aria-controls="tag-sidebar" title="拖动调节分类栏宽度，双击恢复默认"></div>
 
     <div class="panel tag-content-panel split-main">
         <div class="card-header">
@@ -133,7 +133,7 @@
             </div>
         </div>
 
-        <div id="tag-list-wrap">
+        <div id="tag-list-wrap" x-ref="tagListWrap">
             <div class="skel skel-rows" role="status" aria-busy="true" aria-label="加载中" x-show="loading">
     <div class="skel-row">
         <span class="skel-bar skel-lead"></span>
@@ -311,7 +311,7 @@
            :placeholder="placeholderText" autocomplete="off"
            :class="{'tag-selected': selectedId}"
            @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
-    <div id="parent-tag-dropdown" class="dropdown glass glass--pop dropdown--up" :class="{active: open}">
+    <div id="parent-tag-dropdown" class="dropdown glass glass--pop dropdown--up" :class="{active: open}" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(t, i) in filtered" :key="tagKey(t)">
             <div class="dropdown-item" :class="{highlighted: i === highlight}"
                  @mouseover="highlight = i" @mousedown.prevent="select(t)">
@@ -339,7 +339,7 @@
 <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
 </span>
     </button>
-    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId" @dropdown-close="close(); $event.preventDefault()">
         <template x-for="(o, i) in options" :key="optionKey(o, i)">
             <div class="dropdown-item" role="option" :id="optionId(i)"
                  :class="{highlighted: i === highlight, selected: String(o.value) === value}"

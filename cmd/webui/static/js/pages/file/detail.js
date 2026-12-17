@@ -36,6 +36,7 @@ document.addEventListener('alpine:init', function() {
   }
 
   Alpine.data('fileDetailPage', function() {
+    var tree = null;
     var isRecommend = window.location.pathname === '/files/recommend';
     var reqSeq = createSeq();
     var contentSeq = createSeq();
@@ -208,22 +209,20 @@ document.addEventListener('alpine:init', function() {
         MediaViewer.open({ type: isImg ? 'image' : 'video', src: '/api/files/raw/' + f.id, alt: f.name });
       },
 
-      // 经 document 查树实例：x-ref 不跨嵌套 x-data，且树回调中 this.$el 是树自身。
-      treeApi: function() {
-        var el = document.getElementById('wb-dir-tree');
-        return el ? Alpine.$data(el) : null;
+      connectTree: function(api) {
+        tree = api;
+        return function() {
+          if (tree === api) tree = null;
+        };
       },
 
       revealSidebar: function() {
-        var t = this.treeApi();
-        if (!t || t.loading) return;
-        t.reveal(this.filePath);
+        if (tree) tree.reveal(this.filePath);
       },
 
       refreshSidebarRow: function(f) {
-        var t = this.treeApi();
-        if (!t) return;
-        t.refreshFileRow({path: f.path, tag_cnt: f.tag_cnt, tag_done: f.tag_done, ai_status: f.ai_status});
+        if (!tree) return;
+        tree.refreshFileRow({path: f.path, tag_cnt: f.tag_cnt, tag_done: f.tag_done, ai_status: f.ai_status});
       },
 
       // seq/path 快照挡住迟到的旧文件响应；contentSeq 挡住迟到的标签区刷新。
@@ -263,10 +262,10 @@ document.addEventListener('alpine:init', function() {
         this.refreshSidebarRow(d.file);
         this.$nextTick(function() {
           self.revealSidebar();
-          if (switched && typeof document !== 'undefined' && document.querySelector) {
-            var list = document.querySelector('.tag-panel .tag-list');
+          if (switched) {
+            var list = self.$el.querySelector('.tag-list');
             if (list) list.scrollTop = 0;
-            var img = document.querySelector('.stage-view img.stage-media');
+            var img = self.$el.querySelector('img.stage-media');
             if (img && img.complete && img.naturalWidth > 0 && !self.stageLoaded) {
               self.onMediaLoad({ target: img });
             }
@@ -337,8 +336,7 @@ document.addEventListener('alpine:init', function() {
         if (typeof history !== 'undefined' && history.replaceState) {
           history.replaceState({ filePath: newPath, from: this.from }, '', fileDetailHref(newPath, this.from));
         }
-        var t = this.treeApi();
-        if (t && t.load) await t.load({ silent: true });
+        if (tree) await tree.reload({ silent: true });
         this.revealSidebar();
       },
 
@@ -349,7 +347,8 @@ document.addEventListener('alpine:init', function() {
 
         if (e.key === '/' && !typing) {
           e.preventDefault();
-          var input = document.getElementById('add-tag-input');
+          var form = this.$el.querySelector('.tag-add-form');
+          var input = form && form.elements ? form.elements.namedItem('tag') : null;
           if (input) input.focus();
           return;
         }
@@ -367,13 +366,8 @@ document.addEventListener('alpine:init', function() {
       },
 
       stepFile: function(delta) {
-        var rows = document.querySelectorAll('#wb-dir-tree .tree-file[data-file-path]:not(.tree-unindexed)');
-        var paths = [];
-        for (var i = 0; i < rows.length; i++) {
-          var p = rows[i].getAttribute('data-file-path');
-          if (p) paths.push(p);
-        }
-        var next = adjacentPath(paths, this.filePath, delta);
+        if (!tree) return;
+        var next = tree.adjacent(this.filePath, delta);
         if (next && next !== this.filePath) this.navigateToFile(next);
       },
 

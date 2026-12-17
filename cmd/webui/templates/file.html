@@ -26,6 +26,7 @@
         </div>
     </div>
     <div id="file-tree" x-data="directoryTree({
+             connect: (api) => connectTree(api),
              picks: true,
              scrollKey: 'tagfile_tree_scroll',
              sort: () => ({field: sortField, order: sortOrder}),
@@ -37,7 +38,7 @@
         {{template "skeleton" (dict "Variant" "rows" "Count" 8 "Show" "loading")}}
         {{template "empty" (dict "TextExpr" "error" "Icon" "warning" "Show" "!loading && error")}}
         {{template "empty" (dict "Text" "暂无文件" "Icon" "file" "Hint" "可在下方扫描目录或导入文件" "Show" "!loading && !error && isEmpty")}}
-        {{template "empty" (dict "Text" "当前筛选下没有匹配文件" "Icon" "search" "Hint" "切换到全部或其他筛选条件" "Show" "!loading && !error && !isEmpty && filterEmpty()")}}
+        {{template "empty" (dict "Text" "当前筛选下没有匹配文件" "Icon" "search" "Hint" "切换到全部或其他筛选条件" "Show" "!loading && !error && !isEmpty && filterEmpty")}}
         <div class="tree-root" x-ref="treeRoot" x-show="!loading && !error"></div>
     </div>
 </div>

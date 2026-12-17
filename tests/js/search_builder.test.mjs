@@ -297,8 +297,8 @@ test('restoreFromUrl triggers one search request and queryToSummary distinguishe
   assert.equal(data.resultView, 'grid');
   assert.equal(root.querySelector('#result-view-toggle button:nth-child(2)').classList.contains('active'), true);
 
-  const summary = sandbox.queryToSummary(query);
-  const andSummary = sandbox.queryToSummary({ ...query, logic: 'and' });
+  const summary = sandbox.queryToSummary(query, data.schema);
+  const andSummary = sandbox.queryToSummary({ ...query, logic: 'and' }, data.schema);
   assert.ok(summary.includes('cat'));
   assert.ok(summary.includes('画师') && summary.includes('A'));
   assert.notEqual(summary, andSummary, 'OR and AND groups must summarize differently');
