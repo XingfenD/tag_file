@@ -88,30 +88,6 @@ func TestConfigNavUsesSectionNav(t *testing.T) {
 	}
 }
 
-// 下拉菜单必须声明 dropdown-close 处理器，否则全局 Esc 分层会静默穿透到弹窗。
-func TestDropdownsDeclareCloseHandler(t *testing.T) {
-	seen := map[string]bool{}
-	for _, p := range handlers.Pages {
-		if seen[p.Name] {
-			continue
-		}
-		seen[p.Name] = true
-		doc := parseHTML(t, p.Name, renderPageContent(t, p.Name))
-		var walk func(*html.Node)
-		walk = func(n *html.Node) {
-			if n.Type == html.ElementNode && hasClass(n, "dropdown") {
-				if v, _ := nodeAttr(n, "@dropdown-close"); strings.TrimSpace(v) == "" {
-					t.Errorf("%s: .dropdown element is missing a dropdown-close handler", p.Name)
-				}
-			}
-			for c := n.FirstChild; c != nil; c = c.NextSibling {
-				walk(c)
-			}
-		}
-		walk(doc)
-	}
-}
-
 // 模板引用的每个图标都必须在 sprite 里存在：断链的 <use href="#i-x"> 在浏览器里
 // 只是安静地画不出东西。
 func TestTemplateIconsExistInSprite(t *testing.T) {

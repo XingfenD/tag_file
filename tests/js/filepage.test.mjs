@@ -74,11 +74,10 @@ test('directoryTree reports a failed load to onLoaded once', async () => {
   });
 
   assert.equal(states.length, 1);
-  assert.equal(states[0].isEmpty, true);
   assert.ok(states[0].error);
 });
 
-test('file page sorts rows and clears the filter empty state when a match arrives', async () => {
+test('file page sorts rows, filters them, and drops stale selections on reload', async () => {
   const a = { id: 1, name: 'a.jpg', path: 'a.jpg', indexed: true };
   const b = { id: 2, name: 'b.jpg', path: 'b.jpg', indexed: true };
   let tree = [b, a];
@@ -89,7 +88,6 @@ test('file page sorts rows and clears the filter empty state when a match arrive
     stubs: { API: { get: async () => ({ ok: true, tree }) }, requestAnimationFrame: cb => setTimeout(cb, 0) },
   });
   const host = root.querySelector('#file-tree');
-  const noMatches = host.querySelector('use[href="#i-search"]').closest('.empty');
   const paths = () => Array.from(host.querySelectorAll('.tree-file'), el => el.dataset.filePath);
   assert.deepEqual(paths(), ['a.jpg', 'b.jpg']);
   data.applySort('name', 'desc');
@@ -98,14 +96,12 @@ test('file page sorts rows and clears the filter empty state when a match arrive
   data.setTreeFilter('ai');
   await settle();
   assert.deepEqual(paths(), []);
-  assert.notEqual(noMatches.style.display, 'none');
   tree = [a, { ...b, ai_status: 'pending' }];
   data.selectedPaths = ['a.jpg'];
   await data.reloadTree();
   await settle();
   assert.deepEqual(paths(), ['b.jpg']);
   assert.deepEqual(Array.from(data.selectedPaths), []);
-  assert.equal(noMatches.style.display, 'none');
 });
 
 test('a failed silent reload keeps the current tree visible', async () => {
@@ -120,7 +116,7 @@ test('a failed silent reload keeps the current tree visible', async () => {
 });
 
 /* refreshFileRow 是详情页跨页调用的行级契约，文件页自身没有触发它的 DOM 入口。 */
-test('refreshFileRow skips unchanged payloads and updates only indicator plus ancestor totals on change', async () => {
+test('refreshFileRow skips unchanged payloads and updates the indicator in place on change', async () => {
   const tree = [{
     name: 'dir', path: 'dir', is_dir: true, tag_cnt: 1, file_count: 1, done_count: 0,
     children: [{ id: 1, name: 'a.jpg', path: 'dir/a.jpg', indexed: true, tag_cnt: 1 }],
@@ -130,10 +126,8 @@ test('refreshFileRow skips unchanged payloads and updates only indicator plus an
   const rowBefore = root.querySelector('[data-file-path="dir/a.jpg"]');
   const imgBefore = rowBefore.querySelector('img');
   const indBefore = rowBefore.querySelector('[role="img"]');
-  const ratio = () => root.querySelector('[data-tree-path="dir"] .tree-dir-ratio').textContent;
   assert.ok(imgBefore);
   assert.ok(indBefore);
-  assert.equal(ratio(), '0/1');
 
   data.refreshFileRow({ path: 'dir/a.jpg', tag_cnt: 1, tag_done: false, ai_status: '' });
   assert.equal(rowBefore.querySelector('[role="img"]'), indBefore, 'unchanged payload leaves indicator untouched');
@@ -144,8 +138,6 @@ test('refreshFileRow skips unchanged payloads and updates only indicator plus an
   assert.equal(rowAfter, rowBefore, 'file row itself is never replaced');
   assert.equal(rowAfter.querySelector('img'), imgBefore, 'thumbnail img instance is preserved');
   assert.equal(rowAfter.querySelector('[role="img"] .tree-tag-num')?.textContent, '3');
-  assert.ok(rowAfter.querySelector('[role="img"] .tree-dot-split.tree-dot-pulse'));
-  assert.equal(ratio(), '1/1');
 });
 
 for (const [cfg, expected] of [

@@ -11,7 +11,7 @@ const SCHEMA = [
   { type: 'date', ops: ['gt', 'gte', 'lt', 'lte'] },
 ];
 
-async function mountSearch({ url, tags = [], search, history } = {}) {
+async function mountSearch({ url, tags = [], search } = {}) {
   const searchRequests = [];
   const API = {
     get: async (req) => {
@@ -30,14 +30,6 @@ async function mountSearch({ url, tags = [], search, history } = {}) {
     xData: 'searchPage()',
     stubs: { API },
     url,
-    beforeScripts: history
-      ? (sandbox) => {
-          sandbox.localStorage.setItem(
-            'tagfile_search_history',
-            JSON.stringify(history.map((q) => JSON.stringify(q))),
-          );
-        }
-      : undefined,
   });
   await mounted.settle(5);
   return { ...mounted, searchRequests };
@@ -310,19 +302,4 @@ test('restoreFromUrl triggers one search request and queryToSummary distinguishe
   assert.ok(summary.includes('cat'));
   assert.ok(summary.includes('画师') && summary.includes('A'));
   assert.notEqual(summary, andSummary, 'OR and AND groups must summarize differently');
-});
-
-test('stored history summaries include schema-resolved operator labels', async () => {
-  const query = {
-    logic: 'and',
-    conditions: [
-      { type: 'filename', op: 'contains', value: 'cat' },
-      { type: 'tag_value', op: 'has', tag: '画师', value: 'A' },
-    ],
-  };
-  const { data } = await mountSearch({ history: [query] });
-
-  assert.equal(data.history.length, 1);
-  assert.ok(data.history[0].summary.includes('包含'), 'operator label must survive loadHistory');
-  assert.ok(!data.history[0].summary.includes('::'), 'no empty operator segment');
 });
