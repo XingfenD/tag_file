@@ -44,8 +44,8 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Removed / 移除
 
-- Dropped the vendored SortableJS dependency after replacing the tag tree drag behavior with the Pointer Events engine, making this a major WebUI release.
-- 移除随包分发的 SortableJS 依赖，标签树拖拽已由 Pointer Events 引擎接管，因此本次为 WebUI 主版本升级。
+- Dropped the vendored SortableJS dependency after replacing the tag tree drag behavior with the Pointer Events engine.
+- 移除随包分发的 SortableJS 依赖，标签树拖拽已由 Pointer Events 引擎接管。
 
 ### Fixed / 修复
 
