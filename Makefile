@@ -38,7 +38,7 @@ install:
 run: build
 	./$(BINARY_NAME)
 
-demo: build
+demo:
 	bash scripts/setup_demo_workspace.sh
 
 completion: build
