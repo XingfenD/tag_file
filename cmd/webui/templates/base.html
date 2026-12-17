@@ -29,7 +29,7 @@
     {{block "styles" .}}{{end}}
     <link rel="stylesheet" href="/static/vendor/photoswipe.css">
     <script src="/static/js/core/theme.js"></script>
-    <script>try { if (localStorage.getItem('tagfile_sidebar_collapsed') === '1') document.documentElement.classList.add('nav-collapsed'); } catch (e) {}</script>
+    <script src="/static/js/core/sidebar-boot.js"></script>
     <script defer src="/static/vendor/alpinejs.min.js"></script>
 </head>
 <body>
@@ -52,7 +52,7 @@
         </nav>
         <div class="sidebar-footer">
             <div class="theme-toggle">
-                <button class="theme-toggle-btn" id="theme-toggle" onclick="toggleTheme()" title="切换主题" aria-label="切换主题">
+                <button class="theme-toggle-btn" id="theme-toggle" title="切换主题" aria-label="切换主题">
                     <span class="theme-toggle-icon">{{template "icon" (dict "Name" "sun" "Class" "theme-icon-sun")}}{{template "icon" (dict "Name" "moon" "Class" "theme-icon-moon")}}</span>
                     <span class="theme-toggle-label"><span class="theme-label-light">浅色</span><span class="theme-label-dark">深色</span></span>
                 </button>
@@ -168,21 +168,6 @@
     <script src="/static/js/core/components.js"></script>
     <script src="/static/js/core/tree.js"></script>
     <script src="/static/js/core/sidebar.js"></script>
-    <script>
-      // 窄屏抽屉：开=body.sidebar-open；遮罩 / Esc / 点导航链接三路收起。
-      // 导航链接由 Alpine 渲染，收起走 document 级事件委托。
-      (function () {
-        function close() { document.body.classList.remove('sidebar-open'); }
-        document.getElementById('sidebar-toggle').addEventListener('click', function () {
-          document.body.classList.toggle('sidebar-open');
-        });
-        document.querySelector('.sidebar-overlay').addEventListener('click', close);
-        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
-        document.addEventListener('click', function (e) {
-          if (e.target.closest && e.target.closest('.sidebar nav a')) close();
-        });
-      })();
-    </script>
 </body>
 </html>
 {{end}}

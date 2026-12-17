@@ -6,6 +6,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Move sidebar boot, drawer handling, and theme toggle binding out of `base.html` into core scripts, and use shared focus-ring tokens in cards and layout.
+- 将侧栏首屏恢复、抽屉交互与主题切换绑定从 `base.html` 移入核心脚本，并让卡片与布局复用统一焦点环 token。
+
 - Mount JS page suites against real rendered page fixtures in jsdom with the vendored Alpine, removing `mountAlpine` and the hand-written fake DOMs.
 - JS 页面测试套件统一改为 jsdom 配合仓库内 vendored Alpine 挂载真实页面夹具，移除 `mountAlpine` 与手写假 DOM。
 

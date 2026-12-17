@@ -422,7 +422,7 @@
     transition: background var(--transition);
   }
   .dir-resize:hover, .dir-resize.dragging, .dir-resize:focus-visible { background: var(--accent-glow); }
-  .dir-resize:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .dir-resize:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
 
   .dir-header { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
 

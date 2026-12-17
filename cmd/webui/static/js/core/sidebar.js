@@ -152,4 +152,30 @@
 
   bindHeaderScroll();
 
+  // 窄屏抽屉：开=body.sidebar-open；遮罩 / Esc / 点导航链接三路收起。
+  // 导航链接由 Alpine 渲染，收起走 document 级事件委托。
+  function bindSidebarDrawer() {
+    function close() { document.body.classList.remove('sidebar-open'); }
+    var toggle = document.getElementById('sidebar-toggle');
+    if (toggle) toggle.addEventListener('click', function () {
+      document.body.classList.toggle('sidebar-open');
+    });
+    var overlay = document.querySelector('.sidebar-overlay');
+    if (overlay) overlay.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.sidebar nav a')) close();
+    });
+  }
+
+  function bindThemeToggle() {
+    var btn = document.getElementById('theme-toggle');
+    if (btn && typeof window.toggleTheme === 'function') {
+      btn.addEventListener('click', window.toggleTheme);
+    }
+  }
+
+  bindSidebarDrawer();
+  bindThemeToggle();
+
 })();
