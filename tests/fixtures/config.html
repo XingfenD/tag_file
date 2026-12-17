@@ -1,0 +1,263 @@
+
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">系统配置</h2></div>
+
+<div x-data="configPage()" class="config-layout split-layout">
+
+
+<div class="flash flash-warning config-load-guard" x-show="!schemaLoaded && schemaLoadError" x-cloak>
+    <div><span x-text="schemaLoadError"></span></div>
+    <div>此时下面的输入值不能当作库里已保存的配置（读取还没完成，显示的可能只是内置默认值）；为避免用默认值覆盖真实配置，所有输入与保存已禁用。</div>
+    <button type="button" class="btn btn-default btn-sm glass" @click="loadSchema()">重新加载</button>
+</div>
+
+<div class="config-rail">
+    <div class="config-filter">
+        <input type="search" x-model="filter" placeholder="筛选配置项（名称、键或说明）" aria-label="筛选配置项">
+    </div>
+    <aside class="panel dir-sidebar" x-data="sectionNav()">
+        <div class="dir-section-title">配置目录</div>
+        <div class="skel skel-rows skel-compact" role="status" aria-busy="true" aria-label="加载中" x-show="!schemaLoaded &amp;&amp; !schemaLoadError">
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+</div>
+        <nav class="section-nav-list" x-show="schemaLoaded">
+            <template x-for="g in blocks" :key="'nav-' + g.id">
+                <a class="row section-nav-item" :href="'#config-card-' + g.id"
+                   :data-target="'config-card-' + g.id"
+                   :class="{active: active === 'config-card-' + g.id}"
+                   x-show="groupVisible(g)" @click.prevent="jump('config-card-' + g.id)">
+                    <span class="nav-name" x-text="g.title"></span>
+                    <span class="nav-dirty" x-show="groupDirty(g)" x-cloak title="有未保存的修改"></span>
+                </a>
+            </template>
+        </nav>
+    </aside>
+</div>
+<div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
+     title="拖动调节配置目录宽度，双击恢复默认"></div>
+
+<div class="config-content split-main">
+    <div class="skel skel-cards skel-cards--stack" role="status" aria-busy="true" aria-label="加载中" x-show="!schemaLoaded &amp;&amp; !schemaLoadError">
+    <div class="skel-card glass">
+        <div class="skel-card-head">
+            <span class="skel-bar skel-thumb"></span>
+            <span class="skel-bar skel-card-title"></span>
+        </div>
+        <span class="skel-bar skel-card-line"></span>
+        <span class="skel-bar skel-card-line skel-card-line-short"></span>
+        <div class="skel-card-tags">
+            <span class="skel-bar skel-pill"></span>
+            <span class="skel-bar skel-pill"></span>
+        </div>
+    </div>
+    <div class="skel-card glass">
+        <div class="skel-card-head">
+            <span class="skel-bar skel-thumb"></span>
+            <span class="skel-bar skel-card-title"></span>
+        </div>
+        <span class="skel-bar skel-card-line"></span>
+        <span class="skel-bar skel-card-line skel-card-line-short"></span>
+        <div class="skel-card-tags">
+            <span class="skel-bar skel-pill"></span>
+            <span class="skel-bar skel-pill"></span>
+        </div>
+    </div>
+    <div class="skel-card glass">
+        <div class="skel-card-head">
+            <span class="skel-bar skel-thumb"></span>
+            <span class="skel-bar skel-card-title"></span>
+        </div>
+        <span class="skel-bar skel-card-line"></span>
+        <span class="skel-bar skel-card-line skel-card-line-short"></span>
+        <div class="skel-card-tags">
+            <span class="skel-bar skel-pill"></span>
+            <span class="skel-bar skel-pill"></span>
+        </div>
+    </div>
+</div>
+    
+    <template x-for="g in blocks" :key="g.id">
+        
+<div class="card config-group" :id="'config-card-' + g.id" x-show="groupVisible(g)" x-data="configGroup({ id: g.id })">
+    
+<div class="config-group-head" role="button" tabindex="0"
+     :aria-expanded="!collapsed" :aria-controls="&#39;config-card-body-&#39; &#43; g.id"
+     @click="toggle()" @keydown.enter.prevent="toggle()" @keydown.space.prevent="toggle()">
+    <span class="config-group-arrow" :class="{'is-open': !collapsed}">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+</span>
+    <h3 class="card-title" x-text="g.title"></h3>
+    <span class="badge" x-show="groupDirty(g)" x-cloak>未保存</span>
+</div>
+
+    <div class="config-group-body" :id="'config-card-body-' + g.id"
+         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">
+        <div class="config-group-inner">
+            <template x-for="(entry, ei) in g.layout" :key="ei">
+                <div class="config-field-slot" :class="{'is-collapsed': !slotVisible(entry, g), 'clipping': entry.clip}"
+                     :inert="!slotVisible(entry, g)"
+                     @transitionrun="if ($event.target === $el) entry.clip = true"
+                     @transitionend="if ($event.target === $el && $event.propertyName === 'grid-template-rows') entry.clip = false"
+                     @transitioncancel="if ($event.target === $el) entry.clip = false">
+                    <div class="config-slot-inner">
+                        <template x-for="f in entry.fields" :key="f.key">
+                            
+<div class="config-field" :class="{'config-field-invalid': fieldInvalid(f)}" x-show="fieldVisible(f, g)">
+    <div class="config-field-label">
+        <span x-text="f.label"></span>
+        <span class="badge config-field-req badge-red" x-show="f.required" x-cloak>必填</span>
+        <template x-if="f.description">
+            <span class="info-tip" x-data="infoTip" tabindex="0"
+                  @pointerenter="enter($event)" @pointerleave="leave($event)"
+                  @pointerdown="down($event)"
+                  @focusin="focusIn()" @focusout="focusOut()" @click.prevent="tap()">
+                <span class="info-tip-mark">
+<svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+</span>
+                <span class="info-tip-pop glass glass--pop" x-show="open" x-cloak x-text="f.description"></span>
+            </span>
+        </template>
+    </div>
+
+    <div class="config-field-control">
+        
+        <template x-if="f.widget === 'input'">
+            <div class="config-field-inputwrap">
+                <input type="text" x-model="f.value" :disabled="!schemaLoaded" @input="touch(f)">
+                <span class="config-field-unit" x-show="f.unit" x-cloak x-text="f.unit"></span>
+            </div>
+        </template>
+        <template x-if="f.widget === 'password'">
+            <div class="config-field-inputwrap" x-data="{ reveal: false }">
+                <input :type="reveal ? 'text' : 'password'" x-model="f.value" :disabled="!schemaLoaded"
+                       :placeholder="f.has_value ? secretHint(f) : ''" @input="touch(f)">
+                <button type="button" class="config-eye icon-btn icon-btn--lg" :aria-label="reveal ? '隐藏密钥' : '显示密钥'"
+                        :disabled="!schemaLoaded" @click="reveal = !reveal">
+                    <svg class="icon" aria-hidden="true"><use :href="reveal ? '#i-eye-off' : '#i-eye'"/></svg>
+                </button>
+            </div>
+        </template>
+        <template x-if="f.widget === 'number'">
+            
+            <div class="config-field-inputwrap">
+                <input type="number" x-model="f.value" :disabled="!schemaLoaded" @input="touch(f)">
+                <span class="config-field-unit" x-show="f.unit" x-cloak x-text="f.unit"></span>
+            </div>
+        </template>
+        <template x-if="f.widget === 'select'">
+            
+<div class="select-menu" x-data="selectMenu"
+     data-options="f.options" data-model="f.value" data-change="touch" data-change-target="f" data-disabled="configSelectDisabled"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger"
+            
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+        </template>
+        <template x-if="f.widget === 'rows'">
+            <div class="config-list">
+                
+                <template x-for="(row, i) in f.rows" :key="i">
+                    <div class="config-list-row">
+                        
+                        <input :type="rowWidget(f) === 'number' ? 'number' : 'text'"
+                               x-model="f.rows[i]" :disabled="!schemaLoaded"
+                               :class="{'config-row-invalid': rowInvalid(f, i)}" @input="touch(f)">
+                        <button type="button" class="btn btn-ghost btn-sm"
+                                @click="removeRow(f, i)" :disabled="!schemaLoaded">
+<svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+</button>
+                    </div>
+                </template>
+                <button type="button" class="btn btn-default btn-sm config-list-add glass"
+                        @click="addRow(f)" :disabled="!schemaLoaded">+ 添加</button>
+            </div>
+        </template>
+
+        <div class="config-field-meta">
+            <span class="config-field-error" x-show="fieldInvalid(f)" x-cloak x-text="fieldErrorText(f)"></span>
+        </div>
+    </div>
+</div>
+
+                        </template>
+                    </div>
+                </div>
+            </template>
+
+            <div class="config-group-footer">
+                <button type="button" class="btn btn-default glass"
+                        :disabled="!schemaLoaded || g.saving || groupInvalidCount(g) > 0 || !groupDirty(g)"
+                        @click="saveGroup(g)" x-text="g.saving ? '保存中...' : '保存本组'"></button>
+                <button type="button" class="btn btn-ghost" :disabled="!schemaLoaded || g.saving"
+                        @click="resetGroup(g)">恢复默认</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+    </template>
+    
+
+<div class="empty" x-show="filterEmpty()">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+</div>
+    <div class="empty-text">无匹配配置项</div>
+    <div class="empty-hint">换一个关键词试试</div>
+</div>
+
+
+    <div class="config-dirty-bar glass glass--strong" x-show="anyDirty" x-cloak>
+        <span class="config-dirty-text" x-text="dirtyCount + ' 个字段有未保存的修改'"></span>
+        <button type="button" class="btn btn-primary btn-sm" :disabled="savingAll" @click="saveAllDirty()"
+                x-text="savingAll ? '保存中...' : '全部保存'"></button>
+    </div>
+</div>
+
+</div>
+
+<script src="/static/js/pages/config/main.js"></script>

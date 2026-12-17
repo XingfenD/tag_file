@@ -1,0 +1,366 @@
+
+<div class="detail-layout split-layout workbench-layout" x-data="tagPage()">
+    <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title">标签管理</h2></div>
+    <aside class="panel dir-sidebar">
+        <div class="dir-header dir-header--split">
+            <h4>
+                
+<svg class="icon folder-icon" aria-hidden="true"><use href="#i-folder"/></svg>
+
+                分类筛选
+            </h4>
+            <button type="button" class="tab-action icon-btn icon-btn--sm side-cat-add" title="新建分类" aria-label="新建分类"
+                    @click="catEditor.startAdd()">
+<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+</button>
+        </div>
+        <div class="dir-section">
+            
+            <div class="skel skel-rows skel-compact" role="status" aria-busy="true" aria-label="加载中" x-show="catsLoading">
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+</div>
+            <ul id="side-category-list" class="dir-file-list" x-show="!catsLoading">
+                <template x-for="c in sidebarItems" :key="'c' + c.id">
+                    <li class="row side-category-item" tabindex="0"
+                        :class="{active: category === String(c.id), 'is-editing': catEditor.editing === c.id}"
+                        :aria-current="category === String(c.id) ? 'true' : 'false'"
+                        @click="catEditor.editing !== c.id && selectCategory(c.id)"
+                        @dblclick.prevent="catEditor.startRename(c)"
+                        @keydown.enter.self.prevent="catEditor.editing !== c.id && selectCategory(c.id)"
+                        @keydown.space.self.prevent="catEditor.editing !== c.id && selectCategory(c.id)">
+                        <template x-if="catEditor.editing !== c.id">
+                            <span class="side-cat-main">
+                                <span class="cat-name" x-text="c.name" :title="c.name"></span>
+                                <span class="cat-count" x-text="c.count"></span>
+                                <span class="side-cat-actions">
+                                    <template x-if="c.id !== ''">
+                                        <button type="button" class="tab-action icon-btn icon-btn--sm side-cat-edit" title="重命名分类" aria-label="重命名分类"
+                                                @click.stop="catEditor.startRename(c)">
+<svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>
+</button>
+                                    </template>
+                                    <template x-if="c.id !== ''">
+                                        <button type="button" class="tab-action icon-btn icon-btn--sm side-cat-remove" title="删除分类" aria-label="删除分类"
+                                                @click.stop="removeCategory(c)">
+<svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+</button>
+                                    </template>
+                                </span>
+                            </span>
+                        </template>
+                        <template x-if="catEditor.editing === c.id">
+                            
+<input type="text" class="input-inline side-cat-input" aria-label="分类名称"
+       x-init="$el.focus(); $el.select();"
+       x-model="catEditor.draft"
+       @click.stop @dblclick.stop
+       @keydown.enter.prevent="catEditor.commitRename(c)"
+       @keydown.escape.stop.prevent="catEditor.cancelRename()"
+       @blur="catEditor.commitRename(c)">
+
+                        </template>
+                    </li>
+                </template>
+                <template x-if="catEditor.adding">
+                    <li class="row side-category-item is-editing">
+                        
+<input type="text" class="input-inline side-cat-input" placeholder="新分类..." aria-label="新分类名称"
+       x-init="$el.focus();"
+       x-model="catEditor.newName"
+       @click.stop @dblclick.stop
+       @keydown.enter.prevent="catEditor.commitAdd()"
+       @keydown.escape.stop.prevent="catEditor.cancelAdd()"
+       @blur="catEditor.commitAdd()">
+
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </aside>
+    <div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
+         title="拖动调节分类栏宽度，双击恢复默认"></div>
+
+    <div class="panel tag-content-panel split-main">
+        <div class="card-header">
+            <h3 class="card-title">标签列表</h3>
+            <div class="toolbar">
+                <div class="segmented" id="view-toggle">
+                    <button id="view-tree-btn" :class="{active: view === 'tree'}" @click="switchView('tree')">树形</button>
+                    <button id="view-flat-btn" :class="{active: view === 'flat'}" @click="switchView('flat')">平铺</button>
+                </div>
+                <div class="segmented" x-show="view === 'tree'">
+                    <button @click="collapseAll()">全部折叠</button>
+                    <button @click="expandAll()">全部展开</button>
+                </div>
+                <form id="tag-search-form" class="toolbar-form" @submit.prevent="doSearch()">
+                    <input name="q" x-model="queryInput" placeholder="搜索标签..." class="input-w-md">
+                    <button type="submit" class="btn btn-default glass">搜索</button>
+                    <button type="button" id="clear-search-btn" class="btn btn-ghost" x-show="query" @click.prevent="clearSearch()">清除</button>
+                </form>
+            </div>
+        </div>
+
+        
+        <div class="drop-zone-row" :class="{'is-dragging': dragging}" x-show="!loading && !error && view === 'tree'">
+            <div id="drag-root-zone" class="drop-zone">
+                
+<svg class="icon" aria-hidden="true"><use href="#i-arrow-to-top"/></svg>
+ 拖到这里成为顶级标签
+            </div>
+        </div>
+
+        <div id="tag-list-wrap">
+            <div class="skel skel-rows" role="status" aria-busy="true" aria-label="加载中" x-show="loading">
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+</div>
+            
+
+<div class="empty" x-show="!loading &amp;&amp; error">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>
+</div>
+    <div class="empty-text" x-text="error"></div>
+    
+</div>
+
+            
+
+<div class="empty" x-show="!loading &amp;&amp; !error &amp;&amp; view === &#39;tree&#39; &amp;&amp; tree.length === 0">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
+</div>
+    <div class="empty-text">暂无标签</div>
+    
+</div>
+
+            
+
+<div class="empty" x-show="!loading &amp;&amp; !error &amp;&amp; view === &#39;flat&#39; &amp;&amp; flatItems.length === 0">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
+</div>
+    <div class="empty-text">暂无标签</div>
+    
+</div>
+
+
+            <ul class="tree-root" x-ref="treeRoot" x-show="!loading && !error && view === 'tree'"></ul>
+
+            <template x-if="!loading && !error && view === 'flat'">
+                <div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr>
+                                <th>ID</th><th>标签名</th><th>所属分类</th><th>父标签</th><th>预设值</th><th>描述</th><th class="col-w-100">操作</th>
+                            </tr></thead>
+                            <tbody>
+                                <template x-for="item in flatItems" :key="'f' + item.id">
+                                    <tr>
+                                        <td class="col-id" data-label="ID" x-text="item.id"></td>
+                                        <td class="fw-500" data-label="标签名" x-text="item.name"></td>
+                                        <td data-label="所属分类" x-text="catName(item.cid)"></td>
+                                        <td class="text-muted" data-label="父标签" x-text="parentOf(item) || '—'"></td>
+                                        <td data-label="预设值">
+                                            <template x-for="v in valuesOf(item.id)" :key="'v' + v.id">
+                                                <span class="tag tag-clickable" title="点击删除"
+                                                      @click="removeTagValue(item.id, v.value)">
+                                                    <span x-text="v.value"></span> <span class="tag-remove">
+<svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+</span>
+                                                </span>
+                                            </template>
+                                            <a href="#" class="btn btn-ghost btn-xs ml-hair" @click.prevent="addTagValueModal(item.id, item.name)">+</a>
+                                        </td>
+                                        <td data-label="描述">
+<span x-data="inlineEdit"
+      data-model="item.desc" data-save-method="saveTagDescription" data-save-target="item" data-placeholder="添加描述"
+      @click.outside="editing && save()">
+    
+    <input x-ref="input" x-model="value" class="input-inline"
+           placeholder="添加描述"
+           readonly="readonly" :readonly="!editing" @click="enter"
+           @blur="editing && save()" @keydown="onKeydown">
+</span>
+</td>
+                                        <td data-label="操作"><span class="col-actions-inner">
+                                            <button type="button" class="btn btn-default btn-xs glass" @click="editTag(item)">编辑</button>
+                                            <button type="button" class="btn btn-danger btn-xs" @click="deleteTag(item.id, item.name)">删除</button>
+                                        </span></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+<nav class="pagination" x-data="pager" data-pagination="pagination" data-page-method="goToPage" x-show="totalPages > 1" aria-label="分页">
+    <button type="button" class="page-step page-jump" x-show="totalPages > 7"
+            :disabled="page <= 1" @click="go(1)" aria-label="第一页" title="第一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevrons-left"/></svg>
+
+    </button>
+    <button type="button" class="page-step" :disabled="!hasPrev"
+            @click="go(prevPage)" aria-label="上一页" title="上一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+
+    </button>
+    <template x-for="item in pages" :key="item.key">
+        <button type="button" class="page-num"
+                :class="{active: item.page === page, gap: item.ellipsis}"
+                :disabled="item.ellipsis === true"
+                :aria-hidden="item.ellipsis ? 'true' : 'false'"
+                :aria-current="item.page === page ? 'page' : 'false'"
+                @click="item.page !== page && go(item.page)"
+                x-text="item.ellipsis ? '…' : item.page"></button>
+    </template>
+    <button type="button" class="page-step" :disabled="!hasNext"
+            @click="go(nextPage)" aria-label="下一页" title="下一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+
+    </button>
+    <button type="button" class="page-step page-jump" x-show="totalPages > 7"
+            :disabled="page >= totalPages" @click="go(totalPages)"
+            aria-label="最后一页" title="最后一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevrons-right"/></svg>
+
+    </button>
+</nav>
+
+                </div>
+            </template>
+        </div>
+
+        
+        <div class="card-section inline-add">
+            <form id="add-tag-form-inline" class="form-row" @submit.prevent="submitAddTag()">
+                <div class="form-group">
+                    <label>标签名</label>
+                    <input name="tag_name" x-model="addName" required placeholder="例如: 作者" class="input-w-sm">
+                </div>
+                
+<div class="form-group pos-rel" x-data="tagSearch"
+     data-tags="parentTagChoices" data-model="addParent" data-reset-model="addParentReset" data-placeholder="搜索...">
+    <label>父标签（可选）</label>
+    <input id="parent_tag_select" name="parent_tag_name" class="input-w-sm" x-model="value"
+           :placeholder="placeholderText" autocomplete="off"
+           :class="{'tag-selected': selectedId}"
+           @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
+    <div id="parent-tag-dropdown" class="dropdown glass glass--pop dropdown--up" :class="{active: open}">
+        <template x-for="(t, i) in filtered" :key="tagKey(t)">
+            <div class="dropdown-item" :class="{highlighted: i === highlight}"
+                 @mouseover="highlight = i" @mousedown.prevent="select(t)">
+                <span x-text="t.path || t.name"></span> <small x-show="t.cat" x-text="' (' + t.cat + ')'"></small>
+            </div>
+        </template>
+    </div>
+</div>
+
+                <div class="form-group">
+                    <label>分类</label>
+                    
+<div class="select-menu input-w-sm select-menu--up" x-data="selectMenu"
+     data-options="categoryOptions" data-model="addCategoryID" data-change="onAddCategoryChange"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger" id="add-category"
+            aria-required="true"
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+                </div>
+                <div class="form-group">
+                    <label>描述</label>
+                    <input name="description" x-model="addDesc" placeholder="可选" class="input-w-sm">
+                </div>
+                <button type="submit" class="btn btn-primary">添加</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/core/drag.js"></script>
+<script src="/static/js/pages/tag/main.js"></script>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadCore, mountPage } from './helpers.mjs';
+import { fire, loadCore, mountPage } from './helpers.mjs';
 
 function createScanState(API, afterChange) {
   const sandbox = loadCore(['utils.js'], {
@@ -142,7 +142,7 @@ test('directoryTree with lazyUnindexed:false skips /api/files/expand when direct
 
   const dirEl = root.querySelector('[data-tree-path="sub"]');
   dirEl.open = true;
-  dirEl.dispatchEvent({ type: 'toggle' });
+  fire(dirEl, 'toggle', { bubbles: false });
 
   assert.deepEqual(expandCalls, []);
 });

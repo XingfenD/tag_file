@@ -6,6 +6,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Mount JS page suites against real rendered page fixtures in jsdom with the vendored Alpine, removing `mountAlpine` and the hand-written fake DOMs.
+- JS 页面测试套件统一改为 jsdom 配合仓库内 vendored Alpine 挂载真实页面夹具，移除 `mountAlpine` 与手写假 DOM。
+
 - Removed the unused modal close helper, unreachable modal validation branch, dead loader catch paths, and stale `warnMsg` options.
 - 移除未使用的模态关闭辅助方法、不可达的模态校验分支、不可达的列表加载 catch 路径及失效的 `warnMsg` 配置。
 

@@ -1,137 +1,236 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mountAlpine } from './helpers.mjs';
+import { fire, mountPage } from './helpers.mjs';
 
-function loadSearchPage(extra = {}) {
-  const { obj, sandbox } = mountAlpine('pages/search/main.js', 'searchPage', {
-    core: ['utils.js', 'paged.js'],
-    stubs: extra,
+const SCHEMA = [
+  { type: 'filename', ops: ['contains', 'not_contains', 'equals'] },
+  { type: 'tag', ops: ['has', 'not_has'] },
+  { type: 'tag_value', ops: ['has', 'not_has'] },
+  { type: 'size', ops: ['gt', 'gte', 'lt', 'lte'] },
+  { type: 'ext', ops: ['in', 'not_in'] },
+  { type: 'date', ops: ['gt', 'gte', 'lt', 'lte'] },
+];
+
+async function mountSearch({ url, tags = [], search } = {}) {
+  const searchRequests = [];
+  const API = {
+    get: async (req) => {
+      if (req === '/api/search/schema') return { ok: true, types: SCHEMA };
+      return { ok: false };
+    },
+    loadAllTagsSafe: async () => tags,
+    postJSON: async (req, payload) => {
+      searchRequests.push({ url: req, ...payload });
+      return search ? search(payload) : { ok: true, results: [], pagination: { total: 0, page: 1, total_pages: 0 } };
+    },
+  };
+  const mounted = await mountPage('pages/search/main.js', {
+    core: ['utils.js', 'paged.js', 'components.js', 'scrollspy.js'],
+    fixture: 'search',
+    xData: 'searchPage()',
+    stubs: { API },
+    url,
   });
-  obj._sandbox = sandbox;
-  return obj;
+  await mounted.settle(5);
+  return { ...mounted, searchRequests };
 }
 
-test('addRow / addTopGroup / removeRow edit the tree by identity', () => {
-  const obj = loadSearchPage();
-  obj.root.conditions = [];
+function setInput(el, value) {
+  el.value = value;
+  fire(el, 'input');
+}
 
-  obj.addRow(obj.root);
-  obj.addRow(obj.root);
-  assert.equal(obj.root.conditions.length, 2);
+async function addCondition(root, settle) {
+  fire(root.querySelector('#add-condition-btn'), 'click');
+  await settle();
+}
 
-  obj.addTopGroup();
-  assert.equal(obj.root.conditions.length, 3);
-  const group = obj.root.conditions[2];
-  assert.equal(obj.isGroup(group), true);
+async function addGroup(root, settle) {
+  fire(root.querySelector('#add-group-btn'), 'click');
+  await settle();
+}
 
-  obj.addRow(group);
+async function pickMenu(menu, index, settle) {
+  fire(menu.querySelector('.select-menu-trigger'), 'click');
+  await settle();
+  const option = menu.querySelectorAll('.select-menu-list .dropdown-item')[index];
+  assert.ok(option, `菜单里应有第 ${index} 个选项`);
+  fire(option, 'click');
+  await settle();
+}
+
+function removeRowButton(row) {
+  return Array.from(row.children).find((el) => el.tagName === 'BUTTON');
+}
+
+function topRows(root) {
+  return Array.from(root.querySelectorAll('#query-builder .qb-row'))
+    .filter((row) => !row.closest('.qb-group'));
+}
+
+function groupRows(group) {
+  return Array.from(group.querySelectorAll('.qb-row'));
+}
+
+function groups(root) {
+  return Array.from(root.querySelectorAll('.qb-group'));
+}
+
+test('builder buttons add and remove rows and groups by identity', async () => {
+  const { root, data, settle } = await mountSearch();
+
+  await addCondition(root, settle);
+  await addCondition(root, settle);
+  assert.equal(data.root.conditions.length, 2);
+  assert.equal(topRows(root).length, 2);
+
+  await addGroup(root, settle);
+  assert.equal(data.root.conditions.length, 3);
+  const group = data.root.conditions[2];
+  assert.equal(data.isGroup(group), true);
+  assert.equal(groups(root).length, 1);
+
+  const groupEl = groups(root)[0];
+  const addInGroup = groupEl.querySelector('.qb-actions button');
+  fire(addInGroup, 'click');
+  await settle();
   assert.equal(group.conditions.length, 2);
+  assert.equal(groupRows(groupEl).length, 2);
 
-  obj.removeRow(group.conditions[0]);
+  fire(removeRowButton(groupRows(groupEl)[0]), 'click');
+  await settle();
   assert.equal(group.conditions.length, 1, 'a row inside a group is removable');
-  obj.removeRow(obj.root.conditions[0]);
-  assert.equal(obj.root.conditions.length, 2, 'a top-level row is removable');
 
-  obj.removeRow({ qbid: 'qbn-never' });
-  assert.equal(obj.root.conditions.length, 2, 'an unknown id changes nothing');
+  fire(removeRowButton(topRows(root)[0]), 'click');
+  await settle();
+  assert.equal(data.root.conditions.length, 2, 'a top-level row is removable');
+
+  data.removeRow({ qbid: 'qbn-never' });
+  assert.equal(data.root.conditions.length, 2, 'an unknown id changes nothing');
 });
 
-test('removeRow finds a row handed back as a proxy copy', () => {
-  const obj = loadSearchPage();
-  obj.root.conditions = [];
-  obj.addRow(obj.root);
+test('deleting a rendered row removes that row rather than its neighbor', async () => {
+  const { root, data, settle } = await mountSearch();
+  await addCondition(root, settle);
+  await addCondition(root, settle);
 
-  // Alpine 模板里传回的行是代理对象：身份不等，只能靠 qbid 定位。
-  const copy = JSON.parse(JSON.stringify(obj.root.conditions[0]));
-  obj.removeRow(copy);
-  assert.equal(obj.root.conditions.length, 0);
+  const inputs = Array.from(root.querySelectorAll('.qb-val-name'));
+  setInput(inputs[0], 'first');
+  setInput(inputs[1], 'second');
+  await settle();
+
+  fire(removeRowButton(topRows(root)[0]), 'click');
+  await settle();
+
+  assert.equal(data.root.conditions.length, 1);
+  assert.equal(data.root.conditions[0].value, 'second');
+  assert.equal(topRows(root).length, 1);
 });
 
-test('toggleLogic flips a group between AND and OR', () => {
-  const obj = loadSearchPage();
-  assert.equal(obj.root.logic, 'and');
-  obj.toggleLogic(obj.root);
-  assert.equal(obj.root.logic, 'or');
-  obj.toggleLogic(obj.root);
-  assert.equal(obj.root.logic, 'and');
+test('toggleLogic flips a group between AND and OR', async () => {
+  const { root, data, settle } = await mountSearch();
+  await addGroup(root, settle);
+
+  const group = data.root.conditions[0];
+  const toggle = groups(root)[0].querySelector('.qb-logic-toggle');
+  assert.equal(group.logic, 'and');
+
+  fire(toggle, 'click');
+  await settle();
+  assert.equal(group.logic, 'or');
+
+  fire(toggle, 'click');
+  await settle();
+  assert.equal(group.logic, 'and');
 });
 
-test('buildQuery projects rows and drops empty ones', () => {
-  const obj = loadSearchPage();
-  obj.root.conditions = [];
+test('buildQuery projects rows and drops empty ones without mutating the tree', async () => {
+  const { root, data, settle } = await mountSearch();
+  await addCondition(root, settle);
+  await addCondition(root, settle);
+  await addCondition(root, settle);
 
-  const name = rowIn(obj, obj.root, 'filename');
-  name.value = '  report  ';
-  const blank = rowIn(obj, obj.root, 'filename');
-  blank.value = '   ';
-  const ext = rowIn(obj, obj.root, 'ext', 'in');
-  ext.value = 'jpg, png, ';
+  const rows = topRows(root);
+  setInput(rows[0].querySelector('.qb-val-name'), '  report  ');
+  setInput(rows[1].querySelector('.qb-val-name'), '   ');
+  await pickMenu(rows[2].querySelector('.qb-type'), 4, settle);
+  setInput(topRows(root)[2].querySelector('.qb-val-ext'), 'jpg, png, ');
+  await settle();
 
-  assert.deepEqual(JSON.parse(JSON.stringify(obj.buildQuery())), {
+  assert.deepEqual(JSON.parse(JSON.stringify(data.buildQuery())), {
     logic: 'and',
     conditions: [
       { type: 'filename', op: 'contains', value: 'report' },
       { type: 'ext', op: 'in', value: ['jpg', 'png'] },
     ],
   });
-  assert.equal(obj.root.conditions.length, 3, 'buildQuery must not mutate the tree');
+  assert.equal(data.root.conditions.length, 3);
 });
 
-test('tag_value without a tag is dropped instead of querying an unnamed tag', () => {
-  const obj = loadSearchPage();
-  obj.root.conditions = [];
+test('tag_value without a tag is dropped instead of querying an unnamed tag', async () => {
+  const { root, data, settle } = await mountSearch();
+  await addCondition(root, settle);
+  const rowEl = topRows(root)[0];
+  await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
 
-  const row = rowIn(obj, obj.root, 'tag_value');
-  row.value = 'only-value';
-  assert.equal(obj.buildQuery().conditions.length, 0);
+  setInput(rowEl.querySelector('.qb-val-input'), 'only-value');
+  await settle();
+  assert.equal(data.buildQuery().conditions.length, 0);
 
-  row.tag = '画师';
-  const cond = obj.buildQuery().conditions[0];
+  setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+  await settle();
+  const cond = data.buildQuery().conditions[0];
   assert.equal(cond.tag, '画师');
   assert.equal(cond.value, 'only-value');
 });
 
-test('size row uses the 1 MB default the controls show', () => {
-  const obj = loadSearchPage();
-  obj.root.conditions = [];
+test('size row uses the 1 MB default the controls show', async () => {
+  const { root, data, settle } = await mountSearch();
+  await addCondition(root, settle);
+  const rowEl = topRows(root)[0];
+  await pickMenu(rowEl.querySelector('.qb-type'), 3, settle);
 
-  rowIn(obj, obj.root, 'size');
-  assert.equal(obj.buildQuery().conditions[0].value, 1048576);
+  assert.equal(data.buildQuery().conditions[0].value, 1048576);
 
-  const row = obj.root.conditions[0];
-  row.num = '5';
-  assert.equal(obj.buildQuery().conditions[0].value, 5 * 1048576);
+  const num = rowEl.querySelector('.qb-val-number');
+  setInput(num, '5');
+  await settle();
+  assert.equal(data.buildQuery().conditions[0].value, 5242880);
 
-  row.num = '0';
-  const zero = obj.buildQuery().conditions[0];
+  setInput(num, '0');
+  await settle();
+  const zero = data.buildQuery().conditions[0];
   assert.ok(zero, 'size 0 must stay a condition');
   assert.equal(zero.value, 0);
 
-  row.num = '2';
-  row.unit = '1024';
-  assert.equal(obj.buildQuery().conditions[0].value, 2048);
+  setInput(num, '2');
+  await pickMenu(rowEl.querySelector('.qb-val-unit'), 1, settle);
+  assert.equal(data.buildQuery().conditions[0].value, 2048);
 });
 
-test('groups round-trip through buildQuery and empty groups disappear', () => {
-  const obj = loadSearchPage();
-  obj.root.conditions = [];
-  obj.root.logic = 'or';
+test('groups round-trip through buildQuery and empty groups disappear', async () => {
+  const { root, data, settle } = await mountSearch();
+  await addCondition(root, settle);
+  setInput(topRows(root)[0].querySelector('.qb-val-name'), 'report');
+  await settle();
 
-  const first = rowIn(obj, obj.root, 'filename');
-  first.value = 'report';
+  await addGroup(root, settle);
+  const firstGroup = groups(root)[0];
+  await pickMenu(firstGroup.querySelector('.qb-row .qb-type'), 4, settle);
+  setInput(firstGroup.querySelector('.qb-val-ext'), 'jpg');
+  await settle();
 
-  obj.addTopGroup();
-  const group = obj.root.conditions[1];
-  group.logic = 'and';
-  group.conditions = [];
-  const second = rowIn(obj, group, 'ext', 'in');
-  second.value = 'jpg';
+  await addGroup(root, settle);
+  assert.equal(data.root.conditions.length, 3);
+  const secondGroup = groups(root)[1];
+  fire(removeRowButton(secondGroup.querySelector('.qb-row')), 'click');
+  await settle();
+  assert.equal(data.root.conditions[2].conditions.length, 0);
 
-  obj.addTopGroup();
-  const empty = obj.root.conditions[2];
-  empty.conditions = [];
+  data.root.logic = 'or';
+  await settle();
 
-  assert.deepEqual(JSON.parse(JSON.stringify(obj.buildQuery())), {
+  assert.deepEqual(JSON.parse(JSON.stringify(data.buildQuery())), {
     logic: 'or',
     conditions: [
       { type: 'filename', op: 'contains', value: 'report' },
@@ -140,53 +239,49 @@ test('groups round-trip through buildQuery and empty groups disappear', () => {
   });
 });
 
-test('history backfill rebuilds the rows and their values', () => {
-  const obj = loadSearchPage();
-  obj.doSearch = () => {}; // the restore is the unit under test, not the follow-up request
-
-  obj.useHistory({
-    query: {
-      logic: 'or',
-      conditions: [
-        { type: 'size', op: 'gt', value: 1048576 },
-        { logic: 'and', conditions: [{ type: 'filename', op: 'contains', value: 'log' }] },
-      ],
-    },
-  });
-
-  assert.deepEqual(JSON.parse(JSON.stringify(obj.buildQuery())), {
+test('history backfill rebuilds the rows and their values', async () => {
+  const { root, data, searchRequests, settle } = await mountSearch();
+  const query = {
     logic: 'or',
     conditions: [
       { type: 'size', op: 'gt', value: 1048576 },
       { logic: 'and', conditions: [{ type: 'filename', op: 'contains', value: 'log' }] },
     ],
-  });
+  };
+
+  data.useHistory({ query });
+  await settle(5);
+
+  assert.equal(searchRequests.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(searchRequests[0].query)), query);
+  assert.deepEqual(JSON.parse(JSON.stringify(data.buildQuery())), query);
+  assert.equal(root.querySelector('.qb-val-number').value, '1');
+  assert.equal(root.querySelector('.qb-val-name').value, 'log');
 });
 
-test('a restored group deeper than the builder renders is hoisted, not dropped', () => {
-  const obj = loadSearchPage();
-  obj.doSearch = () => {};
+test('a restored group deeper than the builder renders is hoisted, not dropped', async () => {
+  const { data, settle } = await mountSearch();
+  const query = {
+    logic: 'and',
+    conditions: [
+      { logic: 'or', conditions: [
+        { type: 'filename', op: 'contains', value: 'a' },
+        { logic: 'and', conditions: [{ type: 'ext', op: 'in', value: ['jpg'] }] },
+      ] },
+    ],
+  };
 
-  obj.useHistory({
-    query: {
-      logic: 'and',
-      conditions: [
-        { logic: 'or', conditions: [
-          { type: 'filename', op: 'contains', value: 'a' },
-          { logic: 'and', conditions: [{ type: 'ext', op: 'in', value: ['jpg'] }] },
-        ] },
-      ],
-    },
-  });
+  data.useHistory({ query });
+  await settle(5);
 
-  assert.equal(obj.root.conditions.length, 1, 'the deep group must not add a third level');
-  assert.equal(obj.isGroup(obj.root.conditions[0]), true);
-  const query = JSON.parse(JSON.stringify(obj.buildQuery()));
-  assert.deepEqual(query.conditions[0].conditions.map((c) => c.type), ['filename', 'ext'],
+  assert.equal(data.root.conditions.length, 1, 'the deep group must not add a third level');
+  assert.equal(data.isGroup(data.root.conditions[0]), true);
+  const built = JSON.parse(JSON.stringify(data.buildQuery()));
+  assert.deepEqual(built.conditions[0].conditions.map((c) => c.type), ['filename', 'ext'],
     'the hoisted row keeps its own condition');
 });
 
-test('restoreFromUrl triggers one search request and queryToSummary renders OR and tag_value', () => {
+test('restoreFromUrl triggers one search request and queryToSummary distinguishes logic and tag_value', async () => {
   const query = {
     logic: 'or',
     conditions: [
@@ -194,25 +289,17 @@ test('restoreFromUrl triggers one search request and queryToSummary renders OR a
       { type: 'tag_value', op: 'has', tag: '画师', value: 'A' },
     ],
   };
-  const win = { location: { search: '' } };
-  const obj = loadSearchPage({ window: win, URLSearchParams });
-  win.location.search = '?q=' + obj._sandbox.encodeSearchState({ query, view: 'grid' });
+  const url = 'http://localhost/search?q=' + encodeURIComponent(JSON.stringify({ query, view: 'grid' }));
+  const { root, data, sandbox, searchRequests } = await mountSearch({ url });
 
-  let searchCalls = 0;
-  obj.doSearch = () => { searchCalls++; };
-  obj.restoreFromUrl();
-  assert.equal(searchCalls, 1, 'restoreFromUrl must issue exactly one search');
-  assert.equal(obj.resultView, 'grid');
+  assert.equal(searchRequests.length, 1, 'restoreFromUrl must issue exactly one search');
+  assert.deepEqual(JSON.parse(JSON.stringify(searchRequests[0].query)), query);
+  assert.equal(data.resultView, 'grid');
+  assert.equal(root.querySelector('#result-view-toggle button:nth-child(2)').classList.contains('active'), true);
 
-  const summary = obj._sandbox.queryToSummary(query);
-  assert.ok(summary.includes(' OR '), 'OR group must join with OR: ' + summary);
-  assert.ok(summary.includes('画师') && summary.includes('A'), 'tag_value summary must include tag and value: ' + summary);
+  const summary = sandbox.queryToSummary(query);
+  const andSummary = sandbox.queryToSummary({ ...query, logic: 'and' });
+  assert.ok(summary.includes('cat'));
+  assert.ok(summary.includes('画师') && summary.includes('A'));
+  assert.notEqual(summary, andSummary, 'OR and AND groups must summarize differently');
 });
-
-function rowIn(obj, group, type, op) {
-  obj.addRow(group);
-  const row = group.conditions[group.conditions.length - 1];
-  obj.setRowType(row, type);
-  if (op) row.op = op;
-  return row;
-}

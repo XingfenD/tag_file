@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mountAlpine } from './helpers.mjs';
+import { fire, mountPage } from './helpers.mjs';
+
 function createIntervals() {
   let nextId = 1;
   const timers = new Map();
@@ -18,19 +19,24 @@ function createIntervals() {
     },
   };
 }
-function loadHomePage(stats, opts = {}) {
+
+function mountHome(stats, opts = {}) {
   const calls = [];
   const intervals = createIntervals();
-  const { obj, sandbox } = mountAlpine('pages/home/main.js', 'homePage', {
-    core: ['utils.js'],
+  const mounted = mountPage('pages/home/main.js', {
+    core: ['utils.js', 'components.js', 'scrollspy.js'],
+    fixture: 'home',
+    xData: 'homePage()',
     stubs: {
       API: {
         get: async (url) => {
           calls.push(url);
-          if (url === '/api/stats') return { ok: true, stats };
-          return { ok: false };
+          if (url !== '/api/stats') return { ok: false };
+          const s = typeof stats === 'function' ? stats() : stats;
+          return s ? { ok: true, stats: s } : { ok: false, msg: '统计不可用' };
         },
         post: opts.post || (async () => ({ ok: true })),
+        upload: async () => ({ ok: true }),
         onError: () => {},
       },
       subscribeEvents: opts.subscribeEvents || (() => () => {}),
@@ -38,115 +44,111 @@ function loadHomePage(stats, opts = {}) {
       clearInterval: intervals.clearInterval,
     },
   });
-  return { obj, calls, sandbox, flushIntervals: intervals.flush };
+  return mounted.then(async (m) => {
+    await m.settle(5);
+    return { ...m, calls, flushIntervals: intervals.flush };
+  });
 }
 
-// 首页只发一次聚合请求即可填充全部控制台统计数。
 test('home reads one stats request and renders every console number', async () => {
-  const { obj, calls } = loadHomePage({
+  const { data, calls } = await mountHome({
     files: 8, done_files: 2, categories: 3, tags: 12, configs: 5,
     pending_suggestions: 4, running_tasks: 1,
   });
-  await obj.init();
 
-  assert.equal(obj.loading, false);
   assert.deepEqual(calls, ['/api/stats']);
-  assert.equal(obj.files, 8);
-  assert.equal(obj.done, 2);
-  assert.equal(obj.pending, 4);
-  assert.equal(obj.running, 1);
-  assert.equal(obj.categories, 3);
-  assert.equal(obj.tags, 12);
-  assert.equal(obj.configs, 5);
-  assert.equal(obj.completionPct, 25);
+  assert.equal(data.loading, false);
+  assert.equal(data.files, 8);
+  assert.equal(data.done, 2);
+  assert.equal(data.pending, 4);
+  assert.equal(data.running, 1);
+  assert.equal(data.categories, 3);
+  assert.equal(data.tags, 12);
+  assert.equal(data.configs, 5);
+  assert.equal(data.completionPct, 25);
 });
 
 test('a successful scan refreshes the stats', async () => {
-  const { obj, calls } = loadHomePage({ files: 1 }, {
+  const { root, calls, settle } = await mountHome({ files: 1 }, {
     post: async () => ({ ok: true, msg: '扫描完成' }),
   });
-  await obj.submitScan();
-  assert.deepEqual(calls, ['/api/stats']);
+  const before = calls.length;
+
+  fire(root.querySelector('#home-scan-scan-form'), 'submit');
+  await settle(5);
+
+  assert.equal(calls.length, before + 1);
+  assert.equal(calls[calls.length - 1], '/api/stats');
 });
 
 test('a failed scan leaves the console numbers alone', async () => {
-  const { obj, calls } = loadHomePage({ files: 1 }, {
+  const { root, calls, settle } = await mountHome({ files: 1 }, {
     post: async () => ({ ok: false, msg: '扫描失败' }),
   });
-  await obj.submitScan();
-  assert.deepEqual(calls, []);
+  const before = calls.length;
+
+  fire(root.querySelector('#home-scan-scan-form'), 'submit');
+  await settle(5);
+
+  assert.equal(calls.length, before);
 });
 
-test('completion is 0 on an empty library and never exceeds 100', () => {
-  const { obj } = loadHomePage({});
-  assert.equal(obj.completionPct, 0);
-  obj.files = 2;
-  obj.done = 5;
-  assert.equal(obj.completionPct, 100);
+test('completion is 0 on an empty library and never exceeds 100', async () => {
+  const { data } = await mountHome({});
+  assert.equal(data.completionPct, 0);
+
+  data.files = 2;
+  data.done = 5;
+  assert.equal(data.completionPct, 100);
 });
 
-// 「扫描目录」入口：先让折叠卡展开，再滚过去；只有一条折叠条时用户还得再点一次。
-test('the scan shortcut expands the scan card before scrolling to it', () => {
-  const { obj, sandbox } = loadHomePage({});
+test('the scan shortcut expands the scan card before scrolling to it', async () => {
+  const { root, sandbox, settle } = await mountHome({});
+  const card = root.querySelector('#home-scan');
+  const body = card.querySelector('.config-group-body');
   const scrolled = [];
-  const dispatched = [];
-  sandbox.document.getElementById = (id) => (id === 'home-scan'
-    ? { scrollIntoView: (opts) => scrolled.push(opts) }
-    : null);
-  obj.$dispatch = (name, detail) => dispatched.push([name, detail]);
+  card.scrollIntoView = (opts) => scrolled.push(opts);
+  const expanded = [];
+  sandbox.addEventListener('expand-section', (e) => expanded.push(e.detail));
 
-  obj.openScan();
+  assert.equal(body.classList.contains('is-collapsed'), true);
+  fire(root.querySelector('.workflow-grid a[href="#home-scan"]'), 'click');
+  await settle();
 
-  assert.deepEqual(dispatched, [['expand-section', 'home-scan']]);
+  assert.deepEqual(expanded, ['home-scan']);
+  assert.equal(body.classList.contains('is-collapsed'), false);
   assert.deepEqual(structuredClone(scrolled), [{ behavior: 'smooth', block: 'start' }]);
 });
 
-// 首帧直出，之后的 AI 推送刷新走 count-up 到目标值。
 test('home subscribes to AI events and animates stats on push', async () => {
   let stats = { files: 8, done_files: 2, categories: 3, tags: 12, configs: 5 };
-  const calls = [];
-  const intervals = createIntervals();
   let push = null;
-  const { obj } = mountAlpine('pages/home/main.js', 'homePage', {
-    core: ['utils.js'],
-    stubs: {
-      API: { get: async (url) => { calls.push(url); return { ok: true, stats }; }, onError: () => {} },
-      subscribeEvents: (url, opts) => { push = opts.onEvent; return () => {}; },
-      setInterval: intervals.setInterval,
-      clearInterval: intervals.clearInterval,
-    },
+  const { data, calls, flushIntervals } = await mountHome(() => stats, {
+    subscribeEvents: (url, opts) => { push = opts.onEvent; return () => {}; },
   });
-  await obj.init();
   assert.equal(calls.length, 1);
   assert.equal(typeof push, 'function', 'push handler captured');
 
   stats = { files: 10, done_files: 4, categories: 3, tags: 12, configs: 5 };
   await push();
-  intervals.flush();
+  flushIntervals();
+
   assert.equal(calls.length, 2);
-  assert.equal(obj.files, 10);
-  assert.equal(obj.done, 4);
+  assert.equal(data.files, 10);
+  assert.equal(data.done, 4);
 });
 
-test('home keeps the last known stats when a refresh fails and resets error on recovery', async () => {  let ok = false;
-  const { obj } = mountAlpine('pages/home/main.js', 'homePage', {
-    core: ['utils.js'],
-    stubs: {
-      API: {
-        get: async () => (ok ? { ok: true, stats: { files: 3 } } : { ok: false, msg: '统计不可用' }),
-      },
-    },
-  });
-  assert.equal(obj.loading, true);
-
-  await obj.refreshStats();
-  assert.equal(obj.loading, false);
-  assert.equal(obj.files, '-');
-  assert.ok(obj.error);
+test('home keeps the last known stats when a refresh fails and resets error on recovery', async () => {
+  let ok = false;
+  const { data, settle } = await mountHome(() => (ok ? { files: 3 } : null));
+  assert.equal(data.loading, false);
+  assert.equal(data.files, '-');
+  assert.ok(data.error);
 
   ok = true;
-  await obj.refreshStats();
-  assert.equal(obj.loading, false);
-  assert.equal(obj.files, 3);
-  assert.equal(obj.error, '');
+  await data.refreshStats();
+  await settle();
+
+  assert.equal(data.files, 3);
+  assert.equal(data.error, '');
 });

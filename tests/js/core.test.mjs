@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { loadCore, loadPage, mapStore, mountAlpine } from './helpers.mjs';
+import { fire, loadCore, loadPage, mountPage } from './helpers.mjs';
 function withFetch(status, envelope) {
   const toasts = [];
   const body = () => new Response(JSON.stringify(envelope), {
@@ -79,63 +79,123 @@ test('mutation methods fall back to a failure envelope on non-JSON responses', a
   assert.deepEqual(structuredClone(d), { ok: false, msg: 'HTTP 502' });
 });
 
-function configGroup(stored, cfg, opts = {}) {
-  return mountAlpine(['core/components.js'], 'configGroup', {
-    core: ['utils.js'],
-    stubs: {
-      localStorage: { getItem: () => stored, setItem: () => {} },
-      location: { hash: opts.hash || '' },
+async function mountHomeAt({ url, storage = {}, stubs = {} } = {}) {
+  const mounted = await mountPage('pages/home/main.js', {
+    core: ['utils.js', 'components.js', 'scrollspy.js'],
+    fixture: 'home',
+    xData: 'homePage()',
+    url,
+    beforeScripts: (sandbox) => {
+      for (const [key, value] of Object.entries(storage)) sandbox.localStorage.setItem(key, value);
     },
-    args: [cfg],
-    props: opts.domId ? { $el: { id: opts.domId } } : null,
-    initialize: true,
-  }).obj;
+    stubs: {
+      API: {
+        get: async (req) => (req === '/api/stats' ? { ok: true, stats: {} } : { ok: false }),
+        post: async () => ({ ok: true }),
+        upload: async () => ({ ok: true }),
+        onError: () => {},
+      },
+      subscribeEvents: () => () => {},
+      ...stubs,
+    },
+  });
+  await mounted.settle(5);
+  return mounted;
 }
 
-test('configGroup falls back to startCollapsed when nothing is stored', () => {
-  assert.equal(configGroup(null, { id: 'home-scan', startCollapsed: true }).collapsed, true);
-  assert.equal(configGroup(null, { id: 'home-scan' }).collapsed, false);
+async function mountConfigFixture({ url, storage = {} } = {}) {
+  const mounted = await mountPage('pages/config/main.js', {
+    core: ['utils.js', 'components.js', 'scrollspy.js'],
+    fixture: 'config',
+    xData: 'configPage()',
+    url,
+    beforeScripts: (sandbox) => {
+      for (const [key, value] of Object.entries(storage)) sandbox.localStorage.setItem(key, value);
+    },
+    stubs: {
+      API: {
+        get: async (req) => (req === '/api/config/schema'
+          ? { ok: true, blocks: [{ id: 'demo', title: 'Demo', order: 1, input_boxes: [] }] }
+          : { ok: false }),
+        post: async () => ({ ok: true }),
+        onError: () => {},
+      },
+    },
+  });
+  await mounted.settle(5);
+  return mounted;
+}
+
+function configGroupData(mounted, selector) {
+  return mounted.sandbox.Alpine.$data(mounted.doc.querySelector(selector));
+}
+
+test('configGroup falls back to startCollapsed when nothing is stored', async () => {
+  const config = await mountConfigFixture();
+  assert.equal(configGroupData(config, '#config-card-demo').collapsed, false);
+  const home = await mountHomeAt();
+  assert.equal(configGroupData(home, '#home-scan').collapsed, true);
 });
 
-test('configGroup lets a stored choice win over startCollapsed', () => {
-  assert.equal(configGroup('{"home-scan":false}', { id: 'home-scan', startCollapsed: true }).collapsed, false);
-  assert.equal(configGroup('{"home-scan":true}', { id: 'home-scan', startCollapsed: false }).collapsed, true);
+test('configGroup lets a stored choice win over startCollapsed', async () => {
+  const home = await mountHomeAt({
+    storage: { tagfile_home_scan_collapsed: '{"home-scan":false}' },
+  });
+  assert.equal(configGroupData(home, '#home-scan').collapsed, false);
+
+  const config = await mountConfigFixture({
+    storage: { tagfile_config_collapsed: '{"demo":true}' },
+  });
+  assert.equal(configGroupData(config, '#config-card-demo').collapsed, true);
 });
 
-test('configGroup expands on a matching #hash without overwriting the stored choice', () => {
-  const group = configGroup('{"home-scan":true}', { id: 'home-scan', startCollapsed: true },
-    { hash: '#home-scan', domId: 'home-scan' });
-  assert.equal(group.collapsed, false);
+test('configGroup expands on a matching #hash without overwriting the stored choice', async () => {
+  const home = await mountHomeAt({
+    url: 'http://localhost/#home-scan',
+    storage: { tagfile_home_scan_collapsed: '{"home-scan":true}' },
+  });
+  assert.equal(configGroupData(home, '#home-scan').collapsed, false);
+  assert.equal(home.sandbox.localStorage.getItem('tagfile_home_scan_collapsed'), '{"home-scan":true}');
 });
 
-test('configGroup leaves other #hash targets collapsed', () => {
-  const group = configGroup('{"home-scan":true}', { id: 'home-scan', startCollapsed: true },
-    { hash: '#ai-sug-card', domId: 'home-scan' });
-  assert.equal(group.collapsed, true);
+test('configGroup leaves other #hash targets collapsed', async () => {
+  const home = await mountHomeAt({
+    url: 'http://localhost/#ai-sug-card',
+    storage: { tagfile_home_scan_collapsed: '{"home-scan":true}' },
+  });
+  assert.equal(configGroupData(home, '#home-scan').collapsed, true);
 });
 
-// 锚点里写的是卡片的 DOM id（ai-enqueue-card、config-card-<id>），存储键用的是
-// 另一个 id；按存储键判断会让跨页链接落在折叠条上。
-test('configGroup matches the #hash against the element id, not the storage id', () => {
-  const group = configGroup('{"ai-enqueue":true}', { id: 'ai-enqueue', startCollapsed: true },
-    { hash: '#ai-enqueue-card', domId: 'ai-enqueue-card' });
-  assert.equal(group.collapsed, false);
-});
-
-test('configGroup.expand opens the group and persists the choice', () => {
-  const ls = mapStore({ tagfile_home_scan_collapsed: '{"home-scan":true}' });
-  const group = mountAlpine(['core/components.js'], 'configGroup', {
+test('configGroup matches the #hash against the element id, not the storage id', async () => {
+  const mounted = await mountPage(['core/components.js'], {
     core: ['utils.js'],
-    stubs: { localStorage: ls },
-    args: [{ id: 'home-scan', key: 'tagfile_home_scan_collapsed', startCollapsed: true }],
-    initialize: true,
-  }).obj;
+    xData: "configGroup({ id: 'ai-enqueue', startCollapsed: true })",
+    url: 'http://localhost/#ai-enqueue-card',
+    beforeScripts: (sandbox) => {
+      sandbox.localStorage.setItem('tagfile_config_collapsed', '{"ai-enqueue":true}');
+    },
+    build: (doc) => {
+      const el = doc.createElement('div');
+      el.id = 'ai-enqueue-card';
+      return el;
+    },
+  });
+  await mounted.settle(5);
+  assert.equal(mounted.data.collapsed, false);
+});
+
+test('configGroup.expand opens the group and persists the choice', async () => {
+  const home = await mountHomeAt({
+    storage: { tagfile_home_scan_collapsed: '{"home-scan":true}' },
+  });
+  const group = configGroupData(home, '#home-scan');
   assert.equal(group.collapsed, true);
 
-  group.expand();
+  home.sandbox.dispatchEvent(new home.sandbox.CustomEvent('expand-section', { detail: 'home-scan' }));
+  await home.settle();
 
   assert.equal(group.collapsed, false);
-  assert.deepEqual(ls.store, { tagfile_home_scan_collapsed: '{"home-scan":false}' });
+  assert.equal(home.sandbox.localStorage.getItem('tagfile_home_scan_collapsed'), '{"home-scan":false}');
 });
 
 /* subscribeEvents：有 EventSource 走推送、没有才轮询兜底，unsubscribe 收口两条资源。
@@ -315,98 +375,86 @@ test('ai badges render only server-declared file statuses', async () => {
   assert.equal(s.aiBadgeText('queued'), '', 'queued 是任务态，不是文件态');
 });
 
-/* 页面目录条目按 scroll-margin-top 对齐区块，让开吸顶标题栏。 */
-function sectionNav(ids) {
+test('sectionNav returns the first entry to the page top', async () => {
+  const { root, doc } = await mountHomeAt();
   const calls = { top: [], into: [] };
-  const els = {};
-  ids.forEach((id) => {
-    els[id] = { id, scrollIntoView: (o) => calls.into.push([id, o.block, o.behavior]) };
-  });
-  const obj = mountAlpine(['core/components.js'], 'sectionNav', {
-    core: ['scrollspy.js'],
-    stubs: {
-      document: {
-        getElementById: (id) => els[id] || null,
-        querySelector: () => ({ scrollTo: (o) => calls.top.push([o.top, o.behavior]) }),
-      },
-    },
-    props: { $el: { querySelectorAll: () => ids.map((id) => ({ getAttribute: () => id })) } },
-    initialize: true,
-  }).obj;
-  return { obj, calls };
-}
+  doc.querySelector('.main').scrollTo = (o) => calls.top.push([o.top, o.behavior]);
+  root.querySelector('#home-overview').scrollIntoView = (o) => calls.into.push(['home-overview', o.block, o.behavior]);
 
-test('sectionNav returns the first entry to the page top', () => {
-  const { obj, calls } = sectionNav(['home-overview', 'home-workflows']);
-  obj.jump('home-overview');
+  fire(root.querySelector('aside.section-nav a[data-target="home-overview"]'), 'click');
+
   assert.deepEqual(calls.top, [[0, 'smooth']]);
   assert.deepEqual(calls.into, []);
 });
 
-test('sectionNav keeps scroll-margin alignment for the remaining entries', () => {
-  const { obj, calls } = sectionNav(['home-overview', 'home-workflows']);
-  obj.jump('home-workflows');
+test('sectionNav keeps scroll-margin alignment for the remaining entries', async () => {
+  const { root, doc } = await mountHomeAt();
+  const calls = { top: [], into: [] };
+  doc.querySelector('.main').scrollTo = (o) => calls.top.push([o.top, o.behavior]);
+  root.querySelector('#home-workflows').scrollIntoView = (o) => calls.into.push(['home-workflows', o.block, o.behavior]);
+
+  fire(root.querySelector('aside.section-nav a[data-target="home-workflows"]'), 'click');
+
   assert.deepEqual(calls.top, []);
   assert.deepEqual(calls.into, [['home-workflows', 'start', 'smooth']]);
 });
 
-test('sectionNav automatically re-collects anchors inserted after init and cleans up observers', () => {
+test('sectionNav automatically re-collects anchors inserted after init and cleans up observers', async () => {
   const calls = { top: [], into: [] };
-  const els = {};
-  const anchors = [];
-  const mos = [];
   const ios = [];
-  const add = (id) => {
-    els[id] = { id, scrollIntoView: (o) => calls.into.push([id, o.block]) };
-    anchors.push({ getAttribute: () => id });
-  };
-  class FakeMutationObserver {
-    constructor(cb) { this.cb = cb; this.disconnected = false; mos.push(this); }
-    observe(target, opts) { this.target = target; this.opts = opts; }
-    disconnect() { this.disconnected = true; }
-  }
   class FakeIntersectionObserver {
     constructor(cb) { this.cb = cb; this.observed = []; this.disconnected = false; ios.push(this); }
     observe(el) { this.observed.push(el); }
     disconnect() { this.disconnected = true; }
   }
-  const obj = mountAlpine(['core/components.js'], 'sectionNav', {
-    core: ['scrollspy.js'],
-    stubs: {
-      MutationObserver: FakeMutationObserver,
-      IntersectionObserver: FakeIntersectionObserver,
-      document: {
-        getElementById: (id) => els[id] || null,
-        querySelector: () => ({ scrollTo: (o) => calls.top.push([o.top, o.behavior]) }),
-      },
-    },
-    props: { $el: { querySelectorAll: () => anchors } },
-    initialize: true,
-  }).obj;
+  const { root, doc, sandbox, settle } = await mountHomeAt({
+    stubs: { IntersectionObserver: FakeIntersectionObserver },
+  });
+  const main = doc.querySelector('.main');
+  main.scrollTo = (o) => calls.top.push([o.top, o.behavior]);
+  const nav = root.querySelector('aside.section-nav');
+  const navData = sandbox.Alpine.$data(nav);
+  const list = nav.querySelector('.section-nav-list');
   const observedIds = () => ios
     .filter((io) => !io.disconnected)
     .flatMap((io) => io.observed.map((el) => el.id));
+  const addTarget = (id) => {
+    const link = doc.createElement('a');
+    link.className = 'row section-nav-item';
+    link.setAttribute('data-target', id);
+    list.appendChild(link);
+    const section = doc.createElement('div');
+    section.id = id;
+    section.scrollIntoView = (o) => calls.into.push([id, o.block, o.behavior]);
+    root.appendChild(section);
+  };
 
-  add('card-a');
-  add('card-b');
-  mos[0].cb();
-  assert.deepEqual(observedIds(), ['card-a', 'card-b']);
+  assert.deepEqual(observedIds(), ['home-overview', 'home-workflows', 'home-scan', 'home-backup']);
 
-  obj.jump('card-a');
+  addTarget('card-a');
+  addTarget('card-b');
+  await settle(3);
+  assert.deepEqual(observedIds().slice(-2), ['card-a', 'card-b']);
+
+  navData.jump('home-overview');
   assert.deepEqual(calls.top, [[0, 'smooth']]);
-  obj.jump('card-b');
-  assert.deepEqual(calls.into, [['card-b', 'start']]);
+  navData.jump('card-a');
+  assert.deepEqual(calls.into, [['card-a', 'start', 'smooth']]);
 
-  mos[0].cb();
-  assert.deepEqual(observedIds(), ['card-a', 'card-b']);
+  const observerCount = ios.length;
+  nav.appendChild(doc.createTextNode('noop'));
+  await settle(3);
+  assert.equal(ios.length, observerCount);
 
-  add('card-c');
-  mos[0].cb();
-  assert.deepEqual(observedIds(), ['card-a', 'card-b', 'card-c']);
+  addTarget('card-c');
+  await settle(3);
+  assert.deepEqual(observedIds().slice(-3), ['card-a', 'card-b', 'card-c']);
 
-  obj.destroy();
+  navData.destroy();
   assert.deepEqual(observedIds(), []);
-  assert.ok(mos.every((mo) => mo.disconnected));
+  addTarget('card-d');
+  await settle(3);
+  assert.deepEqual(observedIds(), []);
 });
 test('all page scripts evaluate top-level code before core scripts load', () => {
   const pagesRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../cmd/webui/static/js/pages');

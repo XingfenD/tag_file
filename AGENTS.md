@@ -11,7 +11,7 @@
 - Module `github.com/XingfenD/tag_file` (capital `D`), Go 1.25.0, SQLite via GORM (`.tagfile/tagfile.db`, `AutoMigrate` only — no raw SQL migrations). No linter/CI.
 - Build: `make build` (`tagfile.out`), `make build-webui` (`tagfile-webui.out`). Never build ad-hoc test binaries.
 - Dev server: `make docker-demo`, then `docker run -d --name tagfile-demo -p 8090:8088 tagfile-webui-demo`. `Dockerfile.demo` builds both binaries and seeds `/demo` through `scripts/setup_demo_workspace.sh`, so the container serves the same data as `make demo`. Tear down with `docker rm -f tagfile-demo`.
-- Verify: `go test ./... -count=1`, `make fe-check`, `make fe-test`。
+- Verify: `go test ./... -count=1`, `make fe-check`, `make fe-test`. `make fe-test` runs `npm ci` first when `node_modules` is missing; jsdom (the DOM for Alpine mounts in `tests/js`) is the only JS devDependency.
 
 ## Code & Comment Discipline
 - **Comments state current invariants, never diff history**: explain *why* a non-obvious constraint exists now (locks, external API quirks, ordering contracts). Put "what changed / why we moved away from X" in commit messages or CHANGELOG.

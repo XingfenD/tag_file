@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mountPage } from './helpers.mjs';
+import { fire, mountPage } from './helpers.mjs';
 
 const node = (id, cid, children, name, path) => {
   const n = { tag: { id, name: name || ('t' + id), cid, path: path || ('t' + id) } };
@@ -83,7 +83,7 @@ test('collapsed subtrees stay in the DOM and collapse is class-driven', async ()
   assert.ok(li1 && li2, 'subtree is rendered even when collapsed');
   assert.equal(li1.classList.contains('collapsed'), true);
 
-  li1.querySelector('[data-action="toggle-collapse"]').dispatchEvent({ type: 'click' });
+  fire(li1.querySelector('[data-action="toggle-collapse"]'), 'click');
   await settle();
 
   assert.equal(li1.classList.contains('collapsed'), false);
@@ -404,7 +404,7 @@ test('refresh during drag preserves the source across moves and row updates', as
   assert.equal(b.querySelector('li[data-tag-id="3"]'), source);
   assert.ok(source.textContent.includes('new'));
   assert.ok(source.textContent.includes('beta'));
-  assert.deepEqual(source.querySelectorAll('[data-value]').map((el) => el.getAttribute('data-value')), ['y', 'x', 'w']);
+  assert.deepEqual(Array.from(source.querySelectorAll('[data-value]')).map((el) => el.getAttribute('data-value')), ['y', 'x', 'w']);
   assert.equal(source.classList.contains('collapsed'), true);
 
   tree = [node(1, 1, [branch('new')]), node(2, 1)];
@@ -470,20 +470,20 @@ test('drag moves preserve subtree identity, paths and sibling order without relo
   drag.onEnd(nodeD, { type: 'item', el: nodeB });
   await settle();
   assert.equal(nodeC.parentNode, bList);
-  assert.deepEqual(bList.children.map((el) => el.getAttribute('data-tag-id')), ['3', '7']);
+  assert.deepEqual(Array.from(bList.children).map((el) => el.getAttribute('data-tag-id')), ['3', '7']);
 
   drag.onEnd(nodeA, { type: 'item', el: nodeB });
   await settle();
   assert.equal(nodeC.parentNode, bList);
-  assert.deepEqual(bList.children.map((el) => el.getAttribute('data-tag-id')), ['1', '3', '7']);
+  assert.deepEqual(Array.from(bList.children).map((el) => el.getAttribute('data-tag-id')), ['1', '3', '7']);
 
   // 移回顶级：从子列表摘出并按根路径排序插入根列表，目标仍保留子级不降级。
   drag.onEnd(nodeC, { type: 'zone', el: root.querySelector('#drag-root-zone') });
   await settle();
   assert.equal(treeGets(requests), getsBefore);
-  assert.deepEqual(rootUl.children.map((el) => el.getAttribute('data-tag-id')), ['2', '3']);
+  assert.deepEqual(Array.from(rootUl.children).map((el) => el.getAttribute('data-tag-id')), ['2', '3']);
   assert.equal(nodeC.parentNode, rootUl);
-  assert.deepEqual(bList.children.map((el) => el.getAttribute('data-tag-id')), ['1', '7']);
+  assert.deepEqual(Array.from(bList.children).map((el) => el.getAttribute('data-tag-id')), ['1', '7']);
   assert.deepEqual(data.tree.map((n) => n.tag.id), [2, 3]);
   const c = data.tree.find((n) => n.tag.id === 3);
   assert.equal(c.tag.path, 'C');
@@ -511,7 +511,7 @@ test('a failed drag move leaves the local tree untouched', async () => {
 
   assert.deepEqual(puts.map((p) => p.url), ['/api/tags/1']);
   assert.deepEqual(data.tree.map((n) => n.tag.id), [1, 2]);
-  assert.deepEqual(rootUl.children, [a, b]);
+  assert.deepEqual(Array.from(rootUl.children), [a, b]);
   assert.equal(treeGets(requests), getsBefore, 'a rejected move must not reload the list');
 });
 
@@ -554,7 +554,6 @@ test('a missing DOM node is restored from the tree after a move', async () => {
   assert.equal(treeGets(requests), getsBefore, 'the move reuses the tree instead of reloading');
 });
 
-/* 卸载由 Alpine 的 MutationObserver 触发，假 DOM 上不会发生，重挂与销毁只能直接调用。 */
 test('initDrag mounts one delegated controller, cleans up on re-init and destroy, and forwards drops', async () => {
   const destroyed = [];
   const mounted = [];

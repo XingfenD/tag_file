@@ -1,0 +1,583 @@
+
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">标签搜索</h2></div>
+
+<div class="split-layout page-layout" x-data="searchPage()">
+    
+<aside class="panel dir-sidebar section-nav" x-data="sectionNav()">
+    <div class="dir-section-title">页面目录</div>
+    <nav class="section-nav-list">
+        
+        <a class="row section-nav-item" :class="{ active: active === 'search-conditions' }"
+           href="#search-conditions" data-target="search-conditions" @click.prevent="jump('search-conditions')">搜索条件</a>
+        
+        <a class="row section-nav-item" :class="{ active: active === 'search-results' }"
+           href="#search-results" data-target="search-results" @click.prevent="jump('search-results')">搜索结果</a>
+        
+    </nav>
+</aside>
+
+    <div class="split-main">
+
+<div class="card" id="search-conditions" data-section>
+    <h3 class="card-title">搜索条件</h3>
+    
+    <div id="query-builder">
+        <template x-for="node in root.conditions" :key="node.qbid">
+            <div>
+                <template x-if="isGroup(node)">
+                    <div class="qb-group">
+                        <div class="qb-header">
+                            <button type="button" class="btn btn-xs btn-ghost qb-logic-toggle"
+                                    @click="toggleLogic(node)" x-text="(node.logic || 'and').toUpperCase()"></button>
+                            <div class="qb-actions">
+                                <button type="button" class="btn btn-xs btn-default glass" @click="addRow(node)">+ 条件</button>
+                                <button type="button" class="btn btn-xs btn-ghost" @click="removeRow(node)"
+                                        aria-label="删除分组">
+<svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+</button>
+                            </div>
+                        </div>
+                        <template x-for="row in node.conditions" :key="row.qbid">
+                            <div>
+
+<div class="qb-row" :class="{'qb-row--invalid': rowInvalid(row)}">
+    
+<div class="select-menu qb-type" x-data="selectMenu"
+     data-options="typeOptions" data-model="row.type" data-change="setRowType" data-change-target="row"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger"
+            
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+    
+    <template x-for="typeKey in [row.type]" :key="typeKey">
+        
+<div class="select-menu qb-op" x-data="selectMenu"
+     data-options="rowOps" data-model="row.op"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger"
+            
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+    </template>
+    <div class="qb-val-area">
+        <template x-if="row.type === 'filename'">
+            <input class="qb-val-input qb-val-name" type="text" x-model="row.value" placeholder="文件名..." autocomplete="off">
+        </template>
+        <template x-if="row.type === 'tag'">
+            
+<div class="qb-tagwrap pos-rel" x-data="tagSearch"
+     data-tags="allTags" data-model="row.value" data-placeholder="标签名...">
+    
+    <input class="qb-val-input qb-val-name" x-model="value"
+           :placeholder="placeholderText" autocomplete="off"
+           :class="{'tag-selected': selectedId}"
+           @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
+    <div class="dropdown glass glass--pop" :class="{active: open}">
+        <template x-for="(t, i) in filtered" :key="tagKey(t)">
+            <div class="dropdown-item" :class="{highlighted: i === highlight}"
+                 @mouseover="highlight = i" @mousedown.prevent="select(t)">
+                <span x-text="t.path || t.name"></span> <small x-show="t.cat" x-text="' (' + t.cat + ')'"></small>
+            </div>
+        </template>
+    </div>
+</div>
+
+        </template>
+        <template x-if="row.type === 'tag_value'">
+            
+            <span class="qb-inline">
+                
+<div class="qb-tagwrap pos-rel" x-data="tagSearch"
+     data-tags="allTags" data-model="row.tag" data-placeholder="标签名...">
+    
+    <input class="qb-tag-input qb-val-short" x-model="value"
+           :placeholder="placeholderText" autocomplete="off"
+           :class="{'tag-selected': selectedId}"
+           @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
+    <div class="dropdown glass glass--pop" :class="{active: open}">
+        <template x-for="(t, i) in filtered" :key="tagKey(t)">
+            <div class="dropdown-item" :class="{highlighted: i === highlight}"
+                 @mouseover="highlight = i" @mousedown.prevent="select(t)">
+                <span x-text="t.path || t.name"></span> <small x-show="t.cat" x-text="' (' + t.cat + ')'"></small>
+            </div>
+        </template>
+    </div>
+</div>
+
+                <span class="qb-sep">:</span>
+                <input class="qb-val-input qb-val-short" type="text" x-model="row.value" placeholder="值...">
+            </span>
+        </template>
+        <template x-if="row.type === 'size'">
+            <span class="qb-inline">
+                <input class="qb-val-number" type="number" min="0" x-model="row.num">
+                
+<div class="select-menu qb-val-unit" x-data="selectMenu"
+     data-options="unitOptions" data-model="row.unit"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger"
+            
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+            </span>
+        </template>
+        <template x-if="row.type === 'ext'">
+            <input class="qb-val-input qb-val-ext" type="text" x-model="row.value" placeholder="jpg, png, gif...">
+        </template>
+        <template x-if="row.type === 'date'">
+            <input class="qb-val-date" type="date" x-model="row.value">
+        </template>
+    </div>
+    <button class="btn btn-xs btn-ghost" @click="removeRow(row)" aria-label="删除条件">
+<svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+</button>
+</div>
+</div>
+                        </template>
+                    </div>
+                </template>
+                <template x-if="!isGroup(node)">
+                    <div x-data="{ row: node }">
+
+<div class="qb-row" :class="{'qb-row--invalid': rowInvalid(row)}">
+    
+<div class="select-menu qb-type" x-data="selectMenu"
+     data-options="typeOptions" data-model="row.type" data-change="setRowType" data-change-target="row"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger"
+            
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+    
+    <template x-for="typeKey in [row.type]" :key="typeKey">
+        
+<div class="select-menu qb-op" x-data="selectMenu"
+     data-options="rowOps" data-model="row.op"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger"
+            
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+    </template>
+    <div class="qb-val-area">
+        <template x-if="row.type === 'filename'">
+            <input class="qb-val-input qb-val-name" type="text" x-model="row.value" placeholder="文件名..." autocomplete="off">
+        </template>
+        <template x-if="row.type === 'tag'">
+            
+<div class="qb-tagwrap pos-rel" x-data="tagSearch"
+     data-tags="allTags" data-model="row.value" data-placeholder="标签名...">
+    
+    <input class="qb-val-input qb-val-name" x-model="value"
+           :placeholder="placeholderText" autocomplete="off"
+           :class="{'tag-selected': selectedId}"
+           @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
+    <div class="dropdown glass glass--pop" :class="{active: open}">
+        <template x-for="(t, i) in filtered" :key="tagKey(t)">
+            <div class="dropdown-item" :class="{highlighted: i === highlight}"
+                 @mouseover="highlight = i" @mousedown.prevent="select(t)">
+                <span x-text="t.path || t.name"></span> <small x-show="t.cat" x-text="' (' + t.cat + ')'"></small>
+            </div>
+        </template>
+    </div>
+</div>
+
+        </template>
+        <template x-if="row.type === 'tag_value'">
+            
+            <span class="qb-inline">
+                
+<div class="qb-tagwrap pos-rel" x-data="tagSearch"
+     data-tags="allTags" data-model="row.tag" data-placeholder="标签名...">
+    
+    <input class="qb-tag-input qb-val-short" x-model="value"
+           :placeholder="placeholderText" autocomplete="off"
+           :class="{'tag-selected': selectedId}"
+           @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
+    <div class="dropdown glass glass--pop" :class="{active: open}">
+        <template x-for="(t, i) in filtered" :key="tagKey(t)">
+            <div class="dropdown-item" :class="{highlighted: i === highlight}"
+                 @mouseover="highlight = i" @mousedown.prevent="select(t)">
+                <span x-text="t.path || t.name"></span> <small x-show="t.cat" x-text="' (' + t.cat + ')'"></small>
+            </div>
+        </template>
+    </div>
+</div>
+
+                <span class="qb-sep">:</span>
+                <input class="qb-val-input qb-val-short" type="text" x-model="row.value" placeholder="值...">
+            </span>
+        </template>
+        <template x-if="row.type === 'size'">
+            <span class="qb-inline">
+                <input class="qb-val-number" type="number" min="0" x-model="row.num">
+                
+<div class="select-menu qb-val-unit" x-data="selectMenu"
+     data-options="unitOptions" data-model="row.unit"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger"
+            
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+            </span>
+        </template>
+        <template x-if="row.type === 'ext'">
+            <input class="qb-val-input qb-val-ext" type="text" x-model="row.value" placeholder="jpg, png, gif...">
+        </template>
+        <template x-if="row.type === 'date'">
+            <input class="qb-val-date" type="date" x-model="row.value">
+        </template>
+    </div>
+    <button class="btn btn-xs btn-ghost" @click="removeRow(row)" aria-label="删除条件">
+<svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+</button>
+</div>
+</div>
+                </template>
+            </div>
+        </template>
+    </div>
+    <div class="mt-sm flex-row gap-2">
+        <button class="btn btn-default glass" id="add-condition-btn" @click="addRow(root)">+ 添加条件</button>
+        <button class="btn btn-default glass" id="add-group-btn" @click="addTopGroup()">+ 添加分组</button>
+        <button class="btn btn-primary" id="search-btn" :disabled="searching" x-text="searching ? '搜索中...' : '搜索'" @click="doSearch(1)"></button>
+    </div>
+    <div id="search-history">
+        <div class="flex-between mt-sm" x-show="history.length > 0">
+            <span class="text-muted fs-sm">最近搜索</span>
+            <a href="#" class="btn btn-ghost fs-xs" @click.prevent="clearHistory()">清除</a>
+        </div>
+        <div class="toolbar mt-xs">
+            <template x-for="h in history" :key="h.raw">
+                <a href="#" class="tag tag-clickable fs-sm"
+                   @click.prevent="useHistory(h)" x-text="h.summary"></a>
+            </template>
+        </div>
+    </div>
+</div>
+
+<div id="search-results" data-section>
+    
+    <div class="card">
+        <div class="card-header" x-show="!searching && searched && results.length > 0">
+            <h3 class="card-title"
+                x-text="'搜索结果 (' + pagination.total + ' 个文件)'"></h3>
+            <div class="segmented" id="result-view-toggle">
+                <button type="button" :class="{active: resultView === 'list'}" @click="setResultView('list')">列表</button>
+                <button type="button" :class="{active: resultView === 'grid'}" @click="setResultView('grid')">缩略图</button>
+            </div>
+        </div>
+        <div class="skel skel-rows" role="status" aria-busy="true" aria-label="加载中" x-show="searching &amp;&amp; resultView === &#39;list&#39;">
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+</div>
+        <div class="skel skel-cards" role="status" aria-busy="true" aria-label="加载中" x-show="searching &amp;&amp; resultView === &#39;grid&#39;">
+    <div class="skel-card surface-card">
+        <div class="skel-card-head">
+            <span class="skel-bar skel-thumb"></span>
+            <span class="skel-bar skel-card-title"></span>
+        </div>
+        <span class="skel-bar skel-card-line"></span>
+        <span class="skel-bar skel-card-line skel-card-line-short"></span>
+        <div class="skel-card-tags">
+            <span class="skel-bar skel-pill"></span>
+            <span class="skel-bar skel-pill"></span>
+        </div>
+    </div>
+    <div class="skel-card surface-card">
+        <div class="skel-card-head">
+            <span class="skel-bar skel-thumb"></span>
+            <span class="skel-bar skel-card-title"></span>
+        </div>
+        <span class="skel-bar skel-card-line"></span>
+        <span class="skel-bar skel-card-line skel-card-line-short"></span>
+        <div class="skel-card-tags">
+            <span class="skel-bar skel-pill"></span>
+            <span class="skel-bar skel-pill"></span>
+        </div>
+    </div>
+    <div class="skel-card surface-card">
+        <div class="skel-card-head">
+            <span class="skel-bar skel-thumb"></span>
+            <span class="skel-bar skel-card-title"></span>
+        </div>
+        <span class="skel-bar skel-card-line"></span>
+        <span class="skel-bar skel-card-line skel-card-line-short"></span>
+        <div class="skel-card-tags">
+            <span class="skel-bar skel-pill"></span>
+            <span class="skel-bar skel-pill"></span>
+        </div>
+    </div>
+    <div class="skel-card surface-card">
+        <div class="skel-card-head">
+            <span class="skel-bar skel-thumb"></span>
+            <span class="skel-bar skel-card-title"></span>
+        </div>
+        <span class="skel-bar skel-card-line"></span>
+        <span class="skel-bar skel-card-line skel-card-line-short"></span>
+        <div class="skel-card-tags">
+            <span class="skel-bar skel-pill"></span>
+            <span class="skel-bar skel-pill"></span>
+        </div>
+    </div>
+    <div class="skel-card surface-card">
+        <div class="skel-card-head">
+            <span class="skel-bar skel-thumb"></span>
+            <span class="skel-bar skel-card-title"></span>
+        </div>
+        <span class="skel-bar skel-card-line"></span>
+        <span class="skel-bar skel-card-line skel-card-line-short"></span>
+        <div class="skel-card-tags">
+            <span class="skel-bar skel-pill"></span>
+            <span class="skel-bar skel-pill"></span>
+        </div>
+    </div>
+    <div class="skel-card surface-card">
+        <div class="skel-card-head">
+            <span class="skel-bar skel-thumb"></span>
+            <span class="skel-bar skel-card-title"></span>
+        </div>
+        <span class="skel-bar skel-card-line"></span>
+        <span class="skel-bar skel-card-line skel-card-line-short"></span>
+        <div class="skel-card-tags">
+            <span class="skel-bar skel-pill"></span>
+            <span class="skel-bar skel-pill"></span>
+        </div>
+    </div>
+</div>
+        
+
+<div class="empty" x-show="!searching &amp;&amp; !searched">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+</div>
+    <div class="empty-text">添加条件开始搜索</div>
+    
+</div>
+
+        
+
+<div class="empty" x-show="!searching &amp;&amp; searched &amp;&amp; results.length === 0">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+</div>
+    <div class="empty-text">未找到匹配文件</div>
+    <div class="empty-hint">尝试调整搜索条件</div>
+</div>
+
+        <div class="result-list" :class="{'result-grid': resultView === 'grid'}" x-show="!searching && results.length > 0">
+        <template x-for="item in results" :key="item.file.id">
+            <div class="result-item" :class="{'surface-card': resultView === 'grid'}">
+                <div class="result-head">
+                    
+
+<span class="file-thumb file-thumb-sm file-thumb-preview" x-data="fileThumb"
+      data-id-path="item.file.id" data-source-path="item.file.type" data-source-fallback="item.file.name">
+    <svg class="icon" aria-hidden="true"><use :href="iconHref"/></svg>
+    <template x-if="showImg">
+        <img class="file-thumb-img" loading="lazy" decoding="async" width="22" height="22" alt=""
+             :src="imgSrc" @error="onError()">
+    </template>
+</span>
+
+                    <a class="file-name" :href="fileDetailHref(item.file.path, 'search')" x-text="item.file.name"></a>
+                </div>
+                <div class="file-meta"
+                     x-text="item.file.path + ' · ' + formatSize(item.file.size) + ' · ' + (item.file.type || '未知')"></div>
+                <div class="mt-sm flex-row gap-1">
+                    <template x-for="t in item.tags" :key="t.tag_path">
+                        <span class="tag" x-text="t.tag_path"></span>
+                    </template>
+                </div>
+            </div>
+        </template>
+        </div>
+        
+<nav class="pagination" x-data="pager" data-pagination="pagination" data-page-method="doSearch" x-show="totalPages > 1" aria-label="分页">
+    <button type="button" class="page-step page-jump" x-show="totalPages > 7"
+            :disabled="page <= 1" @click="go(1)" aria-label="第一页" title="第一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevrons-left"/></svg>
+
+    </button>
+    <button type="button" class="page-step" :disabled="!hasPrev"
+            @click="go(prevPage)" aria-label="上一页" title="上一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+
+    </button>
+    <template x-for="item in pages" :key="item.key">
+        <button type="button" class="page-num"
+                :class="{active: item.page === page, gap: item.ellipsis}"
+                :disabled="item.ellipsis === true"
+                :aria-hidden="item.ellipsis ? 'true' : 'false'"
+                :aria-current="item.page === page ? 'page' : 'false'"
+                @click="item.page !== page && go(item.page)"
+                x-text="item.ellipsis ? '…' : item.page"></button>
+    </template>
+    <button type="button" class="page-step" :disabled="!hasNext"
+            @click="go(nextPage)" aria-label="下一页" title="下一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+
+    </button>
+    <button type="button" class="page-step page-jump" x-show="totalPages > 7"
+            :disabled="page >= totalPages" @click="go(totalPages)"
+            aria-label="最后一页" title="最后一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevrons-right"/></svg>
+
+    </button>
+</nav>
+
+    </div>
+</div>
+
+    </div>
+</div>
+
+<script src="/static/js/pages/search/main.js"></script>
