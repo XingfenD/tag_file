@@ -6,6 +6,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Changed / 变更
 
+- Removed duplicated config schema rule assertions from API tests, keeping each layer's own contract coverage.
+- 移除 API 测试中与规则层、服务层重复的配置 schema 规则断言，保留各层职责内的覆盖。
+
 - Replaced repeated AI worker test setup calls with an explicit per-test environment fixture.
 - AI worker 测试改用显式单测环境 fixture，替代重复的初始化调用。
 

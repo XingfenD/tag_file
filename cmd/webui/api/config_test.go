@@ -135,24 +135,6 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 		seen[key] = true
 	}
 
-	// required reflects whether empty fails validation (spot-check each shape;
-	// the full key list lives in internal/service/ai/config_test.go).
-	for key, wantReq := range map[string]bool{
-		"ai_provider":       true,
-		"ollama_url":        true,
-		"ai_frame_interval": true,
-		"ollama_model":      false,
-		"ai_openai_api_key": false,
-	} {
-		f, ok := findInputBox(boxes, key)
-		if !ok {
-			t.Fatalf("ai block missing input box %s", key)
-		}
-		if f["required"] != wantReq {
-			t.Fatalf("%s required = %v, want %v", key, f["required"], wantReq)
-		}
-	}
-
 	// 未种子时 ollama_url 取 default。
 	url, ok := findInputBox(boxes, "ollama_url")
 	if !ok {
@@ -170,36 +152,6 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 	reqParams := mapOf(reqRule["params"])
 	if reqParams == nil || len(reqParams) != 0 {
 		t.Fatalf("required rule params = %#v, want empty object {}", reqRule["params"])
-	}
-
-	// 格式约束以通用 pattern 规则下发，params.pattern 携带正则字符串。
-	patRule, ok := findRule(listOf(url, "rules"), "pattern")
-	if !ok {
-		t.Fatalf("ollama_url rules missing pattern: %v", url["rules"])
-	}
-	patParams := mapOf(patRule["params"])
-	if pat, _ := patParams["pattern"].(string); pat == "" {
-		t.Fatalf("pattern rule params = %#v, want non-empty pattern", patRule["params"])
-	}
-	if msg, _ := patRule["message"].(string); msg == "" {
-		t.Fatalf("pattern rule message is empty: %v", patRule)
-	}
-
-	// int_range 规则携带定点偏移与显示单位边界：shift=1、min_exclusive=true。
-	interval, ok := findInputBox(boxes, "ai_frame_interval")
-	if !ok {
-		t.Fatal("ai block missing ai_frame_interval")
-	}
-	rangeRule, ok := findRule(listOf(interval, "rules"), "int_range")
-	if !ok {
-		t.Fatalf("ai_frame_interval rules missing int_range: %v", interval["rules"])
-	}
-	params := mapOf(rangeRule["params"])
-	if params["min_exclusive"] != "true" {
-		t.Fatalf("int_range min_exclusive = %v, want true", params["min_exclusive"])
-	}
-	if params["shift"] != "1" {
-		t.Fatalf("int_range shift = %v, want 1", params["shift"])
 	}
 }
 
