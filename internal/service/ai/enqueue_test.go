@@ -60,11 +60,11 @@ func tasksOf(t *testing.T, fileID uint) []model.AITask {
 
 func countSuggestions(t *testing.T, fileID uint, reviewStatus string) int64 {
 	t.Helper()
-	_, total, err := repoAI.NewRepository(dbOf(t)).ListSuggestions().ByFileID(fileID).ByStatus(reviewStatus).Exec()
+	items, err := repoAI.NewRepository(dbOf(t)).ListSuggestionsByFileIDs(reviewStatus, "", []uint{fileID})
 	if err != nil {
 		t.Fatalf("count suggestions: %v", err)
 	}
-	return total
+	return int64(len(items))
 }
 
 // skipCode returns the stable skip code recorded for path, or "" when path was

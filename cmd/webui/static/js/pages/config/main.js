@@ -472,21 +472,16 @@ document.addEventListener('alpine:init', function() {
          不变。 */
       refreshGroup: async function(g) {
         var self = this;
-        try {
-          var d = await API.get('/api/config/schema');
-          if (!d.ok) { reportFailure(d, '配置刷新失败'); return; }
-          var blocks = d.blocks || [];
-          for (var i = 0; i < blocks.length; i++) {
-            if (blocks[i].id === g.id) {
-              g.input_boxes = (blocks[i].input_boxes || [])
-                .map(function(x) { return self.buildField(x); });
-              g.layout = this.buildLayout(g.input_boxes);
-              break;
-            }
+        var d = await API.get('/api/config/schema');
+        if (!d.ok) { reportFailure(d, '配置刷新失败'); return; }
+        var blocks = d.blocks || [];
+        for (var i = 0; i < blocks.length; i++) {
+          if (blocks[i].id === g.id) {
+            g.input_boxes = (blocks[i].input_boxes || [])
+              .map(function(x) { return self.buildField(x); });
+            g.layout = this.buildLayout(g.input_boxes);
+            break;
           }
-        } catch (err) {
-          console.error('Config refresh error:', err);
-          showToast((err && err.message) || '配置刷新失败', 'error');
         }
       }
     };

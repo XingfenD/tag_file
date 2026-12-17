@@ -6,6 +6,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Removed the unused modal close helper, unreachable modal validation branch, dead loader catch paths, and stale `warnMsg` options.
+- 移除未使用的模态关闭辅助方法、不可达的模态校验分支、不可达的列表加载 catch 路径及失效的 `warnMsg` 配置。
+
 - Use `map[string]any` for the nested metadata object in the `/api/meta` response.
 - `/api/meta` 响应中嵌套的元数据对象统一使用 `map[string]any`。
 

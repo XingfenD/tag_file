@@ -93,11 +93,7 @@ func (r *Repository) Delete() *DeleteOperation {
 }
 
 func (op *DeleteOperation) ByID(id uint) *DeleteOperation {
-	return op.ByIDs([]uint{id})
-}
-
-func (op *DeleteOperation) ByIDs(ids []uint) *DeleteOperation {
-	op.ids = ids
+	op.ids = []uint{id}
 	return op
 }
 

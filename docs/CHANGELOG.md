@@ -2,6 +2,13 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [Unreleased]
+
+### Changed / 变更
+
+- Removed the unused suggestion list builder and tag delete-by-IDs wrapper, and updated tests to use the production suggestion query methods.
+- 移除未使用的建议列表 Builder 与标签批量 ID 删除包装，测试改用生产建议查询方法。
+
 ## [1.7.25] - 2026-12-16
 
 ### Changed / 变更

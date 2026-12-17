@@ -241,7 +241,7 @@ document.addEventListener('alpine:init', function() {
         var f = this.fields[i];
         // 弹窗页脚按钮走 save() 而非 form submit，原生 required 约束不生效，
         // 在这里统一做 trim 非空校验（文案默认 label+不能为空，requiredMsg 可覆盖）。
-        if (f.type !== 'checkbox' && f.required && String(f.value == null ? '' : f.value).trim() === '') {
+        if (f.required && String(f.value == null ? '' : f.value).trim() === '') {
           showToast(f.requiredMsg || ((f.label || '字段') + '不能为空'), 'error');
           return;
         }
@@ -264,8 +264,7 @@ document.addEventListener('alpine:init', function() {
 window.showToast = function(msg, type) { Alpine.store('toast').show(msg, type); };
 window.showConfirm = function(msg, onOk, onCancel, name, opts) { Alpine.store('confirm').show(msg, onOk, onCancel, name, opts); };
 window.Modal = {
-  show: function(opts) { Alpine.store('modal').show(opts); },
-  close: function() { Alpine.store('modal').close(); }
+  show: function(opts) { Alpine.store('modal').show(opts); }
 };
 
 /* 全站唯一的下拉关闭入口：组件不在 window 上挂监听，模板子树反复替换

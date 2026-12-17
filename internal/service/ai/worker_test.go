@@ -136,7 +136,7 @@ func statusOf(t *testing.T, fileID uint) string {
 // pendingOf loads the unreviewed suggestions of one file, oldest first.
 func pendingOf(t *testing.T, fileID uint) []model.AISuggestion {
 	t.Helper()
-	items, _, err := repoAI.NewRepository(dbOf(t)).ListSuggestions().ByFileID(fileID).ByStatus(ai.ReviewPending).Exec()
+	items, err := repoAI.NewRepository(dbOf(t)).ListSuggestionsByFileIDs(ai.ReviewPending, "", []uint{fileID})
 	if err != nil {
 		t.Fatalf("list suggestions: %v", err)
 	}

@@ -6,7 +6,7 @@ document.addEventListener('alpine:init', function() {
     tasks: createListLoader({
       url: '/api/ai/tasks',
       pageKey: 'taskPage', itemsKey: 'tasks', pagKey: 'taskPagination', loadingKey: 'taskLoading',
-      errMsg: '任务加载失败', warnMsg: '[review] 任务静默刷新失败，下一次继续:',
+      errMsg: '任务加载失败',
       stampKey: 'taskStamp',
       stampOf: function(items, p) { return JSON.stringify([items, p]); }
     }),
@@ -17,7 +17,7 @@ document.addEventListener('alpine:init', function() {
         return API.get(url);
       },
       pageKey: 'sugPage', itemsKey: 'sugGroups', dataKey: 'groups', pagKey: 'sugPagination', loadingKey: 'sugLoading',
-      errMsg: '建议加载失败', warnMsg: '[review] 建议静默刷新失败，下一次继续:',
+      errMsg: '建议加载失败',
       stampKey: 'sugStamp',
       stampOf: function(groups, p) { return JSON.stringify([groups, p]); },
       after: function(p) {
