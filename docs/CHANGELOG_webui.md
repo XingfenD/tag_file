@@ -6,6 +6,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Use `map[string]any` for the nested metadata object in the `/api/meta` response.
+- `/api/meta` 响应中嵌套的元数据对象统一使用 `map[string]any`。
+
 - Route AI task retry and refine through `/api/ai/tasks/:id/...` and send the search request as a JSON body instead of a JSON string inside a form field.
 - AI 任务重试与重新整理改用 `/api/ai/tasks/:id/...` 路径参数，搜索请求改为 JSON 请求体而非塞进表单字段的 JSON 字符串。
 
