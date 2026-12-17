@@ -1,12 +1,5 @@
-/* ═══════════════════════════════════════════
-   TagFile — Full-screen Media Viewer (core)
-   MediaViewer.open({ type: 'image'|'video', src, alt })
-   PhotoSwipe 5（vendor ESM 动态 import，首次打开才拉库）：库在 .pswp 上吃掉
-   wheel 事件，触控板双指捏合（ctrl+wheel）直接缩放当前图片，浏览器不会拿去
-   缩放整页。本地视频不是 PhotoSwipe 的内建类型，按官方 dynamic-content 模式
-   在 contentLoad 里挂 <video>。实例整页复用一个，每次打开换 dataSource。
-   加载契约：由 base.html 统一加载；调用方目前只有详情工作台的 openViewer。
-   ═══════════════════════════════════════════ */
+/* TagFile — 全屏媒体查看器：MediaViewer.open({ type, src, alt })，PhotoSwipe 5
+   动态加载，视频按 dynamic-content 挂入；整页复用一个实例，仅详情工作台调用。 */
 
 var MediaViewer = (function() {
   var psLightbox = null;

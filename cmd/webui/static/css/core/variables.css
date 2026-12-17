@@ -150,10 +150,8 @@
     --glass-shadow: var(--shadow-2);
     --glass-shadow-hover: var(--shadow-3);
 
-    /* 菜单底：浮在其它内容上的列表/下拉不能靠 backdrop-filter 隔离——
-       采样源在最近的带效果祖先（玻璃卡片）处截断，卡外的文字只会透进来。
-       近不透明底色才是菜单的正解，blur 保留（卡内内容仍受益）；
-       0.98 足以压住下一张卡片深色文字的残影。 */
+/* 菜单底必须近不透明：backdrop-filter 在玻璃卡片处截断，卡外文字会透进来；
+   0.98 可压住残影，保留 blur。 */
     --menu-bg: rgba(255, 255, 255, 0.98);
 
     /* ── Surface ── */
@@ -207,6 +205,15 @@
     --sidebar-text: #a9c6bf;
     --sidebar-active: #2dd4bf;
     --sidebar-border: rgba(255, 255, 255, 0.06);
+    /* 侧栏底色两档主题都偏深，叠加在它上面的白色层不随主题变化。 */
+    --sidebar-brand: #fff;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+    --sidebar-hover-text: #dde;
+    --sidebar-muted: rgba(255, 255, 255, 0.6);
+    --sidebar-control-bg: rgba(255, 255, 255, 0.08);
+    --sidebar-control-border: rgba(255, 255, 255, 0.1);
+    --sidebar-control-hover-bg: rgba(255, 255, 255, 0.12);
+    --sidebar-control-hover-border: rgba(255, 255, 255, 0.18);
 
   }
 

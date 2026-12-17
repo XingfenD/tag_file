@@ -23,8 +23,11 @@ check: vet test fe-check fe-test
 fe-check:
 	bash scripts/check_frontend.sh
 
-fe-test:
+fe-test: node_modules
 	node --test tests/js/*.test.mjs
+
+node_modules: package.json package-lock.json
+	npm ci
 
 clean:
 	rm -f $(BINARY_NAME) $(WEBUI_NAME)
@@ -38,7 +41,7 @@ install:
 run: build
 	./$(BINARY_NAME)
 
-demo: build
+demo:
 	bash scripts/setup_demo_workspace.sh
 
 completion: build

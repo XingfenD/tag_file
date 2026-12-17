@@ -122,8 +122,8 @@ func (rt *Router) RegisterRoutes(api *gin.RouterGroup) {
 	{
 		ai.POST("/tasks", rt.HandleEnqueueAITasks)
 		ai.GET("/tasks", rt.HandleListAITasks)
-		ai.POST("/tasks/retry", rt.HandleRetryAITask)
-		ai.POST("/tasks/refine", rt.HandleRefineAITask)
+		ai.POST("/tasks/:id/retry", rt.HandleRetryAITask)
+		ai.POST("/tasks/:id/refine", rt.HandleRefineAITask)
 		ai.GET("/tasks/:id/raw", rt.HandleAITaskRaw)
 		ai.DELETE("/tasks/:id", rt.HandleDeleteAITask)
 		ai.GET("/suggestions", rt.HandleListAISuggestions)
@@ -236,12 +236,20 @@ func parseUintQuery(c *gin.Context, name, errMsg string) (uint, bool) {
 	return parseUintValue(c.Query(name), c, errMsg)
 }
 
-func optionalUintQuery(c *gin.Context, name string) (uint, bool) {
-	return parseOptionalUint(c.Query(name))
+func optionalUintQuery(c *gin.Context, name, errMsg string) (uint, bool) {
+	n, ok := parseOptionalUint(c.Query(name))
+	if !ok {
+		respondErr(c, errMsg)
+	}
+	return n, ok
 }
 
-func optionalUintForm(c *gin.Context, name string) (uint, bool) {
-	return parseOptionalUint(c.PostForm(name))
+func optionalUintForm(c *gin.Context, name, errMsg string) (uint, bool) {
+	n, ok := parseOptionalUint(c.PostForm(name))
+	if !ok {
+		respondErr(c, errMsg)
+	}
+	return n, ok
 }
 
 func parseOptionalUint(raw string) (uint, bool) {
@@ -268,10 +276,6 @@ func parsePage(c *gin.Context) int {
 	return parsePageValue(c.Query("page"))
 }
 
-func parsePageForm(c *gin.Context) int {
-	return parsePageValue(c.PostForm("page"))
-}
-
 func parsePageValue(raw string) int {
 	page, _ := strconv.Atoi(raw)
 	if page < 1 {
@@ -280,10 +284,9 @@ func parsePageValue(raw string) int {
 	return page
 }
 
-// loadPaged reads one page and, when clamping moved the requested page
-// (deleted rows shrank the list), reads the moved-to page too, so a response
-// always carries rows instead of an empty page the client would immediately
-// request again.
+// loadPaged reads one page and, when clamping moved the requested page, reads
+// the moved-to page too so the response is never an empty page the client would
+// immediately request again.
 func loadPaged[T any](page, pageSize int, load func(offset, limit int) ([]T, int64, error)) ([]T, Pagination, error) {
 	rows, total, err := load((page-1)*pageSize, pageSize)
 	if err != nil {

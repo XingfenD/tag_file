@@ -341,10 +341,9 @@ func (s *Service) SearchTags(keyword string, offset, limit int) ([]model.Tag, in
 	return s.tagRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
 }
 
-// tagByNameStrict is the single by-name tag resolution: nested names repeat
-// across parents/categories, so a miss answers NotFound and multiple matches
-// answer an ambiguity error listing candidates — callers never pick blindly.
-// The returned tag carries its preloaded Category.
+// tagByNameStrict resolves a tag by name without picking blindly: nested names
+// repeat across parents, so a miss answers NotFound and multiple matches an
+// ambiguity error; the returned tag carries its preloaded Category.
 func (s *Service) tagByNameStrict(name string) (*model.Tag, error) {
 	tags, err := s.tagRepo.Find().ByName(name).Preload("Category").All()
 	if err != nil {

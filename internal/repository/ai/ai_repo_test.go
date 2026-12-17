@@ -179,31 +179,12 @@ func TestAISuggestionRepo_ListAndCountPending(t *testing.T) {
 		}
 	}
 
-	pending, total, err := repo.ListSuggestions().ByStatus("pending").ByFileID(fileA).Exec()
+	pending, err := repo.ListSuggestionsByFileIDs("pending", "", []uint{fileA})
 	if err != nil {
 		t.Fatalf("list pending: %v", err)
 	}
-	if len(pending) != 2 || total != 2 {
-		t.Fatalf("expected 2 pending rows and total 2, got %d rows, total %d", len(pending), total)
-	}
-
-	page, pageTotal, err := repo.ListSuggestions().ByStatus("pending").ByFileID(fileA).Offset(1).Limit(1).Exec()
-	if err != nil {
-		t.Fatalf("list page: %v", err)
-	}
-	if len(page) != 1 || pageTotal != 2 {
-		t.Fatalf("expected 1 row with total 2, got %d rows, total %d", len(page), pageTotal)
-	}
-	if page[0].SuggestionID != items[1].SuggestionID {
-		t.Fatalf("expected offset 1 to skip suggestion %d, got %d", items[0].SuggestionID, page[0].SuggestionID)
-	}
-
-	all, allTotal, err := repo.ListSuggestions().Limit(0).Exec()
-	if err != nil {
-		t.Fatalf("list all: %v", err)
-	}
-	if len(all) != 4 || allTotal != 4 {
-		t.Fatalf("expected Limit(0) to be unlimited, got %d rows, total %d", len(all), allTotal)
+	if len(pending) != 2 {
+		t.Fatalf("expected 2 pending rows, got %d", len(pending))
 	}
 
 	counts, err := repo.CountPendingByFile()
@@ -467,12 +448,12 @@ func TestDeleteTask_CascadesFrameOutputs(t *testing.T) {
 	if len(left) != 0 {
 		t.Fatalf("expected frame outputs cascaded away, got %d rows", len(left))
 	}
-	remaining, total, err := repo.ListSuggestions().ByFileID(task.FileID).Exec()
+	remaining, err := repo.ListSuggestionsByFileIDs("", "", []uint{task.FileID})
 	if err != nil {
 		t.Fatalf("list suggestions after delete: %v", err)
 	}
-	if len(remaining) != 1 || total != 1 || remaining[0].ReviewStatus != "approved" {
-		t.Fatalf("expected only the approved suggestion to survive, got %+v (total %d)", remaining, total)
+	if len(remaining) != 1 || remaining[0].ReviewStatus != "approved" {
+		t.Fatalf("expected only the approved suggestion to survive, got %+v", remaining)
 	}
 
 	// a status-mismatched conditional delete answers 0 rows and must leave
@@ -524,12 +505,12 @@ func TestAISuggestionRepo_DeletePendingByFile(t *testing.T) {
 		t.Fatalf("expected 2 deleted rows, got %d", deleted)
 	}
 
-	left, total, err := repo.ListSuggestions().ByFileID(fileA).Exec()
+	left, err := repo.ListSuggestionsByFileIDs("", "", []uint{fileA})
 	if err != nil {
 		t.Fatalf("list remaining: %v", err)
 	}
-	if len(left) != 1 || total != 1 || left[0].ReviewStatus != "rejected" {
-		t.Fatalf("expected only the rejected row left for file %d, got %+v (total %d)", fileA, left, total)
+	if len(left) != 1 || left[0].ReviewStatus != "rejected" {
+		t.Fatalf("expected only the rejected row left for file %d, got %+v", fileA, left)
 	}
 
 	counts, err := repo.CountPendingByFile()

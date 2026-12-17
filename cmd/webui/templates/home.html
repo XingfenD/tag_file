@@ -1,3 +1,4 @@
+{{define "scripts"}}<script src="/static/js/core/scrollspy.js"></script>{{end}}
 {{define "content"}}
 <div class="page-header glass glass--strong glass--flat"><h2 class="page-title">首页</h2></div>
 
@@ -24,10 +25,10 @@
                 <span class="stat-readout">
                     <span class="skel-bar skel-stat-inline" x-show="loading" aria-hidden="true"></span>
                     <span class="text-muted fs-sm" x-show="!loading"><span x-text="done">-</span> / <span x-text="files">-</span></span>
-                    <span class="stat-pct" x-show="!loading" x-text="completionPct() + '%'"></span>
+                    <span class="stat-pct" x-show="!loading" x-text="completionPct + '%'"></span>
                 </span>
             </div>
-            <div class="progress stats-progress"><span :style="'transform:scaleX(' + (completionPct() / 100) + ')'"></span></div>
+            <div class="progress stats-progress"><span :style="'transform:scaleX(' + completionScale + ')'"></span></div>
             <div class="text-muted fs-sm" x-show="error" x-text="error"></div>
         </div>
     </div>

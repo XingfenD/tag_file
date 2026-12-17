@@ -138,10 +138,9 @@ func (s *Service) WithTx(tx *gorm.DB) *Service {
 	return &clone
 }
 
-// approveSuggestion files one row as a single transaction: the term, its
-// association (with the counter it moves) and the review record commit
-// together. A failure anywhere leaves the suggestion pending with nothing
-// half-filed, so re-running the batch is always safe.
+// approveSuggestion files one row in a single transaction: term, association
+// and review record commit together; failure leaves the suggestion pending with
+// nothing half-filed, so re-running the batch is safe.
 func (s *Service) approveSuggestion(suggestion *model.AISuggestion) error {
 	return s.aiRepo.Transaction(func(tx *gorm.DB) error {
 		return s.WithTx(tx).fileSuggestion(suggestion)
@@ -234,9 +233,7 @@ func (s *Service) findTag(categoryName, tagName string) (*model.Tag, error) {
 }
 
 // pendingSuggestion is the gate both batch operations run through: the row must
-// exist and still be unreviewed. Exactly one of the suggestion and the Failure
-// is non-nil unless the read itself broke, which is the third value and ends
-// the batch.
+// exist and still be unreviewed; the third return value reports a broken read.
 func (s *Service) pendingSuggestion(id uint) (*model.AISuggestion, *Failure, error) {
 	suggestion, err := s.aiRepo.FindSuggestion(id)
 	if err != nil {

@@ -20,8 +20,6 @@ function formatSize(bytes) {
   return (bytes / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0) + ' ' + units[i];
 }
 
-var SVG_NS = 'http://www.w3.org/2000/svg';
-
 function domEl(tag, attrs, children) {
   var node = document.createElement(tag);
   if (attrs) {
@@ -47,7 +45,14 @@ function domEl(tag, attrs, children) {
 }
 
 
-function createIconEl(name, cls) {
+/* 图标与扩展名表：外部只经下列入口查询，SVG 命名空间与扩展名表留在闭包内。 */
+var createIconEl, setMediaExts, isAiMediaName, iconForMime, fileThumbKind, createFileThumbEl, iconForName;
+
+(function() {
+
+var SVG_NS = 'http://www.w3.org/2000/svg';
+
+createIconEl = function(name, cls) {
   var svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'icon' + (cls ? ' ' + cls : ''));
   svg.setAttribute('aria-hidden', 'true');
@@ -55,7 +60,7 @@ function createIconEl(name, cls) {
   use.setAttribute('href', '#i-' + name);
   svg.appendChild(use);
   return svg;
-}
+};
 
 /* AI 可识别扩展名单源在服务端（internal/service/ai/media.go），api.js 启动时
    拉 GET /api/ai/media/exts 后经 setMediaExts 填表。icon 表 = 该表 + 仅展示格式。 */
@@ -64,29 +69,38 @@ var AI_VIDEO_EXTS = [];
 var DISPLAY_IMAGE_EXTS = ['gif','bmp','svg'];
 var DISPLAY_VIDEO_EXTS = ['flv'];
 
-function setMediaExts(images, videos) {
+setMediaExts = function(images, videos) {
   AI_IMAGE_EXTS = images;
   AI_VIDEO_EXTS = videos;
-}
+};
+
+/* 批量识别勾选框的判定：只看服务端下发的可识别扩展名，不含仅展示格式。 */
+isAiMediaName = function(name) {
+  if (!name) return false;
+  var dot = name.lastIndexOf('.');
+  if (dot < 0) return false;
+  var ext = name.slice(dot + 1).toLowerCase();
+  return AI_IMAGE_EXTS.indexOf(ext) >= 0 || AI_VIDEO_EXTS.indexOf(ext) >= 0;
+};
 
 /* ── File Type Icons ── */
-function iconForMime(mimeType) {
+iconForMime = function(mimeType) {
   if (!mimeType) return 'file';
   if (mimeType.indexOf('video/') === 0) return 'video';
   if (mimeType.indexOf('image/') === 0) return 'image';
   if (mimeType.indexOf('audio/') === 0) return 'audio';
   if (mimeType.indexOf('zip') >= 0 || mimeType.indexOf('tar') >= 0 || mimeType.indexOf('rar') >= 0 || mimeType.indexOf('gzip') >= 0) return 'archive';
   return 'file';
-}
+};
 
-function fileThumbKind(mimeOrName) {
+fileThumbKind = function(mimeOrName) {
   var value = String(mimeOrName || '');
   return /^(image|video|audio|application|text|font|model)\//.test(value)
     ? iconForMime(value)
     : iconForName(value);
-}
+};
 
-function createFileThumbEl(id, mimeOrName, cls) {
+createFileThumbEl = function(id, mimeOrName, cls) {
   var kind = fileThumbKind(mimeOrName);
   var wrap = domEl('span', { className: 'file-thumb' + (cls ? ' ' + cls : '') }, [
     createIconEl(kind)
@@ -105,9 +119,9 @@ function createFileThumbEl(id, mimeOrName, cls) {
     wrap.appendChild(img);
   }
   return wrap;
-}
+};
 
-function iconForName(name) {
+iconForName = function(name) {
   if (!name) return 'file';
   var parts = name.split('.');
   var ext = parts.length > 1 ? parts[parts.length - 1].toLowerCase() : '';
@@ -116,7 +130,9 @@ function iconForName(name) {
   if (['mp3','wav','flac','ogg','aac','wma'].indexOf(ext) >= 0) return 'audio';
   if (['zip','tar','gz','rar','7z'].indexOf(ext) >= 0) return 'archive';
   return 'file';
-}
+};
+
+})();
 
 /* ── Path Encoding ── */
 function encodePath(path) {
@@ -200,11 +216,8 @@ function reportResultOrThrow(d, okFallback, failFallback, okType) {
   }
 }
 
-/* ── 行内改名 / 行内新建 共享状态机 ──
-   聚焦由模板输入框的 x-init 完成（x-if 条件挂载即聚焦），不合成 DOM ID。
-   提交成功才退出编辑态并清空草稿；失败（409 重名、校验错）保留编辑态与草稿。
-   cfg：emptyID 表示「无行在编辑」的哨兵值；canRename(item) 挡不可改名的行；
-   rename(item,next)/create(name) 自行播报并回布尔/新 ID；
+/* 行内改名 / 行内新建共享状态机：成功才退出并清空草稿，失败保留编辑态与草稿。
+   cfg：emptyID 为空态哨兵；canRename 挡不可改名行；rename/create 自行播报并返回结果；
    onRenamed/onCreated 以页面为 this 调用，负责成功后的本地收敛。 */
 function createInlineRowEditor(cfg) {
   return {

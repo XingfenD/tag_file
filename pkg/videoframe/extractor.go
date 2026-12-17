@@ -145,10 +145,9 @@ func extractCause(callerCtx, ctx context.Context, limit time.Duration, err error
 	return err
 }
 
-// candidateTimes 跑第一遍（全解码不写帧），返回 select 选中的时间戳（时间序）。表达式
-// 三层：isnan 强制首帧、gte(t-prev_selected_t,interval) 周期层（兜慢淡入与长镜头）、
-// gt(scene,threshold) 补间隔内的硬切。select='…',showinfo 保持单参数且内层单引号原样——
-// 那是 ffmpeg 的表达式转义，防 select() 内逗号被当滤镜链分隔。
+// candidateTimes 跑第一遍（全解码不写帧），返回 select 选中的时间戳：isnan 强制首帧、
+// gte(t-prev_selected_t,interval) 周期层、gt(scene,threshold) 补间隔内硬切；
+// select='…',showinfo 的内层单引号是 ffmpeg 表达式转义，防止逗号被当滤镜链分隔。
 func candidateTimes(ctx context.Context, videoPath string, interval float64, opts ExtractOptions) ([]float64, error) {
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, "ffmpeg",

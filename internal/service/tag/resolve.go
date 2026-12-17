@@ -8,10 +8,9 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
-// ResolveTagID turns a user-supplied tag reference (id or name) into a tag id.
-// Numeric input passes through unchecked; a name must match exactly one tag,
-// otherwise the error lists every match with its category so the caller can
-// disambiguate by id.
+// ResolveTagID turns an id or name into a tag id: numeric input passes through;
+// a name must match exactly one tag or the error lists every match with its
+// category so the caller can disambiguate by id.
 func (s *Service) ResolveTagID(input string) (uint, error) {
 	id, err := strconv.ParseUint(input, 10, 64)
 	if err == nil {

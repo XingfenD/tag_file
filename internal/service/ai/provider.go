@@ -6,10 +6,8 @@ import (
 	"github.com/XingfenD/tag_file/pkg/vlm"
 )
 
-// EndpointConfig is one stage's view of a configured provider endpoint: the
-// flat per-provider fields gathered by Settings.visionEndpoint or
-// Settings.refineEndpoint, so every seam downstream reads the same struct
-// regardless of which stage it serves.
+// EndpointConfig is one stage's view of a configured provider endpoint, gathered
+// by Settings.visionEndpoint or Settings.refineEndpoint for every downstream seam.
 type EndpointConfig struct {
 	Provider string
 	URL      string
@@ -17,10 +15,8 @@ type EndpointConfig struct {
 	APIKey   string
 }
 
-// providerSpec is one provider's entry in the registry: the user-facing label
-// and the constructor that turns an endpoint into its client. jsonMode is the
-// transport-level JSON policy for this endpoint; providers without such a
-// switch ignore it.
+// providerSpec is one provider's entry in the registry: label, client
+// constructor, and the transport-level JSON policy (ignored where unsupported).
 type providerSpec struct {
 	label     string
 	newClient func(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient
@@ -92,10 +88,9 @@ func buildClient(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient {
 	return resolveSpec(e.Provider).newClient(e, jsonMode)
 }
 
-// visionJSONMode maps the refine switch to the transport's JSON policy. With
-// refine enabled, a request that carries frames must not ask for a JSON
-// response format; the stage-two text calls still do. With it off, every call
-// asks for JSON.
+// visionJSONMode maps the refine switch to the transport JSON policy: with refine
+// enabled, frame-carrying requests omit JSON response_format while stage-two text
+// calls still ask for JSON; with it off, every call asks for JSON.
 func visionJSONMode(settings Settings) vlm.JSONMode {
 	if RefineEnabled(settings) {
 		return vlm.JSONModeTextOnly

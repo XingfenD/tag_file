@@ -11,10 +11,8 @@ import (
 	"testing"
 )
 
-// Edge is the side length of every synthesized frame. 64 keeps the eight
-// 8-row bands below aligned with the JPEG block grid, so compression cannot turn
-// a smooth gradient into a wobbly one and the perceived pattern of a frame is
-// decided by its brightness function alone.
+// Edge is the side length of every synthesized frame; 64 aligns the eight 8-row
+// bands with the JPEG block grid.
 const Edge = 64
 
 // BandBrightness builds a brightness function whose rows ramp down (bright on

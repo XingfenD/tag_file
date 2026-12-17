@@ -3,9 +3,8 @@ package ai
 import "github.com/XingfenD/tag_file/internal/model"
 
 // RawSourceID resolves which task row stores the frame outputs behind this one:
-// a refine run reads its first-pass source — already normalized to the original
-// vision task — and every other task its own row. has_raw and the raw endpoint
-// share this so they cannot disagree.
+// a refine run reads its first-pass source, every other task its own row; has_raw
+// and the raw endpoint share this rule.
 func RawSourceID(task *model.AITask) uint {
 	if task.SourceTaskID != 0 {
 		return task.SourceTaskID

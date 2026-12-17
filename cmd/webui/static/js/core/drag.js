@@ -104,7 +104,7 @@ function createTargetDrag(root, opts) {
       el.style.top = '0';
       el.style.margin = '0';
       el.style.pointerEvents = 'none';
-      el.style.zIndex = '9999';
+      el.style.zIndex = 'var(--z-toast)';
       el.style.willChange = 'transform';
       if (rect && rect.width > 0) el.style.width = rect.width + 'px';
     }

@@ -1,7 +1,8 @@
-{{define "styles"}}<link rel="stylesheet" href="/static/css/pages/workbench.css">{{end}}
+{{define "styles"}}<link rel="stylesheet" href="/static/css/pages/workbench.css"><link rel="stylesheet" href="/static/vendor/photoswipe.css">{{end}}
+{{define "scripts"}}<script src="/static/js/core/lightbox.js"></script>{{end}}
 {{define "content"}}
 <div class="detail-layout split-layout workbench-layout" x-data="fileDetailPage()" @keydown.window="onKeydown($event)">
-    <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title"><a :href="backHref()">{{template "icon" (dict "Name" "arrow-left")}} <span x-text="backLabel()"></span></a></h2></div>
+    <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title"><a :href="backHref">{{template "icon" (dict "Name" "arrow-left")}} <span x-text="backLabel"></span></a></h2></div>
     <aside class="panel dir-sidebar scroll">
         <div class="dir-header">
             {{template "sortControlsField" (dict "IdRoot" "sort" "Prefix" "tagfile_detail")}}
@@ -49,7 +50,7 @@
                             </div>
                         </div>
                         <div class="toolbar wb-actions">
-                            <button type="button" class="btn btn-sm btn-default glass" id="ai-recognize-btn" :disabled="aiWorking" @click="recognizeAi()" x-text="aiActionLabel()"></button>
+                            <button type="button" class="btn btn-sm btn-default glass" id="ai-recognize-btn" :disabled="aiWorking" @click="recognizeAi()" x-text="aiActionLabel"></button>
                             <template x-if="recommend">
                                 <button type="button" class="btn btn-primary" id="done-next-btn" :disabled="pipelineBusy"
                                         @click="doneAndNext()" x-text="detail.file.tag_done ? '下一个' : '完成并下一个'"></button>
@@ -75,7 +76,7 @@
                         <span class="text-muted wb-rec-counts"
                               x-text="'范围内共 ' + recTotal + ' 个 · 剩余 ' + recRemaining + ' 个 · 本次已推荐 ' + recSeenCount"></span>
                         <div class="progress progress--sm rec-progress" title="本次推荐的进度">
-                            <span :style="'transform:scaleX(' + (recTotal > 0 ? Math.max(0, Math.min(1, (recTotal - recRemaining) / recTotal)) : 0) + ')'"></span>
+                            <span :style="'transform:scaleX(' + recProgress + ')'"></span>
                         </div>
                     </div>
                     </template>
@@ -123,7 +124,7 @@
                     <section class="panel tag-panel" :class="{'is-refreshing': tagsLoading}"
                              :aria-busy="tagsLoading ? 'true' : 'false'">
                         <div class="tag-panel-head">
-                            <h4>{{template "icon" (dict "Name" "tag")}} 标签 <span class="badge" x-text="tagCount()"></span></h4>
+                            <h4>{{template "icon" (dict "Name" "tag")}} 标签 <span class="badge" x-text="tagCount"></span></h4>
                         </div>
                         <template x-if="detail.groups && detail.groups.length > 0">
                             <div class="tag-panel-body">
@@ -180,10 +181,10 @@
                                 </div>
 
                                 <div class="tag-list">
-                                    <template x-if="pendingSuggestions().length > 0">
+                                    <template x-if="pendingSuggestions.length > 0">
                                         <section class="ai-sug-section">
                                             <div class="ai-sug-head">
-                                                <strong class="ai-sug-title">AI 待审 <span class="badge badge-ai-pending" x-text="pendingSuggestions().length"></span></strong>
+                                                <strong class="ai-sug-title">AI 待审 <span class="badge badge-ai-pending" x-text="pendingSuggestions.length"></span></strong>
                                                 <span class="decision-group">
                                                     <button type="button" class="btn btn--fixed btn--sm btn--soft-approve glass"
                                                             :disabled="aiReviewBusy" @click="reviewAllSuggestions('approve')">全部通过</button>
@@ -191,8 +192,8 @@
                                                             :disabled="aiReviewBusy" @click="reviewAllSuggestions('reject')">全部拒绝</button>
                                                 </span>
                                             </div>
-                                            <p class="ai-sug-hint" x-show="!isDefaultGroupActive()">通过后将写入默认标签组</p>
-                                            <template x-for="s in pendingSuggestions()" :key="s.suggestion_id">
+                                            <p class="ai-sug-hint" x-show="!isDefaultGroupActive">通过后将写入默认标签组</p>
+                                            <template x-for="s in pendingSuggestions" :key="s.suggestion_id">
                                                 <div class="ft-row ai-sug-row">
                                                     <div class="ft-row-main">
                                                         <span class="ai-sug-tag">

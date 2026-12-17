@@ -2,7 +2,7 @@ package api
 
 import (
 	"encoding/json"
-	"strconv"
+	"io"
 
 	searchSvc "github.com/XingfenD/tag_file/internal/service/search"
 	"github.com/gin-gonic/gin"
@@ -21,28 +21,38 @@ type SearchTagItem struct {
 	Path string `json:"tag_path"`
 }
 
-// HandleSearch accepts query (JSON of SearchQuery), page, page_size.
+type SearchRequest struct {
+	Query    *searchSvc.SearchQuery `json:"query"`
+	Page     int                    `json:"page"`
+	PageSize int                    `json:"page_size"`
+}
+
 func (rt *Router) HandleSearch(c *gin.Context) {
-	queryStr := c.PostForm("query")
-	if queryStr == "" {
+	var req SearchRequest
+	if err := json.NewDecoder(c.Request.Body).Decode(&req); err != nil {
+		if err == io.EOF {
+			respondErr(c, "缺少 query 参数")
+		} else {
+			respondErr(c, "无效的查询格式")
+		}
+		return
+	}
+	if req.Query == nil {
 		respondErr(c, "缺少 query 参数")
 		return
 	}
 
-	var query searchSvc.SearchQuery
-	if err := json.Unmarshal([]byte(queryStr), &query); err != nil {
-		respondErr(c, "无效的查询格式")
-		return
+	page := req.Page
+	if page < 1 {
+		page = 1
 	}
-
-	page := parsePageForm(c)
-	pageSize, _ := strconv.Atoi(c.PostForm("page_size"))
+	pageSize := req.PageSize
 	if pageSize < 1 || pageSize > 100 {
 		pageSize = 20
 	}
 
 	pageResults, pg, err := loadPaged(page, pageSize, func(offset, limit int) ([]searchSvc.FileWithTags, int64, error) {
-		return rt.SearchSvc.SearchByQueryPaged(query, offset, limit)
+		return rt.SearchSvc.SearchByQueryPaged(*req.Query, offset, limit)
 	})
 	if err != nil {
 		respondServiceErr(c, err)

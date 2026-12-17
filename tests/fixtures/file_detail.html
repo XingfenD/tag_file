@@ -1,0 +1,591 @@
+
+<div class="detail-layout split-layout workbench-layout" x-data="fileDetailPage()" @keydown.window="onKeydown($event)">
+    <div class="page-header page-header--rail glass glass--strong glass--flat"><h2 class="page-title"><a :href="backHref">
+<svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg>
+ <span x-text="backLabel"></span></a></h2></div>
+    <aside class="panel dir-sidebar scroll">
+        <div class="dir-header">
+            
+<div class="sort-controls" id="sort-controls"
+     x-data="sortControls" data-prefix="tagfile_detail" data-on-change="applySort">
+    
+<div class="select-menu" x-data="selectMenu"
+     data-options="fieldOptions" data-model="field" data-change="change"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger sort-ctl" id="sort-field"
+            
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+    <button class="sort-ctl" id="sort-order-btn" @click="toggle()"><span x-text="orderLabel"></span><svg class="icon" aria-hidden="true"><use :href="'#i-' + orderIcon"/></svg></button>
+</div>
+
+        </div>
+        <div class="dir-section">
+            <div id="wb-dir-tree" x-data="directoryTree({
+                     sort: () => ({field: sortField, order: sortOrder}),
+                     getCurrent: () => filePath,
+                     lazyUnindexed: false,
+                     scrollKey: 'tagfile_detail_tree_scroll',
+                     onFileClick: (node) => { if (node.path !== filePath) navigateToFile(node.path); },
+                     onLoaded: () => revealSidebar()
+                 })">
+                <div class="skel skel-rows skel-compact" role="status" aria-busy="true" aria-label="加载中" x-show="loading">
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+</div>
+                
+
+<div class="empty" x-show="!loading &amp;&amp; error">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>
+</div>
+    <div class="empty-text" x-text="error"></div>
+    
+</div>
+
+                <div class="tree-root" x-ref="treeRoot" x-show="!loading && !error"></div>
+            </div>
+        </div>
+    </aside>
+    <div class="dir-resize" role="separator" aria-orientation="vertical" tabindex="0"
+         title="拖动调节目录栏宽度，双击恢复默认"></div>
+
+    <main class="detail-main">
+        <div class="skel skel-stage wb split-main" role="status" aria-busy="true" aria-label="加载中" x-show="loading &amp;&amp; !detail">
+    <div class="card card-slim wb-head">
+        <div class="wb-head-row">
+            <div class="wb-identity">
+                <span class="skel-bar skel-stage-title"></span>
+                <span class="skel-bar skel-stage-path"></span>
+            </div>
+            <div class="toolbar wb-actions">
+                <span class="skel-bar skel-stage-btn"></span>
+                <span class="skel-bar skel-stage-btn skel-stage-btn-lg"></span>
+            </div>
+        </div>
+    </div>
+    <div class="wb-body">
+        <div class="panel stage-panel">
+            <div class="stage-view skel-stage-view">
+                <span class="skel-bar skel-stage-canvas"></span>
+            </div>
+            <div class="stage-foot">
+                <span class="skel-bar skel-stage-foot-bar"></span>
+                <span class="skel-bar skel-stage-foot-meta"></span>
+            </div>
+        </div>
+        <div class="panel tag-panel">
+            <div class="tag-panel-head">
+                <span class="skel-bar skel-stage-aside-title"></span>
+            </div>
+            <div class="skel-stage-aside-body">
+                <div class="skel-stage-tabs">
+                    <span class="skel-bar skel-stage-tab"></span>
+                    <span class="skel-bar skel-stage-tab"></span>
+                </div>
+                <span class="skel-bar skel-stage-input"></span>
+                <div class="skel-rows skel-compact">
+                    <div class="skel-row">
+                        <span class="skel-bar skel-main"></span>
+                        <span class="skel-bar skel-tail"></span>
+                    </div>
+                    <div class="skel-row">
+                        <span class="skel-bar skel-main"></span>
+                        <span class="skel-bar skel-tail"></span>
+                    </div>
+                    <div class="skel-row">
+                        <span class="skel-bar skel-main"></span>
+                        <span class="skel-bar skel-tail"></span>
+                    </div>
+                    <div class="skel-row">
+                        <span class="skel-bar skel-main"></span>
+                        <span class="skel-bar skel-tail"></span>
+                    </div>
+                    <div class="skel-row">
+                        <span class="skel-bar skel-main"></span>
+                        <span class="skel-bar skel-tail"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+        <div class="card" x-show="!loading && !switching && (error || (recommend && recEmpty))">
+            
+
+<div class="empty" x-show="recommend &amp;&amp; recEmpty">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>
+</div>
+    <div class="empty-text">这个范围内没有可推荐的文件</div>
+    
+</div>
+
+            
+
+<div class="empty" x-show="error">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>
+</div>
+    <div class="empty-text" x-text="error"></div>
+    <div class="empty-hint">请刷新重试，或返回文件列表确认文件状态</div>
+</div>
+
+        </div>
+
+        <template x-if="!error && !(recommend && recEmpty) && detail">
+            <div class="wb split-main" :class="{'is-switching': switching}">
+                <header class="card card-slim wb-head">
+                    <div class="wb-head-row">
+                        <div class="wb-identity">
+                            <div class="wb-name-row">
+                                <span class="wb-name" title="点击重命名">
+                                    
+<span x-data="inlineEdit"
+      data-model="detail.file.name" data-save-method="renameFile"
+      @click.outside="editing && save()">
+    <span class="inline-edit-display" x-show="!editing" x-text="display" @click="enter"></span>
+    <input x-ref="input" x-model="value" class="input-inline"
+           
+           x-show="editing"
+           readonly="readonly" :readonly="!editing" @click="enter"
+           @blur="editing && save()" @keydown="onKeydown">
+</span>
+
+                                </span>
+                                <span class="badge" :class="aiBadgeClass(detail.file.ai_status)" x-show="aiBadgeText(detail.file.ai_status)" x-text="aiBadgeText(detail.file.ai_status)"></span>
+                                <span class="badge badge-done" x-show="detail.file.tag_done">
+<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
+ 已完成</span>
+                            </div>
+                            <div class="wb-meta">
+                                <code x-text="detail.file.path" :title="detail.file.path"></code>
+                            </div>
+                        </div>
+                        <div class="toolbar wb-actions">
+                            <button type="button" class="btn btn-sm btn-default glass" id="ai-recognize-btn" :disabled="aiWorking" @click="recognizeAi()" x-text="aiActionLabel"></button>
+                            <template x-if="recommend">
+                                <button type="button" class="btn btn-primary" id="done-next-btn" :disabled="pipelineBusy"
+                                        @click="doneAndNext()" x-text="detail.file.tag_done ? '下一个' : '完成并下一个'"></button>
+                            </template>
+                            <template x-if="!recommend">
+                                <button type="button" class="btn btn-sm glass" id="tag-done-btn"
+                                        :class="detail.file.tag_done ? 'btn-default' : 'btn-primary'"
+                                        :disabled="tagDoneBusy"
+                                        @click="toggleTagDone()">
+                                    <template x-if="detail.file.tag_done">
+<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
+</template>
+                                    <span x-text="detail.file.tag_done ? '已完成打标' : '标记完成'"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                    <template x-if="recommend">
+                    <div class="card-section wb-pipeline">
+                        <div class="toolbar">
+                            <strong class="wb-pipeline-title">
+<svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>
+ 随机打标</strong>
+                            
+<div class="select-menu" x-data="selectMenu"
+     data-options="recScopeOptions" data-model="recScope" data-change="nextFile"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger"
+            
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+                            <button type="button" class="btn btn-ghost btn-sm" @click="nextFile()" :disabled="loading || switching">跳过</button>
+                        </div>
+                        <span class="text-muted wb-rec-counts"
+                              x-text="'范围内共 ' + recTotal + ' 个 · 剩余 ' + recRemaining + ' 个 · 本次已推荐 ' + recSeenCount"></span>
+                        <div class="progress progress--sm rec-progress" title="本次推荐的进度">
+                            <span :style="'transform:scaleX(' + recProgress + ')'"></span>
+                        </div>
+                    </div>
+                    </template>
+                </header>
+
+                <div class="wb-body">
+                    <section class="panel stage-panel">
+                        <div class="stage-view">
+                            <template x-if="detail.media_type === 'image'">
+                                <div class="stage-layer">
+                                    <img class="stage-ambient" decoding="async" :src="'/api/files/thumb/' + detail.file.id" alt="" aria-hidden="true">
+                                    <img class="stage-media" :class="{'is-loaded': stageLoaded}" decoding="async" :src="'/api/files/raw/' + detail.file.id" alt="" @load="onMediaLoad($event)" @click="openViewer()" title="点击放大查看">
+                                </div>
+                            </template>
+                            <template x-if="detail.media_type === 'video' && detail.video_playable">
+                                <div class="stage-layer">
+                                    <video class="stage-ambient" :src="'/api/files/raw/' + detail.file.id" muted playsinline preload="metadata" aria-hidden="true"></video>
+                                    <video controls class="stage-media" :class="{'is-loaded': stageLoaded}" :src="'/api/files/raw/' + detail.file.id" :type="detail.file.type" @loadeddata="onMediaLoad($event)"></video>
+                                    <button type="button" class="stage-expand glass glass--strong glass--flat glass--sm" title="放大查看" aria-label="放大查看" @click="openViewer()">
+<svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+</button>
+                                </div>
+                            </template>
+                            <template x-if="detail.media_type === 'video' && !detail.video_playable">
+                                <div class="stage-fallback">
+                                    <span class="stage-fallback-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-video"/></svg>
+</span>
+                                    <div class="stage-fallback-text" x-text="'此视频格式（' + detail.file.type + '）浏览器不支持直接播放'"></div>
+                                </div>
+                            </template>
+                            <template x-if="detail.media_type === 'audio'">
+                                <audio controls :src="'/api/files/raw/' + detail.file.id" :type="detail.file.type"></audio>
+                            </template>
+                            <template x-if="!detail.media_type">
+                                <div class="stage-fallback">
+                                    <span class="stage-fallback-icon"><svg class="icon" aria-hidden="true"><use :href="'#i-' + iconForMime(detail.file.type)"/></svg></span>
+                                    <div class="stage-fallback-text" x-text="detail.file.type || '未知类型'"></div>
+                                </div>
+                            </template>
+                        </div>
+                        <div class="stage-foot">
+                            <span class="stage-type"><svg class="icon" aria-hidden="true"><use :href="'#i-' + iconForMime(detail.file.type)"/></svg></span>
+                            <span class="stage-size" x-text="formatSize(detail.file.size)"></span>
+                            <span class="stage-meta" x-show="stageMeta" x-text="stageMeta"></span>
+                        </div>
+                    </section>
+
+                    <section class="panel tag-panel" :class="{'is-refreshing': tagsLoading}"
+                             :aria-busy="tagsLoading ? 'true' : 'false'">
+                        <div class="tag-panel-head">
+                            <h4>
+<svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
+ 标签 <span class="badge" x-text="tagCount"></span></h4>
+                        </div>
+                        <template x-if="detail.groups && detail.groups.length > 0">
+                            <div class="tag-panel-body">
+                                <div class="tabs" role="tablist" aria-label="标签组">
+                                    <template x-for="g in detail.groups" :key="g.id">
+                                        <div class="tab" role="tab" tabindex="0"
+                                             :class="{active: g.id === currentGroupID, 'is-editing': groupEditor.editing === g.id}"
+                                             :aria-selected="g.id === currentGroupID ? 'true' : 'false'"
+                                             @click="groupEditor.editing !== g.id && switchGroup(g.id)"
+                                             @dblclick.prevent="groupEditor.startRename(g)"
+                                             @keydown.enter.self.prevent="switchGroup(g.id)"
+                                             @keydown.space.self.prevent="switchGroup(g.id)">
+                                            <template x-if="groupEditor.editing !== g.id">
+                                                <span class="tab-main">
+                                                    <span class="tab-name" x-text="g.name" :title="g.name"></span>
+                                                    <span class="badge badge--sm" x-show="g.is_default">默认</span>
+                                                    <span class="tab-count" x-text="g.tag_count"></span>
+                                                    <button type="button" class="tab-action icon-btn icon-btn--sm tab-edit" title="重命名标签组" aria-label="重命名标签组"
+                                                            @click.stop="groupEditor.startRename(g)">
+<svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>
+</button>
+                                                    <button type="button" class="tab-action icon-btn icon-btn--sm tab-close" x-show="!g.is_default" title="删除标签组" aria-label="删除标签组"
+                                                            @click.stop="removeGroup(g.id, g.name)">
+<svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+</button>
+                                                </span>
+                                            </template>
+                                            <template x-if="groupEditor.editing === g.id">
+                                                
+<input type="text" class="input-inline" aria-label="标签组名称"
+       x-init="$el.focus(); $el.select();"
+       x-model="groupEditor.draft"
+       @click.stop @dblclick.stop
+       @keydown.enter.prevent="groupEditor.commitRename(g)"
+       @keydown.escape.stop.prevent="groupEditor.cancelRename()"
+       @blur="groupEditor.commitRename(g)">
+
+                                            </template>
+                                        </div>
+                                    </template>
+                                    <template x-if="groupEditor.adding">
+                                        <div class="tab is-editing">
+                                            
+<input type="text" class="input-inline" placeholder="新标签组..." aria-label="新标签组名称"
+       x-init="$el.focus();"
+       x-model="groupEditor.newName"
+       @click.stop @dblclick.stop
+       @keydown.enter.prevent="groupEditor.commitAdd()"
+       @keydown.escape.stop.prevent="groupEditor.cancelAdd()"
+       @blur="groupEditor.commitAdd()">
+
+                                        </div>
+                                    </template>
+                                    <button type="button" class="tab-add" x-show="!groupEditor.adding" title="添加标签组" aria-label="添加标签组"
+                                            @click="groupEditor.startAdd()">
+<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+</button>
+                                </div>
+
+                                <form class="tag-add-form" @submit.prevent="submitAddTag()">
+                                    
+<div class="form-group pos-rel" x-data="tagSearch"
+     data-tags="allTags" data-reset-model="addTagReset" data-pick-method="onTagPicked" data-placeholder="搜索标签...">
+    
+    <input id="add-tag-input" required class="w-full" x-model="value"
+           :placeholder="placeholderText" autocomplete="off"
+           :class="{'tag-selected': selectedId}"
+           @input="onInput($event)" @focus="render" @blur="close" @keydown="onKeydown">
+    <div id="tag-dropdown" class="dropdown glass glass--pop" :class="{active: open}">
+        <template x-for="(t, i) in filtered" :key="tagKey(t)">
+            <div class="dropdown-item" :class="{highlighted: i === highlight}"
+                 @mouseover="highlight = i" @mousedown.prevent="select(t)">
+                <span x-text="t.path || t.name"></span> <small x-show="t.cat" x-text="' (' + t.cat + ')'"></small>
+            </div>
+        </template>
+    </div>
+</div>
+
+                                    <div class="tag-add-row" x-show="addTagSelectedId">
+                                        <template x-if="tagValueChoices.length > 0">
+                                            
+<div class="select-menu tag-add-value" x-data="selectMenu"
+     data-options="tagValueOptions" data-model="addTagValue"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger"
+            
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+                                        </template>
+                                        <input x-model="addTagValue" placeholder="值（可选）" class="tag-add-value" x-show="tagValueChoices.length === 0">
+                                        <button type="submit" class="btn btn-primary btn-sm" :disabled="tagAdding">添加</button>
+                                    </div>
+                                </form>
+
+                                <div class="recent-tags" x-show="recentTags.length > 0">
+                                    <span class="text-muted fs-2xs">最近使用</span>
+                                    <template x-for="t in recentTags" :key="'rt' + t.id">
+                                        <button type="button" class="tag tag-clickable" :disabled="tagAdding" @click="quickAddRecent(t)" x-text="t.name"></button>
+                                    </template>
+                                </div>
+
+                                <div class="tag-list">
+                                    <template x-if="pendingSuggestions.length > 0">
+                                        <section class="ai-sug-section">
+                                            <div class="ai-sug-head">
+                                                <strong class="ai-sug-title">AI 待审 <span class="badge badge-ai-pending" x-text="pendingSuggestions.length"></span></strong>
+                                                <span class="decision-group">
+                                                    <button type="button" class="btn btn--fixed btn--sm btn--soft-approve glass"
+                                                            :disabled="aiReviewBusy" @click="reviewAllSuggestions('approve')">全部通过</button>
+                                                    <button type="button" class="btn btn--fixed btn--sm btn--soft-danger glass"
+                                                            :disabled="aiReviewBusy" @click="reviewAllSuggestions('reject')">全部拒绝</button>
+                                                </span>
+                                            </div>
+                                            <p class="ai-sug-hint" x-show="!isDefaultGroupActive">通过后将写入默认标签组</p>
+                                            <template x-for="s in pendingSuggestions" :key="s.suggestion_id">
+                                                <div class="ft-row ai-sug-row">
+                                                    <div class="ft-row-main">
+                                                        <span class="ai-sug-tag">
+                                                            <span class="badge" :class="s.matched_tag_path ? 'badge-done' : ''"
+                                                                  :title="s.matched_tag_path || '未匹配到已有标签，通过时按最终名称新建或复用'"
+                                                                  x-text="s.matched_tag_path ? '复用' : '新词'"></span>
+                                                            <span class="ai-sug-name" x-text="s.final_tag_name"></span>
+                                                        </span>
+                                                    </div>
+                                                    <div class="ft-row-sub">
+                                                        <span class="ft-cat" x-text="s.final_category_name || '—'"></span>
+                                                        <span class="ai-sug-value" x-show="s.final_value" x-text="s.final_value"
+                                                              :title="s.final_value !== s.tag_value ? '模型建议: ' + (s.tag_value || '(空)') : ''"></span>
+                                                        
+
+<span class="decision-group" x-data="reviewButtons" data-mode="detail">
+    <button type="button" class="btn btn--fixed btn--sm btn--soft-approve glass" :disabled="isBusy()" @click="approve()">通过</button>
+    <button type="button" class="btn btn--fixed btn--sm btn--soft-danger glass" :disabled="isBusy()" @click="reject()">拒绝</button>
+    <button type="button" class="btn btn--fixed btn--sm btn--soft glass" :disabled="isBusy()" @click="edit()">编辑</button>
+</span>
+
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </section>
+                                    </template>
+                                    
+
+<div class="empty" x-show="(!detail.tags || detail.tags.length === 0)">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
+</div>
+    <div class="empty-text">暂无标签</div>
+    <div class="empty-hint">在上方搜索并添加标签</div>
+</div>
+
+                                    <template x-for="t in detail.tags" :key="t.id">
+                                        <div class="ft-row">
+                                            <div class="ft-row-main">
+                                                <span class="ft-path" x-text="t.tag_path"></span>
+                                                <button type="button" class="ft-remove icon-btn icon-btn--sm" title="删除标签" @click="removeFileTag(t)">
+<svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+</button>
+                                            </div>
+                                            <div class="ft-row-sub">
+                                                <span class="ft-cat" x-text="t.category"></span>
+                                                <span class="ft-value">
+<span x-data="inlineEdit"
+      data-model="t.value" data-save-method="saveFileTagValue" data-save-target="t" data-placeholder="添加值"
+      @click.outside="editing && save()">
+    
+    <input x-ref="input" x-model="value" class="input-inline"
+           placeholder="添加值"
+           readonly="readonly" :readonly="!editing" @click="enter"
+           @blur="editing && save()" @keydown="onKeydown">
+</span>
+</span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    
+<nav class="pagination" x-data="pager" data-pagination="detail.pagination" data-page-method="loadPage" x-show="totalPages > 1" aria-label="分页">
+    <button type="button" class="page-step page-jump" x-show="totalPages > 7"
+            :disabled="page <= 1" @click="go(1)" aria-label="第一页" title="第一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevrons-left"/></svg>
+
+    </button>
+    <button type="button" class="page-step" :disabled="!hasPrev"
+            @click="go(prevPage)" aria-label="上一页" title="上一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+
+    </button>
+    <template x-for="item in pages" :key="item.key">
+        <button type="button" class="page-num"
+                :class="{active: item.page === page, gap: item.ellipsis}"
+                :disabled="item.ellipsis === true"
+                :aria-hidden="item.ellipsis ? 'true' : 'false'"
+                :aria-current="item.page === page ? 'page' : 'false'"
+                @click="item.page !== page && go(item.page)"
+                x-text="item.ellipsis ? '…' : item.page"></button>
+    </template>
+    <button type="button" class="page-step" :disabled="!hasNext"
+            @click="go(nextPage)" aria-label="下一页" title="下一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+
+    </button>
+    <button type="button" class="page-step page-jump" x-show="totalPages > 7"
+            :disabled="page >= totalPages" @click="go(totalPages)"
+            aria-label="最后一页" title="最后一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevrons-right"/></svg>
+
+    </button>
+</nav>
+
+                                </div>
+                            </div>
+                        </template>
+                        
+
+<div class="empty" x-show="!detail.groups || detail.groups.length === 0">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg>
+</div>
+    <div class="empty-text">无标签组</div>
+    
+</div>
+
+                    </section>
+                </div>
+            </div>
+        </template>
+    </main>
+</div>
+
+<script src="/static/js/pages/file/recommend.js"></script>
+<script src="/static/js/pages/file/detail.js"></script>

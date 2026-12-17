@@ -1,0 +1,9 @@
+{
+  "name": "tag_file",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JS test dependencies for tests/js",
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}

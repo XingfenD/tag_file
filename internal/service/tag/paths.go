@@ -6,11 +6,9 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 )
 
-// TagPathsByIDs builds the display path ("父 / 子") for each requested tag id.
-// All tags are loaded once and traversed in memory, per the tree convention.
-// A missing id maps to "?"; a tag whose parent id dangles in the row falls
-// back to its own name; chains deeper than 20 (covering cycles) truncate with
-// a "..." prefix. Empty ids return a nil map.
+// TagPathsByIDs builds the display path ("父 / 子") for each requested tag id in
+// memory; missing ids map to "?", dangling parents fall back to the tag's own
+// name, chains deeper than 20 truncate with "...", and empty ids return nil.
 func (s *Service) TagPathsByIDs(ids []uint) map[uint]string {
 	if len(ids) == 0 {
 		return nil

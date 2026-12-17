@@ -2,6 +2,8 @@
    推导控件并执行本地预校验；ruleCheckers 镜像指令原语的校验语义，
    未知 kind 放行并由服务端拒绝。 */
 
+(function() {
+
 /* 本地可执行的 validate 指令注册表。值级指令收到存储形态串（Int 已换算
    回整数，边界在显示单位判定）；失败文案不在此处——显示下发的 rule.message。 */
 var ruleCheckers = {
@@ -65,7 +67,7 @@ document.addEventListener('alpine:init', function() {
         this.loadSchema();
         var self = this;
         this._onBeforeUnload = function(e) {
-          if (!self.anyDirty()) return;
+          if (!self.anyDirty) return;
           e.preventDefault();
           e.returnValue = '';
         };
@@ -77,11 +79,11 @@ document.addEventListener('alpine:init', function() {
         return !!(g && g.input_boxes && g.input_boxes.some(this.fieldDirty, this));
       },
 
-      anyDirty: function() {
+      get anyDirty() {
         return this.blocks.some(function(g) { return this.groupDirty(g); }, this);
       },
 
-      dirtyCount: function() {
+      get dirtyCount() {
         var n = 0;
         this.blocks.forEach(function(g) {
           (g.input_boxes || []).forEach(function(f) { if (this.fieldDirty(f)) n++; }, this);
@@ -149,10 +151,8 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      /* ── 条件字段分槽布局 ──
-         同一 show_if.key 的条件字段按「同 equals 内的出现序」入槽（第 i 个地址同槽、
-         第 i 个模型同槽）：每槽是 layout 一个条目，候选在槽内原位互换，无候选时整槽收起。
-         切换控制键时段位出现/消失是正常语义，不用隐形占位行撑高。 */
+/* ── 条件字段分槽布局 ──
+   同 show_if.key 的条件字段按「同 equals 内出现序」入槽，切控制键时槽位原位显隐。 */
       buildLayout: function(boxes) {
         var layout = [];
         var zones = {};      // show_if.key -> 该控制键的槽条目数组
@@ -332,10 +332,8 @@ document.addEventListener('alpine:init', function() {
         return true;
       },
 
-      /* 值级/项级校验：显示值先换算成服务端收到的存储形态（Int 按该
-         指令组的 shift 取整；NaN/Inf 借 int 指令下发的文案提示），
-         逐条跑已知 checker，失败返回该指令下发的 message。未知 kind
-         跳过本地预检，信任服务端。 */
+/* 校验：显示值先换算为存储形态（Int 按 shift 取整），逐条跑已知 checker；
+   失败返回该指令 message，未知 kind 跳过本地预检。 */
       rulesError: function(f, rules, display) {
         var v = display == null ? '' : String(display).trim();
         if (f.value_type === 'Int') {
@@ -474,23 +472,20 @@ document.addEventListener('alpine:init', function() {
          不变。 */
       refreshGroup: async function(g) {
         var self = this;
-        try {
-          var d = await API.get('/api/config/schema');
-          if (!d.ok) { reportFailure(d, '配置刷新失败'); return; }
-          var blocks = d.blocks || [];
-          for (var i = 0; i < blocks.length; i++) {
-            if (blocks[i].id === g.id) {
-              g.input_boxes = (blocks[i].input_boxes || [])
-                .map(function(x) { return self.buildField(x); });
-              g.layout = this.buildLayout(g.input_boxes);
-              break;
-            }
+        var d = await API.get('/api/config/schema');
+        if (!d.ok) { reportFailure(d, '配置刷新失败'); return; }
+        var blocks = d.blocks || [];
+        for (var i = 0; i < blocks.length; i++) {
+          if (blocks[i].id === g.id) {
+            g.input_boxes = (blocks[i].input_boxes || [])
+              .map(function(x) { return self.buildField(x); });
+            g.layout = this.buildLayout(g.input_boxes);
+            break;
           }
-        } catch (err) {
-          console.error('Config refresh error:', err);
-          showToast((err && err.message) || '配置刷新失败', 'error');
         }
       }
     };
   });
 });
+
+})();

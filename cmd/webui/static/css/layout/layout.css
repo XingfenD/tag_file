@@ -34,7 +34,7 @@
     font-family: var(--font-serif);
     font-size: var(--text-lg);
     font-weight: var(--fw-bold);
-    color: #fff;
+    color: var(--sidebar-brand);
     padding: 0 var(--space-6) var(--space-6);
     margin-bottom: var(--space-2);
     border-bottom: 1px solid var(--sidebar-border);
@@ -63,8 +63,8 @@
   }
 
   .sidebar nav a:hover {
-    background: rgba(255,255,255,0.06);
-    color: #dde;
+    background: var(--sidebar-hover-bg);
+    color: var(--sidebar-hover-text);
   }
 
   /* 待审角标：贴住导航项右缘，数量变化即时可见。折叠/展开切换时各尺寸属性
@@ -108,10 +108,9 @@
 
   .sidebar nav a .nav-icon { width: var(--nav-icon-size); height: var(--nav-icon-size); flex-shrink: 0; }
 
-  /* ── 导航折叠（桌面）：根元素挂 nav-collapsed，侧栏收成图标栏 ──
-     折叠全程只动可插值的量（width/padding/margin/gap/max-width/opacity）：
-     文字收进零宽并淡出，图标留在原流里被宽度推着走——没有 display 切换、
-     没有对齐翻转，宽度过渡中不会瞬时重排（抽搐）。 */
+/* ── 导航折叠（桌面）：根元素挂 nav-collapsed，侧栏收成图标栏 ──
+   折叠只动可插值的量（width/padding/margin/gap/max-width/opacity），
+   文字收进零宽淡出，图标随宽度移动，避免过渡中重排。 */
   #nav-collapse {
     margin-left: auto;
     background: none; border: none; cursor: pointer;
@@ -120,7 +119,7 @@
     border-radius: var(--radius-sm);
     transition: transform var(--transition), opacity var(--transition);
   }
-  #nav-collapse:hover { opacity: 1; background: rgba(255,255,255,0.08); }
+  #nav-collapse:hover { opacity: 1; background: var(--sidebar-control-bg); }
   #nav-collapse .icon { width: 16px; height: 16px; }
 
   .brand-logo { width: 20px; height: 20px; vertical-align: middle; margin-right: var(--space-1); transition: margin var(--transition); }
@@ -179,7 +178,7 @@
     border-top: 1px solid var(--sidebar-border);
     font-size: var(--text-2xs);
     /* 版本号是侧栏最弱一层：60% 白在两档侧栏底色上分别有 5.8 / 7.2。 */
-    color: rgba(255,255,255,0.6);
+    color: var(--sidebar-muted);
     letter-spacing: var(--tracking-wide);
     display: flex;
     flex-direction: column;
@@ -196,8 +195,8 @@
   }
 
   .theme-toggle-btn {
-    background: rgba(255,255,255,0.08);
-    border: 1px solid rgba(255,255,255,0.1);
+    background: var(--sidebar-control-bg);
+    border: 1px solid var(--sidebar-control-border);
     border-radius: var(--radius-pill);
     width: 72px; height: 26px;
     padding: var(--space-1) var(--space-3);
@@ -215,8 +214,8 @@
   }
 
   .theme-toggle-btn:hover {
-    background: rgba(255,255,255,0.12);
-    border-color: rgba(255,255,255,0.18);
+    background: var(--sidebar-control-hover-bg);
+    border-color: var(--sidebar-control-hover-border);
   }
 
   .theme-toggle-icon {
@@ -423,7 +422,7 @@
     transition: background var(--transition);
   }
   .dir-resize:hover, .dir-resize.dragging, .dir-resize:focus-visible { background: var(--accent-glow); }
-  .dir-resize:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .dir-resize:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
 
   .dir-header { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
 

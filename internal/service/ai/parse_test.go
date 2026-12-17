@@ -23,9 +23,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// These tests run in the in-package test package because
-// TestMatchTag_HitsOnlyWithinCategory calls the unexported s.matchTag; Go
-// cannot reach an unexported method from ai_test.
+// These tests live in the in-package test package because
+// TestMatchTag_HitsOnlyWithinCategory calls the unexported package-level matchTag;
+// ai_test cannot reach it.
 
 // promptDBs maps the current test name to the database setupTagLibraryDB
 // registered, so in-package helpers that only carry *testing.T resolve their
@@ -346,8 +346,8 @@ func TestParseSuggestions_ClampsFieldsToColumnBudget(t *testing.T) {
 	// cannot be confused by this input.
 	oversizedName := strings.Repeat("猫", 130)
 	oversizedValue := strings.Repeat("值", 260)
-	wantName := strings.Repeat("猫", nameBudget)
-	wantValue := strings.Repeat("值", valueBudget)
+	wantName := strings.Repeat("猫", 100)
+	wantValue := strings.Repeat("值", 200)
 
 	input := fmt.Sprintf(`{"tags":[{"category":%q,"tag":%q,"value":%q}]}`,
 		oversizedName, oversizedName, oversizedValue)

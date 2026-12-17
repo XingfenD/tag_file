@@ -24,7 +24,6 @@ type TagTreeItem struct {
 
 // HandleListTags supports ?category_id=&q=&view=tree|flat&page=N；q 强制平铺搜索，平铺分页返回完整标签路径。
 func (rt *Router) HandleListTags(c *gin.Context) {
-	categoryIDStr := c.Query("category_id")
 	q := c.Query("q")
 	view := c.Query("view")
 	if view == "" {
@@ -36,12 +35,11 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 
 	categoryID := uint(0)
 	categoryName := ""
-	if categoryIDStr != "" {
-		cid, ok := optionalUintQuery(c, "category_id")
-		if !ok {
-			respondErr(c, "无效的分类ID")
-			return
-		}
+	cid, ok := optionalUintQuery(c, "category_id", "无效的分类ID")
+	if !ok {
+		return
+	}
+	if cid != 0 {
 		cat, err := rt.CategorySvc.FindByID(cid)
 		if err != nil {
 			respondServiceErr(c, err)
@@ -219,7 +217,7 @@ type tagValueItem struct {
 }
 
 func (rt *Router) HandleListTagValues(c *gin.Context) {
-	tagID, ok := parseUintQuery(c, "tag_id", "无效的标签 ID")
+	tagID, ok := parseUintQuery(c, "tag_id", "无效的标签ID")
 	if !ok {
 		return
 	}
@@ -263,7 +261,7 @@ func (rt *Router) HandleListTagValuesBatch(c *gin.Context) {
 }
 
 func (rt *Router) HandleAddTagValue(c *gin.Context) {
-	tagID, ok := parseUintForm(c, "tag_id", "无效的标签 ID")
+	tagID, ok := parseUintForm(c, "tag_id", "无效的标签ID")
 	if !ok {
 		return
 	}
@@ -280,7 +278,7 @@ func (rt *Router) HandleAddTagValue(c *gin.Context) {
 }
 
 func (rt *Router) HandleRemoveTagValue(c *gin.Context) {
-	tagID, ok := parseUintQuery(c, "tag_id", "无效的标签 ID")
+	tagID, ok := parseUintQuery(c, "tag_id", "无效的标签ID")
 	if !ok {
 		return
 	}

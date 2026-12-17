@@ -161,7 +161,7 @@ func TestInitDBAt_DoesNotBumpVersionWhenOpenOrMigrateFails(t *testing.T) {
 }
 
 // 版本文件存在但数据库尚未创建是首次建库，不是备份失败。
-func TestInitDBAt_MissingDBFileWithOldVersionDoesNotFailBackup(t *testing.T) {
+func TestInitDBAt_MissingDBFileWithVersionFileIsFirstInit(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "tagfile.db")
 	if err := os.WriteFile(filepath.Join(dir, "core_version"), []byte("0.16.0"), 0o644); err != nil {

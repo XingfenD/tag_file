@@ -248,10 +248,6 @@ func TestListAITasks_RefineFields(t *testing.T) {
 	wantBool(t, byID[refine], "can_refine", true)
 }
 
-// TestRefineEndpoint checks parameter validation, one status mapping per serr
-// kind, and enqueueing a queued refine task linked to the source task. The full
-// guard matrix (which condition yields NotFound vs Conflict) lives in the
-// service-layer test; here only the HTTP mapping is pinned.
 func TestRefineEndpoint(t *testing.T) {
 	r, db := newTestEngine(t)
 
@@ -267,22 +263,22 @@ func TestRefineEndpoint(t *testing.T) {
 		}
 	}
 
-	for _, bad := range []string{"", "0", "abc"} {
-		code, out := doRequest(t, r, "POST", "/api/ai/tasks/refine", "task_id="+bad)
-		wantErrEnvelope("task_id="+bad, code, out, 400)
+	for _, bad := range []string{"0", "abc"} {
+		code, out := doRequest(t, r, "POST", "/api/ai/tasks/"+bad+"/refine", "")
+		wantErrEnvelope("id="+bad, code, out, 400)
 	}
 
 	// Unknown task id → 404 NotFound; done task with no stored raws → 409 Conflict.
-	code, out := doRequest(t, r, "POST", "/api/ai/tasks/refine", "task_id=4242")
+	code, out := doRequest(t, r, "POST", "/api/ai/tasks/4242/refine", "")
 	wantErrEnvelope("unknown id", code, out, 404)
 
-	code, out = doRequest(t, r, "POST", "/api/ai/tasks/refine", fmt.Sprintf("task_id=%d", taskID))
+	code, out = doRequest(t, r, "POST", fmt.Sprintf("/api/ai/tasks/%d/refine", taskID), "")
 	wantErrEnvelope("no-raws guard", code, out, 409)
 	seedOutput(t, db, taskID, f.FileID, 0, "raw-0")
 
 	mustCreate(t, db, &model.Config{ConfigName: aiSvc.KeyRefineProvider, ConfigValue: aiSvc.ProviderOpenAI})
 
-	code, out = doRequest(t, r, "POST", "/api/ai/tasks/refine", fmt.Sprintf("task_id=%d", taskID))
+	code, out = doRequest(t, r, "POST", fmt.Sprintf("/api/ai/tasks/%d/refine", taskID), "")
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("success: got %d %v, want 200 ok=true", code, out)
 	}
@@ -335,8 +331,8 @@ func TestRawEndpoint(t *testing.T) {
 	}
 
 	code, out := doRequest(t, r, "GET", fmt.Sprintf("/api/ai/tasks/%d/raw", taskID), "")
-	if code != 200 || out["ok"] != true || out["msg"] != "ok" {
-		t.Fatalf("raw: got %d %v, want 200 ok=true msg=ok", code, out)
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("raw: got %d %v, want 200 ok=true", code, out)
 	}
 	checkFrames("source task", out)
 

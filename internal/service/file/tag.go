@@ -66,10 +66,9 @@ func (s *Service) ensureDefaultGroup(fileID uint) (*model.TagGroup, error) {
 	return group, nil
 }
 
-// EnsureTagInDefaultGroup files one (tag, value) onto the file's default
-// group, creating the group when it is missing. A repeat association is
-// absorbed by the unique index and returns added=false without touching the
-// denormalised File.TagCnt.
+// EnsureTagInDefaultGroup files one (tag, value) onto the file's default group,
+// creating it when missing; a repeat association returns added=false without
+// touching File.TagCnt.
 func (s *Service) EnsureTagInDefaultGroup(fileID, tagID uint, tagValue string) (bool, error) {
 	group, err := s.ensureDefaultGroup(fileID)
 	if err != nil {

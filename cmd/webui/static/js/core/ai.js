@@ -1,6 +1,10 @@
 /* TagFile AI 审核共享件：状态徽章映射、批量跳过播报、审核提交与建议编辑
    弹窗，详情页与待审队列共用这一份。在 utils.js 之后加载。 */
 
+var ensureAiSchema, statusMeta, aiBadgeClass, aiBadgeText;
+
+(function() {
+
 /* ── 状态徽章（合法枚举由 /api/ai/schema 下发，这里只有文案与样式映射）──
    配色唯一来源是 tags.css 的 badge-ai-*。 */
 var STATUS_META = {
@@ -12,47 +16,46 @@ var STATUS_META = {
   approved: { label: 'AI 通过',  badgeClass: 'badge-ai-approved' }
 };
 
-/* AI_SCHEMA.ai_statuses 是文件级徽章的域；未加载时视为空域，徽章不渲染。 */
-var AI_SCHEMA = null;
+var aiSchema = null;
 var aiSchemaPromise = null;
 
-function ensureAiSchema() {
-  if (AI_SCHEMA) return Promise.resolve(AI_SCHEMA);
+ensureAiSchema = function() {
+  if (aiSchema) return Promise.resolve(aiSchema);
   if (!aiSchemaPromise) {
     aiSchemaPromise = API.get('/api/ai/schema').then(function(d) {
-      AI_SCHEMA = (d && d.ok && d.ai_statuses) ? d : null;
-      return AI_SCHEMA;
+      aiSchema = (d && d.ok && d.ai_statuses) ? d : null;
+      return aiSchema;
     });
   }
   return aiSchemaPromise;
-}
+};
 
-function statusMeta(status) {
+statusMeta = function(status) {
   if (!status) return null;
   // hasOwnProperty：'constructor'/'toString' 之类的键不能顺带命中原型上的东西。
   return Object.prototype.hasOwnProperty.call(STATUS_META, status) ? STATUS_META[status] : null;
-}
+};
 
 function aiStatusMeta(status) {
-  if (!AI_SCHEMA || !status) return null;
-  if (AI_SCHEMA.ai_statuses.indexOf(status) < 0) return null;
+  if (!aiSchema || !status) return null;
+  if (aiSchema.ai_statuses.indexOf(status) < 0) return null;
   return statusMeta(status);
 }
 
-function aiBadgeClass(status) {
+aiBadgeClass = function(status) {
   var m = aiStatusMeta(status);
   return m ? m.badgeClass : '';
-}
+};
 
-function aiBadgeText(status) {
+aiBadgeText = function(status) {
   var m = aiStatusMeta(status);
   return m ? m.label : '';
-}
+};
 
-/* ── 批量识别跳过播报 ──
-   文件树的「批量识别」与待审队列的「发起识别」拿到同一形状的 skipped
-   （[{path, reason}]），播报文案逐字相同——这份汇总住在 core，两处页面
-   共用这一份。原因按首次出现顺序聚合。 */
+})();
+
+/* 批量识别跳过播报：文件树与待审队列共用同一 skipped 汇总文案，
+   原因按首次出现顺序聚合。 */
 function skipSummary(skipped) {
   var counts = {}, order = [];
   skipped.forEach(function(s) {

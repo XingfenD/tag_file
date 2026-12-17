@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadCore, mapStore, mountAlpine } from './helpers.mjs';
+import { fire, keydown, loadCore, mountPage } from './helpers.mjs';
 
 function deferred() {
   let resolve, reject;
@@ -8,39 +8,153 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function loadDetailPage(extra = {}) {
-  return mountAlpine('pages/file/detail.js', 'fileDetailPage', {
-    core: ['utils.js', 'ai.js', 'paged.js'],
-    stubs: {
-      window: { location: { pathname: '/files/detail/x' }, addEventListener: () => {} },
-      localStorage: mapStore(),
-      ...extra,
+function detailFor(path, extra = {}) {
+  const name = path.split('/').pop();
+  return {
+    file: { id: 1, path, name, size: 10, type: 'image/jpeg',
+      tag_cnt: 0, tag_done: false, ai_status: '' },
+    media_type: 'image', video_playable: false,
+    groups: [{ id: 1, name: 'default', is_default: true, tag_count: 0 }],
+    tags: [], pagination: { page: 1, total: 0, total_pages: 0 },
+    pending_suggestions: [],
+    ...extra,
+  };
+}
+
+async function mountDetailGuard({
+  path = 'a.jpg', detail, tags = [], storage = {}, post, put, get, enqueueAi, showConfirm,
+} = {}) {
+  const requests = { get: [], fileDetail: [], post: [], put: [], del: [], enqueueAi: [] };
+  const API = {
+    get: async (req) => {
+      requests.get.push(req);
+      if (get) {
+        const result = await get(req, requests);
+        if (result !== undefined) return result;
+      }
+      if (req === '/api/ai/schema') {
+        return { ok: true, ai_statuses: ['pending', 'running', 'failed', 'approved', 'rejected'] };
+      }
+      if (req === '/api/files') return { ok: true, tree: [] };
+      if (req.startsWith('/api/tags/values?')) return { ok: true, values: [] };
+      return { ok: false };
     },
-  }).obj;
+    loadAllTagsSafe: async () => tags,
+    fileDetail: async (filePath) => {
+      requests.fileDetail.push(filePath);
+      const source = detail || detailFor(filePath);
+      return { ok: true, detail: JSON.parse(JSON.stringify(source)) };
+    },
+    post: async (req, body) => {
+      requests.post.push({ url: req, body });
+      if (post) return post(req, body, requests);
+      return { ok: true, msg: 'ok' };
+    },
+    put: async (req, body) => {
+      requests.put.push({ url: req, body });
+      if (put) return put(req, body, requests);
+      return { ok: true, msg: 'ok' };
+    },
+    del: async (req) => {
+      requests.del.push(req);
+      return { ok: true };
+    },
+    enqueueAi: async (params) => {
+      requests.enqueueAi.push(params);
+      if (enqueueAi) return enqueueAi(params, requests);
+      return { ok: true, msg: '已加入队列', queued: 1, skipped: [] };
+    },
+    onError: () => {},
+  };
+  const mounted = await mountPage(['pages/file/recommend.js', 'pages/file/detail.js'], {
+    core: ['utils.js', 'ai.js', 'paged.js', 'components.js', 'tree.js'],
+    fixture: 'file_detail',
+    xData: 'fileDetailPage()',
+    url: 'http://localhost/files/detail/' + path.split('/').map(encodeURIComponent).join('/'),
+    beforeScripts: (sandbox) => {
+      sandbox.Element.prototype.scrollIntoView = function() {};
+      for (const [key, value] of Object.entries(storage)) sandbox.localStorage.setItem(key, value);
+    },
+    stubs: {
+      API,
+      subscribeEvents: () => () => {},
+      ...(showConfirm ? { showConfirm } : {}),
+    },
+  });
+  await mounted.settle(10);
+  return { ...mounted, requests };
 }
 
-function loadTagPage(extra = {}) {
-  return mountAlpine('pages/tag/main.js', 'tagPage', {
-    core: ['utils.js', 'paged.js'],
-    stubs: extra,
-  }).obj;
+async function mountTagGuard({ tags = [], categories = [{ id: 1, name: 'c' }], post, put } = {}) {
+  const requests = { get: [], post: [], put: [], del: [] };
+  const API = {
+    get: async (req) => {
+      requests.get.push(req);
+      if (req === '/api/categories') return { ok: true, items: categories };
+      if (req.startsWith('/api/tags/values/batch')) return { ok: true, values: {} };
+      if (req.startsWith('/api/tags?')) return { ok: true, view: 'tree', tree: tags };
+      return { ok: false };
+    },
+    loadAllTagsSafe: async () => [],
+    post: async (req, body) => {
+      requests.post.push({ url: req, body });
+      if (post) return post(req, body, requests);
+      return { ok: true, msg: 'ok' };
+    },
+    put: async (req, body) => {
+      requests.put.push({ url: req, body });
+      if (put) return put(req, body, requests);
+      return { ok: true, msg: 'ok' };
+    },
+    del: async (req) => {
+      requests.del.push(req);
+      return { ok: true };
+    },
+    onError: () => {},
+  };
+  const mounted = await mountPage('pages/tag/main.js', {
+    core: ['utils.js', 'paged.js', 'components.js'],
+    fixture: 'tag',
+    xData: 'tagPage()',
+    stubs: {
+      API,
+      createTargetDrag: () => ({ destroy() {} }),
+    },
+  });
+  await mounted.settle(8);
+  return { ...mounted, requests };
 }
 
-function loadReviewPage(extra = {}) {
-  return mountAlpine('pages/review/main.js', 'reviewPage', {
-    core: ['utils.js', 'ai.js', 'paged.js'],
-    stubs: extra,
-  }).obj;
-}
-
-function loadInlineEdit(onSave) {
-  const input = { value: 'new', focus: () => {}, select: () => {} };
-  return mountAlpine('core/components.js', 'inlineEdit', {
-    core: ['utils.js'],
-    args: [{ value: () => 'old', onSave }],
-    props: { $nextTick: (fn) => fn(), $refs: { input } },
-    initialize: true,
-  }).obj;
+async function mountReviewGuard({ tasks = [], post } = {}) {
+  const requests = { get: [], post: [] };
+  const API = {
+    get: async (req) => {
+      requests.get.push(req);
+      if (req === '/api/files/dirs') return { ok: true, dirs: [] };
+      if (req.startsWith('/api/ai/suggestions')) {
+        return { ok: true, groups: [], pagination: { page: 1, total: 0, total_pages: 0 } };
+      }
+      if (req.startsWith('/api/ai/tasks')) {
+        return { ok: true, items: tasks, pagination: { page: 1, total: tasks.length, total_pages: 1 } };
+      }
+      return { ok: false };
+    },
+    loadAllTagsSafe: async () => [],
+    post: async (req, body) => {
+      requests.post.push({ url: req, body });
+      if (post) return post(req, body, requests);
+      return { ok: true, msg: 'ok' };
+    },
+    onError: () => {},
+  };
+  const mounted = await mountPage('pages/review/main.js', {
+    core: ['utils.js', 'ai.js', 'paged.js', 'components.js', 'scrollspy.js'],
+    fixture: 'review',
+    xData: 'reviewPage()',
+    stubs: { API, subscribeEvents: () => () => {} },
+  });
+  await mounted.settle(8);
+  return { ...mounted, requests };
 }
 
 /* ── Shared guard primitive ── */
@@ -102,114 +216,123 @@ test('withBusy isolates guards stored on separate keys of one map', async () => 
 
 test('toggleTagDone ignores repeated triggers while the request is in flight', async () => {
   const gate = deferred();
-  let posts = 0;
-  const obj = loadDetailPage({
-    API: { post: async () => { posts++; return gate.promise; } },
+  const { doc, data, requests, settle } = await mountDetailGuard({
+    post: async () => gate.promise,
   });
-  obj.detail = { file: { path: 'a.jpg', tag_done: false } };
-  obj.mirrorFileField = (f, key, val) => { f[key] = val; };
 
-  const first = obj.toggleTagDone();
-  obj.onKeydown({ key: 'Enter', ctrlKey: true, target: { tagName: 'BODY' }, preventDefault: () => {} });
-  assert.equal(posts, 1);
-  assert.equal(obj.tagDoneBusy, true);
+  keydown(doc.body, 'Enter', { ctrlKey: true });
+  assert.equal(requests.post.length, 1);
+  assert.equal(data.tagDoneBusy, true);
+
+  keydown(doc.body, 'Enter', { ctrlKey: true });
+  assert.equal(requests.post.length, 1);
 
   gate.resolve({ ok: true, msg: '' });
-  await first;
-  assert.equal(obj.detail.file.tag_done, true);
-  assert.equal(obj.tagDoneBusy, false);
+  await settle(6);
+  assert.equal(data.detail.file.tag_done, true);
+  assert.equal(data.tagDoneBusy, false);
 });
 
 test('adding tags from the form and recent chips share one in-flight guard', async () => {
   const gate = deferred();
-  const posts = [];
-  const obj = loadDetailPage({
-    API: { post: async (url, body) => { posts.push({ url, body }); return gate.promise; } },
+  const { root, data, requests, settle } = await mountDetailGuard({
+    tags: [{ id: 9, name: 't9', path: 't9', cat: '', cid: 1 }],
+    storage: { tagfile_recent_tags: JSON.stringify([{ id: 7, name: 't7' }]) },
+    post: async () => gate.promise,
   });
-  obj.filePath = 'a.jpg';
-  obj.addTagSelectedId = 9;
-  obj.addTagSelectedName = 't9';
-  obj.addTagValue = '';
-  obj.reloadGroupsAndTags = () => {};
+  const input = root.querySelector('#add-tag-input');
+  input.value = 't9';
+  fire(input, 'input');
+  await settle();
+  keydown(input, 'Enter');
+  await settle();
+  assert.equal(data.addTagSelectedId, 9);
 
-  const first = obj.submitAddTag();
-  const second = obj.quickAddRecent({ id: 7, name: 't7' });
-  assert.equal(posts.length, 1);
-  assert.equal(obj.tagAdding, true);
+  fire(root.querySelector('.tag-add-form'), 'submit');
+  assert.equal(requests.post.length, 1);
+  assert.equal(data.tagAdding, true);
+
+  fire(root.querySelector('.recent-tags .tag-clickable'), 'click');
+  assert.equal(requests.post.length, 1);
 
   gate.resolve({ ok: true, msg: '' });
-  await Promise.all([first, second]);
-  assert.equal(obj.tagAdding, false);
-  assert.equal(obj.addTagSelectedId, 0);
+  await settle(6);
+  assert.equal(data.tagAdding, false);
+  assert.equal(data.addTagSelectedId, 0);
 });
 
 /* ── Tag page guards ── */
 
 test('tag creation ignores a second submit while the first is pending', async () => {
   const gate = deferred();
-  let posts = 0;
-  const obj = loadTagPage({
-    API: { post: async () => { posts++; return gate.promise; } },
+  const { root, data, requests, settle } = await mountTagGuard({
+    post: async () => gate.promise,
   });
-  obj.addCategoryID = '1';
-  obj.addName = 'new';
-  obj.refresh = () => {};
+  const form = root.querySelector('#add-tag-form-inline');
+  const input = form.querySelector('input[name="tag_name"]');
+  data.addCategoryID = '1';
+  input.value = 'new';
+  fire(input, 'input');
+  await settle();
 
-  const first = obj.submitAddTag();
-  const second = obj.submitAddTag();
-  assert.equal(posts, 1);
-  assert.equal(obj.tagAdding, true);
+  fire(form, 'submit');
+  fire(form, 'submit');
+  assert.equal(requests.post.length, 1);
+  assert.equal(data.tagAdding, true);
 
   gate.resolve({ ok: true, msg: '标签已添加' });
-  await Promise.all([first, second]);
-  assert.equal(obj.tagAdding, false);
+  await settle(6);
+  assert.equal(data.tagAdding, false);
 });
 
 test('tag drag move ignores a second move while the first is pending', async () => {
   const gate = deferred();
-  let puts = 0;
-  const obj = loadTagPage({
-    API: { put: async () => { puts++; return gate.promise; } },
+  const { data, requests, settle } = await mountTagGuard({
+    put: async () => gate.promise,
   });
-  obj.refresh = () => {};
 
-  const first = obj.doDragMove(1, 't1', 'parent');
-  const second = obj.doDragMove(1, 't1', 'other');
-  assert.equal(puts, 1);
-  assert.equal(obj.dragMoving, true);
+  const first = data.doDragMove(1, 't1', 'parent', 0);
+  const second = data.doDragMove(1, 't1', 'other', 0);
+  assert.equal(requests.put.length, 1);
+  assert.equal(data.dragMoving, true);
 
   gate.resolve({ ok: true, msg: '标签已移动' });
   await Promise.all([first, second]);
-  assert.equal(obj.dragMoving, false);
+  await settle(5);
+  assert.equal(data.dragMoving, false);
 });
 
 /* ── Review page task actions ── */
 
 test('retry and refine are guarded per task', async () => {
   const gate = deferred();
-  const calls = [];
-  const obj = loadReviewPage({
-    API: {
-      post: async (url, body) => {
-        calls.push({ url, id: body.task_id });
-        return gate.promise;
-      },
-    },
+  const { root, data, requests, settle } = await mountReviewGuard({
+    tasks: [
+      { task_id: 5, status: 'failed', can_refine: true },
+      { task_id: 6, status: 'failed', can_refine: false },
+    ],
+    post: async () => gate.promise,
   });
-  obj.refresh = () => {};
+  const rows = Array.from(root.querySelectorAll('#ai-task-tbody tr'));
+  const actions = (row) => Array.from(row.querySelectorAll('.col-actions button'));
+  const row0 = actions(rows[0]);
+  const row1 = actions(rows[1]);
 
-  const first = obj.retryTask(5);
-  const dup = obj.retryTask(5);
-  const overlap = obj.refineTask(5);
-  const other = obj.retryTask(6);
-  assert.deepEqual(calls.map((c) => c.id), [5, 6]);
-  assert.equal(obj.taskBusy[5], true);
-  assert.equal(obj.taskBusy[6], true);
+  fire(row0[1], 'click');
+  fire(row0[1], 'click');
+  fire(row0[0], 'click');
+  fire(row1[0], 'click');
+
+  assert.deepEqual(requests.post.map((p) => p.url), [
+    '/api/ai/tasks/5/retry', '/api/ai/tasks/6/retry',
+  ]);
+  assert.equal(data.taskBusy['5'], true);
+  assert.equal(data.taskBusy['6'], true);
 
   gate.resolve({ ok: true, msg: '' });
-  await Promise.all([first, dup, overlap, other]);
-  assert.equal(obj.taskBusy[5], false);
-  assert.equal(obj.taskBusy[6], false);
+  await settle(8);
+  assert.equal(data.taskBusy['5'], false);
+  assert.equal(data.taskBusy['6'], false);
 });
 
 /* ── Shared modal / inline edit ── */
@@ -217,57 +340,85 @@ test('retry and refine are guarded per task', async () => {
 test('modal save ignores repeated Enter calls while saving', async () => {
   const gate = deferred();
   let saves = 0;
-  const { stores } = mountAlpine(['core/stores.js'], null, {
-    core: ['utils.js'],
-    stubs: { window: {}, Alpine: { nextTick: () => {} } },
+  const { doc, sandbox, settle } = await mountPage([], {
+    core: ['utils.js', 'stores.js'],
+    xData: '{}',
+    build: (d) => d.createElement('div'),
   });
-  const modal = stores.modal;
+  await settle();
+  const modal = sandbox.Alpine.store('modal');
   modal.show({
     title: 't',
     fields: [{ name: 'x', value: 'v' }],
     onSave: async () => { saves++; return gate.promise; },
   });
 
-  const first = modal.save();
-  const second = modal.save();
+  keydown(doc.body, 'Enter');
+  keydown(doc.body, 'Enter');
   assert.equal(saves, 1);
   assert.equal(modal.loading, true);
 
   gate.resolve();
-  await Promise.all([first, second]);
+  await settle(6);
   assert.equal(modal.loading, false);
   assert.equal(modal.active, false);
 });
 
 test('inline edit ignores enter/save while a save is pending and applies the result once', async () => {
   const gate = deferred();
-  let saves = 0;
-  const obj = loadInlineEdit(async () => { saves++; return gate.promise; });
-  obj.enter();
-  const first = obj.save();
-  obj.enter();
-  obj.save();
-  assert.equal(saves, 1);
-  assert.equal(obj.editing, false);
+  const { root, data, sandbox, requests, settle } = await mountDetailGuard({
+    path: 'old.jpg',
+    detail: detailFor('old.jpg'),
+    put: async () => gate.promise,
+  });
+  const editorEl = root.querySelector('.wb-name span[x-data="inlineEdit"]');
+  const editor = sandbox.Alpine.$data(editorEl);
 
-  gate.resolve();
-  await first;
-  assert.equal(obj.value, 'new');
-  assert.equal(obj.original, 'new');
-  assert.equal(obj.saving, false);
+  fire(root.querySelector('.wb-name .inline-edit-display'), 'click');
+  await settle();
+  const input = root.querySelector('.wb-name input.input-inline');
+  input.value = 'new.jpg';
+  fire(input, 'input');
+  keydown(input, 'Enter');
+  keydown(input, 'Enter');
+  assert.equal(requests.put.length, 1);
+  assert.equal(editor.saving, true);
+  assert.equal(editor.editing, false);
 
-  obj.enter();
-  assert.equal(obj.editing, true, 'editing is available again after the save settles');
+  gate.resolve({ ok: true, msg: '' });
+  await settle(8);
+  assert.equal(requests.put.length, 1);
+  assert.equal(data.detail.file.name, 'new.jpg');
+  assert.equal(editor.value, 'new.jpg');
+  assert.equal(editor.original, 'new.jpg');
+  assert.equal(editor.saving, false);
+
+  fire(root.querySelector('.wb-name .inline-edit-display'), 'click');
+  await settle();
+  assert.equal(editor.editing, true, 'editing is available again after the save settles');
 });
 
 test('inline edit rolls back to the original value when saving fails', async () => {
-  const gate = deferred();
-  const obj = loadInlineEdit(async () => gate.promise);
-  obj.enter();
-  const first = obj.save();
-  gate.reject(new Error('boom'));
-  await first;
-  assert.equal(obj.value, 'old');
-  assert.equal(obj.original, 'old');
-  assert.equal(obj.saving, false);
+  const { root, data, sandbox, requests, settle } = await mountDetailGuard({
+    path: 'old.jpg',
+    detail: detailFor('old.jpg'),
+    put: async () => { throw new Error('boom'); },
+  });
+  const editorEl = root.querySelector('.wb-name span[x-data="inlineEdit"]');
+  const editor = sandbox.Alpine.$data(editorEl);
+
+  fire(root.querySelector('.wb-name .inline-edit-display'), 'click');
+  await settle();
+  const input = root.querySelector('.wb-name input.input-inline');
+  input.value = 'new.jpg';
+  fire(input, 'input');
+  keydown(input, 'Enter');
+  await settle(8);
+
+  assert.equal(requests.put.length, 1);
+  assert.equal(editor.value, 'old.jpg');
+  assert.equal(editor.original, 'old.jpg');
+  assert.equal(editor.saving, false);
+  assert.equal(data.detail.file.name, 'old.jpg');
+  assert.equal(editor.display, 'old.jpg');
 });

@@ -1,0 +1,203 @@
+
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">首页</h2></div>
+
+<div class="split-layout page-layout" x-data="homePage()">
+    
+<aside class="panel dir-sidebar section-nav" x-data="sectionNav()">
+    <div class="dir-section-title">页面目录</div>
+    <nav class="section-nav-list">
+        
+        <a class="row section-nav-item" :class="{ active: active === 'home-overview' }"
+           href="#home-overview" data-target="home-overview" @click.prevent="jump('home-overview')">概览</a>
+        
+        <a class="row section-nav-item" :class="{ active: active === 'home-workflows' }"
+           href="#home-workflows" data-target="home-workflows" @click.prevent="jump('home-workflows')">常用工作流</a>
+        
+        <a class="row section-nav-item" :class="{ active: active === 'home-scan' }"
+           href="#home-scan" data-target="home-scan" @click.prevent="jump('home-scan')">扫描与导入</a>
+        
+        <a class="row section-nav-item" :class="{ active: active === 'home-backup' }"
+           href="#home-backup" data-target="home-backup" @click.prevent="jump('home-backup')">数据备份</a>
+        
+    </nav>
+</aside>
+
+    <div class="split-main">
+    <div id="home-overview" data-section>
+        <div class="stats">
+            
+<a class="panel stat-card" href="/files">
+    <div class="num">
+        <span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span>
+        <span x-show="!loading" x-text="files">-</span>
+    </div>
+    <div class="label">
+<svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>
+ 已索引文件</div>
+</a>
+
+            
+<a class="panel stat-card" href="/review#ai-sug-card">
+    <div class="num">
+        <span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span>
+        <span x-show="!loading" x-text="pending">-</span>
+    </div>
+    <div class="label">
+<svg class="icon" aria-hidden="true"><use href="#i-clipboard-check"/></svg>
+ 待审建议</div>
+</a>
+
+            
+<a class="panel stat-card" href="/review#ai-task-card">
+    <div class="num">
+        <span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span>
+        <span x-show="!loading" x-text="running">-</span>
+    </div>
+    <div class="label">
+<svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg>
+ 运行中任务</div>
+</a>
+
+            
+<a class="panel stat-card" href="/tags">
+    <div class="num">
+        <span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span>
+        <span x-show="!loading" x-text="categories">-</span>
+    </div>
+    <div class="label">
+<svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>
+ 分类标签</div>
+</a>
+
+            
+<a class="panel stat-card" href="/tags">
+    <div class="num">
+        <span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span>
+        <span x-show="!loading" x-text="tags">-</span>
+    </div>
+    <div class="label">
+<svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
+ 标签总数</div>
+</a>
+
+            
+<a class="panel stat-card" href="/config">
+    <div class="num">
+        <span class="skel-bar skel-stat" x-show="loading" aria-hidden="true"></span>
+        <span x-show="!loading" x-text="configs">-</span>
+    </div>
+    <div class="label">
+<svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>
+ 配置项</div>
+</a>
+
+        </div>
+
+        <div class="panel stat-wide">
+            <div class="flex-between">
+                <span class="label">打标完成度</span>
+                <span class="stat-readout">
+                    <span class="skel-bar skel-stat-inline" x-show="loading" aria-hidden="true"></span>
+                    <span class="text-muted fs-sm" x-show="!loading"><span x-text="done">-</span> / <span x-text="files">-</span></span>
+                    <span class="stat-pct" x-show="!loading" x-text="completionPct + '%'"></span>
+                </span>
+            </div>
+            <div class="progress stats-progress"><span :style="'transform:scaleX(' + completionScale + ')'"></span></div>
+            <div class="text-muted fs-sm" x-show="error" x-text="error"></div>
+        </div>
+    </div>
+
+    <div class="card" id="home-workflows" data-section>
+        <h3 class="card-title">常用工作流</h3>
+        <div class="workflow-grid mt-md">
+            <a class="workflow-card surface-card" href="#home-scan" @click.prevent="openScan()">
+                
+<svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+
+                <span class="workflow-name">扫描目录</span>
+                <span class="workflow-hint">把工作区里的新文件加入索引</span>
+            </a>
+            <a class="workflow-card surface-card" href="/review#ai-enqueue-card">
+                
+<svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
+
+                <span class="workflow-name">发起 AI 识别</span>
+                <span class="workflow-hint">对文件抽帧识别并生成标签建议</span>
+            </a>
+            <a class="workflow-card surface-card" href="/review#ai-sug-card">
+                
+<svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg>
+
+                <span class="workflow-name">AI打标</span>
+                <span class="workflow-hint">逐条通过或拒绝 AI 建议</span>
+                <span class="badge badge-ai-pending" x-show="pending > 0" x-text="pending"></span>
+            </a>
+            <a class="workflow-card surface-card" href="/files/recommend">
+                
+<svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>
+
+                <span class="workflow-name">随机打标</span>
+                <span class="workflow-hint">从待打标文件里随机挑一个</span>
+            </a>
+        </div>
+    </div>
+
+    
+
+
+
+<div class="card config-group" id="home-scan" data-section
+     x-data="configGroup" data-config-id="home-scan" data-config-key="tagfile_home_scan_collapsed" data-start-collapsed="true"
+     @expand-section.window="onExpandSection($event)">
+    
+<div class="config-group-head" role="button" tabindex="0"
+     :aria-expanded="!collapsed" aria-controls="home-scan-body"
+     @click="toggle()" @keydown.enter.prevent="toggle()" @keydown.space.prevent="toggle()">
+    <span class="config-group-arrow" :class="{'is-open': !collapsed}">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+</span>
+    <h3 class="card-title">扫描与导入</h3>
+    
+</div>
+
+    <div class="config-group-body" id="home-scan-body" x-cloak
+         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">
+        <div class="config-group-inner">
+            <form id="home-scan-scan-form" class="form-row mt-md" @submit.prevent="submitScan()">
+                <div class="form-group">
+                    <input name="dir" x-model="scanDir" placeholder="留空为当前目录" class="input-w-xl">
+                </div>
+                <button type="submit" class="btn btn-primary" :disabled="scanning" x-text="scanning ? '扫描中...' : '扫描'"></button>
+            </form>
+            <form id="home-scan-import-form" enctype="multipart/form-data" class="form-row mt-md" @submit.prevent="submitImport($el)">
+                <div class="form-group">
+                    <div class="toolbar">
+                        <input type="text" name="path" id="home-scan-import-path" x-model="importPath" placeholder="例如：docs/example.pdf" class="input-w-xl toolbar-fill">
+                        <label class="btn btn-default cursor-pointer glass">
+                            <input type="file" name="file" id="home-scan-import-file" class="d-none" @change="onFilePicked">
+                            浏览
+                        </label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" :disabled="importing" x-text="importing ? '导入中...' : '导入'"></button>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+    <div class="card card-slim" id="home-backup" data-section>
+        <div class="flex-between">
+            <div>
+                <h3 class="card-title">数据备份</h3>
+                <p class="card-subtitle">将数据库导出为 SQL 文件，可用于备份或迁移。</p>
+            </div>
+            <a href="/api/export" class="btn btn-default glass">
+<svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+ 导出 SQL 文件</a>
+        </div>
+    </div>
+    </div>
+</div>
+
+<script src="/static/js/pages/home/main.js"></script>

@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — AI Review Queue Page (Alpine.js)
-   发起识别 / 任务状态（SSE 推送）/ 待审建议（多选 + 批量 + 逐条编辑）
-   ═══════════════════════════════════════════ */
+/* TagFile — AI 审核队列页：任务状态（SSE）、待审建议多选/批量/逐条编辑。 */
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('reviewPage', function() {
@@ -9,7 +6,7 @@ document.addEventListener('alpine:init', function() {
     tasks: createListLoader({
       url: '/api/ai/tasks',
       pageKey: 'taskPage', itemsKey: 'tasks', pagKey: 'taskPagination', loadingKey: 'taskLoading',
-      errMsg: '任务加载失败', warnMsg: '[review] 任务静默刷新失败，下一次继续:',
+      errMsg: '任务加载失败',
       stampKey: 'taskStamp',
       stampOf: function(items, p) { return JSON.stringify([items, p]); }
     }),
@@ -20,7 +17,7 @@ document.addEventListener('alpine:init', function() {
         return API.get(url);
       },
       pageKey: 'sugPage', itemsKey: 'sugGroups', dataKey: 'groups', pagKey: 'sugPagination', loadingKey: 'sugLoading',
-      errMsg: '建议加载失败', warnMsg: '[review] 建议静默刷新失败，下一次继续:',
+      errMsg: '建议加载失败',
       stampKey: 'sugStamp',
       stampOf: function(groups, p) { return JSON.stringify([groups, p]); },
       after: function(p) {
@@ -245,7 +242,7 @@ document.addEventListener('alpine:init', function() {
       retryTask: async function(taskID) {
         var self = this;
         await withBusy(this.taskBusy, String(taskID), async function() {
-          var d = await API.post('/api/ai/tasks/retry', { task_id: taskID });
+          var d = await API.post('/api/ai/tasks/' + taskID + '/retry', {});
           if (reportResult(d, '任务已重新加入队列', '重试失败')) self.refresh();
         });
       },
@@ -253,7 +250,7 @@ document.addEventListener('alpine:init', function() {
       refineTask: async function(taskID) {
         var self = this;
         await withBusy(this.taskBusy, String(taskID), async function() {
-          var d = await API.post('/api/ai/tasks/refine', { task_id: taskID });
+          var d = await API.post('/api/ai/tasks/' + taskID + '/refine', {});
           if (reportResult(d, '任务已加入重新整理队列', '重新整理失败')) self.refresh();
         });
       },
@@ -281,7 +278,7 @@ document.addEventListener('alpine:init', function() {
         return this.loadSuggestions(false);
       },
 
-      visibleGroups: function() {
+      get visibleGroups() {
         return this.sugGroups.filter(function(g) {
           return g && g.suggestions && g.suggestions.length > 0;
         });
@@ -307,7 +304,7 @@ document.addEventListener('alpine:init', function() {
 
       toggleFile: function(fileID, checked) {
         var self = this;
-        this.visibleGroups().forEach(function(g) {
+        this.visibleGroups.forEach(function(g) {
           if (g.file_id !== fileID) return;
           g.suggestions.forEach(function(s) {
             sel.toggle.call(self, s.suggestion_id, checked);
@@ -318,7 +315,7 @@ document.addEventListener('alpine:init', function() {
 
       sugIds: function() {
         var ids = [];
-        this.visibleGroups().forEach(function(g) {
+        this.visibleGroups.forEach(function(g) {
           g.suggestions.forEach(function(s) { ids.push(s.suggestion_id); });
         });
         return ids;

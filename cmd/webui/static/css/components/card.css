@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — Panel & Card 组件
-   玻璃面板配方在 core/primitives.css（.glass 及 .panel/.card 别名）。
-   ═══════════════════════════════════════════ */
+/* TagFile — Panel & Card 组件；玻璃配方在 core/primitives.css。 */
 
 @layer components {
   /* ── 容器纪律：一块内容区对应一个面板，面板内用 .card-section 分区，不嵌套面板 ──
@@ -91,7 +88,7 @@
     margin-bottom: var(--space-1);
   }
   .config-group-head .card-title { flex: 1; }
-  .config-group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+  .config-group-head:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); border-radius: var(--radius-sm); }
   .config-group-arrow {
     display: inline-flex; align-items: center; justify-content: center;
     color: var(--ink-muted); width: 14px; flex-shrink: 0;
@@ -151,8 +148,8 @@
   }
 
   .stat-card:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
   }
 
   .stat-card .num {

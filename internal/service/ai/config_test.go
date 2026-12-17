@@ -167,7 +167,7 @@ func TestAISettings_ReadsConfigAndFallsBackOnGarbage(t *testing.T) {
 	}
 }
 
-func TestAISettings_LegacyDecimalWireFallsBackToDefault(t *testing.T) {
+func TestAISettings_InvalidFrameIntervalFallsBackToDefault(t *testing.T) {
 	setupTestDB(t)
 
 	for _, raw := range []string{"0.5", "abc", "0"} {

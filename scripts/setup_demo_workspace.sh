@@ -8,7 +8,6 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 BIN="$PROJECT_ROOT/tagfile.out"
 WORKSPACE="$PROJECT_ROOT/temp/demo_workspace"
-DB="$WORKSPACE/.tagfile/tagfile.db"
 
 # 64×64 纯色 PNG，让缩略图在列表里能看出内容差异；内容不重要，占位即可。
 PNG_TEAL="iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeklEQVR4nO3PUQkAIBTAwBfIqIYwqiH8OITBAtxmnf11wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWPHYBlfiBPENG/R8AAAAASUVORK5CYII="
@@ -19,9 +18,12 @@ PNG_NIGHT="iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAe0lEQVR4nO3PQQ0AIBDAs
 PNG_MOSS="iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeklEQVR4nO3PUQkAIBTAwJfTEMYxryH8OITBAtxmn/V1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWPHYBXiThPDxVSc0AAAAASUVORK5CYII="
 
 cd "$PROJECT_ROOT"
-if [ ! -x "$BIN" ]; then
+if [ -f "$PROJECT_ROOT/go.mod" ] && [ -d "$PROJECT_ROOT/cmd/cli" ]; then
 	echo "=== 构建 tagfile ==="
 	go build -o "$BIN" ./cmd/cli
+elif [ ! -x "$BIN" ]; then
+	echo "错误：未找到 tagfile 源码或可执行文件 $BIN" >&2
+	exit 1
 fi
 
 echo "=== 重建演示工作区：$WORKSPACE ==="
@@ -105,16 +107,10 @@ else
 	(cd "$PROJECT_ROOT" && go run ./scripts/seed_demo_workspace.go "$WORKSPACE")
 fi
 
-sql() { sqlite3 "$DB" "$1"; }
-
 echo ""
 echo "========================================="
 echo "              演示工作区已就绪"
 echo "========================================="
-echo "文件：$(sql "select count(*) from files;")"
-echo "分类：$(sql "select count(*) from tag_categories;")    标签：$(sql "select count(*) from tags;")"
-echo "识别任务：$(sql "select count(*) from ai_tasks;")（失败 $(sql "select count(*) from ai_tasks where status='failed';")）"
-echo "待审建议：$(sql "select count(*) from ai_suggestions where review_status='pending';")    已通过：$(sql "select count(*) from ai_suggestions where review_status='approved';")"
 echo ""
 echo "启动 WebUI："
 echo "  ./tagfile-webui.out --source $WORKSPACE --addr :8090"

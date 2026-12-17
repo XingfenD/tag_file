@@ -1,6 +1,10 @@
 /* Alpine.js Shared Stores (Toast / Confirm / Form Modal).
    Loaded before Alpine so alpine:init registers all stores first. */
 
+var modalFocusEnter, modalFocusLeave;
+
+(function() {
+
 var TOAST_ICON_NAMES = {
   success: 'check-circle',
   error: 'alert',
@@ -25,16 +29,16 @@ function modalFocusables(root) {
   return out;
 }
 
-function modalFocusEnter(root, target) {
+modalFocusEnter = function(root, target) {
   if (!root) return;
   var items = modalFocusables(root);
   var to = target || items[0] || null;
   MODAL_FOCUS_STACK.push({ root: root, restore: document.activeElement || null });
   if (to && to.focus) to.focus();
-}
+};
 
 /* 非栈顶的关闭只出栈：上层遮罩还开着时把焦点抢回背后页面会打断它。 */
-function modalFocusLeave(root) {
+modalFocusLeave = function(root) {
   var idx = -1;
   for (var i = MODAL_FOCUS_STACK.length - 1; i >= 0; i--) {
     if (MODAL_FOCUS_STACK[i].root === root) { idx = i; break; }
@@ -44,7 +48,7 @@ function modalFocusLeave(root) {
   if (idx !== MODAL_FOCUS_STACK.length) return;
   var el = session.restore;
   if (el && el.focus && (!el.getClientRects || el.getClientRects().length)) el.focus();
-}
+};
 
 /* Tab 只在栈顶对话框内循环：越过首末元素绕回，焦点已在对话框外就拉回。 */
 function modalFocusTrap(e) {
@@ -136,7 +140,7 @@ document.addEventListener('alpine:init', function() {
   });
 
   /* ── Confirm Modal ──
-     name 是被操作实体的名字：模态按 segments() 把它渲染成 .entity-chip
+     name 是被操作实体的名字：模态按 segments 把它渲染成 .entity-chip
      芯片（与 .tag 同一套 accent 配色）。 */
   Alpine.store('confirm', {
     active: false,
@@ -166,7 +170,7 @@ document.addEventListener('alpine:init', function() {
           document.getElementById(self.variant === 'primary' ? 'confirm-ok' : 'confirm-cancel'));
       });
     },
-    segments: function() {
+    get segments() {
       var i = this.name ? this.msg.indexOf(this.name) : -1;
       if (i < 0) return [{ text: this.msg, em: false }];
       var out = [];
@@ -237,7 +241,7 @@ document.addEventListener('alpine:init', function() {
         var f = this.fields[i];
         // 弹窗页脚按钮走 save() 而非 form submit，原生 required 约束不生效，
         // 在这里统一做 trim 非空校验（文案默认 label+不能为空，requiredMsg 可覆盖）。
-        if (f.type !== 'checkbox' && f.required && String(f.value == null ? '' : f.value).trim() === '') {
+        if (f.required && String(f.value == null ? '' : f.value).trim() === '') {
           showToast(f.requiredMsg || ((f.label || '字段') + '不能为空'), 'error');
           return;
         }
@@ -260,8 +264,7 @@ document.addEventListener('alpine:init', function() {
 window.showToast = function(msg, type) { Alpine.store('toast').show(msg, type); };
 window.showConfirm = function(msg, onOk, onCancel, name, opts) { Alpine.store('confirm').show(msg, onOk, onCancel, name, opts); };
 window.Modal = {
-  show: function(opts) { Alpine.store('modal').show(opts); },
-  close: function() { Alpine.store('modal').close(); }
+  show: function(opts) { Alpine.store('modal').show(opts); }
 };
 
 /* 全站唯一的下拉关闭入口：组件不在 window 上挂监听，模板子树反复替换
@@ -321,3 +324,5 @@ document.addEventListener('keydown', function(e) {
     if (confirm && confirm.active) confirm.cancel();
   }
 });
+
+})();

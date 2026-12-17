@@ -1,4 +1,5 @@
 {{define "styles"}}<link rel="stylesheet" href="/static/css/pages/review.css">{{end}}
+{{define "scripts"}}<script src="/static/js/core/scrollspy.js"></script>{{end}}
 {{define "content"}}
 <div class="page-header glass glass--strong glass--flat"><h2 class="page-title">AI打标</h2></div>
 
@@ -115,8 +116,8 @@
         <div class="card-title-group">
             <h3 class="card-title">待审建议</h3>
             <span class="card-counts" role="group" x-show="!sugLoading && suggestions.length > 0"
-                  :aria-label="'本页 ' + visibleGroups().length + ' 个文件，' + suggestions.length + ' 条建议'">
-                <span class="count" aria-hidden="true">{{template "icon" (dict "Name" "folder")}}<span x-text="visibleGroups().length"></span></span>
+                  :aria-label="'本页 ' + visibleGroups.length + ' 个文件，' + suggestions.length + ' 条建议'">
+                <span class="count" aria-hidden="true">{{template "icon" (dict "Name" "folder")}}<span x-text="visibleGroups.length"></span></span>
                 <span class="count" aria-hidden="true">{{template "icon" (dict "Name" "tag")}}<span x-text="suggestions.length"></span></span>
             </span>
         </div>
@@ -135,8 +136,8 @@
         </div>
     </div>
 
-    <div id="ai-sug-groups" x-show="!sugLoading && visibleGroups().length > 0">
-        <template x-for="g in visibleGroups()" :key="g.file_id">
+    <div id="ai-sug-groups" x-show="!sugLoading && visibleGroups.length > 0">
+        <template x-for="g in visibleGroups" :key="g.file_id">
             <section class="sug-file surface-card">
                 <div class="sug-file-head">
                     <input type="checkbox" aria-label="选择该文件的全部建议"
@@ -191,7 +192,7 @@
     </div>
 
     {{template "skeleton" (dict "Variant" "rows" "Count" 5 "Id" "ai-sug-loading" "Show" "sugLoading")}}
-    <div id="ai-sug-empty" x-show="!sugLoading && visibleGroups().length === 0">
+    <div id="ai-sug-empty" x-show="!sugLoading && visibleGroups.length === 0">
         {{template "empty" (dict "Text" "暂无待审建议" "Icon" "tag" "Hint" "换个过滤条件，或先在「发起识别」里提交任务")}}
     </div>
 

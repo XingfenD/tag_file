@@ -27,9 +27,8 @@
     <link rel="stylesheet" href="/static/css/components/skeleton.css">
     <link rel="stylesheet" href="/static/css/core/animations.css">
     {{block "styles" .}}{{end}}
-    <link rel="stylesheet" href="/static/vendor/photoswipe.css">
     <script src="/static/js/core/theme.js"></script>
-    <script>try { if (localStorage.getItem('tagfile_sidebar_collapsed') === '1') document.documentElement.classList.add('nav-collapsed'); } catch (e) {}</script>
+    <script src="/static/js/core/sidebar-boot.js"></script>
     <script defer src="/static/vendor/alpinejs.min.js"></script>
 </head>
 <body>
@@ -52,12 +51,12 @@
         </nav>
         <div class="sidebar-footer">
             <div class="theme-toggle">
-                <button class="theme-toggle-btn" id="theme-toggle" onclick="toggleTheme()" title="切换主题" aria-label="切换主题">
+                <button class="theme-toggle-btn" id="theme-toggle" title="切换主题" aria-label="切换主题">
                     <span class="theme-toggle-icon">{{template "icon" (dict "Name" "sun" "Class" "theme-icon-sun")}}{{template "icon" (dict "Name" "moon" "Class" "theme-icon-moon")}}</span>
                     <span class="theme-toggle-label"><span class="theme-label-light">浅色</span><span class="theme-label-dark">深色</span></span>
                 </button>
             </div>
-            <span class="sidebar-version" x-data x-show="$store.nav.label()" x-text="$store.nav.label()"></span>
+            <span class="sidebar-version" x-data x-show="$store.nav.label" x-text="$store.nav.label"></span>
         </div>
     </aside>
     <div class="sidebar-overlay" aria-hidden="true"></div>
@@ -73,13 +72,13 @@
                    @input="$store.palette.onInput()"
                    @keydown="$store.palette.onKeydown($event)">
             <div class="cmd-palette-list">
-                <template x-for="(it, i) in $store.palette.filtered()" :key="it.href">
+                <template x-for="(it, i) in $store.palette.filtered" :key="it.href">
                     <a class="cmd-palette-item" :class="{active: i === $store.palette.highlight}" :href="it.href"
                        @mouseover="$store.palette.highlight = i" @click="$store.palette.close()">
                         <span x-text="it.label"></span><small x-text="it.hint"></small>
                     </a>
                 </template>
-                <div class="cmd-palette-empty" x-show="$store.palette.filtered().length === 0">没有匹配的入口</div>
+                <div class="cmd-palette-empty" x-show="$store.palette.filtered.length === 0">没有匹配的入口</div>
             </div>
         </div>
     </div>
@@ -88,7 +87,7 @@
         <div class="modal glass glass--strong">
             <div class="modal-title" id="confirm-modal-title" x-text="$store.confirm.title"></div>
             <div class="modal-body">
-                <template x-for="(seg, si) in $store.confirm.segments()" :key="si">
+                <template x-for="(seg, si) in $store.confirm.segments" :key="si">
                     <span :class="seg.em ? 'entity-chip tag tag--static' : ''" x-text="seg.text"></span>
                 </template>
             </div>
@@ -160,29 +159,13 @@
     <script src="/static/js/core/paged.js"></script>
     <script src="/static/js/core/ai.js"></script>
     <script src="/static/js/core/events.js"></script>
-    <script src="/static/js/core/lightbox.js"></script>
     <script src="/static/js/core/stores.js"></script>
     <script src="/static/js/core/routes.js"></script>
     <script src="/static/js/core/nav.js"></script>
-    <script src="/static/js/core/scrollspy.js"></script>
     <script src="/static/js/core/components.js"></script>
     <script src="/static/js/core/tree.js"></script>
     <script src="/static/js/core/sidebar.js"></script>
-    <script>
-      // 窄屏抽屉：开=body.sidebar-open；遮罩 / Esc / 点导航链接三路收起。
-      // 导航链接由 Alpine 渲染，收起走 document 级事件委托。
-      (function () {
-        function close() { document.body.classList.remove('sidebar-open'); }
-        document.getElementById('sidebar-toggle').addEventListener('click', function () {
-          document.body.classList.toggle('sidebar-open');
-        });
-        document.querySelector('.sidebar-overlay').addEventListener('click', close);
-        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
-        document.addEventListener('click', function (e) {
-          if (e.target.closest && e.target.closest('.sidebar nav a')) close();
-        });
-      })();
-    </script>
+    {{block "scripts" .}}{{end}}
 </body>
 </html>
 {{end}}

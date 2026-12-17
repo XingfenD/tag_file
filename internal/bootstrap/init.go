@@ -20,9 +20,8 @@ import (
 const DefaultDBPath = ".tagfile/tagfile.db"
 
 // backupDBIfNeeded copies an existing database when its recorded version differs
-// from the running one. needsWrite reports whether core_version still has to be
-// written after a successful open and migrate; a missing database file is a
-// first run, not a backup failure.
+// from the running one; needsWrite reports whether core_version still needs
+// writing, and a missing database file is a first run rather than a backup failure.
 func backupDBIfNeeded(dbPath string) (needsWrite bool, err error) {
 	versionFile := filepath.Join(filepath.Dir(dbPath), "core_version")
 

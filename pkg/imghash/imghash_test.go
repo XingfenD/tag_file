@@ -216,11 +216,8 @@ func TestDHashAndHamming(t *testing.T) {
 	}
 }
 
-// TestDHash_TinyImageIsDeterministic pins that an image smaller than the 9x8
-// grid — where some cells contain no pixels — still hashes to a stable value
-// instead of computing 0/0 into NaN. Empty cells must read as level 0: the
-// gradient below puts a brighter cell left of every empty one, so a NaN there
-// would turn all those comparisons false and flatten the hash to 0.
+// TestDHash_TinyImageIsDeterministic pins that an image smaller than the 9x8 grid
+// still hashes stably: empty cells read as level 0 instead of 0/0 NaN.
 func TestDHash_TinyImageIsDeterministic(t *testing.T) {
 	img := image.NewRGBA(image.Rect(0, 0, 4, 3))
 	for y := 0; y < 3; y++ {

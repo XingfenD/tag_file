@@ -2,6 +2,51 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [6.16.69] - 2026-12-17
+
+### Changed / 变更
+
+- Load PhotoSwipe CSS/lightbox script and scrollspy only on the pages that use them, and consolidate duplicated form and button selectors.
+- 仅在使用页面加载 PhotoSwipe CSS、lightbox 脚本与 scrollspy，并合并 forms/buttons 中重复的选择器。
+
+- Move sidebar boot, drawer handling, and theme toggle binding out of `base.html` into core scripts, and use shared focus-ring tokens in cards and layout.
+- 将侧栏首屏恢复、抽屉交互与主题切换绑定从 `base.html` 移入核心脚本，并让卡片与布局复用统一焦点环 token。
+
+- Mount JS page suites against real rendered page fixtures in jsdom with the vendored Alpine, removing `mountAlpine` and the hand-written fake DOMs.
+- JS 页面测试套件统一改为 jsdom 配合仓库内 vendored Alpine 挂载真实页面夹具，移除 `mountAlpine` 与手写假 DOM。
+
+- Removed the unused modal close helper, unreachable modal validation branch, dead loader catch paths, and stale `warnMsg` options.
+- 移除未使用的模态关闭辅助方法、不可达的模态校验分支、不可达的列表加载 catch 路径及失效的 `warnMsg` 配置。
+
+- Use `map[string]any` for the nested metadata object in the `/api/meta` response.
+- `/api/meta` 响应中嵌套的元数据对象统一使用 `map[string]any`。
+
+- Route AI task retry and refine through `/api/ai/tasks/:id/...` and send the search request as a JSON body instead of a JSON string inside a form field.
+- AI 任务重试与重新整理改用 `/api/ai/tasks/:id/...` 路径参数，搜索请求改为 JSON 请求体而非塞进表单字段的 JSON 字符串。
+
+- Save config groups from the parsed form map instead of merging multipart fields separately.
+- 配置分组保存直接读取解析后的表单 map，不再单独合并 multipart 字段。
+
+- Reuse tag tree nodes by ID across drag moves, edits, and refreshes, and update only affected rows.
+- 标签树在拖拽、编辑和刷新时按 ID 复用节点，仅更新受影响的行。
+
+- Keep module-internal state (AI schema cache, event hubs, modal focus stack, search schema and row sequence, config rule checkers, media extension tables, header scroll helpers) inside closures, leaving only the shared functions on the global scope.
+- 将模块内部状态（AI schema 缓存、事件 hub、弹窗焦点栈、搜索 schema 与行序号、配置规则校验表、媒体扩展名表、顶栏滚动辅助函数）收进闭包，全局只保留共享函数。
+
+- Route optional uint parsing through helpers that emit their own invalid-parameter response, and normalise the duplicated invalid-ID wording.
+- 可选 uint 参数解析统一走自带错误响应的 helper，并统一重复的无效 ID 文案。
+
+- Expose template-derived values as getters and move progress arithmetic out of template style bindings.
+- 模板派生值统一改为 getter，并把进度条算术从模板样式绑定移入 JS。
+
+- Reuse the toast z-index token for the drag preview and tokenise the sidebar white overlays.
+- 拖拽预览复用 toast 层级 token，侧栏白色叠加值收敛为 token。
+
+### Fixed / 修复
+
+- Skip updates when dropping a tag on its current parent and clear stale collapse state when a branch becomes a leaf.
+- 标签拖回当前父级时跳过更新，节点失去全部子标签时清除失效的折叠状态。
+
 ## [6.16.68] - 2026-12-16
 
 ### Changed / 变更

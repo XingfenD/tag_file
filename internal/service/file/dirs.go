@@ -11,10 +11,8 @@ import (
 const defaultDirSuggestionLimit = 500
 
 // SuggestDirs returns workspace-relative directories under the workspace root,
-// parents before children and siblings in lexical order, capped at limit
-// (<=0 means the default). scan_exclude prunes a directory with its whole
-// subtree, the root is never a candidate, and symlinks are not descended into.
-// The walk starts at the workspace root, never the process working directory.
+// parents before children and siblings lexically, capped at limit (<=0 default);
+// scan_exclude prunes subtrees, the root and symlinks are never descended.
 func (s *Service) SuggestDirs(limit int) ([]string, error) {
 	if limit <= 0 {
 		limit = defaultDirSuggestionLimit

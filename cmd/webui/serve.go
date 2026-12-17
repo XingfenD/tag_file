@@ -13,10 +13,9 @@ import (
 // process from finishing its bookkeeping.
 const shutdownTimeout = 10 * time.Second
 
-// serve runs the HTTP server on ln until ctx is cancelled or the listener
-// fails, then stops accepting requests before handing control to stopWorker.
-// The order matters: a request must not be able to enqueue work after the
-// worker has been told to wind down.
+// serve runs the HTTP server on ln until ctx is cancelled or the listener fails,
+// then stops accepting requests before handing control to stopWorker so no
+// request can enqueue work after shutdown begins.
 func serve(ctx context.Context, ln net.Listener, handler http.Handler, stopWorker func()) error {
 	srv := &http.Server{Handler: handler, BaseContext: func(net.Listener) context.Context { return ctx }}
 

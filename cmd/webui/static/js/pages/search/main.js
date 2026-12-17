@@ -1,14 +1,15 @@
-/* ═══════════════════════════════════════════
-   TagFile — Search Page (Alpine.js)
-   Query Builder + Results + History
-   ═══════════════════════════════════════════ */
+/* TagFile — 搜索页：Query Builder、结果与历史。 */
+
+var encodeSearchState, decodeSearchState, queryToSummary;
+
+(function() {
 
 /* 搜索页状态 ↔ URL 片段：JSON + encodeURIComponent，刷新/分享都能还原。 */
-function encodeSearchState(state) {
+encodeSearchState = function(state) {
   return encodeURIComponent(JSON.stringify(state));
-}
+};
 
-function decodeSearchState(token) {
+decodeSearchState = function(token) {
   if (!token) return null;
   try {
     var state = JSON.parse(decodeURIComponent(token));
@@ -16,7 +17,7 @@ function decodeSearchState(token) {
   } catch (e) {
     return null;
   }
-}
+};
 
 /* 合法值与顺序由 /api/search/schema 下发，这里只有 key → 中文文案。
    size 与 date 共用 gt/gte/lt/lte 而文案不同，必须按 (type, op) 二元组查。 */
@@ -75,7 +76,7 @@ document.addEventListener('alpine:init', function() {
   Alpine.data('searchPage', function() {
     var searchLoader = createListLoader({
       fetch: function(self) {
-        return API.post('/api/search', { query: JSON.stringify(self._lastQuery), page: self.page, page_size: 20 });
+        return API.postJSON('/api/search', { query: self._lastQuery, page: self.page, page_size: 20 });
       },
       itemsKey: 'results',
       dataKey: 'results',
@@ -365,7 +366,7 @@ document.addEventListener('alpine:init', function() {
 });
 
 /* ── Summary text for history ── */
-function queryToSummary(query) {
+queryToSummary = function(query) {
   if (!query || !query.conditions || query.conditions.length === 0) return '';
   function conditionsToSummary(group) {
     var parts = [];
@@ -392,4 +393,6 @@ function queryToSummary(query) {
     return parts.join(group.logic === 'or' ? ' OR ' : ' AND ');
   }
   return conditionsToSummary(query);
-}
+};
+
+})();

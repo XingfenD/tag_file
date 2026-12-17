@@ -1,7 +1,4 @@
-/* ═══════════════════════════════════════════
-   TagFile — Scrollspy
-   收敛区块的 IntersectionObserver 观察与目录跳转滚动。
-   ═══════════════════════════════════════════ */
+/* TagFile — Scrollspy：区块观察与目录跳转滚动。 */
 
 function observeSections(targets, rootMargin, onActive) {
   if (typeof IntersectionObserver === 'undefined' || !targets || !targets.length) return function () {};

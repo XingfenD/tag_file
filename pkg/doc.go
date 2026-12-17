@@ -1,5 +1,4 @@
-// Package pkg is the root of this repository's reusable libraries: storage,
-// eventbus, configschema, mediamime, imghash, imgthumb, videoframe and vlm.
-// Packages under pkg/ must not import anything under internal/, so they stay
-// usable outside tag_file.
+// Package pkg is the root of this repository's reusable libraries (storage,
+// eventbus, configschema, mediamime, imghash, imgthumb, videoframe, vlm);
+// packages under pkg/ must not import anything under internal/.
 package pkg

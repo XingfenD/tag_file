@@ -23,6 +23,7 @@
     background-color: var(--glass-bg);
     backdrop-filter: blur(var(--glass-blur-sm));
     -webkit-backdrop-filter: blur(var(--glass-blur-sm));
+    min-height: var(--ctrl-h);
     outline: none;
     transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
   }
@@ -34,12 +35,12 @@
     background-color: var(--glass-bg-strong);
   }
 
-  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.input-inline)),
-  .select-menu-trigger {
-    min-height: var(--ctrl-h);
-  }
   /* 触发器按 flex 居中，行盒保持 1 倍，避免 normal 行高把 34px 撑成 35px。 */
-  .select-menu-trigger { line-height: var(--lh-none); }
+  .select-menu-trigger {
+    appearance: none; cursor: pointer;
+    display: flex; align-items: center; gap: var(--space-1); width: 100%; text-align: left;
+    line-height: var(--lh-none);
+  }
 
   input::placeholder { color: var(--ink-muted); }
 
@@ -87,27 +88,22 @@
     .enqueue-form > .btn { grid-row: 4; justify-self: start; }
   }
 
-  .select-menu-trigger { appearance: none; cursor: pointer; }
-
   /* ── Select Menu（自绘 listbox：原生 select 的展开态是系统菜单，CSS 够不着）── */
   .select-menu { position: relative; display: inline-block; }
-  .select-menu-trigger { display: flex; align-items: center; gap: var(--space-1); width: 100%; text-align: left; }
   .select-menu-trigger:disabled { opacity: 0.55; cursor: not-allowed; }
   .select-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* 箭头随展开翻转：真值源是触发按钮上的 aria-expanded，不另挂状态类。 */
   .select-menu-caret {
     display: inline-flex; flex: none;
     color: var(--ink-muted);
+    transform: rotate(var(--caret-angle, 0deg));
     transition: transform var(--transition), color var(--transition);
   }
   .select-menu-caret .icon { width: 12px; height: 12px; }
-  .select-menu-trigger[aria-expanded="true"] .select-menu-caret {
-    color: var(--accent-dim);
-    transform: rotate(180deg);
-  }
-
-  .select-menu--up .select-menu-caret { transform: rotate(180deg); }
-  .select-menu--up .select-menu-trigger[aria-expanded="true"] .select-menu-caret { transform: rotate(360deg); }
+  .select-menu--up { --caret-angle: 180deg; }
+  .select-menu-trigger[aria-expanded="true"] { --caret-angle: 180deg; }
+  .select-menu-trigger[aria-expanded="true"] .select-menu-caret { color: var(--accent-dim); }
+  .select-menu--up .select-menu-trigger[aria-expanded="true"] { --caret-angle: 360deg; }
   .select-menu .select-menu-list { min-width: 100%; width: max-content; max-width: 320px; }
   .select-menu-list .dropdown-item { display: flex; align-items: center; gap: var(--space-2); }
   .select-menu-list .dropdown-item::before {
@@ -197,10 +193,9 @@
     border-color: var(--accent);
   }
 
-  /* ── 行内可编辑原语（.input-inline）──
-     点击即改的单元格（inlineEditCell）与原位新建/改名的输入框（inlineRowInput）共用。
-     常态 [readonly] 隐形、悬停给浅框提示可点；去 readonly 即编辑态。
-     两态同内边距同行高，文字不随状态跳动；高度不参与 --ctrl-h 契约。 */
+/* ── 行内可编辑原语（.input-inline）──
+   inlineEditCell 与原位新建/改名输入框共用：常态 [readonly] 隐形、悬停提示可点，
+   去 readonly 即编辑态；两态同内边距同行高，高度不参与 --ctrl-h 契约。 */
   .input-inline {
     width: 100%; padding: var(--space-0-5) var(--space-2); line-height: var(--lh-snug);
     border: 1px solid var(--accent); border-radius: var(--radius-sm);

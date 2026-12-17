@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
 )
 
@@ -36,71 +35,22 @@ func (r *Repository) FindSuggestion(id uint) (*model.AISuggestion, error) {
 	return &suggestion, nil
 }
 
-type SuggestionListOperation struct {
-	repo   *Repository
-	status string
-	fileID uint
-	match  string
-	offset int
-	limit  int
-}
-
-func (r *Repository) ListSuggestions() *SuggestionListOperation {
-	return &SuggestionListOperation{repo: r}
-}
-
-func (op *SuggestionListOperation) ByStatus(status string) *SuggestionListOperation {
-	op.status = status
-	return op
-}
-
-func (op *SuggestionListOperation) ByFileID(fileID uint) *SuggestionListOperation {
-	op.fileID = fileID
-	return op
-}
-
-// ByMatch narrows to proposals that reuse an existing tag ("reuse") or that
-// propose a new term ("new"); "" and "all" leave the set untouched.
-func (op *SuggestionListOperation) ByMatch(match string) *SuggestionListOperation {
-	op.match = match
-	return op
-}
-
-func (op *SuggestionListOperation) Offset(n int) *SuggestionListOperation {
-	op.offset = n
-	return op
-}
-
-func (op *SuggestionListOperation) Limit(n int) *SuggestionListOperation {
-	op.limit = n
-	return op
-}
-
-// apply narrows q with the operation's filters; count and row queries share it
-// so a filter can never apply to only one of them.
-func (op *SuggestionListOperation) apply(q *gorm.DB) *gorm.DB {
-	if op.status != "" {
-		q = q.Where("ai_suggestions.review_status = ?", op.status)
+// applySuggestionFilters narrows q by status, file and match ("reuse"/"new");
+// count and row queries share it so a filter applies to both.
+func applySuggestionFilters(q *gorm.DB, status string, fileID uint, match string) *gorm.DB {
+	if status != "" {
+		q = q.Where("ai_suggestions.review_status = ?", status)
 	}
-	if op.fileID > 0 {
-		q = q.Where("ai_suggestions.file_id = ?", op.fileID)
+	if fileID > 0 {
+		q = q.Where("ai_suggestions.file_id = ?", fileID)
 	}
-	switch op.match {
+	switch match {
 	case "reuse":
 		q = q.Where("ai_suggestions.matched_tag_id IS NOT NULL")
 	case "new":
 		q = q.Where("ai_suggestions.matched_tag_id IS NULL")
 	}
 	return q
-}
-
-// Exec returns one page of suggestions ordered by suggestion_id plus the
-// filtered total. Limit(0) means unlimited.
-func (op *SuggestionListOperation) Exec() ([]model.AISuggestion, int64, error) {
-	return sharedrepo.Page[model.AISuggestion](
-		op.apply(op.repo.db.Model(&model.AISuggestion{})),
-		op.apply(op.repo.db.Model(&model.AISuggestion{})),
-		"suggestion_id", op.offset, op.limit)
 }
 
 // SuggestionFileSummary is one file's matching suggestion count on the grouped
@@ -113,9 +63,8 @@ type SuggestionFileSummary struct {
 // ListSuggestionFileSummaries returns each matching file's suggestion count in
 // file order (by earliest suggestion id); files with no matches are absent.
 func (r *Repository) ListSuggestionFileSummaries(status string, fileID uint, match string) ([]SuggestionFileSummary, error) {
-	op := &SuggestionListOperation{repo: r, status: status, fileID: fileID, match: match}
 	var rows []SuggestionFileSummary
-	err := op.apply(r.db.Model(&model.AISuggestion{})).
+	err := applySuggestionFilters(r.db.Model(&model.AISuggestion{}), status, fileID, match).
 		Select("ai_suggestions.file_id, COUNT(*) AS cnt").
 		Group("ai_suggestions.file_id").
 		Order("MIN(ai_suggestions.suggestion_id)").
@@ -129,9 +78,8 @@ func (r *Repository) ListSuggestionsByFileIDs(status, match string, fileIDs []ui
 	if len(fileIDs) == 0 {
 		return nil, nil
 	}
-	op := &SuggestionListOperation{repo: r, status: status, match: match}
 	var suggestions []model.AISuggestion
-	err := op.apply(r.db.Model(&model.AISuggestion{})).
+	err := applySuggestionFilters(r.db.Model(&model.AISuggestion{}), status, 0, match).
 		Where("ai_suggestions.file_id IN ?", fileIDs).
 		Order("ai_suggestions.suggestion_id").
 		Find(&suggestions).Error

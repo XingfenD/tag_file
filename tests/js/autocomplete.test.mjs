@@ -1,126 +1,202 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mountAlpine } from './helpers.mjs';
-/* ── 原语 ── */
-function core() {
-  return mountAlpine(['core/components.js'], null).sandbox;
+import { fire, keydown, loadCore, mountPage } from './helpers.mjs';
+
+const tag = (id, name, cid = 1) => ({ tag: { id, name, path: name, cid } });
+
+function mountTagPage({ tree = [] } = {}) {
+  const API = {
+    get: async (url) => {
+      if (url === '/api/categories') return { ok: true, items: [{ id: 1, name: 'c' }] };
+      if (url.startsWith('/api/tags/values/batch')) return { ok: true, values: {} };
+      if (url.startsWith('/api/tags?')) return { ok: true, view: 'tree', tree };
+      throw new Error('unexpected request ' + url);
+    },
+    loadAllTagsSafe: async () => [],
+    put: async () => ({ ok: true }),
+    post: async () => ({ ok: true }),
+    del: async () => ({ ok: true }),
+  };
+  return mountPage('pages/tag/main.js', {
+    core: ['utils.js', 'paged.js', 'components.js'],
+    fixture: 'tag',
+    xData: 'tagPage()',
+    stubs: { API, createTargetDrag: () => ({ destroy() {} }) },
+  });
 }
 
+function field(root) {
+  return {
+    input: root.querySelector('#parent_tag_select'),
+    dropdown: root.querySelector('#parent-tag-dropdown'),
+  };
+}
+
+const items = (dropdown) => Array.from(dropdown.querySelectorAll('.dropdown-item'));
+const highlighted = (dropdown) => items(dropdown).findIndex((el) => el.classList.contains('highlighted'));
+
 test('suggestStep wraps in both directions and no-ops on empty', () => {
-  const s = core();
+  const s = loadCore(['components.js'], { document: { addEventListener: () => {} } });
   assert.equal(s.suggestStep(-1, 3, 1), 0);
   assert.equal(s.suggestStep(0, 3, -1), 2);
   assert.equal(s.suggestStep(2, 3, 1), 0);
   assert.equal(s.suggestStep(-1, 0, 1), -1);
 });
 
-/* ── tagSearch 宿主（selectFirstOnEnter: true）── */
-function mountTagSearch(n) {
-  const tags = Array.from({ length: n }, (_, i) => ({ id: i, name: 'tag' + i, path: 'tag' + i, cat: 'c' }));
-  return mountAlpine(['core/components.js'], 'tagSearch', {
-    args: [{ tags }],
-    props: { $dispatch: () => {} },
-    initialize: true,
-  }).obj;
-}
-
-const key = (m, k, obj) => m.onKeydown(Object.assign({ key: k, preventDefault: () => { obj.prevented = true; }, stopPropagation: () => {} }, obj || {}));
-
-test('creating dropdown instances registers no window listeners', () => {
+test('creating dropdown instances registers no window listeners', async () => {
+  const { sandbox, settle } = await mountTagPage();
   const added = [];
-  const { factories } = mountAlpine(['core/components.js'], 'tagSearch', {
-    stubs: { window: { addEventListener: (evt) => { added.push(evt); } } },
-    args: [{ tags: [] }],
-  });
+  const orig = sandbox.addEventListener.bind(sandbox);
+  sandbox.addEventListener = (type, fn, opts) => { added.push(type); return orig(type, fn, opts); };
+
   for (let i = 0; i < 5; i++) {
-    factories.tagSearch({ tags: [] }).init();
-    factories.selectMenu({ options: [] }).init();
+    for (const name of ['tagSearch', 'selectMenu']) {
+      const el = sandbox.document.createElement('div');
+      el.setAttribute('x-data', name);
+      sandbox.document.body.appendChild(el);
+    }
   }
+  await settle();
+
   assert.deepEqual(added, []);
 });
 
-test('tagSearch arrow keys open the list and wrap the highlight', () => {
-  const m = mountTagSearch(2);
-  m.value = 'tag';
-  const ev = { prevented: false };
-  key(m, 'ArrowDown', ev);
-  assert.equal(m.open, true);
-  assert.equal(m.highlight, 0);
-  key(m, 'ArrowDown', ev);
-  assert.equal(m.highlight, 1);
-  key(m, 'ArrowDown', ev);
-  assert.equal(m.highlight, 0);
-  key(m, 'ArrowUp', ev);
-  assert.equal(m.highlight, 1);
-  assert.equal(ev.prevented, true);
+test('tagSearch arrow keys open the list and wrap the highlight', async () => {
+  const { root, data, settle } = await mountTagPage({ tree: [tag(1, 'tag0'), tag(2, 'tag1')] });
+  const { input, dropdown } = field(root);
+  data.addParent = 'tag';
+  await settle();
+
+  assert.equal(dropdown.classList.contains('active'), false);
+  let ev = keydown(input, 'ArrowDown');
+  assert.equal(ev.defaultPrevented, true);
+  await settle();
+  assert.equal(dropdown.classList.contains('active'), true);
+  assert.equal(highlighted(dropdown), 0);
+
+  keydown(input, 'ArrowDown');
+  await settle();
+  assert.equal(highlighted(dropdown), 1);
+  keydown(input, 'ArrowDown');
+  await settle();
+  assert.equal(highlighted(dropdown), 0);
+  keydown(input, 'ArrowUp');
+  await settle();
+  assert.equal(highlighted(dropdown), 1);
 });
 
-test('tagSearch Enter with no highlight picks the first item', () => {
-  const m = mountTagSearch(2);
-  m.value = 'tag';
-  m.render();
-  assert.equal(m.highlight, -1);
-  const ev = { prevented: false };
-  key(m, 'Enter', ev);
-  assert.equal(ev.prevented, true);
-  assert.equal(m.value, 'tag0');
+test('tagSearch Enter with no highlight picks the first item', async () => {
+  const { root, data, settle } = await mountTagPage({ tree: [tag(1, 'tag0'), tag(2, 'tag1')] });
+  const { input, dropdown } = field(root);
+  input.value = 'tag';
+  fire(input, 'input');
+  await settle();
+  assert.equal(highlighted(dropdown), -1);
+
+  const ev = keydown(input, 'Enter');
+  await settle();
+
+  assert.equal(ev.defaultPrevented, true);
+  assert.equal(input.value, 'tag0');
+  assert.equal(data.addParent, 'tag0');
+  assert.equal(input.classList.contains('tag-selected'), true);
+  assert.equal(dropdown.classList.contains('active'), false);
 });
 
-test('tagSearch Escape closes and resets', () => {
-  const m = mountTagSearch(2);
-  m.value = 'tag';
-  m.render();
-  key(m, 'Escape', {});
-  assert.equal(m.open, false);
-  assert.equal(m.highlight, -1);
+test('tagSearch Escape closes and resets', async () => {
+  const { root, settle } = await mountTagPage({ tree: [tag(1, 'tag0'), tag(2, 'tag1')] });
+  const { input, dropdown } = field(root);
+  input.value = 'tag';
+  fire(input, 'input');
+  await settle();
+  keydown(input, 'ArrowDown');
+  await settle();
+  assert.equal(highlighted(dropdown), 0);
+
+  keydown(input, 'Escape');
+  await settle();
+
+  assert.equal(dropdown.classList.contains('active'), false);
+  assert.equal(highlighted(dropdown), -1);
 });
 
-test('tagSearch Escape is consumed by the open list and bubbles when closed', () => {
-  const m = mountTagSearch(2);
-  m.value = 'tag';
-  m.render();
-  let stopped = 0;
-  key(m, 'Escape', { stopPropagation: () => { stopped++; } });
-  assert.equal(m.open, false);
-  assert.equal(stopped, 1);
-  // 列表已关：事件必须继续冒泡，外层弹窗才能接住第二次 Esc。
-  key(m, 'Escape', { stopPropagation: () => { stopped++; } });
-  assert.equal(stopped, 1);
+test('tagSearch Escape is consumed by the open list and bubbles when closed', async () => {
+  const { root, settle } = await mountTagPage({ tree: [tag(1, 'tag0'), tag(2, 'tag1')] });
+  const { input, dropdown } = field(root);
+  input.value = 'tag';
+  fire(input, 'input');
+  await settle();
+
+  let reached = 0;
+  const onDoc = () => { reached++; };
+  root.ownerDocument.addEventListener('keydown', onDoc);
+
+  keydown(input, 'Escape');
+  await settle();
+  assert.equal(dropdown.classList.contains('active'), false);
+  assert.equal(reached, 0, '列表开着时 Esc 不外泄');
+
+  keydown(input, 'Escape');
+  await settle();
+  assert.equal(reached, 1, '列表已关时 Esc 继续冒泡');
+
+  root.ownerDocument.removeEventListener('keydown', onDoc);
 });
 
-/* ── review 页目录联想宿主（selectFirstOnEnter: false）── */
-function loadReviewPage() {
-  const { obj } = mountAlpine(['pages/review/main.js'], 'reviewPage', {
-    core: ['utils.js', 'ai.js', 'paged.js', 'components.js'],
-    stubs: { window: {} },
+function mountReviewPage({ dirs = [] } = {}) {
+  const API = {
+    get: async (url) => {
+      if (url === '/api/files/dirs') return { ok: true, dirs };
+      if (url.startsWith('/api/ai/suggestions')) return { ok: true, groups: [], pagination: { page: 1, total: 0, total_pages: 0 } };
+      if (url.startsWith('/api/ai/tasks')) return { ok: true, items: [], pagination: { page: 1, total: 0, total_pages: 0 } };
+      return { ok: true };
+    },
+    loadAllTagsSafe: async () => [],
+  };
+  return mountPage('pages/review/main.js', {
+    core: ['utils.js', 'ai.js', 'paged.js', 'components.js', 'scrollspy.js'],
+    fixture: 'review',
+    xData: 'reviewPage()',
+    stubs: { API, subscribeEvents: () => () => {} },
   });
-  return obj;
 }
 
-test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', () => {
-  const p = loadReviewPage();
-  p.dirOptions = ['a', 'ab'];
-  p.dirLoaded = true;
-  p.dir = '';
-  const ev = { prevented: false };
-  p.onDirKeydown({ key: 'ArrowDown', preventDefault: () => { ev.prevented = true; } });
-  assert.equal(p.dirOpen, true);
-  assert.equal(p.dirHighlight, 0);
-  p.onDirKeydown({ key: 'ArrowDown', preventDefault: () => {} });
-  assert.equal(p.dirHighlight, 1);
-  p.onDirKeydown({ key: 'ArrowUp', preventDefault: () => {} });
-  assert.equal(p.dirHighlight, 0);
-  p.onDirKeydown({ key: 'Enter', preventDefault: () => { ev.prevented = true; } });
-  assert.equal(ev.prevented, true);
-  assert.equal(p.dir, 'a');
-  // 聚焦/输入会重开列表并把高亮清零；此时 Enter 必须放行给表单提交。
-  p.onDirKeydown({ key: 'Escape', preventDefault: () => {}, stopPropagation: () => {} });
-  assert.equal(p.dirOpen, false);
-  assert.equal(p.dirHighlight, -1);
-  p.openDir();
-  assert.equal(p.dirOpen, true);
-  const ev2 = { prevented: false };
-  p.onDirKeydown({ key: 'Enter', preventDefault: () => { ev2.prevented = true; } });
-  assert.equal(ev2.prevented, false);
-  assert.equal(p.dir, 'a');
+test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', async () => {
+  const { root, data, settle } = await mountReviewPage({ dirs: ['a', 'ab'] });
+  const input = root.querySelector('#ai-enqueue-dir');
+  const list = root.querySelector('#ai-enqueue-dir-list');
+
+  fire(input, 'focus');
+  await settle();
+  assert.equal(list.classList.contains('active'), true);
+  assert.equal(highlighted(list), -1);
+
+  keydown(input, 'ArrowDown');
+  await settle();
+  assert.equal(highlighted(list), 0);
+  keydown(input, 'ArrowDown');
+  await settle();
+  assert.equal(highlighted(list), 1);
+  keydown(input, 'ArrowUp');
+  await settle();
+  assert.equal(highlighted(list), 0);
+
+  const enter = keydown(input, 'Enter');
+  await settle();
+  assert.equal(enter.defaultPrevented, true);
+  assert.equal(input.value, 'a');
+  assert.equal(list.classList.contains('active'), false);
+
+  keydown(input, 'Escape');
+  await settle();
+  assert.equal(highlighted(list), -1);
+
+  fire(input, 'focus');
+  await settle();
+  assert.equal(list.classList.contains('active'), true);
+  const bareEnter = keydown(input, 'Enter');
+  await settle();
+  assert.equal(bareEnter.defaultPrevented, false, '无高亮时 Enter 放行给表单提交');
+  assert.equal(input.value, 'a');
+  assert.equal(data.dir, 'a');
 });

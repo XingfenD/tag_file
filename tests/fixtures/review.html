@@ -1,0 +1,448 @@
+
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">AI打标</h2></div>
+
+<div class="split-layout page-layout" x-data="reviewPage()">
+    
+<aside class="panel dir-sidebar section-nav" x-data="sectionNav()">
+    <div class="dir-section-title">页面目录</div>
+    <nav class="section-nav-list">
+        
+        <a class="row section-nav-item" :class="{ active: active === 'ai-enqueue-card' }"
+           href="#ai-enqueue-card" data-target="ai-enqueue-card" @click.prevent="jump('ai-enqueue-card')">发起识别</a>
+        
+        <a class="row section-nav-item" :class="{ active: active === 'ai-task-card' }"
+           href="#ai-task-card" data-target="ai-task-card" @click.prevent="jump('ai-task-card')">任务状态</a>
+        
+        <a class="row section-nav-item" :class="{ active: active === 'ai-sug-card' }"
+           href="#ai-sug-card" data-target="ai-sug-card" @click.prevent="jump('ai-sug-card')">待审建议</a>
+        
+    </nav>
+</aside>
+
+    <div class="split-main">
+
+<div class="card config-group" id="ai-enqueue-card" data-section
+     x-data="configGroup({ id: 'ai-enqueue-card', key: 'tagfile_review_enqueue_collapsed', startCollapsed: true })">
+    
+<div class="config-group-head" role="button" tabindex="0"
+     :aria-expanded="!collapsed" aria-controls="ai-enqueue-body"
+     @click="toggle()" @keydown.enter.prevent="toggle()" @keydown.space.prevent="toggle()">
+    <span class="config-group-arrow" :class="{'is-open': !collapsed}">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+</span>
+    <h3 class="card-title">发起识别</h3>
+    
+</div>
+
+    <div class="config-group-body" id="ai-enqueue-body" x-cloak
+         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">
+        <div class="config-group-inner">
+            <form class="enqueue-form" id="ai-enqueue-form" @submit.prevent="submitEnqueue()">
+                <label class="form-label" for="ai-enqueue-dir">目录</label>
+                <div class="dir-field">
+                    <input id="ai-enqueue-dir" name="dir" x-model="dir" placeholder="例如: . 或 photos/2026" required
+                           autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ai-enqueue-dir-list"
+                           :aria-expanded="dirOpen ? 'true' : 'false'"
+                           @focus="openDir" @input="openDir" @keydown="onDirKeydown" @blur="closeDir">
+                    <div class="dropdown dir-dropdown glass glass--pop" id="ai-enqueue-dir-list" role="listbox" :class="{active: dirOpen}">
+                        <div class="skel skel-rows skel-compact skel-dropdown" role="status" aria-busy="true" aria-label="加载中" x-show="dirLoading">
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+</div>
+                        <div class="dropdown-empty" x-show="!dirLoading && dirSuggestions.length === 0">无匹配目录</div>
+                        <template x-for="(d, i) in dirSuggestions" :key="d">
+                            <div class="dropdown-item" role="option" :aria-selected="i === dirHighlight"
+                                 :class="{highlighted: i === dirHighlight}"
+                                 @mouseover="dirHighlight = i" @mousedown.prevent="pickDir(d)" x-text="d"></div>
+                        </template>
+                    </div>
+                </div>
+                <div class="enqueue-checks">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="ai-enqueue-recursive" name="recursive" x-model="recursive"> 递归子目录
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="ai-enqueue-force" name="force" x-model="force"> 强制重跑
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-primary" id="ai-enqueue-submit" :disabled="submitting" x-text="submitting ? '提交中...' : '发起识别'"></button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="card" id="ai-task-card" data-section>
+    <div class="card-header">
+        <h3 class="card-title">任务状态</h3>
+    </div>
+
+    <div class="table-wrap" id="ai-task-table" x-show="!taskLoading && tasks.length > 0">
+        <table>
+            <thead><tr>
+                <th class="col-w-60">任务</th><th>文件</th><th>状态</th>
+                <th class="col-w-60">帧数</th><th class="col-w-60">待审</th><th class="col-w-150">更新时间</th><th class="col-w-140">操作</th>
+            </tr></thead>
+            <tbody id="ai-task-tbody">
+                <template x-for="t in tasks" :key="t.task_id">
+                    <tr>
+                        <td class="col-id" data-label="任务" x-text="t.task_id"></td>
+                        <td data-label="文件">
+                            <template x-if="t.file_path">
+                                <span class="file-cell">
+                                    
+
+<span class="file-thumb file-thumb-sm file-thumb-preview" x-data="fileThumb"
+      data-id-path="t.file_id" data-source-path="t.file_name" data-source-fallback="t.file_path">
+    <svg class="icon" aria-hidden="true"><use :href="iconHref"/></svg>
+    <template x-if="showImg">
+        <img class="file-thumb-img" loading="lazy" decoding="async" width="22" height="22" alt=""
+             :src="imgSrc" @error="onError()">
+    </template>
+</span>
+
+                                    <a :href="fileDetailHref(t.file_path, 'review')" :title="t.file_path" x-text="t.file_name || t.file_path"></a>
+                                </span>
+                            </template>
+                            <template x-if="!t.file_path">
+                                <span class="text-muted">文件已不在库里</span>
+                            </template>
+                        </td>
+                        <td data-label="状态">
+                            <span :class="t.error ? 'task-error-trigger' : ''" @click="t.error && showTaskError(t)">
+                                <span :class="taskBadgeClass(t.status)" x-text="taskStatusLabel(t.status)"></span>
+                                <template x-if="t.refine_status === 'failed'">
+                                    <span class="badge badge-red">整理失败</span>
+                                </template>
+                                <template x-if="t.error">
+                                    <span class="task-error-hint">详情</span>
+                                </template>
+                            </span>
+                        </td>
+                        <td data-label="帧数" x-text="t.frame_count"></td>
+                        <td data-label="待审" title="该文件尚未审核的建议数" x-text="t.pending_count"></td>
+                        <td class="text-muted fs-sm" data-label="更新时间" x-text="fmtTime(t.updated_at)"></td>
+                        <td class="col-actions" data-label="操作">
+                            <template x-if="t.can_refine && (t.status === 'done' || t.status === 'failed')">
+                                <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="refineTask(t.task_id)">重新整理</button>
+                            </template>
+                            <template x-if="t.has_raw && (t.status === 'done' || t.status === 'failed')">
+                                <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="showTaskRaw(t)">原文</button>
+                            </template>
+                            <template x-if="t.status === 'failed' || t.status === 'running'">
+                                <button type="button" class="btn btn--fixed btn--sm btn--soft glass" @click="retryTask(t.task_id)">重试</button>
+                            </template>
+                            <button type="button" class="btn btn--fixed btn--sm btn--soft-danger glass" @click="deleteTask(t)">删除</button>
+                        </td>
+                    </tr>
+                </template>
+            </tbody>
+        </table>
+    </div>
+
+    <div id="ai-task-loading" class="skel skel-rows" role="status" aria-busy="true" aria-label="加载中" x-show="taskLoading">
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+</div>
+    <div id="ai-task-empty" x-show="!taskLoading && tasks.length === 0">
+
+<div class="empty">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg>
+</div>
+    <div class="empty-text">暂无识别任务</div>
+    
+</div>
+</div>
+
+    
+<nav class="pagination" id="ai-task-pagination" x-data="pager" data-pagination="taskPagination" data-page-method="goToTaskPage" x-show="totalPages > 1" aria-label="分页">
+    <button type="button" class="page-step page-jump" x-show="totalPages > 7"
+            :disabled="page <= 1" @click="go(1)" aria-label="第一页" title="第一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevrons-left"/></svg>
+
+    </button>
+    <button type="button" class="page-step" :disabled="!hasPrev"
+            @click="go(prevPage)" aria-label="上一页" title="上一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+
+    </button>
+    <template x-for="item in pages" :key="item.key">
+        <button type="button" class="page-num"
+                :class="{active: item.page === page, gap: item.ellipsis}"
+                :disabled="item.ellipsis === true"
+                :aria-hidden="item.ellipsis ? 'true' : 'false'"
+                :aria-current="item.page === page ? 'page' : 'false'"
+                @click="item.page !== page && go(item.page)"
+                x-text="item.ellipsis ? '…' : item.page"></button>
+    </template>
+    <button type="button" class="page-step" :disabled="!hasNext"
+            @click="go(nextPage)" aria-label="下一页" title="下一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+
+    </button>
+    <button type="button" class="page-step page-jump" x-show="totalPages > 7"
+            :disabled="page >= totalPages" @click="go(totalPages)"
+            aria-label="最后一页" title="最后一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevrons-right"/></svg>
+
+    </button>
+</nav>
+
+</div>
+
+<div class="card" id="ai-sug-card" data-section>
+    <div class="card-header">
+        <div class="card-title-group">
+            <h3 class="card-title">待审建议</h3>
+            <span class="card-counts" role="group" x-show="!sugLoading && suggestions.length > 0"
+                  :aria-label="'本页 ' + visibleGroups.length + ' 个文件，' + suggestions.length + ' 条建议'">
+                <span class="count" aria-hidden="true">
+<svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+<span x-text="visibleGroups.length"></span></span>
+                <span class="count" aria-hidden="true">
+<svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
+<span x-text="suggestions.length"></span></span>
+            </span>
+        </div>
+        <div class="toolbar">
+            <div class="segmented" id="ai-sug-filter">
+                <button type="button" :class="{active: sugFilter === 'all'}" @click="setSugFilter('all')">全部</button>
+                <button type="button" :class="{active: sugFilter === 'reuse'}" @click="setSugFilter('reuse')">仅复用</button>
+                <button type="button" :class="{active: sugFilter === 'new'}" @click="setSugFilter('new')">仅新词</button>
+            </div>
+            <label class="checkbox-label"><input type="checkbox" id="ai-select-all" :checked="allSelected()" x-effect="$el.indeterminate = someSelected()" @change="toggleAll($el.checked)"> 全选</label>
+            <button type="button" class="btn btn--fixed btn--sm btn-primary" id="ai-approve-btn"
+                    :disabled="busy || selected.length === 0"
+                    :aria-label="'批量通过 ' + selected.length + ' 条'"
+                    @click="reviewBatch('approve')">批量通过<span class="count" aria-hidden="true" x-show="selected.length > 0" x-text="selected.length"></span></button>
+            <button type="button" class="btn btn--fixed btn--sm btn-danger" id="ai-reject-btn" :disabled="busy || selected.length === 0" @click="reviewBatch('reject')">批量拒绝</button>
+        </div>
+    </div>
+
+    <div id="ai-sug-groups" x-show="!sugLoading && visibleGroups.length > 0">
+        <template x-for="g in visibleGroups" :key="g.file_id">
+            <section class="sug-file surface-card">
+                <div class="sug-file-head">
+                    <input type="checkbox" aria-label="选择该文件的全部建议"
+                           :checked="fileAllSelected(g)"
+                           x-effect="$el.indeterminate = fileSomeSelected(g)"
+                           @change="toggleFile(g.file_id, $el.checked)">
+                    <template x-if="g.file_path">
+                        <span class="file-cell">
+                            
+
+<span class="file-thumb file-thumb-sm file-thumb-preview" x-data="fileThumb"
+      data-id-path="g.file_id" data-source-path="g.file_path">
+    <svg class="icon" aria-hidden="true"><use :href="iconHref"/></svg>
+    <template x-if="showImg">
+        <img class="file-thumb-img" loading="lazy" decoding="async" width="22" height="22" alt=""
+             :src="imgSrc" @error="onError()">
+    </template>
+</span>
+
+                            <a class="sug-file-path" :href="fileDetailHref(g.file_path, 'review')" :title="g.file_path" x-text="g.file_path"></a>
+                        </span>
+                    </template>
+                    <template x-if="!g.file_path">
+                        <span class="text-muted">文件已不在库里</span>
+                    </template>
+                    <span class="badge" x-text="g.suggestions.length + ' 条'"></span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr>
+                            <th class="col-w-32"></th><th>分类</th><th>标签</th><th>值</th><th>识别匹配</th><th class="col-w-190">操作</th>
+                        </tr></thead>
+                        <tbody>
+                            <template x-for="s in g.suggestions" :key="s.suggestion_id">
+                                <tr :class="{'sug-row-exiting': exiting.includes(s.suggestion_id)}">
+                                    <td data-label="选择">
+                                        <input type="checkbox"
+                                               :checked="selected.includes(s.suggestion_id)"
+                                               @click="toggleOne(s.suggestion_id, !selected.includes(s.suggestion_id), $event.shiftKey)">
+                                    </td>
+                                    
+<td data-label="分类" x-data="sugDiffCell" data-final-field="final_category_name" data-model-field="category_name">
+    <template x-if="!hasFinal"><span class="text-muted">—</span></template>
+    <template x-if="hasFinal">
+        <span>
+            <span x-text="finalValue"></span>
+            <template x-if="differs">
+                <span class="text-muted fs-xs" :title="modelTitle" x-text="modelHint"></span>
+            </template>
+        </span>
+    </template>
+</td>
+
+                                    
+<td data-label="标签" x-data="sugDiffCell" data-final-field="final_tag_name" data-model-field="tag_name">
+    <template x-if="!hasFinal"><span class="text-muted">—</span></template>
+    <template x-if="hasFinal">
+        <span>
+            <span x-text="finalValue"></span>
+            <template x-if="differs">
+                <span class="text-muted fs-xs" :title="modelTitle" x-text="modelHint"></span>
+            </template>
+        </span>
+    </template>
+</td>
+
+                                    
+<td data-label="值" x-data="sugDiffCell" data-final-field="final_value" data-model-field="tag_value">
+    <template x-if="!hasFinal"><span class="text-muted">—</span></template>
+    <template x-if="hasFinal">
+        <span>
+            <span x-text="finalValue"></span>
+            <template x-if="differs">
+                <span class="text-muted fs-xs" :title="modelTitle" x-text="modelHint"></span>
+            </template>
+        </span>
+    </template>
+</td>
+
+                                    <td data-label="识别匹配">
+                                        <template x-if="s.matched_tag_path">
+                                            <span><span class="badge badge-done" title="匹配到已有标签，通过时直接复用">复用</span> <span x-text="s.matched_tag_path"></span></span>
+                                        </template>
+                                        <template x-if="!s.matched_tag_path">
+                                            <span class="badge" title="未匹配到已有标签，通过时按最终名称新建或复用">新词</span>
+                                        </template>
+                                    </td>
+                                    <td class="col-actions" data-label="操作">
+                                        
+
+<span class="decision-group" x-data="reviewButtons" data-mode="review">
+    <button type="button" class="btn btn--fixed btn--sm btn--soft-approve glass" :disabled="isBusy()" @click="approve()">通过</button>
+    <button type="button" class="btn btn--fixed btn--sm btn--soft-danger glass" :disabled="isBusy()" @click="reject()">拒绝</button>
+    <button type="button" class="btn btn--fixed btn--sm btn--soft glass" :disabled="isBusy()" @click="edit()">编辑</button>
+</span>
+
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </template>
+    </div>
+
+    <div id="ai-sug-loading" class="skel skel-rows" role="status" aria-busy="true" aria-label="加载中" x-show="sugLoading">
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+</div>
+    <div id="ai-sug-empty" x-show="!sugLoading && visibleGroups.length === 0">
+        
+
+<div class="empty">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>
+</div>
+    <div class="empty-text">暂无待审建议</div>
+    <div class="empty-hint">换个过滤条件，或先在「发起识别」里提交任务</div>
+</div>
+
+    </div>
+
+    
+<nav class="pagination" id="ai-sug-pagination" x-data="pager" data-pagination="sugPagination" data-page-method="goToSugPage" x-show="totalPages > 1" aria-label="分页">
+    <button type="button" class="page-step page-jump" x-show="totalPages > 7"
+            :disabled="page <= 1" @click="go(1)" aria-label="第一页" title="第一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevrons-left"/></svg>
+
+    </button>
+    <button type="button" class="page-step" :disabled="!hasPrev"
+            @click="go(prevPage)" aria-label="上一页" title="上一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+
+    </button>
+    <template x-for="item in pages" :key="item.key">
+        <button type="button" class="page-num"
+                :class="{active: item.page === page, gap: item.ellipsis}"
+                :disabled="item.ellipsis === true"
+                :aria-hidden="item.ellipsis ? 'true' : 'false'"
+                :aria-current="item.page === page ? 'page' : 'false'"
+                @click="item.page !== page && go(item.page)"
+                x-text="item.ellipsis ? '…' : item.page"></button>
+    </template>
+    <button type="button" class="page-step" :disabled="!hasNext"
+            @click="go(nextPage)" aria-label="下一页" title="下一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+
+    </button>
+    <button type="button" class="page-step page-jump" x-show="totalPages > 7"
+            :disabled="page >= totalPages" @click="go(totalPages)"
+            aria-label="最后一页" title="最后一页">
+        
+<svg class="icon" aria-hidden="true"><use href="#i-chevrons-right"/></svg>
+
+    </button>
+</nav>
+
+</div>
+
+    </div>
+</div>
+
+<script src="/static/js/pages/review/main.js"></script>

@@ -1,0 +1,192 @@
+
+<div class="page-header glass glass--strong glass--flat"><h2 class="page-title">文件管理</h2></div>
+
+<div x-data="fileTreePage()" class="file-page">
+
+<div class="card" id="file-list">
+    <div class="card-header">
+        <h3 class="card-title">文件列表</h3>
+        <div class="toolbar">
+            <div class="segmented" id="tree-filter">
+                <button type="button" :class="{active: treeFilter === 'all'}" @click="setTreeFilter('all')">全部</button>
+                <button type="button" :class="{active: treeFilter === 'indexed'}" @click="setTreeFilter('indexed')">已索引</button>
+                <button type="button" :class="{active: treeFilter === 'ai'}" @click="setTreeFilter('ai')">AI 状态</button>
+            </div>
+            
+<div class="sort-controls" id="tree-sort-controls"
+     x-data="sortControls" data-prefix="tagfile_tree" data-on-change="applySort">
+    
+<div class="select-menu" x-data="selectMenu"
+     data-options="fieldOptions" data-model="field" data-change="change"
+     @click.outside="close()">
+    <button type="button" x-ref="trigger" class="select-menu-trigger sort-ctl" id="tree-sort-field"
+            
+            :disabled="disabled"
+            role="combobox" aria-haspopup="listbox" aria-autocomplete="list"
+            :aria-expanded="open ? 'true' : 'false'" :aria-controls="listId"
+            :aria-activedescendant="open && highlight >= 0 ? optionId(highlight) : null"
+            @click="toggle()" @keydown="onKeydown($event)">
+        <span class="select-menu-label" x-text="label"></span>
+        <span class="select-menu-caret">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</span>
+    </button>
+    <div class="dropdown select-menu-list glass glass--pop" :class="{active: open}" role="listbox" :id="listId">
+        <template x-for="(o, i) in options" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight, selected: String(o.value) === value}"
+                 :aria-selected="String(o.value) === value ? 'true' : 'false'"
+                 @click="pick(i)" @mousemove="highlight = i">
+                <span x-text="o.label"></span>
+            </div>
+        </template>
+    </div>
+</div>
+
+    <button class="sort-ctl" id="tree-sort-order-btn" @click="toggle()"><span x-text="orderLabel"></span><svg class="icon" aria-hidden="true"><use :href="'#i-' + orderIcon"/></svg></button>
+</div>
+
+            <a href="/files/recommend" class="btn btn-default btn-sm glass">
+<svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>
+ 随机打标</a>
+            <button type="button" class="btn btn-primary btn-sm" id="tree-ai-batch-btn"
+                    :disabled="aiSubmitting || selectedPaths.length === 0"
+                    :aria-label="aiSubmitting ? '提交中' : '识别选中 ' + selectedPaths.length + ' 个文件'"
+                    @click="submitSelected()">
+                <span x-text="aiSubmitting ? '提交中...' : '识别选中'"></span>
+                <span class="count" aria-hidden="true" x-show="selectedPaths.length > 0" x-text="selectedPaths.length"></span>
+            </button>
+            <button class="btn btn-default btn-sm glass" @click="reloadTree()">刷新</button>
+        </div>
+    </div>
+    <div id="file-tree" x-data="directoryTree({
+             picks: true,
+             scrollKey: 'tagfile_tree_scroll',
+             sort: () => ({field: sortField, order: sortOrder}),
+             filter: () => treeFilter,
+             onTogglePick: (path, checked) => togglePick(path, checked),
+             getPicks: () => selectedPaths,
+             onLoaded: (state) => onTreeLoaded(state)
+         })">
+        <div class="skel skel-rows" role="status" aria-busy="true" aria-label="加载中" x-show="loading">
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+</div>
+        
+
+<div class="empty" x-show="!loading &amp;&amp; error">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>
+</div>
+    <div class="empty-text" x-text="error"></div>
+    
+</div>
+
+        
+
+<div class="empty" x-show="!loading &amp;&amp; !error &amp;&amp; isEmpty">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>
+</div>
+    <div class="empty-text">暂无文件</div>
+    <div class="empty-hint">可在下方扫描目录或导入文件</div>
+</div>
+
+        
+
+<div class="empty" x-show="!loading &amp;&amp; !error &amp;&amp; !isEmpty &amp;&amp; filterEmpty()">
+    <div class="empty-icon">
+<svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+</div>
+    <div class="empty-text">当前筛选下没有匹配文件</div>
+    <div class="empty-hint">切换到全部或其他筛选条件</div>
+</div>
+
+        <div class="tree-root" x-ref="treeRoot" x-show="!loading && !error"></div>
+    </div>
+</div>
+
+
+
+
+
+<div class="card config-group" id="file-scan"
+     x-data="configGroup" data-config-id="file-scan" data-config-key="tagfile_file_scan_collapsed" data-start-collapsed="false" data-show-path="showScanCard" x-show="shown" x-cloak>
+    
+<div class="config-group-head" role="button" tabindex="0"
+     :aria-expanded="!collapsed" aria-controls="file-scan-body"
+     @click="toggle()" @keydown.enter.prevent="toggle()" @keydown.space.prevent="toggle()">
+    <span class="config-group-arrow" :class="{'is-open': !collapsed}">
+<svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+</span>
+    <h3 class="card-title">扫描与导入</h3>
+    
+</div>
+
+    <div class="config-group-body" id="file-scan-body" x-cloak
+         :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">
+        <div class="config-group-inner">
+            <form id="file-scan-scan-form" class="form-row mt-md" @submit.prevent="submitScan()">
+                <div class="form-group">
+                    <input name="dir" x-model="scanDir" placeholder="留空为当前目录" class="input-w-xl">
+                </div>
+                <button type="submit" class="btn btn-primary" :disabled="scanning" x-text="scanning ? '扫描中...' : '扫描'"></button>
+            </form>
+            <form id="file-scan-import-form" enctype="multipart/form-data" class="form-row mt-md" @submit.prevent="submitImport($el)">
+                <div class="form-group">
+                    <div class="toolbar">
+                        <input type="text" name="path" id="file-scan-import-path" x-model="importPath" placeholder="例如：docs/example.pdf" class="input-w-xl toolbar-fill">
+                        <label class="btn btn-default cursor-pointer glass">
+                            <input type="file" name="file" id="file-scan-import-file" class="d-none" @change="onFilePicked">
+                            浏览
+                        </label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" :disabled="importing" x-text="importing ? '导入中...' : '导入'"></button>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+</div>
+
+<script src="/static/js/pages/file/tree.js"></script>
