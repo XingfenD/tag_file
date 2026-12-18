@@ -45,6 +45,9 @@ document.addEventListener('alpine:init', function() {
     // 跨父级移动也要复用节点，索引覆盖整个组件的树。
     var entries = new Map();
     var collapsedIDs = new Set();
+    var countsSeq = createSeq();
+    var indexSeq = createSeq();
+    var valuesSeq = createSeq();
 
     return {
       view: 'tree',
@@ -154,6 +157,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       updateSideCounts: function(tree) {
+        countsSeq.bump();
         var counts = {};
         var total = 0;
         (function walk(items) {
@@ -169,8 +173,10 @@ document.addEventListener('alpine:init', function() {
 
       /* 过滤视图下的变更也要回写侧栏：单独取一次未过滤的树。 */
       reloadSideCounts: async function() {
+        var seq = countsSeq.next();
         var data = await API.get('/api/tags?view=tree');
-        if (!data.ok) { reportFailure(data, '侧栏计数刷新失败'); return; }
+        if (!countsSeq.isCurrent(seq)) return;
+        if (!data || !data.ok) { reportFailure(data, '侧栏计数刷新失败'); return; }
         if (data.view === 'tree') this.updateSideCounts(data.tree || []);
       },
 
@@ -226,6 +232,9 @@ document.addEventListener('alpine:init', function() {
       },
 
       destroy: function() {
+        countsSeq.bump();
+        indexSeq.bump();
+        valuesSeq.bump();
         if (this._drag) {
           this._drag.destroy();
           this._drag = null;
@@ -334,8 +343,8 @@ document.addEventListener('alpine:init', function() {
       removeCategory: function(c) {
         if (!c || c.id === '') return;
         var self = this;
-        confirmDelete('确定删除分类 ' + c.name + '？', '/api/categories/' + c.id, {
-          name: c.name, okMsg: '分类已删除', failMsg: '删除失败',
+        confirmDelete('确定删除分类 «' + c.name + '»？', '/api/categories/' + c.id, {
+          okMsg: '分类已删除', failMsg: '删除失败',
           onOk: function() { self.afterCategoryRemoved(c.id); }
         });
       },
@@ -397,11 +406,15 @@ document.addEventListener('alpine:init', function() {
       /* 平铺视图下树是空的，父标签联想改从整份索引接口取。
          all=1 契约在 loadAllTagsSafe 里（view=flat），这里不手拼查询串。 */
       loadTagIndex: async function() {
-        this.tagIndex = await API.loadAllTagsSafe();
+        var seq = indexSeq.next();
+        var tags = await API.loadAllTagsSafe();
+        if (!indexSeq.isCurrent(seq) || this.view !== 'flat') return;
+        this.tagIndex = tags || [];
       },
 
       /* ── Tag values (batch) ── */
       loadValues: async function() {
+        var seq = valuesSeq.next();
         var ids = [];
         var seen = {};
         (function walk(items) {
@@ -415,7 +428,8 @@ document.addEventListener('alpine:init', function() {
         });
         if (ids.length === 0) { this.valuesMap = {}; return; }
         var data = await API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')));
-        if (!data.ok) { reportFailure(data, '标签预设值加载失败'); this.valuesMap = {}; return; }
+        if (!valuesSeq.isCurrent(seq)) return;
+        if (!data || !data.ok) { reportFailure(data, '标签预设值加载失败'); this.valuesMap = {}; return; }
         this.valuesMap = data.values || {};
       },
 
@@ -759,8 +773,8 @@ document.addEventListener('alpine:init', function() {
 
       deleteTag: function(tagID, tagName) {
         var self = this;
-        confirmDelete('确定删除标签 ' + tagName + '？', '/api/tags/' + tagID, {
-          name: tagName, okMsg: '标签已删除', failMsg: '删除失败', onOk: function() { self.refresh(); }
+        confirmDelete('确定删除标签 «' + tagName + '»？', '/api/tags/' + tagID, {
+          okMsg: '标签已删除', failMsg: '删除失败', onOk: function() { self.refresh(); }
         });
       },
 
@@ -839,8 +853,8 @@ document.addEventListener('alpine:init', function() {
       removeTagValue: function(tagID, val) {
         var self = this;
         var params = 'tag_id=' + encodeURIComponent(tagID) + '&value=' + encodeURIComponent(val);
-        confirmDelete('确定删除值 ' + val + '？', '/api/tags/values?' + params, {
-          name: val, okMsg: '预设值已删除', failMsg: '删除失败', onOk: function() { self.refresh(); }
+        confirmDelete('确定删除值 «' + val + '»？', '/api/tags/values?' + params, {
+          okMsg: '预设值已删除', failMsg: '删除失败', onOk: function() { self.refresh(); }
         });
       }
     };

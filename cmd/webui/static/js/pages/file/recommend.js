@@ -10,6 +10,81 @@ var RECOMMEND_SCOPE_OPTIONS = [
 ];
 
 function buildRecommendMixin() {
+  function clearSavedProgress() {
+    removeSession('tagfile_recommend_total');
+    removeSession('tagfile_recommend_remaining');
+    removeSession('tagfile_recommend_file');
+  }
+
+  function saveProgress(page, filePath) {
+    writeSession('tagfile_recommend_scope', page.recScope);
+    if (!filePath) {
+      clearSavedProgress();
+      return;
+    }
+    writeSession('tagfile_recommend_total', String(page.recTotal || 0));
+    writeSession('tagfile_recommend_remaining', String(page.recRemaining || 0));
+    writeSession('tagfile_recommend_file', filePath);
+  }
+
+  function clearRecommendView(page) {
+    page.detail = null;
+    page.filePath = '';
+    page.recTotal = 0;
+    page.recRemaining = 0;
+    saveProgress(page, '');
+    if (history.replaceState) history.replaceState({ from: 'recommend' }, '', '/files/recommend');
+  }
+
+  async function loadNext(page) {
+    if (page.detail) page.switching = true;
+    else page.loading = true;
+    page.error = '';
+    page.recEmpty = false;
+    try {
+      var url = '/api/files/random?scope=' + encodeURIComponent(page.recScope);
+      if (page.recSeen.length) url += '&exclude=' + page.recSeen.join(',');
+      var data = await API.get(url);
+      if (data.net) {
+        page.error = '加载失败';
+        clearRecommendView(page);
+        API.onError(data.err || data);
+        return;
+      }
+      if (!data.ok) {
+        page.error = data.msg || '推荐失败';
+        clearRecommendView(page);
+        return;
+      }
+      if (!data.file) {
+        page.recEmpty = true;
+        clearRecommendView(page);
+        return;
+      }
+
+      page.recTotal = data.pool_total || 0;
+      page.recRemaining = data.remaining || 0;
+      if (data.exhausted) {
+        page.clearSeen();
+        // remaining is the pre-draw count, which is 0 here; the session just
+        // restarted with this one file shown.
+        page.recRemaining = Math.max(page.recTotal - 1, 0);
+        showToast('这个范围内都推荐过了，重新开始', 'info');
+      }
+      saveProgress(page, data.file.path);
+      page.pushSeen(data.file.id);
+      history.pushState({ filePath: data.file.path, from: 'recommend' }, '', fileDetailHref(data.file.path, 'recommend'));
+      await page.beginSwitch(data.file.path);
+    } catch (e) {
+      page.error = '加载失败';
+      clearRecommendView(page);
+      API.onError(e);
+    } finally {
+      page.loading = false;
+      page.switching = false;
+    }
+  }
+
 return {
   recScope: 'todo',
   recSeen: [],
@@ -32,9 +107,19 @@ return {
   },
 
   readSeen: function() {
-    var raw = readStoredJSON(sessionStorage, 'tagfile_recommend_seen', []);
+    var raw = readStoredJSON(sessionStore(), 'tagfile_recommend_seen', []);
     if (!Array.isArray(raw)) return [];
     return raw.filter(function(n) { return typeof n === 'number' && n > 0; });
+  },
+
+  restoreRecommendProgress: function(currentPath) {
+    if (!currentPath) return;
+    if (readSession('tagfile_recommend_file', '') === currentPath) {
+      this.recTotal = parseInt(readSession('tagfile_recommend_total', ''), 10) || 0;
+      this.recRemaining = parseInt(readSession('tagfile_recommend_remaining', ''), 10) || 0;
+      return;
+    }
+    clearSavedProgress();
   },
 
   pushSeen: function(id) {
@@ -42,72 +127,28 @@ return {
     if (this.recSeen.length > RECOMMEND_SEEN_CAP) {
       this.recSeen = this.recSeen.slice(-RECOMMEND_SEEN_CAP);
     }
-    writeStored(sessionStorage, 'tagfile_recommend_seen', JSON.stringify(this.recSeen));
+    writeSession('tagfile_recommend_seen', JSON.stringify(this.recSeen));
   },
 
   clearSeen: function() {
     this.recSeen = [];
-    removeStored(sessionStorage, 'tagfile_recommend_seen');
+    removeSession('tagfile_recommend_seen');
   },
 
   nextFile: async function() {
-    writeStored(sessionStorage, 'tagfile_recommend_scope', this.recScope);
-    if (this.detail) this.switching = true;
-    else this.loading = true;
-    this.error = '';
-    this.recEmpty = false;
-    try {
-      var url = '/api/files/random?scope=' + encodeURIComponent(this.recScope);
-      if (this.recSeen.length) url += '&exclude=' + this.recSeen.join(',');
-      var data = await API.get(url);
-      if (data.net) {
-        this.error = '加载失败';
-        this.detail = null;
-        API.onError(data.err || data);
-        return;
-      }
-      if (!data.ok) {
-        this.error = data.msg || '推荐失败';
-        this.detail = null;
-        return;
-      }
-      if (!data.file) {
-        this.recEmpty = true;
-        this.detail = null;
-        return;
-      }
-
-      this.recTotal = data.pool_total || 0;
-      this.recRemaining = data.remaining || 0;
-      if (data.exhausted) {
-        this.clearSeen();
-        // remaining is the pre-draw count, which is 0 here; the session just
-        // restarted with this one file shown.
-        this.recRemaining = Math.max(this.recTotal - 1, 0);
-        showToast('这个范围内都推荐过了，重新开始', 'info');
-      }
-      this.pushSeen(data.file.id);
-      history.pushState({ filePath: data.file.path }, '', '/files/detail/' + encodePath(data.file.path));
-      await this.beginSwitch(data.file.path);
-    } catch (e) {
-      this.error = '加载失败';
-      this.detail = null;
-      API.onError(e);
-    } finally {
-      this.loading = false;
-      this.switching = false;
-    }
+    var self = this;
+    await withBusy(this, 'pipelineBusy', function() { return loadNext(self); });
   },
 
   doneAndNext: async function() {
     if (!this.detail) return;
     var self = this;
     await withBusy(this, 'pipelineBusy', async function() {
-      if (self.detail.file.tag_done) { await self.nextFile(); return; }
+      if (self.detail.file.tag_done) { await loadNext(self); return; }
       var resp = await API.post('/api/files/done', { file_path: self.detail.file.path, done: 'true' });
       if (!reportResult(resp, '', '')) return;
       self.mirrorFileField(self.detail.file, 'tag_done', true);
-      await self.nextFile();
+      await loadNext(self);
     });
   },
 };

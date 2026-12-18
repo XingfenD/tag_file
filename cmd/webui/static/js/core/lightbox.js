@@ -3,35 +3,55 @@
 
 var MediaViewer = (function() {
   var psLightbox = null;
+  var lightboxPromise = null;
+  var videos = [];
+
+  function cleanupVideos() {
+    videos.forEach(function(video) {
+      video.pause();
+      video.removeAttribute('src');
+      if (typeof video.load === 'function') video.load();
+    });
+    videos = [];
+  }
 
   function ensureLightbox() {
     if (psLightbox) return Promise.resolve(psLightbox);
-    return import('/static/vendor/photoswipe-lightbox.esm.min.js').then(function(mod) {
-      var lb = new mod.default({
-        dataSource: [],
-        pswpModule: function() { return import('/static/vendor/photoswipe.esm.min.js'); },
-        bgOpacity: 0.92,
-        showHideAnimationType: 'zoom'
+    if (!lightboxPromise) {
+      lightboxPromise = import('/static/vendor/photoswipe-lightbox.esm.min.js').then(function(mod) {
+        var lb = new mod.default({
+          dataSource: [],
+          pswpModule: function() { return import('/static/vendor/photoswipe.esm.min.js'); },
+          bgOpacity: 0.92,
+          showHideAnimationType: 'zoom'
+        });
+        lb.on('contentLoad', function(e) {
+          /* 5.4.4 的载荷是 {content, isLazy}：条目数据在 content.data 上，没有
+             e.item / e.success。preventDefault 后由这里提供 content.element，默认
+             的 <div> 就不会再创建。 */
+          var content = e.content;
+          var item = content && content.data;
+          if (!item || item.type !== 'video') return;
+          e.preventDefault();
+          var video = document.createElement('video');
+          video.className = 'pswp__video';
+          video.controls = true;
+          video.autoplay = true;
+          video.playsInline = true;
+          video.src = item.src;
+          videos.push(video);
+          content.element = video;
+        });
+        lb.on('close', cleanupVideos);
+        lb.on('destroy', cleanupVideos);
+        psLightbox = lb;
+        return lb;
+      }).catch(function(e) {
+        lightboxPromise = null;
+        throw e;
       });
-      lb.on('contentLoad', function(e) {
-        /* 5.4.4 的载荷是 {content, isLazy}：条目数据在 content.data 上，没有
-           e.item / e.success。preventDefault 后由这里提供 content.element，默认
-           的 <div> 就不会再创建。 */
-        var content = e.content;
-        var item = content && content.data;
-        if (!item || item.type !== 'video') return;
-        e.preventDefault();
-        var video = document.createElement('video');
-        video.className = 'pswp__video';
-        video.controls = true;
-        video.autoplay = true;
-        video.playsInline = true;
-        video.src = item.src;
-        content.element = video;
-      });
-      psLightbox = lb;
-      return lb;
-    });
+    }
+    return lightboxPromise;
   }
 
   /* PhotoSwipe 需要媒体像素尺寸来定缩放边界：先量再开，量不到给保守兜底。 */

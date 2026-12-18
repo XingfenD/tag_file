@@ -13,11 +13,14 @@ function adjacentPath(paths, current, delta) {
 }
 
 function formatSize(bytes) {
-  if (bytes === 0) return '0 B';
+  if (bytes === null || bytes === undefined || bytes === '') return '—';
+  var n = Number(bytes);
+  if (!isFinite(n) || n < 0) return '—';
+  if (n === 0) return '0 B';
   var units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  var i = Math.floor(Math.log(bytes) / Math.log(1024));
+  var i = Math.floor(Math.log(n) / Math.log(1024));
   if (i >= units.length) i = units.length - 1;
-  return (bytes / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0) + ' ' + units[i];
+  return (n / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0) + ' ' + units[i];
 }
 
 function domEl(tag, attrs, children) {
@@ -172,7 +175,7 @@ function confirmDelete(msg, url, opts) {
     API.del(url).then(function(d) {
       if (reportResult(d, opts.okMsg || '', opts.failMsg || '', opts.okType || 'info') && opts.onOk) opts.onOk();
     });
-  }, null, opts.name, opts.confirm);
+  }, null, opts.confirm);
 }
 
 /* 扫描 / 导入表单共享状态：home 与 files 页共用 scanImport partial，成功后调用 afterChange 刷新各自数据源。 */
@@ -332,11 +335,27 @@ function createSeq() {
   };
 }
 
+function sessionStore() {
+  try { return typeof window !== 'undefined' ? window.sessionStorage : sessionStorage; } catch (e) { return null; }
+}
+
+function readSession(key, fallback) {
+  return readStored(sessionStore(), key, fallback);
+}
+
+function writeSession(key, value) {
+  writeStored(sessionStore(), key, value);
+}
+
+function removeSession(key) {
+  removeStored(sessionStore(), key);
+}
+
 /* 排序持久化键 schema 的读取侧单源，键拼接式与 core sortControls 组件共用。 */
 function readSortState(prefix, defaults) {
   return {
-    field: sessionStorage.getItem(prefix + '_sort_field') || defaults.field,
-    order: sessionStorage.getItem(prefix + '_sort_order') || defaults.order
+    field: readSession(prefix + '_sort_field', '') || defaults.field,
+    order: readSession(prefix + '_sort_order', '') || defaults.order
   };
 }
 

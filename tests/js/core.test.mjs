@@ -184,6 +184,14 @@ test('configGroup matches the #hash against the element id, not the storage id',
   assert.equal(mounted.data.collapsed, false);
 });
 
+test('config page expands the card targeted by its prefixed hash anchor', async () => {
+  const config = await mountConfigFixture({
+    url: 'http://localhost/#config-card-demo',
+    storage: { tagfile_config_collapsed: '{"demo":true}' },
+  });
+  assert.equal(configGroupData(config, '#config-card-demo').collapsed, false);
+});
+
 test('configGroup.expand opens the group and persists the choice', async () => {
   const home = await mountHomeAt({
     storage: { tagfile_home_scan_collapsed: '{"home-scan":true}' },
@@ -206,10 +214,15 @@ function fakeES() {
     constructor(url) {
       this.url = url;
       this.listeners = {};
+      this.onerror = null;
       this.closed = 0;
       instances.push(this);
     }
-    addEventListener(name, fn) { this.listeners[name] = fn; }
+    addEventListener(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn); }
+    emit(name, evt) {
+      (this.listeners[name] || []).forEach((fn) => fn(evt));
+      if (name === 'error' && typeof this.onerror === 'function') this.onerror(evt);
+    }
     close() { this.closed++; }
   }
   return { ES, instances };
@@ -236,7 +249,7 @@ test('uses EventSource and ignores interval when available', () => {
   const unsub = s.subscribeEvents('/api/ai/events', { onEvent: () => { events++; }, onFallback: () => { throw new Error('must not poll'); }, interval: 5000 });
   assert.equal(instances.length, 1);
   assert.equal(instances[0].url, '/api/ai/events');
-  instances[0].listeners.change({});
+  instances[0].emit('change', {});
   assert.equal(events, 1);
   unsub();
   assert.equal(instances[0].closed, 1);
@@ -248,6 +261,23 @@ test('falls back to polling without EventSource', () => {
   const s = loadCore(['events.js'], { window: {}, setInterval: t.setInterval, clearInterval: t.clearInterval });
   let polls = 0;
   const unsub = s.subscribeEvents('/api/ai/events', { onEvent: () => {}, onFallback: () => { polls++; }, interval: 3000 });
+  assert.equal(t.state.registered.length, 1);
+  assert.equal(t.state.registered[0].ms, 3000);
+  t.state.registered[0].fn();
+  assert.equal(polls, 1);
+  unsub();
+  assert.deepEqual(t.state.cleared, [t.state.registered[0].id]);
+});
+
+test('EventSource errors close the stream and fall back to polling', () => {
+  const { ES, instances } = fakeES();
+  const t = timerStubs();
+  const s = loadCore(['events.js'], { window: { EventSource: ES }, setInterval: t.setInterval, clearInterval: t.clearInterval });
+  let polls = 0;
+  const unsub = s.subscribeEvents('/api/ai/events', { onEvent: () => {}, onFallback: () => { polls++; }, interval: 3000 });
+  assert.equal(t.state.registered.length, 0);
+  instances[0].emit('error', {});
+  assert.equal(instances[0].closed, 1);
   assert.equal(t.state.registered.length, 1);
   assert.equal(t.state.registered[0].ms, 3000);
   t.state.registered[0].fn();
@@ -272,7 +302,7 @@ test('event object is passed through to onEvent', () => {
   let got = null;
   s.subscribeEvents('/x', { onEvent: (e) => { got = e; }, onFallback: () => {}, interval: 1000 });
   const evt = { data: 'change' };
-  instances[0].listeners.change(evt);
+  instances[0].emit('change', evt);
   assert.equal(got, evt);
 });
 
@@ -282,10 +312,10 @@ test('opts.event overrides the listened event name; default stays change', () =>
   const s = loadCore(['events.js'], { window: { EventSource: ES }, setInterval: t.setInterval, clearInterval: t.clearInterval });
   let custom = 0;
   s.subscribeEvents('/x', { event: 'progress', onEvent: () => { custom++; }, onFallback: () => {}, interval: 1000 });
-  assert.ok(instances[0].listeners.progress);
-  assert.equal(instances[0].listeners.change, undefined);
-  instances[0].listeners.progress({});
+  instances[0].emit('progress', {});
   assert.equal(custom, 1);
+  instances[0].emit('change', {});
+  assert.equal(custom, 1, 'default change listener is not registered when event is overridden');
 });
 
 test('subscribers on the same url share one EventSource until the last leaves', () => {
@@ -297,7 +327,7 @@ test('subscribers on the same url share one EventSource until the last leaves', 
   const unsubB = s.subscribeEvents('/api/ai/events', { onEvent: () => { b++; }, onFallback: () => {}, interval: 5000 });
 
   assert.equal(instances.length, 1, 'one page must not hold two SSE connections to the same stream');
-  instances[0].listeners.change({});
+  instances[0].emit('change', {});
   assert.equal(a, 1);
   assert.equal(b, 1);
 
@@ -373,6 +403,36 @@ test('ai badges render only server-declared file statuses', async () => {
 
   assert.equal(s.aiBadgeText('rejected'), '', 'rejected 不在服务端文件级枚举内，不得出徽章');
   assert.equal(s.aiBadgeText('queued'), '', 'queued 是任务态，不是文件态');
+});
+
+test('ensureAiSchema retries after a failed fetch instead of caching the failure', async () => {
+  let calls = 0;
+  const s = loadCore(['utils.js', 'ai.js'], {
+    API: {
+      get: async () => {
+        calls++;
+        return calls === 1 ? { ok: false, msg: 'offline' } : { ok: true, ai_statuses: ['pending'] };
+      },
+    },
+  });
+  assert.equal(await s.ensureAiSchema(), null);
+  const second = await s.ensureAiSchema();
+  assert.equal(second.ok, true);
+  assert.equal(calls, 2);
+  assert.notEqual(s.aiBadgeText('pending'), '');
+});
+
+test('formatSize handles empty, negative and non-numeric sizes', () => {
+  const s = loadCore(['utils.js']);
+  assert.equal(s.formatSize(0), '0 B');
+  assert.equal(s.formatSize(1536), '1.5 KB');
+  const invalid = s.formatSize(null);
+  assert.equal(typeof invalid, 'string');
+  assert.ok(invalid.length > 0);
+  assert.notEqual(invalid, s.formatSize(0), 'invalid size must not look like zero bytes');
+  for (const bad of [undefined, '', -1, NaN, Infinity, 'nope']) {
+    assert.equal(s.formatSize(bad), invalid, `fallback for ${String(bad)}`);
+  }
 });
 
 test('sectionNav returns the first entry to the page top', async () => {

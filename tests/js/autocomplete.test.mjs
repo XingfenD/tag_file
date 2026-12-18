@@ -206,6 +206,20 @@ test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', async ()
   assert.equal(data.dir, 'a');
 });
 
+test('document Escape closes the review dir suggestions', async () => {
+  const { root, data, doc, settle } = await mountReviewPage({ dirs: ['a', 'ab'] });
+  const input = root.querySelector('#ai-enqueue-dir');
+  const list = root.querySelector('#ai-enqueue-dir-list');
+  fire(input, 'focus');
+  await settle();
+  assert.equal(data.dirOpen, true);
+
+  keydown(doc.body, 'Escape');
+  await settle();
+  assert.equal(data.dirOpen, false);
+  assert.equal(list.classList.contains('active'), false);
+});
+
 test('document Escape closes active dropdowns via dropdown-close events before modals', async () => {
   const { root, data, doc, sandbox, settle } = await mountTagPage({ tree: [tag(1, 'tag0')] });
   const { input, dropdown } = field(root);

@@ -161,3 +161,119 @@ for (const [cfg, expected] of [
     assert.equal(dir.querySelectorAll('[data-file-path="sub/a.jpg"]').length, expected.length);
   });
 }
+
+test('lazy unindexed rows obey the active filter and a failed expansion can retry', async () => {
+  let fail = true;
+  let filter = 'indexed';
+  let expandCalls = 0;
+  const { root, data, settle } = await mountFileTree({
+    cfg: { filter: () => filter },
+    apiGet: async (url) => {
+      if (url === '/api/files') {
+        return {
+          ok: true,
+          tree: [{
+            name: 'sub', path: 'sub', is_dir: true,
+            children: [{ id: 1, name: 'x.jpg', path: 'sub/x.jpg', indexed: true }],
+          }],
+        };
+      }
+      expandCalls++;
+      return fail ? { ok: false, msg: 'boom' } : { ok: true, unindexed: [{ name: 'a.jpg', path: 'sub/a.jpg' }] };
+    },
+  });
+  const dir = root.querySelector('[data-tree-path="sub"]');
+
+  dir.open = true;
+  await settle();
+  assert.equal(expandCalls, 1);
+
+  dir.open = false;
+  await settle();
+  fail = false;
+  dir.open = true;
+  await settle();
+  assert.equal(expandCalls, 2);
+  assert.equal(root.querySelector('[data-tree-path="sub"]').querySelectorAll('[data-file-path="sub/a.jpg"]').length, 0,
+    'unindexed lazy rows stay hidden under the indexed filter');
+
+  filter = 'all';
+  data.renderTree();
+  await settle();
+  assert.equal(root.querySelectorAll('[data-file-path="sub/a.jpg"]').length, 1,
+    'switching to the all filter reveals the cached lazy row');
+});
+
+test('lazy directory expansion dedupes in-flight requests and caches empty results', async () => {
+  const gate = Promise.withResolvers();
+  const calls = [];
+  const { root, settle } = await mountFileTree({
+    apiGet: async (url) => {
+      if (url === '/api/files') {
+        return {
+          ok: true,
+          tree: [
+            { name: 'sub', path: 'sub', is_dir: true },
+            { name: 'empty', path: 'empty', is_dir: true },
+          ],
+        };
+      }
+      calls.push(url);
+      if (url.includes('dir=sub')) {
+        await gate.promise;
+        return { ok: true, unindexed: [{ name: 'a.jpg', path: 'sub/a.jpg' }] };
+      }
+      return { ok: true, unindexed: [] };
+    },
+  });
+  const sub = root.querySelector('[data-tree-path="sub"]');
+  sub.open = true;
+  await settle();
+  sub.open = false;
+  await settle();
+  sub.open = true;
+  await settle();
+  assert.equal(calls.filter((u) => u.includes('dir=sub')).length, 1);
+  gate.resolve();
+  await settle();
+  assert.equal(sub.querySelectorAll('[data-file-path="sub/a.jpg"]').length, 1,
+    'concurrent open toggles must not duplicate cached rows');
+
+  const empty = root.querySelector('[data-tree-path="empty"]');
+  empty.open = true;
+  await settle();
+  assert.equal(calls.filter((u) => u.includes('dir=empty')).length, 1);
+  empty.open = false;
+  await settle();
+  empty.open = true;
+  await settle();
+  assert.equal(calls.filter((u) => u.includes('dir=empty')).length, 1,
+    'an empty successful expansion is cached');
+});
+
+test('cached lazy rows restore after collapse, redraw, and reopen', async () => {
+  let expandCalls = 0;
+  const { root, data, settle } = await mountFileTree({
+    apiGet: async (url) => {
+      if (url === '/api/files') return { ok: true, tree: [{ name: 'sub', path: 'sub', is_dir: true }] };
+      expandCalls++;
+      return { ok: true, unindexed: [{ name: 'a.jpg', path: 'sub/a.jpg' }] };
+    },
+  });
+  let dir = root.querySelector('[data-tree-path="sub"]');
+  dir.open = true;
+  await settle();
+  assert.equal(expandCalls, 1);
+  assert.equal(dir.querySelectorAll('[data-file-path="sub/a.jpg"]').length, 1);
+
+  dir.open = false;
+  await settle();
+  data.renderTree();
+  await settle();
+  dir = root.querySelector('[data-tree-path="sub"]');
+  assert.ok(dir);
+  dir.open = true;
+  await settle();
+  assert.equal(expandCalls, 1, 'reopening a cached directory must not refetch');
+  assert.equal(dir.querySelectorAll('[data-file-path="sub/a.jpg"]').length, 1);
+});

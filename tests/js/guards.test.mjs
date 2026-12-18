@@ -422,7 +422,7 @@ test('dialogFocus focuses targets, restores stacked focus, and drops stale open 
   await settle();
   assert.equal(doc.activeElement, trigger);
 
-  confirm.show('x', null, null, '', { variant: 'primary' });
+  confirm.show('x', null, null, { variant: 'primary' });
   await settle();
   assert.equal(doc.activeElement, doc.getElementById('confirm-ok'));
   confirm.cancel();
@@ -440,6 +440,57 @@ test('dialogFocus focuses targets, restores stacked focus, and drops stale open 
   palette.close();
   await settle();
   assert.equal(doc.activeElement, trigger);
+});
+
+test('confirm segments highlight the marked entity at its actual position', async () => {
+  const { sandbox, settle } = await mountDialogs();
+  await settle();
+  const confirm = sandbox.Alpine.store('confirm');
+  const msg = 'aa «a» bb';
+  confirm.show(msg);
+  const segments = JSON.parse(JSON.stringify(confirm.segments));
+  const index = segments.findIndex((s) => s.em);
+  assert.ok(index >= 0);
+  assert.equal(segments.slice(0, index).map((s) => s.text).join(''), 'aa ');
+  assert.equal(segments[index].text, 'a');
+  assert.equal(segments.map((s) => s.text).join(''), 'aa a bb');
+  confirm.cancel();
+});
+
+test('global shortcuts keep stacked overlays layered and block palette over modals', async () => {
+  const { doc, sandbox, settle } = await mountDialogs();
+  await settle();
+  const palette = sandbox.Alpine.store('palette');
+  const confirm = sandbox.Alpine.store('confirm');
+  const modal = sandbox.Alpine.store('modal');
+
+  keydown(doc.body, 'k', { metaKey: true });
+  await settle();
+  assert.equal(palette.open, true);
+
+  confirm.show('x');
+  await settle();
+  keydown(doc.body, 'Escape');
+  await settle();
+  assert.equal(palette.open, false);
+  assert.equal(confirm.active, true, 'first Escape closes only the top palette');
+  keydown(doc.body, 'Escape');
+  await settle();
+  assert.equal(confirm.active, false);
+
+  modal.show({ title: 'm', fields: [] });
+  await settle();
+  keydown(doc.body, 'k', { metaKey: true });
+  await settle();
+  assert.equal(palette.open, false, 'palette must not open over a modal');
+  modal.close();
+
+  confirm.show('x');
+  await settle();
+  keydown(doc.body, 'k', { metaKey: true });
+  await settle();
+  assert.equal(palette.open, false, 'palette must not open over a confirm dialog');
+  confirm.cancel();
 });
 
 test('inline edit ignores enter/save while a save is pending and applies the result once', async () => {

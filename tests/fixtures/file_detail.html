@@ -249,7 +249,7 @@
  随机打标</strong>
                             
 <div class="select-menu" x-data="selectMenu"
-     data-options="recScopeOptions" data-model="recScope" data-change="nextFile"
+     data-options="recScopeOptions" data-model="recScope" data-change="nextFile" data-disabled="pipelineBusy"
      @click.outside="close()">
     <button type="button" x-ref="trigger" class="select-menu-trigger"
             

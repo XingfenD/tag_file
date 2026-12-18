@@ -35,10 +35,17 @@ var subscribeEvents = (function() {
       hub = { listeners: [] };
       hubs[key] = hub;
       if (window.EventSource) {
-        hub.es = new window.EventSource(url);
-        hub.es.addEventListener(eventName, function(e) {
+        var es = new window.EventSource(url);
+        hub.es = es;
+        es.addEventListener(eventName, function(e) {
           hub.listeners.slice().forEach(function(l) { l.opts.onEvent(e); });
         });
+        es.onerror = function() {
+          if (hub.es !== es) return;
+          es.close();
+          hub.es = null;
+          reconcileFallbackTimer(hub);
+        };
       }
     }
 

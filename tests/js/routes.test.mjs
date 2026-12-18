@@ -4,7 +4,7 @@ import { mountPage } from './helpers.mjs';
 
 function bootNav() {
   return mountPage(['core/nav.js'], {
-    core: ['routes.js'],
+    core: ['utils.js', 'components.js', 'routes.js'],
     xData: 'sidebarNav()',
     build: (doc) => doc.createElement('nav'),
     stubs: {
@@ -52,4 +52,26 @@ test('palette store sources items from routes and filters by label or hint', asy
 
   palette.query = '';
   assert.equal(palette.filtered.length, items.length);
+});
+
+test('palette Tab does not select and the first ArrowDown highlights the first entry', async () => {
+  const { sandbox } = await bootNav();
+  const palette = sandbox.Alpine.store('palette');
+  palette.show();
+  let prevented = false;
+  palette.onKeydown({
+    key: 'Tab',
+    preventDefault() { prevented = true; },
+    stopPropagation() {},
+  });
+  assert.equal(prevented, false, 'Tab stays with the browser focus order');
+  assert.equal(palette.open, true);
+
+  palette.onKeydown({
+    key: 'ArrowDown',
+    preventDefault() { prevented = true; },
+    stopPropagation() {},
+  });
+  assert.equal(prevented, true);
+  assert.equal(palette.highlight, 0, 'first ArrowDown lands on the first filtered entry');
 });

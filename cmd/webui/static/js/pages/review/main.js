@@ -68,7 +68,6 @@ document.addEventListener('alpine:init', function() {
       /* 建议表过滤：全部 / 仅复用已有标签 / 仅新词。 */
       sugFilter: 'all',
       lastToggledId: 0,
-      /* 审批成功后先让命中行播 150ms 滑出（--dur-2），再 refresh 重建列表。 */
       exiting: [],
 
       /* ── Lifecycle ── */
@@ -258,8 +257,8 @@ document.addEventListener('alpine:init', function() {
       deleteTask: function(t) {
         var self = this;
         var name = '任务 #' + t.task_id;
-        confirmDelete('确定删除' + name + '？未审核的建议会一并删除。', '/api/ai/tasks/' + t.task_id, {
-          name: name, okMsg: '任务已删除', failMsg: '删除失败',
+        confirmDelete('确定删除 «' + name + '»？未审核的建议会一并删除。', '/api/ai/tasks/' + t.task_id, {
+          okMsg: '任务已删除', failMsg: '删除失败',
           onOk: function() { self.refresh(); }
         });
       },
@@ -348,8 +347,7 @@ document.addEventListener('alpine:init', function() {
           if (opts.clearSelection) self.selected = [];
           self.exiting = self.exiting.concat(ids);
           await new Promise(function(r) { setTimeout(r, 150); });
-          self.exiting = [];
-          self.refresh();
+          try { await self.refresh(); } finally { self.exiting = []; }
         });
       },
 

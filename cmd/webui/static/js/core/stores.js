@@ -62,6 +62,18 @@ function modalFocusTrap(e) {
 }
 
 document.addEventListener('alpine:init', function() {
+  function highlightSegments(msg) {
+    msg = msg == null ? '' : String(msg);
+    var out = [], re = /«([^»]+)»/g, last = 0, m;
+    while ((m = re.exec(msg)) !== null) {
+      if (m.index > last) out.push({ text: msg.slice(last, m.index), em: false });
+      out.push({ text: m[1], em: true });
+      last = re.lastIndex;
+    }
+    if (last < msg.length) out.push({ text: msg.slice(last), em: false });
+    return out.length ? out : [{ text: msg, em: false }];
+  }
+
   Alpine.store('toast', {
     items: [],
     nextId: 1,
@@ -125,25 +137,14 @@ document.addEventListener('alpine:init', function() {
     },
     iconName: function(type) { return TOAST_ICON_NAMES[type] || TOAST_ICON_NAMES.info; },
     segments: function(msg) {
-      msg = msg == null ? '' : String(msg);
-      var out = [], re = /«([^»]+)»/g, last = 0, m;
-      while ((m = re.exec(msg)) !== null) {
-        if (m.index > last) out.push({ text: msg.slice(last, m.index), em: false });
-        out.push({ text: m[1], em: true });
-        last = re.lastIndex;
-      }
-      if (last < msg.length) out.push({ text: msg.slice(last), em: false });
-      return out.length ? out : [{ text: msg, em: false }];
+      return highlightSegments(msg);
     }
   });
 
-  /* ── Confirm Modal ──
-     name 是被操作实体的名字：模态按 segments 把它渲染成 .entity-chip
-     芯片（与 .tag 同一套 accent 配色）。 */
+  /* «» 标记确认消息中需要高亮的实体名。 */
   Alpine.store('confirm', {
     active: false,
     msg: '',
-    name: '',
     title: '确认操作',
     confirmText: '确认',
     /* danger 是默认：删除类操作不该因为调用方忘了传参而变成安全色；
@@ -151,10 +152,9 @@ document.addEventListener('alpine:init', function() {
     variant: 'danger',
     onOk: null,
     onCancel: null,
-    show: function(msg, onOk, onCancel, name, opts) {
+    show: function(msg, onOk, onCancel, opts) {
       opts = opts || {};
       this.msg = msg;
-      this.name = name || '';
       this.title = opts.title || '确认操作';
       this.confirmText = opts.confirmText || '确认';
       this.variant = opts.variant === 'primary' ? 'primary' : 'danger';
@@ -163,13 +163,7 @@ document.addEventListener('alpine:init', function() {
       this.active = true;
     },
     get segments() {
-      var i = this.name ? this.msg.indexOf(this.name) : -1;
-      if (i < 0) return [{ text: this.msg, em: false }];
-      var out = [];
-      if (i > 0) out.push({ text: this.msg.slice(0, i), em: false });
-      out.push({ text: this.name, em: true });
-      if (i + this.name.length < this.msg.length) out.push({ text: this.msg.slice(i + this.name.length), em: false });
-      return out;
+      return highlightSegments(this.msg);
     },
     ok: function() {
       this.active = false;
@@ -286,7 +280,7 @@ document.addEventListener('alpine:init', function() {
 
 /* ── Global Store Shortcuts ── */
 window.showToast = function(msg, type) { Alpine.store('toast').show(msg, type); };
-window.showConfirm = function(msg, onOk, onCancel, name, opts) { Alpine.store('confirm').show(msg, onOk, onCancel, name, opts); };
+window.showConfirm = function(msg, onOk, onCancel, opts) { Alpine.store('confirm').show(msg, onOk, onCancel, opts); };
 window.Modal = {
   show: function(opts) { Alpine.store('modal').show(opts); }
 };
@@ -314,8 +308,17 @@ document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape' && closeActiveDropdowns()) return;
   if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
     e.preventDefault();
+    var currentModal = Alpine.store('modal');
+    var currentConfirm = Alpine.store('confirm');
+    if ((currentModal && currentModal.active) || (currentConfirm && currentConfirm.active)) return;
     var palette = Alpine.store('palette');
     if (palette) palette.show();
+    return;
+  }
+  var paletteStore = Alpine.store('palette');
+  if (e.key === 'Escape' && paletteStore && paletteStore.open) {
+    paletteStore.close();
+    return;
   }
   var modal = Alpine.store('modal');
   if (modal && modal.active) {
@@ -337,8 +340,6 @@ document.addEventListener('keydown', function(e) {
     }
   }
   if (e.key === 'Escape') {
-    var palette = Alpine.store('palette');
-    if (palette && palette.open) palette.close();
     var confirm = Alpine.store('confirm');
     if (confirm && confirm.active) confirm.cancel();
   }
