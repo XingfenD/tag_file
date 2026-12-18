@@ -7,11 +7,10 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/serr"
+	"github.com/XingfenD/tag_file/internal/service/validate"
 	"gorm.io/gorm"
 )
 
-// WithTx returns the same service bound to tx, so a caller that already owns a
-// transaction reuses this service's invariants inside it.
 func (s *Service) WithTx(tx *gorm.DB) *Service {
 	clone := *s
 	clone.fileRepo = s.fileRepo.WithTx(tx)
@@ -48,9 +47,7 @@ func (s *Service) tagFile(filePath string, tagID uint, tagValue string) error {
 	return s.tagResolved(file, group, tag, tagValue)
 }
 
-// ensureDefaultGroup returns the file's default group, creating it when the
-// row predates the group table. It runs inside the caller's transaction so a
-// failure cannot leave a file without the group every tag write targets.
+// Must run inside the caller's transaction so a failed write cannot leave a groupless file.
 func (s *Service) ensureDefaultGroup(fileID uint) (*model.TagGroup, error) {
 	group, err := s.tagGroupRepo.FindDefaultGroup(fileID)
 	if err != nil {
@@ -66,10 +63,11 @@ func (s *Service) ensureDefaultGroup(fileID uint) (*model.TagGroup, error) {
 	return group, nil
 }
 
-// EnsureTagInDefaultGroup files one (tag, value) onto the file's default group,
-// creating it when missing; a repeat association returns added=false without
-// touching File.TagCnt.
 func (s *Service) EnsureTagInDefaultGroup(fileID, tagID uint, tagValue string) (bool, error) {
+	tagValue, err := validate.Value(tagValue, "标签值", false)
+	if err != nil {
+		return false, err
+	}
 	group, err := s.ensureDefaultGroup(fileID)
 	if err != nil {
 		return false, err
@@ -119,5 +117,9 @@ func (s *Service) untagFile(filePath string, tagID uint, tagValue string) error 
 }
 
 func (s *Service) UpdateTagValue(ftID uint, val string) error {
+	val, err := validate.Value(val, "标签值", false)
+	if err != nil {
+		return err
+	}
 	return s.tagGroupRepo.UpdateTagValue(ftID, val)
 }

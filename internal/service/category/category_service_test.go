@@ -2,9 +2,11 @@ package category_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
@@ -79,5 +81,28 @@ func TestUpdateCategory_ClearsDescription(t *testing.T) {
 	}
 	if again.Description != "" {
 		t.Errorf("reloaded Description = %q, want empty", again.Description)
+	}
+}
+
+func TestCategoryService_ValidatesNames(t *testing.T) {
+	a := app.New(testdb.New(t))
+	for _, name := range []string{"", "   ", strings.Repeat("类", constant.NameMaxRunes+1)} {
+		if _, err := a.Category.AddCategory(name, ""); !errors.Is(err, serr.Invalid) {
+			t.Errorf("AddCategory(%q) = %v, want serr.Invalid", name, err)
+		}
+	}
+	maxName := strings.Repeat("类", constant.NameMaxRunes)
+	cat, err := a.Category.AddCategory(" "+maxName+" ", "")
+	if err != nil || cat.CategoryName != maxName {
+		t.Fatalf("AddCategory(max name) = (%+v, %v), want trimmed max name", cat, err)
+	}
+	if _, err := a.Category.UpdateCategory(cat.CategoryID, "   ", nil); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("UpdateCategory(blank) = %v, want serr.Invalid", err)
+	}
+	if _, err := a.Category.UpdateCategory(cat.CategoryID, maxName+"类", nil); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("UpdateCategory(overlong) = %v, want serr.Invalid", err)
+	}
+	if got, err := a.Category.FindByID(cat.CategoryID); err != nil || got.CategoryName != maxName {
+		t.Fatalf("rejected updates changed category to %q (%v)", got.CategoryName, err)
 	}
 }

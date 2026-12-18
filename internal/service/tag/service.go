@@ -8,6 +8,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	"github.com/XingfenD/tag_file/internal/service/serr"
+	"github.com/XingfenD/tag_file/internal/service/validate"
 	"gorm.io/gorm"
 )
 
@@ -19,18 +20,18 @@ func NewService(tagRepo *repoTag.Repository) *Service {
 	return &Service{tagRepo: tagRepo}
 }
 
-// WithTx returns the same service bound to tx, so a caller that already owns a
-// transaction runs this service's invariants inside it.
 func (s *Service) WithTx(tx *gorm.DB) *Service {
 	clone := *s
 	clone.tagRepo = s.tagRepo.WithTx(tx)
 	return &clone
 }
 
-// AddTag creates one tag under the given category; parentID 0 makes it a root.
-// A root's name is global and a nested tag's name is scoped to its parent, so a
-// parent is addressed by id — names repeat across parents.
+// Root tag names are globally unique; nested names are scoped to their parent.
 func (s *Service) AddTag(categoryID uint, tagName string, description string, parentID uint) (*model.Tag, error) {
+	tagName, err := validate.Name(tagName, "标签名", true)
+	if err != nil {
+		return nil, err
+	}
 	var parent *uint
 	if parentID != 0 {
 		found, err := s.tagRepo.ByID(parentID).Preload("Category").Exec()
@@ -64,9 +65,7 @@ func (s *Service) AddTag(categoryID uint, tagName string, description string, pa
 	return tag, nil
 }
 
-// ListTagsByCategoryID lists one category's tags; 0 means every category.
-// When categoryID > 0 the caller already holds the category, so the Category
-// relation is not preloaded; categoryID == 0 preloads it for cross-category lists.
+// A specific category is already loaded by the caller; categoryID 0 preloads it.
 func (s *Service) ListTagsByCategoryID(categoryID uint, offset, limit int) ([]model.Tag, int64, error) {
 	return s.listTags(categoryID, offset, limit, categoryID == 0)
 }
@@ -98,9 +97,15 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, 
 	}
 
 	nameChanged := false
-	if newName != "" && newName != tag.TagName {
-		tag.TagName = newName
-		nameChanged = true
+	if newName != "" {
+		normalized, err := validate.Name(newName, "标签名", true)
+		if err != nil {
+			return nil, err
+		}
+		if normalized != tag.TagName {
+			tag.TagName = normalized
+			nameChanged = true
+		}
 	}
 
 	parentChanged, newParent, err := s.resolveParentChange(tag, newParentID)
@@ -117,7 +122,7 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, 
 		descChanged = true
 	}
 
-	if newName != "" || parentChanged {
+	if nameChanged || parentChanged {
 		existing, err := s.tagRepo.Find().ByParentAndName(tag.ParentID, tag.TagName).All()
 		if err != nil {
 			log.Printf("[tag] UpdateTag: check dup: %v", err)
@@ -151,9 +156,7 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, 
 	return tag, nil
 }
 
-// resolveParentChange interprets the newParentID contract: nil means no parent
-// change requested, 0 moves the tag to root, and any other id must name a
-// same-category tag that is neither the tag itself nor one of its descendants.
+// resolveParentChange handles nil (keep), 0 (root), and same-category non-cycle ids.
 func (s *Service) resolveParentChange(tag *model.Tag, newParentID *uint) (bool, *uint, error) {
 	if newParentID == nil {
 		return false, nil, nil
@@ -191,8 +194,7 @@ func (s *Service) resolveParentChange(tag *model.Tag, newParentID *uint) (bool, 
 	return true, &parent.TagID, nil
 }
 
-// ListTagTree builds the forest of one category; 0 means every category. Every
-// node carries its Category because the tree views read it.
+// Tree nodes carry their Category because tree views read it.
 func (s *Service) ListTagTree(categoryID uint) ([]TagTreeNode, error) {
 	allTags, _, err := s.listTags(categoryID, 0, 0, true)
 	if err != nil {
@@ -231,9 +233,7 @@ func (s *Service) buildTreeNodeFromMap(tag model.Tag, childrenMap map[uint][]mod
 	return node
 }
 
-// ResolveNameWithDescendants returns the ids of every tag named name plus its
-// descendants. An unknown name returns nil without error so search can map it
-// to a constant clause.
+// Unknown names return nil so search can map them to a constant false clause.
 func (s *Service) ResolveNameWithDescendants(name string) ([]uint, error) {
 	tags, err := s.tagRepo.FindByNames([]string{name})
 	if err != nil {
@@ -266,7 +266,6 @@ func (s *Service) RemoveTagByID(id uint) error {
 	return nil
 }
 
-// FindByID answers serr.NotFound（带 id 的中文文案）当标签不存在。
 func (s *Service) FindByID(id uint) (*model.Tag, error) {
 	tag, err := s.tagRepo.ByID(id).Exec()
 	if err != nil {
@@ -278,9 +277,6 @@ func (s *Service) FindByID(id uint) (*model.Tag, error) {
 	return tag, nil
 }
 
-// SearchTagsByCategoryID searches tag names inside one category; 0 means every
-// category, so a caller that validated a category filter never silently gets
-// cross-category hits.
 func (s *Service) SearchTagsByCategoryID(categoryID uint, keyword string, offset, limit int) ([]model.Tag, int64, error) {
 	if keyword == "" {
 		return nil, 0, serr.Invalidf("搜索关键词不能为空")
@@ -290,6 +286,10 @@ func (s *Service) SearchTagsByCategoryID(categoryID uint, keyword string, offset
 
 func (s *Service) AddTagValueByID(tagID uint, value string) (*model.TagValue, error) {
 	if _, err := s.FindByID(tagID); err != nil {
+		return nil, err
+	}
+	value, err := validate.Value(value, "标签值", true)
+	if err != nil {
 		return nil, err
 	}
 	existing, err := s.tagRepo.FindValueByName(tagID, value)
@@ -331,8 +331,7 @@ func (s *Service) ListTagValuesByID(tagID uint) ([]model.TagValue, error) {
 	return s.tagRepo.ListValues(tagID)
 }
 
-// ListTagValuesBatch returns preset values keyed by tag id. Presets belong to a
-// TagID, and nested tag names repeat across parents, so no name key is possible.
+// Keyed by tag id because nested tag names repeat across parents.
 func (s *Service) ListTagValuesBatch(tagIDs []uint) (map[uint][]model.TagValue, error) {
 	if len(tagIDs) == 0 {
 		return nil, nil

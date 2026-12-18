@@ -6,6 +6,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Fixed / 修复
 
+- Unify tag, category and group name plus tag value validation on the shared constant rune budgets, rejecting blank or overlong manual writes and reusing the same column limits as AI parsing.
+- 统一标签、分类、标签组名称与标签值校验，按模型 rune 预算拒绝空白或超长手动写入，并与 AI 解析共用同一列宽常量。
+
 - Offset the `DHash` fast paths by the image's `Min` so non-zero-origin `SubImage`s hash the requested pixels instead of reading out of bounds.
 - `DHash` 快路径按图像 `Min` 抵消坐标，非零起点 `SubImage` 不再越界或读错像素。
 
