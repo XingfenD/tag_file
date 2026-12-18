@@ -1,33 +1,6 @@
 /* TagFile — 标签管理页：状态、CRUD、树/平铺视图与拖拽。 */
 
 document.addEventListener('alpine:init', function() {
-  function findTreeEntry(list, tagID, parent) {
-    for (var i = 0; i < (list || []).length; i++) {
-      var node = list[i];
-      if (Number(node.tag.id) === Number(tagID)) {
-        return { list: list, index: i, node: node, parent: parent || null };
-      }
-      if (node.children && node.children.length) {
-        var hit = findTreeEntry(node.children, tagID, node);
-        if (hit) return hit;
-      }
-    }
-    return null;
-  }
-
-  function setTreePaths(node, path) {
-    node.tag.path = path;
-    (node.children || []).forEach(function(child) {
-      setTreePaths(child, path + ' / ' + child.tag.name);
-    });
-  }
-
-  function compareTreePath(a, b) {
-    var pa = String(a.tag.path || a.tag.name || '');
-    var pb = String(b.tag.path || b.tag.name || '');
-    return pa < pb ? -1 : (pa > pb ? 1 : 0);
-  }
-
   function createToggleEl(tagID) {
     return domEl('span', {
       className: 'tree-toggle',
@@ -52,6 +25,7 @@ document.addEventListener('alpine:init', function() {
 
     return {
       view: 'tree',
+      depthLimit: 20,
       category: '',
       query: '',
       queryInput: '',
@@ -124,21 +98,8 @@ document.addEventListener('alpine:init', function() {
       },
 
       _flattenTree: function() {
-        var result = [];
         var self = this;
-        (function walk(items) {
-          (items || []).forEach(function(item) {
-            result.push({
-              name: item.tag.name,
-              path: item.tag.path,
-              cat: self.catName(item.tag.cid),
-              cid: item.tag.cid,
-              id: item.tag.id
-            });
-            if (item.children && item.children.length > 0) walk(item.children);
-          });
-        })(this.tree);
-        return result;
+        return TagTreeModel.flatten(this.tree, function(cid) { return self.catName(cid); });
       },
 
       parentTagChoices: function() {
@@ -162,17 +123,9 @@ document.addEventListener('alpine:init', function() {
 
       updateSideCounts: function(tree) {
         countsSeq.bump();
-        var counts = {};
-        var total = 0;
-        (function walk(items) {
-          (items || []).forEach(function(item) {
-            counts[item.tag.cid] = (counts[item.tag.cid] || 0) + 1;
-            total++;
-            if (item.children) walk(item.children);
-          });
-        })(tree);
-        this.sideCounts = counts;
-        this.sideTotal = total;
+        var summary = TagTreeModel.counts(tree);
+        this.sideCounts = summary.counts;
+        this.sideTotal = summary.total;
       },
 
       /* 过滤视图下的变更也要回写侧栏：单独取一次未过滤的树。 */
@@ -283,8 +236,7 @@ document.addEventListener('alpine:init', function() {
       tagByID: function(tagID) {
         var entry = entries.get(Number(tagID));
         if (entry) return entry.tag;
-        var hit = findTreeEntry(this.tree, tagID, null);
-        return hit ? hit.node.tag : null;
+        return TagTreeModel.byID(this.tree, tagID);
       },
 
       syncCollapsedDom: function() {
@@ -375,7 +327,10 @@ document.addEventListener('alpine:init', function() {
               if (s.category) params += '&category_id=' + s.category;
               if (s.query) params += '&q=' + encodeURIComponent(s.query);
               if (s.view === 'flat') params += '&page=' + s.page;
-              return API.get('/api/tags?' + params);
+              return API.get('/api/tags?' + params).then(function(data) {
+                if (data && data.depth_limit) s.depthLimit = Number(data.depth_limit) || s.depthLimit;
+                return data;
+              });
             },
             itemsKey: tree ? 'tree' : 'flatItems',
             dataKey: tree ? 'tree' : 'items',
@@ -415,17 +370,7 @@ document.addEventListener('alpine:init', function() {
       /* ── Tag values (batch) ── */
       loadValues: async function() {
         var seq = valuesSeq.next();
-        var ids = [];
-        var seen = {};
-        (function walk(items) {
-          items.forEach(function(item) {
-            if (!seen[item.tag.id]) { seen[item.tag.id] = true; ids.push(item.tag.id); }
-            if (item.children) walk(item.children);
-          });
-        })(this.tree);
-        this.flatItems.forEach(function(item) {
-          if (!seen[item.id]) { seen[item.id] = true; ids.push(item.id); }
-        });
+        var ids = TagTreeModel.collectIDs(this.tree, this.flatItems);
         if (ids.length === 0) { this.valuesMap = {}; return; }
         var data = await API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')));
         if (!valuesSeq.isCurrent(seq)) return;
@@ -599,16 +544,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       collapseAll: function() {
-        var ids = {};
-        (function walk(items) {
-          items.forEach(function(item) {
-            if (item.children && item.children.length > 0) {
-              ids[item.tag.id] = true;
-              walk(item.children);
-            }
-          });
-        })(this.tree);
-        this.collapsed = ids;
+        this.collapsed = TagTreeModel.collapseIDs(this.tree);
       },
 
       expandAll: function() {
@@ -691,7 +627,7 @@ document.addEventListener('alpine:init', function() {
           if (!meta || !meta.destroyed) showToast('已取消移动', 'info');
           return;
         }
-        var source = findTreeEntry(this.tree, srcTag.id, null);
+        var source = TagTreeModel.findEntry(this.tree, srcTag.id, null);
         if (!source || Number(source.parent ? source.parent.tag.id : 0) === Number(parentID)) return;
         this.doDragMove(srcTag.id, parentName, parentID);
       },
@@ -712,35 +648,9 @@ document.addEventListener('alpine:init', function() {
 
       applyLocalMove: function(tagID, parentName, parentID) {
         if (parentName == null) return false;
-        var tree = this.tree;
-        var entry = findTreeEntry(tree, tagID, null);
-        if (!entry) return false;
-        var targetParent = null;
-        var targetList = tree;
-        if (parentName !== '') {
-          if (!parentID) return false;
-          var target = findTreeEntry(tree, parentID, null);
-          if (!target) return false;
-          if (target.node === entry.node) return false;
-          if (findTreeEntry(entry.node.children || [], target.node.tag.id, null)) return false;
-          targetParent = target.node;
-        }
-        if (entry.parent === targetParent) return true;
-        if (targetParent) {
-          if (!targetParent.children) targetParent.children = [];
-          targetList = targetParent.children;
-        }
-        entry.list.splice(entry.index, 1);
-        if (entry.parent && entry.list.length === 0) {
-          delete entry.parent.children;
-        }
-        var parentPath = targetParent ? String(targetParent.tag.path || targetParent.tag.name) : '';
-        setTreePaths(entry.node, parentPath ? parentPath + ' / ' + entry.node.tag.name : entry.node.tag.name);
-        /* 编辑弹窗依赖节点的 parent_id 回填。 */
-        entry.node.tag.parent_id = targetParent ? Number(targetParent.tag.id) : 0;
-        targetList.push(entry.node);
-        targetList.sort(compareTreePath);
-        return true;
+        var pid = parentName === '' ? 0 : (Number(parentID) || 0);
+        if (parentName !== '' && !pid) return false;
+        return TagTreeModel.applyMove(this.tree, tagID, pid, this.depthLimit);
       },
 
       /* ── CRUD ── */

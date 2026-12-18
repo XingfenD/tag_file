@@ -52,13 +52,15 @@ function mountTagPage({ tree = [], categories = [{ id: 1, name: 'A' }], values =
     del: async () => ({ ok: true }),
     ...apiOverrides,
   };
-  return mountPage('pages/tag/main.js', {
+  return mountPage(TAG_SCRIPTS, {
     core,
     xData: 'tagPage()',
     build: buildTagPageTemplate,
     stubs: { API, createTargetDrag: () => ({ destroy() {} }), ...globals },
   }).then((m) => ({ ...m, requests }));
 }
+
+const TAG_SCRIPTS = ['pages/tag/tree-model.js', 'pages/tag/main.js'];
 
 const treeGets = (requests) => requests.filter((u) => u.startsWith('/api/tags?')).length;
 
@@ -189,7 +191,7 @@ test('flat tag rows show a dash for roots and the parent name for children', asy
     },
     loadAllTagsSafe: async () => flat.map((t) => ({ id: t.id, name: t.name, cid: t.cid, cat: t.category, path: t.path })),
   };
-  const { root, data, settle } = await mountPage('pages/tag/main.js', {
+  const { root, data, settle } = await mountPage(TAG_SCRIPTS, {
     core: ['utils.js', 'paged.js', 'components.js', 'stores.js'],
     fixture: 'tag', xData: 'tagPage()',
     stubs: { API, createTargetDrag: () => ({ destroy() {} }) },

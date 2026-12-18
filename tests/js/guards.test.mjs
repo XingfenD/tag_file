@@ -112,7 +112,7 @@ async function mountTagGuard({ tags = [], categories = [{ id: 1, name: 'c' }], p
     },
     onError: () => {},
   };
-  const mounted = await mountPage('pages/tag/main.js', {
+  const mounted = await mountPage(['pages/tag/tree-model.js', 'pages/tag/main.js'], {
     core: ['utils.js', 'paged.js', 'components.js'],
     fixture: 'tag',
     xData: 'tagPage()',

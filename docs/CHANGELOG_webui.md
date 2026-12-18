@@ -38,6 +38,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Extract the tag page's tree lookups, depth-capped paths, flattening, counts and local move into a standalone tree model, and apply the tree endpoint's depth limit to local moves.
+- 将标签页的树查找、深度截断路径、展平、计数与本地移动抽成独立树模型，本地移动沿用树接口下发的深度上限。
+
 - Publish search pagination defaults and the random-recommend exclude cap from API responses, and name cache lifetimes, SSE retry, and frontend polling/animation/unit thresholds.
 - 通过接口下发搜索分页默认值与随机推荐已看上限，并将缓存时长、SSE 重连及前端轮询/动画/单位阈值改为具名常量。
 
