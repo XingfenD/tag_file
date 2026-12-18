@@ -17,7 +17,7 @@ const dsnPragmas = "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
 // Open returns a database handle for dbPath and creates its directory when needed.
 // The caller owns the handle; this package keeps no process-level state.
 func Open(dbPath string) (*gorm.DB, error) {
-	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
 		return nil, err
 	}
 	return gorm.Open(sqlite.Open(dbPath+dsnPragmas), &gorm.Config{

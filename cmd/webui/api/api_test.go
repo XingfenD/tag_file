@@ -104,9 +104,26 @@ func mustCreate(t *testing.T, db *gorm.DB, v any) {
 }
 
 func TestComputePaginationEmptyTotal(t *testing.T) {
-	pg := computePagination(0, 1, 20)
-	if pg.TotalPages != 0 || pg.HasPrev || pg.HasNext {
-		t.Fatalf("pagination for an empty list = %+v, want no pages and no navigation", pg)
+	for _, page := range []int{1, 5} {
+		pg := computePagination(0, page, 20)
+		if pg.Page != 1 || pg.TotalPages != 0 || pg.HasPrev || pg.HasNext {
+			t.Fatalf("pagination for an empty list page=%d = %+v, want page 1 with no pages and no navigation", page, pg)
+		}
+	}
+}
+
+func TestSearchSchemaPublishesPaginationDefaults(t *testing.T) {
+	r, _ := newTestEngine(t)
+	code, out := doRequest(t, r, "GET", "/api/search/schema", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("got %d %v, want 200 ok=true", code, out)
+	}
+	pg, _ := out["pagination"].(map[string]any)
+	if pg == nil {
+		t.Fatalf("pagination missing from %v", out)
+	}
+	if pg["default_page_size"] != float64(searchDefaultPageSize) || pg["max_page_size"] != float64(searchMaxPageSize) {
+		t.Fatalf("pagination = %v, want default %d max %d", pg, searchDefaultPageSize, searchMaxPageSize)
 	}
 }
 

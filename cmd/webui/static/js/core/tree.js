@@ -40,6 +40,7 @@ document.addEventListener('alpine:init', function() {
 
   Alpine.data('directoryTree', function(cfg) {
     cfg = cfg || {};
+    var SETTLE_BAND_MS = 600;
     var lazyNodes = {};
     var expandPending = {};
     var orderedPaths = [];
@@ -596,7 +597,7 @@ document.addEventListener('alpine:init', function() {
         this._settleTimer = setTimeout(function() {
           var container = treeRoot(self);
           if (container) self.syncBand(container);
-        }, 600);
+        }, SETTLE_BAND_MS);
       },
 
       destroy: function() {

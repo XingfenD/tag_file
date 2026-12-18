@@ -2,6 +2,8 @@
    动态加载，视频按 dynamic-content 挂入；整页复用一个实例，仅详情工作台调用。 */
 
 var MediaViewer = (function() {
+  var DEFAULT_MEDIA_WIDTH = 1280;
+  var DEFAULT_MEDIA_HEIGHT = 720;
   var psLightbox = null;
   var lightboxPromise = null;
   var videos = [];
@@ -57,7 +59,7 @@ var MediaViewer = (function() {
   /* PhotoSwipe 需要媒体像素尺寸来定缩放边界：先量再开，量不到给保守兜底。 */
   function measureMedia(kind, src, cb) {
     var el = document.createElement(kind === 'img' ? 'img' : 'video');
-    function done(w, h) { cb(w || 1280, h || 720); }
+    function done(w, h) { cb(w || DEFAULT_MEDIA_WIDTH, h || DEFAULT_MEDIA_HEIGHT); }
     el.onerror = function() { done(0, 0); };
     if (kind === 'img') {
       el.onload = function() { done(el.naturalWidth, el.naturalHeight); };

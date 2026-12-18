@@ -11,12 +11,12 @@ const SCHEMA = [
   { type: 'date', ops: ['gt', 'gte', 'lt', 'lte'] },
 ];
 
-async function mountSearch({ url, tags = [], search } = {}) {
+async function mountSearch({ url, tags = [], search, pagination = { default_page_size: 20, max_page_size: 100 } } = {}) {
   const searchRequests = [];
   const toasts = [];
   const API = {
     get: async (req) => {
-      if (req === '/api/search/schema') return { ok: true, types: SCHEMA, limits: { max_depth: 8, max_terms: 128, max_rows: 512 } };
+      if (req === '/api/search/schema') return { ok: true, types: SCHEMA, limits: { max_depth: 8, max_terms: 128, max_rows: 512 }, pagination };
       return { ok: false };
     },
     loadAllTagsSafe: async () => tags,
@@ -369,6 +369,16 @@ test('deep history expansion enforces depth, term and row limits', async (t) => 
       assert.equal(toasts[0][1], 'error');
     });
   }
+});
+
+test('search requests use the page size published by schema', async () => {
+  const { data, searchRequests } = await mountSearch({
+    pagination: { default_page_size: 30, max_page_size: 100 },
+  });
+  data.root.conditions.push({ type: 'filename', op: 'contains', value: 'cat' });
+  await data.doSearch(1);
+  assert.equal(searchRequests.length, 1);
+  assert.equal(searchRequests[0].page_size, 30);
 });
 
 test('restoreFromUrl triggers one search request and queryToSummary distinguishes logic and tag_value', async () => {

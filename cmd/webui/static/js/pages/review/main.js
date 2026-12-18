@@ -2,6 +2,10 @@
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('reviewPage', function() {
+  var REVIEW_EVENT_FALLBACK_MS = 3000;
+  var DIR_SUGGESTION_LIMIT = 20;
+  /* Must match --dur-2 (150ms) in pages/review.css. */
+  var ROW_EXIT_ANIM_MS = 150;
   var LISTS = {
     tasks: createListLoader({
       url: '/api/ai/tasks',
@@ -79,7 +83,7 @@ document.addEventListener('alpine:init', function() {
         this.aiSub = subscribeEvents('/api/ai/events', {
           onEvent: function() { self.onPush(); },
           onFallback: function() { self.tick(); },
-          interval: 3000
+          interval: REVIEW_EVENT_FALLBACK_MS
         });
         API.loadAllTagsSafe().then(function(tags) { self.allTags = tags; });
       },
@@ -132,7 +136,7 @@ document.addEventListener('alpine:init', function() {
         if (q && q !== '.') {
           list = list.filter(function(p) { return p.toLowerCase().indexOf(q) !== -1; });
         }
-        return list.slice(0, 20);
+        return list.slice(0, DIR_SUGGESTION_LIMIT);
       },
 
       openDir: function() {
@@ -349,7 +353,7 @@ document.addEventListener('alpine:init', function() {
           if (!await submitAiReview(ids, kind, { batch: opts.batch })) return;
           if (opts.clearSelection) self.selected = [];
           self.exiting = self.exiting.concat(ids);
-          await new Promise(function(r) { setTimeout(r, 150); });
+          await new Promise(function(r) { setTimeout(r, ROW_EXIT_ANIM_MS); });
           try { await self.refresh(); } finally { self.exiting = []; }
         });
       },

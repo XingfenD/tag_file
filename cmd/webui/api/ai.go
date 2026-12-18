@@ -9,11 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const (
-	aiTaskPageSize            = 5
-	aiSuggestionGroupPageSize = 10
-)
-
 // AITaskItem is one recognition task row; Status decides success or failure,
 // timestamps are UTC RFC3339, and CanRefine is HasRaw gated by the refine toggle.
 type AITaskItem struct {

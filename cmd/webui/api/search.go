@@ -54,8 +54,8 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 		page = 1
 	}
 	pageSize := req.PageSize
-	if pageSize < 1 || pageSize > 100 {
-		pageSize = 20
+	if pageSize < 1 || pageSize > searchMaxPageSize {
+		pageSize = searchDefaultPageSize
 	}
 
 	pageResults, pg, err := loadPaged(page, pageSize, func(offset, limit int) ([]searchSvc.FileWithTags, int64, error) {

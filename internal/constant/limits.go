@@ -6,10 +6,13 @@ const (
 	ValueMaxRunes = 200
 )
 
-// Search query limits; /api/search/schema publishes the first three to the UI.
 const (
+	// Search query limits; /api/search/schema publishes the first three to the UI.
 	SearchMaxDepth            = 8
 	SearchMaxTerms            = 128
 	SearchMaxRows             = 512
 	SearchRequestBodyMaxBytes = 1 << 20
 )
+
+// TagDepthLimit bounds parent-chain walks for tag paths and prompt rendering.
+const TagDepthLimit = 20

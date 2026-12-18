@@ -84,7 +84,6 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	// all=1 is the autocomplete contract: one request, no paging loop.
 	unpaged := c.Query("all") == "1"
 	page := parsePage(c)
-	const pageSize = 10
 
 	load := func(offset, limit int) ([]model.Tag, int64, error) {
 		switch {
@@ -104,7 +103,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		tags, total, err = load(0, 0)
 		pg = computePagination(total, 1, int(total))
 	} else {
-		tags, pg, err = loadPaged(page, pageSize, load)
+		tags, pg, err = loadPaged(page, defaultPageSize, load)
 	}
 	if err != nil {
 		respondServiceErr(c, err)

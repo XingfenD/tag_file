@@ -47,6 +47,10 @@
     --transition: var(--dur-3) ease;
     --transition-fast: var(--dur-2) ease;
 
+    /* 视口断点阶梯（媒体查询不能引用自定义属性，各文件按此阶梯直接写值）：
+       1100px 平板收紧，900px 首页统计两列，768px 手机布局（769px min-width 与之配对），
+       600px 紧凑手机。 */
+
     /* 键盘焦点环单源。用 outline 而非 box-shadow：变体自带 box-shadow，阴影画的环会被变体盖掉。 */
     --focus-ring: 2px solid var(--accent);
     --focus-ring-offset: 2px;

@@ -38,6 +38,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Changed / 变更
 
+- Share the tag-depth limit between tag paths and AI prompt rendering, name thumbnail cache shards/concurrency thresholds, and unify file permission literals.
+- 标签路径与 AI 提示词渲染共用标签层级上限，缓存分片与并发阈值改为具名常量，统一文件权限写法。
+
 - Address tags, their parents, tag values and categories by id only: `AddTag`/`UpdateTag` take a category id and a parent id (`0` moves a tag to root, an omitted parent id keeps the current one), the by-name twins and the lowest-id lookups are gone, and resolving a name is a separate step that refuses an ambiguous name with its candidate list.
 - 标签、父标签、标签值与分类一律按 id 寻址：`AddTag`/`UpdateTag` 收分类 id 与父标签 id（`0` 表示移到根，省略表示保持当前父级），按名的孪生方法与"取最小 id"的查询已删除，名称解析独立成步并在歧义时列出候选。
 

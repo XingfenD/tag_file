@@ -639,10 +639,11 @@ test('the recommend route mounts the mixin; the detail route stays bare', async 
   assert.equal(detail.data.recommend, false);
 });
 
-test('pushSeen caps at RECOMMEND_SEEN_CAP keeping the newest tail and persists', async () => {
+test('pushSeen caps at the server-provided exclude cap keeping the newest tail and persists', async () => {
   const { data, sandbox } = await mountDetail({
     url: 'http://localhost/files/recommend',
   });
+  data.recSeenCap = 500;
   data.recSeen = Array.from({ length: 500 }, (_, i) => i + 1);
   data.pushSeen(999);
 

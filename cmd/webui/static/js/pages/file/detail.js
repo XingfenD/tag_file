@@ -13,6 +13,7 @@ function formatDuration(totalSeconds) {
 document.addEventListener('alpine:init', function() {
 
   Alpine.data('fileDetailPage', function() {
+    var DETAIL_EVENT_FALLBACK_MS = 5000;
     var tree = null;
     var origin = new URLSearchParams((window.location && window.location.search) || '').get('from');
     var isRecommend = window.location.pathname === '/files/recommend' || origin === 'recommend';
@@ -100,7 +101,7 @@ document.addEventListener('alpine:init', function() {
         this.aiSub = subscribeEvents('/api/ai/events', {
           onEvent: function() { self.silentRefresh(); },
           onFallback: function() { self.silentRefresh(); },
-          interval: 5000
+          interval: DETAIL_EVENT_FALLBACK_MS
         });
 
         this.bootstrap();

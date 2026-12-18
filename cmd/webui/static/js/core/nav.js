@@ -110,7 +110,6 @@ document.addEventListener('alpine:init', function() {
   nav.refreshMeta();
   subscribeEvents('/api/ai/events', {
     onEvent: function() { nav.refresh(); },
-    onFallback: function() { nav.refresh(); },
-    interval: 15000
+    onFallback: function() { nav.refresh(); }
   });
 });

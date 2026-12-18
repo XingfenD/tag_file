@@ -612,6 +612,9 @@ func TestRandomRoute_PrefersUndoneFiles(t *testing.T) {
 	if out["pool_total"] != float64(1) || out["remaining"] != float64(1) {
 		t.Fatalf("pool = total %v remaining %v, want 1/1", out["pool_total"], out["remaining"])
 	}
+	if out["max_exclude"] != float64(maxRandomExclude) {
+		t.Fatalf("max_exclude = %v, want %d", out["max_exclude"], maxRandomExclude)
+	}
 }
 
 func TestRandomRoute_RejectsUnknownScope(t *testing.T) {

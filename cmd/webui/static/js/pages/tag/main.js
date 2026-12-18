@@ -42,6 +42,7 @@ document.addEventListener('alpine:init', function() {
   }
 
   Alpine.data('tagPage', function() {
+    var EXPAND_DELAY_MS = 500;
     // 跨父级移动也要复用节点，索引覆盖整个组件的树。
     var entries = new Map();
     var collapsedIDs = new Set();
@@ -267,7 +268,7 @@ document.addEventListener('alpine:init', function() {
             delete self.collapsed[tagID];
             self.collapsed = Object.assign({}, self.collapsed);
           }
-        }, 500);
+        }, EXPAND_DELAY_MS);
       },
 
       toggleCollapse: function(tagID) {

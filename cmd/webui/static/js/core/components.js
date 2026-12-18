@@ -718,6 +718,7 @@ document.addEventListener('alpine:init', function() {
 
   Alpine.data('sugDiffCell', function(cfg) {
     cfg = cfg || {};
+    var MODEL_HINT_CLIP = 20;
     return {
       finalField: '',
       modelField: '',
@@ -738,7 +739,7 @@ document.addEventListener('alpine:init', function() {
           var str = s === undefined || s === null ? '' : String(s);
           return str.length > n ? str.slice(0, n) + '…' : str;
         };
-        return '（原 ' + clipFn.call(this, text, 20) + '）';
+        return '（原 ' + clipFn.call(this, text, MODEL_HINT_CLIP) + '）';
       }
     };
   });

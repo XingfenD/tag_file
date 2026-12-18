@@ -19,6 +19,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// Pagination defaults owned by the API layer; search publishes its pair to the UI.
+const (
+	defaultPageSize           = 10
+	searchDefaultPageSize     = 20
+	searchMaxPageSize         = 100
+	aiTaskPageSize            = 5
+	aiSuggestionGroupPageSize = 10
+)
+
 type Pagination struct {
 	Page       int   `json:"page"`
 	Total      int64 `json:"total"`
@@ -327,7 +336,7 @@ func loadPaged[T any](page, pageSize int, load func(offset, limit int) ([]T, int
 
 func computePagination(total int64, page, pageSize int) Pagination {
 	if pageSize < 1 {
-		pageSize = 10
+		pageSize = defaultPageSize
 	}
 	totalPages := int(total) / pageSize
 	if int(total)%pageSize > 0 {

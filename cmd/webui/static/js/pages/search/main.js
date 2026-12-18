@@ -59,8 +59,10 @@ function searchOpLabel(type, op) {
 }
 
 var SIZE_UNITS = [
-    {v:1, l:'B'}, {v:1024, l:'KB'}, {v:1048576, l:'MB'}, {v:1073741824, l:'GB'}
+    {v:1, l:'B'}, {v:1024, l:'KB'}, {v:1024 * 1024, l:'MB'}, {v:1024 * 1024 * 1024, l:'GB'}
 ];
+var DEFAULT_SIZE_UNIT_BYTES = SIZE_UNITS[2].v;
+var DEFAULT_SIZE_UNIT = String(DEFAULT_SIZE_UNIT_BYTES);
 
 var HISTORY_KEY = 'tagfile_search_history';
 var MAX_HISTORY = 10;
@@ -77,7 +79,9 @@ document.addEventListener('alpine:init', function() {
   Alpine.data('searchPage', function() {
     var searchLoader = createListLoader({
       fetch: function(self) {
-        return API.postJSON('/api/search', { query: self._lastQuery, page: self.page, page_size: 20 });
+        var payload = { query: self._lastQuery, page: self.page };
+        if (self.pageSize > 0) payload.page_size = self.pageSize;
+        return API.postJSON('/api/search', payload);
       },
       itemsKey: 'results',
       dataKey: 'results',
@@ -96,7 +100,7 @@ document.addEventListener('alpine:init', function() {
         value: '',
         tag: '',
         num: '1',
-        unit: '1048576'
+        unit: DEFAULT_SIZE_UNIT
       };
     }
     function newGroup() {
@@ -108,6 +112,8 @@ document.addEventListener('alpine:init', function() {
       allTags: [],
       schema: [],
       limits: null,
+      /* 分页默认值随 /api/search/schema 下发；加载前不传 page_size，由服务端兜底。 */
+      pageSize: 0,
       searching: false,
       searched: false,
       showInvalid: false,
@@ -128,6 +134,9 @@ document.addEventListener('alpine:init', function() {
         else {
           if (Array.isArray(d.types) && d.types.length) this.schema = d.types;
           if (d.limits) this.limits = d.limits;
+          if (d.pagination && Number(d.pagination.default_page_size) > 0) {
+            this.pageSize = Number(d.pagination.default_page_size);
+          }
         }
         this.loadHistory();
       },
@@ -218,7 +227,7 @@ document.addEventListener('alpine:init', function() {
         row.value = '';
         row.tag = '';
         row.num = '1';
-        row.unit = '1048576';
+        row.unit = DEFAULT_SIZE_UNIT;
       },
 
       /* ── Query building ── */
@@ -246,7 +255,7 @@ document.addEventListener('alpine:init', function() {
             var rawNum = row.num !== undefined && row.num !== '' ? row.num : '1';
             var num = parseFloat(rawNum);
             if (isNaN(num)) return null;
-            var unit = parseInt(row.unit || '1048576', 10) || 1048576;
+            var unit = parseInt(row.unit || DEFAULT_SIZE_UNIT, 10) || DEFAULT_SIZE_UNIT_BYTES;
             cond.value = num * unit;
             break;
           case 'ext':

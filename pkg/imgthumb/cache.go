@@ -75,13 +75,26 @@ type Cache struct {
 	group       singleflight.Group
 }
 
+const (
+	// cacheShardCount spreads thumbnails across 256 two-hex-digit subdirectories.
+	cacheShardCount = 256
+	// semaphoreWaitTimeout bounds waiting for a decode slot shared by coalesced requests.
+	semaphoreWaitTimeout = 30 * time.Second
+
+	// defaultConcurrency keeps thumbnail decoding to a fraction of the CPU count
+	// within [minDecodeConcurrency, maxDecodeConcurrency] to bound memory and CPU.
+	cpusPerDecode        = 2
+	minDecodeConcurrency = 2
+	maxDecodeConcurrency = 4
+)
+
 func defaultConcurrency() int {
-	n := runtime.NumCPU() / 2
-	if n < 2 {
-		return 2
+	n := runtime.NumCPU() / cpusPerDecode
+	if n < minDecodeConcurrency {
+		return minDecodeConcurrency
 	}
-	if n > 4 {
-		return 4
+	if n > maxDecodeConcurrency {
+		return maxDecodeConcurrency
 	}
 	return n
 }
@@ -132,7 +145,7 @@ func (c *Cache) GetOrCreate(ctx context.Context, id uint, srcPath string, size i
 		}, nil
 	}
 
-	shardDir := filepath.Join(c.dir, fmt.Sprintf("%02x", id%256))
+	shardDir := filepath.Join(c.dir, fmt.Sprintf("%02x", id%cacheShardCount))
 	fileName := fmt.Sprintf("%d_%d_%d_%d.thumb", id, size, mtimeNano, fileSize)
 	cachePath := filepath.Join(shardDir, fileName)
 
@@ -161,7 +174,7 @@ func (c *Cache) GetOrCreate(ctx context.Context, id uint, srcPath string, size i
 
 		// Acquire a decode slot with a bounded wait so a cancelled first caller
 		// never orphans work shared with other waiting requests.
-		waitTimer := time.NewTimer(30 * time.Second)
+		waitTimer := time.NewTimer(semaphoreWaitTimeout)
 		select {
 		case c.sem <- struct{}{}:
 			waitTimer.Stop()

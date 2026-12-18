@@ -17,6 +17,10 @@ func (rt *Router) HandleSearchSchema(c *gin.Context) {
 			"max_terms": constant.SearchMaxTerms,
 			"max_rows":  constant.SearchMaxRows,
 		},
+		"pagination": map[string]int{
+			"default_page_size": searchDefaultPageSize,
+			"max_page_size":     searchMaxPageSize,
+		},
 	})
 }
 

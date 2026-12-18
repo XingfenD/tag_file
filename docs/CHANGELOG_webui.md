@@ -38,6 +38,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Publish search pagination defaults and the random-recommend exclude cap from API responses, and name cache lifetimes, SSE retry, and frontend polling/animation/unit thresholds.
+- 通过接口下发搜索分页默认值与随机推荐已看上限，并将缓存时长、SSE 重连及前端轮询/动画/单位阈值改为具名常量。
+
 - Square the active-category highlight on the tag page while keeping the right accent bar and soft inner glow.
 - 标签页分类选中态改为直角整行高亮，保留右侧强调竖条与柔和内发光。
 
