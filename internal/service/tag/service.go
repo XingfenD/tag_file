@@ -65,7 +65,6 @@ func (s *Service) AddTag(categoryID uint, tagName string, description string, pa
 	return tag, nil
 }
 
-// A specific category is already loaded by the caller; categoryID 0 preloads it.
 func (s *Service) ListTagsByCategoryID(categoryID uint, offset, limit int) ([]model.Tag, int64, error) {
 	return s.listTags(categoryID, offset, limit, categoryID == 0)
 }
@@ -156,7 +155,6 @@ func (s *Service) UpdateTag(tagID uint, newName string, newDescription *string, 
 	return tag, nil
 }
 
-// resolveParentChange handles nil (keep), 0 (root), and same-category non-cycle ids.
 func (s *Service) resolveParentChange(tag *model.Tag, newParentID *uint) (bool, *uint, error) {
 	if newParentID == nil {
 		return false, nil, nil
@@ -194,7 +192,6 @@ func (s *Service) resolveParentChange(tag *model.Tag, newParentID *uint) (bool, 
 	return true, &parent.TagID, nil
 }
 
-// Tree nodes carry their Category because tree views read it.
 func (s *Service) ListTagTree(categoryID uint) ([]TagTreeNode, error) {
 	allTags, _, err := s.listTags(categoryID, 0, 0, true)
 	if err != nil {

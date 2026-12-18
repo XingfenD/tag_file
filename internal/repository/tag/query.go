@@ -147,8 +147,7 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 	return op
 }
 
-// 分页读按显示路径（而非插入 id）排序；孤父或成环被递归藏起的标签回退为
-// 自身名字，与 TagPathsByIDs 保持一致。
+// 分页读按显示路径排序；孤父或成环标签没有递归路径，回退为自身 tag_name。
 const tagPathOrderSub = `(
 	SELECT tags.*, COALESCE(tp.path, tags.tag_name) AS path
 	FROM tags

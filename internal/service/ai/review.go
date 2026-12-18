@@ -113,7 +113,6 @@ func (s *Service) Reject(ids []uint) (int, []Failure, error) {
 			failures = append(failures, *failure)
 			continue
 		}
-		// approved_tag_id stays NULL: a rejection records "no", not which tag.
 		affected, err := s.aiRepo.UpdateSuggestion(suggestion).SetReview(ReviewRejected, nil).IfPending().Exec()
 		if err != nil {
 			failures = append(failures, failureOf(id, err))
@@ -179,7 +178,6 @@ func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 		return fmt.Errorf("写入审核结果失败: %w", err)
 	}
 	if affected == 0 {
-		// Closed by another reviewer between gate and write: roll this row back.
 		return serr.Conflictf("%s, 请刷新后重试", msgAlreadyReviewed)
 	}
 	return nil

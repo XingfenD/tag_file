@@ -25,11 +25,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// The two seams of ports.go, faked: everything below drives the real pipeline
-// against the real database, and only the frame extraction and the vision model
-// are substitutes, so `go test` needs neither ffmpeg nor a running Ollama.
 type fakeExtractor struct {
-	dir    string // the owning test's t.TempDir(); the fake never owns or removes it
+	dir    string
 	frames [][]byte
 	err    error
 }
@@ -72,19 +69,10 @@ func threeFrameVideo(t *testing.T, svc *ai.Service) *model.File {
 	return registerMedia(t, "v.mp4", []byte("dummy video content"))
 }
 
-// suggestionsJSON names one tag of the seeded library and one term of a category
-// the library has never heard of, so a single batch walks both the matched path
-// and the invented-category path.
 const suggestionsJSON = `{"tags":[{"category":"主体","tag":"猫","value":"橘色"},{"category":"材质","tag":"皮革","value":""}]}`
 
-// matchedJSON stays inside the seeded library, so the tests that use it produce no
-// review-facing noise at all.
 const matchedJSON = `{"tags":[{"category":"主体","tag":"猫","value":"橘色"}]}`
 
-// workerEnv is the per-test environment for the worker pipeline: isolated scan root
-// and database, configured model, seeded tag library, captured logs, and a fresh service.
-// The chdir is what makes the pipeline testable: File.FilePath is relative to the
-// cwd, so the media the worker reads lives in a directory Go cleans up afterwards.
 type workerEnv struct {
 	db     *gorm.DB
 	config *configSvc.Service
@@ -113,9 +101,6 @@ func newWorkerEnv(t *testing.T) *workerEnv {
 	}
 }
 
-// seedTagLibrary creates the library the model is shown and allowed to match against:
-// one category with one tag. Anything else a suggestion names is a term the model
-// invented, which is a review decision, not this pipeline's business.
 func seedTagLibrary(t *testing.T) *model.Tag {
 	t.Helper()
 	category, err := newCategorySvc(t).AddCategory("主体", "")
@@ -129,9 +114,6 @@ func seedTagLibrary(t *testing.T) *model.Tag {
 	return tag
 }
 
-// registerMedia writes one file into the scan root and indexes it, which is the
-// state both EnqueuePaths and processTask need: a row whose FilePath resolves to
-// bytes on disk.
 func registerMedia(t *testing.T, relPath string, content []byte) *model.File {
 	t.Helper()
 	if err := os.WriteFile(relPath, content, 0o644); err != nil {
@@ -158,7 +140,6 @@ func statusOf(t *testing.T, fileID uint) string {
 	return tasks[len(tasks)-1].Status
 }
 
-// pendingOf loads the unreviewed suggestions of one file, oldest first.
 func pendingOf(t *testing.T, fileID uint) []model.AISuggestion {
 	t.Helper()
 	items, err := repoAI.NewRepository(dbOf(t)).ListSuggestionsByFileIDs(ai.ReviewPending, "", []uint{fileID})
@@ -168,7 +149,6 @@ func pendingOf(t *testing.T, fileID uint) []model.AISuggestion {
 	return items
 }
 
-// workerSvc builds a fresh service and stops its worker when the test ends.
 func newWorkerSvc(t *testing.T) *ai.Service {
 	t.Helper()
 	svc := newAISvc(t)
@@ -176,8 +156,6 @@ func newWorkerSvc(t *testing.T) *ai.Service {
 	return svc
 }
 
-// waitFor polls check every 10ms for at most 2s. The worker is asynchronous, so
-// every assertion about what it produced goes through here instead of a fixed sleep.
 func waitFor(t *testing.T, what string, check func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
@@ -192,8 +170,6 @@ func waitFor(t *testing.T, what string, check func() bool) {
 	}
 }
 
-// lineBuffer collects what the standard logger wrote during one test. The worker
-// goroutine writes while the test goroutine reads, hence the mutex.
 type lineBuffer struct {
 	mu    sync.Mutex
 	lines []string
@@ -224,9 +200,6 @@ func (b *lineBuffer) containing(substr string) []string {
 	return hits
 }
 
-// captureLogs redirects the standard logger for the rest of one test: the worker logs
-// the failures it writes into a task's Error column, and capturing them keeps `go test`
-// output pristine while making the line assertable.
 func captureLogs(t *testing.T) *lineBuffer {
 	t.Helper()
 	buf := &lineBuffer{}
@@ -251,8 +224,6 @@ func TestWorker_ProcessesQueuedTaskAndStoresPendingSuggestions(t *testing.T) {
 	frameBlue := imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000))
 
 	svc := env.svc
-	// Three frames, two of them byte-identical: the task's frame count is what the
-	// dedupe filter kept, so it proves both Extract and FilterSimilarFrames ran.
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{frameRed, frameRed, frameBlue}}
 	client := &scriptedClient{fallback: suggestionsJSON}
 	svc.Client = client
@@ -327,9 +298,6 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 	logs := env.logs
 
 	svc := env.svc
-	// StopWorker before any StartWorker is a no-op, and must stay one: there is no
-	// live run to stop, and the real shutdown below has to stop and wait for the pair
-	// started later, or the test binary hangs.
 	svc.StopWorker()
 	client := &scriptedClient{fallbackErr: errors.New("模型不可达")}
 	svc.Client = client
@@ -378,9 +346,6 @@ func TestWorker_RecordsFailureAndAllowsRetry(t *testing.T) {
 		t.Errorf("模型被调用 %d 次, want 1 (抽帧失败的任务不该问模型)", got)
 	}
 
-	// A retry is a new task row; failed history is never rewritten. The worker is
-	// stopped first so the retry sits observably at queued, and stopping an
-	// already-stopped run is a no-op (the deferred call below).
 	svc.StopWorker()
 	if err := svc.RetryTask(failed); err != nil {
 		t.Fatalf("RetryTask: %v", err)
@@ -408,7 +373,6 @@ func TestWorker_RestartMarksRunningFailedAndResumesQueued(t *testing.T) {
 	client := &scriptedClient{fallback: matchedJSON}
 	svc.Client = client
 
-	// The state an interrupted process leaves behind: one row stuck at running, one never reached.
 	interrupted := registerMedia(t, "old.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	resumed := registerMedia(t, "new.jpg", imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)))
 	stuck := seedTask(t, interrupted.FileID, ai.TaskRunning)
@@ -440,13 +404,8 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 
 	svc := env.svc
 	svc.Extractor = fakeExtractor{}
-	// The fourth call (index 3) is the one the shutdown phase parks inside
-	// Recognize, so the first three run at their normal length.
 	hold := make(chan struct{})
 	releaseHold := sync.OnceFunc(func() { close(hold) })
-	// Deferred here — not in a t.Cleanup, which runs only after the deferred StopWorker —
-	// so LIFO order releases the parked Recognize before StopWorker joins the goroutine:
-	// an assertion failing between the gate and its release fails fast instead of hanging.
 	defer releaseHold()
 	client := &scriptedClient{fallback: matchedJSON, dwell: dwell, hold: hold, holdFrom: 3}
 	svc.Client = client
@@ -478,8 +437,6 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 	if len(calls) != 3 {
 		t.Fatalf("模型被调用 %d 次, want 3", len(calls))
 	}
-	// Non-overlapping call windows: only one recognition runs at a time, never two
-	// competing for VRAM.
 	for i := 1; i < len(calls); i++ {
 		if calls[i].start.Before(calls[i-1].end) {
 			t.Errorf("第 %d 次调用在第 %d 次结束前就开始了(%s → %s 撞上 %s → %s): 识别并发跑了",
@@ -493,9 +450,6 @@ func TestWorker_SequentialNotConcurrent(t *testing.T) {
 		}
 	}
 
-	// StopWorker must not return until the goroutine has really exited. The fourth call
-	// is parked in Recognize and the worker blocks only on hold, so "not exited yet"
-	// is deterministically observable here.
 	last := registerMedia(t, "d.jpg", imgtest.EncodeFrame(t, imgtest.TintGray, imgtest.BandBrightness(0b1010_1010)))
 	if _, err := svc.EnqueuePaths([]string{"d.jpg"}, false); err != nil {
 		t.Fatalf("EnqueuePaths: %v", err)
@@ -546,11 +500,9 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 		t.Fatalf("queued %d tasks, want 3 (skipped: %+v)", len(result.Queued), result.Skipped)
 	}
 
-	// Every call parks on hold, so exactly one task can be in flight when the
-	// shutdown starts and the other two stay claimable-but-unclaimed.
 	hold := make(chan struct{})
 	releaseHold := sync.OnceFunc(func() { close(hold) })
-	defer releaseHold() // same fast-fail ordering as TestWorker_SequentialNotConcurrent
+	defer releaseHold()
 	client := &scriptedClient{fallback: matchedJSON, hold: hold, holdFrom: 0}
 	svc.Client = client
 
@@ -600,9 +552,6 @@ func TestWorker_StopAtTaskBoundaryLeavesQueuedRows(t *testing.T) {
 	}
 }
 
-// TestWorker_StartStopStart pins the per-run lifecycle: stop/done and the once-guard
-// belong to one start→stop cycle, so the second StopWorker closes a channel its own
-// StartWorker created. A second stop nobody closes would hang, hence the watchdog wait.
 func TestWorker_StartStopStart(t *testing.T) {
 	env := newWorkerEnv(t)
 
@@ -651,13 +600,9 @@ func TestWorker_StartStopStart(t *testing.T) {
 			t.Errorf("%s 有 %d 条待审建议, want 1", file.FilePath, len(got))
 		}
 	}
-	// Stopping an already-stopped run stays a harmless no-op (idempotent).
 	svc.StopWorker()
 }
 
-// TestWorker_PerFrameCallsOneImageEach pins the shape of per-frame recognition: each kept
-// frame gets exactly one Recognize carrying exactly one image, FrameCount counts every fed
-// frame, and identical answers fold into one review row through mergeRawTags.
 func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
 	env := newWorkerEnv(t)
 
@@ -693,9 +638,6 @@ func TestWorker_PerFrameCallsOneImageEach(t *testing.T) {
 	}
 }
 
-// TestWorker_BadFrameIsolated pins partial-failure semantics: one broken frame — a client
-// error or an unparsable answer, same shape — must not fail the task. The run continues,
-// surviving frames reach review, and the task lands on done.
 func TestWorker_BadFrameIsolated(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -736,9 +678,6 @@ func TestWorker_BadFrameIsolated(t *testing.T) {
 	}
 }
 
-// TestWorker_AllFramesFail pins the all-failed case: with no frame surviving there is
-// nothing to persist, so the task fails with the pinned summary that wraps (not flattens)
-// the first reason.
 func TestWorker_AllFramesFail(t *testing.T) {
 	env := newWorkerEnv(t)
 
@@ -762,15 +701,10 @@ func TestWorker_AllFramesFail(t *testing.T) {
 	}
 }
 
-// TestWorker_MergedSetTruncatedAfterDedupe pins the order of the pipeline's last two
-// folds: merge first, cap second. Two frames of 40 distinct tags merge to 80, so the cap
-// keeps 50 — impossible if the cap were applied per frame.
 func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 	env := newWorkerEnv(t)
 
 	svc := env.svc
-	// Not threeFrameVideo: this test pins two frames of 40 tags each, so the frame
-	// count must not be fixed at three by the helper.
 	svc.Extractor = fakeExtractor{dir: t.TempDir(), frames: [][]byte{
 		imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)),
 		imgtest.EncodeFrame(t, imgtest.TintBlue, imgtest.BandBrightness(0b1111_0000)),
@@ -791,9 +725,6 @@ func TestWorker_MergedSetTruncatedAfterDedupe(t *testing.T) {
 	}
 }
 
-// The invariant the whole feature stands on: a completed recognition never touches the tag
-// library or the file's own tags — every proposal waits in the review queue until a human
-// approves it. Without this check, stray writes at suggestion time stay invisible.
 func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 	env := newWorkerEnv(t)
 
@@ -802,8 +733,6 @@ func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 
 	svc := env.svc
 	svc.Extractor = fakeExtractor{}
-	// suggestionsJSON names 主体/猫 (in the library) and 材质/皮革 (invented): the two
-	// ways a stray write could appear — reusing a real tag, or creating a new one.
 	svc.Client = &scriptedClient{fallback: suggestionsJSON}
 
 	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
@@ -886,9 +815,6 @@ func equalNames(a, b []string) bool {
 	return true
 }
 
-// A panic inside one recognition must neither leave its row at "running" nor take the
-// process down — this feature runs inside the WebUI. The row lands on the same terminal
-// failure an ordinary error produces, and the next queued file is still recognised.
 func TestWorker_PanicFailsTaskAndKeepsWorkerAlive(t *testing.T) {
 	env := newWorkerEnv(t)
 
@@ -920,8 +846,6 @@ func TestWorker_PanicFailsTaskAndKeepsWorkerAlive(t *testing.T) {
 	}
 }
 
-// A "running" row nobody in this process is executing — a previous process's, or one
-// whose failure write failed — is never claimed again, so RetryTask is its only recovery.
 func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
 	env := newWorkerEnv(t)
 
@@ -931,8 +855,6 @@ func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
 	queued := seedTask(t, queuedFile.FileID, ai.TaskQueued)
 	seedSuggestions(t, stuck.TaskID, stalled.FileID, ai.ReviewPending, 2)
 
-	// No StartWorker: nothing owns the running row, which is exactly the state a
-	// restart sweep did not reach (a long-lived process, or a failed failure write).
 	svc := env.svc
 	if err := svc.RetryTask(stuck.TaskID); err != nil {
 		t.Fatalf("重试中断的 running 任务: %v", err)
@@ -952,8 +874,6 @@ func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
 		t.Errorf("重试后残留 %d 条待审建议, want 0", got)
 	}
 
-	// queued is not stalled, it is waiting its turn; done is finished. Neither is
-	// retryable, so RetryTask cannot rewrite rows that are not actually stalled.
 	if err := svc.RetryTask(queued.TaskID); err == nil {
 		t.Error("重试 queued 任务竟然成功了")
 	} else if !errors.Is(err, serr.Conflict) {
@@ -961,8 +881,6 @@ func TestRetryTask_RestartsStaleRunningTask(t *testing.T) {
 	}
 }
 
-// The guard that makes recovery safe: a row the worker is inside right now keeps its
-// suggestions and its single model run, so RetryTask refuses it.
 func TestRetryTask_RefusesLiveRunningTask(t *testing.T) {
 	env := newWorkerEnv(t)
 
@@ -971,9 +889,6 @@ func TestRetryTask_RefusesLiveRunningTask(t *testing.T) {
 	hold := make(chan struct{})
 	release := sync.OnceFunc(func() { close(hold) })
 	defer release()
-	// The first call is the one parked inside Recognize, which is how the test gets a
-	// task provably in flight at the moment it retries it: scriptedClient records its
-	// window on entry, so a recorded call means the recognition is under way.
 	client := &scriptedClient{fallback: matchedJSON, hold: hold, holdFrom: 0}
 	svc.Client = client
 
@@ -1022,13 +937,10 @@ func TestWorker_EmptyModelConfigFailsPerProvider(t *testing.T) {
 				t.Fatalf("set ai_provider: %v", err)
 			}
 			if provider == ai.ProviderOllama {
-				// The fixture seeded the vision model name, so it must be cleared
-				// explicitly — what the config page can do.
 				if err := env.config.Set(ai.KeyOllamaModel, ""); err != nil {
 					t.Fatalf("clear ollama_model: %v", err)
 				}
 			}
-			// The other providers default to an empty (unconfigured) model name already.
 
 			svc := env.svc
 			svc.Extractor = fakeExtractor{}
