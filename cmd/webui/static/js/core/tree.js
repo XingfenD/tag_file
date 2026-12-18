@@ -41,6 +41,7 @@ document.addEventListener('alpine:init', function() {
   Alpine.data('directoryTree', function(cfg) {
     cfg = cfg || {};
     var lazyNodes = {};
+    var expandPending = {};
     var orderedPaths = [];
     var scrollRestored = false;
     var loadSeq = createSeq();
@@ -63,7 +64,6 @@ document.addEventListener('alpine:init', function() {
       loading: true,
       error: '',
       isEmpty: true,
-      expandedDirs: new Set(),
 
       init: function() {
         var self = this;
@@ -100,8 +100,8 @@ document.addEventListener('alpine:init', function() {
           this.nodes = data.tree || [];
           this.error = '';
         }
-        this.expandedDirs = new Set();
         lazyNodes = {};
+        expandPending = {};
         this.isEmpty = !this.nodes.length;
         this.loading = false;
         this._pendingLoaded = true;
@@ -168,12 +168,7 @@ document.addEventListener('alpine:init', function() {
 
           var dirPath = n.path || '';
           var key = 'tagfile_tree_open:' + dirPath;
-          var isOpen = false;
-          try {
-            if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(key) === '1') {
-              isOpen = true;
-            }
-          } catch (e) {}
+          var isOpen = readSession(key, '') === '1';
 
           var summaryChildren = [
             domEl('span', { className: 'tree-caret' }, [createIconEl('chevron-right')]),
@@ -197,11 +192,12 @@ document.addEventListener('alpine:init', function() {
           details.addEventListener('toggle', function() {
             if (details.isConnected === false || details.open === lastOpen) return;
             lastOpen = details.open;
-            writeStored(sessionStorage, key, details.open ? '1' : '0');
+            writeSession(key, details.open ? '1' : '0');
             var liveCont = treeRoot(self);
             if (liveCont) self.syncBand(liveCont);
-            if (allowLazy && details.open && !self.expandedDirs.has(dirPath) && !lazyNodes[dirPath]) {
-              self.expandDir(details, dirPath);
+            if (allowLazy && details.open) {
+              if (lazyNodes[dirPath]) self.restoreLazy(details, dirPath);
+              else self.expandDir(dirPath);
             }
           });
 
@@ -409,10 +405,9 @@ document.addEventListener('alpine:init', function() {
         var allowLazy = cfg.lazyUnindexed !== false;
         container.querySelectorAll('.tree-dir[data-tree-path]').forEach(function(el) {
           var dirPath = el.getAttribute('data-tree-path');
-          if (el.open && lazyNodes[dirPath] && !hasLazy(el)) self.insertLazy(el, lazyNodes[dirPath]);
-          if (allowLazy && el.open && !self.expandedDirs.has(dirPath) && !lazyNodes[dirPath]) {
-            self.expandDir(el, dirPath);
-          }
+          if (!el.open) return;
+          if (lazyNodes[dirPath]) self.restoreLazy(el, dirPath);
+          else if (allowLazy) self.expandDir(dirPath);
         });
         if (cfg.scrollKey && !scrollRestored) {
           scrollRestored = true;
@@ -428,17 +423,15 @@ document.addEventListener('alpine:init', function() {
         boundScrollHosts.add(host);
         var key = cfg.scrollKey;
         host.addEventListener('scroll', function() {
-          writeStored(sessionStorage, key, String(Math.round(host.scrollTop || 0)));
+          writeSession(key, String(Math.round(host.scrollTop || 0)));
         }, { passive: true });
       },
 
       restoreScroll: function(container) {
         var host = container.closest('.dir-section, #file-tree');
         if (!host) return;
-        try {
-          var saved = parseInt(sessionStorage.getItem(cfg.scrollKey), 10);
-          if (isFinite(saved) && saved > 0) host.scrollTop = saved;
-        } catch (e) {}
+        var saved = parseInt(readSession(cfg.scrollKey, ''), 10);
+        if (isFinite(saved) && saved > 0) host.scrollTop = saved;
       },
 
       bindPickEvents: function(container) {
@@ -706,38 +699,51 @@ document.addEventListener('alpine:init', function() {
         return null;
       },
 
+      restoreLazy: function(detailsEl, dirPath) {
+        var items = lazyNodes[dirPath];
+        if (!items || !items.length || !detailsEl || hasLazy(detailsEl)) return;
+        this.insertLazy(detailsEl, items);
+        var cont = treeRoot(this);
+        if (cont) this.syncBand(cont);
+      },
+
       insertLazy: function(detailsEl, items) {
         var childrenEl = detailsEl.querySelector('.tree-children');
         if (!childrenEl) {
           childrenEl = domEl('div', { className: 'tree-children' });
           detailsEl.appendChild(childrenEl);
         }
+        var filter = cfg.filter ? cfg.filter() : 'all';
         var frag = document.createDocumentFragment();
         for (var i = 0; i < items.length; i++) {
-          frag.appendChild(this.buildFileRowEl(items[i]));
+          if (treeNodeMatches(items[i], filter)) frag.appendChild(this.buildFileRowEl(items[i]));
         }
         childrenEl.appendChild(frag);
         childrenEl.dataset.lazyLoaded = '1';
       },
 
-      expandDir: async function(detailsEl, dirPath) {
-        this.expandedDirs.add(dirPath);
-        var data = await API.get('/api/files/expand?dir=' + encodeURIComponent(dirPath));
-        if (!data.ok || !data.unindexed) return;
+      expandDir: async function(dirPath) {
+        if (expandPending[dirPath]) return;
+        var seq = loadSeq.current();
+        var pending = {};
+        expandPending[dirPath] = pending;
+        try {
+          var data = await API.get('/api/files/expand?dir=' + encodeURIComponent(dirPath));
+          if (!loadSeq.isCurrent(seq) || !data || !data.ok || !Array.isArray(data.unindexed)) return;
 
-        var items = [];
-        for (var i = 0; i < data.unindexed.length; i++) {
-          var u = data.unindexed[i];
-          items.push({ name: u.name, path: u.path, indexed: false, file_size: u.size });
-        }
-        if (!items.length) return;
-        lazyNodes[dirPath] = (lazyNodes[dirPath] || []).concat(items);
-        // 请求在途树可能已重绘，重新按路径取活节点。
-        var live = this.findDirEl(dirPath);
-        if (live && !hasLazy(live)) {
-          this.insertLazy(live, items);
-          var cont = treeRoot(this);
-          if (cont) this.syncBand(cont);
+          var items = [];
+          for (var i = 0; i < data.unindexed.length; i++) {
+            var u = data.unindexed[i];
+            items.push({ name: u.name, path: u.path, indexed: false, file_size: u.size });
+          }
+          lazyNodes[dirPath] = items;
+          if (!items.length) return;
+          // 请求在途树可能已重绘，重新按路径取活节点。
+          this.restoreLazy(this.findDirEl(dirPath), dirPath);
+        } catch (e) {
+          return;
+        } finally {
+          if (expandPending[dirPath] === pending) delete expandPending[dirPath];
         }
       }
     };

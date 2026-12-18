@@ -13,6 +13,7 @@ const SCHEMA = [
 
 async function mountSearch({ url, tags = [], search } = {}) {
   const searchRequests = [];
+  const toasts = [];
   const API = {
     get: async (req) => {
       if (req === '/api/search/schema') return { ok: true, types: SCHEMA };
@@ -28,11 +29,11 @@ async function mountSearch({ url, tags = [], search } = {}) {
     core: ['utils.js', 'paged.js', 'components.js', 'scrollspy.js'],
     fixture: 'search',
     xData: 'searchPage()',
-    stubs: { API },
+    stubs: { API, showToast: (msg, type) => toasts.push([msg, type]) },
     url,
   });
   await mounted.settle(5);
-  return { ...mounted, searchRequests };
+  return { ...mounted, searchRequests, toasts };
 }
 
 function setInput(el, value) {
@@ -259,26 +260,115 @@ test('history backfill rebuilds the rows and their values', async () => {
   assert.equal(root.querySelector('.qb-val-name').value, 'log');
 });
 
-test('a restored group deeper than the builder renders is hoisted, not dropped', async () => {
+function leafKey(c) {
+  const value = Array.isArray(c.value) ? c.value.join(',') : String(c.value);
+  return [c.type, c.op, c.tag || '', value].join('|');
+}
+
+function collectLeaves(group, out) {
+  for (const c of group.conditions || []) {
+    if (c.conditions) collectLeaves(c, out);
+    else out.add(leafKey(c));
+  }
+}
+
+function evalQuery(group, values) {
+  const logic = group.logic === 'or' ? 'or' : 'and';
+  const results = (group.conditions || []).map((c) => (c.conditions ? evalQuery(c, values) : !!values[leafKey(c)]));
+  return logic === 'or' ? results.some(Boolean) : results.every(Boolean);
+}
+
+function assertQueryEquivalent(query, built) {
+  const leaves = new Set();
+  collectLeaves(query, leaves);
+  collectLeaves(built, leaves);
+  const keys = [...leaves];
+  for (let mask = 0; mask < (1 << keys.length); mask++) {
+    const values = {};
+    keys.forEach((key, i) => { values[key] = !!(mask & (1 << i)); });
+    assert.equal(evalQuery(built, values), evalQuery(query, values), `boolean assignment ${mask}`);
+  }
+  for (const top of built.conditions) {
+    if (top.conditions) {
+      assert.ok(top.conditions.every((c) => !c.conditions), 'groups only contain rows');
+    }
+  }
+}
+
+test('a restored group deeper than the builder renders keeps its boolean meaning', async () => {
   const { data, settle } = await mountSearch();
   const query = {
     logic: 'and',
     conditions: [
       { logic: 'or', conditions: [
         { type: 'filename', op: 'contains', value: 'a' },
-        { logic: 'and', conditions: [{ type: 'ext', op: 'in', value: ['jpg'] }] },
+        { logic: 'and', conditions: [
+          { type: 'ext', op: 'in', value: ['jpg'] },
+          { type: 'date', op: 'gt', value: '2026-01-01' },
+        ] },
       ] },
     ],
   };
 
   data.useHistory({ query });
   await settle(5);
+  assertQueryEquivalent(query, JSON.parse(JSON.stringify(data.buildQuery())));
+});
 
-  assert.equal(data.root.conditions.length, 1, 'the deep group must not add a third level');
-  assert.equal(data.isGroup(data.root.conditions[0]), true);
-  const built = JSON.parse(JSON.stringify(data.buildQuery()));
-  assert.deepEqual(built.conditions[0].conditions.map((c) => c.type), ['filename', 'ext'],
-    'the hoisted row keeps its own condition');
+test('AND over nested OR groups preserves boolean equivalence via distribution', async () => {
+  const { data, settle } = await mountSearch();
+  const leaf = (value) => ({ type: 'filename', op: 'contains', value });
+  const query = {
+    logic: 'and',
+    conditions: [{
+      logic: 'and',
+      conditions: [
+        { logic: 'or', conditions: [leaf('a'), leaf('b')] },
+        { logic: 'or', conditions: [leaf('c'), leaf('d')] },
+      ],
+    }],
+  };
+
+  data.useHistory({ query });
+  await settle(5);
+  assertQueryEquivalent(query, JSON.parse(JSON.stringify(data.buildQuery())));
+});
+
+test('deep history expansion enforces depth, term and row limits', async (t) => {
+  const leaf = (value) => ({ type: 'filename', op: 'contains', value });
+  let deep = leaf('x');
+  for (let i = 0; i < 9; i++) deep = { logic: 'and', conditions: [deep] };
+  const rowsChildren = [
+    { logic: 'or', conditions: [leaf('a'), leaf('b')] },
+    { logic: 'or', conditions: [leaf('c'), leaf('d')] },
+  ];
+  for (let i = 0; i < 128; i++) rowsChildren.push(leaf('v' + i));
+  const cases = [
+    ['depth', { logic: 'and', conditions: [deep] }],
+    ['terms', {
+      logic: 'and',
+      conditions: [{
+        logic: 'and',
+        conditions: [{
+          logic: 'or',
+          conditions: Array.from({ length: 129 }, (_, i) => leaf('t' + i)),
+        }],
+      }],
+    }],
+    ['rows', { logic: 'and', conditions: [{ logic: 'and', conditions: rowsChildren }] }],
+  ];
+
+  for (const [name, query] of cases) {
+    await t.test(name, async () => {
+      const { data, searchRequests, toasts, settle } = await mountSearch();
+      data.useHistory({ query });
+      await settle(3);
+      assert.equal(data.root.conditions.length, 0);
+      assert.equal(searchRequests.length, 0);
+      assert.equal(toasts.length, 1);
+      assert.equal(toasts[0][1], 'error');
+    });
+  }
 });
 
 test('restoreFromUrl triggers one search request and queryToSummary distinguishes logic and tag_value', async () => {
@@ -299,6 +389,7 @@ test('restoreFromUrl triggers one search request and queryToSummary distinguishe
 
   const summary = sandbox.queryToSummary(query, data.schema);
   const andSummary = sandbox.queryToSummary({ ...query, logic: 'and' }, data.schema);
+  assert.equal(sandbox.queryToSummary(query, null), summary, 'missing schema still formats operator labels');
   assert.ok(summary.includes('cat'));
   assert.ok(summary.includes('画师') && summary.includes('A'));
   assert.notEqual(summary, andSummary, 'OR and AND groups must summarize differently');

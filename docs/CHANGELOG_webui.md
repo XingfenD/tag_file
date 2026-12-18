@@ -2,6 +2,22 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [Unreleased]
+
+### Fixed / 修复
+
+- Guard stale and concurrent requests across search, detail, directory tree, tag, home, and recommend pages; retry failed lazy directories, filter lazy rows by the active view, fall back to polling on EventSource errors, and reuse one lightbox instance with video cleanup.
+- 为搜索、详情、目录树、标签、首页与推荐页补充过期/并发请求守卫，失败懒加载目录可重试，懒加载行服从当前筛选，EventSource 出错回退轮询，并复用单个 lightbox 实例且关闭时清理视频。
+
+- Retry failed AI schema loads, keep explicit zero review counts, harden size formatting and session storage reads, highlight confirm names with «» delimiters, and keep Esc/Ctrl+K overlay layering and palette Tab behavior separate.
+- AI schema 加载失败后可重试，保留审核成功的零计数，加固尺寸格式化与 sessionStorage 读取，确认框实体名统一用 «» 高亮，并修正 Esc/Ctrl+K 弹窗分层与命令面板 Tab 行为。
+
+- Hold review row exit state until refresh settles, and resolve dynamic config card anchors with their `config-card-` prefix before Alpine binds the element id.
+- 审核行退出态保持到刷新落地，并在 Alpine 绑定元素 id 前按 `config-card-` 前缀解析配置卡片锚点。
+
+- Bound search-history DNF expansion by depth, term and row limits before allocating rows; dedupe, cache and restore lazy directory rows; disable recommend scope changes while loading, preserve recommend mode across file navigation and renames, and keep persisted recommend state consistent across refresh, empty results and failures.
+- 在分配行前限制搜索历史 DNF 展开的深度、项数与行数；目录懒加载去重、缓存并在展开/重绘后恢复；推荐加载期间禁用范围切换，侧栏导航与重命名保留推荐模式，并在刷新、空结果与失败时保持推荐持久化状态一致。
+
 ## [7.0.1] - 2026-12-17
 
 ### Changed / 变更

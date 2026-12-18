@@ -1,5 +1,6 @@
 function suggestStep(cur, len, delta) {
   if (!len) return cur;
+  if (cur < 0 || cur >= len) return delta < 0 ? len - 1 : 0;
   return ((cur + delta) % len + len) % len;
 }
 
@@ -9,7 +10,7 @@ function suggestKeydown(e, api) {
     e.preventDefault();
     if (!api.isOpen()) api.open();
     if (items.length) api.setHighlight(suggestStep(api.getHighlight(), items.length, e.key === 'ArrowDown' ? 1 : -1));
-  } else if (e.key === 'Enter' || e.key === 'Tab') {
+  } else if (e.key === 'Enter' || (e.key === 'Tab' && api.tabSelects !== false)) {
     var h = api.getHighlight();
     if (api.isOpen() && items.length && (api.selectFirstOnEnter || (h >= 0 && items[h]))) {
       e.preventDefault();
@@ -383,8 +384,8 @@ document.addEventListener('alpine:init', function() {
         return this.order === 'desc' ? 'chevron-down' : 'chevron-up';
       },
       change: function() {
-        writeStored(sessionStorage, this._prefix + '_sort_field', this.field);
-        writeStored(sessionStorage, this._prefix + '_sort_order', this.order);
+        writeSession(this._prefix + '_sort_field', this.field);
+        writeSession(this._prefix + '_sort_order', this.order);
         if (this._onChangePath) {
           var outer = scope || this;
           var fn = readPath(outer, this._onChangePath);
@@ -429,7 +430,7 @@ document.addEventListener('alpine:init', function() {
         this._showPath = ds.showPath || '';
         var stored = this.readMap()[this._configId];
         this.collapsed = stored === undefined ? this._startCollapsed : !!stored;
-        var anchorId = (this.$el && this.$el.id) || this._configId;
+        var anchorId = (this.$el && this.$el.id) || (cfg.anchorPrefix || '') + this._configId;
         if (typeof location !== 'undefined' && location.hash === '#' + anchorId) this.collapsed = false;
         var body = this.$el && this.$el.querySelector ? this.$el.querySelector('.config-group-body') : null;
         if (body) {

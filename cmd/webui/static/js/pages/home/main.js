@@ -4,7 +4,9 @@
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('homePage', function() {
+    var statsSeq = createSeq();
     return Object.assign({
+      _countTimers: {},
       files: '-',
       done: '-',
       categories: '-',
@@ -31,10 +33,19 @@ document.addEventListener('alpine:init', function() {
       },
 
       destroy: function() {
-        if (this.statsSub) this.statsSub();
+        statsSeq.bump();
+        if (this.statsSub) { this.statsSub(); this.statsSub = null; }
+        Object.keys(this._countTimers).forEach(function(k) {
+          clearInterval(this._countTimers[k]);
+        }, this);
+        this._countTimers = {};
       },
 
       countTo: function(key, target) {
+        if (this._countTimers[key]) {
+          clearInterval(this._countTimers[key]);
+          delete this._countTimers[key];
+        }
         var from = typeof this[key] === 'number' ? this[key] : 0;
         if (from === target) { this[key] = target; return; }
         var self = this;
@@ -44,12 +55,19 @@ document.addEventListener('alpine:init', function() {
           i++;
           var p = i / steps;
           self[key] = Math.round(from + (target - from) * (1 - Math.pow(1 - p, 3)));
-          if (i >= steps) { clearInterval(timer); self[key] = target; }
+          if (i >= steps) {
+            clearInterval(timer);
+            delete self._countTimers[key];
+            self[key] = target;
+          }
         }, 30);
+        this._countTimers[key] = timer;
       },
 
       refreshStats: async function() {
+        var seq = statsSeq.next();
         var data = await API.get('/api/stats');
+        if (!statsSeq.isCurrent(seq)) return;
         if (!data || !data.ok || !data.stats) {
           this.fail();
           this.loading = false;

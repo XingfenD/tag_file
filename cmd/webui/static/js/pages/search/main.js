@@ -117,18 +117,15 @@ document.addEventListener('alpine:init', function() {
 
       init: function() {
         this.fetchAllTags();
-        this.loadHistory();
         this.restoreFromUrl();
         this.fetchSchema();
       },
 
       fetchSchema: async function() {
         var d = await API.get('/api/search/schema');
-        if (!d || !d.ok) { reportFailure(d, '搜索类型加载失败'); return; }
-        if (Array.isArray(d.types) && d.types.length) {
-          this.schema = d.types;
-          this.loadHistory();
-        }
+        if (!d || !d.ok) reportFailure(d, '搜索类型加载失败');
+        else if (Array.isArray(d.types) && d.types.length) this.schema = d.types;
+        this.loadHistory();
       },
 
       /* 搜索条件与视图写回 URL：刷新保留、复制链接可分享。 */
@@ -324,40 +321,133 @@ document.addEventListener('alpine:init', function() {
       useHistory: function(h) {
         var query = h && h.query;
         if (!query) return;
-        var group = { qbid: nextNodeId(), logic: query.logic || 'and', conditions: [] };
-        (function fill(container, query, depth) {
-          (query.conditions || []).forEach(function(c) {
-            if (c.conditions) {
-              /* 构建器只渲染两层（根 → 分组 → 行）：更深的分组上提到此处，
-                 行本身与各自的 logic 都不丢，只是少一层括号。 */
-              if (depth >= 1) { fill(container, c, depth); return; }
-              var g = { qbid: nextNodeId(), logic: c.logic || 'and', conditions: [] };
-              container.conditions.push(g);
-              fill(g, c, depth + 1);
-              return;
+        function rowFromCond(c) {
+          var row = newRow();
+          row.type = c.type;
+          row.op = c.op;
+          switch (c.type) {
+            case 'filename':
+            case 'tag': row.value = c.value || ''; break;
+            case 'tag_value': row.tag = c.tag || ''; row.value = c.value || ''; break;
+            case 'size':
+              var bytes = typeof c.value === 'number' ? c.value : (parseFloat(c.value) || 0);
+              var bestUnit = 1;
+              for (var u = SIZE_UNITS.length - 1; u >= 0; u--) {
+                if (bytes >= SIZE_UNITS[u].v && bytes % SIZE_UNITS[u].v === 0) { bestUnit = SIZE_UNITS[u].v; break; }
+              }
+              row.num = String(bytes / bestUnit);
+              row.unit = String(bestUnit);
+              break;
+            case 'ext': row.value = Array.isArray(c.value) ? c.value.join(', ') : (c.value || ''); break;
+            case 'date': row.value = c.value || ''; break;
+          }
+          return row;
+        }
+        var MAX_DEPTH = 8;
+        var MAX_TERMS = 128;
+        var MAX_ROWS = 512;
+        function analyzeQuery(root) {
+          var leaves = 0, deep = false, invalid = false;
+          function walk(node, depth) {
+            var children = node.conditions || [];
+            for (var i = 0; i < children.length; i++) {
+              var c = children[i];
+              if (c && c.conditions) {
+                if (depth >= 1) deep = true;
+                if (depth + 1 > MAX_DEPTH) { invalid = true; return; }
+                walk(c, depth + 1);
+                if (invalid) return;
+              } else if (++leaves > MAX_ROWS) {
+                invalid = true;
+                return;
+              }
             }
-            var row = newRow();
-            row.type = c.type;
-            row.op = c.op;
-            switch (c.type) {
-              case 'filename':
-              case 'tag': row.value = c.value || ''; break;
-              case 'tag_value': row.tag = c.tag || ''; row.value = c.value || ''; break;
-              case 'size':
-                var bytes = typeof c.value === 'number' ? c.value : (parseFloat(c.value) || 0);
-                var bestUnit = 1;
-                for (var u = SIZE_UNITS.length - 1; u >= 0; u--) {
-                  if (bytes >= SIZE_UNITS[u].v && bytes % SIZE_UNITS[u].v === 0) { bestUnit = SIZE_UNITS[u].v; break; }
+          }
+          walk(root, 0);
+          return invalid ? null : { deep: deep };
+        }
+        var shape = analyzeQuery(query);
+        if (!shape) {
+          showToast('搜索历史的分组过深或条件过多，无法在构建器中恢复，请简化后重试', 'error');
+          return;
+        }
+        var group;
+        if (shape.deep) {
+          /* 构建器只渲染根→分组→行两层；更深分组按 DNF 展开以保持布尔语义。 */
+          var limitHit = false;
+          function rowsOf(list) {
+            var n = 0;
+            for (var i = 0; i < list.length; i++) n += list[i].length;
+            return n;
+          }
+          function dnf(node) {
+            var children = node.conditions || [];
+            if (!children.length) return [];
+            var lists = [];
+            for (var i = 0; i < children.length; i++) {
+              var c = children[i];
+              var child = c.conditions ? dnf(c) : [[c]];
+              if (limitHit) return [];
+              lists.push(child);
+            }
+            if (node.logic === 'or') {
+              var out = [], outRows = 0;
+              for (var j = 0; j < lists.length; j++) {
+                var list = lists[j];
+                var childRows = rowsOf(list);
+                if (out.length + list.length > MAX_TERMS || outRows + childRows > MAX_ROWS) {
+                  limitHit = true;
+                  return [];
                 }
-                row.num = String(bytes / bestUnit);
-                row.unit = String(bestUnit);
-                break;
-              case 'ext': row.value = Array.isArray(c.value) ? c.value.join(', ') : (c.value || ''); break;
-              case 'date': row.value = c.value || ''; break;
+                out = out.concat(list);
+                outRows += childRows;
+              }
+              return out;
             }
-            container.conditions.push(row);
+            var terms = [[]];
+            for (var k = 0; k < lists.length; k++) {
+              var nextList = lists[k];
+              if (!nextList.length) continue;
+              if (terms.length * nextList.length > MAX_TERMS) { limitHit = true; return []; }
+              var termRows = rowsOf(terms);
+              var nextRows = rowsOf(nextList);
+              if (terms.length * nextRows + nextList.length * termRows > MAX_ROWS) {
+                limitHit = true;
+                return [];
+              }
+              var next = [];
+              terms.forEach(function(term) {
+                nextList.forEach(function(sub) { next.push(term.concat(sub)); });
+              });
+              terms = next;
+            }
+            return terms;
+          }
+          var terms = dnf(query);
+          if (limitHit) {
+            showToast('搜索历史的分组过深或展开结果过多，无法在构建器中恢复，请简化后重试', 'error');
+            return;
+          }
+          group = { qbid: nextNodeId(), logic: 'or', conditions: [] };
+          terms.forEach(function(term) {
+            if (!term.length) return;
+            if (term.length === 1) group.conditions.push(rowFromCond(term[0]));
+            else group.conditions.push({ qbid: nextNodeId(), logic: 'and', conditions: term.map(rowFromCond) });
           });
-        })(group, query, 0);
+        } else {
+          group = { qbid: nextNodeId(), logic: query.logic || 'and', conditions: [] };
+          (function fill(container, source) {
+            (source.conditions || []).forEach(function(c) {
+              if (c.conditions) {
+                var g = { qbid: nextNodeId(), logic: c.logic || 'and', conditions: [] };
+                container.conditions.push(g);
+                fill(g, c);
+                return;
+              }
+              container.conditions.push(rowFromCond(c));
+            });
+          })(group, query);
+        }
         this.root = group;
         this.doSearch(1);
       }
@@ -378,9 +468,13 @@ queryToSummary = function(query, schema) {
       } else {
         var typeName = searchTypeLabel(c.type);
         var opName = '';
-        var typeOps = schemaHasType(schema, c.type) ? schemaOpsOf(schema, c.type) : [];
-        for (var j = 0; j < typeOps.length; j++) {
-          if (typeOps[j] === c.op) { opName = searchOpLabel(c.type, c.op); break; }
+        if (schema && schemaHasType(schema, c.type)) {
+          var typeOps = schemaOpsOf(schema, c.type);
+          for (var j = 0; j < typeOps.length; j++) {
+            if (typeOps[j] === c.op) { opName = searchOpLabel(c.type, c.op); break; }
+          }
+        } else {
+          opName = searchOpLabel(c.type, c.op);
         }
         var val = c.type === 'tag_value'
           ? ((c.tag || '') + (c.value ? '=' + c.value : ''))

@@ -37,7 +37,8 @@ document.addEventListener('alpine:init', function() {
 
   Alpine.data('fileDetailPage', function() {
     var tree = null;
-    var isRecommend = window.location.pathname === '/files/recommend';
+    var origin = new URLSearchParams((window.location && window.location.search) || '').get('from');
+    var isRecommend = window.location.pathname === '/files/recommend' || origin === 'recommend';
     var reqSeq = createSeq();
     var contentSeq = createSeq();
     var valueSeq = createSeq();
@@ -105,12 +106,15 @@ document.addEventListener('alpine:init', function() {
         this.groupEditor.page = this;
         this.loadRecentTags();
         if (this.recommend) {
-          this.recScope = sessionStorage.getItem('tagfile_recommend_scope') || 'todo';
+          this.recScope = readSession('tagfile_recommend_scope', '') || 'todo';
           this.recSeen = this.readSeen();
+          this.restoreRecommendProgress(window.location.pathname.indexOf('/files/detail/') === 0
+            ? pathFromLocation('/files/detail/')
+            : '');
         } else {
           this.filePath = pathFromLocation('/files/detail/');
         }
-        this.from = this.readOrigin();
+        this.from = this.recommend ? 'recommend' : this.readOrigin();
 
         this._onPopState = () => this.onPopState();
         window.addEventListener('popstate', this._onPopState);
@@ -134,6 +138,10 @@ document.addEventListener('alpine:init', function() {
         var tags = await Promise.all([ensureAiSchema(), API.loadAllTagsSafe()]);
         this.allTags = tags[1];
         if (this.recommend) {
+          if (window.location.pathname.indexOf('/files/detail/') === 0) {
+            await this.beginSwitch(pathFromLocation('/files/detail/'));
+            return;
+          }
           await this.nextFile();
           return;
         }
@@ -154,6 +162,7 @@ document.addEventListener('alpine:init', function() {
 
       beginSwitch: function(newPath) {
         this.filePath = newPath;
+        if (this.recommend) this.recEmpty = false;
         this.currentGroupID = 0;
         this.currentPage = 1;
         reqSeq.bump();
@@ -171,7 +180,7 @@ document.addEventListener('alpine:init', function() {
       readOrigin: function() {
         var search = (window.location && window.location.search) || '';
         var from = new URLSearchParams(search).get('from');
-        return from === 'search' || from === 'review' ? from : '';
+        return from === 'search' || from === 'review' || from === 'recommend' ? from : '';
       },
 
       get backHref() {
@@ -225,17 +234,16 @@ document.addEventListener('alpine:init', function() {
         tree.refreshFileRow({path: f.path, tag_cnt: f.tag_cnt, tag_done: f.tag_done, ai_status: f.ai_status});
       },
 
-      // seq/path 快照挡住迟到的旧文件响应；contentSeq 挡住迟到的标签区刷新。
       fetchDetail: async function(opts) {
         var silent = !!(opts && opts.silent);
         var contentToken = opts && opts.contentSeq;
         var seq = reqSeq.current();
         var path = this.filePath;
-        var data = await API.fileDetail(this.filePath, {
-          groupId: this.currentGroupID || 0,
-          page: this.currentPage || 1
-        });
+        var groupID = this.currentGroupID || 0;
+        var page = this.currentPage || 1;
+        var data = await API.fileDetail(this.filePath, { groupId: groupID, page: page });
         if (!reqSeq.isCurrent(seq) || path !== this.filePath) return { stale: true };
+        if ((this.currentGroupID || 0) !== groupID || (this.currentPage || 1) !== page) return { stale: true };
         if (!data.ok) return { err: (data.net ? '加载失败' : data.msg) || '文件不存在' };
         if (!data.detail) return { err: '' };
         if (contentToken != null && !contentSeq.isCurrent(contentToken)) return { stale: true };
@@ -275,7 +283,8 @@ document.addEventListener('alpine:init', function() {
 
       silentRefresh: async function() {
         if (this.loading || this.switching || this.tagsLoading || !this.detail || !this.filePath) return;
-        await this.fetchDetail({ silent: true });
+        var token = contentSeq.current();
+        await this.fetchDetail({ silent: true, contentSeq: token });
       },
 
       mirrorFileField: function(f, key, val) {
@@ -407,7 +416,7 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         showConfirm('该文件已有 AI 结果，重新识别会丢弃尚未审核的建议，确定继续？', function() {
           self.submitAiTask(true);
-        }, null, '', { title: '重新识别', confirmText: '重新识别', variant: 'primary' });
+        }, null, { title: '重新识别', confirmText: '重新识别', variant: 'primary' });
       },
 
       submitAiTask: async function(force) {
@@ -459,7 +468,7 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         showConfirm('拒绝该文件的 ' + ids.length + ' 条待审建议？', function() {
           return self.postSuggestionReview(ids, 'reject');
-        }, null, '', { title: '全部拒绝', confirmText: '全部拒绝' });
+        }, null, { title: '全部拒绝', confirmText: '全部拒绝' });
       },
 
       editPendingSuggestion: function(item) {
@@ -562,8 +571,8 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         var params = new URLSearchParams();
         params.set('file_path', self.filePath);
-        confirmDelete('确定删除标签组 ' + groupName + '？组内所有标签也会被移除。', '/api/files/group/' + groupID + '?' + params.toString(), {
-          name: groupName, okMsg: '标签组已删除', failMsg: '',
+        confirmDelete('确定删除标签组 «' + groupName + '»？组内所有标签也会被移除。', '/api/files/group/' + groupID + '?' + params.toString(), {
+          okMsg: '标签组已删除', failMsg: '',
           onOk: function() {
             if (self.currentGroupID === groupID) self.currentGroupID = 0;
             self.reloadGroupsAndTags();

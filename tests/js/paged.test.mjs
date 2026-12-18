@@ -194,6 +194,9 @@ test('createSelection single-sources toggle/toggleAll/prune/allSelected', () => 
   assert.equal(bag.allSelected([1, 2, 3]), true);
   assert.equal(bag.allSelected([1, 2]), false);
   assert.equal(bag.allSelected([]), false);
+  assert.equal(bag.allSelected([2, 3, 4]), false, 'same size but different members is not all selected');
+  assert.equal(bag.someSelected([2, 3, 4]), true);
+  assert.equal(bag.someSelected([4, 5]), false);
   bag.prune([2, 3]);
   assert.deepEqual(sel(), [2, 3]);
   bag.toggleAll([2, 3], false);

@@ -23,8 +23,12 @@ ensureAiSchema = function() {
   if (aiSchema) return Promise.resolve(aiSchema);
   if (!aiSchemaPromise) {
     aiSchemaPromise = API.get('/api/ai/schema').then(function(d) {
-      aiSchema = (d && d.ok && d.ai_statuses) ? d : null;
-      return aiSchema;
+      if (d && d.ok && d.ai_statuses) { aiSchema = d; return aiSchema; }
+      aiSchemaPromise = null;
+      return null;
+    }, function(e) {
+      aiSchemaPromise = null;
+      throw e;
     });
   }
   return aiSchemaPromise;
@@ -76,7 +80,7 @@ async function submitAiReview(ids, kind, opts) {
   list.forEach(function(id) { params.append('ids', id); });
   var d = await API.post('/api/ai/suggestions/' + (approve ? 'approve' : 'reject'), params);
   var count = approve ? (d && d.approved) : (d && d.rejected);
-  if (!count) count = list.length;
+  if (count == null) count = list.length;
   var okFallback = opts.okFallback || (approve ? '已通过 ' + count + ' 条建议' : '已拒绝 ' + count + ' 条建议');
   var failFallback = opts.failFallback || (opts.batch
     ? (approve ? '批量通过失败' : '批量拒绝失败')

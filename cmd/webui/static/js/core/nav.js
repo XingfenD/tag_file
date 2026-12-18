@@ -36,20 +36,18 @@ document.addEventListener('alpine:init', function() {
   Alpine.store('palette', {
     open: false,
     query: '',
-    highlight: 0,
+    highlight: -1,
     items: COMMAND_ITEMS,
     get filtered() { return commandMatches(this.items, this.query); },
     show: function() {
       this.query = '';
-      this.highlight = 0;
+      this.highlight = -1;
       this.open = true;
     },
     close: function() {
       this.open = false;
     },
-    onInput: function() { this.highlight = 0; },
-    /* ↑/↓ 走 core/components.js 的 suggestKeydown / suggestStep 原语：
-       与标签联想框同一套回绕与 Enter 语义。 */
+    onInput: function() { this.highlight = -1; },
     onKeydown: function(e) {
       var self = this;
       suggestKeydown(e, {
@@ -62,7 +60,9 @@ document.addEventListener('alpine:init', function() {
         pick: function(i) {
           var item = self.filtered[i];
           if (item) window.location.href = item.href;
-        }
+        },
+        selectFirstOnEnter: true,
+        tabSelects: false
       });
     }
   });
@@ -88,7 +88,7 @@ document.addEventListener('alpine:init', function() {
         this._statsWarned = false;
         return;
       }
-      /* SSE 与轮询都会重试，同一轮故障只提醒一次，避免每 15s 叠一条 toast。 */
+      /* 同一轮故障只提示一次，避免重试期间反复叠 toast。 */
       if (!this._statsWarned) {
         this._statsWarned = true;
         showToast((d && d.msg) || '状态刷新失败', 'error');

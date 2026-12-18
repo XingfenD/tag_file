@@ -1,5 +1,5 @@
 {{define "config_group"}}
-<div class="card config-group" :id="'config-card-' + g.id" x-show="groupVisible(g)" x-data="configGroup({ id: g.id })">
+<div class="card config-group" :id="'config-card-' + g.id" x-show="groupVisible(g)" x-data="configGroup({ id: g.id, anchorPrefix: 'config-card-' })">
     {{template "collapseHead" (dict "TitleExpr" "g.title" "BodyIDExpr" "'config-card-body-' + g.id" "Badges" true)}}
     <div class="config-group-body" :id="'config-card-body-' + g.id"
          :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">

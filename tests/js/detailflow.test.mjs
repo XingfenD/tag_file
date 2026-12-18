@@ -109,6 +109,19 @@ function treeFile(path, extra = {}) {
   };
 }
 
+async function remountRecommend(mounted, { get } = {}) {
+  const session = {};
+  for (let i = 0; i < mounted.sandbox.sessionStorage.length; i++) {
+    const key = mounted.sandbox.sessionStorage.key(i);
+    session[key] = mounted.sandbox.sessionStorage.getItem(key);
+  }
+  return mountDetail({
+    url: mounted.sandbox.location.href,
+    session,
+    ...(get ? { get } : {}),
+  });
+}
+
 test('adjacentPath steps and wraps, and a stale current starts at the first row', () => {
   const s = loadCore(['utils.js'], {});
   const rows = ['a', 'b', 'c'];
@@ -380,6 +393,178 @@ test('一个迟到的旧文件响应不得覆盖切换后的当前文件', async
   release();
   await settle(5);
   assert.equal(data.detail.file.id, 2, 'the stale A response must not replace B');
+});
+
+test('a stale silent refresh cannot overwrite an explicit reload of the same view', async () => {
+  const base = detailForPath('a.jpg', [pendingSug(1)]);
+  const gate = Promise.withResolvers();
+  let calls = 0;
+  const { data, settle } = await mountDetail({
+    detail: base,
+    fileDetail: async (_path, opts) => {
+      calls++;
+      if (calls === 2) {
+        await gate.promise;
+        return { ok: true, detail: detailForPath('a.jpg', [pendingSug(99)]) };
+      }
+      if (calls >= 3) return { ok: true, detail: detailForPath('a.jpg', [pendingSug(2)]) };
+      return { ok: true, detail: base };
+    },
+  });
+
+  const stale = data.silentRefresh();
+  const reload = data.reloadGroupsAndTags();
+  await reload;
+  await settle(4);
+  assert.equal(data.detail.pending_suggestions[0].suggestion_id, 2);
+
+  gate.resolve();
+  await stale;
+  await settle(4);
+  assert.equal(data.detail.pending_suggestions[0].suggestion_id, 2,
+    'the pre-reload silent response must not replace the explicit reload result');
+});
+
+test('recommend pushes a detail URL that refreshes back into recommend mode', async () => {
+  const rec = await mountDetail({
+    url: 'http://localhost/files/recommend',
+    get: async (req) => {
+      if (req.startsWith('/api/files/random')) {
+        return { ok: true, file: { id: 1, path: 'dir/a b.jpg' }, pool_total: 12, remaining: 7 };
+      }
+      return undefined;
+    },
+  });
+  assert.equal(rec.data.recommend, true);
+  assert.equal(rec.sandbox.location.pathname, '/files/detail/dir/a%20b.jpg');
+  assert.equal(rec.sandbox.location.search, '?from=recommend');
+
+  const progress = rec.data.recProgress;
+  assert.ok(progress > 0);
+  const refreshed = await remountRecommend(rec);
+  assert.equal(refreshed.data.recommend, true);
+  assert.equal(refreshed.data.filePath, 'dir/a b.jpg');
+  assert.equal(refreshed.data.recTotal, rec.data.recTotal);
+  assert.equal(refreshed.data.recRemaining, rec.data.recRemaining);
+  assert.equal(refreshed.data.recProgress, progress);
+});
+
+test('an empty recommend result clears the old file and stats before refresh and sidebar navigation', async () => {
+  const get = async (req) => {
+    if (!req.startsWith('/api/files/random')) return undefined;
+    const scope = new URLSearchParams(req.slice(req.indexOf('?') + 1)).get('scope');
+    return scope === 'todo'
+      ? { ok: true, file: { id: 1, path: 'a.jpg' }, pool_total: 8, remaining: 6 }
+      : { ok: true, file: null };
+  };
+  const rec = await mountDetail({
+    url: 'http://localhost/files/recommend',
+    tree: [treeFile('a.jpg')],
+    get,
+  });
+  assert.equal(rec.data.detail.file.path, 'a.jpg');
+  assert.ok(rec.data.recTotal > 0);
+
+  rec.data.recScope = 'all';
+  await rec.data.nextFile();
+  await rec.settle(5);
+  assert.equal(rec.data.recEmpty, true);
+  assert.equal(rec.data.detail, null);
+  assert.equal(rec.data.filePath, '');
+  assert.equal(rec.data.recTotal, 0);
+  assert.equal(rec.data.recRemaining, 0);
+  assert.equal(rec.sandbox.location.pathname, '/files/recommend');
+
+  const refreshed = await remountRecommend(rec, {
+    get: async (req) => (req.startsWith('/api/files/random') ? { ok: true, file: null } : undefined),
+  });
+  assert.equal(refreshed.data.recScope, 'all');
+  assert.equal(refreshed.data.recEmpty, true);
+  assert.equal(refreshed.data.detail, null);
+  assert.equal(refreshed.data.recTotal, 0);
+  assert.equal(refreshed.data.recRemaining, 0);
+
+  const rowA = rec.root.querySelector('#wb-dir-tree .tree-file[data-file-path="a.jpg"] a');
+  assert.ok(rowA);
+  rowA.dispatchEvent(new rec.doc.defaultView.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+  await rec.settle(8);
+  assert.equal(rec.data.recEmpty, false);
+  assert.equal(rec.data.filePath, 'a.jpg');
+  assert.equal(rec.data.detail.file.path, 'a.jpg');
+  assert.ok(rec.root.querySelector('.wb-name'));
+  assert.equal(rec.sandbox.location.pathname, '/files/detail/a.jpg');
+  assert.equal(rec.sandbox.location.search, '?from=recommend');
+
+  const reopened = await remountRecommend(rec);
+  assert.equal(reopened.data.recommend, true);
+  assert.equal(reopened.data.recEmpty, false);
+  assert.equal(reopened.data.filePath, 'a.jpg');
+  assert.ok(reopened.root.querySelector('.wb-pipeline'));
+});
+
+test('a failed recommend range switch refreshes into the selected scope without old progress', async () => {
+  let fail = false;
+  const rec = await mountDetail({
+    url: 'http://localhost/files/recommend',
+    get: async (req) => {
+      if (!req.startsWith('/api/files/random')) return undefined;
+      if (fail) return { ok: false, msg: 'random failed' };
+      return { ok: true, file: { id: 1, path: 'a.jpg' }, pool_total: 8, remaining: 6 };
+    },
+  });
+  assert.ok(rec.data.recTotal > 0);
+
+  fail = true;
+  rec.data.recScope = 'untagged';
+  await rec.data.nextFile();
+  await rec.settle(5);
+  assert.ok(rec.data.error);
+  assert.equal(rec.data.detail, null);
+  assert.equal(rec.data.recTotal, 0);
+  assert.equal(rec.data.recRemaining, 0);
+  assert.equal(rec.sandbox.location.pathname, '/files/recommend');
+
+  const refreshed = await remountRecommend(rec, {
+    get: async (req) => {
+      if (!req.startsWith('/api/files/random')) return undefined;
+      return { ok: false, msg: 'random failed' };
+    },
+  });
+  assert.equal(refreshed.data.recScope, 'untagged');
+  assert.equal(refreshed.data.error !== '', true);
+  assert.equal(refreshed.data.detail, null);
+  assert.equal(refreshed.data.recTotal, 0);
+  assert.equal(refreshed.data.recRemaining, 0);
+  assert.equal(refreshed.requests.fileDetail.length, 0);
+  assert.ok(refreshed.requests.get.some((url) => url.includes('scope=untagged')));
+});
+
+test('recommend disables scope changes while a next-file request is in flight', async () => {
+  const gate = Promise.withResolvers();
+  let defer = false;
+  const { root, data, settle } = await mountDetail({
+    url: 'http://localhost/files/recommend',
+    get: async (req) => {
+      if (!req.startsWith('/api/files/random')) return undefined;
+      if (defer) {
+        await gate.promise;
+        return { ok: true, file: { id: 2, path: 'b.jpg' }, pool_total: 4, remaining: 3 };
+      }
+      return { ok: true, file: { id: 1, path: 'a.jpg' }, pool_total: 4, remaining: 3 };
+    },
+  });
+  const trigger = root.querySelector('.wb-pipeline .select-menu-trigger');
+  assert.equal(trigger.disabled, false);
+
+  defer = true;
+  const pending = data.nextFile();
+  await settle();
+  assert.equal(trigger.disabled, true);
+
+  gate.resolve();
+  await pending;
+  await settle();
+  assert.equal(trigger.disabled, false);
 });
 
 test('re-recognition clears the pending section optimistically', async () => {

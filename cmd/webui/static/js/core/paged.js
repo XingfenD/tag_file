@@ -111,10 +111,19 @@ function createSelection(key) {
     this[key] = checked ? ids.slice() : [];
   };
   bag.allSelected = function(ids) {
-    return ids.length > 0 && this[key].length === ids.length;
+    if (!ids || ids.length === 0 || this[key].length !== ids.length) return false;
+    var selected = {};
+    this[key].forEach(function(id) { selected[id] = true; });
+    for (var i = 0; i < ids.length; i++) if (!selected[ids[i]]) return false;
+    return true;
   };
   bag.someSelected = function(ids) {
-    return this[key].length > 0 && this[key].length < ids.length;
+    if (!ids || ids.length === 0 || this[key].length === 0) return false;
+    var pool = {};
+    ids.forEach(function(id) { pool[id] = true; });
+    var hits = 0;
+    this[key].forEach(function(id) { if (pool[id]) hits++; });
+    return hits > 0 && hits < ids.length;
   };
   bag.prune = function(aliveIds) {
     var alive = {};

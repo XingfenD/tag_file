@@ -71,7 +71,7 @@
                     <div class="card-section wb-pipeline">
                         <div class="toolbar">
                             <strong class="wb-pipeline-title">{{template "icon" (dict "Name" "dice")}} 随机打标</strong>
-                            {{template "selectMenuField" (dict "Options" "recScopeOptions" "Model" "recScope" "Change" "nextFile")}}
+                            {{template "selectMenuField" (dict "Options" "recScopeOptions" "Model" "recScope" "Change" "nextFile" "Disabled" "pipelineBusy")}}
                             <button type="button" class="btn btn-ghost btn-sm" @click="nextFile()" :disabled="loading || switching">跳过</button>
                         </div>
                         <span class="text-muted wb-rec-counts"

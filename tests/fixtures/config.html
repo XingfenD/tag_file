@@ -101,7 +101,7 @@
     
     <template x-for="g in blocks" :key="g.id">
         
-<div class="card config-group" :id="'config-card-' + g.id" x-show="groupVisible(g)" x-data="configGroup({ id: g.id })">
+<div class="card config-group" :id="'config-card-' + g.id" x-show="groupVisible(g)" x-data="configGroup({ id: g.id, anchorPrefix: 'config-card-' })">
     
 <div class="config-group-head" role="button" tabindex="0"
      :aria-expanded="!collapsed" :aria-controls="&#39;config-card-body-&#39; &#43; g.id"
