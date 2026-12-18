@@ -12,7 +12,7 @@ import (
 // New opens an isolated, fully migrated SQLite test database backed by a file
 // under t.TempDir(), closed at cleanup; each call gets its own *gorm.DB so
 // tests can run in parallel without sharing process state.
-func New(t *testing.T) *gorm.DB {
+func New(t testing.TB) *gorm.DB {
 	t.Helper()
 
 	dbPath := filepath.Join(t.TempDir(), "test.db")
