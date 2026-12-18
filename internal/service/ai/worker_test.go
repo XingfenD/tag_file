@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1005,19 +1007,6 @@ func TestRetryTask_RefusesLiveRunningTask(t *testing.T) {
 	}
 }
 
-func closedLocalPort(t *testing.T) string {
-	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("reserve loopback port: %v", err)
-	}
-	port := fmt.Sprint(listener.Addr().(*net.TCPAddr).Port)
-	if err := listener.Close(); err != nil {
-		t.Fatalf("close listener: %v", err)
-	}
-	return port
-}
-
 func derefAny(id *uint) any {
 	if id == nil {
 		return nil
@@ -1077,6 +1066,20 @@ func TestWorker_ProviderDispatchFollowsConfig(t *testing.T) {
 		}
 	}
 
+	var ollamaHits, openaiHits, anthropicHits atomic.Int32
+	probe := func(hits *atomic.Int32) *httptest.Server {
+		t.Helper()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			hits.Add(1)
+			http.Error(w, "endpoint unavailable", http.StatusServiceUnavailable)
+		}))
+		t.Cleanup(srv.Close)
+		return srv
+	}
+	ollamaSrv := probe(&ollamaHits)
+	openaiSrv := probe(&openaiHits)
+	anthropicSrv := probe(&anthropicHits)
+
 	picture := registerMedia(t, "a.jpg", imgtest.EncodeFrame(t, imgtest.TintRed, imgtest.BandBrightness(0b0000_1111)))
 	result, err := svc.EnqueuePaths([]string{"a.jpg"}, false)
 	if err != nil {
@@ -1086,12 +1089,11 @@ func TestWorker_ProviderDispatchFollowsConfig(t *testing.T) {
 		t.Fatalf("queued %d tasks, want 1 (skipped: %+v)", len(result.Queued), result.Skipped)
 	}
 
-	failOnce := func(why string) *model.AITask {
+	failOnce := func(why string) {
 		t.Helper()
 		svc.StartWorker()
 		waitFor(t, why, func() bool { return statusOf(t, picture.FileID) == ai.TaskFailed })
 		svc.StopWorker()
-		return newestTask(t, picture.FileID)
 	}
 	retry := func() {
 		t.Helper()
@@ -1099,44 +1101,44 @@ func TestWorker_ProviderDispatchFollowsConfig(t *testing.T) {
 			t.Fatalf("RetryTask: %v", err)
 		}
 	}
-
-	ollamaPort := closedLocalPort(t)
-	openaiPort := closedLocalPort(t)
-	anthropicPort := closedLocalPort(t)
-	if ollamaPort == openaiPort || openaiPort == anthropicPort || ollamaPort == anthropicPort {
-		t.Fatalf("保留到重复端口 (%s/%s/%s), 无法区分端点", ollamaPort, openaiPort, anthropicPort)
+	only := func(why string, want *atomic.Int32, others ...*atomic.Int32) {
+		t.Helper()
+		if want.Load() == 0 {
+			t.Errorf("%s: selected provider got no request", why)
+		}
+		for _, other := range others {
+			if got := other.Load(); got != 0 {
+				t.Errorf("%s: unexpected provider got %d request(s)", why, got)
+			}
+		}
+		want.Store(0)
+		for _, other := range others {
+			other.Store(0)
+		}
 	}
 
-	set(ai.KeyOllamaURL, "http://127.0.0.1:"+ollamaPort)
-	task := failOnce("默认 ollama 端点在死地址上失败")
-	if !strings.Contains(task.Error, ollamaPort) {
-		t.Errorf("Error = %q, want 点名 ollama 端口 %s", task.Error, ollamaPort)
-	}
+	set(ai.KeyOllamaURL, ollamaSrv.URL)
+	failOnce("default ollama endpoint fails")
+	only("default ollama", &ollamaHits, &openaiHits, &anthropicHits)
 
 	set(ai.KeyProvider, ai.ProviderOpenAI)
-	set(ai.KeyOpenAIURL, "http://127.0.0.1:"+openaiPort)
+	set(ai.KeyOpenAIURL, openaiSrv.URL)
 	set(ai.KeyOpenAIModel, "gpt-4o")
 	retry()
-	task = failOnce("切到 openai 后在另一个死地址上失败")
-	if !strings.Contains(task.Error, openaiPort) || strings.Contains(task.Error, ollamaPort) {
-		t.Errorf("Error = %q, want 只点名 openai 端口 %s (分派没有跟着 ai_provider 走)", task.Error, openaiPort)
-	}
+	failOnce("openai endpoint fails")
+	only("openai", &openaiHits, &ollamaHits, &anthropicHits)
 
 	set(ai.KeyProvider, ai.ProviderAnthropic)
-	set(ai.KeyAnthropicURL, "http://127.0.0.1:"+anthropicPort)
+	set(ai.KeyAnthropicURL, anthropicSrv.URL)
 	set(ai.KeyAnthropicModel, "claude-sonnet-4-5")
 	retry()
-	task = failOnce("切到 anthropic 后在第三个死地址上失败")
-	if !strings.Contains(task.Error, anthropicPort) || strings.Contains(task.Error, openaiPort) {
-		t.Errorf("Error = %q, want 只点名 anthropic 端口 %s", task.Error, anthropicPort)
-	}
+	failOnce("anthropic endpoint fails")
+	only("anthropic", &anthropicHits, &ollamaHits, &openaiHits)
 
 	seedRaw(t, ai.KeyProvider, "bogus")
 	retry()
-	task = failOnce("非法端点类型回落到 ollama")
-	if !strings.Contains(task.Error, ollamaPort) || strings.Contains(task.Error, anthropicPort) {
-		t.Errorf("Error = %q, want 回落 ollama 端口 %s", task.Error, ollamaPort)
-	}
+	failOnce("invalid provider falls back to ollama")
+	only("invalid provider fallback", &ollamaHits, &openaiHits, &anthropicHits)
 
 	if got := countSuggestions(t, picture.FileID, ai.ReviewPending); got != 0 {
 		t.Errorf("四个失败任务留下 %d 条待审建议, want 0", got)

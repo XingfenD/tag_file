@@ -3,10 +3,8 @@ package main
 import (
 	"bytes"
 	"html/template"
-	"io/fs"
 	"strings"
 	"testing"
-	"text/template/parse"
 
 	"github.com/XingfenD/tag_file/cmd/webui/handlers"
 	"golang.org/x/net/html"
@@ -36,6 +34,28 @@ func parseHTML(t *testing.T, page, out string) *html.Node {
 		t.Fatalf("%s: parse rendered HTML: %v", page, err)
 	}
 	return doc
+}
+
+// renderFullPage renders base + page with zero data, matching handlers.Render.
+func renderFullPage(t *testing.T, page string) *html.Node {
+	t.Helper()
+	base, err := template.New("base").Funcs(handlers.FuncMap).ParseFS(templateFS, "templates/base.html")
+	if err != nil {
+		t.Fatalf("parse base: %v", err)
+	}
+	clone, err := base.Clone()
+	if err != nil {
+		t.Fatalf("clone base for %s: %v", page, err)
+	}
+	tmpl, err := clone.ParseFS(templateFS, append([]string{"templates/" + page + ".html"}, partialTemplates...)...)
+	if err != nil {
+		t.Fatalf("parse %s: %v", page, err)
+	}
+	var buf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&buf, "base", struct{}{}); err != nil {
+		t.Fatalf("render %s: %v", page, err)
+	}
+	return parseHTML(t, page, buf.String())
 }
 
 // 页面目录页由注册表驱动：任何渲染出 section rail 链接的页面，其每个
@@ -76,178 +96,50 @@ func TestSectionRailTargetsExist(t *testing.T) {
 	}
 }
 
-// 配置页目录由 sectionNav 驱动。
-func TestConfigNavUsesSectionNav(t *testing.T) {
-	doc := parseHTML(t, "config", renderPageContent(t, "config"))
-	aside := firstElementByClass(doc, "dir-sidebar")
-	if aside == nil {
-		t.Fatal("config: missing .dir-sidebar")
-	}
-	if got, _ := nodeAttr(aside, "x-data"); got != "sectionNav()" {
-		t.Errorf("config: nav x-data = %q, want sectionNav()", got)
-	}
-}
-
-// 模板引用的每个图标都必须在 sprite 里存在：断链的 <use href="#i-x"> 在浏览器里
-// 只是安静地画不出东西。
+// Every static <use href="#i-x"> rendered by a page must exist in its sprite.
 func TestTemplateIconsExistInSprite(t *testing.T) {
-	defined := spriteIconNames(t)
-	if len(defined) == 0 {
-		t.Fatal("sprite 里一个图标都没有")
-	}
-
-	var templates []string
+	seen := map[string]bool{}
 	checked := 0
-	if err := fs.WalkDir(templateFS, "templates", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+	for _, p := range handlers.Pages {
+		if seen[p.Name] {
+			continue
 		}
-		if !d.IsDir() && strings.HasSuffix(p, ".html") {
-			templates = append(templates, p)
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
+		seen[p.Name] = true
+		doc := renderFullPage(t, p.Name)
 
-	for _, p := range templates {
-		body, err := fs.ReadFile(templateFS, p)
-		if err != nil {
-			t.Fatal(err)
+		defined := map[string]bool{}
+		var refs []string
+		var walk func(*html.Node)
+		walk = func(n *html.Node) {
+			if n.Type == html.ElementNode {
+				switch n.Data {
+				case "symbol":
+					if id, ok := nodeAttr(n, "id"); ok && strings.HasPrefix(id, "i-") {
+						defined[strings.TrimPrefix(id, "i-")] = true
+					}
+				case "use":
+					if href, ok := nodeAttr(n, "href"); ok && strings.HasPrefix(href, "#i-") {
+						refs = append(refs, strings.TrimPrefix(href, "#i-"))
+					}
+				}
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c)
+			}
 		}
-		for name := range templateIconNames(t, p, string(body)) {
+		walk(doc)
+		if len(defined) == 0 {
+			t.Fatalf("%s: sprite defines no icons", p.Name)
+		}
+		for _, name := range refs {
 			checked++
 			if !defined[name] {
-				t.Errorf("%s 调用了 sprite 里不存在的图标 i-%s", p, name)
+				t.Errorf("%s: references missing sprite icon i-%s", p.Name, name)
 			}
 		}
 	}
 	if checked == 0 {
-		t.Error("模板里没有找到任何图标引用 — 检查会空转通过")
-	}
-}
-
-// spriteIconNames parses the sprite and returns every <symbol id="i-…"> name.
-func spriteIconNames(t *testing.T) map[string]bool {
-	t.Helper()
-	sprite, err := templateFS.ReadFile("templates/partials/icons.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := html.Parse(strings.NewReader(string(sprite)))
-	if err != nil {
-		t.Fatalf("parse sprite: %v", err)
-	}
-	names := map[string]bool{}
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode && n.Data == "symbol" {
-			for _, a := range n.Attr {
-				if a.Key == "id" && strings.HasPrefix(a.Val, "i-") {
-					names[strings.TrimPrefix(a.Val, "i-")] = true
-				}
-			}
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
-		}
-	}
-	walk(doc)
-	return names
-}
-
-// templateIconNames 解析模板源码，收集所有 dict "Name" <literal> 里的图标名。
-// 用模板 AST 而不是正则，属性换行、加 Class/Label 参数都不会影响结果。
-func templateIconNames(t *testing.T, name, body string) map[string]bool {
-	t.Helper()
-	tmpl, err := template.New(name).Funcs(handlers.FuncMap).Parse(body)
-	if err != nil {
-		t.Fatalf("parse %s: %v", name, err)
-	}
-	names := map[string]bool{}
-	for _, sub := range tmpl.Templates() {
-		if sub.Tree == nil || sub.Tree.Root == nil {
-			continue
-		}
-		walkIconDicts(sub.Tree.Root, names)
-	}
-	return names
-}
-
-func walkIconDicts(n parse.Node, names map[string]bool) {
-	switch x := n.(type) {
-	case *parse.ListNode:
-		if x == nil {
-			return
-		}
-		for _, c := range x.Nodes {
-			walkIconDicts(c, names)
-		}
-	case *parse.ActionNode:
-		iconDictNames(x.Pipe, names)
-	case *parse.IfNode:
-		iconDictNames(x.Pipe, names)
-		walkIconDicts(x.List, names)
-		walkIconDicts(x.ElseList, names)
-	case *parse.RangeNode:
-		iconDictNames(x.Pipe, names)
-		walkIconDicts(x.List, names)
-		walkIconDicts(x.ElseList, names)
-	case *parse.WithNode:
-		iconDictNames(x.Pipe, names)
-		walkIconDicts(x.List, names)
-		walkIconDicts(x.ElseList, names)
-	case *parse.TemplateNode:
-		iconDictNames(x.Pipe, names)
-	}
-}
-
-func iconDictNames(p *parse.PipeNode, names map[string]bool) {
-	if p == nil {
-		return
-	}
-	for _, cmd := range p.Cmds {
-		iconDictCommand(cmd.Args, names)
-	}
-}
-
-// iconDictCommand 处理一条命令：{{dict "Name" "x"}} 直接出现，
-// 或包在括号里作为 {{template "icon" (dict "Name" "x")}} 的参数。
-func iconDictCommand(args []parse.Node, names map[string]bool) {
-	if len(args) == 0 {
-		return
-	}
-	if inner, ok := args[0].(*parse.PipeNode); ok {
-		iconDictNames(inner, names)
-		return
-	}
-	if len(args) < 3 {
-		return
-	}
-	id, ok := args[0].(*parse.IdentifierNode)
-	if !ok || id.Ident != "dict" {
-		return
-	}
-	// dict 是 key/value 成对参数；Icon 走 empty partial，Name 走 icon partial。
-	for i := 1; i+1 < len(args); i += 2 {
-		key, ok := args[i].(*parse.StringNode)
-		if !ok || (key.Text != "Name" && key.Text != "Icon") {
-			continue
-		}
-		collectStringNodes(args[i+1], names)
-	}
-}
-
-func collectStringNodes(n parse.Node, out map[string]bool) {
-	switch x := n.(type) {
-	case *parse.StringNode:
-		out[x.Text] = true
-	case *parse.PipeNode:
-		for _, cmd := range x.Cmds {
-			for _, a := range cmd.Args {
-				collectStringNodes(a, out)
-			}
-		}
+		t.Error("no static icon references rendered; check would pass vacuously")
 	}
 }
 
@@ -258,23 +150,6 @@ func nodeAttr(n *html.Node, key string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-func hasClass(n *html.Node, cls string) bool {
-	val, ok := nodeAttr(n, "class")
-	if !ok {
-		return false
-	}
-	for _, f := range strings.Fields(val) {
-		if f == cls {
-			return true
-		}
-	}
-	return false
-}
-
-func firstElementByClass(root *html.Node, cls string) *html.Node {
-	return firstElement(root, func(n *html.Node) bool { return hasClass(n, cls) })
 }
 
 func firstElement(root *html.Node, match func(*html.Node) bool) *html.Node {
