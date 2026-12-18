@@ -6,6 +6,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Fixed / 修复
 
+- Send `X-Content-Type-Options: nosniff` on raw file responses and a strict no-script CSP for HTML/SVG/XML and unknown-extension files.
+- 原图响应统一加 `X-Content-Type-Options: nosniff`，HTML/SVG/XML 及未知扩展名文件额外加严格禁止脚本的 CSP。
+
 - Report a failed category reload instead of silently emptying the sidebar, trim tag form fields before submitting, and refuse whitespace-only tag names.
 - 分类加载失败时播报错误并保留侧栏列表，标签表单提交前裁剪前后空白并拒绝纯空白名称。
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -220,6 +221,44 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"detail": detail})
 }
 
+const strictContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'"
+
+func isActiveRawMediaType(mediaType string) bool {
+	switch mediaType {
+	case "text/html", "text/xml", "application/xml":
+		return true
+	}
+	return strings.HasSuffix(mediaType, "+xml")
+}
+
+func parseMediaType(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if mediaType, _, err := mime.ParseMediaType(raw); err == nil {
+		return mediaType
+	}
+	if i := strings.IndexByte(raw, ';'); i >= 0 {
+		raw = raw[:i]
+	}
+	return strings.ToLower(strings.TrimSpace(raw))
+}
+
+// rawNeedsStrictCSP reports whether a raw file may be served as an active
+// document. Unknown extensions count because ServeContent sniffs their bytes
+// and can emit text/html.
+func rawNeedsStrictCSP(f *model.File) bool {
+	if isActiveRawMediaType(parseMediaType(f.FileType)) {
+		return true
+	}
+	extensionType := parseMediaType(mime.TypeByExtension(strings.ToLower(filepath.Ext(f.FilePath))))
+	if extensionType == "" {
+		return true
+	}
+	return isActiveRawMediaType(extensionType)
+}
+
 func (rt *Router) HandleFileRaw(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的文件ID")
 	if !ok {
@@ -232,6 +271,10 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 		return
 	}
 	c.Header("Cache-Control", "private, max-age=60")
+	c.Header("X-Content-Type-Options", "nosniff")
+	if rawNeedsStrictCSP(f) {
+		c.Header("Content-Security-Policy", strictContentSecurityPolicy)
+	}
 	c.File(rt.FileSvc.ResolveAbsPath(f.FilePath))
 }
 
@@ -266,7 +309,7 @@ func (rt *Router) HandleFileThumb(c *gin.Context) {
 	c.Header("Content-Type", thumb.ContentType)
 	c.Header("X-Content-Type-Options", "nosniff")
 	if thumb.ContentType == "image/svg+xml" {
-		c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+		c.Header("Content-Security-Policy", strictContentSecurityPolicy)
 	}
 	http.ServeContent(c.Writer, c.Request, filepath.Base(thumb.Path), thumb.ModTime, f)
 }

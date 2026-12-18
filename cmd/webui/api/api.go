@@ -3,7 +3,6 @@
 package api
 
 import (
-	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -161,16 +160,22 @@ func respondInternalErr(c *gin.Context, msg string, extra ...map[string]any) {
 }
 
 func respondServiceErr(c *gin.Context, err error) {
-	switch {
-	case errors.Is(err, serr.NotFound):
-		respondNotFound(c, err.Error())
-	case errors.Is(err, serr.Conflict):
-		respondConflict(c, err.Error())
-	case errors.Is(err, serr.Invalid):
-		respondErr(c, err.Error())
-	default:
+	kind, msg, ok := serr.Classify(err)
+	if !ok {
 		log.Printf("[api] %s %s: internal error: %v", c.Request.Method, c.Request.URL.Path, err)
-		respondInternalErr(c, "服务器内部错误")
+		respondInternalErr(c, serr.InternalMessage)
+		return
+	}
+	switch kind {
+	case serr.NotFound:
+		respondNotFound(c, msg)
+	case serr.Conflict:
+		respondConflict(c, msg)
+	case serr.Invalid:
+		respondErr(c, msg)
+	default:
+		log.Printf("[api] %s %s: unclassified error kind: %v", c.Request.Method, c.Request.URL.Path, err)
+		respondInternalErr(c, serr.InternalMessage)
 	}
 }
 

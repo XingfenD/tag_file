@@ -6,6 +6,28 @@ import (
 	"testing"
 )
 
+func TestClassify(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		kind error
+		msg  string
+		ok   bool
+	}{
+		{"not found", fmt.Errorf("outer: %w", NotFoundf("缺少 %d", 7)), NotFound, "outer: 缺少 7", true},
+		{"conflict", Conflictf("重名 %s", "猫"), Conflict, "重名 猫", true},
+		{"invalid", Invalidf("非法 %s", "x"), Invalid, "非法 x", true},
+		{"internal", errors.New("database is locked"), nil, "", false},
+	}
+	for _, tc := range cases {
+		kind, msg, ok := Classify(tc.err)
+		if kind != tc.kind || msg != tc.msg || ok != tc.ok {
+			t.Errorf("%s: Classify = (%v, %q, %v), want (%v, %q, %v)",
+				tc.name, kind, msg, ok, tc.kind, tc.msg, tc.ok)
+		}
+	}
+}
+
 func TestOnCreateRace(t *testing.T) {
 	createErr := errors.New("constraint violated")
 	conflict := Conflictf("已存在")

@@ -6,6 +6,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
 // seedSuggestion 按识别管线写入的原样插一条待审建议：raw 与生效 Final* 同文本、pending、
@@ -606,5 +607,45 @@ func TestUpdateSuggestion_RewritingFinalValuesClearsThePin(t *testing.T) {
 	}
 	if got := suggestionOf(t, id); got.FinalTagID != nil {
 		t.Fatalf("final_tag_id = %d, want nil after a rename", *got.FinalTagID)
+	}
+}
+
+// Empty edited fields are public validation failures, not internal errors.
+func TestApprove_EmptyEditableFieldsKeepPublicMessage(t *testing.T) {
+	setupTestDB(t)
+	f := seedFile(t, "clothes/pants.jpg")
+	if _, err := newCategorySvc(t).AddCategory("服饰", ""); err != nil {
+		t.Fatalf("seed category: %v", err)
+	}
+	pin := uint(12345)
+	cases := []struct {
+		name     string
+		category string
+		tag      string
+		pin      *uint
+	}{
+		{"empty category", "", "裤子", nil},
+		{"empty tag name", "服饰", "", nil},
+		{"pinned empty category", "", "裤子", &pin},
+	}
+	logs := captureLogs(t)
+	for _, tc := range cases {
+		id := seedSuggestion(t, f.FileID, "服饰", "裤子", "黑色")
+		if err := newAISvc(t).UpdateSuggestion(id, tc.category, tc.tag, "黑色", tc.pin); err != nil {
+			t.Fatalf("%s: edit suggestion: %v", tc.name, err)
+		}
+		n, failures, err := newAISvc(t).Approve([]uint{id})
+		if err != nil {
+			t.Fatalf("%s: Approve returned batch error: %v", tc.name, err)
+		}
+		if n != 0 || len(failures) != 1 || failures[0].Code != ai.FailFailed {
+			t.Fatalf("%s: Approve = (%d, %v, nil), want one failed row", tc.name, n, failures)
+		}
+		if failures[0].Msg == "" || failures[0].Msg == serr.InternalMessage {
+			t.Errorf("%s: failure msg = %q, want non-empty public message", tc.name, failures[0].Msg)
+		}
+		if got := logs.count(); got != 0 {
+			t.Errorf("%s: public validation logged %d internal error line(s)", tc.name, got)
+		}
 	}
 }

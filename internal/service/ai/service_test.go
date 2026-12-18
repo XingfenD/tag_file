@@ -78,59 +78,57 @@ func seedFile(t *testing.T, path string) *model.File {
 	return f
 }
 
-// An approval is one unit: the tag, its association (with the counter it moves)
-// and the review row commit together. A failed review write must not leave a
-// real association behind a still-pending suggestion.
-func TestApproveRollsBackAssociationWhenReviewWriteFails(t *testing.T) {
+func TestApprove_BatchIsolatesInternalFailure(t *testing.T) {
 	setupTestDB(t)
-	captureLogs(t)
-
-	f := seedFile(t, "clothes/shirt.jpg")
+	logs := captureLogs(t)
 	if _, err := newCategorySvc(t).AddCategory("服饰", ""); err != nil {
 		t.Fatalf("seed category: %v", err)
 	}
-	id := seedSuggestion(t, f.FileID, "服饰", "衬衫", "白色")
+	okFile := seedFile(t, "clothes/ok.jpg")
+	badFile := seedFile(t, "clothes/bad.jpg")
+	okID := seedSuggestion(t, okFile.FileID, "服饰", "好", "白色")
+	badID := seedSuggestion(t, badFile.FileID, "服饰", "坏", "黑色")
 
-	if err := dbOf(t).Callback().Update().Before("gorm:update").Register("test:fail_suggestions", func(tx *gorm.DB) {
-		if tx.Statement.Table == "ai_suggestions" {
-			tx.AddError(errors.New("injected suggestion update failure"))
+	const internal = "injected batch failure"
+	if err := dbOf(t).Callback().Update().Before("gorm:update").Register("test:fail_bad_suggestion_update", func(tx *gorm.DB) {
+		if tx.Statement.Table != "ai_suggestions" {
+			return
+		}
+		if m, ok := tx.Statement.Model.(*model.AISuggestion); ok && m.SuggestionID == badID {
+			tx.AddError(errors.New(internal))
 		}
 	}); err != nil {
 		t.Fatalf("register callback: %v", err)
 	}
 
-	n, failures, err := newAISvc(t).Approve([]uint{id})
+	n, failures, err := newAISvc(t).Approve([]uint{okID, badID})
 	if err != nil {
-		t.Fatalf("Approve returned a batch error: %v", err)
+		t.Fatalf("Approve returned batch error: %v", err)
 	}
-	if n != 0 || len(failures) != 1 || failures[0].ID != id {
-		t.Fatalf("Approve = (%d, %v), want the one id reported as a failure", n, failures)
+	if n != 1 || len(failures) != 1 {
+		t.Fatalf("Approve = (%d, %v, nil), want 1 approved and 1 failure", n, failures)
 	}
-
-	if got := suggestionOf(t, id); got.ReviewStatus != ai.ReviewPending {
-		t.Errorf("review_status = %q, want %q after rollback", got.ReviewStatus, ai.ReviewPending)
+	if failures[0].ID != badID || failures[0].Code != ai.FailFailed || failures[0].Msg != serr.InternalMessage {
+		t.Fatalf("failure = %+v, want id %d code %q generic msg", failures[0], badID, ai.FailFailed)
 	}
-	var assoc int64
-	if err := dbOf(t).Model(&model.TagGroupTag{}).Where("file_id = ?", f.FileID).Count(&assoc).Error; err != nil {
-		t.Fatalf("count associations: %v", err)
-	}
-	if assoc != 0 {
-		t.Errorf("association rows = %d after rollback, want 0", assoc)
-	}
-	var tags int64
-	if err := dbOf(t).Model(&model.Tag{}).Where("tag_name = ?", "衬衫").Count(&tags).Error; err != nil {
-		t.Fatalf("count tags: %v", err)
-	}
-	if tags != 0 {
-		t.Errorf("tag created for a rolled-back approval: %d rows", tags)
+	if len(logs.containing(internal)) == 0 {
+		t.Error("internal error detail must be logged server-side")
 	}
 
-	got, err := newFileSvc(t).FindByID(f.FileID)
-	if err != nil || got == nil {
-		t.Fatalf("find file: %v", err)
+	if got := suggestionOf(t, okID); got.ReviewStatus != ai.ReviewApproved || got.ApprovedTagID == nil {
+		t.Fatalf("successful row = %+v, want approved with a tag", got)
 	}
-	if got.TagCnt != 0 {
-		t.Errorf("TagCnt = %d after rollback, want 0", got.TagCnt)
+	if got := suggestionOf(t, badID); got.ReviewStatus != ai.ReviewPending || got.ApprovedTagID != nil {
+		t.Fatalf("failed row = %+v, want pending after rollback", got)
+	}
+	if assoc := fileTagState(t, okFile.FilePath, okFile.FileID); len(assoc) != 1 {
+		t.Fatalf("successful file associations = %v, want 1", assoc)
+	}
+	if assoc := fileTagState(t, badFile.FilePath, badFile.FileID); len(assoc) != 0 {
+		t.Fatalf("failed file associations = %v, want 0 after rollback", assoc)
+	}
+	if names := libraryNames(t, "服饰"); len(names) != 1 || names[0] != "好" {
+		t.Fatalf("library tags = %v, want only 好", names)
 	}
 }
 

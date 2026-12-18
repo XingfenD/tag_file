@@ -1,6 +1,7 @@
 package tag
 
 import (
+	"errors"
 	"fmt"
 	"log"
 
@@ -252,6 +253,10 @@ func (s *Service) ResolveNameWithDescendants(name string) ([]uint, error) {
 func (s *Service) RemoveTagByID(id uint) error {
 	count, err := s.tagRepo.Delete().ByID(id).ExecCount()
 	if err != nil {
+		var conflict *repoTag.RootTagConflictError
+		if errors.As(err, &conflict) {
+			return serr.Conflictf("删除后根标签 '%s' 会重名", conflict.TagName)
+		}
 		log.Printf("[tag] RemoveTagByID: %v", err)
 		return fmt.Errorf("删除标签失败: %w", err)
 	}

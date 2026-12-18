@@ -2,6 +2,7 @@ package ai
 
 import (
 	"fmt"
+	"log"
 	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
@@ -62,6 +63,16 @@ func (s *Service) UpdateSuggestion(id uint, categoryName, tagName, tagValue stri
 	return nil
 }
 
+// failureOf keeps classified wording public and hides everything else behind
+// the generic message while logging the detail server-side.
+func failureOf(id uint, err error) Failure {
+	if _, msg, ok := serr.Classify(err); ok {
+		return Failure{ID: id, Code: FailFailed, Msg: msg}
+	}
+	log.Printf("[ai] suggestion %d: %v", id, err)
+	return Failure{ID: id, Code: FailFailed, Msg: serr.InternalMessage}
+}
+
 // Approve 批量入库：按需要建标签、把值挂到文件、把审核行落成 approved。
 // 单条失败只记 Failure 不中断——审阅者是手选的行，必须逐条点名没落库的。
 func (s *Service) Approve(ids []uint) (int, []Failure, error) {
@@ -79,7 +90,7 @@ func (s *Service) Approve(ids []uint) (int, []Failure, error) {
 			continue
 		}
 		if err := s.approveSuggestion(suggestion); err != nil {
-			failures = append(failures, Failure{ID: id, Code: FailFailed, Msg: err.Error()})
+			failures = append(failures, failureOf(id, err))
 			continue
 		}
 		approved++
@@ -111,7 +122,7 @@ func (s *Service) Reject(ids []uint) (int, []Failure, error) {
 		// human said no, not which tag they said no to.
 		affected, err := s.aiRepo.UpdateSuggestion(suggestion).SetReview(ReviewRejected, nil).IfPending().Exec()
 		if err != nil {
-			failures = append(failures, Failure{ID: id, Code: FailFailed, Msg: fmt.Sprintf("写入审核结果失败: %v", err)})
+			failures = append(failures, failureOf(id, err))
 			continue
 		}
 		if affected == 0 {
@@ -199,7 +210,7 @@ func (s *Service) resolveReviewTag(suggestion *model.AISuggestion) (*model.Tag, 
 		return s.resolveOrCreateTag(suggestion.FinalCategoryName, suggestion.FinalTagName)
 	}
 	if strings.TrimSpace(suggestion.FinalCategoryName) == "" {
-		return nil, fmt.Errorf("建议 %s 的生效分类为空, 请先在审核时补上分类", suggestion.FinalTagName)
+		return nil, serr.Invalidf("建议 %s 的生效分类为空, 请先在审核时补上分类", suggestion.FinalTagName)
 	}
 	category, err := s.categorySvc.FindByName(suggestion.FinalCategoryName)
 	if err != nil {
@@ -223,10 +234,10 @@ func (s *Service) resolveReviewTag(suggestion *model.AISuggestion) (*model.Tag, 
 // 不跨分类借标签、分类缺失只报错不自动建、全程不碰 TagValue 字典。
 func (s *Service) resolveOrCreateTag(categoryName, tagName string) (*model.Tag, error) {
 	if strings.TrimSpace(categoryName) == "" {
-		return nil, fmt.Errorf("建议 %s 的生效分类为空, 请先在审核时补上分类", tagName)
+		return nil, serr.Invalidf("建议 %s 的生效分类为空, 请先在审核时补上分类", tagName)
 	}
 	if strings.TrimSpace(tagName) == "" {
-		return nil, fmt.Errorf("分类 %s 下的建议没有标签名, 无法入库", categoryName)
+		return nil, serr.Invalidf("分类 %s 下的建议没有标签名, 无法入库", categoryName)
 	}
 
 	category, err := s.categorySvc.FindByName(categoryName)

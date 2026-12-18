@@ -6,6 +6,15 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Fixed / 修复
 
+- Offset the `DHash` fast paths by the image's `Min` so non-zero-origin `SubImage`s hash the requested pixels instead of reading out of bounds.
+- `DHash` 快路径按图像 `Min` 抵消坐标，非零起点 `SubImage` 不再越界或读错像素。
+
+- Reject deleting a parent tag as a conflict and roll back when promoting its children would duplicate a global root tag name.
+- 删除父标签时若子标签提升为根会与全局根标签重名，则按冲突拒绝并整体回滚。
+
+- Keep AI batch review failures on the public error classification, logging internal error details server-side and returning only a generic message.
+- AI 批量审核失败统一走公开错误分类，内部错误仅记服务端日志，返回的失败说明只保留可公开措辞。
+
 - Escape `LIKE` metacharacters in tag name search, and let the search narrow to one category.
 - 标签名搜索转义 `LIKE` 通配符，并支持按分类收窄。
 
