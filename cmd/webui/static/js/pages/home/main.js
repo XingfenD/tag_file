@@ -64,9 +64,9 @@ document.addEventListener('alpine:init', function() {
         this._countTimers[key] = timer;
       },
 
-      refreshStats: async function() {
+      refreshStats: async function(force) {
         var seq = statsSeq.next();
-        var data = await API.get('/api/stats');
+        var data = await fetchStats(force);
         if (!statsSeq.isCurrent(seq)) return;
         if (!data || !data.ok || !data.stats) {
           this.fail();
@@ -114,6 +114,6 @@ document.addEventListener('alpine:init', function() {
       get completionScale() {
         return this.completionPct / 100;
       }
-    }, createScanImportState(function() { return this.refreshStats(); }));
+    }, createScanImportState(function() { return this.refreshStats(true); }));
   });
 });

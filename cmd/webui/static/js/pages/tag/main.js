@@ -250,7 +250,6 @@ document.addEventListener('alpine:init', function() {
 
       saveTagDescription: async function(item, value) {
         var resp = await API.put('/api/tags/' + item.id, {
-          tag_name: item.name,
           description: String(value == null ? '' : value).trim()
         });
         reportResultOrThrow(resp, '描述已更新', '更新失败');
@@ -693,14 +692,13 @@ document.addEventListener('alpine:init', function() {
         }
         var source = findTreeEntry(this.tree, srcTag.id, null);
         if (!source || Number(source.parent ? source.parent.tag.id : 0) === Number(parentID)) return;
-        this.doDragMove(srcTag.id, srcTag.name, parentName, parentID);
+        this.doDragMove(srcTag.id, parentName, parentID);
       },
 
-      doDragMove: async function(tagID, tagName, parentName, parentID) {
+      doDragMove: async function(tagID, parentName, parentID) {
         var self = this;
         await withBusy(this, 'dragMoving', async function() {
           var resp = await API.put('/api/tags/' + tagID, {
-            tag_name: tagName,
             parent_tag_id: parentID
           });
           if (reportResult(resp, parentName
@@ -837,12 +835,14 @@ document.addEventListener('alpine:init', function() {
               showToast('请从下拉列表中选择父标签，或清空以移到顶级', 'error');
               return false;
             }
-            var body = {
-              tag_name: newName,
-              description: (values.description || '').trim()
-            };
-            /* 父级没动就不带 id：服务端保持现状，本地过期的 id 不会把标签挪回去。 */
-            if (parentID !== (Number(item.parent_id) || 0)) body.parent_tag_id = parentID;
+            var originalParent = Number(item.parent_id) || 0;
+            var originalDesc = String(item.desc || item.description || '').trim();
+            var newDesc = (values.description || '').trim();
+            var body = {};
+            if (newName !== (item.name || '')) body.tag_name = newName;
+            if (newDesc !== originalDesc) body.description = newDesc;
+            if (parentID !== originalParent) body.parent_tag_id = parentID;
+            if (Object.keys(body).length === 0) return true;
             var resp = await API.put('/api/tags/' + item.id, body);
             if (!reportResult(resp, '标签已更新', '更新失败')) return false;
             self.refresh();

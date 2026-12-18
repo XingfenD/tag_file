@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/service/search"
@@ -310,6 +311,47 @@ func TestSearchByQuery_InvalidStructureIsInvalidError(t *testing.T) {
 	_, _, err := svc.SearchByQueryPaged(search.SearchQuery{Logic: "xor"}, 0, 10)
 	if !errors.Is(err, serr.Invalid) {
 		t.Fatalf("invalid logic = %v, want serr.Invalid", err)
+	}
+}
+
+func TestSearchByQuery_EnforcesQueryLimits(t *testing.T) {
+	svc := setupSearchDB(t)
+	leaf := search.SearchCondition{Type: "filename", Op: "contains", Value: "a"}
+	many := func(n int) []search.SearchCondition {
+		out := make([]search.SearchCondition, n)
+		for i := range out {
+			out[i] = leaf
+		}
+		return out
+	}
+	group := func(logic string, conditions ...search.SearchCondition) search.SearchCondition {
+		return search.SearchCondition{Logic: logic, Conditions: conditions}
+	}
+	orGroup := func(n int) search.SearchCondition { return group("or", many(n)...) }
+	deep := leaf
+	for i := 0; i < constant.SearchMaxDepth+1; i++ {
+		deep = group("and", deep)
+	}
+	for _, q := range []search.SearchQuery{
+		{Logic: "and", Conditions: []search.SearchCondition{
+			orGroup(2), orGroup(2), orGroup(2), orGroup(2), orGroup(2), orGroup(2), orGroup(2),
+		}},
+		{Logic: "or", Conditions: many(constant.SearchMaxTerms + 1)},
+	} {
+		if _, _, err := svc.SearchByQueryPaged(q, 0, 10); err != nil {
+			t.Fatalf("shallow query rejected: %v", err)
+		}
+	}
+	deepRows := append([]search.SearchCondition{orGroup(2), orGroup(2)}, many(constant.SearchMaxRows/4)...)
+	for _, q := range []search.SearchQuery{
+		{Logic: "and", Conditions: []search.SearchCondition{deep}},
+		{Logic: "and", Conditions: []search.SearchCondition{group("and", group("or", many(constant.SearchMaxTerms+1)...))}},
+		{Logic: "and", Conditions: many(constant.SearchMaxRows + 1)},
+		{Logic: "and", Conditions: []search.SearchCondition{group("and", deepRows...)}},
+	} {
+		if _, _, err := svc.SearchByQueryPaged(q, 0, 10); !errors.Is(err, serr.Invalid) {
+			t.Fatalf("query = %v, want serr.Invalid", err)
+		}
 	}
 }
 

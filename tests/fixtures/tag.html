@@ -222,7 +222,7 @@
                                         <td class="col-id" data-label="ID" x-text="item.id"></td>
                                         <td class="fw-500" data-label="标签名" x-text="item.name"></td>
                                         <td data-label="所属分类" x-text="catName(item.cid)"></td>
-                                        <td class="text-muted" data-label="父标签" x-text="parentOf(item) || '—'"></td>
+                                        <td class="text-muted" data-label="父标签" x-text="parentNameOf(item) || '—'"></td>
                                         <td data-label="预设值">
                                             <template x-for="v in valuesOf(item.id)" :key="'v' + v.id">
                                                 <span class="tag tag-clickable" title="点击删除"

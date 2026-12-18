@@ -1,6 +1,7 @@
 package api
 
 import (
+	"github.com/XingfenD/tag_file/internal/constant"
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
 	searchSvc "github.com/XingfenD/tag_file/internal/service/search"
 	"github.com/gin-gonic/gin"
@@ -11,6 +12,11 @@ import (
 func (rt *Router) HandleSearchSchema(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{
 		"types": searchSvc.Schema(),
+		"limits": map[string]int{
+			"max_depth": constant.SearchMaxDepth,
+			"max_terms": constant.SearchMaxTerms,
+			"max_rows":  constant.SearchMaxRows,
+		},
 	})
 }
 

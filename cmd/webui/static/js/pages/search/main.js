@@ -107,6 +107,7 @@ document.addEventListener('alpine:init', function() {
       root: { qbid: nextNodeId(), logic: 'and', conditions: [] },
       allTags: [],
       schema: [],
+      limits: null,
       searching: false,
       searched: false,
       showInvalid: false,
@@ -115,16 +116,19 @@ document.addEventListener('alpine:init', function() {
       history: [],
       resultView: 'list',
 
-      init: function() {
+      init: async function() {
         this.fetchAllTags();
+        await this.fetchSchema();
         this.restoreFromUrl();
-        this.fetchSchema();
       },
 
       fetchSchema: async function() {
         var d = await API.get('/api/search/schema');
         if (!d || !d.ok) reportFailure(d, '搜索类型加载失败');
-        else if (Array.isArray(d.types) && d.types.length) this.schema = d.types;
+        else {
+          if (Array.isArray(d.types) && d.types.length) this.schema = d.types;
+          if (d.limits) this.limits = d.limits;
+        }
         this.loadHistory();
       },
 
@@ -321,6 +325,11 @@ document.addEventListener('alpine:init', function() {
       useHistory: function(h) {
         var query = h && h.query;
         if (!query) return;
+        var limits = this.limits;
+        if (!limits) {
+          showToast('搜索配置加载失败，暂时无法恢复历史查询', 'error');
+          return;
+        }
         function rowFromCond(c) {
           var row = newRow();
           row.type = c.type;
@@ -343,9 +352,9 @@ document.addEventListener('alpine:init', function() {
           }
           return row;
         }
-        var MAX_DEPTH = 8;
-        var MAX_TERMS = 128;
-        var MAX_ROWS = 512;
+        var MAX_DEPTH = limits.max_depth;
+        var MAX_TERMS = limits.max_terms;
+        var MAX_ROWS = limits.max_rows;
         function analyzeQuery(root) {
           var leaves = 0, deep = false, invalid = false;
           function walk(node, depth) {

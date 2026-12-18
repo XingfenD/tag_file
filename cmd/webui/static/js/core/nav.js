@@ -81,7 +81,7 @@ document.addEventListener('alpine:init', function() {
       return 'core ' + this.coreVersion + ' · webui ' + this.webuiVersion;
     },
     refresh: async function() {
-      var d = await API.get('/api/stats');
+      var d = await fetchStats();
       if (d && d.ok && d.stats) {
         this.pending = d.stats.pending_suggestions || 0;
         this.running = d.stats.running_tasks || 0;

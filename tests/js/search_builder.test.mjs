@@ -16,7 +16,7 @@ async function mountSearch({ url, tags = [], search } = {}) {
   const toasts = [];
   const API = {
     get: async (req) => {
-      if (req === '/api/search/schema') return { ok: true, types: SCHEMA };
+      if (req === '/api/search/schema') return { ok: true, types: SCHEMA, limits: { max_depth: 8, max_terms: 128, max_rows: 512 } };
       return { ok: false };
     },
     loadAllTagsSafe: async () => tags,

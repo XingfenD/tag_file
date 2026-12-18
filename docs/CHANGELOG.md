@@ -6,6 +6,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Fixed / 修复
 
+- Enforce shared depth, expanded-term and row limits on structured search condition trees.
+- 按共享常量限制结构化搜索条件树的嵌套层数、展开项数与行数。
+
 - Unify tag, category and group name plus tag value validation on the shared constant rune budgets, rejecting blank or overlong manual writes and reusing the same column limits as AI parsing.
 - 统一标签、分类、标签组名称与标签值校验，按模型 rune 预算拒绝空白或超长手动写入，并与 AI 解析共用同一列宽常量。
 

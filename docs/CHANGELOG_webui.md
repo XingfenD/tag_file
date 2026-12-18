@@ -6,6 +6,15 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Fixed / 修复
 
+- Publish search query limits from `/api/search/schema` for the builder to read and reject oversized `/api/search` request bodies.
+- 通过 `/api/search/schema` 下发搜索条件上限供构建器读取，并拒绝超大的 `/api/search` 请求体。
+
+- Fix the flat tag table's parent column lookup and send only changed fields when saving descriptions, drag moves, and tag edits.
+- 修正平铺标签表的父标签列取值，描述编辑、拖拽移动和标签编辑只提交实际变更的字段。
+
+- Share an in-flight `/api/stats` request between the nav badge and home page so one SSE event triggers a single refresh.
+- 导航徽章与首页共享在途 `/api/stats` 请求，一次 SSE 事件只刷新一次。
+
 - Send `X-Content-Type-Options: nosniff` on raw file responses and a strict no-script CSP for HTML/SVG/XML and unknown-extension files.
 - 原图响应统一加 `X-Content-Type-Options: nosniff`，HTML/SVG/XML 及未知扩展名文件额外加严格禁止脚本的 CSP。
 
