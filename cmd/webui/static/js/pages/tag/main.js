@@ -4,9 +4,7 @@ document.addEventListener('alpine:init', function() {
   Alpine.data('tagPage', function() {
     var EXPAND_DELAY_MS = 500;
     var renderer = null;
-    var countsSeq = createSeq();
-    var indexSeq = createSeq();
-    var valuesSeq = createSeq();
+    var tagData = createTagDataSource();
 
     return {
       view: 'tree',
@@ -106,22 +104,6 @@ document.addEventListener('alpine:init', function() {
         this.addParentReset++;
       },
 
-      updateSideCounts: function(tree) {
-        countsSeq.bump();
-        var summary = TagTreeModel.counts(tree);
-        this.sideCounts = summary.counts;
-        this.sideTotal = summary.total;
-      },
-
-      /* 过滤视图下的变更也要回写侧栏：单独取一次未过滤的树。 */
-      reloadSideCounts: async function() {
-        var seq = countsSeq.next();
-        var data = await API.get('/api/tags?view=tree');
-        if (!countsSeq.isCurrent(seq)) return;
-        if (!data || !data.ok) { reportFailure(data, '侧栏计数刷新失败'); return; }
-        if (data.view === 'tree') this.updateSideCounts(data.tree || []);
-      },
-
       get sidebarItems() {
         var counts = this.sideCounts || {};
         var list = [{ id: '', name: '全部', count: this.sideTotal || 0 }];
@@ -182,9 +164,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       destroy: function() {
-        countsSeq.bump();
-        indexSeq.bump();
-        valuesSeq.bump();
+        tagData.invalidate();
         if (renderer) {
           renderer.destroy();
           renderer = null;
@@ -293,67 +273,8 @@ document.addEventListener('alpine:init', function() {
         this.refresh();
       },
 
-      /* 扁平视图的 q 一定回平铺、树视图无 q 回树，响应视图可在请求前定死。 */
       refresh: function(silent) {
-        var effView = this.query ? 'flat' : this.view;
-        this.view = effView;
-        var loader = this._loader || (this._loader = createListLoader(function(s) {
-          var tree = s.view === 'tree';
-          return {
-            fetch: function() {
-              var params = 'view=' + s.view;
-              if (s.category) params += '&category_id=' + s.category;
-              if (s.query) params += '&q=' + encodeURIComponent(s.query);
-              if (s.view === 'flat') params += '&page=' + s.page;
-              return API.get('/api/tags?' + params).then(function(data) {
-                if (data && data.depth_limit) s.depthLimit = Number(data.depth_limit) || s.depthLimit;
-                return data;
-              });
-            },
-            itemsKey: tree ? 'tree' : 'flatItems',
-            dataKey: tree ? 'tree' : 'items',
-            clamp: !tree,
-            errKey: 'error',
-            netErrMsg: '网络请求失败',
-            after: function(p) { p._afterLoad(); }
-          };
-        }));
-        return loader.load(this, silent);
-      },
-
-      _afterLoad: function() {
-        if (this.view === 'tree') {
-          if (!this.category && !this.query) this.updateSideCounts(this.tree || []);
-          else this.reloadSideCounts();
-          this.flatItems = [];
-          if (!this._initialized) {
-            this.collapseAll();
-            this._initialized = true;
-          }
-        } else {
-          this.loadTagIndex();
-        }
-        this.loadValues();
-      },
-
-      /* 平铺视图下树是空的，父标签联想改从整份索引接口取。
-         all=1 契约在 loadAllTagsSafe 里（view=flat），这里不手拼查询串。 */
-      loadTagIndex: async function() {
-        var seq = indexSeq.next();
-        var tags = await API.loadAllTagsSafe();
-        if (!indexSeq.isCurrent(seq) || this.view !== 'flat') return;
-        this.tagIndex = tags || [];
-      },
-
-      /* ── Tag values (batch) ── */
-      loadValues: async function() {
-        var seq = valuesSeq.next();
-        var ids = TagTreeModel.collectIDs(this.tree, this.flatItems);
-        if (ids.length === 0) { this.valuesMap = {}; return; }
-        var data = await API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')));
-        if (!valuesSeq.isCurrent(seq)) return;
-        if (!data || !data.ok) { reportFailure(data, '标签预设值加载失败'); this.valuesMap = {}; return; }
-        this.valuesMap = data.values || {};
+        return tagData.refresh(this, silent);
       },
 
       valuesOf: function(id) {

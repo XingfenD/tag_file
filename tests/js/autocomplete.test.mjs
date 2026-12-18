@@ -17,7 +17,7 @@ function mountTagPage({ tree = [] } = {}) {
     post: async () => ({ ok: true }),
     del: async () => ({ ok: true }),
   };
-  return mountPage(['pages/tag/tree-model.js', 'pages/tag/tree-renderer.js', 'pages/tag/main.js'], {
+  return mountPage(['pages/tag/tree-model.js', 'pages/tag/tree-renderer.js', 'pages/tag/tag-data.js', 'pages/tag/main.js'], {
     core: ['utils.js', 'paged.js', 'components.js', 'stores.js'],
     fixture: 'tag',
     xData: 'tagPage()',

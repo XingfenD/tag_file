@@ -38,6 +38,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Centralize the tag page's paginated list, flat full-tag index, sidebar counts and preset-value loading with shared request sequencing and destroy invalidation, preserving endpoint shapes and the safe all-tags fallback.
+- 将标签页的分页列表、平铺全量索引、侧栏计数与预设值加载收进独立数据源，统一请求序号与销毁失效，保留接口查询形态与全量标签安全降级。
+
 - Move keyed tree DOM reconciliation, row and toggle construction, and collapse class syncing into a dedicated tree renderer while keeping node reuse across parents and drag integration.
 - 将按 ID 复用的树节点协调、行与折叠控件构建及折叠类名同步移入独立树渲染器，保留跨父级节点复用与拖拽集成。
 
