@@ -38,6 +38,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Move keyed tree DOM reconciliation, row and toggle construction, and collapse class syncing into a dedicated tree renderer while keeping node reuse across parents and drag integration.
+- 将按 ID 复用的树节点协调、行与折叠控件构建及折叠类名同步移入独立树渲染器，保留跨父级节点复用与拖拽集成。
+
 - Extract the tag page's tree lookups, depth-capped paths, flattening, counts and local move into a standalone tree model, and apply the tree endpoint's depth limit to local moves.
 - 将标签页的树查找、深度截断路径、展平、计数与本地移动抽成独立树模型，本地移动沿用树接口下发的深度上限。
 

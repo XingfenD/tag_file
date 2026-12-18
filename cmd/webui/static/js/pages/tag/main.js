@@ -1,24 +1,9 @@
 /* TagFile — 标签管理页：状态、CRUD、树/平铺视图与拖拽。 */
 
 document.addEventListener('alpine:init', function() {
-  function createToggleEl(tagID) {
-    return domEl('span', {
-      className: 'tree-toggle',
-      'data-action': 'toggle-collapse',
-      'data-tag-id': tagID
-    }, [createIconEl('chevron-right')]);
-  }
-
-  function setCollapsed(entry, collapsed) {
-    entry.li.classList.toggle('collapsed', collapsed);
-    if (entry.childList) entry.toggle.classList.toggle('collapsed', collapsed);
-  }
-
   Alpine.data('tagPage', function() {
     var EXPAND_DELAY_MS = 500;
-    // 跨父级移动也要复用节点，索引覆盖整个组件的树。
-    var entries = new Map();
-    var collapsedIDs = new Set();
+    var renderer = null;
     var countsSeq = createSeq();
     var indexSeq = createSeq();
     var valuesSeq = createSeq();
@@ -149,6 +134,14 @@ document.addEventListener('alpine:init', function() {
       /* ── Initialization ── */
       init: function() {
         var self = this;
+        renderer = createTagTreeRenderer({
+          rowData: function(t) {
+            return {
+              id: t.id, name: t.name, category: self.catName(t.cid),
+              values: self.valuesOf(t.id).map(function(v) { return v.value; })
+            };
+          }
+        });
         this.catEditor.page = this;
         /* DOM 渲染的树节点没有 Alpine 作用域，行内操作靠 data-action 点击委托 */
         var actions = {
@@ -192,6 +185,10 @@ document.addEventListener('alpine:init', function() {
         countsSeq.bump();
         indexSeq.bump();
         valuesSeq.bump();
+        if (renderer) {
+          renderer.destroy();
+          renderer = null;
+        }
         if (this._drag) {
           this._drag.destroy();
           this._drag = null;
@@ -234,30 +231,11 @@ document.addEventListener('alpine:init', function() {
       },
 
       tagByID: function(tagID) {
-        var entry = entries.get(Number(tagID));
-        if (entry) return entry.tag;
-        return TagTreeModel.byID(this.tree, tagID);
+        return (renderer && renderer.tagByID(tagID)) || TagTreeModel.byID(this.tree, tagID);
       },
 
       syncCollapsedDom: function() {
-        var next = new Set();
-        for (var id of Object.keys(this.collapsed)) {
-          if (!this.collapsed[id]) continue;
-          var entry = entries.get(Number(id));
-          // 分类过滤会暂时隐藏节点，只有可见的叶子能确认折叠态失效。
-          if (!entry) continue;
-          if (!entry.childList) {
-            delete this.collapsed[id];
-            continue;
-          }
-          next.add(id);
-          if (!collapsedIDs.has(id)) setCollapsed(entry, true);
-        }
-        collapsedIDs.forEach(function(id) {
-          var entry = entries.get(Number(id));
-          if (entry && !next.has(id)) setCollapsed(entry, false);
-        });
-        collapsedIDs = next;
+        if (renderer) renderer.syncCollapsed(this.collapsed);
       },
 
       nodeOf: function(el) {
@@ -434,105 +412,8 @@ document.addEventListener('alpine:init', function() {
 
       renderTree: function() {
         var container = this.$refs.treeRoot;
-        if (!container) return;
-        var self = this;
-        function rowData(t) {
-          return {
-            id: t.id, name: t.name, category: self.catName(t.cid),
-            values: self.valuesOf(t.id).map(function(v) { return v.value; })
-          };
-        }
-
-        function buildRow(t, toggle) {
-          var valuesEl = domEl('span', { className: 'tag-tree-values' });
-          t.values.forEach(function(value) {
-            valuesEl.appendChild(domEl('span', {
-              className: 'tag tag-clickable',
-              'data-value': value,
-              'data-action': 'remove-value',
-              title: '点击删除'
-            }, [
-              value + ' ',
-              domEl('span', { className: 'tag-remove' }, [createIconEl('close')])
-            ]));
-          });
-          valuesEl.appendChild(domEl('a', {
-            href: '#',
-            className: 'btn btn-ghost btn-xs',
-            'data-action': 'add-value',
-            title: '添加预设值',
-            'aria-label': '添加预设值'
-          }, [createIconEl('plus')]));
-
-          return domEl('div', { className: 'row tag-tree-row-main' }, [
-            toggle,
-            domEl('span', { className: 'drag-handle', title: '拖拽排序' }, [createIconEl('grip')]),
-            domEl('span', { className: 'tag-tree-icon' }, [createIconEl('tag')]),
-            domEl('span', { className: 'tag-tree-name', text: t.name }),
-            domEl('span', { className: 'text-muted tag-tree-cat', text: '(' + t.category + ')' }),
-            domEl('span', { className: 'text-muted tag-tree-id', text: '#' + t.id }),
-            valuesEl,
-            domEl('span', { className: 'tree-actions' }, [
-              domEl('a', { href: '#', 'data-action': 'edit', className: 'btn btn-default btn-xs glass', text: '编辑' }),
-              domEl('a', { href: '#', 'data-action': 'add-child', className: 'btn btn-primary btn-xs', text: '+' }),
-              domEl('button', { 'data-action': 'delete', className: 'btn btn-danger btn-xs', text: '删除' })
-            ])
-          ]);
-        }
-
-        var next = new Map();
-        function reconcile(list, nodes) {
-          var ids = new Set(nodes.map(function(n) { return Number(n.tag.id); }));
-          // 移出的节点仍可从 entries 取回，避免为填补空位而移动其余兄弟。
-          Array.from(list.children).forEach(function(li) {
-            if (!ids.has(Number(li.getAttribute('data-tag-id')))) list.removeChild(li);
-          });
-          nodes.forEach(function(n, index) {
-            var t = n.tag;
-            var id = Number(t.id);
-            var children = n.children || [];
-            var hasChildren = children.length > 0;
-            var data = rowData(t);
-            var key = JSON.stringify(data);
-            var entry = entries.get(id);
-            if (!entry) {
-              entry = { li: domEl('li', { className: 'tag-tree-node', 'data-tag-id': id }) };
-            }
-            next.set(id, entry);
-            entry.tag = t;
-            var li = entry.li;
-            var rowChanged = entry.key !== key;
-            var branchChanged = !!entry.childList !== hasChildren;
-            if (rowChanged || branchChanged) {
-              var toggle = hasChildren ? createToggleEl(id) : domEl('span', { className: 'tree-toggle-spacer' });
-              if (!rowChanged) entry.row.replaceChild(toggle, entry.toggle);
-              entry.toggle = toggle;
-            }
-            if (rowChanged) {
-              var row = buildRow(data, entry.toggle);
-              if (entry.row) li.replaceChild(row, entry.row);
-              else li.appendChild(row);
-              entry.row = row;
-              entry.key = key;
-            }
-            if (branchChanged) {
-              if (hasChildren) {
-                entry.childList = domEl('ul', { className: 'tree-children' });
-                li.appendChild(entry.childList);
-              } else {
-                li.removeChild(entry.childList);
-                entry.childList = null;
-              }
-            }
-            if (rowChanged || branchChanged) setCollapsed(entry, hasChildren && !!self.collapsed[id]);
-            var current = list.children[index];
-            if (li !== current) list.insertBefore(li, current || null);
-            if (hasChildren) reconcile(entry.childList, children);
-          });
-        }
-        reconcile(container, this.tree || []);
-        entries = next;
-        this.syncCollapsedDom();
+        if (!container || !renderer) return;
+        renderer.render(container, this.tree || [], this.collapsed);
       },
 
       /* ── Flat view helpers ── */

@@ -60,7 +60,7 @@ function mountTagPage({ tree = [], categories = [{ id: 1, name: 'A' }], values =
   }).then((m) => ({ ...m, requests }));
 }
 
-const TAG_SCRIPTS = ['pages/tag/tree-model.js', 'pages/tag/main.js'];
+const TAG_SCRIPTS = ['pages/tag/tree-model.js', 'pages/tag/tree-renderer.js', 'pages/tag/main.js'];
 
 const treeGets = (requests) => requests.filter((u) => u.startsWith('/api/tags?')).length;
 
