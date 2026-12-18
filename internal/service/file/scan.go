@@ -116,7 +116,9 @@ func (s *Service) ScanDirectoryOptions(dir string, full bool) (*ScanResult, erro
 			return nil
 		}
 		if d.IsDir() {
-			if matchExclude(excludePatterns, d.Name()) {
+			/* WalkDir 先访问 root 本身：根名命中排除规则（默认含 ^\.）会让整次
+			   扫描为空，根目录永远是被显式要求扫描的那一个。 */
+			if path != root && matchExclude(excludePatterns, d.Name()) {
 				return filepath.SkipDir
 			}
 			result.DirsScanned++

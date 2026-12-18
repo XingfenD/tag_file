@@ -53,13 +53,18 @@ func (s *Service) AddTag(categoryName string, tagName string, description string
 func (s *Service) AddTagByCategoryID(categoryID uint, tagName string, description string, parentTagName string) (*model.Tag, error) {
 	var parentID *uint
 	if parentTagName != "" {
-		parents, err := s.tagRepo.Find().ByNameAndCategory(parentTagName, categoryID).All()
+		parents, err := s.tagRepo.Find().ByNameAndCategory(parentTagName, categoryID).Preload("Category").All()
 		if err != nil {
 			log.Printf("[tag] AddTag: find parent: %v", err)
 			return nil, fmt.Errorf("查询父标签失败: %w", err)
 		}
 		if len(parents) == 0 {
 			return nil, serr.NotFoundf("父标签 '%s' 不存在", parentTagName)
+		}
+		/* 嵌套标签名跨父级可重复：同名父级不止一个时不能任取其一，
+		   与 UpdateTag 的按名解析保持同样的歧义报错。 */
+		if len(parents) > 1 {
+			return nil, s.ambiguousTagError(parentTagName, parents)
 		}
 		parentID = &parents[0].TagID
 	}
@@ -334,11 +339,14 @@ func (s *Service) FindByID(id uint) (*model.Tag, error) {
 	return tag, nil
 }
 
-func (s *Service) SearchTags(keyword string, offset, limit int) ([]model.Tag, int64, error) {
+// SearchTagsByCategoryID searches tag names inside one category; 0 means every
+// category, so a caller that validated a category filter never silently gets
+// cross-category hits.
+func (s *Service) SearchTagsByCategoryID(categoryID uint, keyword string, offset, limit int) ([]model.Tag, int64, error) {
 	if keyword == "" {
 		return nil, 0, serr.Invalidf("搜索关键词不能为空")
 	}
-	return s.tagRepo.Search().ByName(keyword).Offset(offset).Limit(limit).Exec()
+	return s.tagRepo.Search().ByName(keyword).ByCategory(categoryID).Offset(offset).Limit(limit).Exec()
 }
 
 // tagByNameStrict resolves a tag by name without picking blindly: nested names

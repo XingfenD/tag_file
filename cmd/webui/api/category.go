@@ -50,11 +50,12 @@ func (rt *Router) HandleUpdateCategory(c *gin.Context) {
 	}
 	name := c.PostForm("name")
 	desc := optionalFormPtr(c, "description")
-	if _, err := rt.CategorySvc.UpdateCategory(id, name, desc); err != nil {
+	cat, err := rt.CategorySvc.UpdateCategory(id, name, desc)
+	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-	respondOK(c, "分类 «"+name+"» 已更新")
+	respondOK(c, "分类 «"+cat.CategoryName+"» 已更新")
 }
 
 // HandleRemoveCategory looks up the name by id and deletes by name (removal API is name-keyed).

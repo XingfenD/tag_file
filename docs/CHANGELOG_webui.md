@@ -12,6 +12,18 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Announce an AI enqueue that queued nothing as info, and guard task raw-text loads with their own per-task busy key.
 - AI 入队全部被跳过时改用 info 提示，任务原文加载使用独立的任务级忙碌键防止重复点击。
 
+- Name the updated tag or category from the saved row, so a description-only update no longer reports an empty name.
+- 标签/分类更新成功消息改用保存后的实体名，只改描述时不再显示空名。
+
+- Keep the requested category filter when the tag list is searched by keyword, and stop labelling other categories' hits with that category name.
+- 标签列表带关键字搜索时保留分类过滤，不再把其它分类的命中贴上请求里的分类名。
+
+- Report a malformed upload as a request error instead of falling back to path import.
+- 上传文件解析失败时按请求错误返回，不再回落到路径导入。
+
+- Clamp an out-of-range page to page 1 when a list is empty, so pagination no longer advertises previous and next pages that cannot exist.
+- 列表为空时把越界页码夹到第 1 页，分页不再同时给出不存在的上一页与下一页。
+
 ### Changed / 变更
 
 - Rename the leftover `self3` alias in the search query builder.

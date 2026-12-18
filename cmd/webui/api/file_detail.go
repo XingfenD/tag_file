@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -295,6 +296,14 @@ func (rt *Router) HandleImportFile(c *gin.Context) {
 			return
 		}
 		respondOK(c, "文件 «"+file.FileName+"» 已导入")
+		return
+	}
+
+	/* 只有"没带文件字段"才回落到路径导入；multipart 损坏或中断是请求本身的
+	   错误，回落会把坏掉的上传伪装成"没选文件"。 */
+	if !errors.Is(upErr, http.ErrMissingFile) && !errors.Is(upErr, http.ErrNotMultipart) {
+		log.Printf("[api] import: parse upload: %v", upErr)
+		respondErr(c, "上传文件解析失败，请重新选择文件")
 		return
 	}
 

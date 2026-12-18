@@ -11,9 +11,9 @@ import (
 	_ "image/png"
 )
 
-// FrameError names which input frame failed and in which step ("decode" for
-// the hashing pass, "read" for the read-back pass). Callers own the user-facing
-// wording.
+// FrameError names which input frame failed and in which step ("read" for
+// opening or reading the file, "decode" for decoding it). Callers own the
+// user-facing wording.
 type FrameError struct {
 	Index int
 	Path  string
@@ -29,7 +29,8 @@ func (e *FrameError) Unwrap() error { return e.Err }
 
 // FilterSimilarFiles stream-decodes frame files on disk, drops near-duplicates
 // within threshold, thins uniformly to maxFrames across the full clip, and
-// reads back only the surviving files. Decode failures are returned as errors.
+// reads back only the surviving files. Read and decode failures are returned
+// as errors.
 func FilterSimilarFiles(paths []string, threshold, maxFrames int) ([][]byte, error) {
 	// Pass A: stream-decode every frame, comparing each hash against *all* the
 	// kept ones: a scene that returns later (A→B→A) is a duplicate of A even
@@ -43,7 +44,7 @@ func FilterSimilarFiles(paths []string, threshold, maxFrames int) ([][]byte, err
 	for i, path := range paths {
 		f, err := os.Open(path)
 		if err != nil {
-			return nil, &FrameError{Index: i, Path: path, Op: "decode", Err: err}
+			return nil, &FrameError{Index: i, Path: path, Op: "read", Err: err}
 		}
 		img, _, err := image.Decode(f)
 		f.Close()

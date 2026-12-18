@@ -180,6 +180,7 @@ func (op *ListOperation) Exec() ([]model.Tag, int64, error) {
 type SearchOperation struct {
 	repo    *Repository
 	keyword string
+	catID   uint
 	offset  int
 	limit   int
 }
@@ -190,6 +191,12 @@ func (r *Repository) Search() *SearchOperation {
 
 func (op *SearchOperation) ByName(kw string) *SearchOperation {
 	op.keyword = kw
+	return op
+}
+
+// ByCategory narrows the search to one category; 0 keeps every category.
+func (op *SearchOperation) ByCategory(catID uint) *SearchOperation {
+	op.catID = catID
 	return op
 }
 
@@ -204,9 +211,13 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 }
 
 func (op *SearchOperation) Exec() ([]model.Tag, int64, error) {
-	pattern := "%" + op.keyword + "%"
-	cq := op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ?", pattern)
-	q := op.repo.db.Model(&model.Tag{}).Table(tagPathOrderSub).Preload("Category").Where("tags.tag_name LIKE ?", pattern)
+	pattern := "%" + sharedrepo.EscapeLike(op.keyword) + "%"
+	cq := op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ? ESCAPE '\\'", pattern)
+	q := op.repo.db.Model(&model.Tag{}).Table(tagPathOrderSub).Preload("Category").Where("tags.tag_name LIKE ? ESCAPE '\\'", pattern)
+	if op.catID > 0 {
+		cq = cq.Where("category_id = ?", op.catID)
+		q = q.Where("category_id = ?", op.catID)
+	}
 	return sharedrepo.Page[model.Tag](cq, q, "path", op.offset, op.limit)
 }
 

@@ -2,6 +2,25 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [Unreleased]
+
+### Fixed / 修复
+
+- Escape `LIKE` metacharacters in tag name search, and let the search narrow to one category.
+- 标签名搜索转义 `LIKE` 通配符，并支持按分类收窄。
+
+- Reject an ambiguous parent tag name when adding a tag instead of attaching to whichever same-name parent the database returns first.
+- 新增标签时遇到同名父标签直接报歧义，不再静默挂到数据库返回的第一个父级。
+
+- Keep scanning and diffing a root directory whose own name matches `scan_exclude`.
+- 根目录名命中 `scan_exclude` 时不再整棵跳空，扫描与差异仍会遍历其内容。
+
+- Write CLI exports to a temporary file and rename it on success, so a failed export no longer truncates or deletes an existing target file.
+- CLI 导出改为先写临时文件、成功后改名，导出失败不再截断或删除已有目标文件。
+
+- Report an unreadable frame file as a read failure instead of a decode failure.
+- 帧文件打不开时归类为读取失败，不再误报为解码失败。
+
 ## [1.7.26] - 2026-12-17
 
 ### Changed / 变更

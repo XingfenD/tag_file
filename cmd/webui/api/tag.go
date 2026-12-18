@@ -81,7 +81,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	load := func(offset, limit int) ([]model.Tag, int64, error) {
 		switch {
 		case q != "":
-			return rt.TagSvc.SearchTags(q, offset, limit)
+			return rt.TagSvc.SearchTagsByCategoryID(categoryID, q, offset, limit)
 		case unpaged:
 			return rt.TagSvc.ListTagsByCategoryID(categoryID, 0, 0)
 		default:
@@ -112,7 +112,9 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	tagItems := make([]TagItem, len(tags))
 	for i, t := range tags {
 		catName := t.Category.CategoryName
-		if catName == "" && categoryName != "" {
+		/* 按分类列出时不预载 Category，此时才用请求里的分类名补齐；
+		   补齐必须先核对归属，否则会把别的分类的标签贴上当前分类名。 */
+		if catName == "" && categoryName != "" && t.CategoryID == categoryID {
 			catName = categoryName
 		}
 		tagItems[i] = TagItem{
@@ -184,11 +186,12 @@ func (rt *Router) HandleUpdateTag(c *gin.Context) {
 	name := c.PostForm("tag_name")
 	desc := optionalFormPtr(c, "description")
 	parentName := optionalFormPtr(c, "parent_tag_name")
-	if _, err := rt.TagSvc.UpdateTag(id, name, desc, parentName); err != nil {
+	tag, err := rt.TagSvc.UpdateTag(id, name, desc, parentName)
+	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-	respondOK(c, "标签 «"+name+"» 已更新")
+	respondOK(c, "标签 «"+tag.TagName+"» 已更新")
 }
 
 func (rt *Router) HandleRemoveTag(c *gin.Context) {

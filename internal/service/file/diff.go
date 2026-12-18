@@ -34,7 +34,8 @@ func (s *Service) DiffUnindexed(dir string, recursive bool) (*DiffResult, error)
 		}
 		if d.IsDir() {
 			if recursive {
-				if matchExclude(excludePatterns, d.Name()) {
+				// 根目录本身不参与排除，否则根名命中规则时整次差异为空。
+				if path != root && matchExclude(excludePatterns, d.Name()) {
 					return filepath.SkipDir
 				}
 				return nil

@@ -311,8 +311,13 @@ func computePagination(total int64, page, pageSize int) Pagination {
 	if int(total)%pageSize > 0 {
 		totalPages++
 	}
-	if page > totalPages && totalPages > 0 {
+	if page > totalPages {
 		page = totalPages
+	}
+	/* 空结果只有"第 1 页"讲得通：page>1 且 totalPages=0 会同时给出 HasPrev 与
+	   不存在的下一页，loadPaged 也等不到夹页后的重读。 */
+	if page < 1 {
+		page = 1
 	}
 	return newPagination(page, total, totalPages)
 }
