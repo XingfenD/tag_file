@@ -2,6 +2,21 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [Unreleased]
+
+### Fixed / 修复
+
+- Report a failed category reload instead of silently emptying the sidebar, trim tag form fields before submitting, and refuse whitespace-only tag names.
+- 分类加载失败时播报错误并保留侧栏列表，标签表单提交前裁剪前后空白并拒绝纯空白名称。
+
+- Announce an AI enqueue that queued nothing as info, and guard task raw-text loads with their own per-task busy key.
+- AI 入队全部被跳过时改用 info 提示，任务原文加载使用独立的任务级忙碌键防止重复点击。
+
+### Changed / 变更
+
+- Rename the leftover `self3` alias in the search query builder.
+- 搜索查询构建器中遗留的 `self3` 变量改名。
+
 ## [7.0.2] - 2026-12-18
 
 ### Fixed / 修复

@@ -336,7 +336,8 @@ document.addEventListener('alpine:init', function() {
 
       reloadCategories: async function() {
         var resp = await API.get('/api/categories');
-        this.categories = (resp && resp.items) || [];
+        if (!resp || !resp.ok) { reportFailure(resp, '分类加载失败'); return; }
+        this.categories = resp.items || [];
       },
 
       /* ── Category sidebar: inline rename / add / delete ── */
@@ -752,14 +753,20 @@ document.addEventListener('alpine:init', function() {
           showToast('分类不能为空', 'error');
           return;
         }
+        var name = (this.addName || '').trim();
+        if (!name) {
+          showToast('标签名不能为空', 'error');
+          return;
+        }
         var self = this;
         await withBusy(this, 'tagAdding', async function() {
           var data = {
             category_id: self.addCategoryID,
-            tag_name: self.addName,
-            parent_tag_name: self.addParent
+            tag_name: name,
+            parent_tag_name: (self.addParent || '').trim()
           };
-          if (self.addDesc) data.description = self.addDesc;
+          var desc = (self.addDesc || '').trim();
+          if (desc) data.description = desc;
           var resp = await API.post('/api/tags', data);
           if (reportResult(resp, '标签已添加', '添加失败')) {
             self.addParent = '';

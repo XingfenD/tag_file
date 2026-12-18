@@ -191,7 +191,8 @@ document.addEventListener('alpine:init', function() {
             force: self.force ? 'true' : 'false'
           });
           if (!d) return;
-          showToast(d.msg || '已加入队列', 'success');
+          var queued = d.queued || 0;
+          showToast(d.msg || ('已加入队列 ' + queued + ' 个'), queued === 0 ? 'info' : 'success');
           var skipped = d.skipped || [];
           if (skipped.length > 0) showToast(skipSummary(skipped), 'info');
           self.refresh();
@@ -222,19 +223,21 @@ document.addEventListener('alpine:init', function() {
       },
 
       showTaskRaw: async function(t) {
-        var d = await API.get('/api/ai/tasks/' + t.task_id + '/raw');
-        if (!d.ok) { showToast(d.msg || '原文加载失败', 'error'); return; }
-        var items = d.items || [];
-        var fields = items.map(function(it) {
-          return { type: 'static', name: 'raw-' + it.frame_index,
-                   label: '第 ' + it.frame_index + ' 帧', value: it.raw_text };
-        });
-        if (fields.length === 0) fields = [{ type: 'static', name: 'raw', value: '(无原文)' }];
-        Modal.show({
-          title: '任务 #' + t.task_id + ' · 识图原文',
-          size: 'lg',
-          fields: fields,
-          saveLabel: '关闭'
+        await withBusy(this.taskBusy, 'raw:' + t.task_id, async function() {
+          var d = await API.get('/api/ai/tasks/' + t.task_id + '/raw');
+          if (reportFailure(d, '原文加载失败')) return;
+          var items = d.items || [];
+          var fields = items.map(function(it) {
+            return { type: 'static', name: 'raw-' + it.frame_index,
+                     label: '第 ' + it.frame_index + ' 帧', value: it.raw_text };
+          });
+          if (fields.length === 0) fields = [{ type: 'static', name: 'raw', value: '(无原文)' }];
+          Modal.show({
+            title: '任务 #' + t.task_id + ' · 识图原文',
+            size: 'lg',
+            fields: fields,
+            saveLabel: '关闭'
+          });
         });
       },
 

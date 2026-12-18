@@ -258,14 +258,14 @@ document.addEventListener('alpine:init', function() {
       },
 
       buildGroupQuery: function(group) {
-        var self3 = this;
+        var self = this;
         var conditions = [];
         (group.conditions || []).forEach(function(c) {
           if (c.conditions) {
-            var sub = self3.buildGroupQuery(c);
+            var sub = self.buildGroupQuery(c);
             if (sub.conditions.length > 0) conditions.push(sub);
           } else {
-            var cond = self3.condFromRow(c);
+            var cond = self.condFromRow(c);
             if (cond) conditions.push(cond);
           }
         });
