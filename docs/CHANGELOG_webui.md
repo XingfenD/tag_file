@@ -38,6 +38,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Square the active-category highlight on the tag page while keeping the right accent bar and soft inner glow.
+- 标签页分类选中态改为直角整行高亮，保留右侧强调竖条与柔和内发光。
+
 - Take `parent_tag_id` on tag writes (omitted keeps the current parent, `0` moves the tag to root) and return `parent_id` on tag rows; the tag page submits ids for drag, inline add, quick add and the edit modal, and refuses a typed parent name that was never picked instead of silently moving the tag to root.
 - 标签写接口改收 `parent_tag_id`（省略保持当前父级，`0` 移到根），标签行返回 `parent_id`；标签页的拖拽、行内新建、快速添加与编辑弹窗统一提交 id，手打父标签名而未选中时直接报错，不再静默移到根。
 
