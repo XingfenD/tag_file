@@ -28,6 +28,19 @@ type ByIDOperation struct {
 	preload []string
 }
 
+// TagWithPath is one tag row with its computed display path from the query.
+type TagWithPath struct {
+	model.Tag
+	Path string `gorm:"column:path"`
+}
+
+// LibraryRow is the narrow projection loadTagLibrary consumes.
+type LibraryRow struct {
+	TagID        uint   `gorm:"column:tag_id"`
+	TagName      string `gorm:"column:tag_name"`
+	CategoryName string `gorm:"column:category_name"`
+}
+
 func (r *Repository) FindByNames(names []string) ([]model.Tag, error) {
 	if len(names) == 0 {
 		return nil, nil
@@ -114,110 +127,104 @@ func (op *FindOperation) ByNameAndCategory(name string, catID uint) *FindOperati
 	return op
 }
 
-type ListOperation struct {
-	repo   *Repository
-	catID  uint
-	offset int
-	limit  int
-	plain  bool
-}
-
-func (r *Repository) List() *ListOperation {
-	return &ListOperation{repo: r}
-}
-
-func (op *ListOperation) ByCategory(catID uint) *ListOperation {
-	op.catID = catID
-	return op
-}
-
-func (op *ListOperation) Offset(n int) *ListOperation {
-	op.offset = n
-	return op
-}
-
-// Plain skips the Category preload for callers that only read tag columns.
-func (op *ListOperation) Plain() *ListOperation {
-	op.plain = true
-	return op
-}
-
-func (op *ListOperation) Limit(n int) *ListOperation {
-	op.limit = n
-	return op
-}
-
-// 分页读按显示路径排序；孤父或成环标签没有递归路径，回退为自身 tag_name。
+// 分页读按显示路径排序；孤父或整段成环时没有可达路径，回退为自身 tag_name。
+// 深度窗口与 TagIndex 一致：只保留末 21 个名字，超出时加 "... / "。
 const tagPathOrderSub = `(
-	SELECT tags.*, COALESCE(tp.path, tags.tag_name) AS path
+	SELECT tags.*,
+		CASE WHEN tp.depth > 21 THEN '... / ' || tp.path ELSE COALESCE(tp.path, tags.tag_name) END AS path
 	FROM tags
 	LEFT JOIN (
-		WITH RECURSIVE tp(tag_id, path) AS (
-			SELECT tag_id, tag_name FROM tags
+		WITH RECURSIVE tp(tag_id, path, depth) AS (
+			SELECT tag_id, tag_name, 1 FROM tags
 			WHERE parent_id IS NULL OR parent_id NOT IN (SELECT tag_id FROM tags)
 			UNION ALL
-			SELECT t.tag_id, tp.path || ' / ' || t.tag_name
+			SELECT t.tag_id,
+				CASE WHEN tp.depth >= 21
+					THEN substr(tp.path, instr(tp.path, ' / ') + 3) || ' / ' || t.tag_name
+					ELSE tp.path || ' / ' || t.tag_name END,
+				MIN(tp.depth + 1, 22)
 			FROM tags t JOIN tp ON t.parent_id = tp.tag_id
 		)
-		SELECT tag_id, path FROM tp
+		SELECT tag_id, path, depth FROM tp
 	) tp ON tp.tag_id = tags.tag_id
 ) AS tags`
 
-func (op *ListOperation) Exec() ([]model.Tag, int64, error) {
-	cq := op.repo.db.Model(&model.Tag{})
-	q := op.repo.db.Model(&model.Tag{}).Table(tagPathOrderSub)
-	if !op.plain {
+// ListWithPath returns one page ordered by display path and id. Category names
+// are preloaded only for the all-categories listing; callers with a category id
+// already know the name.
+func (r *Repository) ListWithPath(categoryID uint, offset, limit int) ([]TagWithPath, int64, error) {
+	cq := r.db.Model(&model.Tag{})
+	q := r.db.Model(&TagWithPath{}).Table(tagPathOrderSub)
+	if categoryID == 0 {
 		q = q.Preload("Category")
+	} else {
+		cq = cq.Where("category_id = ?", categoryID)
+		q = q.Where("category_id = ?", categoryID)
 	}
-	if op.catID > 0 {
-		cq = cq.Where("category_id = ?", op.catID)
-		q = q.Where("category_id = ?", op.catID)
+	return sharedrepo.Page[TagWithPath](cq, q, "path, tag_id", offset, limit)
+}
+
+// SearchWithPath matches tag names inside an optional category, ordered by
+// display path and id, without loading category relations.
+func (r *Repository) SearchWithPath(categoryID uint, keyword string, offset, limit int) ([]TagWithPath, int64, error) {
+	pattern := "%" + sharedrepo.EscapeLike(keyword) + "%"
+	cq := r.db.Model(&model.Tag{}).Where("tag_name LIKE ? ESCAPE '\\'", pattern)
+	q := r.db.Model(&TagWithPath{}).Table(tagPathOrderSub).
+		Where("tags.tag_name LIKE ? ESCAPE '\\'", pattern)
+	if categoryID > 0 {
+		cq = cq.Where("category_id = ?", categoryID)
+		q = q.Where("category_id = ?", categoryID)
 	}
-	return sharedrepo.Page[model.Tag](cq, q, "path", op.offset, op.limit)
+	return sharedrepo.Page[TagWithPath](cq, q, "path, tag_id", offset, limit)
 }
 
-type SearchOperation struct {
-	repo    *Repository
-	keyword string
-	catID   uint
-	offset  int
-	limit   int
-}
-
-func (r *Repository) Search() *SearchOperation {
-	return &SearchOperation{repo: r}
-}
-
-func (op *SearchOperation) ByName(kw string) *SearchOperation {
-	op.keyword = kw
-	return op
-}
-
-// ByCategory narrows the search to one category; 0 keeps every category.
-func (op *SearchOperation) ByCategory(catID uint) *SearchOperation {
-	op.catID = catID
-	return op
-}
-
-func (op *SearchOperation) Offset(n int) *SearchOperation {
-	op.offset = n
-	return op
-}
-
-func (op *SearchOperation) Limit(n int) *SearchOperation {
-	op.limit = n
-	return op
-}
-
-func (op *SearchOperation) Exec() ([]model.Tag, int64, error) {
-	pattern := "%" + sharedrepo.EscapeLike(op.keyword) + "%"
-	cq := op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ? ESCAPE '\\'", pattern)
-	q := op.repo.db.Model(&model.Tag{}).Table(tagPathOrderSub).Preload("Category").Where("tags.tag_name LIKE ? ESCAPE '\\'", pattern)
-	if op.catID > 0 {
-		cq = cq.Where("category_id = ?", op.catID)
-		q = q.Where("category_id = ?", op.catID)
+// FindWithAncestors reads the requested tags plus their parent chains in one
+// upward recursive query; UNION terminates cycles and missing parents drop out.
+func (r *Repository) FindWithAncestors(ids []uint) ([]model.Tag, error) {
+	if len(ids) == 0 {
+		return nil, nil
 	}
-	return sharedrepo.Page[model.Tag](cq, q, "path", op.offset, op.limit)
+	var tags []model.Tag
+	err := r.db.Raw(`
+		WITH RECURSIVE ancestors(id) AS (
+			SELECT tag_id FROM tags WHERE tag_id IN ?
+			UNION
+			SELECT t.parent_id FROM tags t INNER JOIN ancestors a ON t.tag_id = a.id
+			WHERE t.parent_id IS NOT NULL
+		)
+		SELECT tags.* FROM tags INNER JOIN ancestors ON ancestors.id = tags.tag_id
+	`, ids).Scan(&tags).Error
+	return tags, err
+}
+
+// ListLibraryRows joins each tag with its category name for AI prompt parsing.
+func (r *Repository) ListLibraryRows() ([]LibraryRow, error) {
+	var rows []LibraryRow
+	err := r.db.Model(&model.Tag{}).
+		Select("tags.tag_id, tags.tag_name, tag_categories.category_name").
+		Joins("JOIN tag_categories ON tag_categories.category_id = tags.category_id").
+		Scan(&rows).Error
+	return rows, err
+}
+
+// CountByCategory returns per-category tag counts in one grouped query.
+func (r *Repository) CountByCategory() (map[uint]int64, error) {
+	var rows []struct {
+		CategoryID uint  `gorm:"column:category_id"`
+		Count      int64 `gorm:"column:count"`
+	}
+	err := r.db.Model(&model.Tag{}).
+		Select("category_id, COUNT(*) AS count").
+		Group("category_id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	counts := make(map[uint]int64, len(rows))
+	for _, row := range rows {
+		counts[row.CategoryID] = row.Count
+	}
+	return counts, nil
 }
 
 // GetDescendantIDs uses a recursive CTE to find all descendant tag IDs (including the root).

@@ -193,3 +193,32 @@ func TestListTagsFlatPagesFollowGlobalPathOrder(t *testing.T) {
 		t.Errorf("跨页失序: 页1末=%q 页2首=%q", p1[len(p1)-1], p2[0])
 	}
 }
+
+// Tree responses publish per-category totals so the sidebar does not need a
+// second full-tree request after filtering.
+func TestTreeReportsCategoryCounts(t *testing.T) {
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.txt")
+	var cat model.TagCategory
+	if err := db.First(&cat).Error; err != nil {
+		t.Fatal(err)
+	}
+	mustCreate(t, db, &model.Tag{CategoryID: cat.CategoryID, TagName: "counted"})
+	other := model.TagCategory{CategoryName: "空分类"}
+	mustCreate(t, db, &other)
+
+	code, out := doRequest(t, r, "GET", "/api/tags?view=tree", "")
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("tree: %d %v", code, out)
+	}
+	counts, _ := out["category_counts"].(map[string]any)
+	if counts == nil {
+		t.Fatalf("category_counts missing: %v", out)
+	}
+	if got := counts[fmt.Sprint(cat.CategoryID)]; got != float64(2) {
+		t.Errorf("category count = %v, want 2", got)
+	}
+	if _, ok := counts[fmt.Sprint(other.CategoryID)]; ok {
+		t.Errorf("empty category present in counts: %v", counts)
+	}
+}

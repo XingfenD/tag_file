@@ -20,7 +20,9 @@ func BenchmarkTagPathsByIDs(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				_ = a.Tag.TagPathsByIDs(sample)
+				if _, err := a.Tag.TagPathsByIDs(sample); err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}

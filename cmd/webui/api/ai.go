@@ -348,7 +348,10 @@ func (rt *Router) suggestionItems(suggestions []model.AISuggestion) ([]AISuggest
 	if err != nil {
 		return nil, err
 	}
-	paths := rt.TagSvc.TagPathsByIDs(tagIDs)
+	paths, err := rt.TagSvc.TagPathsByIDs(tagIDs)
+	if err != nil {
+		return nil, err
+	}
 
 	items := make([]AISuggestionItem, 0, len(suggestions))
 	for i := range suggestions {

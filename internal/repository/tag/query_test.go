@@ -137,28 +137,22 @@ func TestListOrderedByDisplayPathAcrossPages(t *testing.T) {
 	}
 
 	repo := repoTag.NewRepository(db)
-	first, total, err := repo.List().Plain().Offset(0).Limit(3).Exec()
+	first, total, err := repo.ListWithPath(cat.CategoryID, 0, 3)
 	if err != nil {
 		t.Fatalf("list page 1: %v", err)
 	}
 	if total != 5 {
 		t.Fatalf("total = %d, want 5 (孤儿也必须在列)", total)
 	}
-	second, _, err := repo.List().Plain().Offset(3).Limit(3).Exec()
+	second, _, err := repo.ListWithPath(cat.CategoryID, 3, 3)
 	if err != nil {
 		t.Fatalf("list page 2: %v", err)
 	}
-	// model.Tag 无 path 字段，跨页序列按 (父名 / )自身名 断言：deep 必须紧跟
-	// 其父 beta 之后、orphan 之前——插入序里 deep 排最后。
 	want := []string{"alpha", "beta", "beta / deep", "orphan", "zebra"}
-	nameOf := map[uint]string{
-		alpha.TagID: "alpha", beta.TagID: "beta", deep.TagID: "beta / deep",
-		orphan.TagID: "orphan", zebra.TagID: "zebra",
-	}
 	got := make([]string, 0, len(want))
-	for _, page := range [][]model.Tag{first, second} {
+	for _, page := range [][]repoTag.TagWithPath{first, second} {
 		for _, tag := range page {
-			got = append(got, nameOf[tag.TagID])
+			got = append(got, tag.Path)
 		}
 	}
 	if !slices.Equal(got, want) {

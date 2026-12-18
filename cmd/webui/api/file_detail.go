@@ -180,7 +180,11 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	for _, ft := range fileTags {
 		fileTagIDs = append(fileTagIDs, ft.Tag.TagID)
 	}
-	paths := rt.TagSvc.TagPathsByIDs(fileTagIDs)
+	paths, err := rt.TagSvc.TagPathsByIDs(fileTagIDs)
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
 
 	tagItems := fileTagItemsOf(fileTags, paths)
 	groupItems := groupItemsOf(groupsWithCounts)

@@ -77,10 +77,16 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 				catNames[cat.CategoryID] = cat.CategoryName
 			}
 		}
+		counts, err := rt.TagSvc.CountTagsByCategory()
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
 		respondOK(c, "ok", map[string]any{
-			"view":        "tree",
-			"tree":        convertTagTree(tree, catNames),
-			"depth_limit": constant.TagDepthLimit,
+			"view":            "tree",
+			"tree":            convertTagTree(tree, catNames),
+			"depth_limit":     constant.TagDepthLimit,
+			"category_counts": counts,
 		})
 		return
 	}
@@ -89,7 +95,22 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	unpaged := c.Query("all") == "1"
 	page := parsePage(c)
 
-	load := func(offset, limit int) ([]model.Tag, int64, error) {
+	catNames := map[uint]string{}
+	if categoryID > 0 {
+		catNames[categoryID] = categoryName
+	}
+	if q != "" && categoryID == 0 {
+		cats, _, err := rt.CategorySvc.ListCategories(0, 0)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+		for _, cat := range cats {
+			catNames[cat.CategoryID] = cat.CategoryName
+		}
+	}
+
+	load := func(offset, limit int) ([]tagSvc.TagWithPath, int64, error) {
 		switch {
 		case q != "":
 			return rt.TagSvc.SearchTagsByCategoryID(categoryID, q, offset, limit)
@@ -99,7 +120,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 			return rt.TagSvc.ListTagsByCategoryID(categoryID, offset, limit)
 		}
 	}
-	var tags []model.Tag
+	var tags []tagSvc.TagWithPath
 	var pg Pagination
 	var err error
 	if unpaged {
@@ -114,15 +135,12 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		return
 	}
 
-	tagIDs := make([]uint, len(tags))
-	for i, t := range tags {
-		tagIDs[i] = t.TagID
-	}
-	paths := rt.TagSvc.TagPathsByIDs(tagIDs)
-
 	tagItems := make([]TagItem, len(tags))
 	for i, t := range tags {
 		catName := t.Category.CategoryName
+		if catName == "" {
+			catName = catNames[t.CategoryID]
+		}
 		/* 按分类列出时不预载 Category，此时才用请求里的分类名补齐；
 		   补齐必须先核对归属，否则会把别的分类的标签贴上当前分类名。 */
 		if catName == "" && categoryName != "" && t.CategoryID == categoryID {
@@ -131,9 +149,9 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		tagItems[i] = TagItem{
 			ID:       t.TagID,
 			Name:     t.TagName,
-			Path:     paths[t.TagID],
+			Path:     t.Path,
 			CID:      t.CategoryID,
-			ParentID: parentIDOf(t),
+			ParentID: parentIDOf(t.Tag),
 			Category: catName,
 			Desc:     t.Description,
 		}

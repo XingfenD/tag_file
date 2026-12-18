@@ -107,7 +107,10 @@ func (f *pathFixture) path(t *testing.T, name string) string {
 	if !ok {
 		t.Fatalf("unknown fixture tag %q", name)
 	}
-	paths := f.app.Tag.TagPathsByIDs([]uint{id})
+	paths, err := f.app.Tag.TagPathsByIDs([]uint{id})
+	if err != nil {
+		t.Fatalf("paths: %v", err)
+	}
 	return paths[id]
 }
 
@@ -174,7 +177,10 @@ func TestTagPathDepthTruncation(t *testing.T) {
 func TestTagPathsByIDsMissingAndDuplicates(t *testing.T) {
 	f := newPathFixture(t)
 	b := f.ids["B"]
-	paths := f.app.Tag.TagPathsByIDs([]uint{b, b, 424242})
+	paths, err := f.app.Tag.TagPathsByIDs([]uint{b, b, 424242})
+	if err != nil {
+		t.Fatalf("paths: %v", err)
+	}
 	if got := paths[b]; got != "A / B" {
 		t.Errorf("duplicate id path = %q, want A / B", got)
 	}
@@ -252,7 +258,9 @@ func TestTagQueryCounts(t *testing.T) {
 	}
 
 	counter.Reset()
-	_ = a.Tag.TagPathsByIDs([]uint{root.TagID})
+	if _, err := a.Tag.TagPathsByIDs([]uint{root.TagID}); err != nil {
+		t.Fatalf("paths: %v", err)
+	}
 	if got := counter.Count(); got != 1 {
 		t.Errorf("TagPathsByIDs queries = %d, want 1", got)
 	}
@@ -271,5 +279,56 @@ func TestTagQueryCounts(t *testing.T) {
 	}
 	if got := counter.Count(); got != 2 {
 		t.Errorf("paged search queries = %d, want 2 (count + page)", got)
+	}
+}
+
+// Flat pages and TagPathsByIDs share one display-path contract for every
+// acyclic component, including depth truncation; cyclic fallbacks stay sorted.
+func TestFlatPathsMatchDisplayPathContract(t *testing.T) {
+	f := newPathFixture(t)
+	rows, _, err := f.app.Tag.ListTagsByCategoryID(f.cat.CategoryID, 0, 0)
+	if err != nil {
+		t.Fatalf("list flat: %v", err)
+	}
+	ids := make([]uint, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.TagID)
+	}
+	paths, err := f.app.Tag.TagPathsByIDs(ids)
+	if err != nil {
+		t.Fatalf("paths: %v", err)
+	}
+	cyclic := map[string]bool{"环X": true, "环Y": true, "环三": true, "环八": true, "环十二": true, "环外一": true, "环外二": true}
+	for _, row := range rows {
+		if cyclic[row.TagName] {
+			if row.Path != row.TagName {
+				t.Errorf("cyclic row %s path = %q, want deterministic own name", row.TagName, row.Path)
+			}
+			continue
+		}
+		if row.Path != paths[row.TagID] {
+			t.Errorf("row %s path = %q, Go path = %q", row.TagName, row.Path, paths[row.TagID])
+		}
+	}
+	if len(rows) != len(f.allIDs) {
+		t.Errorf("flat rows = %d, want %d", len(rows), len(f.allIDs))
+	}
+}
+
+func TestCountTagsByCategory(t *testing.T) {
+	f := newPathFixture(t)
+	other := mustCategory(t, f.app, "其他")
+	if _, err := f.app.Tag.AddTag(other.CategoryID, "唯一", "", 0); err != nil {
+		t.Fatal(err)
+	}
+	counts, err := f.app.Tag.CountTagsByCategory()
+	if err != nil {
+		t.Fatalf("CountTagsByCategory: %v", err)
+	}
+	if got := counts[f.cat.CategoryID]; got != int64(len(f.allIDs)) {
+		t.Errorf("category count = %d, want %d", got, len(f.allIDs))
+	}
+	if got := counts[other.CategoryID]; got != 1 {
+		t.Errorf("other category count = %d, want 1", got)
 	}
 }

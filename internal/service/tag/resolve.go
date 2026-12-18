@@ -101,7 +101,10 @@ func (s *Service) ambiguousTagError(name string, tags []model.Tag) error {
 	for _, t := range tags {
 		ids = append(ids, t.TagID)
 	}
-	paths := s.TagPathsByIDs(ids)
+	paths, err := s.TagPathsByIDs(ids)
+	if err != nil {
+		return err
+	}
 	candidates := make([]AmbiguousTagCandidate, 0, len(tags))
 	for _, t := range tags {
 		candidates = append(candidates, AmbiguousTagCandidate{

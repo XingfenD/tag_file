@@ -16,6 +16,9 @@ type Service struct {
 	tagRepo *repoTag.Repository
 }
 
+// TagWithPath is a tag row paired with the display path computed by its query.
+type TagWithPath = repoTag.TagWithPath
+
 func NewService(tagRepo *repoTag.Repository) *Service {
 	return &Service{tagRepo: tagRepo}
 }
@@ -65,21 +68,10 @@ func (s *Service) AddTag(categoryID uint, tagName string, description string, pa
 	return tag, nil
 }
 
-func (s *Service) ListTagsByCategoryID(categoryID uint, offset, limit int) ([]model.Tag, int64, error) {
-	return s.listTags(categoryID, offset, limit, categoryID == 0)
-}
-
-func (s *Service) listTags(categoryID uint, offset, limit int, preloadCategory bool) ([]model.Tag, int64, error) {
-	op := s.tagRepo.List().Offset(offset).Limit(limit)
-	if !preloadCategory {
-		op = op.Plain()
-	}
-	if categoryID > 0 {
-		op = op.ByCategory(categoryID)
-	}
-	list, total, err := op.Exec()
+func (s *Service) ListTagsByCategoryID(categoryID uint, offset, limit int) ([]TagWithPath, int64, error) {
+	list, total, err := s.tagRepo.ListWithPath(categoryID, offset, limit)
 	if err != nil {
-		log.Printf("[tag] listTags: %v", err)
+		log.Printf("[tag] ListTagsByCategoryID: %v", err)
 		return nil, 0, fmt.Errorf("查询标签失败: %w", err)
 	}
 	return list, total, nil
@@ -251,11 +243,16 @@ func (s *Service) FindByID(id uint) (*model.Tag, error) {
 	return tag, nil
 }
 
-func (s *Service) SearchTagsByCategoryID(categoryID uint, keyword string, offset, limit int) ([]model.Tag, int64, error) {
+func (s *Service) SearchTagsByCategoryID(categoryID uint, keyword string, offset, limit int) ([]TagWithPath, int64, error) {
 	if keyword == "" {
 		return nil, 0, serr.Invalidf("搜索关键词不能为空")
 	}
-	return s.tagRepo.Search().ByName(keyword).ByCategory(categoryID).Offset(offset).Limit(limit).Exec()
+	list, total, err := s.tagRepo.SearchWithPath(categoryID, keyword, offset, limit)
+	if err != nil {
+		log.Printf("[tag] SearchTagsByCategoryID: %v", err)
+		return nil, 0, fmt.Errorf("查询标签失败: %w", err)
+	}
+	return list, total, nil
 }
 
 func (s *Service) AddTagValueByID(tagID uint, value string) (*model.TagValue, error) {
@@ -320,4 +317,22 @@ func (s *Service) CountTags() (int64, error) {
 		return 0, fmt.Errorf("统计标签失败: %w", err)
 	}
 	return n, nil
+}
+
+func (s *Service) CountTagsByCategory() (map[uint]int64, error) {
+	counts, err := s.tagRepo.CountByCategory()
+	if err != nil {
+		log.Printf("[tag] CountTagsByCategory: %v", err)
+		return nil, fmt.Errorf("统计标签失败: %w", err)
+	}
+	return counts, nil
+}
+
+func (s *Service) ListLibraryRows() ([]repoTag.LibraryRow, error) {
+	rows, err := s.tagRepo.ListLibraryRows()
+	if err != nil {
+		log.Printf("[tag] ListLibraryRows: %v", err)
+		return nil, fmt.Errorf("查询标签库失败: %w", err)
+	}
+	return rows, nil
 }

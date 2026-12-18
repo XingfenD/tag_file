@@ -41,6 +41,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Changed / 变更
 
+- Specialize tag reads by access pattern: flat and search pages return their SQL display path, requested paths load only their ancestor chain, AI library loading joins category names once, and tree responses include per-category counts.
+- 标签读取按访问场景拆分：平铺与搜索分页直接返回 SQL 展示路径，按 ID 查路径只加载祖先链，AI 标签库一次查询带出分类名，树响应附带各分类计数。
+
 - Resolve tag tree nodes and display paths through one per-operation tag index with a shared depth limit, dropping the extra path pass on tree requests.
 - 标签树节点与展示路径统一由单次操作内的标签索引解析并共用深度上限，树请求不再额外计算一次路径。
 
