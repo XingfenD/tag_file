@@ -252,6 +252,23 @@ func optionalUintForm(c *gin.Context, name, errMsg string) (uint, bool) {
 	return n, ok
 }
 
+// optionalUintFormPtr reads a form field whose presence (not emptiness) marks
+// the caller's intent: nil when absent, otherwise the parsed value, where 0 is
+// a meaningful answer (move to root) rather than "unset".
+func optionalUintFormPtr(c *gin.Context, name, errMsg string) (*uint, bool) {
+	raw, present := c.GetPostForm(name)
+	if !present {
+		return nil, true
+	}
+	n, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil {
+		respondErr(c, errMsg)
+		return nil, false
+	}
+	value := uint(n)
+	return &value, true
+}
+
 func parseOptionalUint(raw string) (uint, bool) {
 	if raw == "" {
 		return 0, true

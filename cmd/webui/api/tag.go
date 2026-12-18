@@ -1,7 +1,6 @@
 package api
 
 import (
-
 	"github.com/XingfenD/tag_file/internal/model"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/gin-gonic/gin"
@@ -12,8 +11,17 @@ type TagItem struct {
 	Name     string `json:"name"`
 	Path     string `json:"path"`
 	CID      uint   `json:"cid"`
+	ParentID uint   `json:"parent_id"`
 	Category string `json:"category,omitempty"`
 	Desc     string `json:"desc"`
+}
+
+// 0 is both a root tag's parent_id and the "no parent" value the write APIs take.
+func parentIDOf(t model.Tag) uint {
+	if t.ParentID == nil {
+		return 0
+	}
+	return *t.ParentID
 }
 
 // TagTreeItem is a recursive JSON representation for tag tree views.
@@ -50,7 +58,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	}
 
 	if view == "tree" {
-		tree, err := rt.TagSvc.ListTagTree(categoryName)
+		tree, err := rt.TagSvc.ListTagTree(categoryID)
 		if err != nil {
 			respondServiceErr(c, err)
 			return
@@ -122,6 +130,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 			Name:     t.TagName,
 			Path:     paths[t.TagID],
 			CID:      t.CategoryID,
+			ParentID: parentIDOf(t),
 			Category: catName,
 			Desc:     t.Description,
 		}
@@ -143,6 +152,7 @@ func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTre
 				Name:     n.Tag.TagName,
 				Path:     path,
 				CID:      n.Tag.CategoryID,
+				ParentID: parentIDOf(n.Tag),
 				Category: n.Tag.Category.CategoryName,
 				Desc:     n.Tag.Description,
 			},
@@ -158,11 +168,18 @@ func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTre
 func (rt *Router) HandleAddTag(c *gin.Context) {
 	tagName := c.PostForm("tag_name")
 	desc := c.PostForm("description")
-	parentTagName := c.PostForm("parent_tag_name")
 
 	categoryID, ok := parseUintForm(c, "category_id", "无效的分类ID")
 	if !ok {
 		return
+	}
+	parentPtr, ok := optionalUintFormPtr(c, "parent_tag_id", "无效的父标签ID")
+	if !ok {
+		return
+	}
+	parentID := uint(0)
+	if parentPtr != nil {
+		parentID = *parentPtr
 	}
 
 	cat, err := rt.CategorySvc.FindByID(categoryID)
@@ -171,13 +188,15 @@ func (rt *Router) HandleAddTag(c *gin.Context) {
 		return
 	}
 
-	if _, err := rt.TagSvc.AddTagByCategoryID(cat.CategoryID, tagName, desc, parentTagName); err != nil {
+	if _, err := rt.TagSvc.AddTag(cat.CategoryID, tagName, desc, parentID); err != nil {
 		respondServiceErr(c, err)
 		return
 	}
 	respondOK(c, "标签 «"+tagName+"» 已添加")
 }
 
+// HandleUpdateTag takes parent_tag_id with three meanings: absent keeps the
+// current parent, 0 moves the tag to root, and any other id names the new parent.
 func (rt *Router) HandleUpdateTag(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的ID")
 	if !ok {
@@ -185,8 +204,11 @@ func (rt *Router) HandleUpdateTag(c *gin.Context) {
 	}
 	name := c.PostForm("tag_name")
 	desc := optionalFormPtr(c, "description")
-	parentName := optionalFormPtr(c, "parent_tag_name")
-	tag, err := rt.TagSvc.UpdateTag(id, name, desc, parentName)
+	parentID, ok := optionalUintFormPtr(c, "parent_tag_id", "无效的父标签ID")
+	if !ok {
+		return
+	}
+	tag, err := rt.TagSvc.UpdateTag(id, name, desc, parentID)
 	if err != nil {
 		respondServiceErr(c, err)
 		return

@@ -135,7 +135,7 @@
                     <label>标签名</label>
                     <input name="tag_name" x-model="addName" required placeholder="例如: 作者" class="input-w-sm">
                 </div>
-                {{template "tagSearchField" (dict "Tags" "parentTagChoices" "Model" "addParent" "ResetModel" "addParentReset" "Label" "父标签（可选）" "InputName" "parent_tag_name" "InputId" "parent_tag_select" "InputClass" "input-w-sm" "Placeholder" "搜索..." "DropdownId" "parent-tag-dropdown" "DropdownClass" "dropdown--up")}}
+                {{template "tagSearchField" (dict "Tags" "parentTagChoices" "Model" "addParent" "IdModel" "addParentId" "ResetModel" "addParentReset" "Label" "父标签（可选）" "InputName" "parent_tag_name" "InputId" "parent_tag_select" "InputClass" "input-w-sm" "Placeholder" "搜索..." "DropdownId" "parent-tag-dropdown" "DropdownClass" "dropdown--up")}}
                 <div class="form-group">
                     <label>分类</label>
                     {{template "selectMenuField" (dict "Options" "categoryOptions" "Model" "addCategoryID" "Change" "onAddCategoryChange" "Class" "input-w-sm select-menu--up" "Id" "add-category" "Required" true)}}

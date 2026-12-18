@@ -76,6 +76,8 @@ document.addEventListener('alpine:init', function() {
       error: '',
       addCategoryID: '',
       addParent: '',
+      /* 父标签按 id 提交；addParent 只是输入框文本，手打后 id 会被选择器清空。 */
+      addParentId: 0,
       addParentReset: 0,
       addName: '',
       addDesc: '',
@@ -153,6 +155,7 @@ document.addEventListener('alpine:init', function() {
 
       onAddCategoryChange: function() {
         this.addParent = '';
+        this.addParentId = 0;
         this.addParentReset++;
       },
 
@@ -199,7 +202,7 @@ document.addEventListener('alpine:init', function() {
           'remove-value': function(el, e) { e.preventDefault(); self.removeTagValue(el.closest('.tag-tree-node').getAttribute('data-tag-id'), el.getAttribute('data-value')); },
           'add-value': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.addTagValueModal(n.id, n.name); },
           'edit': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.editTag(n); },
-          'add-child': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.quickAddChild(n.name, n.cid); },
+          'add-child': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.quickAddChild(n.id, n.name, n.cid); },
           'delete': function(el, e) { var n = self.nodeOf(el); if (!n) return; e.preventDefault(); self.deleteTag(n.id, n.name); }
         };
         this.$el.addEventListener('click', function(e) {
@@ -317,6 +320,7 @@ document.addEventListener('alpine:init', function() {
           id: t.id,
           name: t.name,
           cid: t.cid,
+          parent_id: Number(t.parent_id) || 0,
           path: t.path || '',
           desc: t.desc || ''
         };
@@ -587,14 +591,11 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── Flat view helpers ── */
-      parentOf: function(item) {
-        if (!item.path || item.path === item.name) return '';
-        var idx = item.path.lastIndexOf(' / ');
-        if (idx === -1) return '';
-        var parentPath = item.path.substring(0, idx);
-        var sep = parentPath.lastIndexOf(' / ');
-        // The update API takes the parent's own name, not its full path.
-        return sep === -1 ? parentPath : parentPath.substring(sep + 3);
+      parentNameOf: function(item) {
+        var parentID = Number(item && item.parent_id) || 0;
+        if (!parentID) return '';
+        var hit = this.allTags().filter(function(t) { return t.id === parentID; })[0];
+        return hit ? hit.name : '';
       },
 
       collapseAll: function() {
@@ -700,7 +701,7 @@ document.addEventListener('alpine:init', function() {
         await withBusy(this, 'dragMoving', async function() {
           var resp = await API.put('/api/tags/' + tagID, {
             tag_name: tagName,
-            parent_tag_name: parentName
+            parent_tag_id: parentID
           });
           if (reportResult(resp, parentName
               ? '标签已移动到 «' + parentName + '» 下'
@@ -736,6 +737,8 @@ document.addEventListener('alpine:init', function() {
         }
         var parentPath = targetParent ? String(targetParent.tag.path || targetParent.tag.name) : '';
         setTreePaths(entry.node, parentPath ? parentPath + ' / ' + entry.node.tag.name : entry.node.tag.name);
+        /* 编辑弹窗依赖节点的 parent_id 回填。 */
+        entry.node.tag.parent_id = targetParent ? Number(targetParent.tag.id) : 0;
         targetList.push(entry.node);
         targetList.sort(compareTreePath);
         return true;
@@ -753,18 +756,24 @@ document.addEventListener('alpine:init', function() {
           showToast('标签名不能为空', 'error');
           return;
         }
+        var parentID = Number(this.addParentId) || 0;
+        if ((this.addParent || '').trim() !== '' && !parentID) {
+          showToast('请从下拉列表中选择父标签，或清空以创建根标签', 'error');
+          return;
+        }
         var self = this;
         await withBusy(this, 'tagAdding', async function() {
           var data = {
             category_id: self.addCategoryID,
             tag_name: name,
-            parent_tag_name: (self.addParent || '').trim()
+            parent_tag_id: parentID
           };
           var desc = (self.addDesc || '').trim();
           if (desc) data.description = desc;
           var resp = await API.post('/api/tags', data);
           if (reportResult(resp, '标签已添加', '添加失败')) {
             self.addParent = '';
+            self.addParentId = 0;
             self.addParentReset++;
             self.addName = '';
             self.addDesc = '';
@@ -780,7 +789,7 @@ document.addEventListener('alpine:init', function() {
         });
       },
 
-      quickAddChild: function(parentName, categoryID) {
+      quickAddChild: function(parentID, parentName, categoryID) {
         var self = this;
         Modal.show({
           title: '添加子标签',
@@ -794,7 +803,7 @@ document.addEventListener('alpine:init', function() {
             var resp = await API.post('/api/tags', {
               category_id: categoryID,
               tag_name: childName,
-              parent_tag_name: parentName
+              parent_tag_id: parentID
             });
             if (!reportResult(resp, '子标签已添加', '添加失败')) return false;
             self.refresh();
@@ -815,18 +824,26 @@ document.addEventListener('alpine:init', function() {
           title: '编辑标签',
           fields: [
             { label: '标签名', name: 'tag_name', value: item.name, required: true },
-            { label: '父标签（可选）', name: 'parent_tag_name', value: this.parentOf(item),
-              placeholder: '搜索...', autocomplete: { tags: tagsForAutocomplete } },
+            { label: '父标签（可选）', name: 'parent_tag_name', value: this.parentNameOf(item),
+              placeholder: '搜索...', autocomplete: { tags: tagsForAutocomplete, idField: 'parent_tag_id' },
+              pickedId: Number(item.parent_id) || 0 },
             { label: '描述', name: 'description', value: item.desc || item.description || '' }
           ],
           size: 'lg',
           onSave: async function(values) {
             var newName = values.tag_name.trim();
-            var resp = await API.put('/api/tags/' + item.id, {
+            var parentID = Number(values.parent_tag_id) || 0;
+            if ((values.parent_tag_name || '').trim() !== '' && !parentID) {
+              showToast('请从下拉列表中选择父标签，或清空以移到顶级', 'error');
+              return false;
+            }
+            var body = {
               tag_name: newName,
-              description: (values.description || '').trim(),
-              parent_tag_name: (values.parent_tag_name || '').trim()
-            });
+              description: (values.description || '').trim()
+            };
+            /* 父级没动就不带 id：服务端保持现状，本地过期的 id 不会把标签挪回去。 */
+            if (parentID !== (Number(item.parent_id) || 0)) body.parent_tag_id = parentID;
+            var resp = await API.put('/api/tags/' + item.id, body);
             if (!reportResult(resp, '标签已更新', '更新失败')) return false;
             self.refresh();
           }

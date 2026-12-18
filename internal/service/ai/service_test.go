@@ -49,6 +49,22 @@ func newFileSvc(t *testing.T) *fileSvc.Service { return app.New(dbOf(t)).File }
 
 func newAISvc(t *testing.T) *ai.Service { return app.New(dbOf(t)).AI }
 
+// listTagsOf lists one category's tags by id; an empty name means every category.
+func listTagsOf(t *testing.T, categoryName string) ([]model.Tag, int64, error) {
+	t.Helper()
+	if categoryName == "" {
+		return newTagSvc(t).ListTagsByCategoryID(0, 0, 0)
+	}
+	category, err := newCategorySvc(t).FindByName(categoryName)
+	if err != nil {
+		t.Fatalf("find category %s: %v", categoryName, err)
+	}
+	if category == nil {
+		t.Fatalf("category %s not found", categoryName)
+	}
+	return newTagSvc(t).ListTagsByCategoryID(category.CategoryID, 0, 0)
+}
+
 func seedFile(t *testing.T, path string) *model.File {
 	t.Helper()
 	f, err := repoFile.NewRepository(dbOf(t)).Create().

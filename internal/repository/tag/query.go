@@ -245,25 +245,6 @@ func (r *Repository) GetDescendantIDsMulti(tagIDs []uint) ([]uint, error) {
 	return ids, err
 }
 
-// FindByCategoryName returns the tag of that name inside the category of that
-// name in one joined statement, lowest tag id winning when duplicates predate
-// the uniqueness rule.
-func (r *Repository) FindByCategoryName(categoryName, tagName string) (*model.Tag, error) {
-	var tag model.Tag
-	err := r.db.Model(&model.Tag{}).
-		Joins("JOIN tag_categories ON tag_categories.category_id = tags.category_id").
-		Where("tag_categories.category_name = ? AND tags.tag_name = ?", categoryName, tagName).
-		Order("tags.tag_id").
-		First(&tag).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &tag, nil
-}
-
 func (r *Repository) Count() (int64, error) {
 	var n int64
 	err := r.db.Model(&model.Tag{}).Count(&n).Error

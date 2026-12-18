@@ -61,6 +61,7 @@ document.addEventListener('alpine:init', function() {
       _value: '',
       _tagsPath: '',
       _modelPath: '',
+      _idPath: '',
       _resetPath: '',
       _pickPath: '',
       _placeholderPath: '',
@@ -74,6 +75,7 @@ document.addEventListener('alpine:init', function() {
         scope = outerData(this.$el) || this;
         this._tagsPath = ds.tags || '';
         this._modelPath = ds.model || '';
+        this._idPath = ds.idModel || '';
         this._resetPath = ds.resetModel || '';
         this._pickPath = ds.pickMethod || '';
         this._placeholderPath = ds.placeholderModel || '';
@@ -91,6 +93,7 @@ document.addEventListener('alpine:init', function() {
               last = cur;
               self.value = '';
               self.selectedId = null;
+              if (self._idPath) writePath(scope || self, self._idPath, '');
               self.open = false;
               self.highlight = -1;
             }
@@ -103,6 +106,7 @@ document.addEventListener('alpine:init', function() {
               lastLegacy = cur;
               self.value = '';
               self.selectedId = null;
+              if (self._idPath) writePath(scope || self, self._idPath, '');
               self.open = false;
               self.highlight = -1;
             }
@@ -158,12 +162,15 @@ document.addEventListener('alpine:init', function() {
       },
       onInput: function(e) {
         if (e && e.target) this.value = e.target.value;
+        /* 手打即作废上次选中的 id：此刻名称不对应任何已选标签，提交方不能拿旧 id 充数。 */
+        if (this._idPath) writePath(scope || this, this._idPath, '');
         this.render();
         if (typeof cfg.onInput === 'function') cfg.onInput(this.value);
       },
       select: function(t) {
         this.value = t.name;
         this.selectedId = t.id || '';
+        if (this._idPath) writePath(scope || this, this._idPath, this.selectedId);
         this.close();
         var detail = { id: this.selectedId, name: this.value, tag: t };
         if (this._pickPath) {

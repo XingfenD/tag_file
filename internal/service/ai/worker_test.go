@@ -116,10 +116,11 @@ func newWorkerEnv(t *testing.T) *workerEnv {
 // invented, which is a review decision, not this pipeline's business.
 func seedTagLibrary(t *testing.T) *model.Tag {
 	t.Helper()
-	if _, err := newCategorySvc(t).AddCategory("主体", ""); err != nil {
+	category, err := newCategorySvc(t).AddCategory("主体", "")
+	if err != nil {
 		t.Fatalf("add category: %v", err)
 	}
-	tag, err := newTagSvc(t).AddTag("主体", "猫", "", "")
+	tag, err := newTagSvc(t).AddTag(category.CategoryID, "猫", "", 0)
 	if err != nil {
 		t.Fatalf("add tag: %v", err)
 	}
@@ -842,7 +843,7 @@ func TestWorker_RecognitionCreatesNoTagAndTagsNoFile(t *testing.T) {
 
 func tagNames(t *testing.T) []string {
 	t.Helper()
-	tags, _, err := newTagSvc(t).ListTags("", 0, 0)
+	tags, _, err := listTagsOf(t, "")
 	if err != nil {
 		t.Fatalf("list tags: %v", err)
 	}

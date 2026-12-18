@@ -139,7 +139,7 @@
                                        class="w-full">
                             </template>
                             <template x-if="f.autocomplete">
-                                {{template "tagSearchField" (dict "Bare" 1 "Tags" "f.autocomplete.tags" "Model" "f.value" "PlaceholderModel" "f.placeholder" "InputClass" "w-full")}}
+                                {{template "tagSearchField" (dict "Bare" 1 "Tags" "f.autocomplete.tags" "Model" "f.value" "IdModel" "f.pickedId" "PlaceholderModel" "f.placeholder" "InputClass" "w-full")}}
                             </template>
                             <span class="text-muted form-help" x-show="f.help" x-text="f.help"></span>
                         </div>

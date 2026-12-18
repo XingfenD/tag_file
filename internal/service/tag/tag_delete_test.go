@@ -2,7 +2,6 @@ package tag_test
 
 import (
 	"errors"
-	"strconv"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
@@ -106,7 +105,7 @@ func TestRemoveTagByID_ReparentsChildrenToRoot(t *testing.T) {
 		t.Fatalf("child parent_id = %d, want NULL", *got.ParentID)
 	}
 
-	tags, _, err := svc.ListTags("", 0, 0)
+	tags, _, err := svc.ListTagsByCategoryID(0, 0, 0)
 	if err != nil {
 		t.Fatalf("list tags: %v", err)
 	}
@@ -138,24 +137,23 @@ func TestRemoveTag_AmbiguousNameThenByID_Cascades(t *testing.T) {
 	mustRow(t, db, &model.TagGroupTag{GroupID: group.GroupID, FileID: f.FileID, TagID: tagB.TagID})
 
 	svc := appA.Tag
-	_, err := svc.RemoveTag("urgent")
+	_, err := svc.ResolveTagIDByName("urgent")
 	var amb *svctag.AmbiguousTagError
 	if !errors.As(err, &amb) {
-		t.Fatalf("remove ambiguous name = %v, want AmbiguousTagError", err)
+		t.Fatalf("resolve ambiguous name = %v, want AmbiguousTagError", err)
 	}
 	if len(amb.Candidates) != 2 {
 		t.Fatalf("candidates = %d, want 2", len(amb.Candidates))
 	}
-	var count int64
+	removed := 0
 	for _, c := range amb.Candidates {
-		n, err := svc.RemoveTag(strconv.FormatUint(uint64(c.ID), 10))
-		if err != nil {
+		if err := svc.RemoveTagByID(c.ID); err != nil {
 			t.Fatalf("remove by id %d: %v", c.ID, err)
 		}
-		count += n
+		removed++
 	}
-	if count != 2 {
-		t.Fatalf("deleted %d tags, want 2", count)
+	if removed != 2 {
+		t.Fatalf("deleted %d tags, want 2", removed)
 	}
 
 	var associations int64

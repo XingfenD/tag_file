@@ -211,7 +211,11 @@ document.addEventListener('alpine:init', function() {
     },
     values: function() {
       var out = {};
-      this.fields.forEach(function(f) { out[f.name] = f.value; });
+      this.fields.forEach(function(f) {
+        out[f.name] = f.value;
+        /* 联想字段的选中 id 单独成键：输入框里的名称只是文本，提交方按 id 落库。 */
+        if (f.autocomplete && f.autocomplete.idField) out[f.autocomplete.idField] = f.pickedId;
+      });
       return out;
     },
     save: async function() {

@@ -56,7 +56,7 @@ func main() {
 			for _, c := range amb.Candidates {
 				fmt.Fprintf(os.Stderr, "  ID=%-4d 分类=%s 路径=%s\n", c.ID, c.Category, c.Path)
 			}
-			fmt.Fprintln(os.Stderr, "请把命令中的标签名换成上表 ID 后重试（tagfile tag list 可按分类列出全部标签）")
+			fmt.Fprintln(os.Stderr, "请用 --tag-id / --parent-id 指定上表中的 ID 后重试（tagfile tag list 可按分类列出全部标签）")
 			os.Exit(1)
 		}
 		fmt.Fprintln(os.Stderr, "错误:", err)

@@ -58,7 +58,7 @@ func (s *Service) renderPromptLibrary() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("读取分类列表失败: %w", err)
 	}
-	nodes, err := s.tagSvc.ListTagTree("")
+	nodes, err := s.tagSvc.ListTagTree(0)
 	if err != nil {
 		return "", fmt.Errorf("读取标签树失败: %w", err)
 	}

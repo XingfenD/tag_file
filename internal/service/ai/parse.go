@@ -127,11 +127,12 @@ func outputSnippet(output string) string {
 
 // tagLibrary indexes the library by category name and tag name, read once per
 // recognition task. Matching is exact because the prompt demands the library's
-// spelling.
-type tagLibrary map[string]map[string]uint
+// spelling; a name that repeats under several parents of one category stays
+// ambiguous and never resolves to an id.
+type tagLibrary map[string]map[string][]uint
 
 func (s *Service) loadTagLibrary() (tagLibrary, error) {
-	tags, _, err := s.tagSvc.ListTags("", 0, 0)
+	tags, _, err := s.tagSvc.ListTagsByCategoryID(0, 0, 0)
 	if err != nil {
 		return nil, fmt.Errorf("读取标签库失败: %w", err)
 	}
@@ -139,24 +140,24 @@ func (s *Service) loadTagLibrary() (tagLibrary, error) {
 	for _, tag := range tags {
 		category := tag.Category.CategoryName
 		if library[category] == nil {
-			library[category] = make(map[string]uint)
+			library[category] = make(map[string][]uint)
 		}
-		if _, exists := library[category][tag.TagName]; !exists {
-			library[category][tag.TagName] = tag.TagID
-		}
+		library[category][tag.TagName] = append(library[category][tag.TagName], tag.TagID)
 	}
 	return library, nil
 }
 
 // matchTag looks one suggestion up in the preloaded library. An empty category
-// or tag is no match, and a missing entry returns nil.
+// or tag is no match, a missing entry returns nil, and a name that repeats
+// under several parents returns nil as well: no id can be claimed for it.
 func matchTag(library tagLibrary, categoryName, tagName string) *uint {
 	if categoryName == "" || tagName == "" {
 		return nil
 	}
-	id, ok := library[categoryName][tagName]
-	if !ok {
+	ids := library[categoryName][tagName]
+	if len(ids) != 1 {
 		return nil
 	}
+	id := ids[0]
 	return &id
 }

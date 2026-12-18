@@ -82,16 +82,21 @@ func TestListTagsFlatIncludesDescription(t *testing.T) {
 	t.Fatal("described tag missing from the list")
 }
 
-// An omitted parent_tag_name keeps the current parent; an explicitly empty one
-// promotes the tag to a root. The tree response carries the description too.
-func TestUpdateTag_ClearsParentOnEmptyFormValue(t *testing.T) {
+// An omitted parent_tag_id keeps the current parent; an explicit 0 promotes the
+// tag to a root. The tree response carries the description too.
+func TestUpdateTag_ClearsParentOnZeroFormValue(t *testing.T) {
 	r, db := newTestEngine(t)
 	seedFixture(t, db, "a.txt")
 
 	if code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=parent&description=父"); code != 200 {
 		t.Fatalf("add parent: %d %v", code, out)
 	}
-	if code, out := doRequest(t, r, "POST", "/api/tags", "category_id=1&tag_name=child&description=子&parent_tag_name=parent"); code != 200 {
+	var parent model.Tag
+	if err := db.Where("tag_name = ?", "parent").First(&parent).Error; err != nil {
+		t.Fatalf("load parent: %v", err)
+	}
+	if code, out := doRequest(t, r, "POST", "/api/tags",
+		fmt.Sprintf("category_id=1&tag_name=child&description=子&parent_tag_id=%d", parent.TagID)); code != 200 {
 		t.Fatalf("add child: %d %v", code, out)
 	}
 	var child model.Tag
@@ -110,18 +115,17 @@ func TestUpdateTag_ClearsParentOnEmptyFormValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	if child.ParentID == nil {
-		t.Fatal("omitting parent_tag_name cleared the parent")
+		t.Fatal("omitting parent_tag_id cleared the parent")
 	}
 
-	// Explicit empty value: promote to root.
-	if code, out := doRequest(t, r, "PUT", fmt.Sprintf("/api/tags/%d", child.TagID), "tag_name=child&description=子&parent_tag_name="); code != 200 {
-		t.Fatalf("update with empty parent: %d %v", code, out)
+	if code, out := doRequest(t, r, "PUT", fmt.Sprintf("/api/tags/%d", child.TagID), "tag_name=child&description=子&parent_tag_id=0"); code != 200 {
+		t.Fatalf("update with zero parent: %d %v", code, out)
 	}
 	if err := db.First(&child, child.TagID).Error; err != nil {
 		t.Fatal(err)
 	}
 	if child.ParentID != nil {
-		t.Fatalf("ParentID = %v, want nil after an explicit empty parent_tag_name", *child.ParentID)
+		t.Fatalf("ParentID = %v, want nil after an explicit parent_tag_id=0", *child.ParentID)
 	}
 
 	// Tree view carries the description.

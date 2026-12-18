@@ -25,11 +25,15 @@ func TestCategoryService_AddCategory_Duplicate(t *testing.T) {
 func TestCategoryService_RemoveCategory_RejectsWithTags(t *testing.T) {
 	a := app.New(testdb.New(t))
 
-	a.Category.AddCategory("测试", "")
-	a.Tag.AddTag("测试", "标签1", "", "")
+	category, err := a.Category.AddCategory("测试", "")
+	if err != nil {
+		t.Fatalf("add category: %v", err)
+	}
+	if _, err := a.Tag.AddTag(category.CategoryID, "标签1", "", 0); err != nil {
+		t.Fatalf("add tag: %v", err)
+	}
 
-	err := a.Category.RemoveCategory("测试")
-	if err == nil {
+	if err := a.Category.RemoveCategoryByID(category.CategoryID); err == nil {
 		t.Fatal("expected error removing category with tags")
 	}
 }
@@ -39,9 +43,9 @@ func strPtr(v string) *string { return &v }
 func TestRemoveCategory_UnknownIsNotFound(t *testing.T) {
 	a := app.New(testdb.New(t))
 
-	err := a.Category.RemoveCategory("不存在")
+	err := a.Category.RemoveCategoryByID(424242)
 	if !errors.Is(err, serr.NotFound) {
-		t.Fatalf("RemoveCategory(不存在) = %v, want serr.NotFound", err)
+		t.Fatalf("RemoveCategoryByID(424242) = %v, want serr.NotFound", err)
 	}
 }
 

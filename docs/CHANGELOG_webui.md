@@ -26,6 +26,15 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Changed / 变更
 
+- Take `parent_tag_id` on tag writes (omitted keeps the current parent, `0` moves the tag to root) and return `parent_id` on tag rows; the tag page submits ids for drag, inline add, quick add and the edit modal, and refuses a typed parent name that was never picked instead of silently moving the tag to root.
+- 标签写接口改收 `parent_tag_id`（省略保持当前父级，`0` 移到根），标签行返回 `parent_id`；标签页的拖拽、行内新建、快速添加与编辑弹窗统一提交 id，手打父标签名而未选中时直接报错，不再静默移到根。
+
+- Let the suggestion edit modal pin an existing tag by id (`final_tag_id`), so approving a suggestion whose tag name repeats under several parents files it against the picked tag; suggestion rows now carry `final_tag_id`.
+- 建议编辑弹窗可按 id 指定已有标签（`final_tag_id`），标签名跨父级重复时通过后按所选标签入库；建议行新增 `final_tag_id`。
+
+- Answer 404 on `/api/tags/values` when the tag id does not exist, matching the add and remove endpoints.
+- `/api/tags/values` 在标签 id 不存在时返回 404，与新增、删除接口一致。
+
 - Rename the leftover `self3` alias in the search query builder.
 - 搜索查询构建器中遗留的 `self3` 变量改名。
 

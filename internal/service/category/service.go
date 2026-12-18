@@ -51,27 +51,28 @@ func (s *Service) AddCategory(name string, description string) (*model.TagCatego
 	return category, nil
 }
 
-func (s *Service) RemoveCategory(name string) error {
-	category, err := s.categoryRepo.Find().ByName(name).Exec()
+// A category still holding tags is refused: its tags would lose their category.
+func (s *Service) RemoveCategoryByID(categoryID uint) error {
+	category, err := s.categoryRepo.Find().ByID(categoryID).Exec()
 	if err != nil {
-		log.Printf("[category] RemoveCategory: find: %v", err)
+		log.Printf("[category] RemoveCategoryByID: find: %v", err)
 		return fmt.Errorf("查询分类项失败: %w", err)
 	}
 	if category == nil {
-		return serr.NotFoundf("分类项 '%s' 不存在", name)
+		return serr.NotFoundf("分类项 ID %d 不存在", categoryID)
 	}
 
 	hasTags, err := s.categoryRepo.HasTags(category.CategoryID)
 	if err != nil {
-		log.Printf("[category] RemoveCategory: check tags: %v", err)
+		log.Printf("[category] RemoveCategoryByID: check tags: %v", err)
 		return fmt.Errorf("查询标签关联失败: %w", err)
 	}
 	if hasTags {
-		return serr.Conflictf("分类项 '%s' 下存在标签，请先删除标签", name)
+		return serr.Conflictf("分类项 '%s' 下存在标签，请先删除标签", category.CategoryName)
 	}
 
 	if err := s.categoryRepo.Delete().ByID(category.CategoryID).Exec(); err != nil {
-		log.Printf("[category] RemoveCategory: delete: %v", err)
+		log.Printf("[category] RemoveCategoryByID: delete: %v", err)
 		return fmt.Errorf("删除分类项失败: %w", err)
 	}
 	return nil

@@ -34,7 +34,8 @@ type AITaskItem struct {
 }
 
 // AISuggestionItem carries the model's original names and the reviewer-editable
-// Final* copies; MatchedTagPath is the tag-tree path behind MatchedTagID.
+// Final* copies; MatchedTagPath is the tag-tree path behind MatchedTagID, and
+// FinalTagID is the tag the reviewer pinned in the edit modal.
 type AISuggestionItem struct {
 	SuggestionID      uint   `json:"suggestion_id"`
 	FileID            uint   `json:"file_id"`
@@ -45,6 +46,7 @@ type AISuggestionItem struct {
 	FinalCategoryName string `json:"final_category_name"`
 	FinalTagName      string `json:"final_tag_name"`
 	FinalValue        string `json:"final_value"`
+	FinalTagID        *uint  `json:"final_tag_id"`
 	MatchedTagID      *uint  `json:"matched_tag_id"`
 	MatchedTagPath    string `json:"matched_tag_path"`
 	ReviewStatus      string `json:"review_status"`
@@ -370,6 +372,7 @@ func (rt *Router) suggestionItems(suggestions []model.AISuggestion) ([]AISuggest
 			FinalCategoryName: s.FinalCategoryName,
 			FinalTagName:      s.FinalTagName,
 			FinalValue:        s.FinalValue,
+			FinalTagID:        s.FinalTagID,
 			MatchedTagID:      s.MatchedTagID,
 			MatchedTagPath:    path,
 			ReviewStatus:      s.ReviewStatus,
@@ -395,14 +398,19 @@ func suggestionPagination(page int, total int64, pages [][]aiSvc.SuggestionFileS
 }
 
 // HandleUpdateAISuggestion rewrites the three reviewer-editable values of a
-// pending row; the service refuses edits to approved or rejected rows.
+// pending row plus the tag the reviewer pinned; the service refuses edits to
+// approved or rejected rows. An absent final_tag_id clears the pin.
 func (rt *Router) HandleUpdateAISuggestion(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的建议ID")
 	if !ok {
 		return
 	}
+	finalTagID, ok := optionalUintFormPtr(c, "final_tag_id", "无效的标签ID")
+	if !ok {
+		return
+	}
 	if err := rt.AISvc.UpdateSuggestion(id,
-		c.PostForm("category_name"), c.PostForm("tag_name"), c.PostForm("tag_value")); err != nil {
+		c.PostForm("category_name"), c.PostForm("tag_name"), c.PostForm("tag_value"), finalTagID); err != nil {
 		respondServiceErr(c, err)
 		return
 	}

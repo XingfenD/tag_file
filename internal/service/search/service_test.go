@@ -354,9 +354,9 @@ func TestSearchByQuery_FillsValMap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddCategory: %v", err)
 	}
-	tag, err := a.Tag.AddTagByCategoryID(cat.CategoryID, "猫", "", "")
+	tag, err := a.Tag.AddTag(cat.CategoryID, "猫", "", 0)
 	if err != nil {
-		t.Fatalf("AddTagByCategoryID: %v", err)
+		t.Fatalf("AddTag: %v", err)
 	}
 	if err := a.File.TagFile(file.FilePath, tag.TagID, "橘色"); err != nil {
 		t.Fatalf("TagFile: %v", err)
@@ -393,9 +393,9 @@ func TestSearchByQuery_KeepsValuesInDefaultGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddCategory: %v", err)
 	}
-	tag, err := a.Tag.AddTagByCategoryID(cat.CategoryID, "猫", "", "")
+	tag, err := a.Tag.AddTag(cat.CategoryID, "猫", "", 0)
 	if err != nil {
-		t.Fatalf("AddTagByCategoryID: %v", err)
+		t.Fatalf("AddTag: %v", err)
 	}
 	// The default group must exist: with no default group the batch lookup
 	// short-circuits before its SQL, and the test would not exercise the guard.

@@ -83,7 +83,7 @@ func New(db *gorm.DB, opts ...Option) *App {
 
 	configS := configSvc.NewService(configRepo, reg)
 	categoryS := categorySvc.NewService(categoryRepo)
-	tagS := tagSvc.NewService(tagRepo, categoryS)
+	tagS := tagSvc.NewService(tagRepo)
 	// An unresolvable workspace root is a composition failure no caller can
 	// recover from (the process cwd is gone or --source cannot be made
 	// absolute), so New is the fatal point rather than every service call.

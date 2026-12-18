@@ -47,7 +47,35 @@ func newPromptCategorySvc(t *testing.T) *categorySvc.Service {
 }
 
 func newPromptTagSvc(t *testing.T) *tagSvc.Service {
-	return tagSvc.NewService(repoTag.NewRepository(promptDBOf(t)), newPromptCategorySvc(t))
+	return tagSvc.NewService(repoTag.NewRepository(promptDBOf(t)))
+}
+
+// 测试种子按名反查分类与父标签的 id，落库走 by-id 入口。
+func seedTagByName(t *testing.T, catSvc *categorySvc.Service, tagService *tagSvc.Service, category, name, parent string) *model.Tag {
+	t.Helper()
+	cat, err := catSvc.FindByName(category)
+	if err != nil {
+		t.Fatalf("find category %s: %v", category, err)
+	}
+	if cat == nil {
+		t.Fatalf("category %s not found", category)
+	}
+	parentID := uint(0)
+	if parent != "" {
+		found, err := tagService.FindTagInCategory(cat.CategoryID, parent)
+		if err != nil {
+			t.Fatalf("find parent %s/%s: %v", category, parent, err)
+		}
+		if found == nil {
+			t.Fatalf("parent %s/%s not found", category, parent)
+		}
+		parentID = found.TagID
+	}
+	tag, err := tagService.AddTag(cat.CategoryID, name, "", parentID)
+	if err != nil {
+		t.Fatalf("add tag %s/%s (parent %q): %v", category, name, parent, err)
+	}
+	return tag
 }
 
 func mustFileSvc(t *testing.T, db *gorm.DB, configS *configSvc.Service) *fileSvc.Service {
@@ -88,9 +116,7 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 	tagService := newPromptTagSvc(t)
 	seed := func(category, name, parent string) {
 		t.Helper()
-		if _, err := tagService.AddTag(category, name, "", parent); err != nil {
-			t.Fatalf("add tag %s/%s (parent %q): %v", category, name, parent, err)
-		}
+		seedTagByName(t, catSvc, tagService, category, name, parent)
 	}
 	if _, err := catSvc.AddCategory("场景内容", ""); err != nil {
 		t.Fatalf("add category: %v", err)
@@ -101,7 +127,11 @@ func TestBuildPrompt_ContainsCategoriesTreeAndValues(t *testing.T) {
 	seed("场景内容", "户外", "")
 	seed("场景内容", "海滩", "户外")
 	seed("主体", "人像", "")
-	if _, err := tagService.AddTagValue("海滩", "日落"); err != nil {
+	beachID, err := tagService.ResolveTagIDByName("海滩")
+	if err != nil {
+		t.Fatalf("resolve 海滩: %v", err)
+	}
+	if _, err := tagService.AddTagValueByID(beachID, "日落"); err != nil {
 		t.Fatalf("add tag value: %v", err)
 	}
 
@@ -146,13 +176,8 @@ func TestBuildPrompt_SameNameTagsKeepOwnPresets(t *testing.T) {
 		t.Fatalf("add category: %v", err)
 	}
 	for _, pair := range []struct{ parent, preset string }{{"户外", "日落"}, {"室内", "日出"}} {
-		if _, err := tagService.AddTag("场景", pair.parent, "", ""); err != nil {
-			t.Fatalf("add parent %s: %v", pair.parent, err)
-		}
-		child, err := tagService.AddTag("场景", "沙滩", "", pair.parent)
-		if err != nil {
-			t.Fatalf("add child under %s: %v", pair.parent, err)
-		}
+		seedTagByName(t, catSvc, tagService, "场景", pair.parent, "")
+		child := seedTagByName(t, catSvc, tagService, "场景", "沙滩", pair.parent)
 		if err := valueRepo.CreateValue(&model.TagValue{TagID: child.TagID, Value: pair.preset}); err != nil {
 			t.Fatalf("create value under %s: %v", pair.parent, err)
 		}
@@ -401,13 +426,8 @@ func TestMatchTag_HitsOnlyWithinCategory(t *testing.T) {
 			t.Fatalf("add category %s: %v", name, err)
 		}
 	}
-	cat, err := tagService.AddTag("动物", "猫", "", "")
-	if err != nil {
-		t.Fatalf("add tag 动物/猫: %v", err)
-	}
-	if _, err := tagService.AddTag("植物", "树", "", ""); err != nil {
-		t.Fatalf("add tag 植物/树: %v", err)
-	}
+	cat := seedTagByName(t, catSvc, tagService, "动物", "猫", "")
+	seedTagByName(t, catSvc, tagService, "植物", "树", "")
 
 	library, err := newPromptSvc(t).loadTagLibrary()
 	if err != nil {

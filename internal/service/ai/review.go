@@ -33,10 +33,9 @@ const (
 	msgAlreadyReviewed   = "建议已审核"
 )
 
-// UpdateSuggestion 只重写生效值（Final*）；raw 列由识别管线一次性写入、此后从不改写，
-// 供对比。已通过/已拒绝的行不可编辑——Final* 指向真实关联。空白在写入时
-// 修剪；resolveOrCreateTag 因此只在判空处 trim，不改写查建用的原串。
-func (s *Service) UpdateSuggestion(id uint, categoryName, tagName, tagValue string) error {
+// UpdateSuggestion 只重写生效值（Final*）与审核人指定的标签 id（nil = 未指定，通过时
+// 按名解析）；raw 列从不改写，已审核的行不可编辑，空白在写入时修剪。
+func (s *Service) UpdateSuggestion(id uint, categoryName, tagName, tagValue string, finalTagID *uint) error {
 	suggestion, err := s.aiRepo.FindSuggestion(id)
 	if err != nil {
 		return fmt.Errorf("读取建议 %d 失败: %w", id, err)
@@ -52,7 +51,7 @@ func (s *Service) UpdateSuggestion(id uint, categoryName, tagName, tagValue stri
 	tagValue = strings.TrimSpace(tagValue)
 	// The check above is only the friendly path; IfPending makes the write
 	// itself refuse a row another reviewer closed in between.
-	affected, err := s.aiRepo.UpdateSuggestion(suggestion).SetFinal(categoryName, tagName, tagValue).IfPending().Exec()
+	affected, err := s.aiRepo.UpdateSuggestion(suggestion).SetFinal(categoryName, tagName, tagValue, finalTagID).IfPending().Exec()
 	if err != nil {
 		return fmt.Errorf("更新建议 %d 失败: %w", id, err)
 	}
@@ -170,7 +169,7 @@ func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 		return err
 	}
 
-	tag, err := s.resolveOrCreateTag(suggestion.FinalCategoryName, suggestion.FinalTagName)
+	tag, err := s.resolveReviewTag(suggestion)
 	if err != nil {
 		return err
 	}
@@ -193,9 +192,35 @@ func (s *Service) fileSuggestion(suggestion *model.AISuggestion) error {
 	return nil
 }
 
-// resolveOrCreateTag 在分类内复用同名标签（跨层级、取最小 id），没有就经
-// tagSvc.AddTag 建根标签——唯一强制服务层规则的路径。不跨分类借标签、
-// 分类缺失只报错不自动建、全程不碰 TagValue 字典。
+// resolveReviewTag 优先按审核人指定的标签 id 入库，没有指定才按名解析；指定的标签
+// 必须仍在且属于建议的生效分类。
+func (s *Service) resolveReviewTag(suggestion *model.AISuggestion) (*model.Tag, error) {
+	if suggestion.FinalTagID == nil || *suggestion.FinalTagID == 0 {
+		return s.resolveOrCreateTag(suggestion.FinalCategoryName, suggestion.FinalTagName)
+	}
+	if strings.TrimSpace(suggestion.FinalCategoryName) == "" {
+		return nil, fmt.Errorf("建议 %s 的生效分类为空, 请先在审核时补上分类", suggestion.FinalTagName)
+	}
+	category, err := s.categorySvc.FindByName(suggestion.FinalCategoryName)
+	if err != nil {
+		return nil, err
+	}
+	if category == nil {
+		return nil, serr.NotFoundf("分类项 '%s' 不存在，请先创建分类项", suggestion.FinalCategoryName)
+	}
+	tag, err := s.tagSvc.FindByID(*suggestion.FinalTagID)
+	if err != nil {
+		return nil, err
+	}
+	if tag.CategoryID != category.CategoryID {
+		return nil, serr.Invalidf("指定的标签 ID %d 不属于分类 '%s'", *suggestion.FinalTagID, suggestion.FinalCategoryName)
+	}
+	return tag, nil
+}
+
+// resolveOrCreateTag 在分类内复用同名标签，没有就经 tagSvc.AddTag 建根标签——
+// 唯一强制服务层规则的路径。同名标签跨父级重复时按歧义报错，不任取其一。
+// 不跨分类借标签、分类缺失只报错不自动建、全程不碰 TagValue 字典。
 func (s *Service) resolveOrCreateTag(categoryName, tagName string) (*model.Tag, error) {
 	if strings.TrimSpace(categoryName) == "" {
 		return nil, fmt.Errorf("建议 %s 的生效分类为空, 请先在审核时补上分类", tagName)
@@ -204,7 +229,15 @@ func (s *Service) resolveOrCreateTag(categoryName, tagName string) (*model.Tag, 
 		return nil, fmt.Errorf("分类 %s 下的建议没有标签名, 无法入库", categoryName)
 	}
 
-	tag, err := s.findTag(categoryName, tagName)
+	category, err := s.categorySvc.FindByName(categoryName)
+	if err != nil {
+		return nil, err
+	}
+	if category == nil {
+		return nil, serr.NotFoundf("分类项 '%s' 不存在，请先创建分类项", categoryName)
+	}
+
+	tag, err := s.tagSvc.FindTagInCategory(category.CategoryID, tagName)
 	if err != nil {
 		return nil, err
 	}
@@ -212,24 +245,17 @@ func (s *Service) resolveOrCreateTag(categoryName, tagName string) (*model.Tag, 
 		return tag, nil
 	}
 
-	tag, err = s.tagSvc.AddTag(categoryName, tagName, "", "")
+	tag, err = s.tagSvc.AddTag(category.CategoryID, tagName, "", 0)
 	if err == nil {
 		return tag, nil
 	}
 	// AddTag 失败一律在分类内重查：并发已写入就复用那行，不按「已存在」
 	// 措辞匹配（措辞一改即失效）；重查查不到行时上抛原始 AddTag 错误。
-	reused, findErr := s.findTag(categoryName, tagName)
+	reused, findErr := s.tagSvc.FindTagInCategory(category.CategoryID, tagName)
 	if findErr == nil && reused != nil {
 		return reused, nil
 	}
 	return nil, err
-}
-
-// findTag is the category-scoped lookup resolveOrCreateTag needs twice: before
-// creating a term and again when the creation was refused. It reports "no such tag"
-// as (nil, nil) and only returns an error when the category itself cannot be read.
-func (s *Service) findTag(categoryName, tagName string) (*model.Tag, error) {
-	return s.tagSvc.FindByCategoryNameAndName(categoryName, tagName)
 }
 
 // pendingSuggestion is the gate both batch operations run through: the row must
