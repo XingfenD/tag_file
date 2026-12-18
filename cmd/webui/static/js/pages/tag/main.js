@@ -363,29 +363,24 @@ document.addEventListener('alpine:init', function() {
       refresh: function(silent) {
         var effView = this.query ? 'flat' : this.view;
         this.view = effView;
-        var self = this;
-        var loader = this._loader || (this._loader = createListLoader({
-          fetch: function() {
-            var params = 'view=' + self.view;
-            if (self.category) params += '&category_id=' + self.category;
-            if (self.query) params += '&q=' + encodeURIComponent(self.query);
-            if (self.view === 'flat') params += '&page=' + self.page;
-            return API.get('/api/tags?' + params);
-          },
-          errKey: 'error',
-          netErrMsg: '网络请求失败',
-          after: function(s) { s._afterLoad(); }
+        var loader = this._loader || (this._loader = createListLoader(function(s) {
+          var tree = s.view === 'tree';
+          return {
+            fetch: function() {
+              var params = 'view=' + s.view;
+              if (s.category) params += '&category_id=' + s.category;
+              if (s.query) params += '&q=' + encodeURIComponent(s.query);
+              if (s.view === 'flat') params += '&page=' + s.page;
+              return API.get('/api/tags?' + params);
+            },
+            itemsKey: tree ? 'tree' : 'flatItems',
+            dataKey: tree ? 'tree' : 'items',
+            clamp: !tree,
+            errKey: 'error',
+            netErrMsg: '网络请求失败',
+            after: function(p) { p._afterLoad(); }
+          };
         }));
-        var spec = loader.spec;
-        if (effView === 'tree') {
-          spec.itemsKey = 'tree';
-          spec.dataKey = 'tree';
-          spec.clamp = false;
-        } else {
-          spec.itemsKey = 'flatItems';
-          spec.dataKey = 'items';
-          spec.clamp = true;
-        }
         return loader.load(this, silent);
       },
 

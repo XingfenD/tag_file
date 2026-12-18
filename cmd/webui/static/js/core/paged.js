@@ -78,8 +78,12 @@ async function pagedLoad(self, spec, silent, seqGuard) {
 function createListLoader(spec) {
   var seqGuard = createSeq();
   return {
-    spec: spec,
-    load: function(self, silent) { return pagedLoad(self, spec, silent, seqGuard); }
+    load: function(self, silent) {
+      /* spec 允许传函数：每次 load 按当前状态解析出本次的 spec。pagedLoad 在
+         await 之后仍读 spec，共享一份可变 spec 会让在途请求按新状态收尾。 */
+      var resolved = typeof spec === 'function' ? spec(self) : spec;
+      return pagedLoad(self, resolved, silent, seqGuard);
+    }
   };
 }
 

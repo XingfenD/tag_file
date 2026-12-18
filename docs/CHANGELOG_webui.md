@@ -17,6 +17,12 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Rename the leftover `self3` alias in the search query builder.
 - 搜索查询构建器中遗留的 `self3` 变量改名。
 
+- Resolve the tag list loader spec per load instead of rewriting a shared one, so a response landing after a view switch no longer settles under the new view's keys.
+- 标签列表 loader 的 spec 改为每次加载解析一份，不再原地改写共享对象，避免视图切换后落地的响应按新视图的键位收尾。
+
+- Fingerprint the whole file-detail payload with `JSON.stringify` instead of hand-joining about 25 fields with `|`.
+- 文件详情改用整份 payload 的 `JSON.stringify` 作为指纹，不再手工用 `|` 拼接约 25 个字段。
+
 ## [7.0.2] - 2026-12-18
 
 ### Fixed / 修复
