@@ -244,6 +244,18 @@ func (r *Repository) GetDescendantIDsMulti(tagIDs []uint) ([]uint, error) {
 	return ids, err
 }
 
+// ListTreeRows returns the raw tag rows a tree view indexes; it runs no path
+// CTE and leaves category names to the caller.
+func (r *Repository) ListTreeRows(categoryID uint) ([]model.Tag, error) {
+	q := r.db.Model(&model.Tag{})
+	if categoryID > 0 {
+		q = q.Where("category_id = ?", categoryID)
+	}
+	var tags []model.Tag
+	err := q.Find(&tags).Error
+	return tags, err
+}
+
 func (r *Repository) Count() (int64, error) {
 	var n int64
 	err := r.db.Model(&model.Tag{}).Count(&n).Error

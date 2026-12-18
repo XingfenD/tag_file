@@ -1,6 +1,7 @@
 package api
 
 import (
+	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/gin-gonic/gin"
@@ -63,20 +64,23 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 			respondServiceErr(c, err)
 			return
 		}
-		tagIDs := make([]uint, 0, 16)
-		var collect func([]tagSvc.TagTreeNode)
-		collect = func(nodes []tagSvc.TagTreeNode) {
-			for _, n := range nodes {
-				tagIDs = append(tagIDs, n.Tag.TagID)
-				collect(n.Children)
+		catNames := map[uint]string{}
+		if categoryID > 0 {
+			catNames[categoryID] = categoryName
+		} else {
+			cats, _, err := rt.CategorySvc.ListCategories(0, 0)
+			if err != nil {
+				respondServiceErr(c, err)
+				return
+			}
+			for _, cat := range cats {
+				catNames[cat.CategoryID] = cat.CategoryName
 			}
 		}
-		collect(tree)
-		paths := rt.TagSvc.TagPathsByIDs(tagIDs)
-		treeItems := convertTagTree(tree, paths)
 		respondOK(c, "ok", map[string]any{
-			"view": "tree",
-			"tree": treeItems,
+			"view":        "tree",
+			"tree":        convertTagTree(tree, catNames),
+			"depth_limit": constant.TagDepthLimit,
 		})
 		return
 	}
@@ -141,23 +145,22 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	})
 }
 
-func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTreeItem {
+func convertTagTree(nodes []tagSvc.TagTreeNode, catNames map[uint]string) []*TagTreeItem {
 	items := make([]*TagTreeItem, 0, len(nodes))
 	for _, n := range nodes {
-		path := paths[n.Tag.TagID]
 		item := &TagTreeItem{
 			Tag: TagItem{
 				ID:       n.Tag.TagID,
 				Name:     n.Tag.TagName,
-				Path:     path,
+				Path:     n.Path,
 				CID:      n.Tag.CategoryID,
 				ParentID: parentIDOf(n.Tag),
-				Category: n.Tag.Category.CategoryName,
+				Category: catNames[n.Tag.CategoryID],
 				Desc:     n.Tag.Description,
 			},
 		}
 		if len(n.Children) > 0 {
-			item.Children = convertTagTree(n.Children, paths)
+			item.Children = convertTagTree(n.Children, catNames)
 		}
 		items = append(items, item)
 	}

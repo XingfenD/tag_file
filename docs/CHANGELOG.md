@@ -6,6 +6,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Fixed / 修复
 
+- Keep orphaned, self-referencing and cyclic tags visible in the tag tree by breaking each cycle at its smallest tag id instead of hiding the component.
+- 孤儿、自引用与成环标签继续出现在标签树中，每个环在最小标签 ID 处断开，不再整段消失。
+
 - Enforce shared depth, expanded-term and row limits on structured search condition trees.
 - 按共享常量限制结构化搜索条件树的嵌套层数、展开项数与行数。
 
@@ -37,6 +40,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 - 帧文件打不开时归类为读取失败，不再误报为解码失败。
 
 ### Changed / 变更
+
+- Resolve tag tree nodes and display paths through one per-operation tag index with a shared depth limit, dropping the extra path pass on tree requests.
+- 标签树节点与展示路径统一由单次操作内的标签索引解析并共用深度上限，树请求不再额外计算一次路径。
 
 - Share the tag-depth limit between tag paths and AI prompt rendering, name thumbnail cache shards/concurrency thresholds, and unify file permission literals.
 - 标签路径与 AI 提示词渲染共用标签层级上限，缓存分片与并发阈值改为具名常量，统一文件权限写法。

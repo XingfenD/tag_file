@@ -193,41 +193,18 @@ func (s *Service) resolveParentChange(tag *model.Tag, newParentID *uint) (bool, 
 }
 
 func (s *Service) ListTagTree(categoryID uint) ([]TagTreeNode, error) {
-	allTags, _, err := s.listTags(categoryID, 0, 0, true)
+	tags, err := s.tagRepo.ListTreeRows(categoryID)
 	if err != nil {
-		return nil, err
+		log.Printf("[tag] ListTagTree: %v", err)
+		return nil, fmt.Errorf("查询标签失败: %w", err)
 	}
-
-	childrenMap := make(map[uint][]model.Tag)
-	var roots []model.Tag
-	for i := range allTags {
-		t := allTags[i]
-		if t.ParentID != nil {
-			childrenMap[*t.ParentID] = append(childrenMap[*t.ParentID], t)
-		} else {
-			roots = append(roots, t)
-		}
-	}
-
-	nodes := make([]TagTreeNode, 0, len(roots))
-	for _, root := range roots {
-		nodes = append(nodes, s.buildTreeNodeFromMap(root, childrenMap))
-	}
-	return nodes, nil
+	return NewTagIndex(tags).Tree(), nil
 }
 
 type TagTreeNode struct {
 	Tag      model.Tag
+	Path     string
 	Children []TagTreeNode
-}
-
-func (s *Service) buildTreeNodeFromMap(tag model.Tag, childrenMap map[uint][]model.Tag) TagTreeNode {
-	node := TagTreeNode{Tag: tag}
-	children := childrenMap[tag.TagID]
-	for _, child := range children {
-		node.Children = append(node.Children, s.buildTreeNodeFromMap(child, childrenMap))
-	}
-	return node
 }
 
 // Unknown names return nil so search can map them to a constant false clause.
