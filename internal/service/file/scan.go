@@ -66,7 +66,7 @@ func (s *Service) loadScanState() scanState {
 }
 
 func (s *Service) saveScanState(result *ScanResult) {
-	os.MkdirAll(s.metaDir, 0755)
+	os.MkdirAll(s.metaDir, 0o755)
 	state := scanState{
 		Time:       time.Now().Unix(),
 		Root:       result.Root,
@@ -79,7 +79,7 @@ func (s *Service) saveScanState(result *ScanResult) {
 		log.Printf("[file] saveScanState: marshal: %v", err)
 		return
 	}
-	if err := os.WriteFile(filepath.Join(s.metaDir, "scan_state"), data, 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(s.metaDir, "scan_state"), data, 0o644); err != nil {
 		log.Printf("[file] saveScanState: write: %v", err)
 	}
 }
@@ -116,7 +116,9 @@ func (s *Service) ScanDirectoryOptions(dir string, full bool) (*ScanResult, erro
 			return nil
 		}
 		if d.IsDir() {
-			if matchExclude(excludePatterns, d.Name()) {
+			/* WalkDir 先访问 root 本身：根名命中排除规则（默认含 ^\.）会让整次
+			   扫描为空，根目录永远是被显式要求扫描的那一个。 */
+			if path != root && matchExclude(excludePatterns, d.Name()) {
 				return filepath.SkipDir
 			}
 			result.DirsScanned++

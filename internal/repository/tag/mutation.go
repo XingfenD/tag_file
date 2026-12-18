@@ -2,6 +2,7 @@ package tag
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/XingfenD/tag_file/internal/model"
 	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
@@ -88,6 +89,16 @@ type DeleteOperation struct {
 	ids  []uint
 }
 
+// RootTagConflictError reports that promoting the deleted tags' children to
+// roots would duplicate a root tag name; the delete transaction rolls back.
+type RootTagConflictError struct {
+	TagName string
+}
+
+func (e *RootTagConflictError) Error() string {
+	return fmt.Sprintf("根标签 '%s' 重复", e.TagName)
+}
+
 func (r *Repository) Delete() *DeleteOperation {
 	return &DeleteOperation{repo: r}
 }
@@ -121,6 +132,34 @@ func (op *DeleteOperation) exec() (int64, error) {
 		}
 		if len(ids) == 0 {
 			return nil
+		}
+
+		// Root names are globally unique. Only promoted children can introduce
+		// a new root, so check only their names rather than unrelated existing
+		// duplicate roots (and skip the aggregate entirely when there are none).
+		var promoted []string
+		if err := tx.Model(&model.Tag{}).
+			Where("parent_id IN ? AND tag_id NOT IN ?", ids, ids).
+			Distinct("tag_name").
+			Pluck("tag_name", &promoted).Error; err != nil {
+			return err
+		}
+		if len(promoted) > 0 {
+			var duplicates []string
+			if err := tx.Model(&model.Tag{}).
+				Where("tag_id NOT IN ?", ids).
+				Where("(parent_id IS NULL OR parent_id IN ?)", ids).
+				Where("tag_name IN ?", promoted).
+				Group("tag_name").
+				Having("COUNT(*) > 1").
+				Order("tag_name").
+				Limit(1).
+				Pluck("tag_name", &duplicates).Error; err != nil {
+				return err
+			}
+			if len(duplicates) > 0 {
+				return &RootTagConflictError{TagName: duplicates[0]}
+			}
 		}
 
 		type fileDelta struct {

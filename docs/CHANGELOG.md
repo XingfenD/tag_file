@@ -2,6 +2,63 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
+## [Unreleased]
+
+### Fixed / 修复
+
+- Enforce shared depth, expanded-term and row limits on structured search condition trees.
+- 按共享常量限制结构化搜索条件树的嵌套层数、展开项数与行数。
+
+- Unify tag, category and group name plus tag value validation on the shared constant rune budgets, rejecting blank or overlong manual writes and reusing the same column limits as AI parsing.
+- 统一标签、分类、标签组名称与标签值校验，按模型 rune 预算拒绝空白或超长手动写入，并与 AI 解析共用同一列宽常量。
+
+- Offset the `DHash` fast paths by the image's `Min` so non-zero-origin `SubImage`s hash the requested pixels instead of reading out of bounds.
+- `DHash` 快路径按图像 `Min` 抵消坐标，非零起点 `SubImage` 不再越界或读错像素。
+
+- Reject deleting a parent tag as a conflict and roll back when promoting its children would duplicate a global root tag name.
+- 删除父标签时若子标签提升为根会与全局根标签重名，则按冲突拒绝并整体回滚。
+
+- Keep AI batch review failures on the public error classification, logging internal error details server-side and returning only a generic message.
+- AI 批量审核失败统一走公开错误分类，内部错误仅记服务端日志，返回的失败说明只保留可公开措辞。
+
+- Escape `LIKE` metacharacters in tag name search, and let the search narrow to one category.
+- 标签名搜索转义 `LIKE` 通配符，并支持按分类收窄。
+
+- Reject an ambiguous parent tag name when adding a tag instead of attaching to whichever same-name parent the database returns first.
+- 新增标签时遇到同名父标签直接报歧义，不再静默挂到数据库返回的第一个父级。
+
+- Keep scanning and diffing a root directory whose own name matches `scan_exclude`.
+- 根目录名命中 `scan_exclude` 时不再整棵跳空，扫描与差异仍会遍历其内容。
+
+- Write CLI exports to a temporary file and rename it on success, so a failed export no longer truncates or deletes an existing target file.
+- CLI 导出改为先写临时文件、成功后改名，导出失败不再截断或删除已有目标文件。
+
+- Report an unreadable frame file as a read failure instead of a decode failure.
+- 帧文件打不开时归类为读取失败，不再误报为解码失败。
+
+### Changed / 变更
+
+- Share the tag-depth limit between tag paths and AI prompt rendering, name thumbnail cache shards/concurrency thresholds, and unify file permission literals.
+- 标签路径与 AI 提示词渲染共用标签层级上限，缓存分片与并发阈值改为具名常量，统一文件权限写法。
+
+- Address tags, their parents, tag values and categories by id only: `AddTag`/`UpdateTag` take a category id and a parent id (`0` moves a tag to root, an omitted parent id keeps the current one), the by-name twins and the lowest-id lookups are gone, and resolving a name is a separate step that refuses an ambiguous name with its candidate list.
+- 标签、父标签、标签值与分类一律按 id 寻址：`AddTag`/`UpdateTag` 收分类 id 与父标签 id（`0` 表示移到根，省略表示保持当前父级），按名的孪生方法与"取最小 id"的查询已删除，名称解析独立成步并在歧义时列出候选。
+
+- Resolve a name or id to the id first in the CLI tag and category commands, so `--parent`, `tag value` and `category remove` accept an id when a name is ambiguous.
+- CLI 的标签与分类命令先由名称或 ID 反查 id 再调 by-id 方法，`--parent`、`tag value` 与 `category remove` 在名称有歧义时可直接给 ID。
+
+- Resolve category and tag names to ids before AI review files a suggestion or recognition hints a reuse, and refuse a tag name that repeats under several parents of one category instead of picking one.
+- AI 审核与识别先由分类名、标签名反查 id 再入库或给复用提示，同一分类下跨父级重名的标签按歧义报错，不再任取其一。
+
+- File an approved suggestion against the tag the reviewer pinned in the edit modal, falling back to name resolution when nothing was pinned; the pinned tag must still exist and sit in the suggestion's final category, and rewriting the final values without a pin clears it.
+- 审核通过时优先按审核人在编辑弹窗里指定的标签 id 入库，未指定才按名解析；指定的标签必须仍在且属于建议的生效分类，重写生效值而未带 id 时会清掉旧指定。
+
+- Take ids only from explicit CLI flags (`--tag-id`, `--parent-id`, `--category-id`, `--id`); positional arguments are names, so a category or tag literally named "1" is never shadowed by id 1.
+- CLI 的 ID 只能来自显式参数（`--tag-id`、`--parent-id`、`--category-id`、`--id`），位置参数一律按名称解析，名为 "1" 的分类或标签不会被同号 ID 顶替。
+
+- Refuse to list the preset values of a tag that does not exist, so an unknown tag id is no longer indistinguishable from a tag without values.
+- 列出不存在标签的预设值时报错，不再与"标签没有预设值"混淆。
+
 ## [1.7.26] - 2026-12-17
 
 ### Changed / 变更

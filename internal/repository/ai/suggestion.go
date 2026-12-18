@@ -97,13 +97,14 @@ func (r *Repository) UpdateSuggestion(s *model.AISuggestion) *SuggestionUpdateOp
 	return &SuggestionUpdateOperation{repo: r, suggestion: s}
 }
 
-// SetFinal rewrites only the reviewed final category/tag/value; the original
-// model output fields stay untouched for comparison during review.
-func (op *SuggestionUpdateOperation) SetFinal(category, tag, value string) *SuggestionUpdateOperation {
-	op.cols = append(op.cols, "final_category_name", "final_tag_name", "final_value")
+// The pinned tag id is always written, so a rename clears it instead of leaving
+// the row pointing at the tag it used to match.
+func (op *SuggestionUpdateOperation) SetFinal(category, tag, value string, tagID *uint) *SuggestionUpdateOperation {
+	op.cols = append(op.cols, "final_category_name", "final_tag_name", "final_value", "final_tag_id")
 	op.suggestion.FinalCategoryName = category
 	op.suggestion.FinalTagName = tag
 	op.suggestion.FinalValue = value
+	op.suggestion.FinalTagID = tagID
 	return op
 }
 

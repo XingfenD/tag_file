@@ -22,9 +22,7 @@ type providerSpec struct {
 	newClient func(e EndpointConfig, jsonMode vlm.JSONMode) VisionClient
 }
 
-// providerRegistry is the single source of provider identity: label, client
-// construction, and the empty-model check all read it, so registering a
-// provider is one map entry.
+// providerRegistry maps provider keys to labels and client constructors.
 var providerRegistry = map[string]providerSpec{
 	ProviderOpenAI: {
 		label: "OpenAI",

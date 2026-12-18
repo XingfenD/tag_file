@@ -159,6 +159,22 @@ function reportFailure(d, fallback) {
   return true;
 }
 
+/* 导航徽章与首页可能同时刷新 /api/stats；共享在途请求，避免同一事件触发两次 GET。
+   force 供扫描/导入完成后的显式刷新绕过旧的在途响应。 */
+var fetchStats = (function() {
+  var inflight = null;
+  return function(force) {
+    if (!force && inflight) return inflight;
+    var request = API.get('/api/stats');
+    inflight = request;
+    var clear = function() {
+      if (inflight === request) inflight = null;
+    };
+    request.then(clear, clear);
+    return request;
+  };
+})();
+
 async function withBusy(owner, key, fn) {
   if (!owner || owner[key]) return;
   owner[key] = true;

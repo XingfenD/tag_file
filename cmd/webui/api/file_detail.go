@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -115,16 +117,17 @@ func (rt *Router) HandleFileRandom(c *gin.Context) {
 		return
 	}
 	if pick == nil {
-		respondOK(c, "没有可推荐的文件", map[string]any{"file": nil})
+		respondOK(c, "没有可推荐的文件", map[string]any{"file": nil, "max_exclude": maxRandomExclude})
 		return
 	}
 
 	f := pick.File
 	respondOK(c, "ok", map[string]any{
-		"file":       fileItemOf(*f),
-		"pool_total": pick.Total,
-		"remaining":  pick.Remaining,
-		"exhausted":  pick.Exhausted,
+		"file":        fileItemOf(*f),
+		"pool_total":  pick.Total,
+		"remaining":   pick.Remaining,
+		"exhausted":   pick.Exhausted,
+		"max_exclude": maxRandomExclude,
 	})
 }
 
@@ -156,14 +159,13 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	}
 
 	page := parsePage(c)
-	const pageSize = 10
 
 	// File tags for selected group; without a group the page is empty but the
 	// pagination envelope stays in the response.
 	var fileTags []model.TagGroupTag
 	var pg Pagination
 	if selectedGroupID > 0 {
-		fileTags, pg, err = loadPaged(page, pageSize, func(offset, limit int) ([]model.TagGroupTag, int64, error) {
+		fileTags, pg, err = loadPaged(page, defaultPageSize, func(offset, limit int) ([]model.TagGroupTag, int64, error) {
 			return rt.FileSvc.ListFileTagsByGroup(filePath, selectedGroupID, offset, limit)
 		})
 		if err != nil {
@@ -171,7 +173,7 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 			return
 		}
 	} else {
-		pg = computePagination(0, page, pageSize)
+		pg = computePagination(0, page, defaultPageSize)
 	}
 
 	fileTagIDs := make([]uint, 0, len(fileTags))
@@ -219,6 +221,51 @@ func (rt *Router) HandleFileDetail(c *gin.Context) {
 	respondOK(c, "ok", map[string]any{"detail": detail})
 }
 
+const strictContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'"
+
+func isActiveRawMediaType(mediaType string) bool {
+	switch mediaType {
+	case "text/html", "text/xml", "application/xml":
+		return true
+	}
+	return strings.HasSuffix(mediaType, "+xml")
+}
+
+func parseMediaType(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if mediaType, _, err := mime.ParseMediaType(raw); err == nil {
+		return mediaType
+	}
+	if i := strings.IndexByte(raw, ';'); i >= 0 {
+		raw = raw[:i]
+	}
+	return strings.ToLower(strings.TrimSpace(raw))
+}
+
+// Raw previews are re-read from disk, so cache briefly; thumbnails carry an
+// ETag and versioned paths, so they can be cached for a day.
+const (
+	rawPreviewMaxAgeSeconds = 60
+	thumbMaxAgeSeconds      = 86400
+)
+
+// rawNeedsStrictCSP reports whether a raw file may be served as an active
+// document. Unknown extensions count because ServeContent sniffs their bytes
+// and can emit text/html.
+func rawNeedsStrictCSP(f *model.File) bool {
+	if isActiveRawMediaType(parseMediaType(f.FileType)) {
+		return true
+	}
+	extensionType := parseMediaType(mime.TypeByExtension(strings.ToLower(filepath.Ext(f.FilePath))))
+	if extensionType == "" {
+		return true
+	}
+	return isActiveRawMediaType(extensionType)
+}
+
 func (rt *Router) HandleFileRaw(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的文件ID")
 	if !ok {
@@ -230,7 +277,11 @@ func (rt *Router) HandleFileRaw(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	c.Header("Cache-Control", "private, max-age=60")
+	c.Header("Cache-Control", fmt.Sprintf("private, max-age=%d", rawPreviewMaxAgeSeconds))
+	c.Header("X-Content-Type-Options", "nosniff")
+	if rawNeedsStrictCSP(f) {
+		c.Header("Content-Security-Policy", strictContentSecurityPolicy)
+	}
 	c.File(rt.FileSvc.ResolveAbsPath(f.FilePath))
 }
 
@@ -260,12 +311,12 @@ func (rt *Router) HandleFileThumb(c *gin.Context) {
 	}
 	defer f.Close()
 
-	c.Header("Cache-Control", "private, max-age=86400")
+	c.Header("Cache-Control", fmt.Sprintf("private, max-age=%d", thumbMaxAgeSeconds))
 	c.Header("ETag", thumb.ETag)
 	c.Header("Content-Type", thumb.ContentType)
 	c.Header("X-Content-Type-Options", "nosniff")
 	if thumb.ContentType == "image/svg+xml" {
-		c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+		c.Header("Content-Security-Policy", strictContentSecurityPolicy)
 	}
 	http.ServeContent(c.Writer, c.Request, filepath.Base(thumb.Path), thumb.ModTime, f)
 }
@@ -295,6 +346,14 @@ func (rt *Router) HandleImportFile(c *gin.Context) {
 			return
 		}
 		respondOK(c, "文件 «"+file.FileName+"» 已导入")
+		return
+	}
+
+	/* 只有"没带文件字段"才回落到路径导入；multipart 损坏或中断是请求本身的
+	   错误，回落会把坏掉的上传伪装成"没选文件"。 */
+	if !errors.Is(upErr, http.ErrMissingFile) && !errors.Is(upErr, http.ErrNotMultipart) {
+		log.Printf("[api] import: parse upload: %v", upErr)
+		respondErr(c, "上传文件解析失败，请重新选择文件")
 		return
 	}
 

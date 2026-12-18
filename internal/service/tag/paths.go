@@ -3,12 +3,14 @@ package tag
 import (
 	"log"
 
+	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
 )
 
 // TagPathsByIDs builds the display path ("父 / 子") for each requested tag id in
 // memory; missing ids map to "?", dangling parents fall back to the tag's own
-// name, chains deeper than 20 truncate with "...", and empty ids return nil.
+// name, chains deeper than constant.TagDepthLimit truncate with "...", and empty
+// ids return nil.
 func (s *Service) TagPathsByIDs(ids []uint) map[uint]string {
 	if len(ids) == 0 {
 		return nil
@@ -31,9 +33,9 @@ func (s *Service) TagPathsByIDs(ids []uint) map[uint]string {
 }
 
 // tagPath recursively joins a tag's name onto its parent chain. Depth caps the
-// walk at 20 so cycles terminate.
+// walk at constant.TagDepthLimit so cycles terminate.
 func tagPath(tagID uint, idToTag map[uint]*model.Tag, depth int) string {
-	if depth > 20 {
+	if depth > constant.TagDepthLimit {
 		return "..."
 	}
 	t, ok := idToTag[tagID]

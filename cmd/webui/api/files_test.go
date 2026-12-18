@@ -367,6 +367,56 @@ func TestFileRawServesFromTheWorkspace(t *testing.T) {
 	}
 }
 
+func TestFileRawSetsSecurityHeaders(t *testing.T) {
+	r, ws, db := newWorkspaceEngine(t)
+	if err := os.MkdirAll(filepath.Join(ws, "media"), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+
+	const htmlBody = `<!DOCTYPE html><html><body><script>alert(1)</script></body></html>`
+	cases := []struct {
+		name      string
+		fileType  string
+		content   string
+		strictCSP bool
+		sniffHTML bool
+	}{
+		{"a.txt", "text/plain", "plain", false, false},
+		{"page.html", "text/html", htmlBody, true, false},
+		{"vector.svg", "image/svg+xml", `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`, true, false},
+		{"ext.svg", "application/octet-stream", `<svg xmlns="http://www.w3.org/2000/svg"></svg>`, true, false},
+		{"note.xml", "application/xml", `<?xml version="1.0"?><root/>`, true, false},
+		{"unknown", "application/octet-stream", htmlBody, true, true},
+	}
+	for _, tc := range cases {
+		if err := os.WriteFile(filepath.Join(ws, "media", tc.name), []byte(tc.content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", tc.name, err)
+		}
+		f := model.File{FilePath: "media/" + tc.name, FileName: tc.name, FileSize: int64(len(tc.content)), FileType: tc.fileType}
+		mustCreate(t, db, &f)
+
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/files/raw/%d", f.FileID), nil))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: raw status = %d, want 200", tc.name, w.Code)
+		}
+		if got := w.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+			t.Errorf("%s: X-Content-Type-Options = %q, want nosniff", tc.name, got)
+		}
+		if tc.sniffHTML && !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") {
+			t.Fatalf("%s: Content-Type = %q, want ServeContent sniffed text/html", tc.name, w.Header().Get("Content-Type"))
+		}
+		csp := w.Header().Get("Content-Security-Policy")
+		if tc.strictCSP {
+			if !strings.Contains(csp, "default-src 'none'") {
+				t.Errorf("%s: Content-Security-Policy = %q, want default-src 'none'", tc.name, csp)
+			}
+		} else if csp != "" && !strings.Contains(csp, "default-src 'none'") {
+			t.Errorf("%s: Content-Security-Policy = %q, want any sent policy to be strict", tc.name, csp)
+		}
+	}
+}
+
 func TestFileThumbDownscalesCachesAndValidates(t *testing.T) {
 	r, ws, db := newWorkspaceEngine(t)
 	if err := os.MkdirAll(filepath.Join(ws, "media"), 0o755); err != nil {
@@ -561,6 +611,9 @@ func TestRandomRoute_PrefersUndoneFiles(t *testing.T) {
 	}
 	if out["pool_total"] != float64(1) || out["remaining"] != float64(1) {
 		t.Fatalf("pool = total %v remaining %v, want 1/1", out["pool_total"], out["remaining"])
+	}
+	if out["max_exclude"] != float64(maxRandomExclude) {
+		t.Fatalf("max_exclude = %v, want %d", out["max_exclude"], maxRandomExclude)
 	}
 }
 

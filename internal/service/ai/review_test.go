@@ -1,15 +1,18 @@
 package ai_test
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
+	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
 	repoAI "github.com/XingfenD/tag_file/internal/repository/ai"
 	"github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
-// seedSuggestion 按识别管线写入的原样插一条待审建议：raw 与生效 Final* 同文本、pending、
-// 库中未建任何东西。task id 故意为 0——审核门只读建议与文件，从不读任务。
+// task_id stays 0: the review gate reads only suggestions and files.
 func seedSuggestion(t *testing.T, fileID uint, category, tag, value string) uint {
 	t.Helper()
 	items := []model.AISuggestion{{
@@ -28,7 +31,6 @@ func seedSuggestion(t *testing.T, fileID uint, category, tag, value string) uint
 	return items[0].SuggestionID
 }
 
-// suggestionOf reads one suggestion back, failing the test when it cannot.
 func suggestionOf(t *testing.T, id uint) *model.AISuggestion {
 	t.Helper()
 	got, err := repoAI.NewRepository(dbOf(t)).FindSuggestion(id)
@@ -41,13 +43,11 @@ func suggestionOf(t *testing.T, id uint) *model.AISuggestion {
 	return got
 }
 
-// setFinal rewrites a suggestion's effective values through the repository instead
-// of through Service.UpdateSuggestion, so the tests that pin what approval does do
-// not also depend on the edit path being right.
+// Bypasses Service.UpdateSuggestion so approval tests do not depend on the edit path.
 func setFinal(t *testing.T, id uint, category, tag, value string) {
 	t.Helper()
 	suggestion := suggestionOf(t, id)
-	if _, err := repoAI.NewRepository(dbOf(t)).UpdateSuggestion(suggestion).SetFinal(category, tag, value).Exec(); err != nil {
+	if _, err := repoAI.NewRepository(dbOf(t)).UpdateSuggestion(suggestion).SetFinal(category, tag, value, nil).Exec(); err != nil {
 		t.Fatalf("set final: %v", err)
 	}
 }
@@ -72,11 +72,9 @@ func fileTagState(t *testing.T, filePath string, fileID uint) []model.TagGroupTa
 	return assoc
 }
 
-// libraryNames is every tag name in one category, for the "nothing else was
-// created" half of an assertion.
 func libraryNames(t *testing.T, categoryName string) []string {
 	t.Helper()
-	tags, _, err := newTagSvc(t).ListTags(categoryName, 0, 0)
+	tags, _, err := listTagsOf(t, categoryName)
 	if err != nil {
 		t.Fatalf("list tags of %s: %v", categoryName, err)
 	}
@@ -99,11 +97,15 @@ func TestApprove_CreatesTagAndAssociatesValue(t *testing.T) {
 	if err != nil || n != 1 || len(failures) != 0 {
 		t.Fatalf("Approve = (%d, %v, %v), want (1, [], nil)", n, failures, err)
 	}
-	tags, _, err := newTagSvc(t).ListTags("服饰", 0, 0)
+	tags, _, err := listTagsOf(t, "服饰")
 	if err != nil || len(tags) != 1 || tags[0].TagName != "裤子" {
 		t.Fatalf("expected new tag 裤子, got %v (%v)", tags, err)
 	}
-	vals, err := newTagSvc(t).ListTagValues("裤子")
+	pantsID, err := newTagSvc(t).ResolveTagIDByName("裤子")
+	if err != nil {
+		t.Fatalf("resolve 裤子: %v", err)
+	}
+	vals, err := newTagSvc(t).ListTagValuesByID(pantsID)
 	if err != nil || len(vals) != 0 {
 		t.Fatalf("approved value must not enter predefined dictionary, got %v", vals)
 	}
@@ -117,8 +119,6 @@ func TestApprove_CreatesTagAndAssociatesValue(t *testing.T) {
 		t.Fatalf("TagCnt = %d, want 1", got.TagCnt)
 	}
 
-	// The gate also owns the review record itself: approved, with the tag it landed
-	// on and a review timestamp, while the model's raw words stay on the row.
 	reviewed := suggestionOf(t, id)
 	if reviewed.ReviewStatus != ai.ReviewApproved {
 		t.Fatalf("review_status = %q, want %q", reviewed.ReviewStatus, ai.ReviewApproved)
@@ -145,8 +145,6 @@ func TestApprove_ReusesExistingTagAndDedupesAcrossFiles(t *testing.T) {
 	leftID := seedSuggestion(t, left.FileID, "服饰", "袜子", "黑色")
 	rightID := seedSuggestion(t, right.FileID, "服饰", "袜子", "黑色")
 
-	// Two separate batches for two files with the same brand new term: the second
-	// approval must find the tag the first one created and reuse it.
 	for _, id := range []uint{leftID, rightID} {
 		n, failures, err := newAISvc(t).Approve([]uint{id})
 		if err != nil || n != 1 || len(failures) != 0 {
@@ -154,7 +152,7 @@ func TestApprove_ReusesExistingTagAndDedupesAcrossFiles(t *testing.T) {
 		}
 	}
 
-	tags, _, err := newTagSvc(t).ListTags("服饰", 0, 0)
+	tags, _, err := listTagsOf(t, "服饰")
 	if err != nil || len(tags) != 1 || tags[0].TagName != "袜子" {
 		t.Fatalf("expected exactly one tag 袜子, got %v (%v)", tags, err)
 	}
@@ -188,14 +186,11 @@ func TestApprove_DuplicatePendingRowsShareOneAssociation(t *testing.T) {
 		t.Fatalf("Approve = (%d, %v, %v), want (2, [], nil)", n, failures, err)
 	}
 
-	// Exactly one association, and TagCnt agrees with it (fileTagState pins both).
 	assoc := fileTagState(t, f.FilePath, f.FileID)
 	if len(assoc) != 1 || assoc[0].TagValue != "黑色" {
 		t.Fatalf("file %s: expected one association with value 黑色, got %v", f.FilePath, assoc)
 	}
 
-	// That one association lives in the default group — the fast path always
-	// files there, never into a hand-made group.
 	groups, err := newFileSvc(t).ListGroups(f.FilePath)
 	if err != nil {
 		t.Fatalf("list groups of %s: %v", f.FilePath, err)
@@ -213,9 +208,7 @@ func TestApprove_DuplicatePendingRowsShareOneAssociation(t *testing.T) {
 		t.Fatalf("association sits in group %d, want the default group %d", assoc[0].GroupID, defaultGroupID)
 	}
 
-	// Both rows end approved and point at the one shared tag: skipping the
-	// association is never skipping the review record.
-	tags, _, err := newTagSvc(t).ListTags("服饰", 0, 0)
+	tags, _, err := listTagsOf(t, "服饰")
 	if err != nil || len(tags) != 1 || tags[0].TagName != "裤子" {
 		t.Fatalf("expected exactly one tag 裤子, got %v (%v)", tags, err)
 	}
@@ -249,9 +242,6 @@ func TestApprove_TwiceIsNoOpAndKeepsTagCnt(t *testing.T) {
 		t.Fatalf("first Approve = (%d, %v, %v), want (1, [], nil)", n, failures, err)
 	}
 
-	// A terminal review status is terminal: approving the same id again names it as
-	// a failure and changes nothing — no second association, no second TagCnt step,
-	// no second tag.
 	n, failures, err := newAISvc(t).Approve([]uint{id})
 	if err != nil {
 		t.Fatalf("second Approve returned error: %v", err)
@@ -263,9 +253,6 @@ func TestApprove_TwiceIsNoOpAndKeepsTagCnt(t *testing.T) {
 		t.Fatalf("second Approve failures = %v, want one reviewed failure for id %d", failures, id)
 	}
 
-	// The batch keeps going past that failure: the untouched id next to it still
-	// lands, and so does the walk over an id that has no row at all — both are
-	// failures about one item, and the batch-level error stays nil.
 	missingID := uint(100000)
 	n, failures, err = newAISvc(t).Approve([]uint{id, missingID, freshID})
 	if err != nil {
@@ -313,8 +300,6 @@ func TestApprove_MissingCategoryFailsWithoutSideEffects(t *testing.T) {
 		t.Fatalf("failure = %v, want the missing category reported as failed", failures[0])
 	}
 
-	// Nothing at all happened on the side: the suggestion is still
-	// pending and editable, no category or tag was invented, the file is unchanged.
 	reviewed := suggestionOf(t, id)
 	if reviewed.ReviewStatus != ai.ReviewPending || reviewed.ApprovedTagID != nil || reviewed.ReviewedAt != nil {
 		t.Fatalf("failed approval must leave the suggestion pending, got %+v", reviewed)
@@ -337,18 +322,16 @@ func TestApprove_MissingCategoryFailsWithoutSideEffects(t *testing.T) {
 }
 
 func TestApprove_SameTagNameInOtherCategoryNeverBorrowsTag(t *testing.T) {
-	// What this case pins is the refusal — a same-named tag under a second
-	// category cannot be created at all, so the test proves that another
-	// category's tag is never borrowed.
 	setupTestDB(t)
 	f := seedFile(t, "clothes/cat.jpg")
-	if _, err := newCategorySvc(t).AddCategory("动物", ""); err != nil {
+	animals, err := newCategorySvc(t).AddCategory("动物", "")
+	if err != nil {
 		t.Fatalf("seed category 动物: %v", err)
 	}
 	if _, err := newCategorySvc(t).AddCategory("植物", ""); err != nil {
 		t.Fatalf("seed category 植物: %v", err)
 	}
-	existing, err := newTagSvc(t).AddTag("动物", "猫", "", "")
+	existing, err := newTagSvc(t).AddTag(animals.CategoryID, "猫", "", 0)
 	if err != nil {
 		t.Fatalf("seed tag: %v", err)
 	}
@@ -369,9 +352,7 @@ func TestApprove_SameTagNameInOtherCategoryNeverBorrowsTag(t *testing.T) {
 	if names := libraryNames(t, "植物"); len(names) != 0 {
 		t.Fatalf("植物 must hold no new tag, got %v", names)
 	}
-	// The tag of the other category is exactly as it was: same id, same name, and
-	// nothing associated to it.
-	tagsAnimal, _, err := newTagSvc(t).ListTags("动物", 0, 0)
+	tagsAnimal, _, err := listTagsOf(t, "动物")
 	if err != nil || len(tagsAnimal) != 1 || tagsAnimal[0].TagID != existing.TagID || tagsAnimal[0].TagName != "猫" {
 		t.Fatalf("动物's 猫 must be untouched, got %v (%v)", tagsAnimal, err)
 	}
@@ -379,7 +360,6 @@ func TestApprove_SameTagNameInOtherCategoryNeverBorrowsTag(t *testing.T) {
 	if reviewed.ReviewStatus != ai.ReviewPending || reviewed.ApprovedTagID != nil {
 		t.Fatalf("the refused suggestion must stay pending and unlinked, got %+v", reviewed)
 	}
-	// fileTagState pins both halves: no association at all, and TagCnt agreeing with it.
 	if assoc := fileTagState(t, f.FilePath, f.FileID); len(assoc) != 0 {
 		t.Fatalf("file must stay untagged, got %v", assoc)
 	}
@@ -396,11 +376,10 @@ func TestUpdateSuggestion_OnlyFinalFieldsAndPendingOnly(t *testing.T) {
 	}
 	id := seedSuggestion(t, f.FileID, "服饰", "裤子", "黑色")
 
-	if err := newAISvc(t).UpdateSuggestion(id, "配饰", "手链", "银色"); err != nil {
+	if err := newAISvc(t).UpdateSuggestion(id, "配饰", "手链", "银色", nil); err != nil {
 		t.Fatalf("UpdateSuggestion: %v", err)
 	}
 	edited := suggestionOf(t, id)
-	// 模型的原始输出永远留着, 审核页要能对比说过什么、改成了什么。
 	if edited.CategoryName != "服饰" || edited.TagName != "裤子" || edited.TagValue != "黑色" {
 		t.Fatalf("raw output must stay untouched, got %q/%q/%q",
 			edited.CategoryName, edited.TagName, edited.TagValue)
@@ -413,7 +392,6 @@ func TestUpdateSuggestion_OnlyFinalFieldsAndPendingOnly(t *testing.T) {
 		t.Fatalf("editing must not review anything, review_status = %q", edited.ReviewStatus)
 	}
 
-	// The edit is what approval acts on, and only the edit: 手链 lands under 配饰.
 	if n, failures, err := newAISvc(t).Approve([]uint{id}); err != nil || n != 1 || len(failures) != 0 {
 		t.Fatalf("Approve = (%d, %v, %v), want (1, [], nil)", n, failures, err)
 	}
@@ -424,8 +402,7 @@ func TestUpdateSuggestion_OnlyFinalFieldsAndPendingOnly(t *testing.T) {
 		t.Fatalf("the original category must gain nothing, got %v", names)
 	}
 
-	// An already reviewed row is frozen: editing it is refused, loudly.
-	if err := newAISvc(t).UpdateSuggestion(id, "服饰", "裤子", "黑色"); err == nil {
+	if err := newAISvc(t).UpdateSuggestion(id, "服饰", "裤子", "黑色", nil); err == nil {
 		t.Fatal("expected updating an approved suggestion to fail")
 	}
 	frozen := suggestionOf(t, id)
@@ -457,22 +434,205 @@ func TestReject_MarksRejectedWithoutTagging(t *testing.T) {
 	if reviewed.ReviewedAt == nil {
 		t.Fatal("expected reviewed_at written on reject")
 	}
-	// Nothing was tagged, anywhere: no tag in the library at all, no association,
-	// no preset value and TagCnt still 0.
-	all, total, err := newTagSvc(t).ListTags("", 0, 0)
+	all, total, err := listTagsOf(t, "")
 	if err != nil || total != 0 || len(all) != 0 {
 		t.Fatalf("rejecting must create no tag, got %v (%v)", all, err)
 	}
 	if assoc := fileTagState(t, f.FilePath, f.FileID); len(assoc) != 0 {
 		t.Fatalf("file must stay untagged, got %v", assoc)
 	}
-	// Rejection is terminal in both directions: approving afterwards is the same
-	// failure, and the row stays rejected.
 	if n, failures, err := newAISvc(t).Approve([]uint{id}); err != nil || n != 0 || len(failures) != 1 ||
 		failures[0].Code != ai.FailReviewed {
 		t.Fatalf("Approve after Reject = (%d, %v, %v), want (0, [one reviewed failure], nil)", n, failures, err)
 	}
 	if suggestionOf(t, id).ReviewStatus != ai.ReviewRejected {
 		t.Fatal("a rejected suggestion must not be flip-able to approved")
+	}
+}
+
+// Creates nested 沙滩 under 户外 and 室内; returns the indoor one.
+func seedTwoBeaches(t *testing.T) *model.Tag {
+	t.Helper()
+	category, err := newCategorySvc(t).AddCategory("场景", "")
+	if err != nil {
+		t.Fatalf("seed category: %v", err)
+	}
+	outdoor, err := newTagSvc(t).AddTag(category.CategoryID, "户外", "", 0)
+	if err != nil {
+		t.Fatalf("seed 户外: %v", err)
+	}
+	indoor, err := newTagSvc(t).AddTag(category.CategoryID, "室内", "", 0)
+	if err != nil {
+		t.Fatalf("seed 室内: %v", err)
+	}
+	if _, err := newTagSvc(t).AddTag(category.CategoryID, "沙滩", "", outdoor.TagID); err != nil {
+		t.Fatalf("seed 户外/沙滩: %v", err)
+	}
+	beach, err := newTagSvc(t).AddTag(category.CategoryID, "沙滩", "", indoor.TagID)
+	if err != nil {
+		t.Fatalf("seed 室内/沙滩: %v", err)
+	}
+	return beach
+}
+
+func TestApprove_PinnedTagIDFilesAgainstThatTag(t *testing.T) {
+	setupTestDB(t)
+	f := seedFile(t, "clothes/beach.jpg")
+	indoorBeach := seedTwoBeaches(t)
+
+	id := seedSuggestion(t, f.FileID, "场景", "沙滩", "金色")
+	if err := newAISvc(t).UpdateSuggestion(id, "场景", "沙滩", "金色", &indoorBeach.TagID); err != nil {
+		t.Fatalf("pin tag: %v", err)
+	}
+	if got := suggestionOf(t, id); got.FinalTagID == nil || *got.FinalTagID != indoorBeach.TagID {
+		t.Fatalf("final_tag_id = %v, want the pinned %d to persist", got.FinalTagID, indoorBeach.TagID)
+	}
+
+	n, failures, err := newAISvc(t).Approve([]uint{id})
+	if err != nil || n != 1 || len(failures) != 0 {
+		t.Fatalf("Approve = (%d, %v, %v), want (1, [], nil)", n, failures, err)
+	}
+	if reviewed := suggestionOf(t, id); reviewed.ApprovedTagID == nil || *reviewed.ApprovedTagID != indoorBeach.TagID {
+		t.Fatalf("approved_tag_id = %v, want the pinned tag %d", reviewed.ApprovedTagID, indoorBeach.TagID)
+	}
+	if assoc := fileTagState(t, f.FilePath, f.FileID); len(assoc) != 1 || assoc[0].TagID != indoorBeach.TagID {
+		t.Fatalf("associations = %+v, want only the pinned tag", assoc)
+	}
+}
+
+func TestApprove_AmbiguousNameWithoutPinIsRefused(t *testing.T) {
+	setupTestDB(t)
+	f := seedFile(t, "clothes/beach.jpg")
+	seedTwoBeaches(t)
+
+	id := seedSuggestion(t, f.FileID, "场景", "沙滩", "金色")
+	n, failures, err := newAISvc(t).Approve([]uint{id})
+	if err != nil {
+		t.Fatalf("Approve returned error: %v", err)
+	}
+	if n != 0 || len(failures) != 1 || failures[0].ID != id {
+		t.Fatalf("Approve = (%d, %v, nil), want (0, [one failure for %d], nil)", n, failures, id)
+	}
+	if failures[0].Code != ai.FailFailed {
+		t.Fatalf("failure = %v, want the ambiguity reported as failed", failures[0])
+	}
+	if reviewed := suggestionOf(t, id); reviewed.ReviewStatus != ai.ReviewPending || reviewed.ApprovedTagID != nil {
+		t.Fatalf("the refused suggestion must stay pending and unlinked, got %+v", reviewed)
+	}
+	if assoc := fileTagState(t, f.FilePath, f.FileID); len(assoc) != 0 {
+		t.Fatalf("file must stay untagged, got %v", assoc)
+	}
+}
+
+func TestApprove_PinnedTagFromAnotherCategoryIsRefused(t *testing.T) {
+	setupTestDB(t)
+	f := seedFile(t, "clothes/beach.jpg")
+	seedTwoBeaches(t)
+	other, err := newCategorySvc(t).AddCategory("其它", "")
+	if err != nil {
+		t.Fatalf("seed category 其它: %v", err)
+	}
+	foreign, err := newTagSvc(t).AddTag(other.CategoryID, "石头", "", 0)
+	if err != nil {
+		t.Fatalf("seed foreign tag: %v", err)
+	}
+
+	id := seedSuggestion(t, f.FileID, "场景", "沙滩", "金色")
+	if err := newAISvc(t).UpdateSuggestion(id, "场景", "沙滩", "金色", &foreign.TagID); err != nil {
+		t.Fatalf("pin foreign tag: %v", err)
+	}
+	n, failures, err := newAISvc(t).Approve([]uint{id})
+	if err != nil {
+		t.Fatalf("Approve returned error: %v", err)
+	}
+	if n != 0 || len(failures) != 1 || failures[0].ID != id {
+		t.Fatalf("Approve = (%d, %v, nil), want (0, [one failure for %d], nil)", n, failures, id)
+	}
+	if reviewed := suggestionOf(t, id); reviewed.ReviewStatus != ai.ReviewPending || reviewed.ApprovedTagID != nil {
+		t.Fatalf("the refused suggestion must stay pending and unlinked, got %+v", reviewed)
+	}
+	if assoc := fileTagState(t, f.FilePath, f.FileID); len(assoc) != 0 {
+		t.Fatalf("file must stay untagged, got %v", assoc)
+	}
+}
+
+func TestUpdateSuggestion_RewritingFinalValuesClearsThePin(t *testing.T) {
+	setupTestDB(t)
+	f := seedFile(t, "clothes/beach.jpg")
+	indoorBeach := seedTwoBeaches(t)
+
+	id := seedSuggestion(t, f.FileID, "场景", "沙滩", "金色")
+	if err := newAISvc(t).UpdateSuggestion(id, "场景", "沙滩", "金色", &indoorBeach.TagID); err != nil {
+		t.Fatalf("pin tag: %v", err)
+	}
+	if err := newAISvc(t).UpdateSuggestion(id, "场景", "礁石", "金色", nil); err != nil {
+		t.Fatalf("rename without pin: %v", err)
+	}
+	if got := suggestionOf(t, id); got.FinalTagID != nil {
+		t.Fatalf("final_tag_id = %d, want nil after a rename", *got.FinalTagID)
+	}
+}
+
+func TestApprove_EmptyEditableFieldsKeepPublicMessage(t *testing.T) {
+	setupTestDB(t)
+	f := seedFile(t, "clothes/pants.jpg")
+	if _, err := newCategorySvc(t).AddCategory("服饰", ""); err != nil {
+		t.Fatalf("seed category: %v", err)
+	}
+	pin := uint(12345)
+	cases := []struct {
+		name     string
+		category string
+		tag      string
+		pin      *uint
+	}{
+		{"empty category", "", "裤子", nil},
+		{"empty tag name", "服饰", "", nil},
+		{"pinned empty category", "", "裤子", &pin},
+	}
+	logs := captureLogs(t)
+	for _, tc := range cases {
+		id := seedSuggestion(t, f.FileID, "服饰", "裤子", "黑色")
+		if err := newAISvc(t).UpdateSuggestion(id, tc.category, tc.tag, "黑色", tc.pin); err != nil {
+			t.Fatalf("%s: edit suggestion: %v", tc.name, err)
+		}
+		n, failures, err := newAISvc(t).Approve([]uint{id})
+		if err != nil {
+			t.Fatalf("%s: Approve returned batch error: %v", tc.name, err)
+		}
+		if n != 0 || len(failures) != 1 || failures[0].Code != ai.FailFailed {
+			t.Fatalf("%s: Approve = (%d, %v, nil), want one failed row", tc.name, n, failures)
+		}
+		if failures[0].Msg == "" || failures[0].Msg == serr.InternalMessage {
+			t.Errorf("%s: failure msg = %q, want non-empty public message", tc.name, failures[0].Msg)
+		}
+		if got := logs.count(); got != 0 {
+			t.Errorf("%s: public validation logged %d internal error line(s)", tc.name, got)
+		}
+	}
+}
+
+func TestUpdateSuggestion_RejectsOverlongEditableFields(t *testing.T) {
+	setupTestDB(t)
+	f := seedFile(t, "clothes/pants.jpg")
+	id := seedSuggestion(t, f.FileID, "类型", "标签", "值")
+	longName := strings.Repeat("名", constant.NameMaxRunes+1)
+	longValue := strings.Repeat("值", constant.ValueMaxRunes+1)
+	cases := []struct {
+		name, category, tag, value string
+	}{
+		{"category", longName, "标签", "值"},
+		{"tag", "类型", longName, "值"},
+		{"value", "类型", "标签", longValue},
+	}
+	for _, tc := range cases {
+		err := newAISvc(t).UpdateSuggestion(id, tc.category, tc.tag, tc.value, nil)
+		if !errors.Is(err, serr.Invalid) {
+			t.Errorf("%s: UpdateSuggestion = %v, want serr.Invalid", tc.name, err)
+		}
+	}
+	got := suggestionOf(t, id)
+	if got.FinalCategoryName != "类型" || got.FinalTagName != "标签" || got.FinalValue != "值" {
+		t.Fatalf("rejected edits changed suggestion to %q/%q/%q", got.FinalCategoryName, got.FinalTagName, got.FinalValue)
 	}
 }

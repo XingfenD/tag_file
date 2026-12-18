@@ -13,8 +13,17 @@ import (
 // DefaultThumbSize is the maximum edge in pixels for generated thumbnails.
 const DefaultThumbSize = imgthumb.DefaultSize
 
+const previewThumbSize = 256
+
+var allowedThumbSizes = [...]int{DefaultThumbSize, previewThumbSize}
+
 func isAllowedThumbSize(size int) bool {
-	return size == 128 || size == 256
+	for _, allowed := range allowedThumbSizes {
+		if size == allowed {
+			return true
+		}
+	}
+	return false
 }
 
 // Thumbnail resolves a file by id and returns its cached thumbnail on disk,

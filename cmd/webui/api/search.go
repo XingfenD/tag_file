@@ -2,8 +2,11 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
+	"net/http"
 
+	"github.com/XingfenD/tag_file/internal/constant"
 	searchSvc "github.com/XingfenD/tag_file/internal/service/search"
 	"github.com/gin-gonic/gin"
 )
@@ -29,8 +32,12 @@ type SearchRequest struct {
 
 func (rt *Router) HandleSearch(c *gin.Context) {
 	var req SearchRequest
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, constant.SearchRequestBodyMaxBytes)
 	if err := json.NewDecoder(c.Request.Body).Decode(&req); err != nil {
-		if err == io.EOF {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			respondErr(c, "请求体过大")
+		} else if err == io.EOF {
 			respondErr(c, "缺少 query 参数")
 		} else {
 			respondErr(c, "无效的查询格式")
@@ -47,8 +54,8 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 		page = 1
 	}
 	pageSize := req.PageSize
-	if pageSize < 1 || pageSize > 100 {
-		pageSize = 20
+	if pageSize < 1 || pageSize > searchMaxPageSize {
+		pageSize = searchDefaultPageSize
 	}
 
 	pageResults, pg, err := loadPaged(page, pageSize, func(offset, limit int) ([]searchSvc.FileWithTags, int64, error) {

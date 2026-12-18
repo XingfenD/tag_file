@@ -18,33 +18,19 @@ const (
 // DHash 取 9x8 网格每格平均亮度与右邻比较得 64 位哈希：缩放与轻微模糊不改符号，
 // 故可给视频帧去重；整块区域求均值而非单点采样，稀释像素级毛刺与 JPEG 振铃。
 func DHash(img image.Image) uint64 {
+	b := img.Bounds()
 	switch m := img.(type) {
 	case *image.YCbCr:
-		return dHashGrid(m.Bounds(), func(x0, y0, x1, y1 int) (float64, int) {
-			var sum, count int
-			for y := y0; y < y1; y++ {
-				row := m.Y[y*m.YStride+x0 : y*m.YStride+x1]
-				sum += int(sumBytes(row))
-				count += len(row)
-			}
-			return float64(sum), count
-		})
+		return dHashGrid(b, grayCell(m.Y, m.YStride, b.Min))
 	case *image.Gray:
-		return dHashGrid(m.Bounds(), func(x0, y0, x1, y1 int) (float64, int) {
-			var sum, count int
-			for y := y0; y < y1; y++ {
-				row := m.Pix[y*m.Stride+x0 : y*m.Stride+x1]
-				sum += int(sumBytes(row))
-				count += len(row)
-			}
-			return float64(sum), count
-		})
+		return dHashGrid(b, grayCell(m.Pix, m.Stride, b.Min))
 	case *image.Gray16:
-		return dHashGrid(m.Bounds(), func(x0, y0, x1, y1 int) (float64, int) {
+		return dHashGrid(b, func(x0, y0, x1, y1 int) (float64, int) {
 			var sum int
 			count := 0
 			for y := y0; y < y1; y++ {
-				row := m.Pix[y*m.Stride+x0*2 : y*m.Stride+x1*2]
+				offset := (y-b.Min.Y)*m.Stride + (x0-b.Min.X)*2
+				row := m.Pix[offset : offset+(x1-x0)*2]
 				for i := 0; i+1 < len(row); i += 2 {
 					sum += int(row[i])<<8 | int(row[i+1])
 					count++
@@ -53,11 +39,11 @@ func DHash(img image.Image) uint64 {
 			return float64(sum), count
 		})
 	case *image.RGBA:
-		return dHashGrid(m.Bounds(), rgbaCell(m.Pix, m.Stride))
+		return dHashGrid(b, rgbaCell(m.Pix, m.Stride, b.Min))
 	case *image.NRGBA:
-		return dHashGrid(m.Bounds(), rgbaCell(m.Pix, m.Stride))
+		return dHashGrid(b, rgbaCell(m.Pix, m.Stride, b.Min))
 	default:
-		return dHashGrid(img.Bounds(), func(x0, y0, x1, y1 int) (float64, int) {
+		return dHashGrid(b, func(x0, y0, x1, y1 int) (float64, int) {
 			var sum float64
 			var count int
 			for py := y0; py < y1; py++ {
@@ -72,15 +58,29 @@ func DHash(img image.Image) uint64 {
 	}
 }
 
+func grayCell(pix []byte, stride int, min image.Point) func(x0, y0, x1, y1 int) (float64, int) {
+	return func(x0, y0, x1, y1 int) (float64, int) {
+		var sum, count int
+		for y := y0; y < y1; y++ {
+			offset := (y-min.Y)*stride + (x0 - min.X)
+			row := pix[offset : offset+(x1-x0)]
+			sum += int(sumBytes(row))
+			count += len(row)
+		}
+		return float64(sum), count
+	}
+}
+
 // rgbaCell sums Rec.601 luma over a cell from the 8-bit R/G/B planes; the
 // hash only compares neighbours of the same image, so the alpha division and
 // the 16-bit scale of At().RGBA() are irrelevant.
-func rgbaCell(pix []byte, stride int) func(x0, y0, x1, y1 int) (float64, int) {
+func rgbaCell(pix []byte, stride int, min image.Point) func(x0, y0, x1, y1 int) (float64, int) {
 	return func(x0, y0, x1, y1 int) (float64, int) {
 		var sum float64
 		var count int
 		for y := y0; y < y1; y++ {
-			row := pix[y*stride+x0*4 : y*stride+x1*4]
+			offset := (y-min.Y)*stride + (x0-min.X)*4
+			row := pix[offset : offset+(x1-x0)*4]
 			for i := 0; i+3 < len(row); i += 4 {
 				sum += 0.299*float64(row[i]) + 0.587*float64(row[i+1]) + 0.114*float64(row[i+2])
 				count++

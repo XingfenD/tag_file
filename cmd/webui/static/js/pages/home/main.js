@@ -4,6 +4,9 @@
 
 document.addEventListener('alpine:init', function() {
   Alpine.data('homePage', function() {
+    var HOME_EVENT_FALLBACK_MS = 5000;
+    var COUNT_UP_STEPS = 12;
+    var COUNT_UP_INTERVAL_MS = 30;
     var statsSeq = createSeq();
     return Object.assign({
       _countTimers: {},
@@ -27,7 +30,7 @@ document.addEventListener('alpine:init', function() {
         this.statsSub = subscribeEvents('/api/ai/events', {
           onEvent: function() { return self.refreshStats(); },
           onFallback: function() { return self.refreshStats(); },
-          interval: 5000
+          interval: HOME_EVENT_FALLBACK_MS
         });
         return this.refreshStats();
       },
@@ -49,7 +52,7 @@ document.addEventListener('alpine:init', function() {
         var from = typeof this[key] === 'number' ? this[key] : 0;
         if (from === target) { this[key] = target; return; }
         var self = this;
-        var steps = 12;
+        var steps = COUNT_UP_STEPS;
         var i = 0;
         var timer = setInterval(function() {
           i++;
@@ -60,13 +63,13 @@ document.addEventListener('alpine:init', function() {
             delete self._countTimers[key];
             self[key] = target;
           }
-        }, 30);
+        }, COUNT_UP_INTERVAL_MS);
         this._countTimers[key] = timer;
       },
 
-      refreshStats: async function() {
+      refreshStats: async function(force) {
         var seq = statsSeq.next();
-        var data = await API.get('/api/stats');
+        var data = await fetchStats(force);
         if (!statsSeq.isCurrent(seq)) return;
         if (!data || !data.ok || !data.stats) {
           this.fail();
@@ -114,6 +117,6 @@ document.addEventListener('alpine:init', function() {
       get completionScale() {
         return this.completionPct / 100;
       }
-    }, createScanImportState(function() { return this.refreshStats(); }));
+    }, createScanImportState(function() { return this.refreshStats(true); }));
   });
 });

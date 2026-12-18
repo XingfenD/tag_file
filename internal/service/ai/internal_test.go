@@ -8,12 +8,10 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/model"
-	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
 	repoConfig "github.com/XingfenD/tag_file/internal/repository/config"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoTag "github.com/XingfenD/tag_file/internal/repository/tag"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
-	categorySvc "github.com/XingfenD/tag_file/internal/service/category"
 	configSvc "github.com/XingfenD/tag_file/internal/service/config"
 	fileSvc "github.com/XingfenD/tag_file/internal/service/file"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
@@ -62,7 +60,7 @@ func TestLoadFramesResolvesAgainstTheWorkspace(t *testing.T) {
 	db := testdb.New(t)
 	fs, err := fileSvc.NewService(
 		repoFile.NewRepository(db),
-		tagSvc.NewService(repoTag.NewRepository(db), categorySvc.NewService(repoCategory.NewRepository(db))),
+		tagSvc.NewService(repoTag.NewRepository(db)),
 		configSvc.NewService(repoConfig.NewRepository(db), configschema.NewRegistry(ConfigBlock())),
 		repoTagGroup.NewRepository(db),
 		ws,
@@ -124,11 +122,13 @@ func seedRefineLibrary(t *testing.T) {
 		{"场景内容", "海滩", "户外"},
 		{"主体", "人像", ""},
 	} {
-		if _, err := tagService.AddTag(s.category, s.name, "", s.parent); err != nil {
-			t.Fatalf("add tag %s/%s (parent %q): %v", s.category, s.name, s.parent, err)
-		}
+		seedTagByName(t, catSvc, tagService, s.category, s.name, s.parent)
 	}
-	if _, err := tagService.AddTagValue("海滩", "日落"); err != nil {
+	beachID, err := tagService.ResolveTagIDByName("海滩")
+	if err != nil {
+		t.Fatalf("resolve 海滩: %v", err)
+	}
+	if _, err := tagService.AddTagValueByID(beachID, "日落"); err != nil {
 		t.Fatalf("add tag value: %v", err)
 	}
 }

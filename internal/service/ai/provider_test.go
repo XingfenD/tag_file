@@ -2,16 +2,16 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/XingfenD/tag_file/pkg/vlm"
 )
 
-func TestProviderClients_MissingConfigWording(t *testing.T) {
+func TestProviderClients_MissingConfigRejected(t *testing.T) {
 	cases := []struct {
 		label string
 		new   func(baseURL, model string) VisionClient
@@ -36,13 +36,13 @@ func TestProviderClients_MissingConfigWording(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.label, func(t *testing.T) {
 			_, err := c.new(srv.URL, "").Complete(context.Background(), "p", [][]byte{{1}})
-			if err == nil || !strings.Contains(err.Error(), c.label) {
-				t.Errorf("empty model error = %v, want an error naming %q", err, c.label)
+			if !errors.Is(err, vlm.ErrMissingModel) {
+				t.Errorf("empty model error = %v, want vlm.ErrMissingModel", err)
 			}
 
 			_, err = c.new("", "m").Complete(context.Background(), "p", [][]byte{{1}})
-			if err == nil || !strings.Contains(err.Error(), c.label) {
-				t.Errorf("empty URL error = %v, want an error naming %q", err, c.label)
+			if !errors.Is(err, vlm.ErrMissingBaseURL) {
+				t.Errorf("empty URL error = %v, want vlm.ErrMissingBaseURL", err)
 			}
 		})
 	}
@@ -69,8 +69,8 @@ func TestUnknownProviderFallsBackToOllama(t *testing.T) {
 		t.Errorf("providerLabel(bogus) = %q, want Ollama", got)
 	}
 	err := checkEndpoint(EndpointConfig{Provider: "bogus", URL: "u"})
-	if err == nil || !strings.Contains(err.Error(), "Ollama") {
-		t.Errorf("checkEndpoint(bogus) = %v, want the Ollama label", err)
+	if err == nil {
+		t.Error("checkEndpoint(bogus) = nil, want missing-model error")
 	}
 
 	s := Settings{Vision: StageConfig{Provider: "bogus", Ollama: Endpoint{URL: "ou", Model: "om"}, OpenAI: Endpoint{URL: "osu", Model: "osm"}}}

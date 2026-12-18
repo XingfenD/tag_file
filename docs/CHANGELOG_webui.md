@@ -2,6 +2,66 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [Unreleased]
+
+### Fixed / 修复
+
+- Publish search query limits from `/api/search/schema` for the builder to read and reject oversized `/api/search` request bodies.
+- 通过 `/api/search/schema` 下发搜索条件上限供构建器读取，并拒绝超大的 `/api/search` 请求体。
+
+- Fix the flat tag table's parent column lookup and send only changed fields when saving descriptions, drag moves, and tag edits.
+- 修正平铺标签表的父标签列取值，描述编辑、拖拽移动和标签编辑只提交实际变更的字段。
+
+- Share an in-flight `/api/stats` request between the nav badge and home page so one SSE event triggers a single refresh.
+- 导航徽章与首页共享在途 `/api/stats` 请求，一次 SSE 事件只刷新一次。
+
+- Send `X-Content-Type-Options: nosniff` on raw file responses and a strict no-script CSP for HTML/SVG/XML and unknown-extension files.
+- 原图响应统一加 `X-Content-Type-Options: nosniff`，HTML/SVG/XML 及未知扩展名文件额外加严格禁止脚本的 CSP。
+
+- Report a failed category reload instead of silently emptying the sidebar, trim tag form fields before submitting, and refuse whitespace-only tag names.
+- 分类加载失败时播报错误并保留侧栏列表，标签表单提交前裁剪前后空白并拒绝纯空白名称。
+
+- Announce an AI enqueue that queued nothing as info, and guard task raw-text loads with their own per-task busy key.
+- AI 入队全部被跳过时改用 info 提示，任务原文加载使用独立的任务级忙碌键防止重复点击。
+
+- Name the updated tag or category from the saved row, so a description-only update no longer reports an empty name.
+- 标签/分类更新成功消息改用保存后的实体名，只改描述时不再显示空名。
+
+- Keep the requested category filter when the tag list is searched by keyword, and stop labelling other categories' hits with that category name.
+- 标签列表带关键字搜索时保留分类过滤，不再把其它分类的命中贴上请求里的分类名。
+
+- Report a malformed upload as a request error instead of falling back to path import.
+- 上传文件解析失败时按请求错误返回，不再回落到路径导入。
+
+- Clamp an out-of-range page to page 1 when a list is empty, so pagination no longer advertises previous and next pages that cannot exist.
+- 列表为空时把越界页码夹到第 1 页，分页不再同时给出不存在的上一页与下一页。
+
+### Changed / 变更
+
+- Publish search pagination defaults and the random-recommend exclude cap from API responses, and name cache lifetimes, SSE retry, and frontend polling/animation/unit thresholds.
+- 通过接口下发搜索分页默认值与随机推荐已看上限，并将缓存时长、SSE 重连及前端轮询/动画/单位阈值改为具名常量。
+
+- Square the active-category highlight on the tag page while keeping the right accent bar and soft inner glow.
+- 标签页分类选中态改为直角整行高亮，保留右侧强调竖条与柔和内发光。
+
+- Take `parent_tag_id` on tag writes (omitted keeps the current parent, `0` moves the tag to root) and return `parent_id` on tag rows; the tag page submits ids for drag, inline add, quick add and the edit modal, and refuses a typed parent name that was never picked instead of silently moving the tag to root.
+- 标签写接口改收 `parent_tag_id`（省略保持当前父级，`0` 移到根），标签行返回 `parent_id`；标签页的拖拽、行内新建、快速添加与编辑弹窗统一提交 id，手打父标签名而未选中时直接报错，不再静默移到根。
+
+- Let the suggestion edit modal pin an existing tag by id (`final_tag_id`), so approving a suggestion whose tag name repeats under several parents files it against the picked tag; suggestion rows now carry `final_tag_id`.
+- 建议编辑弹窗可按 id 指定已有标签（`final_tag_id`），标签名跨父级重复时通过后按所选标签入库；建议行新增 `final_tag_id`。
+
+- Answer 404 on `/api/tags/values` when the tag id does not exist, matching the add and remove endpoints.
+- `/api/tags/values` 在标签 id 不存在时返回 404，与新增、删除接口一致。
+
+- Rename the leftover `self3` alias in the search query builder.
+- 搜索查询构建器中遗留的 `self3` 变量改名。
+
+- Resolve the tag list loader spec per load instead of rewriting a shared one, so a response landing after a view switch no longer settles under the new view's keys.
+- 标签列表 loader 的 spec 改为每次加载解析一份，不再原地改写共享对象，避免视图切换后落地的响应按新视图的键位收尾。
+
+- Fingerprint the whole file-detail payload with `JSON.stringify` instead of hand-joining about 25 fields with `|`.
+- 文件详情改用整份 payload 的 `JSON.stringify` 作为指纹，不再手工用 `|` 拼接约 25 个字段。
+
 ## [7.0.2] - 2026-12-18
 
 ### Fixed / 修复

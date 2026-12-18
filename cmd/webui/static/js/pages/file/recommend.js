@@ -1,8 +1,5 @@
 /* fileDetailPage 的 recommend 模式 mixin；需在 pages/file/detail.js 之前加载。 */
 
-/* Same cap as maxRandomExclude on the server. */
-var RECOMMEND_SEEN_CAP = 500;
-
 var RECOMMEND_SCOPE_OPTIONS = [
   { value: 'todo', label: '待完成打标' },
   { value: 'untagged', label: '尚无标签' },
@@ -56,6 +53,7 @@ function buildRecommendMixin() {
         clearRecommendView(page);
         return;
       }
+      if (Number(data.max_exclude) > 0) page.recSeenCap = Number(data.max_exclude);
       if (!data.file) {
         page.recEmpty = true;
         clearRecommendView(page);
@@ -88,6 +86,7 @@ function buildRecommendMixin() {
 return {
   recScope: 'todo',
   recSeen: [],
+  recSeenCap: 0,
   recTotal: 0,
   recRemaining: 0,
   recEmpty: false,
@@ -124,8 +123,8 @@ return {
 
   pushSeen: function(id) {
     if (this.recSeen.indexOf(id) < 0) this.recSeen.push(id);
-    if (this.recSeen.length > RECOMMEND_SEEN_CAP) {
-      this.recSeen = this.recSeen.slice(-RECOMMEND_SEEN_CAP);
+    if (this.recSeenCap > 0 && this.recSeen.length > this.recSeenCap) {
+      this.recSeen = this.recSeen.slice(-this.recSeenCap);
     }
     writeSession('tagfile_recommend_seen', JSON.stringify(this.recSeen));
   },

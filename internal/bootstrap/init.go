@@ -106,10 +106,10 @@ func copyIfExists(srcPath, dstPath string) error {
 
 func writeVersionFile(dbPath string) error {
 	workspaceDir := filepath.Dir(dbPath)
-	if err := os.MkdirAll(workspaceDir, 0755); err != nil {
+	if err := os.MkdirAll(workspaceDir, 0o755); err != nil {
 		return fmt.Errorf("ensure workspace dir: %w", err)
 	}
-	return os.WriteFile(filepath.Join(workspaceDir, "core_version"), []byte(constant.CoreVersion), 0644)
+	return os.WriteFile(filepath.Join(workspaceDir, "core_version"), []byte(constant.CoreVersion), 0o644)
 }
 
 func InitDB() (*gorm.DB, error) {

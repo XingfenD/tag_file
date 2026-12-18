@@ -7,6 +7,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	repoCategory "github.com/XingfenD/tag_file/internal/repository/category"
+	"github.com/XingfenD/tag_file/internal/service/validate"
 	"gorm.io/gorm"
 )
 
@@ -18,18 +19,19 @@ func NewService(categoryRepo *repoCategory.Repository) *Service {
 	return &Service{categoryRepo: categoryRepo}
 }
 
-// WithTx returns the same service bound to tx, for callers that already own a
-// transaction (the tag service's review path).
 func (s *Service) WithTx(tx *gorm.DB) *Service {
 	return &Service{categoryRepo: s.categoryRepo.WithTx(tx)}
 }
 
-// FindByName returns a category by its unique name, or nil when absent.
 func (s *Service) FindByName(name string) (*model.TagCategory, error) {
 	return s.categoryRepo.Find().ByName(name).Exec()
 }
 
 func (s *Service) AddCategory(name string, description string) (*model.TagCategory, error) {
+	name, err := validate.Name(name, "分类项名称", true)
+	if err != nil {
+		return nil, err
+	}
 	existing, err := s.categoryRepo.Find().ByName(name).Exec()
 	if err != nil {
 		log.Printf("[category] AddCategory: check dup: %v", err)
@@ -51,27 +53,27 @@ func (s *Service) AddCategory(name string, description string) (*model.TagCatego
 	return category, nil
 }
 
-func (s *Service) RemoveCategory(name string) error {
-	category, err := s.categoryRepo.Find().ByName(name).Exec()
+func (s *Service) RemoveCategoryByID(categoryID uint) error {
+	category, err := s.categoryRepo.Find().ByID(categoryID).Exec()
 	if err != nil {
-		log.Printf("[category] RemoveCategory: find: %v", err)
+		log.Printf("[category] RemoveCategoryByID: find: %v", err)
 		return fmt.Errorf("查询分类项失败: %w", err)
 	}
 	if category == nil {
-		return serr.NotFoundf("分类项 '%s' 不存在", name)
+		return serr.NotFoundf("分类项 ID %d 不存在", categoryID)
 	}
 
 	hasTags, err := s.categoryRepo.HasTags(category.CategoryID)
 	if err != nil {
-		log.Printf("[category] RemoveCategory: check tags: %v", err)
+		log.Printf("[category] RemoveCategoryByID: check tags: %v", err)
 		return fmt.Errorf("查询标签关联失败: %w", err)
 	}
 	if hasTags {
-		return serr.Conflictf("分类项 '%s' 下存在标签，请先删除标签", name)
+		return serr.Conflictf("分类项 '%s' 下存在标签，请先删除标签", category.CategoryName)
 	}
 
 	if err := s.categoryRepo.Delete().ByID(category.CategoryID).Exec(); err != nil {
-		log.Printf("[category] RemoveCategory: delete: %v", err)
+		log.Printf("[category] RemoveCategoryByID: delete: %v", err)
 		return fmt.Errorf("删除分类项失败: %w", err)
 	}
 	return nil
@@ -97,17 +99,23 @@ func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription
 	}
 
 	nameChanged := false
-	if newName != "" && newName != category.CategoryName {
-		existing, err := s.categoryRepo.Find().ByName(newName).Exec()
+	if newName != "" {
+		normalized, err := validate.Name(newName, "分类项名称", true)
 		if err != nil {
-			log.Printf("[category] UpdateCategory: check name dup: %v", err)
-			return nil, fmt.Errorf("查询分类项失败: %w", err)
+			return nil, err
 		}
-		if existing != nil && existing.CategoryID != categoryID {
-			return nil, serr.Conflictf("分类项 '%s' 已存在", newName)
+		if normalized != category.CategoryName {
+			existing, err := s.categoryRepo.Find().ByName(normalized).Exec()
+			if err != nil {
+				log.Printf("[category] UpdateCategory: check name dup: %v", err)
+				return nil, fmt.Errorf("查询分类项失败: %w", err)
+			}
+			if existing != nil && existing.CategoryID != categoryID {
+				return nil, serr.Conflictf("分类项 '%s' 已存在", normalized)
+			}
+			category.CategoryName = normalized
+			nameChanged = true
 		}
-		category.CategoryName = newName
-		nameChanged = true
 	}
 	descChanged := false
 	if newDescription != nil && *newDescription != category.Description {
@@ -133,8 +141,6 @@ func (s *Service) UpdateCategory(categoryID uint, newName string, newDescription
 	return category, nil
 }
 
-// FindByID answers serr.NotFound when the category does not exist, so callers
-// never branch on a nil sentinel.
 func (s *Service) FindByID(id uint) (*model.TagCategory, error) {
 	cat, err := s.categoryRepo.Find().ByID(id).Exec()
 	if err != nil {

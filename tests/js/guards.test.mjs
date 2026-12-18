@@ -291,8 +291,8 @@ test('tag drag move ignores a second move while the first is pending', async () 
     put: async () => gate.promise,
   });
 
-  const first = data.doDragMove(1, 't1', 'parent', 0);
-  const second = data.doDragMove(1, 't1', 'other', 0);
+  const first = data.doDragMove(1, 'parent', 0);
+  const second = data.doDragMove(1, 'other', 0);
   assert.equal(requests.put.length, 1);
   assert.equal(data.dragMoving, true);
 

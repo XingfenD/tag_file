@@ -12,30 +12,8 @@ function formatDuration(totalSeconds) {
 
 document.addEventListener('alpine:init', function() {
 
-  function detailStamp(d) {
-    var f = d.file || {};
-    var parts = [
-      f.id, f.path, f.name, f.size, f.type, f.tag_cnt, f.tag_done ? 1 : 0, f.ai_status || '',
-      d.media_type || '', d.video_playable ? 1 : 0
-    ];
-    (d.groups || []).forEach(function(g) {
-      parts.push('g' + g.id + ':' + g.name + ':' + (g.is_default ? 1 : 0) + ':' + g.tag_count);
-    });
-    var p = d.pagination || {};
-    parts.push('p' + (p.page || 1) + ':' + (p.total || 0) + ':' + (p.total_pages || 0));
-    (d.tags || []).forEach(function(t) {
-      parts.push('t' + t.id + ':' + t.tag_id + ':' + t.tag_path + ':' + (t.value || '') + ':' + t.category);
-    });
-    (d.pending_suggestions || []).forEach(function(s) {
-      parts.push('s' + s.suggestion_id + ':' + (s.review_status || '') + ':' +
-        s.final_category_name + ':' + s.category_name + ':' + s.final_tag_name + ':' + s.tag_name + ':' +
-        (s.final_value || '') + ':' + (s.tag_value || '') + ':' +
-        (s.matched_tag_path || '') + ':' + (s.matched_tag_id || 0));
-    });
-    return parts.join('|');
-  }
-
   Alpine.data('fileDetailPage', function() {
+    var DETAIL_EVENT_FALLBACK_MS = 5000;
     var tree = null;
     var origin = new URLSearchParams((window.location && window.location.search) || '').get('from');
     var isRecommend = window.location.pathname === '/files/recommend' || origin === 'recommend';
@@ -86,7 +64,7 @@ document.addEventListener('alpine:init', function() {
         onRenamed: function(item, next) {
           /* 组名只出现在页签本身，乐观改写 + 重算 stamp 即可，无需整份重载。 */
           item.name = next;
-          if (this.detail) this.detailStamp = detailStamp(this.detail);
+          if (this.detail) this.detailStamp = JSON.stringify(this.detail);
         },
         onCreated: function(id) {
           this.switchGroup(id);
@@ -123,7 +101,7 @@ document.addEventListener('alpine:init', function() {
         this.aiSub = subscribeEvents('/api/ai/events', {
           onEvent: function() { self.silentRefresh(); },
           onFallback: function() { self.silentRefresh(); },
-          interval: 5000
+          interval: DETAIL_EVENT_FALLBACK_MS
         });
 
         this.bootstrap();
@@ -248,7 +226,7 @@ document.addEventListener('alpine:init', function() {
         if (!data.detail) return { err: '' };
         if (contentToken != null && !contentSeq.isCurrent(contentToken)) return { stale: true };
         var d = data.detail;
-        if (silent && detailStamp(d) === this.detailStamp) return { unchanged: true };
+        if (silent && JSON.stringify(d) === this.detailStamp) return { unchanged: true };
         var last = clampToLastPage(d.pagination, this.currentPage);
         if (last) this.currentPage = last;
         this.applyDetail(d);
@@ -265,7 +243,7 @@ document.addEventListener('alpine:init', function() {
           this.stageMeta = '';
         }
         this.detail = d;
-        this.detailStamp = detailStamp(d);
+        this.detailStamp = JSON.stringify(d);
         var self = this;
         this.refreshSidebarRow(d.file);
         this.$nextTick(function() {
@@ -289,7 +267,7 @@ document.addEventListener('alpine:init', function() {
 
       mirrorFileField: function(f, key, val) {
         f[key] = val;
-        this.detailStamp = detailStamp(this.detail);
+        this.detailStamp = JSON.stringify(this.detail);
         this.refreshSidebarRow(f);
       },
 
@@ -341,7 +319,7 @@ document.addEventListener('alpine:init', function() {
         this.filePath = newPath;
         f.path = newPath;
         f.name = newName;
-        this.detailStamp = detailStamp(this.detail);
+        this.detailStamp = JSON.stringify(this.detail);
         if (typeof history !== 'undefined' && history.replaceState) {
           history.replaceState({ filePath: newPath, from: this.from }, '', fileDetailHref(newPath, this.from));
         }

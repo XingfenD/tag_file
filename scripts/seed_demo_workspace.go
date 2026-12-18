@@ -41,7 +41,14 @@ func main() {
 		return f.FileID
 	}
 	tagID := func(category, name string) *uint {
-		tag, err := application.Tag.FindByCategoryNameAndName(category, name)
+		cat, err := application.Category.FindByName(category)
+		if err != nil {
+			fail(err)
+		}
+		if cat == nil {
+			fail(fmt.Errorf("demo seed: category %s not found", category))
+		}
+		tag, err := application.Tag.FindTagInCategory(cat.CategoryID, name)
 		if err != nil {
 			fail(err)
 		}

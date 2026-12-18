@@ -147,8 +147,7 @@ func (op *ListOperation) Limit(n int) *ListOperation {
 	return op
 }
 
-// 分页读按显示路径（而非插入 id）排序；孤父或成环被递归藏起的标签回退为
-// 自身名字，与 TagPathsByIDs 保持一致。
+// 分页读按显示路径排序；孤父或成环标签没有递归路径，回退为自身 tag_name。
 const tagPathOrderSub = `(
 	SELECT tags.*, COALESCE(tp.path, tags.tag_name) AS path
 	FROM tags
@@ -180,6 +179,7 @@ func (op *ListOperation) Exec() ([]model.Tag, int64, error) {
 type SearchOperation struct {
 	repo    *Repository
 	keyword string
+	catID   uint
 	offset  int
 	limit   int
 }
@@ -190,6 +190,12 @@ func (r *Repository) Search() *SearchOperation {
 
 func (op *SearchOperation) ByName(kw string) *SearchOperation {
 	op.keyword = kw
+	return op
+}
+
+// ByCategory narrows the search to one category; 0 keeps every category.
+func (op *SearchOperation) ByCategory(catID uint) *SearchOperation {
+	op.catID = catID
 	return op
 }
 
@@ -204,9 +210,13 @@ func (op *SearchOperation) Limit(n int) *SearchOperation {
 }
 
 func (op *SearchOperation) Exec() ([]model.Tag, int64, error) {
-	pattern := "%" + op.keyword + "%"
-	cq := op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ?", pattern)
-	q := op.repo.db.Model(&model.Tag{}).Table(tagPathOrderSub).Preload("Category").Where("tags.tag_name LIKE ?", pattern)
+	pattern := "%" + sharedrepo.EscapeLike(op.keyword) + "%"
+	cq := op.repo.db.Model(&model.Tag{}).Where("tag_name LIKE ? ESCAPE '\\'", pattern)
+	q := op.repo.db.Model(&model.Tag{}).Table(tagPathOrderSub).Preload("Category").Where("tags.tag_name LIKE ? ESCAPE '\\'", pattern)
+	if op.catID > 0 {
+		cq = cq.Where("category_id = ?", op.catID)
+		q = q.Where("category_id = ?", op.catID)
+	}
 	return sharedrepo.Page[model.Tag](cq, q, "path", op.offset, op.limit)
 }
 
@@ -232,25 +242,6 @@ func (r *Repository) GetDescendantIDsMulti(tagIDs []uint) ([]uint, error) {
 		SELECT id FROM descendants
 	`, tagIDs).Scan(&ids).Error
 	return ids, err
-}
-
-// FindByCategoryName returns the tag of that name inside the category of that
-// name in one joined statement, lowest tag id winning when duplicates predate
-// the uniqueness rule.
-func (r *Repository) FindByCategoryName(categoryName, tagName string) (*model.Tag, error) {
-	var tag model.Tag
-	err := r.db.Model(&model.Tag{}).
-		Joins("JOIN tag_categories ON tag_categories.category_id = tags.category_id").
-		Where("tag_categories.category_name = ? AND tags.tag_name = ?", categoryName, tagName).
-		Order("tags.tag_id").
-		First(&tag).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &tag, nil
 }
 
 func (r *Repository) Count() (int64, error) {

@@ -3,7 +3,6 @@
 package api
 
 import (
-	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -18,6 +17,15 @@ import (
 	"github.com/XingfenD/tag_file/internal/service/serr"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/gin-gonic/gin"
+)
+
+// Pagination defaults owned by the API layer; search publishes its pair to the UI.
+const (
+	defaultPageSize           = 10
+	searchDefaultPageSize     = 20
+	searchMaxPageSize         = 100
+	aiTaskPageSize            = 5
+	aiSuggestionGroupPageSize = 10
 )
 
 type Pagination struct {
@@ -161,16 +169,22 @@ func respondInternalErr(c *gin.Context, msg string, extra ...map[string]any) {
 }
 
 func respondServiceErr(c *gin.Context, err error) {
-	switch {
-	case errors.Is(err, serr.NotFound):
-		respondNotFound(c, err.Error())
-	case errors.Is(err, serr.Conflict):
-		respondConflict(c, err.Error())
-	case errors.Is(err, serr.Invalid):
-		respondErr(c, err.Error())
-	default:
+	kind, msg, ok := serr.Classify(err)
+	if !ok {
 		log.Printf("[api] %s %s: internal error: %v", c.Request.Method, c.Request.URL.Path, err)
-		respondInternalErr(c, "服务器内部错误")
+		respondInternalErr(c, serr.InternalMessage)
+		return
+	}
+	switch kind {
+	case serr.NotFound:
+		respondNotFound(c, msg)
+	case serr.Conflict:
+		respondConflict(c, msg)
+	case serr.Invalid:
+		respondErr(c, msg)
+	default:
+		log.Printf("[api] %s %s: unclassified error kind: %v", c.Request.Method, c.Request.URL.Path, err)
+		respondInternalErr(c, serr.InternalMessage)
 	}
 }
 
@@ -252,6 +266,23 @@ func optionalUintForm(c *gin.Context, name, errMsg string) (uint, bool) {
 	return n, ok
 }
 
+// optionalUintFormPtr reads a form field whose presence (not emptiness) marks
+// the caller's intent: nil when absent, otherwise the parsed value, where 0 is
+// a meaningful answer (move to root) rather than "unset".
+func optionalUintFormPtr(c *gin.Context, name, errMsg string) (*uint, bool) {
+	raw, present := c.GetPostForm(name)
+	if !present {
+		return nil, true
+	}
+	n, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil {
+		respondErr(c, errMsg)
+		return nil, false
+	}
+	value := uint(n)
+	return &value, true
+}
+
 func parseOptionalUint(raw string) (uint, bool) {
 	if raw == "" {
 		return 0, true
@@ -305,14 +336,19 @@ func loadPaged[T any](page, pageSize int, load func(offset, limit int) ([]T, int
 
 func computePagination(total int64, page, pageSize int) Pagination {
 	if pageSize < 1 {
-		pageSize = 10
+		pageSize = defaultPageSize
 	}
 	totalPages := int(total) / pageSize
 	if int(total)%pageSize > 0 {
 		totalPages++
 	}
-	if page > totalPages && totalPages > 0 {
+	if page > totalPages {
 		page = totalPages
+	}
+	/* 空结果只有"第 1 页"讲得通：page>1 且 totalPages=0 会同时给出 HasPrev 与
+	   不存在的下一页，loadPaged 也等不到夹页后的重读。 */
+	if page < 1 {
+		page = 1
 	}
 	return newPagination(page, total, totalPages)
 }

@@ -8,15 +8,20 @@ function createTargetDrag(root, opts) {
     return { destroy: function() {} };
   }
 
+  var DEFAULT_THRESHOLD_PX = 5;
+  var DEFAULT_TOUCH_DELAY_MS = 120;
+  var DEFAULT_SCROLL_EDGE_PX = 32;
+  var DEFAULT_SCROLL_SPEED_PX = 10;
+
   var itemSelector = opts.itemSelector;
   var handleSelector = opts.handleSelector || '';
   var filterSelector = opts.filterSelector || '';
   var zoneSelector = opts.zoneSelector || '';
   var previewSelector = opts.previewSelector || '';
-  var threshold = typeof opts.threshold === 'number' ? opts.threshold : 5;
-  var touchDelay = typeof opts.touchDelay === 'number' ? opts.touchDelay : 120;
-  var scrollEdge = typeof opts.scrollEdge === 'number' ? opts.scrollEdge : 32;
-  var scrollSpeed = typeof opts.scrollSpeed === 'number' ? opts.scrollSpeed : 10;
+  var threshold = typeof opts.threshold === 'number' ? opts.threshold : DEFAULT_THRESHOLD_PX;
+  var touchDelay = typeof opts.touchDelay === 'number' ? opts.touchDelay : DEFAULT_TOUCH_DELAY_MS;
+  var scrollEdge = typeof opts.scrollEdge === 'number' ? opts.scrollEdge : DEFAULT_SCROLL_EDGE_PX;
+  var scrollSpeed = typeof opts.scrollSpeed === 'number' ? opts.scrollSpeed : DEFAULT_SCROLL_SPEED_PX;
   var scrollContainer = opts.scrollContainer || root;
   var canDropOnItem = opts.canDropOnItem || function(src, dst) {
     return dst !== src && (!src.contains || !src.contains(dst));

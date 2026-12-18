@@ -7,6 +7,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/serr"
+	"github.com/XingfenD/tag_file/internal/service/validate"
 	"gorm.io/gorm"
 )
 
@@ -18,7 +19,6 @@ func (s *Service) ListGroups(filePath string) ([]model.TagGroup, error) {
 	return s.tagGroupRepo.FindGroups(file.FileID)
 }
 
-// GroupWithCount groups a TagGroup with its tag count (single-query aggregation).
 type GroupWithCount struct {
 	Group    model.TagGroup
 	TagCount int64
@@ -42,6 +42,10 @@ func (s *Service) ListGroupsWithCounts(filePath string) ([]GroupWithCount, error
 
 func (s *Service) CreateGroup(filePath string, groupName string) (*model.TagGroup, error) {
 	file, err := s.mustFile(filePath)
+	if err != nil {
+		return nil, err
+	}
+	groupName, err = validate.Name(groupName, "标签组名称", true)
 	if err != nil {
 		return nil, err
 	}
@@ -82,8 +86,6 @@ func (s *Service) DeleteGroup(filePath string, groupID uint) error {
 	return s.deleteGroup(group)
 }
 
-// deleteGroup removes an already resolved, owned group; the default group is
-// the one no call may delete.
 func (s *Service) deleteGroup(group *model.TagGroup) error {
 	if group.IsDefault {
 		return serr.Conflictf("不能删除默认标签组")
@@ -105,8 +107,7 @@ func (s *Service) TagFileToGroup(filePath string, tagID uint, tagValue string, g
 	})
 }
 
-// resolveGroupTarget loads the file, its group, and the tag once. A group that
-// belongs to another file is a conflict rather than a missing row.
+// A group owned by another file is a conflict, not a missing row.
 func (s *Service) resolveGroupTarget(filePath string, groupID uint, tagID uint) (*model.File, *model.TagGroup, *model.Tag, error) {
 	file, err := s.mustFile(filePath)
 	if err != nil {
@@ -138,6 +139,10 @@ func (s *Service) tagFileToGroup(filePath string, tagID uint, tagValue string, g
 }
 
 func (s *Service) tagResolved(file *model.File, group *model.TagGroup, tag *model.Tag, tagValue string) error {
+	tagValue, err := validate.Value(tagValue, "标签值", false)
+	if err != nil {
+		return err
+	}
 	has, err := s.tagGroupRepo.HasTagValue(group.GroupID, tag.TagID, tagValue)
 	if err != nil {
 		log.Printf("[file] TagFileToGroup: check tag: %v", err)
@@ -201,6 +206,10 @@ func (s *Service) RenameGroup(filePath string, groupID uint, newName string) err
 	if err != nil {
 		return err
 	}
+	newName, err = validate.Name(newName, "标签组名称", true)
+	if err != nil {
+		return err
+	}
 
 	existing, err := s.tagGroupRepo.FindGroupByName(file.FileID, newName)
 	if err != nil {
@@ -213,8 +222,6 @@ func (s *Service) RenameGroup(filePath string, groupID uint, newName string) err
 	return s.tagGroupRepo.UpdateGroup(group).SetName(newName).Exec()
 }
 
-// findNamedGroup resolves both the file and its named group, so callers do not
-// look the file up a second time through the ID-based path.
 func (s *Service) findNamedGroup(filePath string, groupName string) (*model.File, *model.TagGroup, error) {
 	file, err := s.mustFile(filePath)
 	if err != nil {
@@ -242,13 +249,10 @@ func (s *Service) TagFileByGroupName(filePath string, groupName string, tagID ui
 	return s.withNamedGroupTag(filePath, groupName, tagID, tagValue, (*Service).tagResolved)
 }
 
-// UntagFileByGroupName removes a tag from a named group of an indexed file.
 func (s *Service) UntagFileByGroupName(filePath string, groupName string, tagID uint, tagValue string) error {
 	return s.withNamedGroupTag(filePath, groupName, tagID, tagValue, (*Service).untagResolved)
 }
 
-// withNamedGroupTag resolves file+named group+tag once inside the
-// transaction; apply runs against the transaction-bound service.
 func (s *Service) withNamedGroupTag(filePath, groupName string, tagID uint, tagValue string, apply func(*Service, *model.File, *model.TagGroup, *model.Tag, string) error) error {
 	return s.fileRepo.Transaction(func(tx *gorm.DB) error {
 		svc := s.WithTx(tx)

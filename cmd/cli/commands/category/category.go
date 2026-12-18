@@ -3,6 +3,7 @@ package category
 import (
 	"fmt"
 
+	"github.com/XingfenD/tag_file/cmd/cli/commands/util"
 	"github.com/XingfenD/tag_file/internal/app"
 	"github.com/spf13/cobra"
 )
@@ -33,15 +34,23 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	categoryRemoveCmd := &cobra.Command{
-		Use:   "remove <名称>",
+		Use:   "remove [名称]",
 		Short: "删除分类项",
-		Long:  `删除指定名称的分类项，需要先删除该分类项下的所有标签。`,
-		Args:  cobra.ExactArgs(1),
+		Long:  `删除指定分类项，需要先删除该分类项下的所有标签。按名称定位，按 ID 删除用 --id。`,
+		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := a.Category.RemoveCategory(args[0]); err != nil {
+			name := ""
+			if len(args) == 1 {
+				name = args[0]
+			}
+			categoryID, err := util.CategoryID(a, cmd, "id", name)
+			if err != nil {
 				return err
 			}
-			fmt.Printf("分类项 '%s' 已删除\n", args[0])
+			if err := a.Category.RemoveCategoryByID(categoryID); err != nil {
+				return err
+			}
+			fmt.Printf("分类项 (ID: %d) 已删除\n", categoryID)
 			return nil
 		},
 	}
@@ -73,6 +82,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		},
 	}
 
+	categoryRemoveCmd.Flags().Uint("id", 0, "按 ID 删除（分类名是纯数字时使用）")
 	categoryListCmd.Flags().Int("limit", 0, "分页条数")
 	categoryListCmd.Flags().Int("offset", 0, "分页偏移")
 	categoryCmd.AddCommand(categoryAddCmd)

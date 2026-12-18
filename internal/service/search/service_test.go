@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	"github.com/XingfenD/tag_file/internal/service/search"
@@ -313,6 +314,47 @@ func TestSearchByQuery_InvalidStructureIsInvalidError(t *testing.T) {
 	}
 }
 
+func TestSearchByQuery_EnforcesQueryLimits(t *testing.T) {
+	svc := setupSearchDB(t)
+	leaf := search.SearchCondition{Type: "filename", Op: "contains", Value: "a"}
+	many := func(n int) []search.SearchCondition {
+		out := make([]search.SearchCondition, n)
+		for i := range out {
+			out[i] = leaf
+		}
+		return out
+	}
+	group := func(logic string, conditions ...search.SearchCondition) search.SearchCondition {
+		return search.SearchCondition{Logic: logic, Conditions: conditions}
+	}
+	orGroup := func(n int) search.SearchCondition { return group("or", many(n)...) }
+	deep := leaf
+	for i := 0; i < constant.SearchMaxDepth+1; i++ {
+		deep = group("and", deep)
+	}
+	for _, q := range []search.SearchQuery{
+		{Logic: "and", Conditions: []search.SearchCondition{
+			orGroup(2), orGroup(2), orGroup(2), orGroup(2), orGroup(2), orGroup(2), orGroup(2),
+		}},
+		{Logic: "or", Conditions: many(constant.SearchMaxTerms + 1)},
+	} {
+		if _, _, err := svc.SearchByQueryPaged(q, 0, 10); err != nil {
+			t.Fatalf("shallow query rejected: %v", err)
+		}
+	}
+	deepRows := append([]search.SearchCondition{orGroup(2), orGroup(2)}, many(constant.SearchMaxRows/4)...)
+	for _, q := range []search.SearchQuery{
+		{Logic: "and", Conditions: []search.SearchCondition{deep}},
+		{Logic: "and", Conditions: []search.SearchCondition{group("and", group("or", many(constant.SearchMaxTerms+1)...))}},
+		{Logic: "and", Conditions: many(constant.SearchMaxRows + 1)},
+		{Logic: "and", Conditions: []search.SearchCondition{group("and", deepRows...)}},
+	} {
+		if _, _, err := svc.SearchByQueryPaged(q, 0, 10); !errors.Is(err, serr.Invalid) {
+			t.Fatalf("query = %v, want serr.Invalid", err)
+		}
+	}
+}
+
 // 数据库故障不是客户端错误：把仓储/服务层的查询失败统一裹成 serr.Invalid 会让
 // 真实故障在 WebUI 上变成 400。
 func TestSearchByQuery_InfraFailureIsNotInvalid(t *testing.T) {
@@ -354,9 +396,9 @@ func TestSearchByQuery_FillsValMap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddCategory: %v", err)
 	}
-	tag, err := a.Tag.AddTagByCategoryID(cat.CategoryID, "猫", "", "")
+	tag, err := a.Tag.AddTag(cat.CategoryID, "猫", "", 0)
 	if err != nil {
-		t.Fatalf("AddTagByCategoryID: %v", err)
+		t.Fatalf("AddTag: %v", err)
 	}
 	if err := a.File.TagFile(file.FilePath, tag.TagID, "橘色"); err != nil {
 		t.Fatalf("TagFile: %v", err)
@@ -393,9 +435,9 @@ func TestSearchByQuery_KeepsValuesInDefaultGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddCategory: %v", err)
 	}
-	tag, err := a.Tag.AddTagByCategoryID(cat.CategoryID, "猫", "", "")
+	tag, err := a.Tag.AddTag(cat.CategoryID, "猫", "", 0)
 	if err != nil {
-		t.Fatalf("AddTagByCategoryID: %v", err)
+		t.Fatalf("AddTag: %v", err)
 	}
 	// The default group must exist: with no default group the batch lookup
 	// short-circuits before its SQL, and the test would not exercise the guard.

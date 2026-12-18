@@ -14,6 +14,11 @@ var MODAL_FOCUS_STACK = [];
 var MODAL_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]),' +
   ' textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+var TOAST_MAX_ITEMS = 5;
+var TOAST_ENTER_MS = 220;
+var TOAST_LEAVE_MS = 220;
+var TOAST_DURATIONS = { success: 3000, info: 3000, error: 5000 };
+
 /* getClientRects 为空即不可达：x-show 关掉的页脚按钮、未激活的模态都算。 */
 function modalFocusables(root) {
   var out = [];
@@ -77,10 +82,10 @@ document.addEventListener('alpine:init', function() {
   Alpine.store('toast', {
     items: [],
     nextId: 1,
-    maxItems: 5,
-    enterMs: 220,
-    leaveMs: 220,
-    durations: { success: 3000, info: 3000, error: 5000 },
+    maxItems: TOAST_MAX_ITEMS,
+    enterMs: TOAST_ENTER_MS,
+    leaveMs: TOAST_LEAVE_MS,
+    durations: TOAST_DURATIONS,
     show: function(msg, type) {
       type = type || 'info';
       var duration = this.durations[type] || this.durations.info;
@@ -211,7 +216,11 @@ document.addEventListener('alpine:init', function() {
     },
     values: function() {
       var out = {};
-      this.fields.forEach(function(f) { out[f.name] = f.value; });
+      this.fields.forEach(function(f) {
+        out[f.name] = f.value;
+        /* 联想字段的选中 id 单独成键：输入框里的名称只是文本，提交方按 id 落库。 */
+        if (f.autocomplete && f.autocomplete.idField) out[f.autocomplete.idField] = f.pickedId;
+      });
       return out;
     },
     save: async function() {

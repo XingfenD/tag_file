@@ -3,8 +3,11 @@ import test from 'node:test';
 import { fire, mountPage } from './helpers.mjs';
 
 const node = (id, cid, children, name, path) => {
-  const n = { tag: { id, name: name || ('t' + id), cid, path: path || ('t' + id) } };
-  if (children) n.children = children;
+  const n = { tag: { id, name: name || ('t' + id), cid, path: path || ('t' + id), parent_id: 0 } };
+  if (children) {
+    n.children = children;
+    children.forEach((child) => { child.tag.parent_id = id; });
+  }
   return n;
 };
 
@@ -26,7 +29,7 @@ function buildTagPageTemplate(doc) {
 }
 
 /* tree/categories/values 可以传函数：请求时再取值，用例中途改数据后 refresh() 即生效。 */
-function mountTagPage({ tree = [], categories = [{ id: 1, name: 'A' }], values = {}, stubs = {} } = {}) {
+function mountTagPage({ tree = [], categories = [{ id: 1, name: 'A' }], values = {}, stubs = {}, core = ['utils.js', 'paged.js'] } = {}) {
   const requests = [];
   const { API: apiOverrides, ...globals } = stubs;
   const read = (v) => (typeof v === 'function' ? v() : v);
@@ -50,7 +53,7 @@ function mountTagPage({ tree = [], categories = [{ id: 1, name: 'A' }], values =
     ...apiOverrides,
   };
   return mountPage('pages/tag/main.js', {
-    core: ['utils.js', 'paged.js'],
+    core,
     xData: 'tagPage()',
     build: buildTagPageTemplate,
     stubs: { API, createTargetDrag: () => ({ destroy() {} }), ...globals },
@@ -120,7 +123,7 @@ test('saving a description inline updates that tag and refreshes', async () => {
   await settle();
 
   assert.equal(puts[0].url, '/api/tags/7');
-  assert.deepEqual(JSON.parse(JSON.stringify(puts[0].body)), { tag_name: 't7', description: '新描述' });
+  assert.deepEqual(JSON.parse(JSON.stringify(puts[0].body)), { description: '新描述' });
   assert.ok(treeGets(requests) > getsBefore, 'the tag list is reloaded after saving');
 });
 
@@ -172,12 +175,71 @@ test('loadTagIndex asks the flat all-tags endpoint', async () => {
   assert.deepEqual(data.tagIndex.map((t) => t.id), [1]);
 });
 
-/* parentOf 是纯函数：更新接口只认父标签自身的名字，弹窗预填与提交都靠它换算。 */
-test('the edit modal sends the parent tag name, not its full path', async () => {
-  const { data } = await mountTagPage({ tree: [node(1, 1)] });
-  assert.equal(data.parentOf({ path: 'A / B / C', name: 'C' }), 'B');
-  assert.equal(data.parentOf({ path: 'A / C', name: 'C' }), 'A');
-  assert.equal(data.parentOf({ path: 'C', name: 'C' }), '');
+test('flat tag rows show a dash for roots and the parent name for children', async () => {
+  const flat = [
+    { id: 1, name: 'parent', cid: 1, category: 'A', path: 'parent', parent_id: 0 },
+    { id: 2, name: 'child', cid: 1, category: 'A', path: 'parent / child', parent_id: 1 },
+  ];
+  const API = {
+    get: async (url) => {
+      if (url === '/api/categories') return { ok: true, items: [{ id: 1, name: 'A' }] };
+      if (url.startsWith('/api/tags/values/batch')) return { ok: true, values: {} };
+      if (url.includes('view=flat&')) return { ok: true, view: 'flat', items: flat, pagination: { total_pages: 1 } };
+      return { ok: true, view: 'tree', tree: [] };
+    },
+    loadAllTagsSafe: async () => flat.map((t) => ({ id: t.id, name: t.name, cid: t.cid, cat: t.category, path: t.path })),
+  };
+  const { root, data, settle } = await mountPage('pages/tag/main.js', {
+    core: ['utils.js', 'paged.js', 'components.js', 'stores.js'],
+    fixture: 'tag', xData: 'tagPage()',
+    stubs: { API, createTargetDrag: () => ({ destroy() {} }) },
+  });
+  await settle(5);
+  data.switchView('flat');
+  await settle(8);
+
+  assert.deepEqual(Array.from(root.querySelectorAll('td[data-label="父标签"]')).map((el) => el.textContent), ['—', 'parent']);
+});
+
+/* 编辑弹窗的父级必须来自真实节点：只改描述不能把子标签提升为根，拖拽后要按新父级回填。 */
+test('editing a child keeps its parent, and a drag moves the parent it edits against', async () => {
+  const puts = [];
+  let drag;
+  const { root, sandbox, settle } = await mountTagPage({
+    core: ['utils.js', 'paged.js', 'stores.js'],
+    tree: [
+      node(1, 1, [node(2, 1, null, 'child', 'parent / child')], 'parent', 'parent'),
+      node(3, 1, null, 'other', 'other'),
+    ],
+    stubs: {
+      createTargetDrag: (_wrap, opts) => { drag = opts; return { destroy() {} }; },
+      API: { put: async (url, body) => { puts.push({ url, body }); return { ok: true }; } },
+    },
+  });
+  await settle(5);
+
+  const modal = sandbox.Alpine.store('modal');
+  const openEdit = async () => {
+    fire(root.querySelector('li[data-tag-id="2"] a[data-action="edit"]'), 'click');
+    await settle();
+    return modal.fields.find((f) => f.name === 'parent_tag_name');
+  };
+
+  let parentField = await openEdit();
+  assert.equal(parentField.value, 'parent');
+  assert.equal(parentField.pickedId, 1);
+
+  modal.fields.find((f) => f.name === 'description').value = 'new';
+  await modal.save();
+  await settle(5);
+  assert.deepEqual(JSON.parse(JSON.stringify(puts[0].body)), { description: 'new' });
+
+  drag.onEnd(root.querySelector('li[data-tag-id="2"]'), { type: 'item', el: root.querySelector('li[data-tag-id="3"]') });
+  await settle(5);
+
+  parentField = await openEdit();
+  assert.equal(parentField.value, 'other');
+  assert.equal(parentField.pickedId, 3);
 });
 
 /* ── 分类侧栏：行内改名 / 新建 / 删除 ── */
@@ -314,7 +376,7 @@ test('dropping on the existing parent or root sends no update', async () => {
   drag.onEnd(child, { type: 'zone', el: zone });
   await settle();
   assert.equal(puts.length, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(puts[0].body)), { tag_name: 't2', parent_tag_name: '' });
+  assert.deepEqual(JSON.parse(JSON.stringify(puts[0].body)), { parent_tag_id: 0 });
   assert.equal(rootUl.children[1], child);
 });
 
@@ -418,7 +480,7 @@ test('refresh during drag preserves the source across moves and row updates', as
   await settle();
   assert.deepEqual(
     puts.map((p) => [p.url, JSON.parse(JSON.stringify(p.body))]),
-    [['/api/tags/3', { tag_name: 'new', parent_tag_name: 't2' }]],
+    [['/api/tags/3', { parent_tag_id: 2 }]],
   );
 });
 
@@ -525,7 +587,7 @@ test('a move whose local target cannot be located falls back to a silent refresh
   });
   const getsBefore = treeGets(requests);
 
-  await data.doDragMove(1, 'A', 'Missing', 99);
+  await data.doDragMove(1, 'Missing', 99);
   await settle();
 
   assert.equal(puts[0].url, '/api/tags/1');
@@ -592,7 +654,7 @@ test('initDrag mounts one delegated controller, cleans up on re-init and destroy
   await settle();
   assert.deepEqual(
     puts.map((p) => [p.url, JSON.parse(JSON.stringify(p.body))]),
-    [['/api/tags/3', { tag_name: 'C', parent_tag_name: 'B' }]],
+    [['/api/tags/3', { parent_tag_id: 2 }]],
   );
 
   data.initDrag();

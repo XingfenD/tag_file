@@ -61,9 +61,7 @@ func (s *Service) Set(key string, value string) error {
 	return s.configRepo.Set(key, value)
 }
 
-// SetGroup 整组保存：分组内每个输入框都必须出现且合法，values 不允许混入组外键，
-// 任一问题返回 ValidationErrors 且一个键都不写入。secret 键从不回传值，缺失或
-// 显式空串视为保持不变，跳过校验并在写库前删除该键。
+// SetGroup 整组原子保存：普通字段必须完整提交，密钥缺失或为空时保留已存值。
 func (s *Service) SetGroup(group string, values map[string]string) error {
 	block := s.reg.BlockOf(group)
 	if block == nil {
@@ -83,7 +81,6 @@ func (s *Service) SetGroup(group string, values map[string]string) error {
 		known[f.Key] = struct{}{}
 		value, ok := vals[f.Key]
 		if f.IsSecret() && (!ok || value == "") {
-			// 空密钥绝不进 SetMany：显式提交的空串只是客户端占位，不是「清空」指令。
 			delete(vals, f.Key)
 			continue
 		}

@@ -50,14 +50,14 @@ func (rt *Router) HandleUpdateCategory(c *gin.Context) {
 	}
 	name := c.PostForm("name")
 	desc := optionalFormPtr(c, "description")
-	if _, err := rt.CategorySvc.UpdateCategory(id, name, desc); err != nil {
+	cat, err := rt.CategorySvc.UpdateCategory(id, name, desc)
+	if err != nil {
 		respondServiceErr(c, err)
 		return
 	}
-	respondOK(c, "分类 «"+name+"» 已更新")
+	respondOK(c, "分类 «"+cat.CategoryName+"» 已更新")
 }
 
-// HandleRemoveCategory looks up the name by id and deletes by name (removal API is name-keyed).
 func (rt *Router) HandleRemoveCategory(c *gin.Context) {
 	id, ok := parseUintParam(c, "id", "无效的ID")
 	if !ok {
@@ -69,7 +69,7 @@ func (rt *Router) HandleRemoveCategory(c *gin.Context) {
 		respondServiceErr(c, err)
 		return
 	}
-	if err := rt.CategorySvc.RemoveCategory(cat.CategoryName); err != nil {
+	if err := rt.CategorySvc.RemoveCategoryByID(id); err != nil {
 		respondServiceErr(c, err)
 		return
 	}

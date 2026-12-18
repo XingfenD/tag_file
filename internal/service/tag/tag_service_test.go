@@ -6,70 +6,85 @@ import (
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
-	svctag "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/service/serr"
+	svctag "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/testdb"
 )
 
+func mustCategory(t *testing.T, a *app.App, name string) *model.TagCategory {
+	t.Helper()
+	category, err := a.Category.AddCategory(name, "")
+	if err != nil {
+		t.Fatalf("add category %s: %v", name, err)
+	}
+	return category
+}
+
 func TestTagService_AddTag_RejectsDuplicate(t *testing.T) {
 	a := app.New(testdb.New(t))
+	category := mustCategory(t, a, "动物")
 
-	a.Category.AddCategory("动物", "")
-
-	_, err := a.Tag.AddTag("动物", "猫", "", "")
+	_, err := a.Tag.AddTag(category.CategoryID, "猫", "", 0)
 	if err != nil {
 		t.Fatalf("first add: %v", err)
 	}
-	// same level duplicate rejected
-	_, err = a.Tag.AddTag("动物", "猫", "", "")
+	_, err = a.Tag.AddTag(category.CategoryID, "猫", "", 0)
 	if err == nil {
 		t.Fatal("expected duplicate error at same level")
 	}
 }
 
-func TestTagService_AddTag_MissingCategory(t *testing.T) {
+func TestTagService_AddTag_ParentMustExistInSameCategory(t *testing.T) {
 	a := app.New(testdb.New(t))
+	animals := mustCategory(t, a, "动物")
+	colors := mustCategory(t, a, "颜色")
 
-	_, err := a.Tag.AddTag("不存在", "标签", "", "")
-	if err == nil {
-		t.Fatal("expected error for missing category")
+	foreign, err := a.Tag.AddTag(colors.CategoryID, "暖色", "", 0)
+	if err != nil {
+		t.Fatalf("add foreign tag: %v", err)
+	}
+
+	if _, err := a.Tag.AddTag(animals.CategoryID, "猫", "", 424242); !errors.Is(err, serr.NotFound) {
+		t.Fatalf("missing parent = %v, want serr.NotFound", err)
+	}
+	if _, err := a.Tag.AddTag(animals.CategoryID, "猫", "", foreign.TagID); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("cross-category parent = %v, want serr.Invalid", err)
 	}
 }
 
-func TestTagService_RemoveTag(t *testing.T) {
+func TestTagService_RemoveTagByID(t *testing.T) {
 	a := app.New(testdb.New(t))
+	category := mustCategory(t, a, "类型")
 
-	a.Category.AddCategory("类型", "")
-	a.Tag.AddTag("类型", "tmp", "", "")
-
-	_, err := a.Tag.RemoveTag("tmp")
+	tag, err := a.Tag.AddTag(category.CategoryID, "tmp", "", 0)
 	if err != nil {
-		t.Fatalf("remove: %v", err)
+		t.Fatalf("add tag: %v", err)
 	}
 
-	_, err = a.Tag.RemoveTag("tmp")
-	if err == nil {
-		t.Fatal("expected error removing non-existing tag")
+	if err := a.Tag.RemoveTagByID(tag.TagID); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if err := a.Tag.RemoveTagByID(tag.TagID); !errors.Is(err, serr.NotFound) {
+		t.Fatalf("second remove = %v, want serr.NotFound", err)
 	}
 }
 
 func TestTagService_ListTags_LoadsCategory(t *testing.T) {
 	a := app.New(testdb.New(t))
+	category := mustCategory(t, a, "动物")
 
-	if _, err := a.Category.AddCategory("动物", ""); err != nil {
-		t.Fatalf("add category: %v", err)
-	}
-	if _, err := a.Tag.AddTag("动物", "猫", "", ""); err != nil {
+	if _, err := a.Tag.AddTag(category.CategoryID, "猫", "", 0); err != nil {
 		t.Fatalf("add tag: %v", err)
 	}
 
-	tags, _, err := a.Tag.ListTags("", 0, 0)
+	tags, _, err := a.Tag.ListTagsByCategoryID(0, 0, 0)
 	if err != nil {
-		t.Fatalf("ListTags: %v", err)
+		t.Fatalf("ListTagsByCategoryID: %v", err)
 	}
 	if len(tags) != 1 {
-		t.Fatalf("ListTags returned %d tags, want 1", len(tags))
+		t.Fatalf("ListTagsByCategoryID returned %d tags, want 1", len(tags))
 	}
 	if tags[0].Category.CategoryName != "动物" {
 		t.Errorf("Category.CategoryName = %q, want 动物", tags[0].Category.CategoryName)
@@ -90,8 +105,8 @@ func TestUpdateTag_UnknownIsNotFound(t *testing.T) {
 // 描述应当可以被清空；nil 表示本次不改描述，旧值必须原样保留。
 func TestUpdateTag_ClearsDescription(t *testing.T) {
 	a := app.New(testdb.New(t))
-	a.Category.AddCategory("类型", "")
-	tag, err := a.Tag.AddTag("类型", "猫", "旧描述", "")
+	category := mustCategory(t, a, "类型")
+	tag, err := a.Tag.AddTag(category.CategoryID, "猫", "旧描述", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,32 +128,33 @@ func TestUpdateTag_ClearsDescription(t *testing.T) {
 	}
 }
 
-// 嵌套标签名只保证同父唯一, 不同父级下可以同名; ListTagValues 不许静默任选一个,
-// 要按 serr.Invalid 报错并列出全部匹配, 让调用方用 ID 消歧。
-func TestListTagValues_AmbiguousNameIsInvalid(t *testing.T) {
+// Nested tag names are unique per parent; resolving one within a category refuses ambiguity.
+func TestFindTagInCategory_AmbiguousNameIsInvalid(t *testing.T) {
 	a := app.New(testdb.New(t))
-	a.Category.AddCategory("动物", "")
-	if _, err := a.Tag.AddTag("动物", "大猫", "", ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := a.Tag.AddTag("动物", "小猫", "", ""); err != nil {
-		t.Fatal(err)
-	}
-	first, err := a.Tag.AddTag("动物", "毛", "", "大猫")
+	category := mustCategory(t, a, "动物")
+
+	big, err := a.Tag.AddTag(category.CategoryID, "大猫", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := a.Tag.AddTag("动物", "毛", "", "小猫")
+	small, err := a.Tag.AddTag(category.CategoryID, "小猫", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := a.Tag.AddTag(category.CategoryID, "毛", "", big.TagID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := a.Tag.AddTag(category.CategoryID, "毛", "", small.TagID)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = a.Tag.ListTagValues("毛")
+	_, err = a.Tag.FindTagInCategory(category.CategoryID, "毛")
 	var amb *svctag.AmbiguousTagError
 	if !errors.As(err, &amb) {
-		t.Fatalf("ListTagValues(毛) = %v, want AmbiguousTagError", err)
+		t.Fatalf("FindTagInCategory(毛) = %v, want AmbiguousTagError", err)
 	}
-	// 每个候选都要带可复制的 ID, 用户才能改用标签ID消歧。
 	byID := map[uint]bool{}
 	for _, c := range amb.Candidates {
 		byID[c.ID] = true
@@ -152,13 +168,13 @@ func TestListTagValues_AmbiguousNameIsInvalid(t *testing.T) {
 
 func TestUpdateTag_SelfParentIsInvalid(t *testing.T) {
 	a := app.New(testdb.New(t))
-	a.Category.AddCategory("类型", "")
-	tag, err := a.Tag.AddTag("类型", "猫", "", "")
+	category := mustCategory(t, a, "类型")
+	tag, err := a.Tag.AddTag(category.CategoryID, "猫", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = a.Tag.UpdateTag(tag.TagID, "", nil, strPtr("猫"))
+	_, err = a.Tag.UpdateTag(tag.TagID, "", nil, &tag.TagID)
 	if !errors.Is(err, serr.Invalid) {
 		t.Fatalf("把自己设为父标签 = %v, want serr.Invalid", err)
 	}
@@ -167,37 +183,37 @@ func TestUpdateTag_SelfParentIsInvalid(t *testing.T) {
 func TestTagPathsByIDs(t *testing.T) {
 	db := testdb.New(t)
 	a := app.New(db)
-	a.Category.AddCategory("动物", "")
+	category := mustCategory(t, a, "动物")
 
-	cat, err := a.Tag.AddTag("动物", "猫科", "", "")
+	cat, err := a.Tag.AddTag(category.CategoryID, "猫科", "", 0)
 	if err != nil {
 		t.Fatalf("add root: %v", err)
 	}
-	kitty, err := a.Tag.AddTag("动物", "猫", "", "猫科")
+	kitty, err := a.Tag.AddTag(category.CategoryID, "猫", "", cat.TagID)
 	if err != nil {
 		t.Fatalf("add child: %v", err)
 	}
-	lonely, err := a.Tag.AddTag("动物", "孤儿", "", "")
+	lonely, err := a.Tag.AddTag(category.CategoryID, "孤儿", "", 0)
 	if err != nil {
 		t.Fatalf("add orphan: %v", err)
 	}
-	// 悬空父指针：AddTag 要求父存在，只能经仓储直落。
+	// Seed a dangling parent directly: AddTag requires it to exist.
 	dangling := lonely.TagID + 1000
 	if err := db.Model(&model.Tag{}).Where("tag_id = ?", lonely.TagID).
 		Update("parent_id", dangling).Error; err != nil {
 		t.Fatalf("orphan parent: %v", err)
 	}
 
-	// 25 层深链，最深处必须撞上「...」截断前缀。
 	deepNames := make([]string, 0, 25)
-	prev := ""
+	prev := uint(0)
 	for i := 0; i < 25; i++ {
 		name := "d" + strings.Repeat("x", i+1)
-		if _, err := a.Tag.AddTag("动物", name, "", prev); err != nil {
+		created, err := a.Tag.AddTag(category.CategoryID, name, "", prev)
+		if err != nil {
 			t.Fatalf("deep add %d: %v", i, err)
 		}
 		deepNames = append(deepNames, name)
-		prev = name
+		prev = created.TagID
 	}
 	var deepest model.Tag
 	if err := db.Where("tag_name = ?", deepNames[24]).First(&deepest).Error; err != nil {
@@ -229,41 +245,41 @@ func TestTagPathsByIDs(t *testing.T) {
 	}
 }
 
-func TestResolveTagID(t *testing.T) {
+func TestResolveTagIDByName(t *testing.T) {
 	a := app.New(testdb.New(t))
-	a.Category.AddCategory("动物", "")
-	a.Category.AddCategory("颜色", "")
+	animals := mustCategory(t, a, "动物")
+	colors := mustCategory(t, a, "颜色")
 
-	cat, err := a.Tag.AddTag("动物", "猫科", "", "")
+	cat, err := a.Tag.AddTag(animals.CategoryID, "猫科", "", 0)
 	if err != nil {
 		t.Fatalf("add root: %v", err)
 	}
 
-	// 数字直通，不查库。
-	if id, err := a.Tag.ResolveTagID("77"); err != nil || id != 77 {
-		t.Errorf("numeric = (%d, %v), want (77, nil)", id, err)
+	// A numeric-looking name resolves as a name, not as an ID.
+	numeric, err := a.Tag.AddTag(animals.CategoryID, "77", "", 0)
+	if err != nil {
+		t.Fatalf("add numeric-named tag: %v", err)
 	}
-	// 唯一名命中。
-	if id, err := a.Tag.ResolveTagID("猫科"); err != nil || id != cat.TagID {
+	if id, err := a.Tag.ResolveTagIDByName("77"); err != nil || id != numeric.TagID {
+		t.Errorf("numeric name = (%d, %v), want (%d, nil)", id, err, numeric.TagID)
+	}
+	if id, err := a.Tag.ResolveTagIDByName("猫科"); err != nil || id != cat.TagID {
 		t.Errorf("unique name = (%d, %v), want (%d, nil)", id, err, cat.TagID)
 	}
-	// 未知名报 serr.NotFound。
-	if _, err := a.Tag.ResolveTagID("不存在"); !errors.Is(err, serr.NotFound) {
+	if _, err := a.Tag.ResolveTagIDByName("不存在"); !errors.Is(err, serr.NotFound) {
 		t.Errorf("unknown = %v, want serr.NotFound", err)
 	}
 
-	// 两个分类下各有一个同名嵌套标签 → 歧义枚举。
-	nested, err := a.Tag.AddTag("动物", "暖色", "", "猫科")
+	nested, err := a.Tag.AddTag(animals.CategoryID, "暖色", "", cat.TagID)
 	if err != nil {
 		t.Fatalf("add nested 1: %v", err)
 	}
-	root, err := a.Tag.AddTag("颜色", "暖色", "", "")
+	root, err := a.Tag.AddTag(colors.CategoryID, "暖色", "", 0)
 	if err != nil {
 		t.Fatalf("add root-ish 暖色(颜色): %v", err)
 	}
 
-	// 「暖色」在动物(嵌套)与颜色(根)各一 → 结构化歧义错误，候选带可复制的 ID。
-	_, err = a.Tag.ResolveTagID("暖色")
+	_, err = a.Tag.ResolveTagIDByName("暖色")
 	if !errors.Is(err, serr.Invalid) {
 		t.Fatalf("ambiguous name = %v, want serr.Invalid", err)
 	}
@@ -293,5 +309,42 @@ func TestResolveTagID(t *testing.T) {
 		if !byID[id] {
 			t.Errorf("候选缺少 ID %d: %+v", id, amb.Candidates)
 		}
+	}
+}
+
+func TestTagService_ValidatesNamesAndValues(t *testing.T) {
+	a := app.New(testdb.New(t))
+	category := mustCategory(t, a, "动物")
+	for _, name := range []string{"", "   ", strings.Repeat("猫", constant.NameMaxRunes+1)} {
+		if _, err := a.Tag.AddTag(category.CategoryID, name, "", 0); !errors.Is(err, serr.Invalid) {
+			t.Errorf("AddTag(%q) = %v, want serr.Invalid", name, err)
+		}
+	}
+
+	maxName := strings.Repeat("猫", constant.NameMaxRunes)
+	tag, err := a.Tag.AddTag(category.CategoryID, "  "+maxName+"  ", "", 0)
+	if err != nil || tag.TagName != maxName {
+		t.Fatalf("AddTag(max name) = (%+v, %v), want trimmed %d-rune name", tag, err, constant.NameMaxRunes)
+	}
+	if _, err := a.Tag.UpdateTag(tag.TagID, "   ", nil, nil); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("UpdateTag(blank) = %v, want serr.Invalid", err)
+	}
+	if _, err := a.Tag.UpdateTag(tag.TagID, maxName+"猫", nil, nil); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("UpdateTag(overlong) = %v, want serr.Invalid", err)
+	}
+	if got, err := a.Tag.FindByID(tag.TagID); err != nil || got.TagName != maxName {
+		t.Fatalf("rejected updates changed tag to %q (%v)", got.TagName, err)
+	}
+
+	maxValue := strings.Repeat("值", constant.ValueMaxRunes)
+	if _, err := a.Tag.AddTagValueByID(tag.TagID, "   "); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("AddTagValue(blank) = %v, want serr.Invalid", err)
+	}
+	val, err := a.Tag.AddTagValueByID(tag.TagID, " "+maxValue+" ")
+	if err != nil || val.Value != maxValue {
+		t.Fatalf("AddTagValue(max) = (%+v, %v), want trimmed max value", val, err)
+	}
+	if _, err := a.Tag.AddTagValueByID(tag.TagID, maxValue+"值"); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("AddTagValue(overlong) = %v, want serr.Invalid", err)
 	}
 }

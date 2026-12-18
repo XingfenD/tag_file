@@ -99,6 +99,7 @@ test('tagSearch Enter with no highlight picks the first item', async () => {
   assert.equal(ev.defaultPrevented, true);
   assert.equal(input.value, 'tag0');
   assert.equal(data.addParent, 'tag0');
+  assert.equal(data.addParentId, 1);
   assert.equal(input.classList.contains('tag-selected'), true);
   assert.equal(dropdown.classList.contains('active'), false);
 });

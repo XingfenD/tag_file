@@ -14,6 +14,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/model"
 	aiSvc "github.com/XingfenD/tag_file/internal/service/ai"
+	"github.com/XingfenD/tag_file/internal/service/serr"
 	"gorm.io/gorm"
 )
 
@@ -474,6 +475,58 @@ func TestListAISuggestionsFiltersByMatch(t *testing.T) {
 	code, out := doRequest(t, r, "GET", "/api/ai/suggestions?match=bogus", "")
 	if code != 400 || out["ok"] != false {
 		t.Fatalf("invalid match: got %d %v, want 400 ok=false", code, out)
+	}
+}
+
+// One success plus one internal failure: the HTTP envelope keeps the success
+// count and failure id/code, and never leaks the raw internal error text.
+func TestApproveAISuggestionsSanitizesInternalFailure(t *testing.T) {
+	r, db := newTestEngine(t)
+	mustCreate(t, db, &model.TagCategory{CategoryName: "类型"})
+	okFile := seedSuggestionFile(t, db, "dir/ok.jpg")
+	badFile := seedSuggestionFile(t, db, "dir/bad.jpg")
+	first := seedSuggestion(t, db, okFile.FileID, 1, aiSvc.ReviewPending, "好")
+	second := seedSuggestion(t, db, badFile.FileID, 1, aiSvc.ReviewPending, "坏")
+
+	const internal = "injected internal failure"
+	if err := db.Callback().Update().Before("gorm:update").Register("test:fail_second_suggestion", func(tx *gorm.DB) {
+		if tx.Statement.Table != "ai_suggestions" {
+			return
+		}
+		if m, ok := tx.Statement.Model.(*model.AISuggestion); ok && m.SuggestionID == second.SuggestionID {
+			tx.AddError(fmt.Errorf("%s for suggestion %d", internal, second.SuggestionID))
+		}
+	}); err != nil {
+		t.Fatalf("register callback: %v", err)
+	}
+
+	code, out := doRequest(t, r, "POST", "/api/ai/suggestions/approve",
+		fmt.Sprintf("ids=%d&ids=%d", first.SuggestionID, second.SuggestionID))
+	if code != http.StatusOK || out["ok"] != true {
+		t.Fatalf("got %d %v, want 200 ok=true", code, out)
+	}
+	if approved, _ := out["approved"].(float64); approved != 1 {
+		t.Fatalf("approved = %v, want 1", out["approved"])
+	}
+	failures, ok := out["failures"].([]any)
+	if !ok || len(failures) != 1 {
+		t.Fatalf("failures = %v, want one entry", out["failures"])
+	}
+	failure, ok := failures[0].(map[string]any)
+	if !ok {
+		t.Fatalf("failure = %#v, want an object", failures[0])
+	}
+	if failure["id"] != float64(second.SuggestionID) {
+		t.Errorf("failure id = %v, want %d", failure["id"], second.SuggestionID)
+	}
+	if failure["code"] != aiSvc.FailFailed {
+		t.Errorf("failure code = %v, want %q", failure["code"], aiSvc.FailFailed)
+	}
+	if failure["msg"] != serr.InternalMessage {
+		t.Errorf("failure msg = %v, want generic %q", failure["msg"], serr.InternalMessage)
+	}
+	if strings.Contains(fmt.Sprint(out), internal) {
+		t.Fatalf("response leaked internal error text: %v", out)
 	}
 }
 

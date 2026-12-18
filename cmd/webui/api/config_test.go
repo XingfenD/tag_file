@@ -27,30 +27,10 @@ func mapOf(v any) map[string]any {
 	return m
 }
 
-func findBlock(blocks []any, id string) (map[string]any, bool) {
-	for _, b := range blocks {
-		m := mapOf(b)
-		if m["id"] == id {
-			return m, true
-		}
-	}
-	return nil, false
-}
-
-func findInputBox(boxes []any, key string) (map[string]any, bool) {
-	for _, f := range boxes {
-		m := mapOf(f)
-		if m["key"] == key {
-			return m, true
-		}
-	}
-	return nil, false
-}
-
-func findRule(rules []any, kind string) (map[string]any, bool) {
-	for _, r := range rules {
-		m := mapOf(r)
-		if m["kind"] == kind {
+func findByField(items []any, field, value string) (map[string]any, bool) {
+	for _, item := range items {
+		m := mapOf(item)
+		if m[field] == value {
 			return m, true
 		}
 	}
@@ -91,11 +71,11 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 	}
 
 	blocks := listOf(out, "blocks")
-	scan, ok := findBlock(blocks, "scan")
+	scan, ok := findByField(blocks, "id", "scan")
 	if !ok {
 		t.Fatalf("schema blocks missing scan: %v", blocks)
 	}
-	ai, ok := findBlock(blocks, "ai")
+	ai, ok := findByField(blocks, "id", "ai")
 	if !ok {
 		t.Fatalf("schema blocks missing ai: %v", blocks)
 	}
@@ -136,7 +116,7 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 	}
 
 	// 未种子时 ollama_url 取 default。
-	url, ok := findInputBox(boxes, "ollama_url")
+	url, ok := findByField(boxes, "key", "ollama_url")
 	if !ok {
 		t.Fatal("ai block missing ollama_url")
 	}
@@ -145,7 +125,7 @@ func TestConfigSchemaShapeAndValues(t *testing.T) {
 	}
 
 	// 无参数规则（required）的 params 必须是 {} 而非 null。
-	reqRule, ok := findRule(listOf(url, "rules"), "required")
+	reqRule, ok := findByField(listOf(url, "rules"), "kind", "required")
 	if !ok {
 		t.Fatalf("ollama_url rules missing required: %v", url["rules"])
 	}
@@ -167,11 +147,11 @@ func TestConfigSchemaMarksInvalidStored(t *testing.T) {
 	}
 
 	_, out := doRequest(t, r, "GET", "/api/config/schema", "")
-	ai, ok := findBlock(listOf(out, "blocks"), "ai")
+	ai, ok := findByField(listOf(out, "blocks"), "id", "ai")
 	if !ok {
 		t.Fatalf("missing ai block: %v", out)
 	}
-	url, ok := findInputBox(listOf(ai, "input_boxes"), "ollama_url")
+	url, ok := findByField(listOf(ai, "input_boxes"), "key", "ollama_url")
 	if !ok {
 		t.Fatal("missing ollama_url input box")
 	}

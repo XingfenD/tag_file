@@ -240,6 +240,66 @@ func TestDHash_TinyImageIsDeterministic(t *testing.T) {
 	}
 }
 
+// 快路径只换读取方式：非零/负 Min 的 SubImage（含越界裁剪与空交集）也必须与 At() 回退逐位一致。
+func TestDHash_SubImageMatchesGenericFallback(t *testing.T) {
+	rect := image.Rect(-10, -8, 30, 24)
+	pattern := func(x, y int) uint8 {
+		dx, dy := x-rect.Min.X, y-rect.Min.Y
+		return uint8((dx*37 + dy*17 + (dx*dy)%53) % 256)
+	}
+
+	rgba := image.NewRGBA(rect)
+	nrgba := image.NewNRGBA(rect)
+	gray := image.NewGray(rect)
+	gray16 := image.NewGray16(rect)
+	ycc := image.NewYCbCr(rect, image.YCbCrSubsampleRatio420)
+	for y := rect.Min.Y; y < rect.Max.Y; y++ {
+		for x := rect.Min.X; x < rect.Max.X; x++ {
+			v := pattern(x, y)
+			rgba.SetRGBA(x, y, color.RGBA{R: v, G: v / 2, B: 255 - v, A: 255})
+			nrgba.SetNRGBA(x, y, color.NRGBA{R: 255 - v, G: v, B: v / 3, A: 255})
+			gray.SetGray(x, y, color.Gray{Y: v})
+			gray16.SetGray16(x, y, color.Gray16{Y: uint16(v) * 257})
+			ycc.Y[(y-rect.Min.Y)*ycc.YStride+(x-rect.Min.X)] = v
+		}
+	}
+	for i := range ycc.Cb {
+		ycc.Cb[i] = 128
+	}
+	for i := range ycc.Cr {
+		ycc.Cr[i] = 128
+	}
+
+	type subImager interface {
+		SubImage(image.Rectangle) image.Image
+	}
+	images := []struct {
+		name string
+		img  subImager
+	}{
+		{"RGBA", rgba},
+		{"NRGBA", nrgba},
+		{"Gray", gray},
+		{"Gray16", gray16},
+		{"YCbCr", ycc},
+	}
+	subRects := []image.Rectangle{
+		image.Rect(-4, -2, 22, 16),
+		image.Rect(-100, -100, 15, 12),
+		image.Rect(100, 100, 120, 120),
+	}
+	for _, tc := range images {
+		for _, r := range subRects {
+			sub := tc.img.SubImage(r)
+			got := imghash.DHash(sub)
+			want := imghash.DHash(struct{ image.Image }{sub})
+			if got != want {
+				t.Errorf("%s SubImage(%v): fast path %016x != generic %016x", tc.name, sub.Bounds(), got, want)
+			}
+		}
+	}
+}
+
 // 快路径（YCbCr 直读 Y 平面 / RGBA 直读 Pix）与慢路径必须对同一图产出逐位相同的
 // 哈希：类型分派只换读取方式，不许换亮度语义。JPEG 解码天然得到 *image.YCbCr，
 // draw 转成 *image.RGBA 后走另一条快路径，两路再各自与 At() 回退路对照。

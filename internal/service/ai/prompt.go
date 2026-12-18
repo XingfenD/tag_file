@@ -4,12 +4,10 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
 	"github.com/XingfenD/tag_file/internal/service/tag"
 )
-
-// promptTagDepthLimit bounds tag-tree recursion depth against malformed parent chains.
-const promptTagDepthLimit = 20
 
 // promptContract is the one output shape the model is held to: ParseSuggestions
 // decodes exactly this object and buildSuggestions stores what comes out.
@@ -58,7 +56,7 @@ func (s *Service) renderPromptLibrary() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("读取分类列表失败: %w", err)
 	}
-	nodes, err := s.tagSvc.ListTagTree("")
+	nodes, err := s.tagSvc.ListTagTree(0)
 	if err != nil {
 		return "", fmt.Errorf("读取标签树失败: %w", err)
 	}
@@ -117,8 +115,8 @@ func writeTagNodes(b *strings.Builder, nodes []tag.TagTreeNode, path string, dep
 	if len(nodes) == 0 {
 		return
 	}
-	if depth > promptTagDepthLimit {
-		fmt.Fprintf(b, "%s- …(标签层级超过 %d 层, 已截断)\n", strings.Repeat("  ", depth+1), promptTagDepthLimit)
+	if depth > constant.TagDepthLimit {
+		fmt.Fprintf(b, "%s- …(标签层级超过 %d 层, 已截断)\n", strings.Repeat("  ", depth+1), constant.TagDepthLimit)
 		return
 	}
 	indent := strings.Repeat("  ", depth+1)
@@ -140,7 +138,7 @@ func writeTagNodes(b *strings.Builder, nodes []tag.TagTreeNode, path string, dep
 // collectTagIDs walks the forest for the tag ids ListTagValuesBatch needs, with the
 // same depth limit as the renderer so the two agree on which tags count as shown.
 func collectTagIDs(nodes []tag.TagTreeNode, depth int) []uint {
-	if depth > promptTagDepthLimit {
+	if depth > constant.TagDepthLimit {
 		return nil
 	}
 	var ids []uint

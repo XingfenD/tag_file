@@ -24,13 +24,14 @@ function mountHome(stats, opts = {}) {
   const calls = [];
   const intervals = createIntervals();
   const mounted = mountPage('pages/home/main.js', {
-    core: ['utils.js', 'components.js', 'scrollspy.js'],
+    core: ['utils.js', 'components.js', 'scrollspy.js', ...(opts.core || [])],
     fixture: 'home',
     xData: 'homePage()',
     stubs: {
       API: {
         get: async (url) => {
           calls.push(url);
+          if (url === '/api/meta') return { ok: true, meta: { core_version: '1', webui_version: '1' } };
           if (url !== '/api/stats') return { ok: false };
           const s = typeof stats === 'function' ? stats() : stats;
           return s ? { ok: true, stats: s } : { ok: false, msg: '统计不可用' };
@@ -151,4 +152,24 @@ test('home keeps the last known stats when a refresh fails and resets error on r
 
   assert.equal(data.files, 3);
   assert.equal(data.error, '');
+});
+
+test('home and nav share one stats request on load and per SSE event', async () => {
+  let stats = { files: 1, pending_suggestions: 2, running_tasks: 1 };
+  const subs = [];
+  const { data, sandbox, calls, settle, flushIntervals } = await mountHome(() => stats, {
+    core: ['routes.js', 'nav.js'],
+    subscribeEvents: (url, opts) => { subs.push(opts); return () => {}; },
+  });
+  const statsCalls = () => calls.filter((url) => url === '/api/stats').length;
+  assert.equal(statsCalls(), 1);
+
+  stats = { files: 2, pending_suggestions: 0, running_tasks: 0 };
+  subs.forEach((s) => s.onEvent());
+  await settle(5);
+  flushIntervals();
+
+  assert.equal(statsCalls(), 2);
+  assert.equal(sandbox.Alpine.store('nav').pending, 0);
+  assert.equal(data.pending, 0);
 });

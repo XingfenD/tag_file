@@ -4,9 +4,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/XingfenD/tag_file/internal/app"
+	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
 	repoFile "github.com/XingfenD/tag_file/internal/repository/file"
 	repoTagGroup "github.com/XingfenD/tag_file/internal/repository/taggroup"
@@ -22,8 +24,7 @@ func mustRow(t *testing.T, db *gorm.DB, v any) {
 	}
 }
 
-// File.TagCnt is a denormalised count of tag_group_tags rows; dropping a group
-// has to take its rows out of the counter as well.
+// Deleting a group must also subtract its associations from File.TagCnt.
 func TestDeleteGroup_DecrementsFileTagCnt(t *testing.T) {
 	a, db := newTestApp(t)
 
@@ -71,9 +72,6 @@ func TestDeleteGroup_DecrementsFileTagCnt(t *testing.T) {
 	}
 }
 
-// The group id arrives from the client, so it has to be proven to belong to the
-// file being tagged; otherwise a write lands in another file's group while the
-// counter is bumped on this one.
 func TestTagFileToGroup_RejectsForeignGroup(t *testing.T) {
 	a, db := newTestApp(t)
 
@@ -143,7 +141,6 @@ func TestGroupByName_CRUDAndTagCnt(t *testing.T) {
 	tag := model.Tag{CategoryID: cat.CategoryID, TagName: "人像"}
 	mustRow(t, db, &tag)
 
-	// Missing file returns serr.NotFound.
 	if _, err := a.File.CreateGroup("missing.jpg", "g1"); !errors.Is(err, serr.NotFound) {
 		t.Fatalf("AddGroup(missing) = %v, want serr.NotFound", err)
 	}
@@ -182,7 +179,6 @@ func TestGroupByName_CRUDAndTagCnt(t *testing.T) {
 		t.Fatalf("TagCnt after untag = %d, want 0", got.TagCnt)
 	}
 
-	// Re-tag then remove the named group and verify TagCnt drops back to 0.
 	if err := a.File.TagFileByGroupName("pic.jpg", "前景", tag.TagID, "v2"); err != nil {
 		t.Fatalf("re-tag: %v", err)
 	}
@@ -200,8 +196,7 @@ func TestGroupByName_CRUDAndTagCnt(t *testing.T) {
 	}
 }
 
-// 仓储层统一把“未找到”表达为 (nil, nil)，调用方再用 nil 分流出 404；
-// 真实 DB 错误必须继续向上抛。
+// Missing rows are (nil, nil); real DB errors propagate.
 func TestTagGroupFind_NotFoundReturnsNilNil(t *testing.T) {
 	db := testdb.New(t)
 	repo := repoTagGroup.NewRepository(db)
@@ -228,7 +223,6 @@ func TestTagFileByGroupName_MissingGroupIsNotFound(t *testing.T) {
 	}
 }
 
-// 组查询真实报错（这里用缺表模拟）不能被吞成 404。
 func TestGroupMutations_DBErrorIsNotNotFound(t *testing.T) {
 	cases := []struct {
 		name string
@@ -268,7 +262,6 @@ func TestGroupMutations_DBErrorIsNotNotFound(t *testing.T) {
 	}
 }
 
-// 按组名打标签只写一行关联；包装层与按 ID 的路径必须同义。
 func TestTagFileByGroupName_AddsOneRowAndCountsOnce(t *testing.T) {
 	a, db := newTestApp(t)
 
@@ -295,9 +288,7 @@ func TestTagFileByGroupName_AddsOneRowAndCountsOnce(t *testing.T) {
 	}
 }
 
-// breakGroupQueries makes the n-th (1-based) and every later query whose
-// destination is a model.TagGroup fail with the sentinel, so a test can pin
-// which lookup the service must report instead of swallow.
+// Fails TagGroup queries from the from-th call onward.
 func breakGroupQueries(t *testing.T, db *gorm.DB, from int) error {
 	t.Helper()
 	sentinel := errors.New("injected tag group lookup failure")
@@ -334,8 +325,7 @@ func TestCreateGroupReportsLookupFailure(t *testing.T) {
 	}
 }
 
-// failOn makes every UPDATE of table fail, so a two-write operation can be
-// observed half-way through.
+// Fails every UPDATE to table.
 func failOn(t *testing.T, db *gorm.DB, table string) {
 	t.Helper()
 	if err := db.Callback().Update().Before("gorm:update").Register("test:fail_"+table, func(tx *gorm.DB) {
@@ -360,9 +350,6 @@ func countRows(t *testing.T, db *gorm.DB, v any, where string, args ...any) int6
 	return n
 }
 
-// TagFile writes the association and the denormalised File.TagCnt. When the
-// second write fails the first must not survive: a row that counts for nothing
-// is exactly the drift the counter invariant forbids.
 func TestTagFileRollsBackAssociationWhenCounterUpdateFails(t *testing.T) {
 	db := testdb.New(t)
 	a := app.New(db)
@@ -394,8 +381,6 @@ func TestTagFileRollsBackAssociationWhenCounterUpdateFails(t *testing.T) {
 	}
 }
 
-// UntagFile removes the association and decrements the counter; a failed
-// decrement must leave the association in place.
 func TestUntagFileRollsBackRemovalWhenCounterUpdateFails(t *testing.T) {
 	db := testdb.New(t)
 	a := app.New(db)
@@ -431,8 +416,6 @@ func TestUntagFileRollsBackRemovalWhenCounterUpdateFails(t *testing.T) {
 	}
 }
 
-// A scan that cannot create the default groups for its new rows must not
-// commit the rows either: every indexed file owns a default group.
 func TestScanDirectoryIsAtomicWhenDefaultGroupsFail(t *testing.T) {
 	setupWorkspace(t)
 	touch(t, "incoming/a.jpg")
@@ -450,8 +433,6 @@ func TestScanDirectoryIsAtomicWhenDefaultGroupsFail(t *testing.T) {
 	}
 }
 
-// ImportFile likewise: the copied file may exist, but the index row and its
-// default group commit together or not at all.
 func TestImportFileIsAtomicWhenDefaultGroupFails(t *testing.T) {
 	setupWorkspace(t)
 
@@ -471,5 +452,67 @@ func TestImportFileIsAtomicWhenDefaultGroupFails(t *testing.T) {
 	}
 	if n := countRows(t, db, &model.File{}, ""); n != 0 {
 		t.Errorf("imported file row survived the rollback: %d rows", n)
+	}
+}
+
+func TestFileService_ValidatesGroupNamesAndTagValues(t *testing.T) {
+	a, db := newTestApp(t)
+	file := model.File{FilePath: "a.jpg", FileName: "a.jpg"}
+	mustRow(t, db, &file)
+	cat := model.TagCategory{CategoryName: "类型"}
+	mustRow(t, db, &cat)
+	tag := model.Tag{CategoryID: cat.CategoryID, TagName: "t"}
+	mustRow(t, db, &tag)
+
+	for _, name := range []string{"", "   ", strings.Repeat("组", constant.NameMaxRunes+1)} {
+		if _, err := a.File.CreateGroup(file.FilePath, name); !errors.Is(err, serr.Invalid) {
+			t.Errorf("CreateGroup(%q) = %v, want serr.Invalid", name, err)
+		}
+	}
+	group, err := a.File.CreateGroup(file.FilePath, " 前景 ")
+	if err != nil || group.GroupName != "前景" {
+		t.Fatalf("CreateGroup = (%+v, %v), want trimmed 前景", group, err)
+	}
+	if err := a.File.RenameGroup(file.FilePath, group.GroupID, "   "); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("RenameGroup(blank) = %v, want serr.Invalid", err)
+	}
+	if err := a.File.RenameGroup(file.FilePath, group.GroupID, strings.Repeat("组", constant.NameMaxRunes+1)); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("RenameGroup(overlong) = %v, want serr.Invalid", err)
+	}
+
+	longValue := strings.Repeat("值", constant.ValueMaxRunes+1)
+	if err := a.File.TagFile(file.FilePath, tag.TagID, longValue); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("TagFile(overlong value) = %v, want serr.Invalid", err)
+	}
+	var assoc int64
+	if err := db.Model(&model.TagGroupTag{}).Where("file_id = ?", file.FileID).Count(&assoc).Error; err != nil {
+		t.Fatalf("count associations: %v", err)
+	}
+	if assoc != 0 {
+		t.Fatalf("overlong value left %d association rows, want 0", assoc)
+	}
+
+	maxValue := strings.Repeat("值", constant.ValueMaxRunes)
+	if err := a.File.TagFile(file.FilePath, tag.TagID, " "+maxValue+" "); err != nil {
+		t.Fatalf("TagFile(max value): %v", err)
+	}
+	var ft model.TagGroupTag
+	if err := db.Where("file_id = ? AND tag_id = ?", file.FileID, tag.TagID).First(&ft).Error; err != nil {
+		t.Fatalf("reload association: %v", err)
+	}
+	if ft.TagValue != maxValue {
+		t.Fatalf("TagValue len = %d, want trimmed max", len([]rune(ft.TagValue)))
+	}
+	if err := a.File.UpdateTagValue(ft.ID, longValue); !errors.Is(err, serr.Invalid) {
+		t.Fatalf("UpdateTagValue(overlong) = %v, want serr.Invalid", err)
+	}
+	if err := a.File.UpdateTagValue(ft.ID, " 新值 "); err != nil {
+		t.Fatalf("UpdateTagValue: %v", err)
+	}
+	if err := db.First(&ft, ft.ID).Error; err != nil {
+		t.Fatalf("reload updated association: %v", err)
+	}
+	if ft.TagValue != "新值" {
+		t.Fatalf("updated TagValue = %q, want trimmed 新值", ft.TagValue)
 	}
 }

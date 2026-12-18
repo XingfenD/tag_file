@@ -46,6 +46,7 @@ type AISuggestion struct {
 	FinalCategoryName string     `gorm:"column:final_category_name;size:100;not null;default:''" json:"final_category_name"`
 	FinalTagName      string     `gorm:"column:final_tag_name;size:100;not null;default:''" json:"final_tag_name"`
 	FinalValue        string     `gorm:"column:final_value;size:200;default:''" json:"final_value"`
+	FinalTagID        *uint      `gorm:"column:final_tag_id;index" json:"final_tag_id,omitempty"`
 	MatchedTagID      *uint      `gorm:"column:matched_tag_id;index" json:"matched_tag_id,omitempty"`
 	ApprovedTagID     *uint      `gorm:"column:approved_tag_id" json:"approved_tag_id,omitempty"`
 	ReviewStatus      string     `gorm:"column:review_status;size:20;not null;default:'pending';index" json:"review_status"`

@@ -4,6 +4,7 @@
 
 var subscribeEvents = (function() {
   var hubs = {};
+  var DEFAULT_FALLBACK_INTERVAL_MS = 15000;
 
   /* 降级轮询的频率取所有活跃订阅者的最小 interval：新订阅更急时必须加速，
      退订后回到剩余订阅者的最小间隔，不能停留在已离开的订阅者上。 */
@@ -13,7 +14,7 @@ var subscribeEvents = (function() {
       var n = Number(l.opts.interval);
       if (n > 0 && n < min) min = n;
     });
-    return isFinite(min) ? min : 15000;
+    return isFinite(min) ? min : DEFAULT_FALLBACK_INTERVAL_MS;
   }
 
   function reconcileFallbackTimer(hub) {

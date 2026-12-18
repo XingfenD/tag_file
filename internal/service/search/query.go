@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/XingfenD/tag_file/internal/constant"
 )
 
 // SearchQuery is the top-level structured query.
@@ -37,7 +39,17 @@ func validateQuery(q *SearchQuery) error {
 	if len(q.Conditions) == 0 {
 		return fmt.Errorf("至少需要一个条件")
 	}
-	return validateConditions(q.Conditions)
+	leaves := 0
+	deep := false
+	if err := validateConditions(q.Conditions, 0, &leaves, &deep); err != nil {
+		return err
+	}
+	if deep {
+		if _, _, err := dnfBudget(q.Logic, q.Conditions); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // schemaTable is the single source of legal condition types and ops. The
@@ -79,7 +91,10 @@ func Schema() []SchemaType {
 	return out
 }
 
-func validateConditions(conditions []SearchCondition) error {
+// validateConditions checks nesting, leaf count and leaf fields for every query.
+// deep records whether a group is nested under another group, matching when the
+// builder expands history via DNF.
+func validateConditions(conditions []SearchCondition, depth int, leaves *int, deep *bool) error {
 	for i, c := range conditions {
 		if c.IsGroup() {
 			if c.Logic != "and" && c.Logic != "or" {
@@ -88,24 +103,77 @@ func validateConditions(conditions []SearchCondition) error {
 			if len(c.Conditions) == 0 {
 				return fmt.Errorf("条件组[%d]: 不能为空", i)
 			}
-			if err := validateConditions(c.Conditions); err != nil {
+			nextDepth := depth + 1
+			if nextDepth > constant.SearchMaxDepth {
+				return fmt.Errorf("搜索条件嵌套不能超过 %d 层", constant.SearchMaxDepth)
+			}
+			if nextDepth >= 2 {
+				*deep = true
+			}
+			if err := validateConditions(c.Conditions, nextDepth, leaves, deep); err != nil {
 				return err
 			}
 			continue
 		}
-		ops, known := validOpsByType[c.Type]
-		if !known {
-			return fmt.Errorf("条件[%d]: 无效的 type '%s'", i, c.Type)
+		*leaves++
+		if *leaves > constant.SearchMaxRows {
+			return fmt.Errorf("搜索条件行数不能超过 %d", constant.SearchMaxRows)
 		}
-		if !ops[c.Op] {
-			return fmt.Errorf("条件[%d]: type '%s' 不支持 op '%s'", i, c.Type, c.Op)
+		if err := validateLeaf(c, i); err != nil {
+			return err
 		}
-		if c.Value == nil {
-			return fmt.Errorf("条件[%d]: value 不能为空", i)
+	}
+	return nil
+}
+
+// dnfBudget bounds DNF expansion for deeply nested trees, mirroring the
+// builder's history restore without rejecting shallow CNF queries.
+func dnfBudget(logic string, conditions []SearchCondition) (int, int, error) {
+	terms, rows := 0, 0
+	if logic == "and" {
+		terms = 1
+	}
+	for _, c := range conditions {
+		var childTerms, childRows int
+		if c.IsGroup() {
+			var err error
+			childTerms, childRows, err = dnfBudget(c.Logic, c.Conditions)
+			if err != nil {
+				return 0, 0, err
+			}
+		} else {
+			childTerms, childRows = 1, 1
 		}
-		if c.Type == "tag_value" && c.Tag == "" {
-			return fmt.Errorf("条件[%d]: tag_value 类型必须指定 tag 字段", i)
+		if logic == "or" {
+			terms += childTerms
+			rows += childRows
+		} else {
+			rows = rows*childTerms + terms*childRows
+			terms *= childTerms
 		}
+		if terms > constant.SearchMaxTerms {
+			return 0, 0, fmt.Errorf("搜索条件展开后的项数不能超过 %d", constant.SearchMaxTerms)
+		}
+		if rows > constant.SearchMaxRows {
+			return 0, 0, fmt.Errorf("搜索条件行数不能超过 %d", constant.SearchMaxRows)
+		}
+	}
+	return terms, rows, nil
+}
+
+func validateLeaf(c SearchCondition, i int) error {
+	ops, known := validOpsByType[c.Type]
+	if !known {
+		return fmt.Errorf("条件[%d]: 无效的 type '%s'", i, c.Type)
+	}
+	if !ops[c.Op] {
+		return fmt.Errorf("条件[%d]: type '%s' 不支持 op '%s'", i, c.Type, c.Op)
+	}
+	if c.Value == nil {
+		return fmt.Errorf("条件[%d]: value 不能为空", i)
+	}
+	if c.Type == "tag_value" && c.Tag == "" {
+		return fmt.Errorf("条件[%d]: tag_value 类型必须指定 tag 字段", i)
 	}
 	return nil
 }

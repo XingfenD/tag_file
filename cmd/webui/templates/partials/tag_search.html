@@ -1,6 +1,6 @@
 {{define "tagSearchField"}}
 <div class="{{if not .Bare}}form-group {{else}}{{with .OuterClass}}{{.}} {{end}}{{end}}pos-rel" x-data="tagSearch"
-     {{with .Tags}}data-tags="{{.}}"{{end}}{{with .Model}} data-model="{{.}}"{{end}}{{with .ResetModel}} data-reset-model="{{.}}"{{end}}{{with .PickMethod}} data-pick-method="{{.}}"{{end}}{{with .PlaceholderModel}} data-placeholder-model="{{.}}"{{end}}{{with .Placeholder}} data-placeholder="{{.}}"{{end}}>
+     {{with .Tags}}data-tags="{{.}}"{{end}}{{with .Model}} data-model="{{.}}"{{end}}{{with .IdModel}} data-id-model="{{.}}"{{end}}{{with .ResetModel}} data-reset-model="{{.}}"{{end}}{{with .PickMethod}} data-pick-method="{{.}}"{{end}}{{with .PlaceholderModel}} data-placeholder-model="{{.}}"{{end}}{{with .Placeholder}} data-placeholder="{{.}}"{{end}}>
     {{with .Label}}<label>{{.}}</label>{{end}}
     <input{{with .InputId}} id="{{.}}"{{end}}{{with .InputName}} name="{{.}}"{{end}}{{if .Required}} required{{end}}{{with .InputClass}} class="{{.}}"{{end}} x-model="value"
            :placeholder="placeholderText" autocomplete="off"

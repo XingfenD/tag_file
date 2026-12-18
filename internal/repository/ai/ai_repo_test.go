@@ -242,7 +242,7 @@ func TestAISuggestionRepo_UpdateSuggestion(t *testing.T) {
 	}
 	suggestion := items[0]
 
-	if _, err := repo.UpdateSuggestion(&suggestion).SetFinal("服饰", "长裤", "藏青").Exec(); err != nil {
+	if _, err := repo.UpdateSuggestion(&suggestion).SetFinal("服饰", "长裤", "藏青", nil).Exec(); err != nil {
 		t.Fatalf("set final: %v", err)
 	}
 	renamed, err := repo.FindSuggestion(items[0].SuggestionID)

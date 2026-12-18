@@ -13,17 +13,22 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func NewCmd(a *app.App) *cobra.Command {
-	// 按名解析失败时补一句本命令的 ID 重跑提示；候选表由 main 的中央出口渲染。
-	resolveTag := func(ref string) (uint, error) {
-		id, err := a.Tag.ResolveTagID(ref)
-		if err != nil {
-			util.HintRetryByID(err, "请重试并把 <标签名或ID> 换成上表 ID")
-			return 0, err
+// tagNameArg reads the tag name positional: with --tag-id the last positional is
+// left out, without it the command needs its full arity.
+func tagNameArg(cmd *cobra.Command, args []string, total int) (string, error) {
+	if cmd.Flags().Changed("tag-id") {
+		if len(args) != total-1 {
+			return "", fmt.Errorf("给了 --tag-id 时不需要 <标签名>")
 		}
-		return id, nil
+		return "", nil
 	}
+	if len(args) != total {
+		return "", fmt.Errorf("需要 <标签名>，或用 --tag-id 指定标签")
+	}
+	return args[total-1], nil
+}
 
+func NewCmd(a *app.App) *cobra.Command {
 	fileCmd := &cobra.Command{
 		Use:   "file",
 		Short: "管理文件",
@@ -103,13 +108,17 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	fileTagCmd := &cobra.Command{
-		Use:   "tag <文件路径> <标签名或ID>",
+		Use:   "tag <文件路径> [标签名]",
 		Short: "给文件打标",
-		Long:  `给已注册的文件添加一个标签。--value 可指定标签值。`,
-		Args:  cobra.ExactArgs(2),
+		Long:  `给已注册的文件添加一个标签。标签按名称定位，或用 --tag-id；--value 可指定标签值。`,
+		Args:  cobra.MaximumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			name, err := tagNameArg(cmd, args, 2)
+			if err != nil {
+				return err
+			}
 			filePath := args[0]
-			tagID, err := resolveTag(args[1])
+			tagID, err := util.TagID(a, cmd, name)
 			if err != nil {
 				return err
 			}
@@ -117,7 +126,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			if err := a.File.TagFile(filePath, tagID, tagValue); err != nil {
 				return err
 			}
-			fmt.Printf("已为 '%s' 添加标签 '%s'", filePath, args[1])
+			fmt.Printf("已为 '%s' 添加标签 %d", filePath, tagID)
 			if tagValue != "" {
 				fmt.Printf(":%s", tagValue)
 			}
@@ -127,13 +136,17 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	fileUntagCmd := &cobra.Command{
-		Use:   "untag <文件路径> <标签名或ID>",
+		Use:   "untag <文件路径> [标签名]",
 		Short: "移除文件标签",
-		Long:  `移除已注册文件上的一个标签。--value 可指定标签值。`,
-		Args:  cobra.ExactArgs(2),
+		Long:  `移除已注册文件上的一个标签。标签按名称定位，或用 --tag-id；--value 可指定标签值。`,
+		Args:  cobra.MaximumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			name, err := tagNameArg(cmd, args, 2)
+			if err != nil {
+				return err
+			}
 			filePath := args[0]
-			tagID, err := resolveTag(args[1])
+			tagID, err := util.TagID(a, cmd, name)
 			if err != nil {
 				return err
 			}
@@ -141,7 +154,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			if err := a.File.UntagFile(filePath, tagID, tagValue); err != nil {
 				return err
 			}
-			fmt.Printf("已从 '%s' 移除标签 '%s'\n", filePath, args[1])
+			fmt.Printf("已从 '%s' 移除标签 %d\n", filePath, tagID)
 			return nil
 		},
 	}
@@ -322,11 +335,15 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	fileGroupTagCmd := &cobra.Command{
-		Use:   "tag <文件路径> <组名> <标签名或ID>",
+		Use:   "tag <文件路径> <组名> [标签名]",
 		Short: "给标签组打标",
-		Args:  cobra.ExactArgs(3),
+		Args:  cobra.MaximumNArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			tagID, err := resolveTag(args[2])
+			name, err := tagNameArg(cmd, args, 3)
+			if err != nil {
+				return err
+			}
+			tagID, err := util.TagID(a, cmd, name)
 			if err != nil {
 				return err
 			}
@@ -334,7 +351,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			if err := a.File.TagFileByGroupName(args[0], args[1], tagID, tagValue); err != nil {
 				return err
 			}
-			fmt.Printf("已为标签组 '%s' 添加标签 '%s'", args[1], args[2])
+			fmt.Printf("已为标签组 '%s' 添加标签 %d", args[1], tagID)
 			if tagValue != "" {
 				fmt.Printf(":%s", tagValue)
 			}
@@ -344,11 +361,15 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	fileGroupUntagCmd := &cobra.Command{
-		Use:   "untag <文件路径> <组名> <标签名或ID>",
+		Use:   "untag <文件路径> <组名> [标签名]",
 		Short: "从标签组移除标签",
-		Args:  cobra.ExactArgs(3),
+		Args:  cobra.MaximumNArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			tagID, err := resolveTag(args[2])
+			name, err := tagNameArg(cmd, args, 3)
+			if err != nil {
+				return err
+			}
+			tagID, err := util.TagID(a, cmd, name)
 			if err != nil {
 				return err
 			}
@@ -356,7 +377,7 @@ func NewCmd(a *app.App) *cobra.Command {
 			if err := a.File.UntagFileByGroupName(args[0], args[1], tagID, tagValue); err != nil {
 				return err
 			}
-			fmt.Printf("已从标签组 '%s' 移除标签 '%s'\n", args[1], args[2])
+			fmt.Printf("已从标签组 '%s' 移除标签 %d\n", args[1], tagID)
 			return nil
 		},
 	}
@@ -390,11 +411,15 @@ func NewCmd(a *app.App) *cobra.Command {
 	fileListCmd.Flags().Int("offset", 0, "分页偏移")
 	fileDiffCmd.Flags().BoolP("recursive", "r", false, "递归扫描子目录，树形展示")
 	fileTagCmd.Flags().String("value", "", "标签值")
+	fileTagCmd.Flags().Uint("tag-id", 0, "按 ID 指定标签")
 	fileUntagCmd.Flags().String("value", "", "标签值")
+	fileUntagCmd.Flags().Uint("tag-id", 0, "按 ID 指定标签")
 	fileTagsCmd.Flags().Int("limit", 0, "分页条数")
 	fileTagsCmd.Flags().Int("offset", 0, "分页偏移")
 	fileGroupTagCmd.Flags().String("value", "", "标签值")
+	fileGroupTagCmd.Flags().Uint("tag-id", 0, "按 ID 指定标签")
 	fileGroupUntagCmd.Flags().String("value", "", "标签值")
+	fileGroupUntagCmd.Flags().Uint("tag-id", 0, "按 ID 指定标签")
 	fileDoneCmd.Flags().Bool("undo", false, "取消打标完成标记")
 
 	fileCmd.AddCommand(fileScanCmd)

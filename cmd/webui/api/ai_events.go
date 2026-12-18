@@ -13,6 +13,9 @@ import (
 // clients to refetch.
 var aiEventsHeartbeat = 10 * time.Second
 
+// aiEventsRetry is the reconnect delay advertised to EventSource clients.
+const aiEventsRetry = 3 * time.Second
+
 // HandleAIEvents 是 GET /api/ai/events：SSE 流，任务/建议状态每次变化推一条无载荷
 // change 事件——语义是“重读列表”，分页接口仍是页面内容的唯一真源。连接时先推一条，
 // 让新连/重连立即同步。
@@ -39,7 +42,7 @@ func (rt *Router) HandleAIEvents(c *gin.Context) {
 	}
 	// retry tells the browser how long to wait before reconnecting a dropped
 	// stream; the reconnect itself then resyncs via the initial event below.
-	fmt.Fprint(c.Writer, "retry: 3000\n\n")
+	fmt.Fprintf(c.Writer, "retry: %d\n\n", aiEventsRetry.Milliseconds())
 	if !send() {
 		return
 	}

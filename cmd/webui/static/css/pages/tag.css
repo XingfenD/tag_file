@@ -145,9 +145,8 @@
   .side-category-item {
     padding: var(--space-1) var(--space-4); gap: var(--space-2);
     font-size: var(--text-sm); cursor: pointer;
+    border-radius: 0;
   }
-  /* 选中条用 inset 阴影而不是 border-right：border 会把行内容盒收窄 2px，
-     切换分类时两行一增一减，右侧计数与动作图标会左右抖一下。 */
   .side-category-item.active {
     background: var(--accent-bg);
     box-shadow: inset -2px 0 0 var(--accent), inset 0 0 12px -4px var(--accent-glow);
