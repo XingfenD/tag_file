@@ -4,6 +4,7 @@ document.addEventListener('alpine:init', function() {
   Alpine.data('tagPage', function() {
     var EXPAND_DELAY_MS = 500;
     var renderer = null;
+    var destroyed = false;
     var tagData = createTagDataSource();
 
     return {
@@ -19,7 +20,7 @@ document.addEventListener('alpine:init', function() {
       /* 平铺视图的整份标签索引：分页的 flatItems 只有当前页，父标签联想不能用它。 */
       tagIndex: [],
       pagination: {},
-      /* 侧栏计数来自未过滤的树，避免选中分类后其他分类被过滤结果清零。 */
+      /* 侧栏计数来自服务端按分类汇总，不随当前过滤树变化。 */
       sideCounts: {},
       sideTotal: 0,
       valuesMap: {},
@@ -54,6 +55,7 @@ document.addEventListener('alpine:init', function() {
         },
         onRenamed: async function() {
           await this.reloadCategories();
+          if (destroyed) return;
           this.refresh();
         },
         onCreated: function(id, name) {
@@ -164,6 +166,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       destroy: function() {
+        destroyed = true;
         tagData.invalidate();
         if (renderer) {
           renderer.destroy();
@@ -241,15 +244,19 @@ document.addEventListener('alpine:init', function() {
         this.error = '';
         try {
           await this.reloadCategories();
+          if (destroyed) return;
           await this.refresh();
         } finally {
-          this.loading = false;
-          this.catsLoading = false;
+          if (!destroyed) {
+            this.loading = false;
+            this.catsLoading = false;
+          }
         }
       },
 
       reloadCategories: async function() {
         var resp = await API.get('/api/categories');
+        if (destroyed) return;
         if (!resp || !resp.ok) { reportFailure(resp, '分类加载失败'); return; }
         this.categories = resp.items || [];
       },
@@ -267,6 +274,7 @@ document.addEventListener('alpine:init', function() {
       afterCategoryRemoved: async function(id) {
         if (this.catEditor.editing === id) this.catEditor.cancelRename();
         await this.reloadCategories();
+        if (destroyed) return;
         if (this.category === String(id)) this.category = '';
         /* 底部新建标签表单只校验非空，留着旧 id 会 POST 已删除的分类。 */
         if (String(this.addCategoryID) === String(id)) this.addCategoryID = '';
@@ -274,6 +282,7 @@ document.addEventListener('alpine:init', function() {
       },
 
       refresh: function(silent) {
+        if (destroyed) return Promise.resolve();
         return tagData.refresh(this, silent);
       },
 
@@ -285,8 +294,7 @@ document.addEventListener('alpine:init', function() {
       switchView: function(view) {
         this.view = view;
         this.page = 1;
-        /* 平铺视图不渲染树；留着旧树会让 loadValues 把上一版全库 id 发给
-           values/batch。回到树视图时 refresh 会整棵重载。 */
+        /* 平铺视图不渲染树；清空旧树，回到树视图时 refresh 会整棵重载。 */
         if (view !== 'tree') this.tree = [];
         this.refresh();
       },

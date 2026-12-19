@@ -29,6 +29,18 @@ function buildTagPageTemplate(doc) {
 }
 
 /* tree/categories/values 可以传函数：请求时再取值，用例中途改数据后 refresh() 即生效。 */
+function categoryCounts(nodes) {
+  const counts = {};
+  const walk = (list) => {
+    (list || []).forEach((n) => {
+      counts[n.tag.cid] = (counts[n.tag.cid] || 0) + 1;
+      walk(n.children);
+    });
+  };
+  walk(nodes);
+  return counts;
+}
+
 function mountTagPage({ tree = [], categories = [{ id: 1, name: 'A' }], values = {}, stubs = {}, core = ['utils.js', 'paged.js'] } = {}) {
   const requests = [];
   const { API: apiOverrides, ...globals } = stubs;
@@ -40,10 +52,16 @@ function mountTagPage({ tree = [], categories = [{ id: 1, name: 'A' }], values =
       if (url.startsWith('/api/tags/values/batch')) return { ok: true, values: read(values) };
       if (url.startsWith('/api/tags?')) {
         const q = new URLSearchParams(url.slice(url.indexOf('?') + 1));
-        if (q.get('view') === 'flat') return { ok: true, view: 'flat', items: [], pagination: { total_pages: 1 } };
         const all = read(tree);
+        if (q.get('view') === 'flat') {
+          return { ok: true, view: 'flat', items: [], pagination: { total_pages: 1 }, category_counts: categoryCounts(all) };
+        }
         const cid = q.get('category_id');
-        return { ok: true, view: 'tree', tree: cid ? all.filter((n) => String(n.tag.cid) === cid) : all };
+        return {
+          ok: true, view: 'tree',
+          tree: cid ? all.filter((n) => String(n.tag.cid) === cid) : all,
+          category_counts: categoryCounts(all),
+        };
       }
       throw new Error('unexpected request ' + url);
     },
@@ -98,19 +116,47 @@ test('collapsed subtrees stay in the DOM and collapse is class-driven', async ()
 
 // 选中某个分类后，侧栏其余分类的计数不能被过滤后的树清零。
 test('sidebar counts come from the unfiltered totals, not the filtered tree', async () => {
-  const { data, settle } = await mountTagPage({
+  const { data, requests, settle } = await mountTagPage({
     tree: [node(1, 1, [node(2, 1)]), node(3, 2)],
     categories: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
   });
+  const treeGetsBefore = requests.filter((u) => u.startsWith('/api/tags?view=tree')).length;
 
   data.selectCategory(2);
   await settle(5);
 
   assert.equal(data.tree.length, 1, 'the list only carries the selected category');
+  assert.equal(requests.filter((u) => u.startsWith('/api/tags?view=tree')).length, treeGetsBefore + 1);
   const items = data.sidebarItems;
   assert.equal(items.find((i) => i.id === '').count, 3);
   assert.equal(items.find((i) => i.id === 1).count, 2);
   assert.equal(items.find((i) => i.id === 2).count, 1);
+});
+
+test('destroy during category load does not start the tag list request', async () => {
+  let resolveCategories;
+  const requests = [];
+  const API = {
+    get: (url) => {
+      requests.push(url);
+      if (url === '/api/categories') return new Promise((resolve) => { resolveCategories = resolve; });
+      if (url.startsWith('/api/tags/values/batch')) return Promise.resolve({ ok: true, values: {} });
+      if (url.startsWith('/api/tags?')) {
+        return Promise.resolve({ ok: true, view: 'tree', tree: [], category_counts: {} });
+      }
+      throw new Error('unexpected request ' + url);
+    },
+    loadAllTagsSafe: async () => [],
+  };
+  const { data, settle } = await mountTagPage({ stubs: { API } });
+  assert.ok(resolveCategories, 'initial category request is pending');
+
+  data.destroy();
+  resolveCategories({ ok: true, items: [{ id: 1, name: 'A' }] });
+  await settle(5);
+
+  assert.deepEqual(requests, ['/api/categories']);
+  assert.deepEqual(Array.from(data.categories), []);
 });
 
 test('saving a description inline updates that tag and refreshes', async () => {

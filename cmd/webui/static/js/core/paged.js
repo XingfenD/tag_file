@@ -67,7 +67,7 @@ async function pagedLoad(self, spec, silent, seqGuard) {
     }
     self[itemsKey] = items;
     self[pagKey] = pagination;
-    if (spec.after) spec.after(self);
+    if (spec.after) spec.after(self, d);
   } finally {
     /* 最新一次请求（无论静默与否）落地就结束加载态：静默刷新可能已经抢在
        可见加载前头，两者都拒绝清除会让「加载中」永久停留。 */

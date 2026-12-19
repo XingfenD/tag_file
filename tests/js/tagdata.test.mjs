@@ -55,6 +55,7 @@ function makePage(win, over = {}) {
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const plain = (v) => JSON.parse(JSON.stringify(v));
 
 test('tree refresh loads depth limit, rows, sidebar counts and values once', async () => {
   const { win, data } = loadData();
@@ -63,7 +64,12 @@ test('tree refresh loads depth limit, rows, sidebar counts and values once', asy
   win.API = {
     get: async (url) => {
       urls.push(url);
-      if (url === '/api/tags?view=tree') return { ok: true, view: 'tree', depth_limit: 17, tree, pagination: { total_pages: 1 } };
+      if (url === '/api/tags?view=tree') {
+        return {
+          ok: true, view: 'tree', depth_limit: 17, tree,
+          pagination: { total_pages: 1 }, category_counts: { 1: 2, 2: 1 },
+        };
+      }
       if (url.startsWith('/api/tags/values/batch')) return { ok: true, values: { 1: [{ value: 'x' }] } };
       throw new Error('unexpected ' + url);
     },
@@ -72,20 +78,22 @@ test('tree refresh loads depth limit, rows, sidebar counts and values once', asy
   await data.refresh(page);
   await settle();
 
-  assert.equal(urls[0], '/api/tags?view=tree');
+  assert.deepEqual(urls, [
+    '/api/tags?view=tree',
+    '/api/tags/values/batch?ids=' + encodeURIComponent('1,2,3'),
+  ]);
   assert.equal(page.depthLimit, 17);
   assert.equal(page.view, 'tree');
   assert.equal(page.tree, tree);
-  assert.deepEqual(JSON.parse(JSON.stringify(page.pagination)), { total_pages: 1 });
-  assert.deepEqual(JSON.parse(JSON.stringify(page.sideCounts)), { 1: 2, 2: 1 });
+  assert.deepEqual(plain(page.pagination), { total_pages: 1 });
+  assert.deepEqual(plain(page.sideCounts), { 1: 2, 2: 1 });
   assert.equal(page.sideTotal, 3);
-  assert.deepEqual(JSON.parse(JSON.stringify(page.collapsed)), { 1: true });
+  assert.deepEqual(plain(page.collapsed), { 1: true });
   assert.equal(page._initialized, true);
-  assert.equal(urls[1], '/api/tags/values/batch?ids=' + encodeURIComponent('1,2,3'));
-  assert.deepEqual(JSON.parse(JSON.stringify(page.valuesMap)), { 1: [{ value: 'x' }] });
+  assert.deepEqual(plain(page.valuesMap), { 1: [{ value: 'x' }] });
 });
 
-test('flat and search refresh keep their query shape and load the full tag index', async () => {
+test('flat search clears the old tree and requests values only for current rows', async () => {
   const { win, data } = loadData();
   const urls = [];
   let indexCalls = 0;
@@ -93,13 +101,22 @@ test('flat and search refresh keep their query shape and load the full tag index
   win.API = {
     get: async (url) => {
       urls.push(url);
-      if (url.startsWith('/api/tags?')) return { ok: true, view: 'flat', items: [{ id: 5, name: 'child', cid: 3, path: 'parent / child' }], pagination: { total_pages: 1 }, depth_limit: 19 };
+      if (url.startsWith('/api/tags?')) {
+        return {
+          ok: true, view: 'flat',
+          items: [{ id: 5, name: 'child', cid: 3, path: 'parent / child' }],
+          pagination: { total_pages: 1 }, depth_limit: 19, category_counts: { 1: 9, 3: 2 },
+        };
+      }
       if (url.startsWith('/api/tags/values/batch')) return { ok: true, values: { 5: [{ value: 'v' }] } };
       throw new Error('unexpected ' + url);
     },
     loadAllTagsSafe: async () => { indexCalls++; return allTags; },
   };
-  const page = makePage(win, { query: 'foo bar', category: '3', page: 2 });
+  const page = makePage(win, {
+    query: 'foo bar', category: '3', page: 2,
+    tree: [node(1, 1)], sideCounts: { 1: 99 }, sideTotal: 99,
+  });
   await data.refresh(page);
   await settle();
 
@@ -107,21 +124,24 @@ test('flat and search refresh keep their query shape and load the full tag index
   assert.equal(page.view, 'flat');
   assert.equal(page.depthLimit, 19);
   assert.equal(page.flatItems.length, 1);
+  assert.equal(page.tree.length, 0, 'flat search must not keep the previous tree');
   assert.equal(indexCalls, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(page.tagIndex)), allTags);
-  assert.ok(urls.includes('/api/tags/values/batch?ids=5'));
+  assert.deepEqual(plain(page.tagIndex), allTags);
+  assert.deepEqual(plain(page.sideCounts), { 1: 9, 3: 2 });
+  assert.equal(page.sideTotal, 11);
+  assert.equal(urls[1], '/api/tags/values/batch?ids=5');
 });
 
-test('a filtered tree refresh keeps sidebar counts on the unfiltered tree', async () => {
+test('filtered tree refresh reuses response category counts without reloading the full tree', async () => {
   const { win, data } = loadData();
   const urls = [];
   const filtered = [node(3, 2)];
-  const full = [node(1, 1), node(3, 2)];
   win.API = {
     get: async (url) => {
       urls.push(url);
-      if (url === '/api/tags?view=tree&category_id=2') return { ok: true, view: 'tree', tree: filtered };
-      if (url === '/api/tags?view=tree') return { ok: true, view: 'tree', tree: full };
+      if (url === '/api/tags?view=tree&category_id=2') {
+        return { ok: true, view: 'tree', tree: filtered, category_counts: { 1: 2, 2: 1 } };
+      }
       if (url.startsWith('/api/tags/values/batch')) return { ok: true, values: {} };
       throw new Error('unexpected ' + url);
     },
@@ -131,113 +151,167 @@ test('a filtered tree refresh keeps sidebar counts on the unfiltered tree', asyn
   await settle();
 
   assert.equal(page.tree, filtered);
-  assert.equal(urls[1], '/api/tags?view=tree');
-  assert.deepEqual(JSON.parse(JSON.stringify(page.sideCounts)), { 1: 1, 2: 1 });
-  assert.equal(page.sideTotal, 2);
+  assert.equal(urls.filter((u) => u === '/api/tags?view=tree').length, 0);
+  assert.deepEqual(plain(page.sideCounts), { 1: 2, 2: 1 });
+  assert.equal(page.sideTotal, 3);
 });
 
-test('invalidate cancels in-flight list, count, index and value responses', async () => {
+test('a stale list response after invalidate changes nothing and starts no follow-up loads', async () => {
   const { win, data } = loadData();
-  const resolve = {};
+  const pending = {};
+  let indexCalls = 0;
   const urls = [];
   win.API = {
     get: (url) => {
       urls.push(url);
-      return new Promise((done) => { resolve[url] = done; });
+      return new Promise((done) => { pending[url] = done; });
     },
-    loadAllTagsSafe: () => new Promise((done) => { resolve.index = done; }),
+    loadAllTagsSafe: async () => { indexCalls++; return [{ id: 100 }]; },
   };
+  const oldTree = [node(1, 1)];
   const page = makePage(win, {
     view: 'flat',
-    tree: [node(1, 1)],
+    tree: oldTree,
     flatItems: [{ id: 5 }],
     tagIndex: [{ id: 9 }],
     valuesMap: { 9: [{ value: 'old' }] },
     sideCounts: { 1: 99 },
     sideTotal: 99,
+    depthLimit: 20,
   });
 
-  const listLoad = data.refresh(page);
-  const countsLoad = data.reloadSideCounts(page);
-  const indexLoad = data.loadTagIndex(page);
-  const valuesLoad = data.loadValues(page);
+  const load = data.refresh(page);
   data.invalidate();
-
-  resolve['/api/tags?view=flat&page=1']({ ok: true, view: 'flat', items: [{ id: 100 }], pagination: {} });
-  resolve['/api/tags?view=tree']({ ok: true, view: 'tree', tree: [node(100, 1)] });
-  resolve.index([{ id: 100 }]);
-  resolve['/api/tags/values/batch?ids=' + encodeURIComponent('1,5')]({ ok: true, values: { 1: [{ value: 'new' }] } });
-  await Promise.all([listLoad, countsLoad, indexLoad, valuesLoad]);
+  pending['/api/tags?view=flat&page=1']({
+    ok: true, view: 'flat', items: [{ id: 100 }], pagination: { total_pages: 1 },
+    depth_limit: 7, category_counts: { 1: 1 },
+  });
+  await load;
   await settle();
 
-  assert.equal(page.view, 'flat', 'refresh still fixes the effective view before the request');
-  assert.deepEqual(JSON.parse(JSON.stringify(page.tree)), [{ tag: { id: 1, name: 't1', cid: 1, path: 't1', parent_id: 0 } }]);
-  assert.equal(page.flatItems.length, 1);
+  assert.equal(page.depthLimit, 20, 'stale response must not update the depth limit');
+  assert.equal(page.tree, oldTree);
   assert.equal(page.flatItems[0].id, 5);
-  assert.ok(urls.includes('/api/tags?view=flat&page=1'));
-  assert.ok(urls.includes('/api/tags?view=tree'));
-  assert.ok(urls.includes('/api/tags/values/batch?ids=' + encodeURIComponent('1,5')));
-  assert.deepEqual(JSON.parse(JSON.stringify(page.tagIndex)), [{ id: 9 }]);
-  assert.deepEqual(JSON.parse(JSON.stringify(page.valuesMap)), { 9: [{ value: 'old' }] });
-  assert.deepEqual(JSON.parse(JSON.stringify(page.sideCounts)), { 1: 99 });
+  assert.equal(page.flatItems.length, 1);
+  assert.ok(!urls.some((u) => u.startsWith('/api/tags/values/batch')));
+  assert.equal(indexCalls, 0);
+  assert.deepEqual(plain(page.tagIndex), [{ id: 9 }]);
+  assert.deepEqual(plain(page.valuesMap), { 9: [{ value: 'old' }] });
+  assert.deepEqual(plain(page.sideCounts), { 1: 99 });
   assert.equal(page.sideTotal, 99);
 });
 
-test('newer index and count responses win over older in-flight ones', async () => {
+test('invalidate cancels in-flight index and value responses', async () => {
   const { win, data } = loadData();
-  const pending = { index: [], counts: [] };
+  const pending = { list: null, index: null, value: null };
+  const urls = [];
   win.API = {
-    get: () => new Promise((done) => { pending.counts.push(done); }),
-    loadAllTagsSafe: () => new Promise((done) => { pending.index.push(done); }),
+    get: (url) => {
+      urls.push(url);
+      return new Promise((done) => {
+        if (url.startsWith('/api/tags/values/batch')) pending.value = done;
+        else pending.list = done;
+      });
+    },
+    loadAllTagsSafe: () => new Promise((done) => { pending.index = done; }),
+  };
+  const page = makePage(win, {
+    view: 'flat',
+    tagIndex: [{ id: 9 }],
+    valuesMap: { 9: [{ value: 'old' }] },
+    _initialized: true,
+  });
+
+  const load = data.refresh(page);
+  pending.list({ ok: true, view: 'flat', items: [{ id: 100 }], pagination: {}, category_counts: {} });
+  await load;
+  assert.ok(pending.index, 'index request started after list');
+  assert.ok(pending.value, 'value request started after list');
+  data.invalidate();
+  pending.index([{ id: 100 }]);
+  pending.value({ ok: true, values: { 100: [{ value: 'new' }] } });
+  await settle();
+
+  assert.ok(urls.some((u) => u.startsWith('/api/tags/values/batch?ids=100')));
+  assert.deepEqual(plain(page.tagIndex), [{ id: 9 }]);
+  assert.deepEqual(plain(page.valuesMap), { 9: [{ value: 'old' }] });
+});
+
+test('newer index and value responses win over older in-flight ones', async () => {
+  const { win, data } = loadData();
+  const lists = [];
+  const indexes = [];
+  const values = [];
+  win.API = {
+    get: (url) => new Promise((done) => {
+      if (url.startsWith('/api/tags/values/batch')) values.push(done);
+      else lists.push(done);
+    }),
+    loadAllTagsSafe: () => new Promise((done) => { indexes.push(done); }),
   };
   const page = makePage(win, { view: 'flat' });
 
-  const indexFirst = data.loadTagIndex(page);
-  const indexSecond = data.loadTagIndex(page);
-  pending.index[1]([{ id: 2 }]);
-  await indexSecond;
-  pending.index[0]([{ id: 1 }]);
-  await indexFirst;
-  assert.deepEqual(JSON.parse(JSON.stringify(page.tagIndex)), [{ id: 2 }]);
+  const first = data.refresh(page);
+  lists[0]({ ok: true, view: 'flat', items: [{ id: 1 }], pagination: {}, category_counts: {} });
+  await first;
+  const second = data.refresh(page);
+  lists[1]({ ok: true, view: 'flat', items: [{ id: 2 }], pagination: {}, category_counts: {} });
+  await second;
 
-  const countsFirst = data.reloadSideCounts(page);
-  const countsSecond = data.reloadSideCounts(page);
-  pending.counts[1]({ ok: true, view: 'tree', tree: [node(2, 2)] });
-  await countsSecond;
-  pending.counts[0]({ ok: true, view: 'tree', tree: [node(1, 1)] });
-  await countsFirst;
-  assert.deepEqual(JSON.parse(JSON.stringify(page.sideCounts)), { 2: 1 });
-  assert.equal(page.sideTotal, 1);
+  indexes[1]([{ id: 2 }]);
+  values[1]({ ok: true, values: { 2: [{ value: 'new' }] } });
+  await settle();
+  assert.deepEqual(plain(page.tagIndex), [{ id: 2 }]);
+  assert.deepEqual(plain(page.valuesMap), { 2: [{ value: 'new' }] });
+
+  indexes[0]([{ id: 1 }]);
+  values[0]({ ok: true, values: { 1: [{ value: 'old' }] } });
+  await settle();
+  assert.deepEqual(plain(page.tagIndex), [{ id: 2 }]);
+  assert.deepEqual(plain(page.valuesMap), { 2: [{ value: 'new' }] });
 });
 
 test('tag index ignores late responses after leaving the flat view', async () => {
   const { win, data } = loadData();
-  let done;
+  const pending = { list: null, index: null, value: null };
   win.API = {
-    loadAllTagsSafe: () => new Promise((resolve) => { done = resolve; }),
+    get: (url) => new Promise((done) => {
+      if (url.startsWith('/api/tags/values/batch')) pending.value = done;
+      else pending.list = done;
+    }),
+    loadAllTagsSafe: () => new Promise((done) => { pending.index = done; }),
   };
   const page = makePage(win, { view: 'flat', tagIndex: [{ id: 7 }] });
-  const load = data.loadTagIndex(page);
-  page.view = 'tree';
-  done([{ id: 8 }]);
+  const load = data.refresh(page);
+  pending.list({ ok: true, view: 'flat', items: [{ id: 8 }], pagination: {}, category_counts: {} });
   await load;
-  assert.deepEqual(JSON.parse(JSON.stringify(page.tagIndex)), [{ id: 7 }]);
+  page.view = 'tree';
+  pending.index([{ id: 8 }]);
+  pending.value({ ok: true, values: { 8: [{ value: 'late' }] } });
+  await settle();
+  assert.deepEqual(plain(page.tagIndex), [{ id: 7 }]);
 });
 
-test('value and sidebar failures report once and reset only the failed data', async () => {
+test('value failure reports one error toast and keeps the loaded list and counts', async () => {
   const { win, toasts, data } = loadData();
+  const tree = [node(1, 1)];
   win.API = {
     get: async (url) => {
       if (url.startsWith('/api/tags/values/batch')) return { ok: false, msg: '值加载失败' };
-      return { ok: false, msg: '计数加载失败' };
+      return { ok: true, view: 'tree', tree, category_counts: { 1: 1 } };
     },
   };
-  const page = makePage(win, { tree: [node(1, 1)], flatItems: [{ id: 2 }], sideCounts: { 1: 5 }, sideTotal: 5 });
-  await data.reloadSideCounts(page);
-  await data.loadValues(page);
-  assert.equal(toasts[0][0], '计数加载失败');
-  assert.equal(toasts[1][0], '值加载失败');
-  assert.deepEqual(JSON.parse(JSON.stringify(page.sideCounts)), { 1: 5 });
-  assert.equal(page.sideTotal, 5);
-  assert.deepEqual(JSON.parse(JSON.stringify(page.valuesMap)), {});
+  const page = makePage(win, {
+    tree: [node(1, 1)], valuesMap: { 1: [{ value: 'old' }] },
+    sideCounts: { 1: 5 }, sideTotal: 5,
+  });
+  await data.refresh(page);
+  await settle();
+
+  assert.equal(toasts.length, 1);
+  assert.equal(toasts[0][1], 'error');
+  assert.equal(page.tree, tree);
+  assert.deepEqual(plain(page.sideCounts), { 1: 1 });
+  assert.equal(page.sideTotal, 1);
+  assert.deepEqual(plain(page.valuesMap), {});
 });
