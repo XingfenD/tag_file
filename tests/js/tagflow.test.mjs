@@ -159,6 +159,64 @@ test('destroy during category load does not start the tag list request', async (
   assert.deepEqual(Array.from(data.categories), []);
 });
 
+test('the latest category reload wins over older responses returning out of order', async () => {
+  const pending = [];
+  const API = {
+    get: (url) => {
+      if (url === '/api/categories') return new Promise((resolve) => { pending.push(resolve); });
+      if (url.startsWith('/api/tags/values/batch')) return Promise.resolve({ ok: true, values: {} });
+      if (url.startsWith('/api/tags?')) {
+        return Promise.resolve({ ok: true, view: 'tree', tree: [], category_counts: {} });
+      }
+      throw new Error('unexpected request ' + url);
+    },
+    loadAllTagsSafe: async () => [],
+  };
+  const { data, settle } = await mountTagPage({ stubs: { API } });
+  pending[0]({ ok: true, items: [{ id: 1, name: 'A' }] });
+  await settle(5);
+
+  const older = data.reloadCategories();
+  const newer = data.reloadCategories();
+  pending[2]({ ok: true, items: [{ id: 2, name: 'B' }] });
+  await newer;
+  assert.deepEqual(Array.from(data.categories), [{ id: 2, name: 'B' }]);
+
+  pending[1]({ ok: true, items: [{ id: 1, name: 'A' }] });
+  await older;
+  assert.deepEqual(Array.from(data.categories), [{ id: 2, name: 'B' }]);
+});
+
+test('a stale category response does not end the sidebar loading state of a newer request', async () => {
+  const pendingCategories = [];
+  const pendingTags = [];
+  const API = {
+    get: (url) => {
+      if (url === '/api/categories') return new Promise((resolve) => { pendingCategories.push(resolve); });
+      if (url.startsWith('/api/tags?')) return new Promise((resolve) => { pendingTags.push(resolve); });
+      if (url.startsWith('/api/tags/values/batch')) return Promise.resolve({ ok: true, values: {} });
+      throw new Error('unexpected request ' + url);
+    },
+    loadAllTagsSafe: async () => [],
+  };
+  const { data, settle } = await mountTagPage({ stubs: { API } });
+  assert.equal(data.catsLoading, true);
+
+  const newer = data.reloadCategories();
+  pendingCategories[0]({ ok: true, items: [{ id: 1, name: 'A' }] });
+  await settle(5);
+  assert.deepEqual(Array.from(data.categories), []);
+  assert.equal(data.catsLoading, true);
+
+  pendingCategories[1]({ ok: true, items: [{ id: 2, name: 'B' }] });
+  await newer;
+  assert.deepEqual(Array.from(data.categories), [{ id: 2, name: 'B' }]);
+  assert.equal(data.catsLoading, false);
+
+  pendingTags[0]({ ok: true, view: 'tree', tree: [], category_counts: {} });
+  await settle(5);
+});
+
 test('saving a description inline updates that tag and refreshes', async () => {
   const puts = [];
   const { data, requests, settle } = await mountTagPage({

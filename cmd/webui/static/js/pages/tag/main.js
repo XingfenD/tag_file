@@ -5,6 +5,7 @@ document.addEventListener('alpine:init', function() {
     var EXPAND_DELAY_MS = 500;
     var renderer = null;
     var destroyed = false;
+    var categorySeq = createSeq();
     var tagData = createTagDataSource();
 
     return {
@@ -248,17 +249,21 @@ document.addEventListener('alpine:init', function() {
           await this.refresh();
         } finally {
           if (!destroyed) {
-            this.loading = false;
             this.catsLoading = false;
           }
         }
       },
 
       reloadCategories: async function() {
-        var resp = await API.get('/api/categories');
-        if (destroyed) return;
-        if (!resp || !resp.ok) { reportFailure(resp, '分类加载失败'); return; }
-        this.categories = resp.items || [];
+        var seq = categorySeq.next();
+        try {
+          var resp = await API.get('/api/categories');
+          if (destroyed || !categorySeq.isCurrent(seq)) return;
+          if (!resp || !resp.ok) { reportFailure(resp, '分类加载失败'); return; }
+          this.categories = resp.items || [];
+        } finally {
+          if (!destroyed && categorySeq.isCurrent(seq)) this.catsLoading = false;
+        }
       },
 
       /* ── Category sidebar: inline rename / add / delete ── */

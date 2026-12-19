@@ -9,6 +9,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - Apply tag list responses in order: update depth limits and category counts only after validation, scope preset-value requests to the current view, clear stale trees on search, and ignore category reloads after page destroy.
 - 标签页仅在校验通过后应用响应中的深度上限与分类计数，预设值只请求当前视图的 ID，搜索时清除旧树，页面销毁后忽略迟到的分类加载。
 
+- Keep only the latest category reload response applied and clear the sidebar loading state from that latest request, while initial load no longer clears the tag list loading flag.
+- 仅应用最新的分类重载响应并由该请求结束侧栏加载态，初始加载不再提前清除标签列表的加载态。
+
 - Publish search query limits from `/api/search/schema` for the builder to read and reject oversized `/api/search` request bodies.
 - 通过 `/api/search/schema` 下发搜索条件上限供构建器读取，并拒绝超大的 `/api/search` 请求体。
 
