@@ -58,6 +58,12 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		categoryName = cat.CategoryName
 	}
 
+	counts, err := rt.TagSvc.CountTagsByCategory()
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
+
 	if view == "tree" {
 		tree, err := rt.TagSvc.ListTagTree(categoryID)
 		if err != nil {
@@ -76,11 +82,6 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 			for _, cat := range cats {
 				catNames[cat.CategoryID] = cat.CategoryName
 			}
-		}
-		counts, err := rt.TagSvc.CountTagsByCategory()
-		if err != nil {
-			respondServiceErr(c, err)
-			return
 		}
 		respondOK(c, "ok", map[string]any{
 			"view":            "tree",
@@ -122,7 +123,6 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	}
 	var tags []tagSvc.TagWithPath
 	var pg Pagination
-	var err error
 	if unpaged {
 		var total int64
 		tags, total, err = load(0, 0)
@@ -141,11 +141,6 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		if catName == "" {
 			catName = catNames[t.CategoryID]
 		}
-		/* 按分类列出时不预载 Category，此时才用请求里的分类名补齐；
-		   补齐必须先核对归属，否则会把别的分类的标签贴上当前分类名。 */
-		if catName == "" && categoryName != "" && t.CategoryID == categoryID {
-			catName = categoryName
-		}
 		tagItems[i] = TagItem{
 			ID:       t.TagID,
 			Name:     t.TagName,
@@ -157,9 +152,10 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		}
 	}
 	respondOK(c, "ok", map[string]any{
-		"view":       "flat",
-		"items":      tagItems,
-		"pagination": pg,
+		"view":            "flat",
+		"items":           tagItems,
+		"pagination":      pg,
+		"category_counts": counts,
 	})
 }
 

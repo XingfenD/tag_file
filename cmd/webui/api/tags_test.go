@@ -194,9 +194,9 @@ func TestListTagsFlatPagesFollowGlobalPathOrder(t *testing.T) {
 	}
 }
 
-// Tree responses publish per-category totals so the sidebar does not need a
+// Tag list responses publish per-category totals so the sidebar does not need a
 // second full-tree request after filtering.
-func TestTreeReportsCategoryCounts(t *testing.T) {
+func TestListTagsReportsCategoryCounts(t *testing.T) {
 	r, db := newTestEngine(t)
 	seedFixture(t, db, "a.txt")
 	var cat model.TagCategory
@@ -207,18 +207,20 @@ func TestTreeReportsCategoryCounts(t *testing.T) {
 	other := model.TagCategory{CategoryName: "空分类"}
 	mustCreate(t, db, &other)
 
-	code, out := doRequest(t, r, "GET", "/api/tags?view=tree", "")
-	if code != 200 || out["ok"] != true {
-		t.Fatalf("tree: %d %v", code, out)
-	}
-	counts, _ := out["category_counts"].(map[string]any)
-	if counts == nil {
-		t.Fatalf("category_counts missing: %v", out)
-	}
-	if got := counts[fmt.Sprint(cat.CategoryID)]; got != float64(2) {
-		t.Errorf("category count = %v, want 2", got)
-	}
-	if _, ok := counts[fmt.Sprint(other.CategoryID)]; ok {
-		t.Errorf("empty category present in counts: %v", counts)
+	for _, view := range []string{"tree", "flat"} {
+		code, out := doRequest(t, r, "GET", "/api/tags?view="+view, "")
+		if code != 200 || out["ok"] != true {
+			t.Fatalf("%s: %d %v", view, code, out)
+		}
+		counts, _ := out["category_counts"].(map[string]any)
+		if counts == nil {
+			t.Fatalf("%s category_counts missing: %v", view, out)
+		}
+		if got := counts[fmt.Sprint(cat.CategoryID)]; got != float64(2) {
+			t.Errorf("%s category count = %v, want 2", view, got)
+		}
+		if _, ok := counts[fmt.Sprint(other.CategoryID)]; ok {
+			t.Errorf("%s empty category present in counts: %v", view, counts)
+		}
 	}
 }

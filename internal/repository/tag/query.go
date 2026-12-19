@@ -2,7 +2,9 @@ package tag
 
 import (
 	"errors"
+	"fmt"
 
+	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
 	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
 	"gorm.io/gorm"
@@ -127,27 +129,70 @@ func (op *FindOperation) ByNameAndCategory(name string, catID uint) *FindOperati
 	return op
 }
 
-// 分页读按显示路径排序；孤父或整段成环时没有可达路径，回退为自身 tag_name。
-// 深度窗口与 TagIndex 一致：只保留末 21 个名字，超出时加 "... / "。
-const tagPathOrderSub = `(
+// Paged reads order by the SQL display path and id. The path CTE matches
+// TagIndex: orphans, self references and each cycle broken at its smallest id
+// are roots, and paths keep at most constant.TagDepthLimit+1 complete names.
+const (
+	tagPathMaxNames       = constant.TagDepthLimit + 1
+	tagPathTruncatedDepth = constant.TagDepthLimit + 2
+)
+
+var tagPathOrderSub = fmt.Sprintf(`(
 	SELECT tags.*,
-		CASE WHEN tp.depth > 21 THEN '... / ' || tp.path ELSE COALESCE(tp.path, tags.tag_name) END AS path
+		CASE WHEN tp.depth > %[1]d THEN '... / ' || tp.path ELSE COALESCE(tp.path, tags.tag_name) END AS path
 	FROM tags
 	LEFT JOIN (
-		WITH RECURSIVE tp(tag_id, path, depth) AS (
-			SELECT tag_id, tag_name, 1 FROM tags
-			WHERE parent_id IS NULL OR parent_id NOT IN (SELECT tag_id FROM tags)
+		WITH RECURSIVE
+		suspicious(tag_id, parent_id) AS MATERIALIZED (
+			SELECT tag_id, parent_id FROM tags
+			WHERE parent_id > tag_id
+		),
+		reach(start_id, node_id) AS (
+			SELECT tag_id, tag_id FROM suspicious
+			UNION
+			SELECT r.start_id, t.parent_id
+			FROM reach r JOIN tags t ON t.tag_id = r.node_id
+			WHERE t.parent_id IS NOT NULL AND t.parent_id <> t.tag_id
+		),
+		break_nodes(tag_id) AS MATERIALIZED (
+			SELECT s.tag_id FROM suspicious s
+			WHERE EXISTS (
+				SELECT 1 FROM reach r JOIN tags t ON t.tag_id = r.node_id
+				WHERE r.start_id = s.tag_id AND t.parent_id = s.tag_id
+			)
+			AND NOT EXISTS (
+				SELECT 1 FROM reach r
+				WHERE r.start_id = s.tag_id AND r.node_id < s.tag_id
+			)
+		),
+		tp(tag_id, path, depth, lens) AS (
+			SELECT tag_id, tag_name, 1, ',' || length(tag_name)
+			FROM tags
+			WHERE parent_id IS NULL OR parent_id = tag_id
+				OR parent_id NOT IN (SELECT tag_id FROM tags)
+				OR tag_id IN (SELECT tag_id FROM break_nodes)
 			UNION ALL
 			SELECT t.tag_id,
-				CASE WHEN tp.depth >= 21
-					THEN substr(tp.path, instr(tp.path, ' / ') + 3) || ' / ' || t.tag_name
+				CASE WHEN tp.depth >= %[1]d
+					THEN substr(tp.path,
+						CAST(CASE WHEN instr(substr(tp.lens, 2), ',') > 0
+							THEN substr(tp.lens, 2, instr(substr(tp.lens, 2), ',') - 1)
+							ELSE substr(tp.lens, 2) END AS INTEGER) + 4)
+						|| ' / ' || t.tag_name
 					ELSE tp.path || ' / ' || t.tag_name END,
-				MIN(tp.depth + 1, 22)
+				CASE WHEN tp.depth >= %[1]d THEN %[2]d ELSE tp.depth + 1 END,
+				CASE WHEN tp.depth >= %[1]d
+					THEN (CASE WHEN instr(substr(tp.lens, 2), ',') > 0
+							THEN substr(tp.lens, 1 + instr(substr(tp.lens, 2), ','))
+							ELSE '' END) || ',' || length(t.tag_name)
+					ELSE tp.lens || ',' || length(t.tag_name) END
 			FROM tags t JOIN tp ON t.parent_id = tp.tag_id
+			WHERE t.tag_id <> t.parent_id
+				AND t.tag_id NOT IN (SELECT tag_id FROM break_nodes)
 		)
 		SELECT tag_id, path, depth FROM tp
 	) tp ON tp.tag_id = tags.tag_id
-) AS tags`
+) AS tags`, tagPathMaxNames, tagPathTruncatedDepth)
 
 // ListWithPath returns one page ordered by display path and id. Category names
 // are preloaded only for the all-categories listing; callers with a category id
@@ -161,7 +206,7 @@ func (r *Repository) ListWithPath(categoryID uint, offset, limit int) ([]TagWith
 		cq = cq.Where("category_id = ?", categoryID)
 		q = q.Where("category_id = ?", categoryID)
 	}
-	return sharedrepo.Page[TagWithPath](cq, q, "path, tag_id", offset, limit)
+	return sharedrepo.Page[TagWithPath](cq, q, "path, +tag_id", offset, limit)
 }
 
 // SearchWithPath matches tag names inside an optional category, ordered by
@@ -175,26 +220,58 @@ func (r *Repository) SearchWithPath(categoryID uint, keyword string, offset, lim
 		cq = cq.Where("category_id = ?", categoryID)
 		q = q.Where("category_id = ?", categoryID)
 	}
-	return sharedrepo.Page[TagWithPath](cq, q, "path, tag_id", offset, limit)
+	return sharedrepo.Page[TagWithPath](cq, q, "path, +tag_id", offset, limit)
 }
 
-// FindWithAncestors reads the requested tags plus their parent chains in one
-// upward recursive query; UNION terminates cycles and missing parents drop out.
+// tagQueryChunk keeps each IN list below SQLite's bound-parameter limit.
+const tagQueryChunk = 500
+
+func uniqueIDs(ids []uint) []uint {
+	seen := make(map[uint]struct{}, len(ids))
+	out := make([]uint, 0, len(ids))
+	for _, id := range ids {
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
+}
+
+// FindWithAncestors reads the requested tags plus their parent chains in
+// upward recursive queries, batching large id sets and deduplicating rows.
 func (r *Repository) FindWithAncestors(ids []uint) ([]model.Tag, error) {
+	ids = uniqueIDs(ids)
 	if len(ids) == 0 {
 		return nil, nil
 	}
+	seen := make(map[uint]struct{}, len(ids))
 	var tags []model.Tag
-	err := r.db.Raw(`
-		WITH RECURSIVE ancestors(id) AS (
-			SELECT tag_id FROM tags WHERE tag_id IN ?
-			UNION
-			SELECT t.parent_id FROM tags t INNER JOIN ancestors a ON t.tag_id = a.id
-			WHERE t.parent_id IS NOT NULL
-		)
-		SELECT tags.* FROM tags INNER JOIN ancestors ON ancestors.id = tags.tag_id
-	`, ids).Scan(&tags).Error
-	return tags, err
+	for start := 0; start < len(ids); start += tagQueryChunk {
+		end := min(start+tagQueryChunk, len(ids))
+		var batch []model.Tag
+		err := r.db.Raw(`
+			WITH RECURSIVE ancestors(id) AS (
+				SELECT tag_id FROM tags WHERE tag_id IN ?
+				UNION
+				SELECT t.parent_id FROM tags t INNER JOIN ancestors a ON t.tag_id = a.id
+				WHERE t.parent_id IS NOT NULL
+			)
+			SELECT tags.* FROM tags INNER JOIN ancestors ON ancestors.id = tags.tag_id
+		`, ids[start:end]).Scan(&batch).Error
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range batch {
+			if _, ok := seen[t.TagID]; ok {
+				continue
+			}
+			seen[t.TagID] = struct{}{}
+			tags = append(tags, t)
+		}
+	}
+	return tags, nil
 }
 
 // ListLibraryRows joins each tag with its category name for AI prompt parsing.

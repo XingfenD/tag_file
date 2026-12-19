@@ -6,6 +6,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Fixed / 修复
 
+- Match flat and search tag display paths to tree paths: break cycles at the smallest tag id, truncate at whole-name boundaries, and dedupe or batch large id lists under SQLite's bind-parameter limit.
+- 平铺与搜索的标签展示路径与树路径一致：在最小标签 ID 处断环、按完整名称边界截断，并对大 ID 列表去重和分批查询以避开 SQLite 参数上限。
+
 - Keep orphaned, self-referencing and cyclic tags visible in the tag tree by breaking each cycle at its smallest tag id instead of hiding the component.
 - 孤儿、自引用与成环标签继续出现在标签树中，每个环在最小标签 ID 处断开，不再整段消失。
 

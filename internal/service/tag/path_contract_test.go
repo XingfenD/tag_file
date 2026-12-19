@@ -1,6 +1,7 @@
 package tag_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/XingfenD/tag_file/internal/model"
 	svctag "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/XingfenD/tag_file/internal/testdb"
+	"gorm.io/gorm"
 )
 
 // pathFixture seeds one category with every shape the path contract names:
@@ -15,10 +17,12 @@ import (
 // cycles and deep chains. The same rows feed the SQL and Go path assertions.
 type pathFixture struct {
 	app    *app.App
+	db     *gorm.DB
 	cat    model.TagCategory
 	ids    map[string]uint
 	allIDs []uint
 	deep   []string
+	sep    []string
 }
 
 func newPathFixture(t *testing.T) *pathFixture {
@@ -26,7 +30,7 @@ func newPathFixture(t *testing.T) *pathFixture {
 	db := testdb.New(t)
 	application := app.New(db)
 	cat := mustCategory(t, application, "路径")
-	f := &pathFixture{app: application, cat: *cat, ids: map[string]uint{}}
+	f := &pathFixture{app: application, db: db, cat: *cat, ids: map[string]uint{}}
 
 	add := func(name string, parent uint) model.Tag {
 		t.Helper()
@@ -98,6 +102,17 @@ func newPathFixture(t *testing.T) *pathFixture {
 		prev = tag.TagID
 	}
 
+	// Deep chain whose root name contains the display separator.
+	sepRoot := add("A / B", 0)
+	f.sep = append(f.sep, "A / B")
+	prev = sepRoot.TagID
+	for i := 1; i <= 23; i++ {
+		name := fmt.Sprintf("s%d", i)
+		tag := add(name, prev)
+		f.sep = append(f.sep, name)
+		prev = tag.TagID
+	}
+
 	return f
 }
 
@@ -114,32 +129,48 @@ func (f *pathFixture) path(t *testing.T, name string) string {
 	return paths[id]
 }
 
+func (f *pathFixture) tags(t *testing.T) []model.Tag {
+	t.Helper()
+	var tags []model.Tag
+	if err := f.db.Order("tag_id").Find(&tags).Error; err != nil {
+		t.Fatalf("load tags: %v", err)
+	}
+	return tags
+}
+
+var pathContractCases = []struct {
+	name string
+	want string
+}{
+	{"A", "A"},
+	{"B", "A / B"},
+	{"C", "A / B / C"},
+	{"D", "A / D"},
+	{"孤儿", "孤儿"},
+	{"孤儿子", "孤儿 / 孤儿子"},
+	{"自引用", "自引用"},
+	{"环X", "环X"},
+	{"环Y", "环X / 环Y"},
+	{"环三", "环三"},
+	{"环十二", "环三 / 环十二"},
+	{"环八", "环三 / 环十二 / 环八"},
+	{"环外一", "环三 / 环十二 / 环八 / 环外一"},
+	{"环外二", "环三 / 环十二 / 环外二"},
+}
+
 func TestTagPathContract(t *testing.T) {
 	f := newPathFixture(t)
-
-	cases := []struct {
-		name string
-		want string
-	}{
-		{"A", "A"},
-		{"B", "A / B"},
-		{"C", "A / B / C"},
-		{"D", "A / D"},
-		{"孤儿", "孤儿"},
-		{"孤儿子", "孤儿 / 孤儿子"},
-		{"自引用", "自引用"},
-		{"环X", "环X"},
-		{"环Y", "环X / 环Y"},
-		{"环三", "环三"},
-		{"环十二", "环三 / 环十二"},
-		{"环八", "环三 / 环十二 / 环八"},
-		{"环外一", "环三 / 环十二 / 环八 / 环外一"},
-		{"环外二", "环三 / 环十二 / 环外二"},
-	}
-	for _, tc := range cases {
+	idx := svctag.NewTagIndex(f.tags(t))
+	for _, tc := range pathContractCases {
 		if got := f.path(t, tc.name); got != tc.want {
-			t.Errorf("path(%s) = %q, want %q", tc.name, got, tc.want)
+			t.Errorf("TagPathsByIDs(%s) = %q, want %q", tc.name, got, tc.want)
 		}
+		if got := idx.Path(f.ids[tc.name]); got != tc.want {
+			t.Errorf("TagIndex.Path(%s) = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	if idx.Paths(nil) != nil {
+		t.Error("Paths(nil) = non-nil, want nil")
 	}
 
 	// Repeated names are distinguished by their parent chain.
@@ -152,6 +183,7 @@ func TestTagPathContract(t *testing.T) {
 
 func TestTagPathDepthTruncation(t *testing.T) {
 	f := newPathFixture(t)
+	idx := svctag.NewTagIndex(f.tags(t))
 	// d20 is 20 names deep, d21 is 21 names, d22+ must truncate.
 	if got := f.path(t, f.deep[19]); strings.HasPrefix(got, "...") {
 		t.Errorf("20-name path truncated: %q", got)
@@ -159,8 +191,8 @@ func TestTagPathDepthTruncation(t *testing.T) {
 	if got := f.path(t, f.deep[20]); strings.HasPrefix(got, "...") {
 		t.Errorf("21-name path truncated: %q", got)
 	}
-	for _, idx := range []int{21, 22, 24} {
-		name := f.deep[idx]
+	for _, i := range []int{21, 22, 24} {
+		name := f.deep[i]
 		got := f.path(t, name)
 		if !strings.HasPrefix(got, "... / ") {
 			t.Errorf("path(%s) = %q, want ... prefix", name, got)
@@ -170,6 +202,24 @@ func TestTagPathDepthTruncation(t *testing.T) {
 		}
 		if !strings.HasSuffix(got, " / "+name) {
 			t.Errorf("path(%s) = %q, want current node last", name, got)
+		}
+		if got := idx.Path(f.ids[name]); got != f.path(t, name) {
+			t.Errorf("TagIndex.Path(%s) = %q, want SQL path %q", name, got, f.path(t, name))
+		}
+	}
+
+	// A separator inside a root name is part of that node, not a cut point.
+	for _, depth := range []int{21, 22, 23} {
+		name := f.sep[depth]
+		want := "... / " + strings.Join(f.sep[depth-20:depth+1], " / ")
+		if got := f.path(t, name); got != want {
+			t.Errorf("separator-chain path(%s) = %q, want %q", name, got, want)
+		}
+		if got := idx.Path(f.ids[name]); got != want {
+			t.Errorf("TagIndex.Path(%s) = %q, want %q", name, got, want)
+		}
+		if strings.Contains(f.path(t, name), "B / s") {
+			t.Errorf("separator-chain path(%s) left root suffix: %q", name, f.path(t, name))
 		}
 	}
 }
@@ -186,6 +236,13 @@ func TestTagPathsByIDsMissingAndDuplicates(t *testing.T) {
 	}
 	if got := paths[424242]; got != "?" {
 		t.Errorf("missing id path = %q, want ?", got)
+	}
+	idx := svctag.NewTagIndex(f.tags(t))
+	if got := idx.Paths([]uint{b, b})[b]; got != "A / B" {
+		t.Errorf("TagIndex duplicate id path = %q, want A / B", got)
+	}
+	if got := idx.Path(424242); got != "?" {
+		t.Errorf("TagIndex missing id path = %q, want ?", got)
 	}
 }
 
@@ -282,8 +339,8 @@ func TestTagQueryCounts(t *testing.T) {
 	}
 }
 
-// Flat pages and TagPathsByIDs share one display-path contract for every
-// acyclic component, including depth truncation; cyclic fallbacks stay sorted.
+// Flat pages and TagPathsByIDs share one display-path contract for ordinary,
+// orphaned, cyclic and deep components.
 func TestFlatPathsMatchDisplayPathContract(t *testing.T) {
 	f := newPathFixture(t)
 	rows, _, err := f.app.Tag.ListTagsByCategoryID(f.cat.CategoryID, 0, 0)
@@ -298,14 +355,7 @@ func TestFlatPathsMatchDisplayPathContract(t *testing.T) {
 	if err != nil {
 		t.Fatalf("paths: %v", err)
 	}
-	cyclic := map[string]bool{"环X": true, "环Y": true, "环三": true, "环八": true, "环十二": true, "环外一": true, "环外二": true}
 	for _, row := range rows {
-		if cyclic[row.TagName] {
-			if row.Path != row.TagName {
-				t.Errorf("cyclic row %s path = %q, want deterministic own name", row.TagName, row.Path)
-			}
-			continue
-		}
 		if row.Path != paths[row.TagID] {
 			t.Errorf("row %s path = %q, Go path = %q", row.TagName, row.Path, paths[row.TagID])
 		}

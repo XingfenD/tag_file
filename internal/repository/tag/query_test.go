@@ -1,6 +1,7 @@
 package tag_test
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"testing"
@@ -161,3 +162,55 @@ func TestListOrderedByDisplayPathAcrossPages(t *testing.T) {
 }
 
 func uintp(v uint) *uint { return &v }
+
+func TestFindWithAncestorsHandlesLargeAndDuplicateIDLists(t *testing.T) {
+	db := testdb.New(t)
+	repo := repoTag.NewRepository(db)
+	cat := model.TagCategory{CategoryName: "批量"}
+	if err := db.Create(&cat).Error; err != nil {
+		t.Fatal(err)
+	}
+	root := model.Tag{CategoryID: cat.CategoryID, TagName: "root"}
+	if err := db.Create(&root).Error; err != nil {
+		t.Fatal(err)
+	}
+	child := model.Tag{CategoryID: cat.CategoryID, TagName: "child", ParentID: &root.TagID}
+	if err := db.Create(&child).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	many := make([]uint, 40000)
+	for i := range many {
+		if i%2 == 0 {
+			many[i] = root.TagID
+		} else {
+			many[i] = child.TagID
+		}
+	}
+	tags, err := repo.FindWithAncestors(many)
+	if err != nil {
+		t.Fatalf("FindWithAncestors duplicates: %v", err)
+	}
+	if len(tags) != 2 {
+		t.Fatalf("duplicate id list returned %d tags, want 2", len(tags))
+	}
+
+	bulk := make([]model.Tag, 1200)
+	for i := range bulk {
+		bulk[i] = model.Tag{CategoryID: cat.CategoryID, TagName: fmt.Sprintf("bulk-%d", i)}
+	}
+	if err := db.CreateInBatches(&bulk, 100).Error; err != nil {
+		t.Fatalf("create bulk tags: %v", err)
+	}
+	ids := make([]uint, len(bulk))
+	for i := range bulk {
+		ids[i] = bulk[i].TagID
+	}
+	tags, err = repo.FindWithAncestors(ids)
+	if err != nil {
+		t.Fatalf("FindWithAncestors batched: %v", err)
+	}
+	if len(tags) != len(ids) {
+		t.Fatalf("batched id list returned %d tags, want %d", len(tags), len(ids))
+	}
+}
