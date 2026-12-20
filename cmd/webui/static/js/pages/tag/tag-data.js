@@ -3,6 +3,7 @@ function createTagDataSource() {
   var listSeq = createSeq();
   var indexSeq = createSeq();
   var valuesSeq = createSeq();
+  var indexRequest = null;
 
   function applyCategoryCounts(page, counts) {
     var sideCounts = {};
@@ -16,13 +17,25 @@ function createTagDataSource() {
     page.sideTotal = total;
   }
 
-  /* 平铺视图下树是空的，父标签联想改从整份索引接口取。
-     all=1 契约在 loadAllTagsSafe 里（view=flat），这里不手拼查询串。 */
+  /* 平铺视图的整份索引在多次刷新间复用：在途请求合并为一次，已加载结果
+     直接复用，invalidate 后重新拉取。all=1 契约在 loadAllTagsSafe 里。 */
+  function loadIndex() {
+    if (indexRequest) return indexRequest;
+    var request = API.loadAllTagsSafe().then(function(tags) {
+      return tags || [];
+    }, function(err) {
+      if (indexRequest === request) indexRequest = null;
+      throw err;
+    });
+    indexRequest = request;
+    return request;
+  }
+
   async function loadTagIndex(page) {
     var seq = indexSeq.next();
-    var tags = await API.loadAllTagsSafe();
+    var tags = await loadIndex();
     if (!indexSeq.isCurrent(seq) || page.view !== 'flat') return;
-    page.tagIndex = tags || [];
+    page.tagIndex = tags;
   }
 
   async function loadValues(page) {
@@ -90,6 +103,7 @@ function createTagDataSource() {
     listSeq.bump();
     indexSeq.bump();
     valuesSeq.bump();
+    indexRequest = null;
   }
 
   return {

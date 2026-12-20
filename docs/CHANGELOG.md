@@ -6,6 +6,9 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Fixed / 修复
 
+- Detect non-self parent cycles before computing tag display paths and reuse the linear TagIndex cycle break, avoiding recursive reachability scans on long cycles.
+- 计算标签展示路径前先检测非自环的父级环并复用 TagIndex 的线性断环，避免长环上的递归可达性扫描。
+
 - Match flat and search tag display paths to tree paths: break cycles at the smallest tag id, truncate at whole-name boundaries, and dedupe or batch large id lists under SQLite's bind-parameter limit.
 - 平铺与搜索的标签展示路径与树路径一致：在最小标签 ID 处断环、按完整名称边界截断，并对大 ID 列表去重和分批查询以避开 SQLite 参数上限。
 

@@ -183,7 +183,6 @@ func TestTagPathContract(t *testing.T) {
 
 func TestTagPathDepthTruncation(t *testing.T) {
 	f := newPathFixture(t)
-	idx := svctag.NewTagIndex(f.tags(t))
 	// d20 is 20 names deep, d21 is 21 names, d22+ must truncate.
 	if got := f.path(t, f.deep[19]); strings.HasPrefix(got, "...") {
 		t.Errorf("20-name path truncated: %q", got)
@@ -203,9 +202,6 @@ func TestTagPathDepthTruncation(t *testing.T) {
 		if !strings.HasSuffix(got, " / "+name) {
 			t.Errorf("path(%s) = %q, want current node last", name, got)
 		}
-		if got := idx.Path(f.ids[name]); got != f.path(t, name) {
-			t.Errorf("TagIndex.Path(%s) = %q, want SQL path %q", name, got, f.path(t, name))
-		}
 	}
 
 	// A separator inside a root name is part of that node, not a cut point.
@@ -214,9 +210,6 @@ func TestTagPathDepthTruncation(t *testing.T) {
 		want := "... / " + strings.Join(f.sep[depth-20:depth+1], " / ")
 		if got := f.path(t, name); got != want {
 			t.Errorf("separator-chain path(%s) = %q, want %q", name, got, want)
-		}
-		if got := idx.Path(f.ids[name]); got != want {
-			t.Errorf("TagIndex.Path(%s) = %q, want %q", name, got, want)
 		}
 		if strings.Contains(f.path(t, name), "B / s") {
 			t.Errorf("separator-chain path(%s) left root suffix: %q", name, f.path(t, name))

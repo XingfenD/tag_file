@@ -58,10 +58,17 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		categoryName = cat.CategoryName
 	}
 
-	counts, err := rt.TagSvc.CountTagsByCategory()
-	if err != nil {
-		respondServiceErr(c, err)
-		return
+	// all=1 is the autocomplete contract: one request, no paging loop and no
+	// sidebar counts the caller never renders.
+	unpaged := view == "flat" && c.Query("all") == "1"
+	var counts map[uint]int64
+	if !unpaged {
+		var err error
+		counts, err = rt.TagSvc.CountTagsByCategory()
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
 	}
 
 	if view == "tree" {
@@ -92,8 +99,6 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		return
 	}
 
-	// all=1 is the autocomplete contract: one request, no paging loop.
-	unpaged := c.Query("all") == "1"
 	page := parsePage(c)
 
 	catNames := map[uint]string{}
@@ -123,6 +128,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 	}
 	var tags []tagSvc.TagWithPath
 	var pg Pagination
+	var err error
 	if unpaged {
 		var total int64
 		tags, total, err = load(0, 0)
@@ -151,12 +157,15 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 			Desc:     t.Description,
 		}
 	}
-	respondOK(c, "ok", map[string]any{
-		"view":            "flat",
-		"items":           tagItems,
-		"pagination":      pg,
-		"category_counts": counts,
-	})
+	resp := map[string]any{
+		"view":       "flat",
+		"items":      tagItems,
+		"pagination": pg,
+	}
+	if counts != nil {
+		resp["category_counts"] = counts
+	}
+	respondOK(c, "ok", resp)
 }
 
 func convertTagTree(nodes []tagSvc.TagTreeNode, catNames map[uint]string) []*TagTreeItem {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/tagtree"
 )
 
 // TagIndex is a per-operation index over one snapshot of tags. It resolves
@@ -51,7 +52,7 @@ func NewTagIndex(tags []model.Tag) *TagIndex {
 		}
 		idx.parent[id] = p
 	}
-	idx.breakCycles(ids)
+	tagtree.BreakCycles(idx.parent, ids)
 
 	for _, id := range ids {
 		if p, ok := idx.parent[id]; ok {
@@ -65,45 +66,6 @@ func NewTagIndex(tags []model.Tag) *TagIndex {
 		idx.sortSiblings(idx.children[p])
 	}
 	return idx
-}
-
-// breakCycles detaches the parent edge of the smallest id in every cycle so the
-// remaining edges form a forest and every node stays reachable as a temp root.
-func (idx *TagIndex) breakCycles(ids []uint) {
-	done := make(map[uint]bool, len(ids))
-	for _, start := range ids {
-		if done[start] {
-			continue
-		}
-		var path []uint
-		pos := make(map[uint]int)
-		cur := start
-		for {
-			if done[cur] {
-				break
-			}
-			if p, seen := pos[cur]; seen {
-				minID := path[p]
-				for _, n := range path[p+1:] {
-					if n < minID {
-						minID = n
-					}
-				}
-				delete(idx.parent, minID)
-				break
-			}
-			pos[cur] = len(path)
-			path = append(path, cur)
-			next, ok := idx.parent[cur]
-			if !ok {
-				break
-			}
-			cur = next
-		}
-		for _, n := range path {
-			done[n] = true
-		}
-	}
 }
 
 func (idx *TagIndex) sortSiblings(ids []uint) {

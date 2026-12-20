@@ -49,6 +49,9 @@ func TestListTagsAllReturnsEveryRow(t *testing.T) {
 	if len(items) != 12 {
 		t.Errorf("all=1 items = %d, want 12 (one tag from the fixture plus 11)", len(items))
 	}
+	if _, ok := out["category_counts"]; ok {
+		t.Errorf("all=1 response carried category_counts: %v", out)
+	}
 }
 
 func pagedItems(out map[string]any) ([]any, bool) {

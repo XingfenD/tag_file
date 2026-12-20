@@ -57,10 +57,11 @@ document.addEventListener('alpine:init', function() {
         onRenamed: async function() {
           await this.reloadCategories();
           if (destroyed) return;
-          this.refresh();
+          this.refreshAfterWrite();
         },
         onCreated: function(id, name) {
           this.categories.push({ id: id, name: name, desc: '' });
+          tagData.invalidate();
           this.selectCategory(id);
         }
       }),
@@ -188,7 +189,7 @@ document.addEventListener('alpine:init', function() {
           description: String(value == null ? '' : value).trim()
         });
         reportResultOrThrow(resp, '描述已更新', '更新失败');
-        this.refresh();
+        this.refreshAfterWrite();
       },
 
       /* 拖拽悬停折叠节点：停留 500ms 自动展开，避免为了放进子级先松手。 */
@@ -243,18 +244,13 @@ document.addEventListener('alpine:init', function() {
       loadInitial: async function() {
         this.loading = true;
         this.error = '';
-        try {
-          await this.reloadCategories();
-          if (destroyed) return;
-          await this.refresh();
-        } finally {
-          if (!destroyed) {
-            this.catsLoading = false;
-          }
-        }
+        await this.reloadCategories();
+        if (destroyed) return;
+        await this.refresh();
       },
 
       reloadCategories: async function() {
+        if (destroyed) return;
         var seq = categorySeq.next();
         try {
           var resp = await API.get('/api/categories');
@@ -283,12 +279,17 @@ document.addEventListener('alpine:init', function() {
         if (this.category === String(id)) this.category = '';
         /* 底部新建标签表单只校验非空，留着旧 id 会 POST 已删除的分类。 */
         if (String(this.addCategoryID) === String(id)) this.addCategoryID = '';
-        this.refresh();
+        this.refreshAfterWrite();
       },
 
       refresh: function(silent) {
         if (destroyed) return Promise.resolve();
         return tagData.refresh(this, silent);
+      },
+
+      refreshAfterWrite: function(silent) {
+        tagData.invalidate();
+        return this.refresh(silent);
       },
 
       valuesOf: function(id) {
@@ -456,6 +457,7 @@ document.addEventListener('alpine:init', function() {
           if (reportResult(resp, parentName
               ? '标签已移动到 «' + parentName + '» 下'
               : '标签已移动到顶级', '移动失败')) {
+            tagData.invalidate();
             if (!self.applyLocalMove(tagID, parentName, parentID)) await self.refresh(true);
           }
         });
@@ -501,7 +503,7 @@ document.addEventListener('alpine:init', function() {
             self.addParentReset++;
             self.addName = '';
             self.addDesc = '';
-            self.refresh();
+            self.refreshAfterWrite();
           }
         });
       },
@@ -509,7 +511,7 @@ document.addEventListener('alpine:init', function() {
       deleteTag: function(tagID, tagName) {
         var self = this;
         confirmDelete('确定删除标签 «' + tagName + '»？', '/api/tags/' + tagID, {
-          okMsg: '标签已删除', failMsg: '删除失败', onOk: function() { self.refresh(); }
+          okMsg: '标签已删除', failMsg: '删除失败', onOk: function() { self.refreshAfterWrite(); }
         });
       },
 
@@ -530,7 +532,7 @@ document.addEventListener('alpine:init', function() {
               parent_tag_id: parentID
             });
             if (!reportResult(resp, '子标签已添加', '添加失败')) return false;
-            self.refresh();
+            self.refreshAfterWrite();
           }
         });
       },
@@ -571,7 +573,7 @@ document.addEventListener('alpine:init', function() {
             if (Object.keys(body).length === 0) return true;
             var resp = await API.put('/api/tags/' + item.id, body);
             if (!reportResult(resp, '标签已更新', '更新失败')) return false;
-            self.refresh();
+            self.refreshAfterWrite();
           }
         });
       },
@@ -590,7 +592,7 @@ document.addEventListener('alpine:init', function() {
             var val = values.value.trim();
             var resp = await API.post('/api/tags/values', { tag_id: tagID, value: val });
             if (!reportResult(resp, '预设值已添加', '添加失败')) return false;
-            self.refresh();
+            self.refreshAfterWrite();
           }
         });
       },
@@ -599,7 +601,7 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         var params = 'tag_id=' + encodeURIComponent(tagID) + '&value=' + encodeURIComponent(val);
         confirmDelete('确定删除值 «' + val + '»？', '/api/tags/values?' + params, {
-          okMsg: '预设值已删除', failMsg: '删除失败', onOk: function() { self.refresh(); }
+          okMsg: '预设值已删除', failMsg: '删除失败', onOk: function() { self.refreshAfterWrite(); }
         });
       }
     };

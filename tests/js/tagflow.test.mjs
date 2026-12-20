@@ -157,37 +157,12 @@ test('destroy during category load does not start the tag list request', async (
 
   assert.deepEqual(requests, ['/api/categories']);
   assert.deepEqual(Array.from(data.categories), []);
+
+  await data.reloadCategories();
+  assert.deepEqual(requests, ['/api/categories'], 'a destroyed page starts no category request');
 });
 
-test('the latest category reload wins over older responses returning out of order', async () => {
-  const pending = [];
-  const API = {
-    get: (url) => {
-      if (url === '/api/categories') return new Promise((resolve) => { pending.push(resolve); });
-      if (url.startsWith('/api/tags/values/batch')) return Promise.resolve({ ok: true, values: {} });
-      if (url.startsWith('/api/tags?')) {
-        return Promise.resolve({ ok: true, view: 'tree', tree: [], category_counts: {} });
-      }
-      throw new Error('unexpected request ' + url);
-    },
-    loadAllTagsSafe: async () => [],
-  };
-  const { data, settle } = await mountTagPage({ stubs: { API } });
-  pending[0]({ ok: true, items: [{ id: 1, name: 'A' }] });
-  await settle(5);
-
-  const older = data.reloadCategories();
-  const newer = data.reloadCategories();
-  pending[2]({ ok: true, items: [{ id: 2, name: 'B' }] });
-  await newer;
-  assert.deepEqual(Array.from(data.categories), [{ id: 2, name: 'B' }]);
-
-  pending[1]({ ok: true, items: [{ id: 1, name: 'A' }] });
-  await older;
-  assert.deepEqual(Array.from(data.categories), [{ id: 2, name: 'B' }]);
-});
-
-test('a stale category response does not end the sidebar loading state of a newer request', async () => {
+function pendingCategoryAPI() {
   const pendingCategories = [];
   const pendingTags = [];
   const API = {
@@ -199,6 +174,30 @@ test('a stale category response does not end the sidebar loading state of a newe
     },
     loadAllTagsSafe: async () => [],
   };
+  return { API, pendingCategories, pendingTags };
+}
+
+test('the latest category reload wins over older responses returning out of order', async () => {
+  const { API, pendingCategories, pendingTags } = pendingCategoryAPI();
+  const { data, settle } = await mountTagPage({ stubs: { API } });
+  pendingCategories[0]({ ok: true, items: [{ id: 1, name: 'A' }] });
+  await settle(5);
+  pendingTags[0]({ ok: true, view: 'tree', tree: [], category_counts: {} });
+  await settle();
+
+  const older = data.reloadCategories();
+  const newer = data.reloadCategories();
+  pendingCategories[2]({ ok: true, items: [{ id: 2, name: 'B' }] });
+  await newer;
+  assert.deepEqual(Array.from(data.categories), [{ id: 2, name: 'B' }]);
+
+  pendingCategories[1]({ ok: true, items: [{ id: 1, name: 'A' }] });
+  await older;
+  assert.deepEqual(Array.from(data.categories), [{ id: 2, name: 'B' }]);
+});
+
+test('a stale category response does not end the sidebar loading state of a newer request', async () => {
+  const { API, pendingCategories, pendingTags } = pendingCategoryAPI();
   const { data, settle } = await mountTagPage({ stubs: { API } });
   assert.equal(data.catsLoading, true);
 
@@ -208,13 +207,15 @@ test('a stale category response does not end the sidebar loading state of a newe
   assert.deepEqual(Array.from(data.categories), []);
   assert.equal(data.catsLoading, true);
 
+  assert.ok(pendingTags[0], 'the tag list starts after the first category response');
+  pendingTags[0]({ ok: true, view: 'tree', tree: [], category_counts: {} });
+  await settle(5);
+  assert.equal(data.catsLoading, true, 'the tag list finishing must not settle the newer category load');
+
   pendingCategories[1]({ ok: true, items: [{ id: 2, name: 'B' }] });
   await newer;
   assert.deepEqual(Array.from(data.categories), [{ id: 2, name: 'B' }]);
   assert.equal(data.catsLoading, false);
-
-  pendingTags[0]({ ok: true, view: 'tree', tree: [], category_counts: {} });
-  await settle(5);
 });
 
 test('saving a description inline updates that tag and refreshes', async () => {
@@ -261,7 +262,7 @@ test('flat view autocomplete prefers the full tag index over the stale tree', as
   assert.deepEqual(data.parentTagChoices().map((t) => t.id), [9]);
 });
 
-test('loadTagIndex asks the flat all-tags endpoint', async () => {
+test('loadTagIndex asks the flat all-tags endpoint once per index until a write invalidates it', async () => {
   let calls = 0;
   const { data, settle } = await mountTagPage({
     stubs: {
@@ -276,9 +277,16 @@ test('loadTagIndex asks the flat all-tags endpoint', async () => {
 
   data.switchView('flat');
   await settle(5);
-
   assert.equal(calls, 1);
   assert.deepEqual(data.tagIndex.map((t) => t.id), [1]);
+
+  data.switchView('flat');
+  await settle(5);
+  assert.equal(calls, 1, 'flat refreshes reuse the loaded index');
+
+  await data.saveTagDescription({ id: 1, name: 'a' }, 'new desc');
+  await settle(5);
+  assert.equal(calls, 2, 'a write invalidates the index');
 });
 
 test('flat tag rows show a dash for roots and the parent name for children', async () => {

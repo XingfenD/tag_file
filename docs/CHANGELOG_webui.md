@@ -6,6 +6,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Fixed / 修复
 
+- Settle the category sidebar loading state only from the latest category reload and skip category requests once the page is destroyed.
+- 分类侧栏加载态仅由最新一次分类重载收尾，页面销毁后不再发起分类请求。
+
 - Apply tag list responses in order: update depth limits and category counts only after validation, scope preset-value requests to the current view, clear stale trees on search, and ignore category reloads after page destroy.
 - 标签页仅在校验通过后应用响应中的深度上限与分类计数，预设值只请求当前视图的 ID，搜索时清除旧树，页面销毁后忽略迟到的分类加载。
 
@@ -43,6 +46,12 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - 列表为空时把越界页码夹到第 1 页，分页不再同时给出不存在的上一页与下一页。
 
 ### Changed / 变更
+
+- Reuse the in-flight or loaded full tag index across flat-view refreshes and invalidate it after tag writes.
+- 平铺视图多次刷新复用同一份在途或已加载的全量标签索引，标签写入后失效重取。
+
+- Skip grouped category counting for the all=1 flat autocomplete listing, which does not use category counts.
+- 全量自动补全的 flat all=1 列表不再统计各分类标签数，该响应不携带分类计数。
 
 - Centralize the tag page's paginated list, flat full-tag index, sidebar counts and preset-value loading with shared request sequencing and destroy invalidation, preserving endpoint shapes and the safe all-tags fallback.
 - 将标签页的分页列表、平铺全量索引、侧栏计数与预设值加载收进独立数据源，统一请求序号与销毁失效，保留接口查询形态与全量标签安全降级。

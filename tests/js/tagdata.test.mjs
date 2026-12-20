@@ -237,7 +237,7 @@ test('invalidate cancels in-flight index and value responses', async () => {
   assert.deepEqual(plain(page.valuesMap), { 9: [{ value: 'old' }] });
 });
 
-test('newer index and value responses win over older in-flight ones', async () => {
+test('flat refreshes share the tag index until invalidate, while newer value responses win', async () => {
   const { win, data } = loadData();
   const lists = [];
   const indexes = [];
@@ -257,18 +257,37 @@ test('newer index and value responses win over older in-flight ones', async () =
   const second = data.refresh(page);
   lists[1]({ ok: true, view: 'flat', items: [{ id: 2 }], pagination: {}, category_counts: {} });
   await second;
+  assert.equal(indexes.length, 1, 'concurrent flat refreshes share one index request');
 
-  indexes[1]([{ id: 2 }]);
+  indexes[0]([{ id: 2 }]);
   values[1]({ ok: true, values: { 2: [{ value: 'new' }] } });
   await settle();
   assert.deepEqual(plain(page.tagIndex), [{ id: 2 }]);
   assert.deepEqual(plain(page.valuesMap), { 2: [{ value: 'new' }] });
 
-  indexes[0]([{ id: 1 }]);
   values[0]({ ok: true, values: { 1: [{ value: 'old' }] } });
   await settle();
-  assert.deepEqual(plain(page.tagIndex), [{ id: 2 }]);
   assert.deepEqual(plain(page.valuesMap), { 2: [{ value: 'new' }] });
+
+  const third = data.refresh(page);
+  lists[2]({ ok: true, view: 'flat', items: [{ id: 3 }], pagination: {}, category_counts: {} });
+  await third;
+  await settle();
+  assert.equal(indexes.length, 1, 'the loaded index is reused across refreshes');
+  assert.deepEqual(plain(page.tagIndex), [{ id: 2 }]);
+  values[2]({ ok: true, values: { 3: [{ value: 'latest' }] } });
+  await settle();
+
+  data.invalidate();
+  const fourth = data.refresh(page);
+  lists[3]({ ok: true, view: 'flat', items: [{ id: 4 }], pagination: {}, category_counts: {} });
+  await fourth;
+  assert.equal(indexes.length, 2, 'invalidate clears the cached index');
+  indexes[1]([{ id: 4 }]);
+  values[3]({ ok: true, values: { 4: [{ value: 'fresh' }] } });
+  await settle();
+  assert.deepEqual(plain(page.tagIndex), [{ id: 4 }]);
+  assert.deepEqual(plain(page.valuesMap), { 4: [{ value: 'fresh' }] });
 });
 
 test('tag index ignores late responses after leaving the flat view', async () => {

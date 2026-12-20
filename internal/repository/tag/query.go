@@ -3,10 +3,13 @@ package tag
 import (
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
 	sharedrepo "github.com/XingfenD/tag_file/internal/repository/repo"
+	"github.com/XingfenD/tag_file/internal/tagtree"
 	"gorm.io/gorm"
 )
 
@@ -137,76 +140,144 @@ const (
 	tagPathTruncatedDepth = constant.TagDepthLimit + 2
 )
 
-var tagPathOrderSub = fmt.Sprintf(`(
+const tagPathOrderTemplate = `(
 	SELECT tags.*,
 		CASE WHEN tp.depth > %[1]d THEN '... / ' || tp.path ELSE COALESCE(tp.path, tags.tag_name) END AS path
 	FROM tags
 	LEFT JOIN (
 		WITH RECURSIVE
-		suspicious(tag_id, parent_id) AS MATERIALIZED (
-			SELECT tag_id, parent_id FROM tags
-			WHERE parent_id > tag_id
-		),
-		reach(start_id, node_id) AS (
-			SELECT tag_id, tag_id FROM suspicious
-			UNION
-			SELECT r.start_id, t.parent_id
-			FROM reach r JOIN tags t ON t.tag_id = r.node_id
-			WHERE t.parent_id IS NOT NULL AND t.parent_id <> t.tag_id
-		),
-		break_nodes(tag_id) AS MATERIALIZED (
-			SELECT s.tag_id FROM suspicious s
-			WHERE EXISTS (
-				SELECT 1 FROM reach r JOIN tags t ON t.tag_id = r.node_id
-				WHERE r.start_id = s.tag_id AND t.parent_id = s.tag_id
-			)
-			AND NOT EXISTS (
-				SELECT 1 FROM reach r
-				WHERE r.start_id = s.tag_id AND r.node_id < s.tag_id
-			)
-		),
-		tp(tag_id, path, depth, lens) AS (
-			SELECT tag_id, tag_name, 1, ',' || length(tag_name)
+		%[3]stp(tag_id, path, depth, lens) AS (
+			SELECT tag_id, tag_name, 1, length(tag_name) || ','
 			FROM tags
 			WHERE parent_id IS NULL OR parent_id = tag_id
-				OR parent_id NOT IN (SELECT tag_id FROM tags)
-				OR tag_id IN (SELECT tag_id FROM break_nodes)
+				OR parent_id NOT IN (SELECT tag_id FROM tags)%[4]s
 			UNION ALL
 			SELECT t.tag_id,
 				CASE WHEN tp.depth >= %[1]d
 					THEN substr(tp.path,
-						CAST(CASE WHEN instr(substr(tp.lens, 2), ',') > 0
-							THEN substr(tp.lens, 2, instr(substr(tp.lens, 2), ',') - 1)
-							ELSE substr(tp.lens, 2) END AS INTEGER) + 4)
+						CAST(substr(tp.lens, 1, instr(tp.lens, ',') - 1) AS INTEGER) + 4)
 						|| ' / ' || t.tag_name
 					ELSE tp.path || ' / ' || t.tag_name END,
 				CASE WHEN tp.depth >= %[1]d THEN %[2]d ELSE tp.depth + 1 END,
 				CASE WHEN tp.depth >= %[1]d
-					THEN (CASE WHEN instr(substr(tp.lens, 2), ',') > 0
-							THEN substr(tp.lens, 1 + instr(substr(tp.lens, 2), ','))
-							ELSE '' END) || ',' || length(t.tag_name)
-					ELSE tp.lens || ',' || length(t.tag_name) END
+					THEN substr(tp.lens, instr(tp.lens, ',') + 1) || length(t.tag_name) || ','
+					ELSE tp.lens || length(t.tag_name) || ',' END
 			FROM tags t JOIN tp ON t.parent_id = tp.tag_id
-			WHERE t.tag_id <> t.parent_id
-				AND t.tag_id NOT IN (SELECT tag_id FROM break_nodes)
+			WHERE t.tag_id <> t.parent_id%[5]s
 		)
 		SELECT tag_id, path, depth FROM tp
 	) tp ON tp.tag_id = tags.tag_id
-) AS tags`, tagPathMaxNames, tagPathTruncatedDepth)
+) AS tags`
+
+var tagPathOrderSub = fmt.Sprintf(tagPathOrderTemplate, tagPathMaxNames, tagPathTruncatedDepth, "", "", "")
+
+func tagPathOrderSQL(breakIDs []uint) string {
+	if len(breakIDs) == 0 {
+		return tagPathOrderSub
+	}
+	var values strings.Builder
+	values.WriteString("break_nodes(tag_id) AS MATERIALIZED (VALUES ")
+	for i, id := range breakIDs {
+		if i > 0 {
+			values.WriteString(", ")
+		}
+		values.WriteString("(")
+		values.WriteString(strconv.FormatUint(uint64(id), 10))
+		values.WriteString(")")
+	}
+	values.WriteString("),\n\t\t")
+	return fmt.Sprintf(tagPathOrderTemplate, tagPathMaxNames, tagPathTruncatedDepth,
+		values.String(),
+		"\n\t\t\t\tOR tag_id IN (SELECT tag_id FROM break_nodes)",
+		"\n\t\t\t\tAND t.tag_id NOT IN (SELECT tag_id FROM break_nodes)")
+}
+
+// tagSuspiciousExistsSQL detects edges that can close a non-self cycle: every
+// cycle has at least one parent_id > tag_id edge.
+const tagSuspiciousExistsSQL = `EXISTS(SELECT 1 FROM tags WHERE parent_id > tag_id)`
+
+// cycleBreakIDs reuses the linear TagIndex cycle break so SQL display paths
+// detach the same smallest-id edge as Go path resolution.
+func (r *Repository) cycleBreakIDs(suspicious bool) ([]uint, error) {
+	if !suspicious {
+		return nil, nil
+	}
+	var edges []struct {
+		TagID    uint  `gorm:"column:tag_id"`
+		ParentID *uint `gorm:"column:parent_id"`
+	}
+	if err := r.db.Raw(`SELECT tag_id, parent_id FROM tags ORDER BY tag_id`).Scan(&edges).Error; err != nil {
+		return nil, err
+	}
+	present := make(map[uint]struct{}, len(edges))
+	ids := make([]uint, 0, len(edges))
+	for _, e := range edges {
+		present[e.TagID] = struct{}{}
+		ids = append(ids, e.TagID)
+	}
+	parent := make(map[uint]uint, len(edges))
+	for _, e := range edges {
+		if e.ParentID == nil || *e.ParentID == e.TagID {
+			continue
+		}
+		if _, ok := present[*e.ParentID]; ok {
+			parent[e.TagID] = *e.ParentID
+		}
+	}
+	return tagtree.BreakCycles(parent, ids), nil
+}
+
+func (r *Repository) pathPage(countQ, findQ *gorm.DB, offset, limit int) ([]TagWithPath, int64, error) {
+	var total int64
+	var suspicious bool
+	if limit > 0 {
+		var probe struct {
+			Total      int64 `gorm:"column:total"`
+			Suspicious int64 `gorm:"column:suspicious"`
+		}
+		if err := countQ.Select("COUNT(*) AS total, " + tagSuspiciousExistsSQL + " AS suspicious").Scan(&probe).Error; err != nil {
+			return nil, 0, err
+		}
+		total = probe.Total
+		suspicious = probe.Suspicious != 0
+	} else {
+		var exists int
+		if err := r.db.Raw("SELECT " + tagSuspiciousExistsSQL).Scan(&exists).Error; err != nil {
+			return nil, 0, err
+		}
+		suspicious = exists != 0
+	}
+	breakIDs, err := r.cycleBreakIDs(suspicious)
+	if err != nil {
+		return nil, 0, err
+	}
+	q := findQ.Table(tagPathOrderSQL(breakIDs)).Order("path, +tag_id")
+	if limit > 0 {
+		q = q.Offset(offset).Limit(limit)
+	}
+	var rows []TagWithPath
+	if err := q.Find(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	if limit <= 0 {
+		total = int64(len(rows))
+	}
+	return rows, total, nil
+}
 
 // ListWithPath returns one page ordered by display path and id. Category names
 // are preloaded only for the all-categories listing; callers with a category id
 // already know the name.
 func (r *Repository) ListWithPath(categoryID uint, offset, limit int) ([]TagWithPath, int64, error) {
 	cq := r.db.Model(&model.Tag{})
-	q := r.db.Model(&TagWithPath{}).Table(tagPathOrderSub)
+	q := r.db.Model(&TagWithPath{})
 	if categoryID == 0 {
 		q = q.Preload("Category")
 	} else {
 		cq = cq.Where("category_id = ?", categoryID)
 		q = q.Where("category_id = ?", categoryID)
 	}
-	return sharedrepo.Page[TagWithPath](cq, q, "path, +tag_id", offset, limit)
+	return r.pathPage(cq, q, offset, limit)
 }
 
 // SearchWithPath matches tag names inside an optional category, ordered by
@@ -214,13 +285,13 @@ func (r *Repository) ListWithPath(categoryID uint, offset, limit int) ([]TagWith
 func (r *Repository) SearchWithPath(categoryID uint, keyword string, offset, limit int) ([]TagWithPath, int64, error) {
 	pattern := "%" + sharedrepo.EscapeLike(keyword) + "%"
 	cq := r.db.Model(&model.Tag{}).Where("tag_name LIKE ? ESCAPE '\\'", pattern)
-	q := r.db.Model(&TagWithPath{}).Table(tagPathOrderSub).
+	q := r.db.Model(&TagWithPath{}).
 		Where("tags.tag_name LIKE ? ESCAPE '\\'", pattern)
 	if categoryID > 0 {
 		cq = cq.Where("category_id = ?", categoryID)
 		q = q.Where("category_id = ?", categoryID)
 	}
-	return sharedrepo.Page[TagWithPath](cq, q, "path, +tag_id", offset, limit)
+	return r.pathPage(cq, q, offset, limit)
 }
 
 // tagQueryChunk keeps each IN list below SQLite's bound-parameter limit.
