@@ -2,7 +2,7 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
-## [Unreleased]
+## [7.0.3] - 2026-12-20
 
 ### Fixed / 修复
 
