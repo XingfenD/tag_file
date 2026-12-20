@@ -70,6 +70,28 @@ test('loadAllTags fetches the whole list in one request', async () => {
   assert.deepEqual(structuredClone(all), [{ name: '标签', path: '类型/标签', cat: '', cid: 2, id: 1 }]);
 });
 
+test('loadAllTagsSafe keeps failures distinct from an empty tag list', async () => {
+  const responses = [
+    { status: 400, body: { ok: false, msg: '查询失败' } },
+    { status: 200, body: { ok: true, view: 'flat', items: [], pagination: {} } },
+    new Error('network down'),
+  ];
+  const s = loadCore(['api.js', 'utils.js'], {
+    fetch: async () => {
+      const next = responses.shift();
+      if (next instanceof Error) throw next;
+      return new Response(JSON.stringify(next.body), { status: next.status, headers: { 'Content-Type': 'application/json' } });
+    },
+    Response,
+  });
+
+  assert.equal(await s.API.loadAllTagsSafe(), s.API.NET, 'business failure maps to the sentinel');
+  const empty = await s.API.loadAllTagsSafe();
+  assert.deepEqual(structuredClone(empty), [], 'an empty success stays an empty list');
+  assert.notEqual(empty, s.API.NET);
+  assert.equal(await s.API.loadAllTagsSafe(), s.API.NET, 'network failure maps to the sentinel');
+});
+
 test('mutation methods fall back to a failure envelope on non-JSON responses', async () => {
   const s = loadCore(['api.js', 'utils.js'], {
     fetch: async () => new Response('Bad Gateway', { status: 502, headers: { 'Content-Type': 'text/plain' } }),

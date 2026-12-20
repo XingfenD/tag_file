@@ -18,7 +18,7 @@ var API = {
         return { ok: false, net: true, msg: (e && e.message) || '请求失败', err: e };
     },
 
-    /* loadAllTags 的传输失败哨兵，与「空标签表」区分开。 */
+    /* loadAllTags 的失败哨兵（传输或业务失败），与「空标签表」区分开。 */
     NET: [],
 
     /* ── 动词：POST/PUT 走 x-www-form-urlencoded；嵌套载荷用 postJSON；DELETE 无 body、参数在 URL ── */
@@ -57,8 +57,8 @@ var API = {
     /* ── 全量标签（扁平）的标准映射：all=1 单请求取回，不走分页循环 ── */
     async loadAllTags() {
         var data = await API.get('/api/tags?view=flat&all=1');
-        if (data.net) return API.NET;
-        var items = (data && data.items) || [];
+        if (!data || !data.ok) return API.NET;
+        var items = data.items || [];
         var all = [];
         for (var i = 0; i < items.length; i++) {
             var item = items[i];
@@ -67,10 +67,10 @@ var API = {
         return all;
     },
 
-    /* 拉全量标签的优雅降级版：失败回空数组——页面只是没有补全候选，不该中断加载。 */
+    /* 拉全量标签的优雅降级版：失败回 API.NET 哨兵（仍是空数组，不中断页面加载），
+       调用方可据此区分失败与成功空表。 */
     async loadAllTagsSafe() {
-        var all = await API.loadAllTags();
-        return all === API.NET ? [] : all;
+        return await API.loadAllTags();
     },
 
     async fileDetail(path, opts) {

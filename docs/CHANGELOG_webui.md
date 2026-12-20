@@ -6,6 +6,12 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Fixed / 修复
 
+- Reload the tag list for the current category when a drag move resolves during a category load, instead of moving the stale tree and stranding the loading state.
+- 拖拽移动在分类加载期间返回时改为重载当前分类，不再移动旧树并卡在加载态。
+
+- Retry the flat-view tag index after a failed load: failures keep the sentinel distinct from an empty tag list and are not cached.
+- 平铺视图全量索引加载失败后不再缓存空结果并与成功空表区分，下次刷新会重试。
+
 - Settle the category sidebar loading state only from the latest category reload and skip category requests once the page is destroyed.
 - 分类侧栏加载态仅由最新一次分类重载收尾，页面销毁后不再发起分类请求。
 

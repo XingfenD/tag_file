@@ -312,7 +312,7 @@ test('flat tag rows show a dash for roots and the parent name for children', asy
   data.switchView('flat');
   await settle(8);
 
-  assert.deepEqual(Array.from(root.querySelectorAll('td[data-label="父标签"]')).map((el) => el.textContent), ['—', 'parent']);
+  assert.deepEqual(Array.from(root.querySelectorAll('tbody tr')).map((tr) => tr.cells[3].textContent), ['—', 'parent']);
 });
 
 /* 编辑弹窗的父级必须来自真实节点：只改描述不能把子标签提升为根，拖拽后要按新父级回填。 */
@@ -354,6 +354,63 @@ test('editing a child keeps its parent, and a drag moves the parent it edits aga
   parentField = await openEdit();
   assert.equal(parentField.value, 'other');
   assert.equal(parentField.pickedId, 3);
+});
+
+test('a drag move resolving after a category switch reloads the current category and ends loading', async () => {
+  let drag;
+  let resolvePut;
+  const pendingTags = [];
+  const API = {
+    get: (url) => {
+      if (url === '/api/categories') return Promise.resolve({ ok: true, items: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }] });
+      if (url.startsWith('/api/tags/values/batch')) return Promise.resolve({ ok: true, values: {} });
+      if (url.startsWith('/api/tags?')) return new Promise((resolve) => { pendingTags.push({ url, resolve }); });
+      throw new Error('unexpected request ' + url);
+    },
+    put: () => new Promise((resolve) => { resolvePut = resolve; }),
+    loadAllTagsSafe: async () => [],
+  };
+  const { root, data, settle } = await mountTagPage({
+    tree: [node(1, 1, null, 'parent'), node(2, 1, null, 'child')],
+    stubs: {
+      API,
+      createTargetDrag: (_wrap, opts) => { drag = opts; return { destroy() {} }; },
+    },
+  });
+  pendingTags[0].resolve({
+    ok: true, view: 'tree', tree: [node(1, 1, null, 'parent'), node(2, 1, null, 'child')],
+    category_counts: { 1: 2 },
+  });
+  await settle(5);
+  assert.equal(data.loading, false);
+
+  drag.onEnd(root.querySelector('li[data-tag-id="2"]'), { type: 'item', el: root.querySelector('li[data-tag-id="1"]') });
+  await settle();
+  assert.ok(resolvePut, 'the drag PUT is in flight');
+
+  data.selectCategory(2);
+  await settle();
+  assert.equal(data.loading, true);
+  assert.equal(pendingTags.length, 2);
+
+  resolvePut({ ok: true });
+  await settle(5);
+  assert.equal(pendingTags.length, 3, 'the current category is reloaded after invalidate');
+  assert.equal(pendingTags[2].url, '/api/tags?view=tree&category_id=2');
+  assert.ok(data.tree.some((n) => n.tag.id === 2), 'the old tree is not moved while the category loads');
+
+  pendingTags[1].resolve({
+    ok: true, view: 'tree', tree: [node(7, 2, null, 'other')], category_counts: { 1: 2, 2: 1 },
+  });
+  await settle();
+  assert.equal(data.loading, true, 'a stale category response does not end loading');
+
+  pendingTags[2].resolve({
+    ok: true, view: 'tree', tree: [node(7, 2, null, 'other')], category_counts: { 1: 2, 2: 1 },
+  });
+  await settle(5);
+  assert.equal(data.loading, false);
+  assert.deepEqual(data.tree.map((n) => n.tag.id), [7]);
 });
 
 /* ── 分类侧栏：行内改名 / 新建 / 删除 ── */

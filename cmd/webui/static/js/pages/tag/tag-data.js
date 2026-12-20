@@ -17,15 +17,19 @@ function createTagDataSource() {
     page.sideTotal = total;
   }
 
-  /* 平铺视图的整份索引在多次刷新间复用：在途请求合并为一次，已加载结果
-     直接复用，invalidate 后重新拉取。all=1 契约在 loadAllTagsSafe 里。 */
+  /* 平铺视图的整份索引在多次刷新间复用：在途请求合并为一次，成功结果
+     （含空表）直接复用；失败只释放本次请求、不缓存。all=1 契约在 loadAllTagsSafe 里。 */
   function loadIndex() {
     if (indexRequest) return indexRequest;
     var request = API.loadAllTagsSafe().then(function(tags) {
+      if (tags === API.NET) {
+        if (indexRequest === request) indexRequest = null;
+        return [];
+      }
       return tags || [];
-    }, function(err) {
+    }, function() {
       if (indexRequest === request) indexRequest = null;
-      throw err;
+      return [];
     });
     indexRequest = request;
     return request;

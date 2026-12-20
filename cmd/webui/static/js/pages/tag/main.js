@@ -458,7 +458,8 @@ document.addEventListener('alpine:init', function() {
               ? '标签已移动到 «' + parentName + '» 下'
               : '标签已移动到顶级', '移动失败')) {
             tagData.invalidate();
-            if (!self.applyLocalMove(tagID, parentName, parentID)) await self.refresh(true);
+            /* 列表加载中说明当前树已被新分类的请求取代，跳过本地移动并重载当前分类。 */
+            if (self.loading || !self.applyLocalMove(tagID, parentName, parentID)) await self.refresh(true);
           }
         });
       },

@@ -290,6 +290,41 @@ test('flat refreshes share the tag index until invalidate, while newer value res
   assert.deepEqual(plain(page.valuesMap), { 4: [{ value: 'fresh' }] });
 });
 
+test('a failed tag index load is not cached so the next flat refresh retries it', async () => {
+  const { win, data } = loadData();
+  const lists = [];
+  const indexes = [];
+  const values = [];
+  const net = [];
+  win.API = {
+    NET: net,
+    get: (url) => new Promise((done) => {
+      if (url.startsWith('/api/tags/values/batch')) values.push(done);
+      else lists.push(done);
+    }),
+    loadAllTagsSafe: () => new Promise((done) => { indexes.push(done); }),
+  };
+  const page = makePage(win, { view: 'flat' });
+
+  const first = data.refresh(page);
+  lists[0]({ ok: true, view: 'flat', items: [{ id: 1 }], pagination: {}, category_counts: {} });
+  await first;
+  assert.equal(indexes.length, 1);
+  indexes[0](net);
+  values[0]({ ok: true, values: { 1: [] } });
+  await settle();
+  assert.deepEqual(plain(page.tagIndex), [], 'a failed index load yields no candidates');
+
+  const second = data.refresh(page);
+  lists[1]({ ok: true, view: 'flat', items: [{ id: 1 }], pagination: {}, category_counts: {} });
+  await second;
+  assert.equal(indexes.length, 2, 'a failed index load is not cached');
+  indexes[1]([{ id: 7, name: 'cand', path: 'cand', cat: 'A', cid: 1 }]);
+  values[1]({ ok: true, values: { 1: [] } });
+  await settle();
+  assert.deepEqual(plain(page.tagIndex), [{ id: 7, name: 'cand', path: 'cand', cat: 'A', cid: 1 }]);
+});
+
 test('tag index ignores late responses after leaving the flat view', async () => {
   const { win, data } = loadData();
   const pending = { list: null, index: null, value: null };
