@@ -49,6 +49,9 @@ func TestListTagsAllReturnsEveryRow(t *testing.T) {
 	if len(items) != 12 {
 		t.Errorf("all=1 items = %d, want 12 (one tag from the fixture plus 11)", len(items))
 	}
+	if _, ok := out["category_counts"]; ok {
+		t.Errorf("all=1 response carried category_counts: %v", out)
+	}
 }
 
 func pagedItems(out map[string]any) ([]any, bool) {
@@ -191,5 +194,36 @@ func TestListTagsFlatPagesFollowGlobalPathOrder(t *testing.T) {
 	}
 	if p1[len(p1)-1] >= p2[0] {
 		t.Errorf("跨页失序: 页1末=%q 页2首=%q", p1[len(p1)-1], p2[0])
+	}
+}
+
+// Tag list responses publish per-category totals so the sidebar does not need a
+// second full-tree request after filtering.
+func TestListTagsReportsCategoryCounts(t *testing.T) {
+	r, db := newTestEngine(t)
+	seedFixture(t, db, "a.txt")
+	var cat model.TagCategory
+	if err := db.First(&cat).Error; err != nil {
+		t.Fatal(err)
+	}
+	mustCreate(t, db, &model.Tag{CategoryID: cat.CategoryID, TagName: "counted"})
+	other := model.TagCategory{CategoryName: "空分类"}
+	mustCreate(t, db, &other)
+
+	for _, view := range []string{"tree", "flat"} {
+		code, out := doRequest(t, r, "GET", "/api/tags?view="+view, "")
+		if code != 200 || out["ok"] != true {
+			t.Fatalf("%s: %d %v", view, code, out)
+		}
+		counts, _ := out["category_counts"].(map[string]any)
+		if counts == nil {
+			t.Fatalf("%s category_counts missing: %v", view, out)
+		}
+		if got := counts[fmt.Sprint(cat.CategoryID)]; got != float64(2) {
+			t.Errorf("%s category count = %v, want 2", view, got)
+		}
+		if _, ok := counts[fmt.Sprint(other.CategoryID)]; ok {
+			t.Errorf("%s empty category present in counts: %v", view, counts)
+		}
 	}
 }

@@ -6,6 +6,21 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Fixed / 修复
 
+- Reload the tag list for the current category when a drag move resolves during a category load, instead of moving the stale tree and stranding the loading state.
+- 拖拽移动在分类加载期间返回时改为重载当前分类，不再移动旧树并卡在加载态。
+
+- Retry the flat-view tag index after a failed load: failures keep the sentinel distinct from an empty tag list and are not cached.
+- 平铺视图全量索引加载失败后不再缓存空结果并与成功空表区分，下次刷新会重试。
+
+- Settle the category sidebar loading state only from the latest category reload and skip category requests once the page is destroyed.
+- 分类侧栏加载态仅由最新一次分类重载收尾，页面销毁后不再发起分类请求。
+
+- Apply tag list responses in order: update depth limits and category counts only after validation, scope preset-value requests to the current view, clear stale trees on search, and ignore category reloads after page destroy.
+- 标签页仅在校验通过后应用响应中的深度上限与分类计数，预设值只请求当前视图的 ID，搜索时清除旧树，页面销毁后忽略迟到的分类加载。
+
+- Keep only the latest category reload response applied and clear the sidebar loading state from that latest request, while initial load no longer clears the tag list loading flag.
+- 仅应用最新的分类重载响应并由该请求结束侧栏加载态，初始加载不再提前清除标签列表的加载态。
+
 - Publish search query limits from `/api/search/schema` for the builder to read and reject oversized `/api/search` request bodies.
 - 通过 `/api/search/schema` 下发搜索条件上限供构建器读取，并拒绝超大的 `/api/search` 请求体。
 
@@ -37,6 +52,21 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 - 列表为空时把越界页码夹到第 1 页，分页不再同时给出不存在的上一页与下一页。
 
 ### Changed / 变更
+
+- Reuse the in-flight or loaded full tag index across flat-view refreshes and invalidate it after tag writes.
+- 平铺视图多次刷新复用同一份在途或已加载的全量标签索引，标签写入后失效重取。
+
+- Skip grouped category counting for the all=1 flat autocomplete listing, which does not use category counts.
+- 全量自动补全的 flat all=1 列表不再统计各分类标签数，该响应不携带分类计数。
+
+- Centralize the tag page's paginated list, flat full-tag index, sidebar counts and preset-value loading with shared request sequencing and destroy invalidation, preserving endpoint shapes and the safe all-tags fallback.
+- 将标签页的分页列表、平铺全量索引、侧栏计数与预设值加载收进独立数据源，统一请求序号与销毁失效，保留接口查询形态与全量标签安全降级。
+
+- Move keyed tree DOM reconciliation, row and toggle construction, and collapse class syncing into a dedicated tree renderer while keeping node reuse across parents and drag integration.
+- 将按 ID 复用的树节点协调、行与折叠控件构建及折叠类名同步移入独立树渲染器，保留跨父级节点复用与拖拽集成。
+
+- Extract the tag page's tree lookups, depth-capped paths, flattening, counts and local move into a standalone tree model, and apply the tree endpoint's depth limit to local moves.
+- 将标签页的树查找、深度截断路径、展平、计数与本地移动抽成独立树模型，本地移动沿用树接口下发的深度上限。
 
 - Publish search pagination defaults and the random-recommend exclude cap from API responses, and name cache lifetimes, SSE retry, and frontend polling/animation/unit thresholds.
 - 通过接口下发搜索分页默认值与随机推荐已看上限，并将缓存时长、SSE 重连及前端轮询/动画/单位阈值改为具名常量。

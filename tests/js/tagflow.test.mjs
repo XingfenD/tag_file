@@ -29,6 +29,18 @@ function buildTagPageTemplate(doc) {
 }
 
 /* tree/categories/values 可以传函数：请求时再取值，用例中途改数据后 refresh() 即生效。 */
+function categoryCounts(nodes) {
+  const counts = {};
+  const walk = (list) => {
+    (list || []).forEach((n) => {
+      counts[n.tag.cid] = (counts[n.tag.cid] || 0) + 1;
+      walk(n.children);
+    });
+  };
+  walk(nodes);
+  return counts;
+}
+
 function mountTagPage({ tree = [], categories = [{ id: 1, name: 'A' }], values = {}, stubs = {}, core = ['utils.js', 'paged.js'] } = {}) {
   const requests = [];
   const { API: apiOverrides, ...globals } = stubs;
@@ -40,10 +52,16 @@ function mountTagPage({ tree = [], categories = [{ id: 1, name: 'A' }], values =
       if (url.startsWith('/api/tags/values/batch')) return { ok: true, values: read(values) };
       if (url.startsWith('/api/tags?')) {
         const q = new URLSearchParams(url.slice(url.indexOf('?') + 1));
-        if (q.get('view') === 'flat') return { ok: true, view: 'flat', items: [], pagination: { total_pages: 1 } };
         const all = read(tree);
+        if (q.get('view') === 'flat') {
+          return { ok: true, view: 'flat', items: [], pagination: { total_pages: 1 }, category_counts: categoryCounts(all) };
+        }
         const cid = q.get('category_id');
-        return { ok: true, view: 'tree', tree: cid ? all.filter((n) => String(n.tag.cid) === cid) : all };
+        return {
+          ok: true, view: 'tree',
+          tree: cid ? all.filter((n) => String(n.tag.cid) === cid) : all,
+          category_counts: categoryCounts(all),
+        };
       }
       throw new Error('unexpected request ' + url);
     },
@@ -52,13 +70,15 @@ function mountTagPage({ tree = [], categories = [{ id: 1, name: 'A' }], values =
     del: async () => ({ ok: true }),
     ...apiOverrides,
   };
-  return mountPage('pages/tag/main.js', {
+  return mountPage(TAG_SCRIPTS, {
     core,
     xData: 'tagPage()',
     build: buildTagPageTemplate,
     stubs: { API, createTargetDrag: () => ({ destroy() {} }), ...globals },
   }).then((m) => ({ ...m, requests }));
 }
+
+const TAG_SCRIPTS = ['pages/tag/tree-model.js', 'pages/tag/tree-renderer.js', 'pages/tag/tag-data.js', 'pages/tag/main.js'];
 
 const treeGets = (requests) => requests.filter((u) => u.startsWith('/api/tags?')).length;
 
@@ -96,19 +116,106 @@ test('collapsed subtrees stay in the DOM and collapse is class-driven', async ()
 
 // 选中某个分类后，侧栏其余分类的计数不能被过滤后的树清零。
 test('sidebar counts come from the unfiltered totals, not the filtered tree', async () => {
-  const { data, settle } = await mountTagPage({
+  const { data, requests, settle } = await mountTagPage({
     tree: [node(1, 1, [node(2, 1)]), node(3, 2)],
     categories: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
   });
+  const treeGetsBefore = requests.filter((u) => u.startsWith('/api/tags?view=tree')).length;
 
   data.selectCategory(2);
   await settle(5);
 
   assert.equal(data.tree.length, 1, 'the list only carries the selected category');
+  assert.equal(requests.filter((u) => u.startsWith('/api/tags?view=tree')).length, treeGetsBefore + 1);
   const items = data.sidebarItems;
   assert.equal(items.find((i) => i.id === '').count, 3);
   assert.equal(items.find((i) => i.id === 1).count, 2);
   assert.equal(items.find((i) => i.id === 2).count, 1);
+});
+
+test('destroy during category load does not start the tag list request', async () => {
+  let resolveCategories;
+  const requests = [];
+  const API = {
+    get: (url) => {
+      requests.push(url);
+      if (url === '/api/categories') return new Promise((resolve) => { resolveCategories = resolve; });
+      if (url.startsWith('/api/tags/values/batch')) return Promise.resolve({ ok: true, values: {} });
+      if (url.startsWith('/api/tags?')) {
+        return Promise.resolve({ ok: true, view: 'tree', tree: [], category_counts: {} });
+      }
+      throw new Error('unexpected request ' + url);
+    },
+    loadAllTagsSafe: async () => [],
+  };
+  const { data, settle } = await mountTagPage({ stubs: { API } });
+  assert.ok(resolveCategories, 'initial category request is pending');
+
+  data.destroy();
+  resolveCategories({ ok: true, items: [{ id: 1, name: 'A' }] });
+  await settle(5);
+
+  assert.deepEqual(requests, ['/api/categories']);
+  assert.deepEqual(Array.from(data.categories), []);
+
+  await data.reloadCategories();
+  assert.deepEqual(requests, ['/api/categories'], 'a destroyed page starts no category request');
+});
+
+function pendingCategoryAPI() {
+  const pendingCategories = [];
+  const pendingTags = [];
+  const API = {
+    get: (url) => {
+      if (url === '/api/categories') return new Promise((resolve) => { pendingCategories.push(resolve); });
+      if (url.startsWith('/api/tags?')) return new Promise((resolve) => { pendingTags.push(resolve); });
+      if (url.startsWith('/api/tags/values/batch')) return Promise.resolve({ ok: true, values: {} });
+      throw new Error('unexpected request ' + url);
+    },
+    loadAllTagsSafe: async () => [],
+  };
+  return { API, pendingCategories, pendingTags };
+}
+
+test('the latest category reload wins over older responses returning out of order', async () => {
+  const { API, pendingCategories, pendingTags } = pendingCategoryAPI();
+  const { data, settle } = await mountTagPage({ stubs: { API } });
+  pendingCategories[0]({ ok: true, items: [{ id: 1, name: 'A' }] });
+  await settle(5);
+  pendingTags[0]({ ok: true, view: 'tree', tree: [], category_counts: {} });
+  await settle();
+
+  const older = data.reloadCategories();
+  const newer = data.reloadCategories();
+  pendingCategories[2]({ ok: true, items: [{ id: 2, name: 'B' }] });
+  await newer;
+  assert.deepEqual(Array.from(data.categories), [{ id: 2, name: 'B' }]);
+
+  pendingCategories[1]({ ok: true, items: [{ id: 1, name: 'A' }] });
+  await older;
+  assert.deepEqual(Array.from(data.categories), [{ id: 2, name: 'B' }]);
+});
+
+test('a stale category response does not end the sidebar loading state of a newer request', async () => {
+  const { API, pendingCategories, pendingTags } = pendingCategoryAPI();
+  const { data, settle } = await mountTagPage({ stubs: { API } });
+  assert.equal(data.catsLoading, true);
+
+  const newer = data.reloadCategories();
+  pendingCategories[0]({ ok: true, items: [{ id: 1, name: 'A' }] });
+  await settle(5);
+  assert.deepEqual(Array.from(data.categories), []);
+  assert.equal(data.catsLoading, true);
+
+  assert.ok(pendingTags[0], 'the tag list starts after the first category response');
+  pendingTags[0]({ ok: true, view: 'tree', tree: [], category_counts: {} });
+  await settle(5);
+  assert.equal(data.catsLoading, true, 'the tag list finishing must not settle the newer category load');
+
+  pendingCategories[1]({ ok: true, items: [{ id: 2, name: 'B' }] });
+  await newer;
+  assert.deepEqual(Array.from(data.categories), [{ id: 2, name: 'B' }]);
+  assert.equal(data.catsLoading, false);
 });
 
 test('saving a description inline updates that tag and refreshes', async () => {
@@ -155,7 +262,7 @@ test('flat view autocomplete prefers the full tag index over the stale tree', as
   assert.deepEqual(data.parentTagChoices().map((t) => t.id), [9]);
 });
 
-test('loadTagIndex asks the flat all-tags endpoint', async () => {
+test('loadTagIndex asks the flat all-tags endpoint once per index until a write invalidates it', async () => {
   let calls = 0;
   const { data, settle } = await mountTagPage({
     stubs: {
@@ -170,9 +277,16 @@ test('loadTagIndex asks the flat all-tags endpoint', async () => {
 
   data.switchView('flat');
   await settle(5);
-
   assert.equal(calls, 1);
   assert.deepEqual(data.tagIndex.map((t) => t.id), [1]);
+
+  data.switchView('flat');
+  await settle(5);
+  assert.equal(calls, 1, 'flat refreshes reuse the loaded index');
+
+  await data.saveTagDescription({ id: 1, name: 'a' }, 'new desc');
+  await settle(5);
+  assert.equal(calls, 2, 'a write invalidates the index');
 });
 
 test('flat tag rows show a dash for roots and the parent name for children', async () => {
@@ -189,7 +303,7 @@ test('flat tag rows show a dash for roots and the parent name for children', asy
     },
     loadAllTagsSafe: async () => flat.map((t) => ({ id: t.id, name: t.name, cid: t.cid, cat: t.category, path: t.path })),
   };
-  const { root, data, settle } = await mountPage('pages/tag/main.js', {
+  const { root, data, settle } = await mountPage(TAG_SCRIPTS, {
     core: ['utils.js', 'paged.js', 'components.js', 'stores.js'],
     fixture: 'tag', xData: 'tagPage()',
     stubs: { API, createTargetDrag: () => ({ destroy() {} }) },
@@ -198,7 +312,7 @@ test('flat tag rows show a dash for roots and the parent name for children', asy
   data.switchView('flat');
   await settle(8);
 
-  assert.deepEqual(Array.from(root.querySelectorAll('td[data-label="父标签"]')).map((el) => el.textContent), ['—', 'parent']);
+  assert.deepEqual(Array.from(root.querySelectorAll('tbody tr')).map((tr) => tr.cells[3].textContent), ['—', 'parent']);
 });
 
 /* 编辑弹窗的父级必须来自真实节点：只改描述不能把子标签提升为根，拖拽后要按新父级回填。 */
@@ -240,6 +354,63 @@ test('editing a child keeps its parent, and a drag moves the parent it edits aga
   parentField = await openEdit();
   assert.equal(parentField.value, 'other');
   assert.equal(parentField.pickedId, 3);
+});
+
+test('a drag move resolving after a category switch reloads the current category and ends loading', async () => {
+  let drag;
+  let resolvePut;
+  const pendingTags = [];
+  const API = {
+    get: (url) => {
+      if (url === '/api/categories') return Promise.resolve({ ok: true, items: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }] });
+      if (url.startsWith('/api/tags/values/batch')) return Promise.resolve({ ok: true, values: {} });
+      if (url.startsWith('/api/tags?')) return new Promise((resolve) => { pendingTags.push({ url, resolve }); });
+      throw new Error('unexpected request ' + url);
+    },
+    put: () => new Promise((resolve) => { resolvePut = resolve; }),
+    loadAllTagsSafe: async () => [],
+  };
+  const { root, data, settle } = await mountTagPage({
+    tree: [node(1, 1, null, 'parent'), node(2, 1, null, 'child')],
+    stubs: {
+      API,
+      createTargetDrag: (_wrap, opts) => { drag = opts; return { destroy() {} }; },
+    },
+  });
+  pendingTags[0].resolve({
+    ok: true, view: 'tree', tree: [node(1, 1, null, 'parent'), node(2, 1, null, 'child')],
+    category_counts: { 1: 2 },
+  });
+  await settle(5);
+  assert.equal(data.loading, false);
+
+  drag.onEnd(root.querySelector('li[data-tag-id="2"]'), { type: 'item', el: root.querySelector('li[data-tag-id="1"]') });
+  await settle();
+  assert.ok(resolvePut, 'the drag PUT is in flight');
+
+  data.selectCategory(2);
+  await settle();
+  assert.equal(data.loading, true);
+  assert.equal(pendingTags.length, 2);
+
+  resolvePut({ ok: true });
+  await settle(5);
+  assert.equal(pendingTags.length, 3, 'the current category is reloaded after invalidate');
+  assert.equal(pendingTags[2].url, '/api/tags?view=tree&category_id=2');
+  assert.ok(data.tree.some((n) => n.tag.id === 2), 'the old tree is not moved while the category loads');
+
+  pendingTags[1].resolve({
+    ok: true, view: 'tree', tree: [node(7, 2, null, 'other')], category_counts: { 1: 2, 2: 1 },
+  });
+  await settle();
+  assert.equal(data.loading, true, 'a stale category response does not end loading');
+
+  pendingTags[2].resolve({
+    ok: true, view: 'tree', tree: [node(7, 2, null, 'other')], category_counts: { 1: 2, 2: 1 },
+  });
+  await settle(5);
+  assert.equal(data.loading, false);
+  assert.deepEqual(data.tree.map((n) => n.tag.id), [7]);
 });
 
 /* ── 分类侧栏：行内改名 / 新建 / 删除 ── */

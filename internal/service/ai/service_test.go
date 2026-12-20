@@ -50,7 +50,7 @@ func newFileSvc(t *testing.T) *fileSvc.Service { return app.New(dbOf(t)).File }
 func newAISvc(t *testing.T) *ai.Service { return app.New(dbOf(t)).AI }
 
 // listTagsOf lists one category's tags by id; an empty name means every category.
-func listTagsOf(t *testing.T, categoryName string) ([]model.Tag, int64, error) {
+func listTagsOf(t *testing.T, categoryName string) ([]tagSvc.TagWithPath, int64, error) {
 	t.Helper()
 	if categoryName == "" {
 		return newTagSvc(t).ListTagsByCategoryID(0, 0, 0)

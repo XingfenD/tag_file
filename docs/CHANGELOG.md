@@ -6,6 +6,15 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 
 ### Fixed / 修复
 
+- Detect non-self parent cycles before computing tag display paths and reuse the linear TagIndex cycle break, avoiding recursive reachability scans on long cycles.
+- 计算标签展示路径前先检测非自环的父级环并复用 TagIndex 的线性断环，避免长环上的递归可达性扫描。
+
+- Match flat and search tag display paths to tree paths: break cycles at the smallest tag id, truncate at whole-name boundaries, and dedupe or batch large id lists under SQLite's bind-parameter limit.
+- 平铺与搜索的标签展示路径与树路径一致：在最小标签 ID 处断环、按完整名称边界截断，并对大 ID 列表去重和分批查询以避开 SQLite 参数上限。
+
+- Keep orphaned, self-referencing and cyclic tags visible in the tag tree by breaking each cycle at its smallest tag id instead of hiding the component.
+- 孤儿、自引用与成环标签继续出现在标签树中，每个环在最小标签 ID 处断开，不再整段消失。
+
 - Enforce shared depth, expanded-term and row limits on structured search condition trees.
 - 按共享常量限制结构化搜索条件树的嵌套层数、展开项数与行数。
 
@@ -37,6 +46,12 @@ tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://ke
 - 帧文件打不开时归类为读取失败，不再误报为解码失败。
 
 ### Changed / 变更
+
+- Specialize tag reads by access pattern: flat and search pages return their SQL display path, requested paths load only their ancestor chain, AI library loading joins category names once, and tree responses include per-category counts.
+- 标签读取按访问场景拆分：平铺与搜索分页直接返回 SQL 展示路径，按 ID 查路径只加载祖先链，AI 标签库一次查询带出分类名，树响应附带各分类计数。
+
+- Resolve tag tree nodes and display paths through one per-operation tag index with a shared depth limit, dropping the extra path pass on tree requests.
+- 标签树节点与展示路径统一由单次操作内的标签索引解析并共用深度上限，树请求不再额外计算一次路径。
 
 - Share the tag-depth limit between tag paths and AI prompt rendering, name thumbnail cache shards/concurrency thresholds, and unify file permission literals.
 - 标签路径与 AI 提示词渲染共用标签层级上限，缓存分片与并发阈值改为具名常量，统一文件权限写法。

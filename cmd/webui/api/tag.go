@@ -1,6 +1,7 @@
 package api
 
 import (
+	"github.com/XingfenD/tag_file/internal/constant"
 	"github.com/XingfenD/tag_file/internal/model"
 	tagSvc "github.com/XingfenD/tag_file/internal/service/tag"
 	"github.com/gin-gonic/gin"
@@ -57,35 +58,65 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		categoryName = cat.CategoryName
 	}
 
+	// all=1 is the autocomplete contract: one request, no paging loop and no
+	// sidebar counts the caller never renders.
+	unpaged := view == "flat" && c.Query("all") == "1"
+	var counts map[uint]int64
+	if !unpaged {
+		var err error
+		counts, err = rt.TagSvc.CountTagsByCategory()
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+	}
+
 	if view == "tree" {
 		tree, err := rt.TagSvc.ListTagTree(categoryID)
 		if err != nil {
 			respondServiceErr(c, err)
 			return
 		}
-		tagIDs := make([]uint, 0, 16)
-		var collect func([]tagSvc.TagTreeNode)
-		collect = func(nodes []tagSvc.TagTreeNode) {
-			for _, n := range nodes {
-				tagIDs = append(tagIDs, n.Tag.TagID)
-				collect(n.Children)
+		catNames := map[uint]string{}
+		if categoryID > 0 {
+			catNames[categoryID] = categoryName
+		} else {
+			cats, _, err := rt.CategorySvc.ListCategories(0, 0)
+			if err != nil {
+				respondServiceErr(c, err)
+				return
+			}
+			for _, cat := range cats {
+				catNames[cat.CategoryID] = cat.CategoryName
 			}
 		}
-		collect(tree)
-		paths := rt.TagSvc.TagPathsByIDs(tagIDs)
-		treeItems := convertTagTree(tree, paths)
 		respondOK(c, "ok", map[string]any{
-			"view": "tree",
-			"tree": treeItems,
+			"view":            "tree",
+			"tree":            convertTagTree(tree, catNames),
+			"depth_limit":     constant.TagDepthLimit,
+			"category_counts": counts,
 		})
 		return
 	}
 
-	// all=1 is the autocomplete contract: one request, no paging loop.
-	unpaged := c.Query("all") == "1"
 	page := parsePage(c)
 
-	load := func(offset, limit int) ([]model.Tag, int64, error) {
+	catNames := map[uint]string{}
+	if categoryID > 0 {
+		catNames[categoryID] = categoryName
+	}
+	if q != "" && categoryID == 0 {
+		cats, _, err := rt.CategorySvc.ListCategories(0, 0)
+		if err != nil {
+			respondServiceErr(c, err)
+			return
+		}
+		for _, cat := range cats {
+			catNames[cat.CategoryID] = cat.CategoryName
+		}
+	}
+
+	load := func(offset, limit int) ([]tagSvc.TagWithPath, int64, error) {
 		switch {
 		case q != "":
 			return rt.TagSvc.SearchTagsByCategoryID(categoryID, q, offset, limit)
@@ -95,7 +126,7 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 			return rt.TagSvc.ListTagsByCategoryID(categoryID, offset, limit)
 		}
 	}
-	var tags []model.Tag
+	var tags []tagSvc.TagWithPath
 	var pg Pagination
 	var err error
 	if unpaged {
@@ -110,54 +141,49 @@ func (rt *Router) HandleListTags(c *gin.Context) {
 		return
 	}
 
-	tagIDs := make([]uint, len(tags))
-	for i, t := range tags {
-		tagIDs[i] = t.TagID
-	}
-	paths := rt.TagSvc.TagPathsByIDs(tagIDs)
-
 	tagItems := make([]TagItem, len(tags))
 	for i, t := range tags {
 		catName := t.Category.CategoryName
-		/* 按分类列出时不预载 Category，此时才用请求里的分类名补齐；
-		   补齐必须先核对归属，否则会把别的分类的标签贴上当前分类名。 */
-		if catName == "" && categoryName != "" && t.CategoryID == categoryID {
-			catName = categoryName
+		if catName == "" {
+			catName = catNames[t.CategoryID]
 		}
 		tagItems[i] = TagItem{
 			ID:       t.TagID,
 			Name:     t.TagName,
-			Path:     paths[t.TagID],
+			Path:     t.Path,
 			CID:      t.CategoryID,
-			ParentID: parentIDOf(t),
+			ParentID: parentIDOf(t.Tag),
 			Category: catName,
 			Desc:     t.Description,
 		}
 	}
-	respondOK(c, "ok", map[string]any{
+	resp := map[string]any{
 		"view":       "flat",
 		"items":      tagItems,
 		"pagination": pg,
-	})
+	}
+	if counts != nil {
+		resp["category_counts"] = counts
+	}
+	respondOK(c, "ok", resp)
 }
 
-func convertTagTree(nodes []tagSvc.TagTreeNode, paths map[uint]string) []*TagTreeItem {
+func convertTagTree(nodes []tagSvc.TagTreeNode, catNames map[uint]string) []*TagTreeItem {
 	items := make([]*TagTreeItem, 0, len(nodes))
 	for _, n := range nodes {
-		path := paths[n.Tag.TagID]
 		item := &TagTreeItem{
 			Tag: TagItem{
 				ID:       n.Tag.TagID,
 				Name:     n.Tag.TagName,
-				Path:     path,
+				Path:     n.Path,
 				CID:      n.Tag.CategoryID,
 				ParentID: parentIDOf(n.Tag),
-				Category: n.Tag.Category.CategoryName,
+				Category: catNames[n.Tag.CategoryID],
 				Desc:     n.Tag.Description,
 			},
 		}
 		if len(n.Children) > 0 {
-			item.Children = convertTagTree(n.Children, paths)
+			item.Children = convertTagTree(n.Children, catNames)
 		}
 		items = append(items, item)
 	}

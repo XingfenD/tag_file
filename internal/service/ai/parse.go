@@ -110,17 +110,16 @@ func outputSnippet(output string) string {
 type tagLibrary map[string]map[string][]uint
 
 func (s *Service) loadTagLibrary() (tagLibrary, error) {
-	tags, _, err := s.tagSvc.ListTagsByCategoryID(0, 0, 0)
+	rows, err := s.tagSvc.ListLibraryRows()
 	if err != nil {
 		return nil, fmt.Errorf("读取标签库失败: %w", err)
 	}
-	library := make(tagLibrary, len(tags))
-	for _, tag := range tags {
-		category := tag.Category.CategoryName
-		if library[category] == nil {
-			library[category] = make(map[string][]uint)
+	library := make(tagLibrary, len(rows))
+	for _, row := range rows {
+		if library[row.CategoryName] == nil {
+			library[row.CategoryName] = make(map[string][]uint)
 		}
-		library[category][tag.TagName] = append(library[category][tag.TagName], tag.TagID)
+		library[row.CategoryName][row.TagName] = append(library[row.CategoryName][row.TagName], row.TagID)
 	}
 	return library, nil
 }

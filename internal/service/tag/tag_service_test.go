@@ -220,7 +220,10 @@ func TestTagPathsByIDs(t *testing.T) {
 		t.Fatalf("read deepest: %v", err)
 	}
 
-	paths := a.Tag.TagPathsByIDs([]uint{cat.TagID, kitty.TagID, lonely.TagID, deepest.TagID, 424242})
+	paths, err := a.Tag.TagPathsByIDs([]uint{cat.TagID, kitty.TagID, lonely.TagID, deepest.TagID, 424242})
+	if err != nil {
+		t.Fatalf("TagPathsByIDs: %v", err)
+	}
 	if paths == nil {
 		t.Fatal("paths = nil, want map")
 	}

@@ -1,6 +1,7 @@
 package tag_test
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"testing"
@@ -137,28 +138,22 @@ func TestListOrderedByDisplayPathAcrossPages(t *testing.T) {
 	}
 
 	repo := repoTag.NewRepository(db)
-	first, total, err := repo.List().Plain().Offset(0).Limit(3).Exec()
+	first, total, err := repo.ListWithPath(cat.CategoryID, 0, 3)
 	if err != nil {
 		t.Fatalf("list page 1: %v", err)
 	}
 	if total != 5 {
 		t.Fatalf("total = %d, want 5 (孤儿也必须在列)", total)
 	}
-	second, _, err := repo.List().Plain().Offset(3).Limit(3).Exec()
+	second, _, err := repo.ListWithPath(cat.CategoryID, 3, 3)
 	if err != nil {
 		t.Fatalf("list page 2: %v", err)
 	}
-	// model.Tag 无 path 字段，跨页序列按 (父名 / )自身名 断言：deep 必须紧跟
-	// 其父 beta 之后、orphan 之前——插入序里 deep 排最后。
 	want := []string{"alpha", "beta", "beta / deep", "orphan", "zebra"}
-	nameOf := map[uint]string{
-		alpha.TagID: "alpha", beta.TagID: "beta", deep.TagID: "beta / deep",
-		orphan.TagID: "orphan", zebra.TagID: "zebra",
-	}
 	got := make([]string, 0, len(want))
-	for _, page := range [][]model.Tag{first, second} {
+	for _, page := range [][]repoTag.TagWithPath{first, second} {
 		for _, tag := range page {
-			got = append(got, nameOf[tag.TagID])
+			got = append(got, tag.Path)
 		}
 	}
 	if !slices.Equal(got, want) {
@@ -167,3 +162,55 @@ func TestListOrderedByDisplayPathAcrossPages(t *testing.T) {
 }
 
 func uintp(v uint) *uint { return &v }
+
+func TestFindWithAncestorsHandlesLargeAndDuplicateIDLists(t *testing.T) {
+	db := testdb.New(t)
+	repo := repoTag.NewRepository(db)
+	cat := model.TagCategory{CategoryName: "批量"}
+	if err := db.Create(&cat).Error; err != nil {
+		t.Fatal(err)
+	}
+	root := model.Tag{CategoryID: cat.CategoryID, TagName: "root"}
+	if err := db.Create(&root).Error; err != nil {
+		t.Fatal(err)
+	}
+	child := model.Tag{CategoryID: cat.CategoryID, TagName: "child", ParentID: &root.TagID}
+	if err := db.Create(&child).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	many := make([]uint, 40000)
+	for i := range many {
+		if i%2 == 0 {
+			many[i] = root.TagID
+		} else {
+			many[i] = child.TagID
+		}
+	}
+	tags, err := repo.FindWithAncestors(many)
+	if err != nil {
+		t.Fatalf("FindWithAncestors duplicates: %v", err)
+	}
+	if len(tags) != 2 {
+		t.Fatalf("duplicate id list returned %d tags, want 2", len(tags))
+	}
+
+	bulk := make([]model.Tag, 1200)
+	for i := range bulk {
+		bulk[i] = model.Tag{CategoryID: cat.CategoryID, TagName: fmt.Sprintf("bulk-%d", i)}
+	}
+	if err := db.CreateInBatches(&bulk, 100).Error; err != nil {
+		t.Fatalf("create bulk tags: %v", err)
+	}
+	ids := make([]uint, len(bulk))
+	for i := range bulk {
+		ids[i] = bulk[i].TagID
+	}
+	tags, err = repo.FindWithAncestors(ids)
+	if err != nil {
+		t.Fatalf("FindWithAncestors batched: %v", err)
+	}
+	if len(tags) != len(ids) {
+		t.Fatalf("batched id list returned %d tags, want %d", len(tags), len(ids))
+	}
+}

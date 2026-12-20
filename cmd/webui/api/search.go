@@ -66,13 +66,22 @@ func (rt *Router) HandleSearch(c *gin.Context) {
 		return
 	}
 
+	seenTags := make(map[uint]bool)
 	var allTagIDs []uint
 	for _, r := range pageResults {
 		for _, t := range r.Tags {
+			if seenTags[t.TagID] {
+				continue
+			}
+			seenTags[t.TagID] = true
 			allTagIDs = append(allTagIDs, t.TagID)
 		}
 	}
-	paths := rt.TagSvc.TagPathsByIDs(allTagIDs)
+	paths, err := rt.TagSvc.TagPathsByIDs(allTagIDs)
+	if err != nil {
+		respondServiceErr(c, err)
+		return
+	}
 
 	items := make([]SearchResultItem, 0, len(pageResults))
 	for _, r := range pageResults {
