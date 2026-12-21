@@ -111,7 +111,8 @@ document.addEventListener('alpine:init', function() {
       root: { qbid: nextNodeId(), logic: 'and', conditions: [] },
       allTags: [],
       _tagsPromise: null,
-      _tagValuesCache: {},
+      _tagsFailed: false,
+      _tagValuesCache: null,
       schema: [],
       limits: null,
       /* 分页默认值随 /api/search/schema 下发；加载前不传 page_size，由服务端兜底。 */
@@ -166,7 +167,19 @@ document.addEventListener('alpine:init', function() {
       },
 
       fetchAllTags: async function() {
-        this.allTags = await API.loadAllTagsSafe();
+        try {
+          var tags = await API.loadAllTagsSafe();
+          if (tags === API.NET || !Array.isArray(tags)) {
+            this._tagsFailed = true;
+            this.allTags = [];
+            return;
+          }
+          this._tagsFailed = false;
+          this.allTags = tags;
+        } catch (err) {
+          this._tagsFailed = true;
+          this.allTags = [];
+        }
       },
 
       /* 按标签名解析同名标签的全部预设值：合并去重、共享在途/成功结果，失败释放缓存。 */
@@ -174,11 +187,18 @@ document.addEventListener('alpine:init', function() {
         var self = this;
         var name = (tagName || '').trim();
         if (!name) return Promise.resolve({ ok: true, options: [] });
-        var cache = this._tagValuesCache || (this._tagValuesCache = {});
-        if (cache[name]) return cache[name];
-        if (!this._tagsPromise) this._tagsPromise = this.fetchAllTags();
-        var request = Promise.resolve(this._tagsPromise).then(function() {
-          var tags = Array.isArray(self.allTags) ? self.allTags : [];
+        var cache = this._tagValuesCache || (this._tagValuesCache = Object.create(null));
+        if (Object.prototype.hasOwnProperty.call(cache, name)) return cache[name];
+        var tagsPromise = this._tagsPromise;
+        if (!tagsPromise) {
+          tagsPromise = this._tagsPromise = this.fetchAllTags();
+        }
+        var request = Promise.resolve(tagsPromise).then(function() {
+          if (self._tagsFailed || !Array.isArray(self.allTags)) {
+            self._tagsPromise = null;
+            return { ok: false, msg: '标签列表加载失败' };
+          }
+          var tags = self.allTags;
           var ids = [];
           for (var i = 0; i < tags.length; i++) {
             var t = tags[i];
@@ -191,15 +211,15 @@ document.addEventListener('alpine:init', function() {
           return Promise.resolve(API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')))).then(function(d) {
             if (!d || !d.ok) return d && typeof d === 'object' ? d : { ok: false, msg: '标签预设值加载失败' };
             var map = d.values || {};
-            var seen = {};
+            var seen = new Set();
             var options = [];
             ids.forEach(function(tagID) {
               var list = map[tagID];
               if (!Array.isArray(list)) return;
               list.forEach(function(item) {
                 var value = item && item.value != null ? String(item.value) : '';
-                if (!value || seen[value]) return;
-                seen[value] = true;
+                if (!value || seen.has(value)) return;
+                seen.add(value);
                 options.push({ value: value, label: value });
               });
             });
@@ -208,15 +228,15 @@ document.addEventListener('alpine:init', function() {
             return { ok: false, msg: (err && err.message) || '标签预设值加载失败' };
           });
         }, function(err) {
-          return { ok: false, msg: (err && err.message) || '标签预设值加载失败' };
+          self._tagsPromise = null;
+          self._tagsFailed = true;
+          return { ok: false, msg: (err && err.message) || '标签列表加载失败' };
         });
         var tracked = request.then(function(result) {
-          if (!result || !result.ok) {
-            if (cache[name] === tracked) delete cache[name];
-          }
+          if (!result || !result.ok) delete cache[name];
           return result;
         }, function(err) {
-          if (cache[name] === tracked) delete cache[name];
+          delete cache[name];
           return { ok: false, msg: (err && err.message) || '标签预设值加载失败' };
         });
         cache[name] = tracked;

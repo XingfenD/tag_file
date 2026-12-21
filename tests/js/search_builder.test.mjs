@@ -18,12 +18,19 @@ async function mountSearch({
   pagination = { default_page_size: 20, max_page_size: 100 },
   values = {},
   valuesFailures = 0,
+  tagsFailures = 0,
+  tagsRejections = 0,
 } = {}) {
   const searchRequests = [];
   const valuesRequests = [];
+  const tagRequests = [];
   const toasts = [];
   let remainingValueFailures = valuesFailures;
+  let remainingTagFailures = tagsFailures;
+  let remainingTagRejections = tagsRejections;
+  const NET = [];
   const API = {
+    NET,
     get: async (req) => {
       if (req === '/api/search/schema') return { ok: true, types: SCHEMA, limits: { max_depth: 8, max_terms: 128, max_rows: 512 }, pagination };
       if (req.startsWith('/api/tags/values/batch?')) {
@@ -36,7 +43,18 @@ async function mountSearch({
       }
       return { ok: false };
     },
-    loadAllTagsSafe: async () => tags,
+    loadAllTagsSafe: async () => {
+      tagRequests.push('/api/tags?view=flat&all=1');
+      if (remainingTagRejections > 0) {
+        remainingTagRejections -= 1;
+        throw new Error('tags down');
+      }
+      if (remainingTagFailures > 0) {
+        remainingTagFailures -= 1;
+        return API.NET;
+      }
+      return tags;
+    },
     postJSON: async (req, payload) => {
       searchRequests.push({ url: req, ...payload });
       return search ? search(payload) : { ok: true, results: [], pagination: { total: 0, page: 1, total_pages: 0 } };
@@ -50,7 +68,7 @@ async function mountSearch({
     url,
   });
   await mounted.settle(5);
-  return { ...mounted, searchRequests, toasts, valuesRequests };
+  return { ...mounted, searchRequests, toasts, valuesRequests, tagRequests };
 }
 
 function setInput(el, value) {
@@ -318,6 +336,68 @@ test('tag_value preset requests are shared across rows with the same tag name', 
     const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
     assert.deepEqual(Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim()), ['A']);
   }
+});
+
+for (const [mode, options] of [
+  ['sentinel', { tagsFailures: 1 }],
+  ['rejection', { tagsRejections: 1 }],
+]) {
+  test(`tag_value preset loader retries after an initial all-tags failure (${mode})`, async () => {
+    const { root, settle, toasts, valuesRequests, tagRequests } = await mountSearch({
+      tags: [{ id: 1, name: '画师' }],
+      values: { 1: [{ id: 11, value: 'A' }] },
+      ...options,
+    });
+    await addCondition(root, settle);
+    const rowEl = topRows(root)[0];
+    await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
+    setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+    await settle();
+
+    const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
+    fire(valueInput, 'focus');
+    await settle(5);
+    assert.equal(tagRequests.length, 1);
+    assert.equal(valuesRequests.length, 0);
+    assert.equal(toasts.at(-1)[1], 'error');
+
+    fire(valueInput, 'blur');
+    fire(valueInput, 'focus');
+    await settle(5);
+    assert.equal(tagRequests.length, 2);
+    assert.equal(valuesRequests.length, 1);
+    const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
+    assert.deepEqual(Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim()), ['A']);
+  });
+}
+
+test('tag_value presets handle prototype-named tags and values', async () => {
+  const { root, settle, valuesRequests } = await mountSearch({
+    tags: [{ id: 1, name: 'constructor' }],
+    values: {
+      1: [
+        { id: 11, value: 'constructor' },
+        { id: 12, value: '__proto__' },
+        { id: 13, value: 'toString' },
+        { id: 14, value: 'A' },
+      ],
+    },
+  });
+  await addCondition(root, settle);
+  const rowEl = topRows(root)[0];
+  await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
+  setInput(rowEl.querySelector('.qb-tag-input'), 'constructor');
+  await settle();
+
+  const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
+  fire(valueInput, 'focus');
+  await settle(5);
+  assert.equal(valuesRequests.length, 1);
+  const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
+  assert.deepEqual(
+    Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim()),
+    ['constructor', '__proto__', 'toString', 'A'],
+  );
 });
 
 test('size row uses the 1 MB default the controls show', async () => {
