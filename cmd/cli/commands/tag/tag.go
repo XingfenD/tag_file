@@ -9,47 +9,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// parentIDOf reads --parent (a name) or --parent-id (an id); the bool reports
-// whether either was given, which is what tells "keep the parent" from "move to
-// root" on update.
-func parentIDOf(a *app.App, cmd *cobra.Command) (uint, bool, error) {
-	if cmd.Flags().Changed("parent") && cmd.Flags().Changed("parent-id") {
-		return 0, false, fmt.Errorf("--parent 与 --parent-id 只能给一个")
-	}
-	if cmd.Flags().Changed("parent-id") {
-		id, _ := cmd.Flags().GetUint("parent-id")
-		return id, true, nil
-	}
-	if cmd.Flags().Changed("parent") {
-		name, _ := cmd.Flags().GetString("parent")
-		if name == "" {
-			return 0, true, nil
-		}
-		id, err := a.Tag.ResolveTagIDByName(name)
-		if err != nil {
-			util.HintRetryByID(err, "请重试并改用 --parent-id 指定上表中的 ID")
-			return 0, false, err
-		}
-		return id, true, nil
-	}
-	return 0, false, nil
-}
-
-// tagValueArgs splits the positionals of the value commands: with --tag-id only
-// the value is left, without it the name comes first.
-func tagValueArgs(cmd *cobra.Command, args []string) (string, string, error) {
-	if cmd.Flags().Changed("tag-id") {
-		if len(args) != 1 {
-			return "", "", fmt.Errorf("给了 --tag-id 时只需要 <值>")
-		}
-		return "", args[0], nil
-	}
-	if len(args) != 2 {
-		return "", "", fmt.Errorf("需要 <标签名> <值>，或用 --tag-id 指定标签")
-	}
-	return args[0], args[1], nil
-}
-
 func NewCmd(a *app.App) *cobra.Command {
 	tagCmd := &cobra.Command{
 		Use:   "tag",
@@ -61,28 +20,17 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	tagAddCmd := &cobra.Command{
-		Use:   "add <分类项名> <标签名>",
+		Use:   "add [分类项名或ID] <标签名>",
 		Short: "新增标签",
-		Long:  `在指定分类项下新增一个标签：根标签名全局唯一，嵌套标签在父级下唯一。分类与父标签按名称定位，ID 用 --category-id / --parent-id。`,
-		Args:  cobra.MaximumNArgs(2),
+		Long:  `在指定分类项下新增一个标签：根标签名全局唯一，嵌套标签在父级下唯一。分类与父标签均可按名称或 ID 定位。`,
+		Args:  cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			var categoryName, tagName string
-			if cmd.Flags().Changed("category-id") {
-				if len(args) != 1 {
-					return fmt.Errorf("给了 --category-id 时只需要 <标签名>")
-				}
-				tagName = args[0]
-			} else {
-				if len(args) != 2 {
-					return fmt.Errorf("需要 <分类项名> <标签名>，或用 --category-id 指定分类")
-				}
-				categoryName, tagName = args[0], args[1]
-			}
-			categoryID, err := util.CategoryID(a, cmd, "category-id", categoryName)
+			tagName := args[len(args)-1]
+			categoryID, err := util.CategoryID(a, cmd, "category-id", args[:len(args)-1])
 			if err != nil {
 				return err
 			}
-			parentID, _, err := parentIDOf(a, cmd)
+			parentID, err := util.ParentID(a, cmd, categoryID)
 			if err != nil {
 				return err
 			}
@@ -96,16 +44,12 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	tagRemoveCmd := &cobra.Command{
-		Use:   "remove [标签名]",
+		Use:   "remove [标签名或ID]",
 		Short: "删除标签",
-		Long:  `删除指定标签。名称须能唯一确定一个标签，同名多标签会列出候选并提示改用 --tag-id。`,
+		Long:  `删除指定标签。匹配多个标签时列出候选及定位参数。`,
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			name := ""
-			if len(args) == 1 {
-				name = args[0]
-			}
-			tagID, err := util.TagID(a, cmd, name)
+			tagID, err := util.TagID(a, cmd, args)
 			if err != nil {
 				return err
 			}
@@ -118,16 +62,12 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	tagUpdateCmd := &cobra.Command{
-		Use:   "update [标签名]",
+		Use:   "update [标签名或ID]",
 		Short: "更新标签",
-		Long:  `更新标签的名称、描述或父标签。--name 新名称，--desc 新描述，--parent 新父标签名（留空移到顶级）或 --parent-id；名称有歧义时用 --tag-id 定位。`,
+		Long:  `更新标签的名称、描述或父标签。--name 新名称，--desc 新描述，--parent 新父标签名或 ID（留空移到顶级）或 --parent-id；名称有歧义时用 --tag-id 定位。`,
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			name := ""
-			if len(args) == 1 {
-				name = args[0]
-			}
-			tagID, err := util.TagID(a, cmd, name)
+			current, err := util.ResolveTag(a, cmd, args)
 			if err != nil {
 				return err
 			}
@@ -137,15 +77,15 @@ func NewCmd(a *app.App) *cobra.Command {
 			if cmd.Flags().Changed("desc") {
 				newDescPtr = &newDesc
 			}
-			parentID, parentChanged, err := parentIDOf(a, cmd)
-			if err != nil {
-				return err
-			}
 			var newParentPtr *uint
-			if parentChanged {
+			if util.ParentSpecified(cmd) {
+				parentID, err := util.ParentID(a, cmd, current.CategoryID)
+				if err != nil {
+					return err
+				}
 				newParentPtr = &parentID
 			}
-			tag, err := a.Tag.UpdateTag(tagID, newName, newDescPtr, newParentPtr)
+			tag, err := a.Tag.UpdateTag(current.TagID, newName, newDescPtr, newParentPtr)
 			if err != nil {
 				return err
 			}
@@ -155,19 +95,15 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	tagListCmd := &cobra.Command{
-		Use:   "list [分类项名]",
+		Use:   "list [分类项名或ID]",
 		Short: "列出标签",
 		Long:  `列出标签，可选按分类项过滤（--category-id 按 ID 过滤）。--tree 以树形展示。支持 --limit/--offset 分页。`,
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			tree, _ := cmd.Flags().GetBool("tree")
-			categoryName := ""
-			if len(args) == 1 {
-				categoryName = args[0]
-			}
 			categoryID := uint(0)
-			if cmd.Flags().Changed("category-id") || categoryName != "" {
-				id, err := util.CategoryID(a, cmd, "category-id", categoryName)
+			if cmd.Flags().Changed("category-id") || cmd.Flags().Changed("category-name") || len(args) > 0 {
+				id, err := util.CategoryID(a, cmd, "category-id", args)
 				if err != nil {
 					return err
 				}
@@ -225,16 +161,13 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	tagValueAddCmd := &cobra.Command{
-		Use:   "add [标签名] <值>",
+		Use:   "add [标签名或ID] <值>",
 		Short: "添加标签值",
-		Long:  `为指定标签添加一个可选值。标签按名称定位，或用 --tag-id。`,
-		Args:  cobra.MaximumNArgs(2),
+		Long:  `为指定标签添加一个可选值。数字同时匹配名称和 ID。`,
+		Args:  cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			name, value, err := tagValueArgs(cmd, args)
-			if err != nil {
-				return err
-			}
-			tagID, err := util.TagID(a, cmd, name)
+			value := args[len(args)-1]
+			tagID, err := util.TagID(a, cmd, args[:len(args)-1])
 			if err != nil {
 				return err
 			}
@@ -248,16 +181,13 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	tagValueRemoveCmd := &cobra.Command{
-		Use:   "remove [标签名] <值>",
+		Use:   "remove [标签名或ID] <值>",
 		Short: "删除标签值",
-		Long:  `删除指定标签的一个值。标签按名称定位，或用 --tag-id。`,
-		Args:  cobra.MaximumNArgs(2),
+		Long:  `删除指定标签的一个值。数字同时匹配名称和 ID。`,
+		Args:  cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			name, value, err := tagValueArgs(cmd, args)
-			if err != nil {
-				return err
-			}
-			tagID, err := util.TagID(a, cmd, name)
+			value := args[len(args)-1]
+			tagID, err := util.TagID(a, cmd, args[:len(args)-1])
 			if err != nil {
 				return err
 			}
@@ -270,16 +200,12 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	tagValueListCmd := &cobra.Command{
-		Use:   "list [标签名]",
+		Use:   "list [标签名或ID]",
 		Short: "列出标签值",
-		Long:  `列出指定标签的所有可选值。标签按名称定位，或用 --tag-id。`,
+		Long:  `列出指定标签的所有可选值。数字同时匹配名称和 ID。`,
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			name := ""
-			if len(args) == 1 {
-				name = args[0]
-			}
-			tagID, err := util.TagID(a, cmd, name)
+			tagID, err := util.TagID(a, cmd, args)
 			if err != nil {
 				return err
 			}
@@ -299,22 +225,22 @@ func NewCmd(a *app.App) *cobra.Command {
 		},
 	}
 
-	tagAddCmd.Flags().Uint("category-id", 0, "按 ID 指定分类项")
-	tagAddCmd.Flags().String("parent", "", "父标签名")
-	tagAddCmd.Flags().Uint("parent-id", 0, "按 ID 指定父标签")
-	tagRemoveCmd.Flags().Uint("tag-id", 0, "按 ID 指定标签")
-	tagUpdateCmd.Flags().Uint("tag-id", 0, "按 ID 指定标签（名称有歧义时使用）")
+	for _, c := range []*cobra.Command{tagAddCmd, tagListCmd} {
+		util.CategoryFlags(c, "category-id")
+	}
+	for _, c := range []*cobra.Command{tagAddCmd, tagUpdateCmd} {
+		util.ParentFlags(c)
+	}
+	for _, c := range []*cobra.Command{tagRemoveCmd, tagUpdateCmd, tagValueAddCmd, tagValueRemoveCmd, tagValueListCmd} {
+		util.TagFlags(c)
+	}
 	tagUpdateCmd.Flags().String("name", "", "新标签名")
 	tagUpdateCmd.Flags().String("desc", "", "新描述")
-	tagUpdateCmd.Flags().String("parent", "", "新父标签名（留空移到顶级）")
-	tagUpdateCmd.Flags().Uint("parent-id", 0, "按 ID 指定新父标签（0 移到顶级）")
-	tagListCmd.Flags().Uint("category-id", 0, "按 ID 指定分类项")
+
 	tagListCmd.Flags().Bool("tree", false, "树形展示")
 	tagListCmd.Flags().Int("limit", 0, "分页条数")
 	tagListCmd.Flags().Int("offset", 0, "分页偏移")
-	tagValueAddCmd.Flags().Uint("tag-id", 0, "按 ID 指定标签")
-	tagValueRemoveCmd.Flags().Uint("tag-id", 0, "按 ID 指定标签")
-	tagValueListCmd.Flags().Uint("tag-id", 0, "按 ID 指定标签")
+
 	tagCmd.AddCommand(tagAddCmd)
 	tagCmd.AddCommand(tagUpdateCmd)
 	tagCmd.AddCommand(tagRemoveCmd)

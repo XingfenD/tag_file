@@ -34,16 +34,12 @@ func NewCmd(a *app.App) *cobra.Command {
 	}
 
 	categoryRemoveCmd := &cobra.Command{
-		Use:   "remove [名称]",
+		Use:   "remove [名称或ID]",
 		Short: "删除分类项",
-		Long:  `删除指定分类项，需要先删除该分类项下的所有标签。按名称定位，按 ID 删除用 --id。`,
+		Long:  `删除指定分类项，需要先删除该分类项下的所有标签。数字同时匹配名称和 ID。`,
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			name := ""
-			if len(args) == 1 {
-				name = args[0]
-			}
-			categoryID, err := util.CategoryID(a, cmd, "id", name)
+			categoryID, err := util.CategoryID(a, cmd, "id", args)
 			if err != nil {
 				return err
 			}
@@ -82,7 +78,7 @@ func NewCmd(a *app.App) *cobra.Command {
 		},
 	}
 
-	categoryRemoveCmd.Flags().Uint("id", 0, "按 ID 删除（分类名是纯数字时使用）")
+	util.CategoryFlags(categoryRemoveCmd, "id")
 	categoryListCmd.Flags().Int("limit", 0, "分页条数")
 	categoryListCmd.Flags().Int("offset", 0, "分页偏移")
 	categoryCmd.AddCommand(categoryAddCmd)
