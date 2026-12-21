@@ -70,14 +70,12 @@ function mountAutocompleteField({
 
   const mounted = mountPage([], {
     core: ['utils.js', 'components.js'],
+    fixture: 'autocomplete',
     xData: '__autocompleteOuter()',
     globals: { __autocompleteOuter: () => outer },
     stubs: { showToast: (msg, type) => toasts.push([msg, type]) },
-    build: (doc) => {
-      const root = doc.createElement('div');
-      root.setAttribute('x-data', '__autocompleteOuter()');
-      const field = doc.createElement('div');
-      field.setAttribute('x-data', 'autocompleteField');
+    beforeAlpine: (sandbox, doc, root) => {
+      const field = root.querySelector('[x-data="autocompleteField"]');
       const data = {
         model,
         idModel,
@@ -96,68 +94,6 @@ function mountAutocompleteField({
       for (const [key, val] of Object.entries(data)) {
         if (val !== '') field.dataset[key] = val;
       }
-
-      const input = doc.createElement('input');
-      const inputAttrs = {
-        'x-model': 'value',
-        autocomplete: 'off',
-        role: 'combobox',
-        'aria-autocomplete': 'list',
-        'aria-haspopup': 'listbox',
-        ':placeholder': 'placeholderText',
-        ':aria-expanded': "panelVisible ? 'true' : 'false'",
-        ':aria-controls': 'listId',
-        ':aria-activedescendant': "open && highlight >= 0 && filtered[highlight] ? optionId(highlight) : null",
-        '@input': 'onInput($event)',
-        '@focus': 'onFocus()',
-        '@blur': 'close()',
-        '@keydown': 'onKeydown($event)',
-      };
-      for (const [key, val] of Object.entries(inputAttrs)) input.setAttribute(key, val);
-
-      const list = doc.createElement('div');
-      list.className = 'dropdown glass glass--pop';
-      list.setAttribute('role', 'listbox');
-      list.setAttribute(':id', 'listId');
-      list.setAttribute(':class', "{active: panelVisible}");
-      list.setAttribute('@dropdown-close', 'close(); $event.preventDefault()');
-
-      const skel = doc.createElement('div');
-      skel.className = 'skel skel-dropdown';
-      skel.setAttribute('x-show', 'loading');
-      list.appendChild(skel);
-
-      const error = doc.createElement('div');
-      error.className = 'dropdown-empty';
-      error.setAttribute('x-show', '!loading && !!error && !!errorText');
-      error.setAttribute('x-text', 'error || errorText');
-      list.appendChild(error);
-
-      const empty = doc.createElement('div');
-      empty.className = 'dropdown-empty';
-      empty.setAttribute('x-show', '!loading && !error && filtered.length === 0 && !!emptyText');
-      empty.setAttribute('x-text', 'emptyText');
-      list.appendChild(empty);
-
-      const tpl = doc.createElement('template');
-      tpl.setAttribute('x-for', '(o, i) in filtered');
-      tpl.setAttribute(':key', 'optionKey(o, i)');
-      const item = doc.createElement('div');
-      item.className = 'dropdown-item';
-      item.setAttribute('role', 'option');
-      item.setAttribute(':id', 'optionId(i)');
-      item.setAttribute(':class', '{highlighted: i === highlight}');
-      item.setAttribute(':aria-selected', "i === highlight ? 'true' : 'false'");
-      item.setAttribute('@mouseover', 'highlight = i');
-      item.setAttribute('@mousedown.prevent', 'select(o)');
-      item.setAttribute('x-text', 'o.label');
-      tpl.content.appendChild(item);
-
-      field.appendChild(input);
-      field.appendChild(list);
-      list.appendChild(tpl);
-      root.appendChild(field);
-      return root;
     },
   });
 
@@ -364,9 +300,11 @@ test('autocompleteField loads async source once per source arg and retries after
   fire(input, 'focus');
   await settle();
   assert.equal(sourceCalls.length, 2);
-  assert.equal(toasts.at(-1)[1], 'error');
+  const failureToast = toasts.at(-1);
+  assert.equal(failureToast[1], 'error');
+  assert.ok(failureToast[0]);
   const errorRow = list.querySelectorAll('.dropdown-empty')[0];
-  assert.ok(errorRow.textContent.includes('boom'));
+  assert.equal(errorRow.textContent, failureToast[0]);
 
   fire(input, 'blur');
   fire(input, 'focus');
@@ -744,9 +682,9 @@ test('review dir autocomplete reports failure and retries on next focus', async 
   await settle();
   const toast = sandbox.Alpine.store('toast').items.at(-1);
   assert.equal(toast.type, 'error');
-  assert.ok(toast.msg.includes('boom'));
+  assert.ok(toast.msg);
   const errorRow = list.querySelectorAll('.dropdown-empty')[0];
-  assert.ok(errorRow.textContent.includes('boom'));
+  assert.equal(errorRow.textContent, toast.msg);
   assert.equal(list.classList.contains('active'), true);
 
   fire(input, 'blur');
@@ -755,11 +693,25 @@ test('review dir autocomplete reports failure and retries on next focus', async 
   assert.deepEqual(visibleOptionLabels(list), ['docs']);
 });
 
-test('document Escape closes the review dir suggestions', async () => {
+test('document Escape ignores IME composition and closes the review dir suggestions', async () => {
   const { root, doc, settle } = await mountReviewPage({ dirs: ['a', 'ab'] });
   const input = root.querySelector('#ai-enqueue-dir');
   const list = root.querySelector('#ai-enqueue-dir-list');
   fire(input, 'focus');
+  await settle();
+  assert.equal(input.getAttribute('aria-expanded'), 'true');
+  assert.equal(list.classList.contains('active'), true);
+
+  keydown(input, 'Escape', { isComposing: true });
+  await settle();
+  assert.equal(input.getAttribute('aria-expanded'), 'true');
+  assert.equal(list.classList.contains('active'), true);
+
+  const legacy = new (root.ownerDocument.defaultView.KeyboardEvent)('keydown', {
+    key: 'Escape', bubbles: true, cancelable: true,
+  });
+  Object.defineProperty(legacy, 'keyCode', { value: 229 });
+  input.dispatchEvent(legacy);
   await settle();
   assert.equal(input.getAttribute('aria-expanded'), 'true');
   assert.equal(list.classList.contains('active'), true);

@@ -54,6 +54,22 @@ test('palette store sources items from routes and filters by label or hint', asy
   assert.equal(palette.filtered.length, items.length);
 });
 
+test('palette Enter on an empty result does not close the palette', async () => {
+  const { sandbox } = await bootNav();
+  const palette = sandbox.Alpine.store('palette');
+  palette.show();
+  palette.query = 'no-such-command-entry';
+  assert.equal(palette.filtered.length, 0);
+  let prevented = false;
+  palette.onKeydown({
+    key: 'Enter',
+    preventDefault() { prevented = true; },
+    stopPropagation() {},
+  });
+  assert.equal(prevented, false);
+  assert.equal(palette.open, true);
+});
+
 test('palette Tab does not select and the first ArrowDown highlights the first entry', async () => {
   const { sandbox } = await bootNav();
   const palette = sandbox.Alpine.store('palette');

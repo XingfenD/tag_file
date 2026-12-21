@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"html/template"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,27 +23,46 @@ func TestJSFixturesMatchTemplates(t *testing.T) {
 	}
 	const regen = "TAGFILE_WRITE_FIXTURES=1 go test ./cmd/webui -run TestJSFixturesMatchTemplates"
 
+	check := func(name, want string) {
+		t.Helper()
+		path := filepath.Join(jsFixtureDir, name+".html")
+		if write {
+			if err := os.WriteFile(path, []byte(want), 0o644); err != nil {
+				t.Fatalf("write %s: %v", path, err)
+			}
+			return
+		}
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("%s: %v — regenerate with %s", name, err, regen)
+		}
+		if string(got) != want {
+			t.Errorf("%s: fixture is stale — regenerate with %s", name, regen)
+		}
+	}
+
 	seen := map[string]bool{}
 	for _, p := range handlers.Pages {
 		if seen[p.Name] {
 			continue
 		}
 		seen[p.Name] = true
-
-		want := renderPageContent(t, p.Name)
-		path := filepath.Join(jsFixtureDir, p.Name+".html")
-		if write {
-			if err := os.WriteFile(path, []byte(want), 0o644); err != nil {
-				t.Fatalf("write %s: %v", path, err)
-			}
-			continue
-		}
-		got, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("%s: %v — regenerate with %s", p.Name, err, regen)
-		}
-		if string(got) != want {
-			t.Errorf("%s: fixture is stale — regenerate with %s", p.Name, regen)
-		}
+		check(p.Name, renderPageContent(t, p.Name))
 	}
+	check("autocomplete", renderAutocompleteFixture(t))
+}
+
+// autocompleteField 是组件 partial，单独渲染供 JS 组件测试挂载真实模板输出。
+func renderAutocompleteFixture(t *testing.T) string {
+	t.Helper()
+	tmpl, err := template.New("ac").Funcs(handlers.FuncMap).ParseFS(templateFS,
+		"templates/partials/autocomplete.html", "templates/partials/skeleton.html")
+	if err != nil {
+		t.Fatalf("parse autocomplete partials: %v", err)
+	}
+	var buf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&buf, "autocompleteField", map[string]any{}); err != nil {
+		t.Fatalf("render autocompleteField: %v", err)
+	}
+	return `<div x-data="__autocompleteOuter()">` + buf.String() + `</div>`
 }

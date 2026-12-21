@@ -1,0 +1,38 @@
+<div x-data="__autocompleteOuter()"><div class="form-group pos-rel" x-data="autocompleteField"
+     
+     data-select-first-on-enter="false">
+    <input :id="inputId" x-model="value"
+           :placeholder="placeholderText" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
+           :aria-expanded="panelVisible ? 'true' : 'false'" :aria-controls="listId"
+           :aria-activedescendant="open && highlight >= 0 && filtered[highlight] ? optionId(highlight) : null"
+           @input="onInput($event)" @focus="onFocus()" @blur="close()" @keydown="onKeydown($event)">
+    <div class="dropdown glass glass--pop" role="listbox" :id="listId" aria-label="候选列表"
+         :class="{active: panelVisible}" @dropdown-close="close(); $event.preventDefault()">
+        <div class="skel skel-rows skel-compact skel-dropdown" role="status" aria-busy="true" aria-label="加载中" x-show="loading">
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+    <div class="skel-row">
+        <span class="skel-bar skel-lead"></span>
+        <span class="skel-bar skel-main"></span>
+        <span class="skel-bar skel-tail"></span>
+    </div>
+</div>
+        <div class="dropdown-empty" x-show="!loading && !!error && !!errorText" x-text="error || errorText"></div>
+        <div class="dropdown-empty" x-show="!loading && !error && filtered.length === 0 && !!emptyText" x-text="emptyText"></div>
+        <template x-for="(o, i) in filtered" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight}"
+                 :aria-selected="i === highlight ? 'true' : 'false'"
+                 @mouseover="highlight = i" @mousedown.prevent="select(o)" x-text="o.label"></div>
+        </template>
+    </div>
+</div>
+</div>

@@ -1,5 +1,10 @@
 /* TagFile 共享工具：在 api.js 之后、stores.js 之前加载。 */
 
+/* 输入法组合期间（含旧版 keyCode 229）的按键由 IME 消费，不触发表单或全局快捷键。 */
+function isComposingEvent(e) {
+  return !!(e && (e.isComposing || e.keyCode === 229));
+}
+
 /* 相邻路径：dir 序（DOM 顺序）里按 delta 走一步，两端回绕；当前路径不在
    列表里时从第一行开始，保证快捷键任何时候都有落点。 */
 function adjacentPath(paths, current, delta) {

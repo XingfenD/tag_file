@@ -11,6 +11,9 @@ tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog]
 
 ### Fixed / 修复
 
+- Ignore IME composition keys in global shortcuts and keep bare-Enter dismissal scoped to `autocompleteField`, so Escape during composition keeps the list open and the command palette survives an empty-result Enter.
+- 全局快捷键忽略输入法组合按键，且无高亮 Enter 仅关闭联想框，组合期间 Esc 不再收起列表、空结果命令面板不再被 Enter 误关。
+
 - Harden the shared autocomplete field for IME composition, bare Enter dismissal with late-result suppression, highlight scrolling, teardown of in-flight loads, directory-only dot expansion, and accessible labeling.
 - 加固通用联想框：输入法组合期间跳过键盘处理、无高亮 Enter 关闭并抑制迟到结果重开、高亮项滚动入视野、销毁时失效在途加载、点号展开仅限目录字段，并补齐标签与列表无障碍名称。
 

@@ -4,10 +4,6 @@ function suggestStep(cur, len, delta) {
   return ((cur + delta) % len + len) % len;
 }
 
-function isComposingEvent(e) {
-  return !!(e && (e.isComposing || e.keyCode === 229));
-}
-
 function suggestKeydown(e, api) {
   if (isComposingEvent(e)) return;
   var items = api.items();
@@ -20,8 +16,8 @@ function suggestKeydown(e, api) {
     if (api.isOpen() && items.length && (api.selectFirstOnEnter || (h >= 0 && items[h]))) {
       e.preventDefault();
       api.pick(api.selectFirstOnEnter ? (h >= 0 ? h : 0) : h);
-    } else if (e.key === 'Enter' && api.isOpen()) {
-      if (api.dismiss) api.dismiss(); else api.close();
+    } else if (e.key === 'Enter' && api.isOpen() && api.dismissOnBareEnter) {
+      api.close();
     }
   } else if (e.key === 'Escape') {
     if (!api.isOpen()) return;
@@ -94,7 +90,6 @@ document.addEventListener('alpine:init', function() {
       _selectFirstOnEnter: false,
       _dropdownId: '',
       _directoryOnly: false,
-      _closedByEnter: false,
       _resetEffect: null,
       _sourceArgEffect: null,
       _loadSeq: 0,
@@ -213,7 +208,6 @@ document.addEventListener('alpine:init', function() {
         return out.slice(0, this._limit);
       },
       get panelVisible() {
-        if (this._closedByEnter) return false;
         return this.open && (this.loading || (!!this.error && !!this._errorText) || this.filtered.length > 0 || (!!this._emptyText && this.loaded));
       },
       _resetSource: function() {
@@ -280,7 +274,6 @@ document.addEventListener('alpine:init', function() {
         }
       },
       onFocus: function() {
-        this._closedByEnter = false;
         this.open = true;
         this.highlight = -1;
         this.load();
@@ -288,7 +281,6 @@ document.addEventListener('alpine:init', function() {
       onInput: function(e) {
         if (e && e.target) this.value = e.target.value;
         if (this._idPath) writePath(scope || this, this._idPath, '');
-        this._closedByEnter = false;
         this.open = true;
         this.highlight = -1;
         this.load();
@@ -309,10 +301,6 @@ document.addEventListener('alpine:init', function() {
         this.open = false;
         this.highlight = -1;
       },
-      dismiss: function() {
-        this.close();
-        this._closedByEnter = true;
-      },
       _scrollHighlightIntoView: function(n) {
         if (n < 0 || !rootEl || !rootEl.querySelector) return;
         var el = rootEl.querySelector('[id="' + this.optionId(n) + '"]');
@@ -320,18 +308,17 @@ document.addEventListener('alpine:init', function() {
         el.scrollIntoView({ block: 'nearest' });
       },
       onKeydown: function(e) {
-        if (isComposingEvent(e)) return;
         var self = this;
         suggestKeydown(e, {
           items: function() { return self.filtered; },
           isOpen: function() { return self.panelVisible; },
-          open: function() { self._closedByEnter = false; self.open = true; self.load(); },
+          open: function() { self.open = true; self.load(); },
           close: function() { self.close(); },
-          dismiss: function() { self.dismiss(); },
           getHighlight: function() { return self.highlight; },
           setHighlight: function(n) { self.highlight = n; self._scrollHighlightIntoView(n); },
           pick: function(i) { self.select(self.filtered[i]); },
-          selectFirstOnEnter: self._selectFirstOnEnter
+          selectFirstOnEnter: self._selectFirstOnEnter,
+          dismissOnBareEnter: true
         });
       }
     };

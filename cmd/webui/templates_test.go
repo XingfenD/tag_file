@@ -220,14 +220,6 @@ func TestAutocompletePartialAccessibility(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse autocomplete partials: %v", err)
 	}
-	render := func(data map[string]any) *html.Node {
-		t.Helper()
-		var buf bytes.Buffer
-		if err := tmpl.ExecuteTemplate(&buf, "autocompleteField", data); err != nil {
-			t.Fatalf("execute autocompleteField(%v): %v", data, err)
-		}
-		return parseHTML(t, "autocomplete", buf.String())
-	}
 	findByRole := func(doc *html.Node, role string) *html.Node {
 		return firstElement(doc, func(n *html.Node) bool {
 			r, _ := nodeAttr(n, "role")
@@ -235,74 +227,105 @@ func TestAutocompletePartialAccessibility(t *testing.T) {
 		})
 	}
 
-	checkCore := func(t *testing.T, doc *html.Node, listLabel string) (*html.Node, *html.Node) {
-		t.Helper()
-		input := findByRole(doc, "combobox")
-		list := findByRole(doc, "listbox")
-		if input == nil || list == nil {
-			t.Fatalf("combobox=%v listbox=%v, want both", input != nil, list != nil)
-		}
-		if got, _ := nodeAttr(input, "aria-autocomplete"); got != "list" {
-			t.Errorf("aria-autocomplete = %q, want list", got)
-		}
-		if got, _ := nodeAttr(input, "aria-haspopup"); got != "listbox" {
-			t.Errorf("aria-haspopup = %q, want listbox", got)
-		}
-		for _, attr := range []string{":aria-expanded", ":aria-controls", ":aria-activedescendant"} {
-			if _, ok := nodeAttr(input, attr); !ok {
-				t.Errorf("combobox missing %s", attr)
-			}
-		}
-		if got, _ := nodeAttr(list, "aria-label"); got != listLabel {
-			t.Errorf("listbox aria-label = %q, want %q", got, listLabel)
-		}
-		option := findByRole(doc, "option")
-		if option == nil {
-			t.Error("missing role=option template row")
-		}
-		return input, list
+	cases := []struct {
+		name           string
+		data           map[string]any
+		listLabel      string
+		wantLabel      bool
+		labelAttr      string
+		labelWant      string
+		inputAttr      string
+		inputWant      string
+		inputAriaLabel string
+	}{
+		{
+			name:           "label without input id binds dynamically",
+			data:           map[string]any{"Model": "value", "Label": "目录"},
+			listLabel:      "目录",
+			wantLabel:      true,
+			labelAttr:      ":for",
+			labelWant:      "inputId",
+			inputAttr:      ":id",
+			inputWant:      "inputId",
+			inputAriaLabel: "",
+		},
+		{
+			name:           "label associates with static input id",
+			data:           map[string]any{"Model": "dir", "Label": "目录", "InputId": "dir-input"},
+			listLabel:      "目录",
+			wantLabel:      true,
+			labelAttr:      "for",
+			labelWant:      "dir-input",
+			inputAttr:      "id",
+			inputWant:      "dir-input",
+			inputAriaLabel: "",
+		},
+		{
+			name:           "aria-label names label-less combobox and listbox",
+			data:           map[string]any{"Model": "scanDir", "AriaLabel": "扫描目录"},
+			listLabel:      "扫描目录",
+			wantLabel:      false,
+			inputAttr:      ":id",
+			inputWant:      "inputId",
+			inputAriaLabel: "扫描目录",
+		},
 	}
 
-	t.Run("label without input id binds dynamically", func(t *testing.T) {
-		doc := render(map[string]any{"Model": "value", "Label": "目录"})
-		input, _ := checkCore(t, doc, "目录")
-		label := firstElement(doc, func(n *html.Node) bool { return n.Data == "label" })
-		if label == nil {
-			t.Fatal("label not rendered")
-		}
-		if got, _ := nodeAttr(label, ":for"); got != "inputId" {
-			t.Errorf("label :for = %q, want inputId", got)
-		}
-		if got, _ := nodeAttr(input, ":id"); got != "inputId" {
-			t.Errorf("input :id = %q, want inputId", got)
-		}
-	})
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := tmpl.ExecuteTemplate(&buf, "autocompleteField", tc.data); err != nil {
+				t.Fatalf("execute autocompleteField(%v): %v", tc.data, err)
+			}
+			doc := parseHTML(t, "autocomplete", buf.String())
+			input := findByRole(doc, "combobox")
+			list := findByRole(doc, "listbox")
+			if input == nil || list == nil {
+				t.Fatalf("combobox=%v listbox=%v, want both", input != nil, list != nil)
+			}
+			if got, _ := nodeAttr(input, "aria-autocomplete"); got != "list" {
+				t.Errorf("aria-autocomplete = %q, want list", got)
+			}
+			if got, _ := nodeAttr(input, "aria-haspopup"); got != "listbox" {
+				t.Errorf("aria-haspopup = %q, want listbox", got)
+			}
+			for _, attr := range []string{":aria-expanded", ":aria-controls", ":aria-activedescendant"} {
+				if _, ok := nodeAttr(input, attr); !ok {
+					t.Errorf("combobox missing %s", attr)
+				}
+			}
+			if got, _ := nodeAttr(list, "aria-label"); got != tc.listLabel {
+				t.Errorf("listbox aria-label = %q, want %q", got, tc.listLabel)
+			}
+			if findByRole(doc, "option") == nil {
+				t.Error("missing role=option template row")
+			}
+			if got, _ := nodeAttr(input, tc.inputAttr); got != tc.inputWant {
+				t.Errorf("input %s = %q, want %q", tc.inputAttr, got, tc.inputWant)
+			}
+			if got, ok := nodeAttr(input, "aria-label"); tc.inputAriaLabel != "" {
+				if got != tc.inputAriaLabel {
+					t.Errorf("input aria-label = %q, want %q", got, tc.inputAriaLabel)
+				}
+			} else if ok {
+				t.Errorf("input aria-label = %q, want absent", got)
+			}
 
-	t.Run("label associates with static input id", func(t *testing.T) {
-		doc := render(map[string]any{"Model": "dir", "Label": "目录", "InputId": "dir-input"})
-		input, _ := checkCore(t, doc, "目录")
-		label := firstElement(doc, func(n *html.Node) bool { return n.Data == "label" })
-		if label == nil {
-			t.Fatal("label not rendered")
-		}
-		if got, _ := nodeAttr(label, "for"); got != "dir-input" {
-			t.Errorf("label for = %q, want dir-input", got)
-		}
-		if got, _ := nodeAttr(input, "id"); got != "dir-input" {
-			t.Errorf("input id = %q, want dir-input", got)
-		}
-	})
-
-	t.Run("aria-label names label-less combobox and listbox", func(t *testing.T) {
-		doc := render(map[string]any{"Model": "scanDir", "AriaLabel": "扫描目录"})
-		input, _ := checkCore(t, doc, "扫描目录")
-		if got, _ := nodeAttr(input, "aria-label"); got != "扫描目录" {
-			t.Errorf("input aria-label = %q, want 扫描目录", got)
-		}
-		if label := firstElement(doc, func(n *html.Node) bool { return n.Data == "label" }); label != nil {
-			t.Error("label rendered without Label parameter")
-		}
-	})
+			label := firstElement(doc, func(n *html.Node) bool { return n.Data == "label" })
+			if !tc.wantLabel {
+				if label != nil {
+					t.Error("label rendered without Label parameter")
+				}
+				return
+			}
+			if label == nil {
+				t.Fatal("label not rendered")
+			}
+			if got, _ := nodeAttr(label, tc.labelAttr); got != tc.labelWant {
+				t.Errorf("label %s = %q, want %q", tc.labelAttr, got, tc.labelWant)
+			}
+		})
+	}
 }
 
 // 异步列表/详情/配置/搜索页均挂载可被辅助技术识别的加载占位，而非回退到空态文案。

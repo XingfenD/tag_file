@@ -55,7 +55,7 @@ export function keydown(el, key, init = {}) {
   return ev;
 }
 
-export async function mountPage(relPaths, { core = [], xData, build, fixture, stubs = {}, globals = {}, url = 'http://localhost/', beforeScripts } = {}) {
+export async function mountPage(relPaths, { core = [], xData, build, fixture, stubs = {}, globals = {}, url = 'http://localhost/', beforeScripts, beforeAlpine } = {}) {
   const paths = Array.isArray(relPaths) ? relPaths : [relPaths];
   const warnings = [];
   const dom = new JSDOM('<!doctype html><html><body></body></html>', {
@@ -93,6 +93,7 @@ export async function mountPage(relPaths, { core = [], xData, build, fixture, st
     root.setAttribute('x-data', xData);
     doc.body.appendChild(root);
   }
+  if (beforeAlpine) beforeAlpine(sandbox, doc, root);
 
   sandbox.eval(readFileSync(VENDOR_ALPINE, 'utf8'));
   const Alpine = sandbox.Alpine;
