@@ -229,6 +229,10 @@ function createScanImportState(afterChange) {
     importing: false,
     importPath: '',
 
+    loadScanDirs: function() {
+      return loadWorkspaceDirs();
+    },
+
     submitScan: async function() {
       var self = this;
       await withBusy(this, 'scanning', async function() {

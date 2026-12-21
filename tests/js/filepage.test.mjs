@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadCore, mountPage } from './helpers.mjs';
+import { fire, keydown, loadCore, mountPage } from './helpers.mjs';
 
 function createScanState(API, afterChange) {
   const sandbox = loadCore(['utils.js'], {
@@ -44,6 +44,67 @@ test('onFilePicked mirrors the picked filename and clears on cancel', () => {
 
   state.onFilePicked({ target: { files: [] } });
   assert.equal(state.importPath, '');
+});
+
+test('scan directory input loads workspace dirs, picks a suggestion, and leaves bare Enter to submit', async () => {
+  const dirRequests = [];
+  const { root, data, settle } = await mountPage('pages/file/tree.js', {
+    core: ['utils.js', 'paged.js', 'components.js', 'tree.js'],
+    fixture: 'file',
+    xData: 'fileTreePage()',
+    stubs: {
+      API: {
+        get: async (url) => {
+          if (url === '/api/files/dirs') {
+            dirRequests.push(url);
+            return { ok: true, dirs: ['docs', 'photos'] };
+          }
+          if (url === '/api/files') return { ok: true, tree: [] };
+          return { ok: true };
+        },
+        mediaExtsReady: Promise.resolve(),
+      },
+      requestAnimationFrame: (cb) => setTimeout(cb, 0),
+    },
+  });
+  const input = root.querySelector('#file-scan-scan-form input[name="dir"]');
+  const list = root.querySelector('#file-scan-dir-list');
+
+  fire(input, 'focus');
+  await settle();
+  assert.equal(dirRequests.length, 1);
+  assert.equal(input.getAttribute('role'), 'combobox');
+  assert.equal(input.getAttribute('aria-controls'), 'file-scan-dir-list');
+  assert.equal(list.classList.contains('active'), true);
+  const labels = () => Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim());
+  assert.deepEqual(labels(), ['docs', 'photos']);
+
+  input.value = 'ph';
+  fire(input, 'input');
+  await settle();
+  assert.deepEqual(labels(), ['photos']);
+
+  keydown(input, 'ArrowDown');
+  await settle();
+  const enter = keydown(input, 'Enter');
+  await settle();
+  assert.equal(enter.defaultPrevented, true);
+  assert.equal(input.value, 'photos');
+  assert.equal(data.scanDir, 'photos');
+  assert.equal(list.classList.contains('active'), false);
+
+  fire(input, 'focus');
+  await settle();
+  const bareEnter = keydown(input, 'Enter');
+  assert.equal(bareEnter.defaultPrevented, false, '无高亮时 Enter 放行给表单提交');
+
+  assert.equal(typeof data.loadScanDirs, 'function');
+  const dirs = await data.loadScanDirs();
+  assert.deepEqual(JSON.parse(JSON.stringify(dirs)), { ok: true, options: ['docs', 'photos'] });
+  fire(input, 'blur');
+  fire(input, 'focus');
+  await settle();
+  assert.equal(dirRequests.length, 1, 'cached dirs are reused on repeated focus');
 });
 
 function buildFileTreeTemplate(doc, sandbox) {
