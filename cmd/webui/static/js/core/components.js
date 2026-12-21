@@ -54,6 +54,263 @@ document.addEventListener('alpine:init', function() {
     try { return Alpine.$data(parent); } catch (e) { return null; }
   }
 
+  function normalizeAutocompleteOption(o) {
+    if (o == null) return null;
+    if (typeof o !== 'object') {
+      var s = String(o);
+      return { value: s, label: s, raw: o };
+    }
+    var v = o.value != null ? o.value : (o.id != null ? o.id : (o.name != null ? o.name : ''));
+    var l = o.label != null ? o.label : (o.path != null ? o.path : (o.name != null ? o.name : v));
+    return { value: String(v), label: String(l), raw: o };
+  }
+
+  var autocompleteSeq = 0;
+  Alpine.data('autocompleteField', function(cfg) {
+    cfg = cfg || {};
+    var uid = ++autocompleteSeq;
+    var scope = null;
+    return {
+      _value: '',
+      _modelPath: '',
+      _idPath: '',
+      _pickPath: '',
+      _optionsPath: '',
+      _sourcePath: '',
+      _sourceArgPath: '',
+      _resetPath: '',
+      _placeholderPath: '',
+      _staticPlaceholder: '',
+      _emptyText: '',
+      _errorText: '',
+      _limit: 20,
+      _selectFirstOnEnter: false,
+      _dropdownId: '',
+      _resetEffect: null,
+      _sourceArgEffect: null,
+      _loadSeq: 0,
+      _loadedKey: null,
+      _loadingKey: null,
+      open: false,
+      highlight: -1,
+      loading: false,
+      error: '',
+      options: [],
+      loaded: false,
+      init: function() {
+        var ds = (this.$el && this.$el.dataset) || {};
+        scope = outerData(this.$el) || this;
+        this._modelPath = ds.model || '';
+        this._idPath = ds.idModel || '';
+        this._pickPath = ds.pickMethod || '';
+        this._optionsPath = ds.options || '';
+        this._sourcePath = ds.source || '';
+        this._sourceArgPath = ds.sourceArg || '';
+        this._resetPath = ds.resetModel || '';
+        this._placeholderPath = ds.placeholderModel || '';
+        this._staticPlaceholder = ds.placeholder || '';
+        this._emptyText = ds.emptyText || '';
+        this._errorText = ds.errorText || '';
+        this._selectFirstOnEnter = ds.selectFirstOnEnter === 'true';
+        this._dropdownId = ds.dropdownId || '';
+        if (ds.limit) {
+          var n = parseInt(ds.limit, 10);
+          if (n > 0) this._limit = n;
+        }
+        if (!this._modelPath) {
+          this._value = typeof cfg.value === 'function' ? cfg.value() : (cfg.value || '');
+        }
+        this.loaded = !this._sourcePath;
+        var self = this;
+        if (this._resetPath) {
+          var readReset = function() { return readPath(scope, self._resetPath); };
+          var last = readReset();
+          this._resetEffect = Alpine.effect(function() {
+            var cur = readReset();
+            if (cur !== last) {
+              last = cur;
+              self.value = '';
+              if (self._idPath) writePath(scope || self, self._idPath, '');
+              self.open = false;
+              self.highlight = -1;
+            }
+          });
+        }
+        if (this._sourceArgPath) {
+          var readArg = function() { return readPath(scope, self._sourceArgPath); };
+          var lastArg = readArg();
+          this._sourceArgEffect = Alpine.effect(function() {
+            var cur = readArg();
+            if (cur !== lastArg) {
+              lastArg = cur;
+              self._resetSource();
+            }
+          });
+        }
+      },
+      destroy: function() {
+        if (this._resetEffect) { Alpine.release(this._resetEffect); this._resetEffect = null; }
+        if (this._sourceArgEffect) { Alpine.release(this._sourceArgEffect); this._sourceArgEffect = null; }
+      },
+      get value() {
+        if (this._modelPath) {
+          var v = readPath(scope || this, this._modelPath);
+          return v == null ? '' : String(v);
+        }
+        return this._value == null ? '' : String(this._value);
+      },
+      set value(v) {
+        var s = v == null ? '' : String(v);
+        if (this._modelPath) { writePath(scope || this, this._modelPath, s); return; }
+        this._value = s;
+      },
+      get placeholderText() {
+        if (this._placeholderPath) {
+          var v = readPath(scope || this, this._placeholderPath);
+          return v == null ? '' : String(v);
+        }
+        return this._staticPlaceholder || '';
+      },
+      get emptyText() { return this._emptyText; },
+      get errorText() { return this._errorText; },
+      get listId() { return this._dropdownId || ('ac-list-' + uid); },
+      optionId: function(i) { return 'ac-opt-' + uid + '-' + i; },
+      optionKey: function(o, i) { return String(o && o.value != null ? o.value : '') + ':' + i; },
+      get staticOptions() {
+        var outer = scope || this;
+        if (!this._optionsPath) return [];
+        var src = readPath(outer, this._optionsPath);
+        if (typeof src === 'function') src = src.call(outer);
+        return Array.isArray(src) ? src : [];
+      },
+      get normalized() {
+        var raw = this._sourcePath ? this.options : this.staticOptions;
+        if (!Array.isArray(raw)) return [];
+        var out = [];
+        for (var i = 0; i < raw.length; i++) {
+          var o = normalizeAutocompleteOption(raw[i]);
+          if (o) out.push(o);
+        }
+        return out;
+      },
+      get filtered() {
+        var opts = this.normalized;
+        var q = (this.value || '').trim().toLowerCase();
+        var out = q ? opts.filter(function(o) {
+          return o.label.toLowerCase().indexOf(q) !== -1 || o.value.toLowerCase().indexOf(q) !== -1;
+        }) : opts;
+        return out.slice(0, this._limit);
+      },
+      get panelVisible() {
+        return this.open && (this.loading || (!!this.error && !!this._errorText) || this.filtered.length > 0 || (!!this._emptyText && this.loaded));
+      },
+      _resetSource: function() {
+        this._loadSeq += 1;
+        this._loadedKey = null;
+        this._loadingKey = null;
+        this.options = [];
+        this.loaded = false;
+        this.loading = false;
+        this.error = '';
+        this.open = false;
+        this.highlight = -1;
+      },
+      load: function() {
+        if (!this._sourcePath) return;
+        var outer = scope || this;
+        var fn = readPath(outer, this._sourcePath);
+        if (typeof fn !== 'function') return;
+        var key = this._sourceArgPath ? readPath(outer, this._sourceArgPath) : '';
+        if (key == null) key = '';
+        key = String(key);
+        if (this.loaded && this._loadedKey === key) return;
+        if (this.loading && this._loadingKey === key) return;
+        var seq = ++this._loadSeq;
+        this.loading = true;
+        this._loadingKey = key;
+        this.error = '';
+        var self = this;
+        var finish = function(result) {
+          if (seq !== self._loadSeq) return;
+          self.loading = false;
+          self._loadingKey = null;
+          if (Array.isArray(result)) {
+            self.options = result;
+            self.loaded = true;
+            self._loadedKey = key;
+            return;
+          }
+          if (result && result.ok === true) {
+            self.options = Array.isArray(result.options) ? result.options : [];
+            self.loaded = true;
+            self._loadedKey = key;
+            return;
+          }
+          self.options = [];
+          self.loaded = false;
+          self._loadedKey = null;
+          self.error = (result && result.msg) || self._errorText || '加载失败';
+          reportFailure(result || { ok: false, msg: self.error }, self._errorText || '加载失败');
+        };
+        var result;
+        try {
+          result = fn.call(outer, key);
+        } catch (e) {
+          result = { ok: false, msg: (e && e.message) || '' };
+        }
+        if (result && typeof result.then === 'function') {
+          result.then(finish, function(err) {
+            if (seq !== self._loadSeq) return;
+            finish({ ok: false, msg: (err && err.message) || '' });
+          });
+        } else {
+          finish(result);
+        }
+      },
+      onFocus: function() {
+        this.open = true;
+        this.highlight = -1;
+        this.load();
+      },
+      onInput: function(e) {
+        if (e && e.target) this.value = e.target.value;
+        if (this._idPath) writePath(scope || this, this._idPath, '');
+        this.open = true;
+        this.highlight = -1;
+        this.load();
+      },
+      select: function(option) {
+        if (!option) return;
+        this.value = option.label;
+        if (this._idPath) writePath(scope || this, this._idPath, option.value);
+        this.close();
+        var detail = { value: option.value, label: option.label, option: option.raw };
+        if (this._pickPath) {
+          var outer = scope || this;
+          var fn = readPath(outer, this._pickPath);
+          if (typeof fn === 'function') fn.call(outer, detail);
+        }
+      },
+      close: function() {
+        this.open = false;
+        this.highlight = -1;
+      },
+      onKeydown: function(e) {
+        var self = this;
+        suggestKeydown(e, {
+          items: function() { return self.filtered; },
+          isOpen: function() { return self.panelVisible; },
+          open: function() { self.open = true; self.load(); },
+          close: function() { self.close(); },
+          getHighlight: function() { return self.highlight; },
+          setHighlight: function(n) { self.highlight = n; },
+          pick: function(i) { self.select(self.filtered[i]); },
+          selectFirstOnEnter: self._selectFirstOnEnter
+        });
+      }
+    };
+  });
+
   Alpine.data('tagSearch', function(cfg) {
     cfg = cfg || {};
     var scope = null;

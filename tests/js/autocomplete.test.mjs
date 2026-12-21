@@ -35,6 +35,132 @@ function field(root) {
 const items = (dropdown) => Array.from(dropdown.querySelectorAll('.dropdown-item'));
 const highlighted = (dropdown) => items(dropdown).findIndex((el) => el.classList.contains('highlighted'));
 
+function mountAutocompleteField({
+  model = 'value',
+  idModel = '',
+  options = '',
+  source = '',
+  sourceArg = '',
+  resetModel = '',
+  emptyText = '',
+  errorText = '',
+  limit = '',
+  selectFirst = 'false',
+  initial = {},
+} = {}) {
+  const toasts = [];
+  const sourceCalls = [];
+  const outer = {
+    value: initial.value || '',
+    pickedId: initial.pickedId || '',
+    reset: initial.reset || 0,
+    tag: initial.tag || '',
+    staticOptions: initial.staticOptions || [],
+    picked: [],
+    source: null,
+    pick: function(detail) { this.picked.push(detail); },
+  };
+  if (initial.source) {
+    outer.source = function(arg) {
+      sourceCalls.push(arg);
+      return initial.source(arg);
+    };
+  }
+
+  const mounted = mountPage([], {
+    core: ['utils.js', 'components.js'],
+    xData: '__autocompleteOuter()',
+    globals: { __autocompleteOuter: () => outer },
+    stubs: { showToast: (msg, type) => toasts.push([msg, type]) },
+    build: (doc) => {
+      const root = doc.createElement('div');
+      root.setAttribute('x-data', '__autocompleteOuter()');
+      const field = doc.createElement('div');
+      field.setAttribute('x-data', 'autocompleteField');
+      field.dataset.model = model;
+      if (idModel) field.dataset.idModel = idModel;
+      if (options) field.dataset.options = options;
+      if (source) field.dataset.source = source;
+      if (sourceArg) field.dataset.sourceArg = sourceArg;
+      if (resetModel) field.dataset.resetModel = resetModel;
+      if (emptyText) field.dataset.emptyText = emptyText;
+      if (errorText) field.dataset.errorText = errorText;
+      if (limit) field.dataset.limit = String(limit);
+      field.dataset.selectFirstOnEnter = selectFirst;
+      field.dataset.pickMethod = 'pick';
+      if (initial.dropdownId) field.dataset.dropdownId = initial.dropdownId;
+
+      const input = doc.createElement('input');
+      input.setAttribute('x-model', 'value');
+      input.setAttribute('autocomplete', 'off');
+      input.setAttribute('role', 'combobox');
+      input.setAttribute('aria-autocomplete', 'list');
+      input.setAttribute('aria-haspopup', 'listbox');
+      input.setAttribute(':placeholder', 'placeholderText');
+      input.setAttribute(':aria-expanded', "panelVisible ? 'true' : 'false'");
+      input.setAttribute(':aria-controls', 'listId');
+      input.setAttribute(':aria-activedescendant', "open && highlight >= 0 && filtered[highlight] ? optionId(highlight) : null");
+      input.setAttribute('@input', 'onInput($event)');
+      input.setAttribute('@focus', 'onFocus()');
+      input.setAttribute('@blur', 'close()');
+      input.setAttribute('@keydown', 'onKeydown($event)');
+
+      const list = doc.createElement('div');
+      list.className = 'dropdown glass glass--pop';
+      list.setAttribute('role', 'listbox');
+      list.setAttribute(':id', 'listId');
+      list.setAttribute(':class', "{active: panelVisible}");
+      list.setAttribute('@dropdown-close', 'close(); $event.preventDefault()');
+
+      const skel = doc.createElement('div');
+      skel.className = 'skel skel-dropdown';
+      skel.setAttribute('x-show', 'loading');
+      list.appendChild(skel);
+
+      const error = doc.createElement('div');
+      error.className = 'dropdown-empty';
+      error.setAttribute('x-show', '!loading && !!error && !!errorText');
+      error.setAttribute('x-text', 'error || errorText');
+      list.appendChild(error);
+
+      const empty = doc.createElement('div');
+      empty.className = 'dropdown-empty';
+      empty.setAttribute('x-show', '!loading && !error && filtered.length === 0 && !!emptyText');
+      empty.setAttribute('x-text', 'emptyText');
+      list.appendChild(empty);
+
+      const tpl = doc.createElement('template');
+      tpl.setAttribute('x-for', '(o, i) in filtered');
+      tpl.setAttribute(':key', 'optionKey(o, i)');
+      const item = doc.createElement('div');
+      item.className = 'dropdown-item';
+      item.setAttribute('role', 'option');
+      item.setAttribute(':id', 'optionId(i)');
+      item.setAttribute(':class', '{highlighted: i === highlight}');
+      item.setAttribute(':aria-selected', "i === highlight ? 'true' : 'false'");
+      item.setAttribute('@mouseover', 'highlight = i');
+      item.setAttribute('@mousedown.prevent', 'select(o)');
+      item.setAttribute('x-text', 'o.label');
+      tpl.content.appendChild(item);
+
+      field.appendChild(input);
+      field.appendChild(list);
+      list.appendChild(tpl);
+      root.appendChild(field);
+      return root;
+    },
+  });
+
+  return mounted.then((m) => ({ ...m, toasts, sourceCalls }));
+}
+
+const optionItems = (root) => Array.from(root.querySelectorAll('.dropdown-item'));
+const visibleOptionLabels = (root) => optionItems(root)
+  .filter((el) => el.closest('.dropdown').classList.contains('active'))
+  .map((el) => el.textContent.trim());
+const fieldInput = (root) => root.querySelector('input[role="combobox"]');
+const fieldList = (root) => root.querySelector('[role="listbox"]');
+
 test('suggestStep wraps in both directions and no-ops on empty', () => {
   const s = loadCore(['components.js'], { document: { addEventListener: () => {} } });
   assert.equal(s.suggestStep(-1, 3, 1), 0);
@@ -142,6 +268,201 @@ test('tagSearch Escape is consumed by the open list and bubbles when closed', as
   assert.equal(reached, 1, '列表已关时 Esc 继续冒泡');
 
   root.ownerDocument.removeEventListener('keydown', onDoc);
+});
+
+test('autocompleteField filters and limits normalized options and shows empty text only when configured', async () => {
+  const { root, settle } = await mountAutocompleteField({
+    options: 'staticOptions',
+    emptyText: '无匹配',
+    limit: 2,
+    initial: {
+      staticOptions: ['alpha', { id: 2, name: 'Beta', path: 'dir/Beta' }, { value: 'gamma', label: 'Gamma' }],
+    },
+  });
+  const input = fieldInput(root);
+  const list = fieldList(root);
+
+  fire(input, 'focus');
+  await settle();
+  assert.equal(list.classList.contains('active'), true);
+  assert.deepEqual(visibleOptionLabels(root), ['alpha', 'dir/Beta']);
+
+  input.value = 'bet';
+  fire(input, 'input');
+  await settle();
+  assert.deepEqual(visibleOptionLabels(root), ['dir/Beta']);
+
+  input.value = 'zzz';
+  fire(input, 'input');
+  await settle();
+  assert.equal(list.classList.contains('active'), true);
+  assert.equal(list.querySelectorAll('.dropdown-empty')[1].textContent, '无匹配');
+
+  const second = await mountAutocompleteField({ options: 'staticOptions', initial: { staticOptions: ['alpha'] } });
+  const input2 = fieldInput(second.root);
+  fire(input2, 'focus');
+  await second.settle();
+  input2.value = 'zzz';
+  fire(input2, 'input');
+  await second.settle();
+  assert.equal(fieldList(second.root).classList.contains('active'), false);
+});
+
+test('autocompleteField loads async source once per source arg and retries after failure', async () => {
+  let mode = 'pending';
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  let failFirst = true;
+  const { root, data, settle, toasts, sourceCalls } = await mountAutocompleteField({
+    source: 'source',
+    sourceArg: 'tag',
+    emptyText: '无匹配',
+    errorText: '加载失败',
+    initial: {
+      source: async () => {
+        if (mode === 'pending') return pending;
+        if (failFirst) {
+          failFirst = false;
+          return { ok: false, msg: 'boom' };
+        }
+        return { ok: true, options: ['one', 'two'] };
+      },
+    },
+  });
+  const input = fieldInput(root);
+  const list = fieldList(root);
+
+  fire(input, 'focus');
+  await new Promise((r) => setTimeout(r, 25));
+  await settle();
+  assert.equal(sourceCalls.length, 1);
+  assert.equal(list.querySelector('.skel').style.display, '');
+
+  release({ ok: true, options: ['one', 'two'] });
+  await settle();
+  assert.deepEqual(visibleOptionLabels(root), ['one', 'two']);
+
+  fire(input, 'blur');
+  fire(input, 'focus');
+  await settle();
+  assert.equal(sourceCalls.length, 1, 'cached source result is reused');
+
+  mode = 'fail';
+  data.tag = 'changed';
+  await settle();
+  fire(input, 'focus');
+  await settle();
+  assert.equal(sourceCalls.length, 2);
+  assert.equal(toasts.at(-1)[1], 'error');
+  assert.equal(list.querySelectorAll('.dropdown-empty')[0].textContent, 'boom');
+
+  fire(input, 'blur');
+  fire(input, 'focus');
+  await settle();
+  assert.equal(sourceCalls.length, 3);
+  assert.deepEqual(visibleOptionLabels(root), ['one', 'two']);
+});
+
+test('autocompleteField ignores stale source responses and does not reopen after blur', async () => {
+  const gates = {};
+  const { root, data, settle, sourceCalls } = await mountAutocompleteField({
+    source: 'source',
+    sourceArg: 'tag',
+    initial: {
+      source: (arg) => new Promise((resolve) => { gates[arg] = resolve; }),
+    },
+  });
+  const input = fieldInput(root);
+  const list = fieldList(root);
+
+  data.tag = 'first';
+  await settle();
+  fire(input, 'focus');
+  await settle();
+  assert.deepEqual(sourceCalls, ['first']);
+
+  data.tag = 'second';
+  await settle();
+  fire(input, 'focus');
+  await settle();
+  assert.deepEqual(sourceCalls, ['first', 'second']);
+
+  gates.second({ ok: true, options: ['second-option'] });
+  await settle();
+  gates.first({ ok: true, options: ['first-option'] });
+  await settle();
+  assert.deepEqual(visibleOptionLabels(root), ['second-option']);
+
+  fire(input, 'blur');
+  data.tag = 'third';
+  await settle();
+  fire(input, 'focus');
+  await settle();
+  fire(input, 'blur');
+  gates.third({ ok: true, options: ['third-option'] });
+  await settle();
+  assert.equal(list.classList.contains('active'), false);
+});
+
+test('autocompleteField keyboard, ARIA, selection, manual input and reset contracts hold', async () => {
+  const { root, data, doc, settle } = await mountAutocompleteField({
+    idModel: 'pickedId',
+    options: 'staticOptions',
+    resetModel: 'reset',
+    selectFirst: 'false',
+    initial: { staticOptions: [{ id: 7, name: 'Beta' }, { value: 'gamma', label: 'Gamma' }] },
+  });
+  const input = fieldInput(root);
+  const list = fieldList(root);
+
+  fire(input, 'focus');
+  await settle();
+  assert.equal(input.getAttribute('aria-expanded'), 'true');
+  assert.equal(input.getAttribute('aria-controls'), list.id);
+  assert.equal(list.getAttribute('role'), 'listbox');
+
+  keydown(input, 'ArrowDown');
+  await settle();
+  const first = list.querySelector('.dropdown-item');
+  assert.equal(first.classList.contains('highlighted'), true);
+  assert.equal(input.getAttribute('aria-activedescendant'), first.id);
+  assert.equal(first.getAttribute('aria-selected'), 'true');
+
+  const enter = keydown(input, 'Enter');
+  await settle();
+  assert.equal(enter.defaultPrevented, true);
+  assert.equal(data.value, 'Beta');
+  assert.equal(data.pickedId, '7');
+  assert.equal(data.picked[0].value, '7');
+  assert.equal(data.picked[0].label, 'Beta');
+  assert.equal(data.picked[0].option.name, 'Beta');
+  assert.equal(list.classList.contains('active'), false);
+
+  input.value = 'manual';
+  fire(input, 'input');
+  await settle();
+  assert.equal(data.value, 'manual');
+  assert.equal(data.pickedId, '');
+
+  input.value = 'ga';
+  fire(input, 'input');
+  await settle();
+  assert.equal(list.classList.contains('active'), true);
+  const esc = keydown(input, 'Escape');
+  assert.equal(esc.defaultPrevented, false);
+  await settle();
+  assert.equal(list.classList.contains('active'), false);
+
+  fire(input, 'focus');
+  await settle();
+  const bare = keydown(input, 'Enter');
+  assert.equal(bare.defaultPrevented, false, 'no highlight and selectFirst false leaves Enter alone');
+
+  data.reset += 1;
+  await settle();
+  assert.equal(data.value, '');
+  assert.equal(data.pickedId, '');
+  assert.equal(list.classList.contains('active'), false);
 });
 
 function mountReviewPage({ dirs = [] } = {}) {
