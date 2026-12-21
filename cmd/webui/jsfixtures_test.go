@@ -61,8 +61,11 @@ func renderAutocompleteFixture(t *testing.T) string {
 		t.Fatalf("parse autocomplete partials: %v", err)
 	}
 	var buf bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&buf, "autocompleteField", map[string]any{}); err != nil {
-		t.Fatalf("render autocompleteField: %v", err)
+	if _, err := tmpl.New("autocompleteFixture").Parse(`{{define "autocompleteFixture"}}<div x-data="__autocompleteOuter()">{{template "autocompleteField" .}}</div>{{end}}`); err != nil {
+		t.Fatalf("parse autocomplete fixture wrapper: %v", err)
 	}
-	return `<div x-data="__autocompleteOuter()">` + buf.String() + `</div>`
+	if err := tmpl.ExecuteTemplate(&buf, "autocompleteFixture", map[string]any{"PickMethod": "pick"}); err != nil {
+		t.Fatalf("render autocompleteFixture: %v", err)
+	}
+	return buf.String()
 }

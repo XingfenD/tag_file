@@ -87,7 +87,6 @@ function mountAutocompleteField({
         errorText,
         limit: limit ? String(limit) : '',
         selectFirstOnEnter: selectFirst,
-        pickMethod: 'pick',
         dropdownId: initial.dropdownId || '',
         directoryOnly: directoryOnly ? 'true' : '',
       };
