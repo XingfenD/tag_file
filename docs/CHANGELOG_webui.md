@@ -2,6 +2,13 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [Unreleased]
+
+### Changed / 变更
+
+- Converge non-tag autocomplete inputs into a shared `autocompleteField` component, adding directory suggestions to scan forms and tag preset values to the search builder.
+- 将非标签联想输入收敛到通用 `autocompleteField` 组件，为扫描表单补齐目录建议，并为搜索构建器的标签值条件联动标签预设值。
+
 ## [7.0.3] - 2026-12-20
 
 ### Fixed / 修复
