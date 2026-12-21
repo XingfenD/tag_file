@@ -51,7 +51,7 @@ Tags belong to a category. Root tag names are globally unique; nested tag names 
 ```bash
 tagfile tag add "Animal Type" Cat
 tagfile tag add "Animal Type" Dog
-tagfile tag add "Animal Type" Golden Retriever --parent Cat   # create a child tag
+tagfile tag add "Animal Type" "Golden Retriever" --parent Dog   # create a child tag
 tagfile tag add "Scene Content" Playing
 tagfile tag add "Scene Content" Outdoor
 tagfile tag add "File Type" Video
@@ -60,6 +60,18 @@ tagfile tag add "File Type" Image
 tagfile tag list                    # list all tags (use --tree for hierarchical view)
 tagfile tag list "Animal Type"      # filter by category
 ```
+
+#### Selecting a tag or category
+
+When a command needs one existing tag or category, a numeric argument or `--parent` matches both the literal name and the decimal ID. Each record counts once. Parent lookup is scoped to the target category. If several records match, the CLI shows a flag for each candidate and makes no changes. New names and values stay literal.
+
+```bash
+tagfile tag value list 123              # unique match by name or ID
+tagfile tag value list --tag-name 123   # literal name
+tagfile tag value list --tag-id 123     # decimal ID
+```
+
+All supplied constraints must match the same record. For scripts, use explicit flags such as `--parent-name` / `--parent-id` or `--category-name` / `--category-id`. For `category remove`, the ID flag is `--id`.
 
 ### 3. Scan Files
 

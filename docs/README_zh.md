@@ -41,11 +41,23 @@ tagfile category list
 ```bash
 tagfile tag add 动物类型 猫
 tagfile tag add 动物类型 狗
-tagfile tag add 动物类型 金毛 --parent 猫    # 创建子标签
+tagfile tag add 动物类型 金毛 --parent 狗    # 创建子标签
 tagfile tag add 场景内容 玩耍
 tagfile tag list                    # 列出所有标签（使用 --tree 查看树状结构）
 tagfile tag list 动物类型           # 按分类项过滤
 ```
+
+#### 指定标签或分类项
+
+命令需要定位一个已有标签或分类时，数字位置参数和数字形式的 `--parent` 同时匹配名称与十进制 ID。同一条记录只计一次。父标签只在目标分类内匹配。匹配到多条记录时，CLI 列出候选及对应的定位参数，不写入数据。新建名称和标签值始终按字面处理。
+
+```bash
+tagfile tag value list 123              # 按名称或 ID 唯一匹配
+tagfile tag value list --tag-name 123   # 只查名为 123 的标签
+tagfile tag value list --tag-id 123     # 只查 ID 为 123 的标签
+```
+
+传入多个条件时，目标必须同时满足所有条件。脚本中建议显式指定 `--parent-name` / `--parent-id` 或 `--category-name` / `--category-id`。删除分类项时使用 `category remove --id` 指定 ID。
 
 ### 3. 扫描文件
 

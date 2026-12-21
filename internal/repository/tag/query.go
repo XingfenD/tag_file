@@ -416,3 +416,9 @@ func (r *Repository) Count() (int64, error) {
 	err := r.db.Model(&model.Tag{}).Count(&n).Error
 	return n, err
 }
+
+func (r *Repository) FindByNameOrID(name string, id uint) ([]model.Tag, error) {
+	var rows []model.Tag
+	err := r.db.Preload("Category").Where("tag_name = ? OR tag_id = ?", name, id).Order("tag_id").Find(&rows).Error
+	return rows, err
+}

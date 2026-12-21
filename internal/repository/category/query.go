@@ -88,3 +88,9 @@ func (r *Repository) Count() (int64, error) {
 	err := r.db.Model(&model.TagCategory{}).Count(&n).Error
 	return n, err
 }
+
+func (r *Repository) FindByNameOrID(name string, id uint) ([]model.TagCategory, error) {
+	var rows []model.TagCategory
+	err := r.db.Where("category_name = ? OR category_id = ?", name, id).Order("category_id").Find(&rows).Error
+	return rows, err
+}

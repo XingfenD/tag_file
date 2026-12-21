@@ -4,38 +4,50 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"strings"
 
 	"github.com/XingfenD/tag_file/internal/model"
+	"github.com/XingfenD/tag_file/internal/service/reference"
 	"github.com/XingfenD/tag_file/internal/service/serr"
 )
 
-// ResolveTagIDByName turns a tag name into its id. Nested names repeat across
-// parents, so a miss answers NotFound and multiple matches an ambiguity error
-// listing every candidate; a caller that wants an id passes the id itself.
 func (s *Service) ResolveTagIDByName(name string) (uint, error) {
-	tag, err := s.tagByNameStrict(name)
+	t, err := s.ResolveTag(reference.Selector{Name: name}, 0)
 	if err != nil {
 		return 0, err
 	}
-	return tag.TagID, nil
+	return t.TagID, nil
 }
 
-// tagByNameStrict resolves a tag by name without picking blindly: nested names
-// repeat across parents, so a miss answers NotFound and multiple matches an
-// ambiguity error; the returned tag carries its preloaded Category.
-func (s *Service) tagByNameStrict(name string) (*model.Tag, error) {
-	tags, err := s.tagRepo.Find().ByName(name).Preload("Category").All()
-	if err != nil {
-		log.Printf("[tag] find by name: %v", err)
-		return nil, fmt.Errorf("查询标签失败: %w", err)
+// A zero category ID allows matches across all categories.
+func (s *Service) ResolveTag(ref reference.Selector, categoryID uint) (*model.Tag, error) {
+	if ref.ID != 0 {
+		t, err := s.FindByID(ref.ID)
+		if err != nil {
+			return nil, err
+		}
+		if (categoryID != 0 && categoryID != t.CategoryID) || !ref.Matches(t.TagID, t.TagName) {
+			return nil, serr.Invalidf("标签条件与 ID %d 不符", ref.ID)
+		}
+		return t, nil
 	}
-	switch len(tags) {
+	tags, err := s.tagRepo.FindByNameOrID(ref.Label(), ref.NumericID())
+	if err != nil {
+		return nil, err
+	}
+	matches := tags[:0]
+	for _, t := range tags {
+		if (categoryID == 0 || categoryID == t.CategoryID) && ref.Matches(t.TagID, t.TagName) {
+			matches = append(matches, t)
+		}
+	}
+	switch len(matches) {
 	case 0:
-		return nil, serr.NotFoundf("标签 '%s' 不存在", name)
+		return nil, serr.NotFoundf("没有符合条件的标签 %q", ref.Label())
 	case 1:
-		return &tags[0], nil
+		return &matches[0], nil
 	default:
-		return nil, s.ambiguousTagError(name, tags)
+		return nil, s.ambiguousTagError(ref.Label(), matches)
 	}
 }
 
@@ -58,8 +70,6 @@ func (s *Service) FindTagInCategory(categoryID uint, tagName string) (*model.Tag
 	}
 }
 
-// AmbiguousTagCandidate identifies one of the same-name tags a by-name lookup
-// could not narrow to a single row.
 type AmbiguousTagCandidate struct {
 	ID       uint
 	Name     string
@@ -67,9 +77,7 @@ type AmbiguousTagCandidate struct {
 	Path     string
 }
 
-// AmbiguousTagError is the structured ambiguity answer of a by-name tag
-// lookup: presentation (candidate table, retry hints) is the caller's job.
-// It chains to serr.Invalid so HTTP status mapping stays unchanged.
+// AmbiguousTagError retains every candidate so callers can offer explicit IDs.
 type AmbiguousTagError struct {
 	Name       string
 	Candidates []AmbiguousTagCandidate
@@ -80,21 +88,10 @@ func (e *AmbiguousTagError) Error() string {
 	for _, c := range e.Candidates {
 		ids = append(ids, strconv.FormatUint(uint64(c.ID), 10))
 	}
-	return fmt.Sprintf("标签 '%s' 存在多个匹配 (ID: %s)，请用 ID 指定", e.Name, joinComma(ids))
+	return fmt.Sprintf("标签 '%s' 存在多个匹配 (ID: %s)，请用 ID 指定", e.Name, strings.Join(ids, ", "))
 }
 
 func (e *AmbiguousTagError) Unwrap() error { return serr.Invalid }
-
-func joinComma(items []string) string {
-	out := ""
-	for i, s := range items {
-		if i > 0 {
-			out += ", "
-		}
-		out += s
-	}
-	return out
-}
 
 func (s *Service) ambiguousTagError(name string, tags []model.Tag) error {
 	ids := make([]uint, 0, len(tags))
