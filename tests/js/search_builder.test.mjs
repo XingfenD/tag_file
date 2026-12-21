@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fire, mountPage } from './helpers.mjs';
+import { fire, keydown, mountPage } from './helpers.mjs';
 
 const SCHEMA = [
   { type: 'filename', ops: ['contains', 'not_contains', 'equals'] },
@@ -11,12 +11,29 @@ const SCHEMA = [
   { type: 'date', ops: ['gt', 'gte', 'lt', 'lte'] },
 ];
 
-async function mountSearch({ url, tags = [], search, pagination = { default_page_size: 20, max_page_size: 100 } } = {}) {
+async function mountSearch({
+  url,
+  tags = [],
+  search,
+  pagination = { default_page_size: 20, max_page_size: 100 },
+  values = {},
+  valuesFailures = 0,
+} = {}) {
   const searchRequests = [];
+  const valuesRequests = [];
   const toasts = [];
+  let remainingValueFailures = valuesFailures;
   const API = {
     get: async (req) => {
       if (req === '/api/search/schema') return { ok: true, types: SCHEMA, limits: { max_depth: 8, max_terms: 128, max_rows: 512 }, pagination };
+      if (req.startsWith('/api/tags/values/batch?')) {
+        valuesRequests.push(req);
+        if (remainingValueFailures > 0) {
+          remainingValueFailures -= 1;
+          return { ok: false, msg: 'values down' };
+        }
+        return { ok: true, values };
+      }
       return { ok: false };
     },
     loadAllTagsSafe: async () => tags,
@@ -33,7 +50,7 @@ async function mountSearch({ url, tags = [], search, pagination = { default_page
     url,
   });
   await mounted.settle(5);
-  return { ...mounted, searchRequests, toasts };
+  return { ...mounted, searchRequests, toasts, valuesRequests };
 }
 
 function setInput(el, value) {
@@ -183,6 +200,124 @@ test('tag_value without a tag is dropped instead of querying an unnamed tag', as
   const cond = data.buildQuery().conditions[0];
   assert.equal(cond.tag, '画师');
   assert.equal(cond.value, 'only-value');
+});
+
+test('tag_value value autocomplete merges same-name tag presets and writes picked value', async () => {
+  const tags = [
+    { id: 1, name: '画师', path: '画师' },
+    { id: 2, name: '画师', path: '别名/画师' },
+  ];
+  const { root, data, settle, valuesRequests } = await mountSearch({
+    tags,
+    values: {
+      1: [{ id: 11, value: 'A' }],
+      2: [{ id: 12, value: 'A' }, { id: 13, value: 'B' }],
+    },
+  });
+  await addCondition(root, settle);
+  const rowEl = topRows(root)[0];
+  await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
+
+  setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+  await settle();
+  const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
+  fire(valueInput, 'focus');
+  await settle(5);
+
+  assert.equal(valuesRequests.length, 1);
+  assert.equal(new URL(valuesRequests[0], 'http://localhost').searchParams.get('ids'), '1,2');
+  const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
+  const labels = Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim());
+  assert.deepEqual(labels, ['A', 'B']);
+
+  keydown(valueInput, 'ArrowDown');
+  await settle();
+  const enter = keydown(valueInput, 'Enter');
+  await settle();
+  assert.equal(enter.defaultPrevented, true);
+  assert.equal(valueInput.value, 'A');
+  assert.equal(data.root.conditions[0].value, 'A');
+  const condition = data.buildQuery().conditions.find((c) => c.type === 'tag_value');
+  assert.deepEqual(JSON.parse(JSON.stringify(condition)), { type: 'tag_value', op: 'has', tag: '画师', value: 'A' });
+});
+
+test('tag_value value autocomplete allows free input when presets are empty', async () => {
+  const { root, data, settle, valuesRequests } = await mountSearch({
+    tags: [{ id: 1, name: '画师' }],
+    values: { 1: [] },
+  });
+  await addCondition(root, settle);
+  const rowEl = topRows(root)[0];
+  await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
+  setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+  await settle();
+
+  const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
+  fire(valueInput, 'focus');
+  await settle(5);
+  assert.equal(valuesRequests.length, 1);
+  const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
+  assert.equal(list.classList.contains('active'), false);
+
+  setInput(valueInput, 'custom');
+  await settle();
+  assert.equal(data.root.conditions[0].value, 'custom');
+  const condition = data.buildQuery().conditions.find((c) => c.type === 'tag_value');
+  assert.deepEqual(JSON.parse(JSON.stringify(condition)), { type: 'tag_value', op: 'has', tag: '画师', value: 'custom' });
+});
+
+test('tag_value preset failures retry on next focus', async () => {
+  const { root, data, settle, toasts, valuesRequests } = await mountSearch({
+    tags: [{ id: 1, name: '画师' }],
+    values: { 1: [{ id: 11, value: 'A' }] },
+    valuesFailures: 1,
+  });
+  await addCondition(root, settle);
+  const rowEl = topRows(root)[0];
+  await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
+  setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+  await settle();
+
+  const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
+  fire(valueInput, 'focus');
+  await settle(5);
+  assert.equal(valuesRequests.length, 1);
+  assert.equal(toasts.at(-1)[1], 'error');
+  const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
+  assert.equal(list.classList.contains('active'), true);
+
+  fire(valueInput, 'blur');
+  fire(valueInput, 'focus');
+  await settle(5);
+  assert.equal(valuesRequests.length, 2);
+  assert.deepEqual(Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim()), ['A']);
+});
+
+test('tag_value preset requests are shared across rows with the same tag name', async () => {
+  const { root, settle, valuesRequests } = await mountSearch({
+    tags: [{ id: 1, name: '画师' }],
+    values: { 1: [{ id: 11, value: 'A' }] },
+  });
+  await addCondition(root, settle);
+  await addCondition(root, settle);
+  const rows = topRows(root);
+  for (const rowEl of rows) {
+    await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
+    setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+  }
+  await settle();
+
+  const valueInputs = rows.map((rowEl) => rowEl.querySelector('.qb-val-input.qb-val-short'));
+  fire(valueInputs[0], 'focus');
+  fire(valueInputs[1], 'focus');
+  await settle(5);
+
+  assert.equal(valuesRequests.length, 1);
+  for (const rowEl of rows) {
+    const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
+    const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
+    assert.deepEqual(Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim()), ['A']);
+  }
 });
 
 test('size row uses the 1 MB default the controls show', async () => {

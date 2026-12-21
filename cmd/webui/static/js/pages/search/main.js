@@ -110,6 +110,8 @@ document.addEventListener('alpine:init', function() {
     return {
       root: { qbid: nextNodeId(), logic: 'and', conditions: [] },
       allTags: [],
+      _tagsPromise: null,
+      _tagValuesCache: {},
       schema: [],
       limits: null,
       /* 分页默认值随 /api/search/schema 下发；加载前不传 page_size，由服务端兜底。 */
@@ -123,7 +125,7 @@ document.addEventListener('alpine:init', function() {
       resultView: 'list',
 
       init: async function() {
-        this.fetchAllTags();
+        this._tagsPromise = this.fetchAllTags();
         await this.fetchSchema();
         this.restoreFromUrl();
       },
@@ -165,6 +167,60 @@ document.addEventListener('alpine:init', function() {
 
       fetchAllTags: async function() {
         this.allTags = await API.loadAllTagsSafe();
+      },
+
+      /* 按标签名解析同名标签的全部预设值：合并去重、共享在途/成功结果，失败释放缓存。 */
+      loadTagValues: function(tagName) {
+        var self = this;
+        var name = (tagName || '').trim();
+        if (!name) return Promise.resolve({ ok: true, options: [] });
+        var cache = this._tagValuesCache || (this._tagValuesCache = {});
+        if (cache[name]) return cache[name];
+        if (!this._tagsPromise) this._tagsPromise = this.fetchAllTags();
+        var request = Promise.resolve(this._tagsPromise).then(function() {
+          var tags = Array.isArray(self.allTags) ? self.allTags : [];
+          var ids = [];
+          for (var i = 0; i < tags.length; i++) {
+            var t = tags[i];
+            if (!t || t.name !== name) continue;
+            var id = Number(t.id);
+            if (id > 0 && ids.indexOf(id) === -1) ids.push(id);
+          }
+          if (ids.length === 0) return { ok: true, options: [] };
+          ids.sort(function(a, b) { return a - b; });
+          return Promise.resolve(API.get('/api/tags/values/batch?ids=' + encodeURIComponent(ids.join(',')))).then(function(d) {
+            if (!d || !d.ok) return d && typeof d === 'object' ? d : { ok: false, msg: '标签预设值加载失败' };
+            var map = d.values || {};
+            var seen = {};
+            var options = [];
+            ids.forEach(function(tagID) {
+              var list = map[tagID];
+              if (!Array.isArray(list)) return;
+              list.forEach(function(item) {
+                var value = item && item.value != null ? String(item.value) : '';
+                if (!value || seen[value]) return;
+                seen[value] = true;
+                options.push({ value: value, label: value });
+              });
+            });
+            return { ok: true, options: options };
+          }, function(err) {
+            return { ok: false, msg: (err && err.message) || '标签预设值加载失败' };
+          });
+        }, function(err) {
+          return { ok: false, msg: (err && err.message) || '标签预设值加载失败' };
+        });
+        var tracked = request.then(function(result) {
+          if (!result || !result.ok) {
+            if (cache[name] === tracked) delete cache[name];
+          }
+          return result;
+        }, function(err) {
+          if (cache[name] === tracked) delete cache[name];
+          return { ok: false, msg: (err && err.message) || '标签预设值加载失败' };
+        });
+        cache[name] = tracked;
+        return tracked;
       },
 
       /* ── 构建器结构 ── */

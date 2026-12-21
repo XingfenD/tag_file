@@ -21,7 +21,7 @@
             <span class="qb-inline">
                 {{template "tagSearchField" (dict "Bare" 1 "OuterClass" "qb-tagwrap" "Tags" "allTags" "Model" "row.tag" "InputClass" "qb-tag-input qb-val-short" "Placeholder" "标签名...")}}
                 <span class="qb-sep">:</span>
-                <input class="qb-val-input qb-val-short" type="text" x-model="row.value" placeholder="值...">
+                {{template "autocompleteField" (dict "Bare" 1 "OuterClass" "qb-tagwrap" "Model" "row.value" "Source" "loadTagValues" "SourceArg" "row.tag" "InputClass" "qb-val-input qb-val-short" "Placeholder" "值..." "EmptyText" "" "ErrorText" "标签预设值加载失败" "Limit" 20)}}
             </span>
         </template>
         <template x-if="row.type === 'size'">
