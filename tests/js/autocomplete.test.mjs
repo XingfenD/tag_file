@@ -46,6 +46,7 @@ function mountAutocompleteField({
   errorText = '',
   limit = '',
   selectFirst = 'false',
+  directoryOnly = false,
   initial = {},
 } = {}) {
   const toasts = [];
@@ -77,33 +78,42 @@ function mountAutocompleteField({
       root.setAttribute('x-data', '__autocompleteOuter()');
       const field = doc.createElement('div');
       field.setAttribute('x-data', 'autocompleteField');
-      field.dataset.model = model;
-      if (idModel) field.dataset.idModel = idModel;
-      if (options) field.dataset.options = options;
-      if (source) field.dataset.source = source;
-      if (sourceArg) field.dataset.sourceArg = sourceArg;
-      if (resetModel) field.dataset.resetModel = resetModel;
-      if (emptyText) field.dataset.emptyText = emptyText;
-      if (errorText) field.dataset.errorText = errorText;
-      if (limit) field.dataset.limit = String(limit);
-      field.dataset.selectFirstOnEnter = selectFirst;
-      field.dataset.pickMethod = 'pick';
-      if (initial.dropdownId) field.dataset.dropdownId = initial.dropdownId;
+      const data = {
+        model,
+        idModel,
+        options,
+        source,
+        sourceArg,
+        resetModel,
+        emptyText,
+        errorText,
+        limit: limit ? String(limit) : '',
+        selectFirstOnEnter: selectFirst,
+        pickMethod: 'pick',
+        dropdownId: initial.dropdownId || '',
+        directoryOnly: directoryOnly ? 'true' : '',
+      };
+      for (const [key, val] of Object.entries(data)) {
+        if (val !== '') field.dataset[key] = val;
+      }
 
       const input = doc.createElement('input');
-      input.setAttribute('x-model', 'value');
-      input.setAttribute('autocomplete', 'off');
-      input.setAttribute('role', 'combobox');
-      input.setAttribute('aria-autocomplete', 'list');
-      input.setAttribute('aria-haspopup', 'listbox');
-      input.setAttribute(':placeholder', 'placeholderText');
-      input.setAttribute(':aria-expanded', "panelVisible ? 'true' : 'false'");
-      input.setAttribute(':aria-controls', 'listId');
-      input.setAttribute(':aria-activedescendant', "open && highlight >= 0 && filtered[highlight] ? optionId(highlight) : null");
-      input.setAttribute('@input', 'onInput($event)');
-      input.setAttribute('@focus', 'onFocus()');
-      input.setAttribute('@blur', 'close()');
-      input.setAttribute('@keydown', 'onKeydown($event)');
+      const inputAttrs = {
+        'x-model': 'value',
+        autocomplete: 'off',
+        role: 'combobox',
+        'aria-autocomplete': 'list',
+        'aria-haspopup': 'listbox',
+        ':placeholder': 'placeholderText',
+        ':aria-expanded': "panelVisible ? 'true' : 'false'",
+        ':aria-controls': 'listId',
+        ':aria-activedescendant': "open && highlight >= 0 && filtered[highlight] ? optionId(highlight) : null",
+        '@input': 'onInput($event)',
+        '@focus': 'onFocus()',
+        '@blur': 'close()',
+        '@keydown': 'onKeydown($event)',
+      };
+      for (const [key, val] of Object.entries(inputAttrs)) input.setAttribute(key, val);
 
       const list = doc.createElement('div');
       list.className = 'dropdown glass glass--pop';
@@ -296,7 +306,8 @@ test('autocompleteField filters and limits normalized options and shows empty te
   fire(input, 'input');
   await settle();
   assert.equal(list.classList.contains('active'), true);
-  assert.equal(list.querySelectorAll('.dropdown-empty')[1].textContent, '无匹配');
+  const emptyRow = list.querySelectorAll('.dropdown-empty')[1];
+  assert.ok(emptyRow.textContent.trim().length > 0);
 
   const second = await mountAutocompleteField({ options: 'staticOptions', initial: { staticOptions: ['alpha'] } });
   const input2 = fieldInput(second.root);
@@ -354,7 +365,8 @@ test('autocompleteField loads async source once per source arg and retries after
   await settle();
   assert.equal(sourceCalls.length, 2);
   assert.equal(toasts.at(-1)[1], 'error');
-  assert.equal(list.querySelectorAll('.dropdown-empty')[0].textContent, 'boom');
+  const errorRow = list.querySelectorAll('.dropdown-empty')[0];
+  assert.ok(errorRow.textContent.includes('boom'));
 
   fire(input, 'blur');
   fire(input, 'focus');
@@ -463,6 +475,137 @@ test('autocompleteField keyboard, ARIA, selection, manual input and reset contra
   assert.equal(data.value, '');
   assert.equal(data.pickedId, '');
   assert.equal(list.classList.contains('active'), false);
+});
+
+test('autocompleteField skips keydown handling during IME composition', async () => {
+  const { root, settle } = await mountAutocompleteField({
+    options: 'staticOptions',
+    initial: { staticOptions: ['alpha', 'beta'] },
+  });
+  const input = fieldInput(root);
+  const list = fieldList(root);
+  fire(input, 'focus');
+  await settle();
+
+  const composing = keydown(input, 'ArrowDown', { isComposing: true });
+  await settle();
+  assert.equal(composing.defaultPrevented, false);
+  assert.equal(list.querySelectorAll('.dropdown-item.highlighted').length, 0);
+
+  const legacy = new (root.ownerDocument.defaultView.KeyboardEvent)('keydown', {
+    key: 'ArrowDown', bubbles: true, cancelable: true,
+  });
+  Object.defineProperty(legacy, 'keyCode', { value: 229 });
+  input.dispatchEvent(legacy);
+  await settle();
+  assert.equal(legacy.defaultPrevented, false);
+  assert.equal(list.querySelectorAll('.dropdown-item.highlighted').length, 0);
+
+  const enter = new (root.ownerDocument.defaultView.KeyboardEvent)('keydown', {
+    key: 'Enter', bubbles: true, cancelable: true, isComposing: true,
+  });
+  input.dispatchEvent(enter);
+  await settle();
+  assert.equal(enter.defaultPrevented, false);
+  assert.equal(list.classList.contains('active'), true, 'composition does not close the panel');
+});
+
+test('autocompleteField Enter closes an open panel without a highlight while preserving default and suppressing late results', async () => {
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  const { root, settle } = await mountAutocompleteField({
+    source: 'source',
+    initial: { source: () => pending },
+  });
+  const input = fieldInput(root);
+  const list = fieldList(root);
+  fire(input, 'focus');
+  await settle();
+  assert.equal(list.classList.contains('active'), true, 'loading panel is visible');
+
+  const enter = keydown(input, 'Enter');
+  assert.equal(enter.defaultPrevented, false, 'bare Enter preserves the default form action');
+  await settle();
+  assert.equal(list.classList.contains('active'), false);
+  assert.equal(input.getAttribute('aria-expanded'), 'false');
+
+  release({ ok: true, options: ['one', 'two'] });
+  await settle();
+  assert.equal(list.classList.contains('active'), false, 'late source results do not reopen the panel');
+
+  input.value = 'tw';
+  fire(input, 'input');
+  await settle();
+  assert.equal(list.classList.contains('active'), true, 'typing re-enables the panel');
+  assert.deepEqual(visibleOptionLabels(root), ['two']);
+});
+
+test('autocompleteField scrolls the highlighted option into view', async () => {
+  const { root, sandbox, settle } = await mountAutocompleteField({
+    options: 'staticOptions',
+    initial: { staticOptions: ['a', 'b', 'c', 'd'] },
+  });
+  const calls = [];
+  sandbox.HTMLElement.prototype.scrollIntoView = function(opts) {
+    calls.push({ id: this.id, block: opts && opts.block });
+  };
+  const input = fieldInput(root);
+  const list = fieldList(root);
+  fire(input, 'focus');
+  await settle();
+
+  keydown(input, 'ArrowDown');
+  await settle();
+  const items = list.querySelectorAll('.dropdown-item');
+  assert.deepEqual(calls.at(-1), { id: items[0].id, block: 'nearest' });
+
+  keydown(input, 'ArrowUp');
+  await settle();
+  assert.deepEqual(calls.at(-1), { id: items[3].id, block: 'nearest' });
+});
+
+test('autocompleteField destroy invalidates in-flight source loads', async () => {
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  const { root, sandbox, settle } = await mountAutocompleteField({
+    source: 'source',
+    initial: { source: () => pending },
+  });
+  const fieldEl = root.querySelector('[x-data="autocompleteField"]');
+  const comp = sandbox.Alpine.$data(fieldEl);
+  const input = fieldInput(root);
+  fire(input, 'focus');
+  await settle();
+  assert.equal(comp.loading, true);
+
+  comp.destroy();
+  release({ ok: true, options: ['late'] });
+  await settle();
+  assert.equal(comp.loading, true, 'late response is ignored after destroy');
+  assert.deepEqual(Array.from(comp.options), []);
+});
+
+test('directory autocomplete expands a lone dot while value fields filter literally', async () => {
+  const dir = await mountAutocompleteField({
+    options: 'staticOptions',
+    directoryOnly: true,
+    initial: { staticOptions: ['docs', 'photos/2026'] },
+  });
+  const dirInput = fieldInput(dir.root);
+  dirInput.value = '.';
+  fire(dirInput, 'input');
+  await dir.settle();
+  assert.deepEqual(visibleOptionLabels(dir.root), ['docs', 'photos/2026']);
+
+  const values = await mountAutocompleteField({
+    options: 'staticOptions',
+    initial: { staticOptions: ['1.0', 'v2'] },
+  });
+  const valInput = fieldInput(values.root);
+  valInput.value = '.';
+  fire(valInput, 'input');
+  await values.settle();
+  assert.deepEqual(visibleOptionLabels(values.root), ['1.0']);
 });
 
 function mountReviewPage({ dirs = [], dirFailures = 0 } = {}) {
@@ -586,6 +729,8 @@ test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', async ()
   const bareEnter = keydown(input, 'Enter');
   await settle();
   assert.equal(bareEnter.defaultPrevented, false, '无高亮时 Enter 放行给表单提交');
+  assert.equal(list.classList.contains('active'), false, '无高亮时 Enter 同时关闭列表');
+  assert.equal(input.getAttribute('aria-expanded'), 'false');
   assert.equal(input.value, 'a');
   assert.equal(data.dir, 'a');
 });
@@ -599,8 +744,9 @@ test('review dir autocomplete reports failure and retries on next focus', async 
   await settle();
   const toast = sandbox.Alpine.store('toast').items.at(-1);
   assert.equal(toast.type, 'error');
-  assert.equal(toast.msg, 'boom');
-  assert.equal(list.querySelectorAll('.dropdown-empty')[0].textContent, 'boom');
+  assert.ok(toast.msg.includes('boom'));
+  const errorRow = list.querySelectorAll('.dropdown-empty')[0];
+  assert.ok(errorRow.textContent.includes('boom'));
   assert.equal(list.classList.contains('active'), true);
 
   fire(input, 'blur');

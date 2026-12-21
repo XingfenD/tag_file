@@ -163,18 +163,15 @@
     <div class="config-group-body" id="home-scan-body" x-cloak
          :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">
         <div class="config-group-inner">
-            <form id="home-scan-scan-form" class="form-row mt-md" @submit.prevent="submitScan()">
-                
-<div class="form-group pos-rel" x-data="autocompleteField"
+            <form id="home-scan-scan-form" class="form-row mt-md" @submit.prevent="submitScan()"><div class="form-group pos-rel" x-data="autocompleteField"
      data-model="scanDir" data-source="loadScanDirs" data-placeholder="留空为当前目录" data-empty-text="无匹配目录" data-error-text="目录列表加载失败" data-limit="20" data-dropdown-id="home-scan-dir-list"
-     data-select-first-on-enter="false">
-    
-    <input name="dir" class="input-w-xl" x-model="value"
+     data-select-first-on-enter="false" data-directory-only="true">
+    <input :id="inputId" name="dir" class="input-w-xl" aria-label="扫描目录" x-model="value"
            :placeholder="placeholderText" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
            :aria-expanded="panelVisible ? 'true' : 'false'" :aria-controls="listId"
            :aria-activedescendant="open && highlight >= 0 && filtered[highlight] ? optionId(highlight) : null"
            @input="onInput($event)" @focus="onFocus()" @blur="close()" @keydown="onKeydown($event)">
-    <div class="dropdown glass glass--pop" role="listbox" :id="listId"
+    <div class="dropdown glass glass--pop" role="listbox" :id="listId" aria-label="扫描目录"
          :class="{active: panelVisible}" @dropdown-close="close(); $event.preventDefault()">
         <div class="skel skel-rows skel-compact skel-dropdown" role="status" aria-busy="true" aria-label="加载中" x-show="loading">
     <div class="skel-row">

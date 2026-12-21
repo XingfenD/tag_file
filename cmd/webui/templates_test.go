@@ -213,6 +213,98 @@ func TestSkeletonPartialVariants(t *testing.T) {
 	statusRoot("stage", stageDoc)
 }
 
+// autocomplete partial 的 label 关联、listbox 名称与 combobox/listbox/option ARIA 必须成对存在。
+func TestAutocompletePartialAccessibility(t *testing.T) {
+	tmpl, err := template.New("ac").Funcs(handlers.FuncMap).ParseFS(templateFS,
+		"templates/partials/autocomplete.html", "templates/partials/skeleton.html")
+	if err != nil {
+		t.Fatalf("parse autocomplete partials: %v", err)
+	}
+	render := func(data map[string]any) *html.Node {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := tmpl.ExecuteTemplate(&buf, "autocompleteField", data); err != nil {
+			t.Fatalf("execute autocompleteField(%v): %v", data, err)
+		}
+		return parseHTML(t, "autocomplete", buf.String())
+	}
+	findByRole := func(doc *html.Node, role string) *html.Node {
+		return firstElement(doc, func(n *html.Node) bool {
+			r, _ := nodeAttr(n, "role")
+			return r == role
+		})
+	}
+
+	checkCore := func(t *testing.T, doc *html.Node, listLabel string) (*html.Node, *html.Node) {
+		t.Helper()
+		input := findByRole(doc, "combobox")
+		list := findByRole(doc, "listbox")
+		if input == nil || list == nil {
+			t.Fatalf("combobox=%v listbox=%v, want both", input != nil, list != nil)
+		}
+		if got, _ := nodeAttr(input, "aria-autocomplete"); got != "list" {
+			t.Errorf("aria-autocomplete = %q, want list", got)
+		}
+		if got, _ := nodeAttr(input, "aria-haspopup"); got != "listbox" {
+			t.Errorf("aria-haspopup = %q, want listbox", got)
+		}
+		for _, attr := range []string{":aria-expanded", ":aria-controls", ":aria-activedescendant"} {
+			if _, ok := nodeAttr(input, attr); !ok {
+				t.Errorf("combobox missing %s", attr)
+			}
+		}
+		if got, _ := nodeAttr(list, "aria-label"); got != listLabel {
+			t.Errorf("listbox aria-label = %q, want %q", got, listLabel)
+		}
+		option := findByRole(doc, "option")
+		if option == nil {
+			t.Error("missing role=option template row")
+		}
+		return input, list
+	}
+
+	t.Run("label without input id binds dynamically", func(t *testing.T) {
+		doc := render(map[string]any{"Model": "value", "Label": "目录"})
+		input, _ := checkCore(t, doc, "目录")
+		label := firstElement(doc, func(n *html.Node) bool { return n.Data == "label" })
+		if label == nil {
+			t.Fatal("label not rendered")
+		}
+		if got, _ := nodeAttr(label, ":for"); got != "inputId" {
+			t.Errorf("label :for = %q, want inputId", got)
+		}
+		if got, _ := nodeAttr(input, ":id"); got != "inputId" {
+			t.Errorf("input :id = %q, want inputId", got)
+		}
+	})
+
+	t.Run("label associates with static input id", func(t *testing.T) {
+		doc := render(map[string]any{"Model": "dir", "Label": "目录", "InputId": "dir-input"})
+		input, _ := checkCore(t, doc, "目录")
+		label := firstElement(doc, func(n *html.Node) bool { return n.Data == "label" })
+		if label == nil {
+			t.Fatal("label not rendered")
+		}
+		if got, _ := nodeAttr(label, "for"); got != "dir-input" {
+			t.Errorf("label for = %q, want dir-input", got)
+		}
+		if got, _ := nodeAttr(input, "id"); got != "dir-input" {
+			t.Errorf("input id = %q, want dir-input", got)
+		}
+	})
+
+	t.Run("aria-label names label-less combobox and listbox", func(t *testing.T) {
+		doc := render(map[string]any{"Model": "scanDir", "AriaLabel": "扫描目录"})
+		input, _ := checkCore(t, doc, "扫描目录")
+		if got, _ := nodeAttr(input, "aria-label"); got != "扫描目录" {
+			t.Errorf("input aria-label = %q, want 扫描目录", got)
+		}
+		if label := firstElement(doc, func(n *html.Node) bool { return n.Data == "label" }); label != nil {
+			t.Error("label rendered without Label parameter")
+		}
+	})
+}
+
 // 异步列表/详情/配置/搜索页均挂载可被辅助技术识别的加载占位，而非回退到空态文案。
 func TestAsyncPagesRenderLoadingPlaceholder(t *testing.T) {
 	for _, page := range []string{"file", "file_detail", "tag", "review", "config", "search"} {

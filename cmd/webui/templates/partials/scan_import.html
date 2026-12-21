@@ -10,7 +10,7 @@
          :class="{'is-collapsed': collapsed, 'clipping': clipBody}" :inert="collapsed">
         <div class="config-group-inner">
             <form id="{{$id}}-scan-form" class="form-row mt-md" @submit.prevent="submitScan()">
-                {{template "autocompleteField" (dict "Model" "scanDir" "Source" "loadScanDirs" "InputName" "dir" "InputClass" "input-w-xl" "Placeholder" "留空为当前目录" "DropdownId" (printf "%s-dir-list" $id) "EmptyText" "无匹配目录" "ErrorText" "目录列表加载失败" "Limit" 20 "SelectFirstOnEnter" false)}}
+                {{- template "autocompleteField" (dict "Model" "scanDir" "Source" "loadScanDirs" "InputName" "dir" "InputClass" "input-w-xl" "Placeholder" "留空为当前目录" "DropdownId" (printf "%s-dir-list" $id) "EmptyText" "无匹配目录" "ErrorText" "目录列表加载失败" "Limit" 20 "SelectFirstOnEnter" false "AriaLabel" "扫描目录" "DirectoryOnly" true)}}
                 <button type="submit" class="btn btn-primary" :disabled="scanning" x-text="scanning ? '扫描中...' : '扫描'"></button>
             </form>
             <form id="{{$id}}-import-form" enctype="multipart/form-data" class="form-row mt-md" @submit.prevent="submitImport($el)">

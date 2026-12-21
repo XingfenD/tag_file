@@ -18,7 +18,7 @@
         <div class="config-group-inner">
             <form class="enqueue-form" id="ai-enqueue-form" @submit.prevent="submitEnqueue()">
                 <label class="form-label" for="ai-enqueue-dir">目录</label>
-                {{template "autocompleteField" (dict "Bare" 1 "OuterClass" "dir-field" "Model" "dir" "Source" "loadDirOptions" "InputId" "ai-enqueue-dir" "InputName" "dir" "Required" true "DropdownId" "ai-enqueue-dir-list" "DropdownClass" "dir-dropdown" "EmptyText" "无匹配目录" "ErrorText" "目录列表加载失败" "Limit" 20 "SelectFirstOnEnter" false "Placeholder" "例如: . 或 photos/2026")}}
+                {{- template "autocompleteField" (dict "Bare" 1 "OuterClass" "dir-field" "Model" "dir" "Source" "loadDirOptions" "InputId" "ai-enqueue-dir" "InputName" "dir" "Required" true "DropdownId" "ai-enqueue-dir-list" "DropdownClass" "dir-dropdown" "EmptyText" "无匹配目录" "ErrorText" "目录列表加载失败" "Limit" 20 "SelectFirstOnEnter" false "Placeholder" "例如: . 或 photos/2026" "AriaLabel" "目录" "DirectoryOnly" true)}}
                 <div class="enqueue-checks">
                     <label class="checkbox-label">
                         <input type="checkbox" id="ai-enqueue-recursive" name="recursive" x-model="recursive"> 递归子目录
