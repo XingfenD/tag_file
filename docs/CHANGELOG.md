@@ -2,7 +2,9 @@
 
 tagfile 项目的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)，版本号遵循 [Semantic Versioning](https://semver.org)。
 
-## [Unreleased]
+## [1.7.28] - 2026-12-21
+
+### Changed / 变更
 
 - Match numeric CLI tag and category references by both name and decimal ID and show the explicit ID flags when multiple records match.
 - CLI 的数字标签和分类参数同时按名称和十进制 ID 匹配，仅操作唯一目标，遇到歧义时列出候选及对应的定位参数。
