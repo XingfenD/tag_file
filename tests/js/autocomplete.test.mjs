@@ -465,10 +465,17 @@ test('autocompleteField keyboard, ARIA, selection, manual input and reset contra
   assert.equal(list.classList.contains('active'), false);
 });
 
-function mountReviewPage({ dirs = [] } = {}) {
+function mountReviewPage({ dirs = [], dirFailures = 0 } = {}) {
+  let remainingFailures = dirFailures;
   const API = {
     get: async (url) => {
-      if (url === '/api/files/dirs') return { ok: true, dirs };
+      if (url === '/api/files/dirs') {
+        if (remainingFailures > 0) {
+          remainingFailures -= 1;
+          return { ok: false, msg: 'boom' };
+        }
+        return { ok: true, dirs };
+      }
       if (url.startsWith('/api/ai/suggestions')) return { ok: true, groups: [], pagination: { page: 1, total: 0, total_pages: 0 } };
       if (url.startsWith('/api/ai/tasks')) return { ok: true, items: [], pagination: { page: 1, total: 0, total_pages: 0 } };
       return { ok: true };
@@ -483,19 +490,73 @@ function mountReviewPage({ dirs = [] } = {}) {
   });
 }
 
+test('loadWorkspaceDirs shares in-flight requests, caches success, and retries failures', async () => {
+  const calls = [];
+  let release;
+  const s = loadCore(['utils.js'], {
+    API: {
+      get: (url) => {
+        calls.push(url);
+        return new Promise((resolve) => { release = resolve; });
+      },
+    },
+  });
+  const p1 = s.loadWorkspaceDirs();
+  const p2 = s.loadWorkspaceDirs();
+  assert.deepEqual(calls, ['/api/files/dirs']);
+  release({ ok: true, dirs: ['docs'] });
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.deepEqual(JSON.parse(JSON.stringify(r1)), { ok: true, options: ['docs'] });
+  assert.deepEqual(JSON.parse(JSON.stringify(r2)), { ok: true, options: ['docs'] });
+  const r3 = await s.loadWorkspaceDirs();
+  assert.deepEqual(JSON.parse(JSON.stringify(r3)), { ok: true, options: ['docs'] });
+  assert.equal(calls.length, 1, 'successful result is cached for the page lifetime');
+
+  const failCalls = [];
+  let fail = true;
+  const s2 = loadCore(['utils.js'], {
+    API: {
+      get: async (url) => {
+        failCalls.push(url);
+        if (fail) {
+          fail = false;
+          return { ok: false, msg: 'boom' };
+        }
+        return { ok: true, dirs: ['docs'] };
+      },
+    },
+  });
+  const f1 = await s2.loadWorkspaceDirs();
+  assert.deepEqual(JSON.parse(JSON.stringify(f1)), { ok: false, msg: 'boom' });
+  assert.equal(failCalls.length, 1);
+  const f2 = await s2.loadWorkspaceDirs();
+  assert.deepEqual(JSON.parse(JSON.stringify(f2)), { ok: true, options: ['docs'] });
+  assert.equal(failCalls.length, 2, 'failure is not cached');
+});
+
 test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', async () => {
   const { root, data, doc, settle } = await mountReviewPage({ dirs: ['a', 'ab'] });
   const input = root.querySelector('#ai-enqueue-dir');
   const list = root.querySelector('#ai-enqueue-dir-list');
 
+  assert.equal(input.getAttribute('role'), 'combobox');
+  assert.equal(input.getAttribute('aria-controls'), 'ai-enqueue-dir-list');
+  assert.equal(list.id, 'ai-enqueue-dir-list');
+  assert.equal(list.getAttribute('role'), 'listbox');
+  assert.equal(input.getAttribute('aria-expanded'), 'false');
+
   fire(input, 'focus');
   await settle();
   assert.equal(list.classList.contains('active'), true);
+  assert.equal(input.getAttribute('aria-expanded'), 'true');
   assert.equal(highlighted(list), -1);
 
   keydown(input, 'ArrowDown');
   await settle();
   assert.equal(highlighted(list), 0);
+  const first = list.querySelectorAll('.dropdown-item')[0];
+  assert.equal(input.getAttribute('aria-activedescendant'), first.id);
+  assert.equal(first.getAttribute('aria-selected'), 'true');
   keydown(input, 'ArrowDown');
   await settle();
   assert.equal(highlighted(list), 1);
@@ -508,6 +569,7 @@ test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', async ()
   assert.equal(enter.defaultPrevented, true);
   assert.equal(input.value, 'a');
   assert.equal(list.classList.contains('active'), false);
+  assert.equal(input.getAttribute('aria-expanded'), 'false');
 
   keydown(input, 'Escape');
   await settle();
@@ -528,17 +590,37 @@ test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', async ()
   assert.equal(data.dir, 'a');
 });
 
+test('review dir autocomplete reports failure and retries on next focus', async () => {
+  const { root, settle, sandbox } = await mountReviewPage({ dirs: ['docs'], dirFailures: 1 });
+  const input = root.querySelector('#ai-enqueue-dir');
+  const list = root.querySelector('#ai-enqueue-dir-list');
+
+  fire(input, 'focus');
+  await settle();
+  const toast = sandbox.Alpine.store('toast').items.at(-1);
+  assert.equal(toast.type, 'error');
+  assert.equal(toast.msg, 'boom');
+  assert.equal(list.querySelectorAll('.dropdown-empty')[0].textContent, 'boom');
+  assert.equal(list.classList.contains('active'), true);
+
+  fire(input, 'blur');
+  fire(input, 'focus');
+  await settle();
+  assert.deepEqual(visibleOptionLabels(list), ['docs']);
+});
+
 test('document Escape closes the review dir suggestions', async () => {
-  const { root, data, doc, settle } = await mountReviewPage({ dirs: ['a', 'ab'] });
+  const { root, doc, settle } = await mountReviewPage({ dirs: ['a', 'ab'] });
   const input = root.querySelector('#ai-enqueue-dir');
   const list = root.querySelector('#ai-enqueue-dir-list');
   fire(input, 'focus');
   await settle();
-  assert.equal(data.dirOpen, true);
+  assert.equal(input.getAttribute('aria-expanded'), 'true');
+  assert.equal(list.classList.contains('active'), true);
 
   keydown(doc.body, 'Escape');
   await settle();
-  assert.equal(data.dirOpen, false);
+  assert.equal(input.getAttribute('aria-expanded'), 'false');
   assert.equal(list.classList.contains('active'), false);
 });
 

@@ -3,7 +3,6 @@
 document.addEventListener('alpine:init', function() {
   Alpine.data('reviewPage', function() {
   var REVIEW_EVENT_FALLBACK_MS = 3000;
-  var DIR_SUGGESTION_LIMIT = 20;
   /* Must match --dur-2 (150ms) in pages/review.css. */
   var ROW_EXIT_ANIM_MS = 150;
   var LISTS = {
@@ -42,14 +41,6 @@ document.addEventListener('alpine:init', function() {
       recursive: false,
       force: false,
       submitting: false,
-      /* 目录联想的候选来自服务端的一次全量列表（已按 scan_exclude 剪枝）；
-         页面生命周期内只取一次，拉不到就只是没有候选，手工输入照常可用。 */
-      dirOptions: [],
-      dirLoaded: false,
-      dirLoading: false,
-      dirOpen: false,
-      dirHighlight: -1,
-
       /* ── 任务状态 ── */
       tasks: [],
       taskBusy: {},
@@ -130,63 +121,13 @@ document.addEventListener('alpine:init', function() {
       },
 
       /* ── 发起识别 ── */
-      get dirSuggestions() {
-        var q = (this.dir || '').trim().toLowerCase();
-        var list = this.dirOptions;
-        if (q && q !== '.') {
-          list = list.filter(function(p) { return p.toLowerCase().indexOf(q) !== -1; });
-        }
-        return list.slice(0, DIR_SUGGESTION_LIMIT);
-      },
-
-      openDir: function() {
-        this.dirOpen = true;
-        this.dirHighlight = -1;
-        this.loadDirOptions();
-      },
-
-      loadDirOptions: async function() {
-        if (this.dirLoaded || this.dirLoading) return;
-        this.dirLoading = true;
-        var d = await API.get('/api/files/dirs');
-        this.dirLoading = false;
-        if (!d || !d.ok) {
-          this.dirLoaded = false;
-          reportFailure(d, '目录列表加载失败');
-          return;
-        }
-        this.dirOptions = d.dirs || [];
-        this.dirLoaded = true;
-      },
-
-      closeDir: function() {
-        this.dirOpen = false;
-        this.dirHighlight = -1;
-      },
-
-      pickDir: function(path) {
-        this.dir = path;
-        this.closeDir();
-      },
-
-      onDirKeydown: function(e) {
-        var self = this;
-        suggestKeydown(e, {
-          items: function() { return self.dirSuggestions; },
-          isOpen: function() { return self.dirOpen; },
-          open: function() { self.dirOpen = true; },
-          close: function() { self.closeDir(); },
-          getHighlight: function() { return self.dirHighlight; },
-          setHighlight: function(n) { self.dirHighlight = n; },
-          pick: function(i) { self.pickDir(self.dirSuggestions[i]); },
-          selectFirstOnEnter: false
-        });
+      loadDirOptions: function() {
+        return loadWorkspaceDirs();
       },
 
       submitEnqueue: async function() {
         var dir = (this.dir || '').trim();
         if (!dir) { showToast('请填写目录，. 表示扫描根目录', 'error'); return; }
-        this.closeDir();
         var self = this;
         await withBusy(this, 'submitting', async function() {
           var d = await API.enqueueAi({

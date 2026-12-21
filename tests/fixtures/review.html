@@ -39,13 +39,19 @@
         <div class="config-group-inner">
             <form class="enqueue-form" id="ai-enqueue-form" @submit.prevent="submitEnqueue()">
                 <label class="form-label" for="ai-enqueue-dir">目录</label>
-                <div class="dir-field">
-                    <input id="ai-enqueue-dir" name="dir" x-model="dir" placeholder="例如: . 或 photos/2026" required
-                           autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ai-enqueue-dir-list"
-                           :aria-expanded="dirOpen ? 'true' : 'false'"
-                           @focus="openDir" @input="openDir" @keydown="onDirKeydown" @blur="closeDir">
-                    <div class="dropdown dir-dropdown glass glass--pop" id="ai-enqueue-dir-list" role="listbox" :class="{active: dirOpen}" @dropdown-close="closeDir(); $event.preventDefault()">
-                        <div class="skel skel-rows skel-compact skel-dropdown" role="status" aria-busy="true" aria-label="加载中" x-show="dirLoading">
+                
+<div class="dir-field pos-rel" x-data="autocompleteField"
+     data-model="dir" data-source="loadDirOptions" data-placeholder="例如: . 或 photos/2026" data-empty-text="无匹配目录" data-error-text="目录列表加载失败" data-limit="20" data-dropdown-id="ai-enqueue-dir-list"
+     data-select-first-on-enter="false">
+    
+    <input id="ai-enqueue-dir" name="dir" required x-model="value"
+           :placeholder="placeholderText" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
+           :aria-expanded="panelVisible ? 'true' : 'false'" :aria-controls="listId"
+           :aria-activedescendant="open && highlight >= 0 && filtered[highlight] ? optionId(highlight) : null"
+           @input="onInput($event)" @focus="onFocus()" @blur="close()" @keydown="onKeydown($event)">
+    <div class="dropdown glass glass--pop dir-dropdown" role="listbox" :id="listId"
+         :class="{active: panelVisible}" @dropdown-close="close(); $event.preventDefault()">
+        <div class="skel skel-rows skel-compact skel-dropdown" role="status" aria-busy="true" aria-label="加载中" x-show="loading">
     <div class="skel-row">
         <span class="skel-bar skel-lead"></span>
         <span class="skel-bar skel-main"></span>
@@ -62,14 +68,17 @@
         <span class="skel-bar skel-tail"></span>
     </div>
 </div>
-                        <div class="dropdown-empty" x-show="!dirLoading && dirSuggestions.length === 0">无匹配目录</div>
-                        <template x-for="(d, i) in dirSuggestions" :key="d">
-                            <div class="dropdown-item" role="option" :aria-selected="i === dirHighlight"
-                                 :class="{highlighted: i === dirHighlight}"
-                                 @mouseover="dirHighlight = i" @mousedown.prevent="pickDir(d)" x-text="d"></div>
-                        </template>
-                    </div>
-                </div>
+        <div class="dropdown-empty" x-show="!loading && !!error && !!errorText" x-text="error || errorText"></div>
+        <div class="dropdown-empty" x-show="!loading && !error && filtered.length === 0 && !!emptyText" x-text="emptyText"></div>
+        <template x-for="(o, i) in filtered" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight}"
+                 :aria-selected="i === highlight ? 'true' : 'false'"
+                 @mouseover="highlight = i" @mousedown.prevent="select(o)" x-text="o.label"></div>
+        </template>
+    </div>
+</div>
+
                 <div class="enqueue-checks">
                     <label class="checkbox-label">
                         <input type="checkbox" id="ai-enqueue-recursive" name="recursive" x-model="recursive"> 递归子目录

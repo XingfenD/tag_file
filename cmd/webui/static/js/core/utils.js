@@ -175,6 +175,33 @@ var fetchStats = (function() {
   };
 })();
 
+/* 工作区目录候选：全页共享一次成功结果；失败不缓存，下次聚焦可重试。 */
+var loadWorkspaceDirs = (function() {
+  var cache = null;
+  var inflight = null;
+  return function() {
+    if (cache !== null) return Promise.resolve({ ok: true, options: cache });
+    if (inflight) return inflight;
+    var req;
+    try {
+      req = Promise.resolve(API.get('/api/files/dirs'));
+    } catch (e) {
+      return Promise.resolve({ ok: false, msg: (e && e.message) || '目录列表加载失败' });
+    }
+    req = req.then(function(d) {
+      if (inflight === req) inflight = null;
+      if (!d || !d.ok) return d && typeof d === 'object' ? d : { ok: false, msg: '目录列表加载失败' };
+      cache = Array.isArray(d.dirs) ? d.dirs : [];
+      return { ok: true, options: cache };
+    }, function(e) {
+      if (inflight === req) inflight = null;
+      return { ok: false, msg: (e && e.message) || '目录列表加载失败' };
+    });
+    inflight = req;
+    return req;
+  };
+})();
+
 async function withBusy(owner, key, fn) {
   if (!owner || owner[key]) return;
   owner[key] = true;

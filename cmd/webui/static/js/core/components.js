@@ -196,6 +196,7 @@ document.addEventListener('alpine:init', function() {
       get filtered() {
         var opts = this.normalized;
         var q = (this.value || '').trim().toLowerCase();
+        if (q === '.') q = '';
         var out = q ? opts.filter(function(o) {
           return o.label.toLowerCase().indexOf(q) !== -1 || o.value.toLowerCase().indexOf(q) !== -1;
         }) : opts;
