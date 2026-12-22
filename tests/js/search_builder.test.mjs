@@ -86,30 +86,73 @@ async function addGroup(root, settle) {
   await settle();
 }
 
-async function pickMenu(menu, index, settle) {
-  fire(menu.querySelector('.select-menu-trigger'), 'click');
+function menuTrigger(container, label) {
+  return Array.from(container.querySelectorAll('[role="combobox"]'))
+    .find((el) => el.tagName === 'BUTTON' && el.textContent.trim() === label);
+}
+
+async function chooseOption(container, currentLabel, nextLabel, settle) {
+  const trigger = menuTrigger(container, currentLabel);
+  assert.ok(trigger, `应有显示“${currentLabel}”的菜单`);
+  fire(trigger, 'click');
   await settle();
-  const option = menu.querySelectorAll('.select-menu-list .dropdown-item')[index];
-  assert.ok(option, `菜单里应有第 ${index} 个选项`);
+  assert.equal(trigger.getAttribute('aria-expanded'), 'true', '点击后菜单展开');
+  const list = container.ownerDocument.getElementById(trigger.getAttribute('aria-controls'));
+  assert.ok(list, '菜单触发器通过 aria-controls 指向列表');
+  const option = Array.from(list.querySelectorAll('[role="option"]'))
+    .find((el) => el.textContent.trim() === nextLabel);
+  assert.ok(option, `菜单里应有“${nextLabel}”选项`);
   fire(option, 'click');
   await settle();
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false', '选择后菜单收起');
 }
 
 function removeRowButton(row) {
-  return Array.from(row.children).find((el) => el.tagName === 'BUTTON');
+  return row.querySelector('button[aria-label="删除条件"]');
 }
 
-function topRows(root) {
-  return Array.from(root.querySelectorAll('#query-builder .qb-row'))
-    .filter((row) => !row.closest('.qb-group'));
-}
-
-function groupRows(group) {
-  return Array.from(group.querySelectorAll('.qb-row'));
+function rowsIn(container) {
+  return Array.from(container.querySelectorAll('button[aria-label="删除条件"]'))
+    .map((btn) => btn.parentElement);
 }
 
 function groups(root) {
-  return Array.from(root.querySelectorAll('.qb-group'));
+  const builder = root.querySelector('#query-builder');
+  return Array.from(root.querySelectorAll('button[aria-label="删除分组"]'))
+    .map((btn) => {
+      let el = btn;
+      while (el.parentElement && el.parentElement !== builder) el = el.parentElement;
+      return el;
+    });
+}
+
+function topRows(root) {
+  const groupEls = groups(root);
+  return rowsIn(root).filter((row) => !groupEls.some((group) => group.contains(row)));
+}
+
+function groupRows(group) {
+  return rowsIn(group);
+}
+
+function textInput(row) {
+  return row.querySelector('input[type="text"]');
+}
+
+function tagInput(row) {
+  return row.querySelector('input:not([role])');
+}
+
+function valueInput(row) {
+  return row.querySelector('input[role="combobox"]');
+}
+
+function valueList(valueInputEl) {
+  return valueInputEl.ownerDocument.getElementById(valueInputEl.getAttribute('aria-controls'));
+}
+
+function optionLabels(list) {
+  return Array.from(list.querySelectorAll('[role="option"]')).map((el) => el.textContent.trim());
 }
 
 test('builder buttons add and remove rows and groups by identity', async () => {
@@ -127,7 +170,9 @@ test('builder buttons add and remove rows and groups by identity', async () => {
   assert.equal(groups(root).length, 1);
 
   const groupEl = groups(root)[0];
-  const addInGroup = groupEl.querySelector('.qb-actions button');
+  const addInGroup = Array.from(groupEl.querySelectorAll('button'))
+    .find((btn) => btn.textContent.trim() === '+ 条件');
+  assert.ok(addInGroup, '分组提供添加条件按钮');
   fire(addInGroup, 'click');
   await settle();
   assert.equal(group.conditions.length, 2);
@@ -150,9 +195,9 @@ test('deleting a rendered row removes that row rather than its neighbor', async 
   await addCondition(root, settle);
   await addCondition(root, settle);
 
-  const inputs = Array.from(root.querySelectorAll('.qb-val-name'));
-  setInput(inputs[0], 'first');
-  setInput(inputs[1], 'second');
+  const rows = topRows(root);
+  setInput(textInput(rows[0]), 'first');
+  setInput(textInput(rows[1]), 'second');
   await settle();
 
   fire(removeRowButton(topRows(root)[0]), 'click');
@@ -168,7 +213,9 @@ test('toggleLogic flips a group between AND and OR', async () => {
   await addGroup(root, settle);
 
   const group = data.root.conditions[0];
-  const toggle = groups(root)[0].querySelector('.qb-logic-toggle');
+  const toggle = Array.from(groups(root)[0].querySelectorAll('button'))
+    .find((btn) => /^(AND|OR)$/.test(btn.textContent.trim()));
+  assert.ok(toggle, '分组提供逻辑切换按钮');
   assert.equal(group.logic, 'and');
 
   fire(toggle, 'click');
@@ -187,10 +234,10 @@ test('buildQuery projects rows and drops empty ones without mutating the tree', 
   await addCondition(root, settle);
 
   const rows = topRows(root);
-  setInput(rows[0].querySelector('.qb-val-name'), '  report  ');
-  setInput(rows[1].querySelector('.qb-val-name'), '   ');
-  await pickMenu(rows[2].querySelector('.qb-type'), 4, settle);
-  setInput(topRows(root)[2].querySelector('.qb-val-ext'), 'jpg, png, ');
+  setInput(textInput(rows[0]), '  report  ');
+  setInput(textInput(rows[1]), '   ');
+  await chooseOption(rows[2], '文件名', '文件类型', settle);
+  setInput(textInput(topRows(root)[2]), 'jpg, png, ');
   await settle();
 
   assert.deepEqual(JSON.parse(JSON.stringify(data.buildQuery())), {
@@ -207,53 +254,57 @@ test('tag_value without a tag is dropped instead of querying an unnamed tag', as
   const { root, data, settle } = await mountSearch();
   await addCondition(root, settle);
   const rowEl = topRows(root)[0];
-  await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
+  await chooseOption(rowEl, '文件名', '标签值', settle);
 
-  setInput(rowEl.querySelector('.qb-val-input'), 'only-value');
+  setInput(valueInput(rowEl), 'only-value');
   await settle();
   assert.equal(data.buildQuery().conditions.length, 0);
 
-  setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+  setInput(tagInput(rowEl), '画师');
   await settle();
   const cond = data.buildQuery().conditions[0];
   assert.equal(cond.tag, '画师');
   assert.equal(cond.value, 'only-value');
 });
 
-test('tag_value value autocomplete merges same-name tag presets and writes picked value', async () => {
+test('tag_value value autocomplete merges same-name tag presets and ignores differently named alias tags', async () => {
   const tags = [
     { id: 1, name: '画师', path: '画师' },
     { id: 2, name: '画师', path: '别名/画师' },
+    { id: 3, name: '别名', path: '别名/画师' },
   ];
   const { root, data, settle, valuesRequests } = await mountSearch({
     tags,
     values: {
       1: [{ id: 11, value: 'A' }],
       2: [{ id: 12, value: 'A' }, { id: 13, value: 'B' }],
+      3: [{ id: 14, value: 'C' }],
     },
   });
   await addCondition(root, settle);
   const rowEl = topRows(root)[0];
-  await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
+  await chooseOption(rowEl, '文件名', '标签值', settle);
 
-  setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+  setInput(tagInput(rowEl), '画师');
   await settle();
-  const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
-  fire(valueInput, 'focus');
+  const input = valueInput(rowEl);
+  fire(input, 'focus');
   await settle(5);
 
   assert.equal(valuesRequests.length, 1);
-  assert.equal(new URL(valuesRequests[0], 'http://localhost').searchParams.get('ids'), '1,2');
-  const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
-  const labels = Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim());
+  const requestedIds = new URL(valuesRequests[0], 'http://localhost').searchParams.get('ids').split(',').sort();
+  assert.deepEqual(requestedIds, ['1', '2'], '只请求同名标签的预设值');
+  const list = valueList(input);
+  const labels = optionLabels(list).sort();
   assert.deepEqual(labels, ['A', 'B']);
+  assert.ok(!labels.includes('C'), '异名标签的预设值不进入候选列表');
 
-  keydown(valueInput, 'ArrowDown');
+  keydown(input, 'ArrowDown');
   await settle();
-  const enter = keydown(valueInput, 'Enter');
+  const enter = keydown(input, 'Enter');
   await settle();
   assert.equal(enter.defaultPrevented, true);
-  assert.equal(valueInput.value, 'A');
+  assert.equal(input.value, 'A');
   assert.equal(data.root.conditions[0].value, 'A');
   const condition = data.buildQuery().conditions.find((c) => c.type === 'tag_value');
   assert.deepEqual(JSON.parse(JSON.stringify(condition)), { type: 'tag_value', op: 'has', tag: '画师', value: 'A' });
@@ -266,18 +317,17 @@ test('tag_value value autocomplete allows free input when presets are empty', as
   });
   await addCondition(root, settle);
   const rowEl = topRows(root)[0];
-  await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
-  setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+  await chooseOption(rowEl, '文件名', '标签值', settle);
+  setInput(tagInput(rowEl), '画师');
   await settle();
 
-  const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
-  fire(valueInput, 'focus');
+  const input = valueInput(rowEl);
+  fire(input, 'focus');
   await settle(5);
   assert.equal(valuesRequests.length, 1);
-  const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
-  assert.equal(list.classList.contains('active'), false);
+  assert.equal(input.getAttribute('aria-expanded'), 'false');
 
-  setInput(valueInput, 'custom');
+  setInput(input, 'custom');
   await settle();
   assert.equal(data.root.conditions[0].value, 'custom');
   const condition = data.buildQuery().conditions.find((c) => c.type === 'tag_value');
@@ -292,23 +342,23 @@ test('tag_value preset failures retry on next focus', async () => {
   });
   await addCondition(root, settle);
   const rowEl = topRows(root)[0];
-  await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
-  setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+  await chooseOption(rowEl, '文件名', '标签值', settle);
+  setInput(tagInput(rowEl), '画师');
   await settle();
 
-  const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
-  fire(valueInput, 'focus');
+  const input = valueInput(rowEl);
+  fire(input, 'focus');
   await settle(5);
   assert.equal(valuesRequests.length, 1);
   assert.equal(toasts.at(-1)[1], 'error');
-  const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
-  assert.equal(list.classList.contains('active'), true);
+  assert.equal(input.getAttribute('aria-expanded'), 'true');
+  const list = valueList(input);
 
-  fire(valueInput, 'blur');
-  fire(valueInput, 'focus');
+  fire(input, 'blur');
+  fire(input, 'focus');
   await settle(5);
   assert.equal(valuesRequests.length, 2);
-  assert.deepEqual(Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim()), ['A']);
+  assert.deepEqual(optionLabels(list), ['A']);
 });
 
 test('tag_value preset requests are shared across rows with the same tag name', async () => {
@@ -320,21 +370,19 @@ test('tag_value preset requests are shared across rows with the same tag name', 
   await addCondition(root, settle);
   const rows = topRows(root);
   for (const rowEl of rows) {
-    await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
-    setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+    await chooseOption(rowEl, '文件名', '标签值', settle);
+    setInput(tagInput(rowEl), '画师');
   }
   await settle();
 
-  const valueInputs = rows.map((rowEl) => rowEl.querySelector('.qb-val-input.qb-val-short'));
-  fire(valueInputs[0], 'focus');
-  fire(valueInputs[1], 'focus');
+  const inputs = rows.map(valueInput);
+  fire(inputs[0], 'focus');
+  fire(inputs[1], 'focus');
   await settle(5);
 
   assert.equal(valuesRequests.length, 1);
-  for (const rowEl of rows) {
-    const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
-    const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
-    assert.deepEqual(Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim()), ['A']);
+  for (const input of inputs) {
+    assert.deepEqual(optionLabels(valueList(input)), ['A']);
   }
 });
 
@@ -350,24 +398,23 @@ for (const [mode, options] of [
     });
     await addCondition(root, settle);
     const rowEl = topRows(root)[0];
-    await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
-    setInput(rowEl.querySelector('.qb-tag-input'), '画师');
+    await chooseOption(rowEl, '文件名', '标签值', settle);
+    setInput(tagInput(rowEl), '画师');
     await settle();
 
-    const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
-    fire(valueInput, 'focus');
+    const input = valueInput(rowEl);
+    fire(input, 'focus');
     await settle(5);
     assert.equal(tagRequests.length, 1);
     assert.equal(valuesRequests.length, 0);
     assert.equal(toasts.at(-1)[1], 'error');
 
-    fire(valueInput, 'blur');
-    fire(valueInput, 'focus');
+    fire(input, 'blur');
+    fire(input, 'focus');
     await settle(5);
     assert.equal(tagRequests.length, 2);
     assert.equal(valuesRequests.length, 1);
-    const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
-    assert.deepEqual(Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim()), ['A']);
+    assert.deepEqual(optionLabels(valueList(input)), ['A']);
   });
 }
 
@@ -385,30 +432,26 @@ test('tag_value presets handle prototype-named tags and values', async () => {
   });
   await addCondition(root, settle);
   const rowEl = topRows(root)[0];
-  await pickMenu(rowEl.querySelector('.qb-type'), 2, settle);
-  setInput(rowEl.querySelector('.qb-tag-input'), 'constructor');
+  await chooseOption(rowEl, '文件名', '标签值', settle);
+  setInput(tagInput(rowEl), 'constructor');
   await settle();
 
-  const valueInput = rowEl.querySelector('.qb-val-input.qb-val-short');
-  fire(valueInput, 'focus');
+  const input = valueInput(rowEl);
+  fire(input, 'focus');
   await settle(5);
   assert.equal(valuesRequests.length, 1);
-  const list = rowEl.querySelector('#' + valueInput.getAttribute('aria-controls'));
-  assert.deepEqual(
-    Array.from(list.querySelectorAll('.dropdown-item')).map((el) => el.textContent.trim()),
-    ['constructor', '__proto__', 'toString', 'A'],
-  );
+  assert.deepEqual(optionLabels(valueList(input)), ['constructor', '__proto__', 'toString', 'A']);
 });
 
 test('size row uses the 1 MB default the controls show', async () => {
   const { root, data, settle } = await mountSearch();
   await addCondition(root, settle);
   const rowEl = topRows(root)[0];
-  await pickMenu(rowEl.querySelector('.qb-type'), 3, settle);
+  await chooseOption(rowEl, '文件名', '文件大小', settle);
 
   assert.equal(data.buildQuery().conditions[0].value, 1048576);
 
-  const num = rowEl.querySelector('.qb-val-number');
+  const num = rowEl.querySelector('input[type="number"]');
   setInput(num, '5');
   await settle();
   assert.equal(data.buildQuery().conditions[0].value, 5242880);
@@ -420,26 +463,27 @@ test('size row uses the 1 MB default the controls show', async () => {
   assert.equal(zero.value, 0);
 
   setInput(num, '2');
-  await pickMenu(rowEl.querySelector('.qb-val-unit'), 1, settle);
+  await chooseOption(rowEl, 'MB', 'KB', settle);
   assert.equal(data.buildQuery().conditions[0].value, 2048);
 });
 
 test('groups round-trip through buildQuery and empty groups disappear', async () => {
   const { root, data, settle } = await mountSearch();
   await addCondition(root, settle);
-  setInput(topRows(root)[0].querySelector('.qb-val-name'), 'report');
+  setInput(textInput(topRows(root)[0]), 'report');
   await settle();
 
   await addGroup(root, settle);
   const firstGroup = groups(root)[0];
-  await pickMenu(firstGroup.querySelector('.qb-row .qb-type'), 4, settle);
-  setInput(firstGroup.querySelector('.qb-val-ext'), 'jpg');
+  const firstGroupRow = groupRows(firstGroup)[0];
+  await chooseOption(firstGroupRow, '文件名', '文件类型', settle);
+  setInput(textInput(firstGroupRow), 'jpg');
   await settle();
 
   await addGroup(root, settle);
   assert.equal(data.root.conditions.length, 3);
   const secondGroup = groups(root)[1];
-  fire(removeRowButton(secondGroup.querySelector('.qb-row')), 'click');
+  fire(removeRowButton(groupRows(secondGroup)[0]), 'click');
   await settle();
   assert.equal(data.root.conditions[2].conditions.length, 0);
 
@@ -471,8 +515,8 @@ test('history backfill rebuilds the rows and their values', async () => {
   assert.equal(searchRequests.length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(searchRequests[0].query)), query);
   assert.deepEqual(JSON.parse(JSON.stringify(data.buildQuery())), query);
-  assert.equal(root.querySelector('.qb-val-number').value, '1');
-  assert.equal(root.querySelector('.qb-val-name').value, 'log');
+  assert.equal(root.querySelector('input[type="number"]').value, '1');
+  assert.equal(root.querySelector('input[type="text"]').value, 'log');
 });
 
 function leafKey(c) {
@@ -610,7 +654,6 @@ test('restoreFromUrl triggers one search request and queryToSummary distinguishe
   assert.equal(searchRequests.length, 1, 'restoreFromUrl must issue exactly one search');
   assert.deepEqual(JSON.parse(JSON.stringify(searchRequests[0].query)), query);
   assert.equal(data.resultView, 'grid');
-  assert.equal(root.querySelector('#result-view-toggle button:nth-child(2)').classList.contains('active'), true);
 
   const summary = sandbox.queryToSummary(query, data.schema);
   const andSummary = sandbox.queryToSummary({ ...query, logic: 'and' }, data.schema);

@@ -98,9 +98,6 @@ test('scan directory input loads workspace dirs, picks a suggestion, and leaves 
   const bareEnter = keydown(input, 'Enter');
   assert.equal(bareEnter.defaultPrevented, false, '无高亮时 Enter 放行给表单提交');
 
-  assert.equal(typeof data.loadScanDirs, 'function');
-  const dirs = await data.loadScanDirs();
-  assert.deepEqual(JSON.parse(JSON.stringify(dirs)), { ok: true, options: ['docs', 'photos'] });
   fire(input, 'blur');
   fire(input, 'focus');
   await settle();

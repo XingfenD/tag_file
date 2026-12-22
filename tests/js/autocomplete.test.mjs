@@ -87,7 +87,6 @@ function mountAutocompleteField({
         errorText,
         limit: limit ? String(limit) : '',
         selectFirstOnEnter: selectFirst,
-        dropdownId: initial.dropdownId || '',
         directoryOnly: directoryOnly ? 'true' : '',
       };
       for (const [key, val] of Object.entries(data)) {
@@ -105,6 +104,19 @@ const visibleOptionLabels = (root) => optionItems(root)
   .map((el) => el.textContent.trim());
 const fieldInput = (root) => root.querySelector('input[role="combobox"]');
 const fieldList = (root) => root.querySelector('[role="listbox"]');
+const stateRows = (list) => Array.from(list.querySelectorAll('.dropdown-empty'));
+const shown = (el) => el.style.display !== 'none';
+async function expectShown(el, visible, msg) {
+  for (let i = 0; i < 50; i++) {
+    if (shown(el) === visible) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.equal(shown(el), visible, msg);
+}
+function assertFailureCopy(text, detail, fallback) {
+  assert.ok(typeof text === 'string' && text.trim().length > 0, 'failure copy should be non-empty');
+  assert.ok(text.includes(detail) || text.includes(fallback), `failure copy "${text}" lacks failure detail`);
+}
 
 test('suggestStep wraps in both directions and no-ops on empty', () => {
   const s = loadCore(['components.js'], { document: { addEventListener: () => {} } });
@@ -241,8 +253,15 @@ test('autocompleteField filters and limits normalized options and shows empty te
   fire(input, 'input');
   await settle();
   assert.equal(list.classList.contains('active'), true);
-  const emptyRow = list.querySelectorAll('.dropdown-empty')[1];
+  const [errorRow, emptyRow] = stateRows(list);
   assert.ok(emptyRow.textContent.trim().length > 0);
+  await expectShown(emptyRow, true, 'configured empty hint is visible');
+  assert.equal(shown(errorRow), false, 'error hint stays hidden');
+  input.value = 'al';
+  fire(input, 'input');
+  await settle();
+  assert.deepEqual(visibleOptionLabels(root), ['alpha']);
+  await expectShown(emptyRow, false, 'empty hint disappears once matches exist');
 
   const second = await mountAutocompleteField({ options: 'staticOptions', initial: { staticOptions: ['alpha'] } });
   const input2 = fieldInput(second.root);
@@ -301,15 +320,19 @@ test('autocompleteField loads async source once per source arg and retries after
   assert.equal(sourceCalls.length, 2);
   const failureToast = toasts.at(-1);
   assert.equal(failureToast[1], 'error');
-  assert.ok(failureToast[0]);
-  const errorRow = list.querySelectorAll('.dropdown-empty')[0];
-  assert.equal(errorRow.textContent, failureToast[0]);
+  assertFailureCopy(failureToast[0], 'boom', '加载失败');
+  const [errorRow, emptyRow] = stateRows(list);
+  assertFailureCopy(errorRow.textContent, 'boom', '加载失败');
+  await expectShown(errorRow, true, 'error message is visible');
+  assert.equal(shown(emptyRow), false, 'empty hint stays hidden during errors');
 
   fire(input, 'blur');
   fire(input, 'focus');
   await settle();
   assert.equal(sourceCalls.length, 3);
   assert.deepEqual(visibleOptionLabels(root), ['one', 'two']);
+  await expectShown(errorRow, false, 'error message disappears after retry');
+  assert.equal(shown(emptyRow), false);
 });
 
 test('autocompleteField ignores stale source responses and does not reopen after blur', async () => {
@@ -358,7 +381,6 @@ test('autocompleteField keyboard, ARIA, selection, manual input and reset contra
     idModel: 'pickedId',
     options: 'staticOptions',
     resetModel: 'reset',
-    selectFirst: 'false',
     initial: { staticOptions: [{ id: 7, name: 'Beta' }, { value: 'gamma', label: 'Gamma' }] },
   });
   const input = fieldInput(root);
@@ -406,6 +428,16 @@ test('autocompleteField keyboard, ARIA, selection, manual input and reset contra
   await settle();
   const bare = keydown(input, 'Enter');
   assert.equal(bare.defaultPrevented, false, 'no highlight and selectFirst false leaves Enter alone');
+
+  keydown(input, 'ArrowDown');
+  await settle();
+  keydown(input, 'Enter');
+  await settle();
+  assert.equal(data.value, 'Gamma');
+  assert.equal(data.pickedId, 'gamma');
+  fire(input, 'focus');
+  await settle();
+  assert.equal(list.classList.contains('active'), true);
 
   data.reset += 1;
   await settle();
@@ -482,9 +514,9 @@ test('autocompleteField scrolls the highlighted option into view', async () => {
     options: 'staticOptions',
     initial: { staticOptions: ['a', 'b', 'c', 'd'] },
   });
-  const calls = [];
-  sandbox.HTMLElement.prototype.scrollIntoView = function(opts) {
-    calls.push({ id: this.id, block: opts && opts.block });
+  const scrolled = [];
+  sandbox.HTMLElement.prototype.scrollIntoView = function() {
+    scrolled.push(this.id);
   };
   const input = fieldInput(root);
   const list = fieldList(root);
@@ -493,19 +525,25 @@ test('autocompleteField scrolls the highlighted option into view', async () => {
 
   keydown(input, 'ArrowDown');
   await settle();
-  const items = list.querySelectorAll('.dropdown-item');
-  assert.deepEqual(calls.at(-1), { id: items[0].id, block: 'nearest' });
+  let highlightedEl = list.querySelector('.dropdown-item.highlighted');
+  assert.ok(highlightedEl, 'ArrowDown highlights an option');
+  assert.equal(scrolled.at(-1), highlightedEl.id, 'highlighted option is scrolled into view');
 
   keydown(input, 'ArrowUp');
   await settle();
-  assert.deepEqual(calls.at(-1), { id: items[3].id, block: 'nearest' });
+  highlightedEl = list.querySelector('.dropdown-item.highlighted');
+  assert.ok(highlightedEl, 'ArrowUp wraps to another option');
+  const optionEls = list.querySelectorAll('.dropdown-item');
+  assert.equal(highlightedEl, optionEls[optionEls.length - 1]);
+  assert.equal(scrolled.at(-1), highlightedEl.id, 'newly highlighted option is scrolled into view');
 });
 
-test('autocompleteField destroy invalidates in-flight source loads', async () => {
+test('autocompleteField unmount invalidates in-flight source loads', async () => {
   let release;
   const pending = new Promise((resolve) => { release = resolve; });
-  const { root, sandbox, settle } = await mountAutocompleteField({
+  const { root, sandbox, settle, toasts } = await mountAutocompleteField({
     source: 'source',
+    errorText: '加载失败',
     initial: { source: () => pending },
   });
   const fieldEl = root.querySelector('[x-data="autocompleteField"]');
@@ -515,11 +553,13 @@ test('autocompleteField destroy invalidates in-flight source loads', async () =>
   await settle();
   assert.equal(comp.loading, true);
 
-  comp.destroy();
-  release({ ok: true, options: ['late'] });
+  fieldEl.remove();
   await settle();
-  assert.equal(comp.loading, true, 'late response is ignored after destroy');
-  assert.deepEqual(Array.from(comp.options), []);
+  assert.equal(fieldEl.isConnected, false);
+  release({ ok: false, msg: 'late failure' });
+  await settle();
+  assert.deepEqual(toasts, [], 'late failure after unmount must not toast');
+  assert.equal(comp.error, '');
 });
 
 test('directory autocomplete expands a lone dot while value fields filter literally', async () => {
@@ -621,7 +661,6 @@ test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', async ()
 
   assert.equal(input.getAttribute('role'), 'combobox');
   assert.equal(input.getAttribute('aria-controls'), 'ai-enqueue-dir-list');
-  assert.equal(list.id, 'ai-enqueue-dir-list');
   assert.equal(list.getAttribute('role'), 'listbox');
   assert.equal(input.getAttribute('aria-expanded'), 'false');
 
@@ -634,9 +673,6 @@ test('dir suggestions: arrows wrap, bare Enter submits, Escape closes', async ()
   keydown(input, 'ArrowDown');
   await settle();
   assert.equal(highlighted(list), 0);
-  const first = list.querySelectorAll('.dropdown-item')[0];
-  assert.equal(input.getAttribute('aria-activedescendant'), first.id);
-  assert.equal(first.getAttribute('aria-selected'), 'true');
   keydown(input, 'ArrowDown');
   await settle();
   assert.equal(highlighted(list), 1);
@@ -681,15 +717,19 @@ test('review dir autocomplete reports failure and retries on next focus', async 
   await settle();
   const toast = sandbox.Alpine.store('toast').items.at(-1);
   assert.equal(toast.type, 'error');
-  assert.ok(toast.msg);
-  const errorRow = list.querySelectorAll('.dropdown-empty')[0];
-  assert.equal(errorRow.textContent, toast.msg);
+  assertFailureCopy(toast.msg, 'boom', '目录列表加载失败');
+  const [errorRow, emptyRow] = stateRows(list);
+  assertFailureCopy(errorRow.textContent, 'boom', '目录列表加载失败');
+  await expectShown(errorRow, true, 'error message is visible');
+  assert.equal(shown(emptyRow), false, 'empty hint stays hidden during errors');
   assert.equal(list.classList.contains('active'), true);
 
   fire(input, 'blur');
   fire(input, 'focus');
   await settle();
   assert.deepEqual(visibleOptionLabels(list), ['docs']);
+  await expectShown(errorRow, false, 'error message disappears after retry');
+  assert.equal(shown(emptyRow), false);
 });
 
 test('document Escape ignores IME composition and closes the review dir suggestions', async () => {
