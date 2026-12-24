@@ -310,6 +310,7 @@ function closeActiveDropdowns() {
 
 /* ── Global Keyboard Shortcuts ── */
 document.addEventListener('keydown', function(e) {
+  if (isComposingEvent(e)) return;
   /* Tab 归模态焦点陷阱：没有对话框开着就原样放行给浏览器。 */
   if (e.key === 'Tab') { modalFocusTrap(e); return; }
   /* Esc 分层：先只关下拉；真的关掉了就到此为止，弹窗/命令面板/确认框

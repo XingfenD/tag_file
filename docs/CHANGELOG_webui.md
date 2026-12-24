@@ -2,6 +2,26 @@
 
 tagfile 项目 Web 界面的版本变更记录。格式参考 [Keep a Changelog](https://keepachangelog.com)。
 
+## [7.0.4] - 2026-12-24
+
+### Changed / 变更
+
+- Converge non-tag autocomplete inputs into a shared `autocompleteField` component, adding directory suggestions to scan forms and tag preset values to the search builder.
+- 将非标签联想输入收敛到通用 `autocompleteField` 组件，为扫描表单补齐目录建议，并为搜索构建器的标签值条件联动标签预设值。
+
+### Fixed / 修复
+
+- Ignore IME composition keys in global shortcuts and keep bare-Enter dismissal scoped to `autocompleteField`, so Escape during composition keeps the list open and the command palette survives an empty-result Enter.
+- 全局快捷键忽略输入法组合按键，且无高亮 Enter 仅关闭联想框，组合期间 Esc 不再收起列表、空结果命令面板不再被 Enter 误关。
+
+- Harden the shared autocomplete field for IME composition, bare Enter dismissal with late-result suppression, highlight scrolling, teardown of in-flight loads, directory-only dot expansion, and accessible labeling.
+- 加固通用联想框：输入法组合期间跳过键盘处理、无高亮 Enter 关闭并抑制迟到结果重开、高亮项滚动入视野、销毁时失效在途加载、点号展开仅限目录字段，并补齐标签与列表无障碍名称。
+
+### Fixed / 修复
+
+- Harden `autocompleteField` for IME composition, bare Enter dismissal without blocking form submit, late source results after dismissal/destroy, keyboard highlight scrolling, directory-only dot expansion, and combobox/listbox accessibility.
+- 加固 `autocompleteField`：跳过输入法组合期间的键盘处理，无高亮 Enter 关闭列表且不拦截表单提交，屏蔽关闭/销毁后的迟到结果，键盘高亮自动滚动可见，`.` 展开仅限目录联想，并补全 combobox/listbox 无障碍名称。
+
 ## [7.0.3] - 2026-12-20
 
 ### Fixed / 修复

@@ -1,0 +1,26 @@
+{{define "autocompleteField"}}{{$root := . -}}
+<div class="{{if not .Bare}}form-group {{end}}{{with .OuterClass}}{{.}} {{end}}pos-rel" x-data="autocompleteField"
+     {{with .Model}}data-model="{{.}}"{{end}}{{with .IdModel}} data-id-model="{{.}}"{{end}}{{with .PickMethod}} data-pick-method="{{.}}"{{end}}{{with .Options}} data-options="{{.}}"{{end}}{{with .Source}} data-source="{{.}}"{{end}}{{with .SourceArg}} data-source-arg="{{.}}"{{end}}{{with .ResetModel}} data-reset-model="{{.}}"{{end}}{{with .PlaceholderModel}} data-placeholder-model="{{.}}"{{end}}{{with .Placeholder}} data-placeholder="{{.}}"{{end}}{{with .EmptyText}} data-empty-text="{{.}}"{{end}}{{with .ErrorText}} data-error-text="{{.}}"{{end}}{{with .Limit}} data-limit="{{.}}"{{end}}{{with .DropdownId}} data-dropdown-id="{{.}}"{{end}}
+     data-select-first-on-enter="{{if .SelectFirstOnEnter}}true{{else}}false{{end}}"{{if .DirectoryOnly}} data-directory-only="true"{{end}}>
+{{- with .Label}}
+    <label{{if $root.InputId}} for="{{$root.InputId}}"{{else}} :for="inputId"{{end}}>{{.}}</label>
+{{- end}}
+    <input{{with .InputId}} id="{{.}}"{{else}} :id="inputId"{{end}}{{with .InputName}} name="{{.}}"{{end}}{{if .Required}} required{{end}}{{with .InputClass}} class="{{.}}"{{end}}{{with .AriaLabel}} aria-label="{{.}}"{{end}} x-model="value"
+           :placeholder="placeholderText" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
+           :aria-expanded="panelVisible ? 'true' : 'false'" :aria-controls="listId"
+           :aria-activedescendant="open && highlight >= 0 && filtered[highlight] ? optionId(highlight) : null"
+           @input="onInput($event)" @focus="onFocus()" @blur="close()" @keydown="onKeydown($event)">
+    <div class="dropdown glass glass--pop{{with .DropdownClass}} {{.}}{{end}}" role="listbox" :id="listId" aria-label="{{with .AriaLabel}}{{.}}{{else}}{{with .Label}}{{.}}{{else}}候选列表{{end}}{{end}}"
+         :class="{active: panelVisible}" @dropdown-close="close(); $event.preventDefault()">
+        {{template "skeleton" (dict "Variant" "rows" "Count" 3 "Compact" true "Class" "skel-dropdown" "Show" "loading")}}
+        <div class="dropdown-empty" x-show="!loading && !!error && !!errorText" x-text="error || errorText"></div>
+        <div class="dropdown-empty" x-show="!loading && !error && filtered.length === 0 && !!emptyText" x-text="emptyText"></div>
+        <template x-for="(o, i) in filtered" :key="optionKey(o, i)">
+            <div class="dropdown-item" role="option" :id="optionId(i)"
+                 :class="{highlighted: i === highlight}"
+                 :aria-selected="i === highlight ? 'true' : 'false'"
+                 @mouseover="highlight = i" @mousedown.prevent="select(o)" x-text="o.label"></div>
+        </template>
+    </div>
+</div>
+{{end}}

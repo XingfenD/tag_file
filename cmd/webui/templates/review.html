@@ -18,21 +18,7 @@
         <div class="config-group-inner">
             <form class="enqueue-form" id="ai-enqueue-form" @submit.prevent="submitEnqueue()">
                 <label class="form-label" for="ai-enqueue-dir">目录</label>
-                <div class="dir-field">
-                    <input id="ai-enqueue-dir" name="dir" x-model="dir" placeholder="例如: . 或 photos/2026" required
-                           autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ai-enqueue-dir-list"
-                           :aria-expanded="dirOpen ? 'true' : 'false'"
-                           @focus="openDir" @input="openDir" @keydown="onDirKeydown" @blur="closeDir">
-                    <div class="dropdown dir-dropdown glass glass--pop" id="ai-enqueue-dir-list" role="listbox" :class="{active: dirOpen}" @dropdown-close="closeDir(); $event.preventDefault()">
-                        {{template "skeleton" (dict "Variant" "rows" "Count" 3 "Compact" true "Class" "skel-dropdown" "Show" "dirLoading")}}
-                        <div class="dropdown-empty" x-show="!dirLoading && dirSuggestions.length === 0">无匹配目录</div>
-                        <template x-for="(d, i) in dirSuggestions" :key="d">
-                            <div class="dropdown-item" role="option" :aria-selected="i === dirHighlight"
-                                 :class="{highlighted: i === dirHighlight}"
-                                 @mouseover="dirHighlight = i" @mousedown.prevent="pickDir(d)" x-text="d"></div>
-                        </template>
-                    </div>
-                </div>
+                {{- template "autocompleteField" (dict "Bare" 1 "OuterClass" "dir-field" "Model" "dir" "Source" "loadDirOptions" "InputId" "ai-enqueue-dir" "InputName" "dir" "Required" true "DropdownId" "ai-enqueue-dir-list" "DropdownClass" "dir-dropdown" "EmptyText" "无匹配目录" "ErrorText" "目录列表加载失败" "Limit" 20 "SelectFirstOnEnter" false "Placeholder" "例如: . 或 photos/2026" "AriaLabel" "目录" "DirectoryOnly" true)}}
                 <div class="enqueue-checks">
                     <label class="checkbox-label">
                         <input type="checkbox" id="ai-enqueue-recursive" name="recursive" x-model="recursive"> 递归子目录

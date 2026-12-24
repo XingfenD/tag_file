@@ -1,5 +1,10 @@
 /* TagFile 共享工具：在 api.js 之后、stores.js 之前加载。 */
 
+/* 输入法组合期间（含旧版 keyCode 229）的按键由 IME 消费，不触发表单或全局快捷键。 */
+function isComposingEvent(e) {
+  return !!(e && (e.isComposing || e.keyCode === 229));
+}
+
 /* 相邻路径：dir 序（DOM 顺序）里按 delta 走一步，两端回绕；当前路径不在
    列表里时从第一行开始，保证快捷键任何时候都有落点。 */
 function adjacentPath(paths, current, delta) {
@@ -175,6 +180,33 @@ var fetchStats = (function() {
   };
 })();
 
+/* 工作区目录候选：全页共享一次成功结果；失败不缓存，下次聚焦可重试。 */
+var loadWorkspaceDirs = (function() {
+  var cache = null;
+  var inflight = null;
+  return function() {
+    if (cache !== null) return Promise.resolve({ ok: true, options: cache });
+    if (inflight) return inflight;
+    var req;
+    try {
+      req = Promise.resolve(API.get('/api/files/dirs'));
+    } catch (e) {
+      return Promise.resolve({ ok: false, msg: (e && e.message) || '目录列表加载失败' });
+    }
+    req = req.then(function(d) {
+      if (inflight === req) inflight = null;
+      if (!d || !d.ok) return d && typeof d === 'object' ? d : { ok: false, msg: '目录列表加载失败' };
+      cache = Array.isArray(d.dirs) ? d.dirs : [];
+      return { ok: true, options: cache };
+    }, function(e) {
+      if (inflight === req) inflight = null;
+      return { ok: false, msg: (e && e.message) || '目录列表加载失败' };
+    });
+    inflight = req;
+    return req;
+  };
+})();
+
 async function withBusy(owner, key, fn) {
   if (!owner || owner[key]) return;
   owner[key] = true;
@@ -201,6 +233,10 @@ function createScanImportState(afterChange) {
     scanning: false,
     importing: false,
     importPath: '',
+
+    loadScanDirs: function() {
+      return loadWorkspaceDirs();
+    },
 
     submitScan: async function() {
       var self = this;
